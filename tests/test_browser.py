@@ -209,8 +209,15 @@ def test_a_mark_is_clicked_from_the_last_marked_screenshot_and_a_stale_one_is_re
 
 
 def test_a_screenshot_in_a_narrow_window_or_the_dark_says_so_and_holds_till_set_again(
-    fake, served, make_client, wait_run, project_dir
+    fake, served, make_client, wait_run, project_dir, monkeypatch
 ):
+    given, scheme = [], browser.Browser.scheme
+
+    async def seen(self, theme):
+        given.append(theme)
+        await scheme(self, theme)
+
+    monkeypatch.setattr(browser.Browser, "scheme", seen)
     page = Path(project_dir) / "wide.html"
     page.write_text('<title>Wide</title><div data-fits-from="600">x</div>', encoding="utf-8")
     asked = [
@@ -237,6 +244,7 @@ def test_a_screenshot_in_a_narrow_window_or_the_dark_says_so_and_holds_till_set_
     snap = wait_run(client, cid, run_id, timeout=30)
     said = [t["result"] for t in snap["tool_calls"] if t["name"] == "browser_screenshot"]
     wider = "the page is wider than this window"
+    assert given[:2] == ["light", "dark"]  # (light at the start: not as this computer's own theme)
     looks = [one.split("; ")[1] for one in said if one.startswith("screenshot saved")]
     assert looks == [
         "taken at 1280x720, light theme",

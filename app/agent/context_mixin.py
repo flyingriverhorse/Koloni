@@ -54,6 +54,7 @@ from app.agent.words import (
     TESTS_YOURS,
     TO_ALL,
     UNFINISHED,
+    looked_at,
     true_for,
 )
 from app.checked import ledger
@@ -1400,7 +1401,7 @@ class ContextMixin:
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += f"\n\n{TESTS_YOURS}"  # (whose tests; whose review, where it opens agents)
+            system += "\n\n" + looked_at(TESTS_YOURS, has)  # (then whose review, with agents)
             system += f"\n\n{REVIEW_YOURS}" if "spawn_agent" in has else ""
             system += f"\n\n{FAULTS_YOURS}" if "add_task" in has else ""
         return system
@@ -1462,7 +1463,8 @@ class ContextMixin:
         looks = {"run_command", "browser_screenshot"} & set(ctx.tools)
         if looks and WRITE_TOOLS & set(ctx.tools) and self._checks_told(session, ctx):
             # (the whole suite is the Orchestrator's to run)
-            system += "\n\n" + (OWN_TESTS if "run_command" in looks else LOOK_AT_IT)
+            words = OWN_TESTS if "run_command" in looks else LOOK_AT_IT
+            system += "\n\n" + looked_at(words, ctx.tools)
         if (
             ctx.agent_id in self._review_commands
             and "run_command" in ctx.tools

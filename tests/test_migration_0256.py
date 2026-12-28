@@ -20,10 +20,16 @@ assert _spec and _spec.loader
 M = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(M)
 
-OLD = {column: old for column, (old, _new) in M.WORDS.items()}
+# (written out: 0.2.3 gave them so)
+OLD = {
+    "description": "Runs the tests and reports what passes and what fails.",
+    "instructions": "Run the checks you are asked to run and report the results exactly. Do not "
+    'change files. Say "verified" or "works" only of what you ran yourself in this turn, and list '
+    'each test or command under "ran:" in your report; say "not run" of anything else.',
+}
 NEW = {column: new for column, (_old, new) in M.WORDS.items()}
 MINE = "As I like it."
-HAS = ["read_file", "run_command", "browser_open"]
+HAS = ["read_file", "run_command", "browser_open", "browser_screenshot"]
 
 
 @pytest.mark.parametrize(
@@ -34,6 +40,7 @@ HAS = ["read_file", "run_command", "browser_open"]
         ({"instructions": MINE}, {**NEW, "instructions": MINE}),
         ({"description": MINE}, {**NEW, "description": MINE}),
         ({"tools": ["read_file", "run_command"]}, OLD),  # (its browser taken away)
+        ({"tools": HAS[:-1]}, OLD),  # (it could look at no narrow window)
         ({"builtin": False}, OLD),
         ({"name": "Reviewer"}, OLD),
     ],

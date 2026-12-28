@@ -7,7 +7,7 @@ import json
 import pytest
 
 from app.agent.spawn_mixin import CHECK_BESIDE
-from app.agent.words import FAULTS_YOURS, LOOK_AT_IT, OWN_TESTS, REVIEW_YOURS
+from app.agent.words import FAULTS_YOURS, LOOK_AT_IT, OWN_TESTS, REVIEW_YOURS, looked_at
 from app.memory import knowledge
 from app.teams.roles import RAN
 from app.toolbox.tools import CREATE_ROLE_SCHEMA
@@ -140,6 +140,20 @@ def test_the_orchestrator_is_told_to_look_and_what_it_has_no_tool_for_is_not_sai
     told = model.calls[0][0]["content"]
     assert told.count(LOOK_AT_IT) == 1 and "hold it against each thing asked for" in told
     assert [one for one in (REVIEW_YOURS, FAULTS_YOURS) if one not in told] == [word] * bool(word)
+
+
+@pytest.mark.parametrize("role", ["Coder", "Lead"])
+def test_who_has_no_browser_is_told_to_look_but_not_with_which_tool(
+    make_client, wait_run, project_dir, role
+):
+    client, model = make_client(
+        {"Lead": [spawn("Coder", "x"), *[text("ok")] * 3], "Coder": [text("done")]}
+    )
+    switch(client, "browser_screenshot")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls_of[role][0][0]["content"]
+    assert looked_at(LOOK_AT_IT, ()) in told and "with width 1280" not in told
 
 
 @pytest.mark.parametrize("runs", ["session_app", "native_app", "claude_app"])

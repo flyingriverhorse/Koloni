@@ -50,7 +50,7 @@ def _give(back: bool) -> None:
     ).all()
     for row in found:
         tools = json.loads(row.tools) if isinstance(row.tools, str) else row.tools
-        if not _NAMED.fullmatch(row.name) or not (back or "browser_open" in (tools or [])):
+        if not _NAMED.fullmatch(row.name) or not (back or "browser_screenshot" in (tools or [])):
             continue
         for column, texts in WORDS.items():
             old, new = reversed(texts) if back else texts

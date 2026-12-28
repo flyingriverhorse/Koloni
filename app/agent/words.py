@@ -318,15 +318,26 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 # `OWN_TESTS`; alone to one that writes and has a browser but runs no command (a UI designer).
 # Its tools by name: a native Claude Code shows them only when searched for, and haiku, told just to
 # look, opened no page in 4 chats of 4 (28 Dec 2026).
+LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
+    "A page, for a small change too: open it with browser_open (its url: an address, or a file of "
+    "the project), press what you changed, read browser_console, and take browser_screenshot with "
+    "width 1280 and again with 375, light and, where the page has one, its dark theme. Find what "
+    "you changed in each picture: missing or cut off there, it is not done. "
+)
 LOOK_AT_IT = (
     "Where what you changed can be seen or used, look at it yourself before you say it is done: "
-    "reading the code is not looking. A page, for a small change too: open it with browser_open "
-    "(its url: an address, or a file of the project), press what you changed, read "
-    "browser_console, and take browser_screenshot twice, as it is and with width 375, and in the "
-    "dark theme where the page has one. Find what you changed in each picture: missing or cut off "
-    "there, it is not done. A program: use it. A picture, deck or PDF: open it. An API or command: "
-    "send a real request. Say what you could not look at."
+    "reading the code is not looking. "
+    + LOOK_AT_PAGE
+    + "A program: use it. A picture, deck or PDF: open it. An API or command: send a real "
+    "request. Say what you could not look at."
 )
+
+
+def looked_at(told: str, tools: Collection[str]) -> str:
+    """`told` for one with these tools: the browser's are named only to who has them."""
+    return told if "browser_screenshot" in tools else told.replace(LOOK_AT_PAGE, "")
+
+
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
 # 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
@@ -399,8 +410,8 @@ REVIEW_YOURS = (
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).
 FAULTS_YOURS = (
     "A fault outside the job, met by you or named in a report, is not lost: mend a small one near "
-    "the work, put each one you leave on the To-do list with add_task in the same answer, unasked, "
-    "and tell the user which you did."
+    "the work unless the user told you to leave the rest, put each one you leave on the To-do list "
+    "with add_task in the same answer, unasked, and tell the user which you did."
 )
 # To every agent, whatever its tools (`_history_head`). A file the user sends it to is theirs.
 SETTLED_PROMPT = (
