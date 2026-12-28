@@ -172,11 +172,11 @@ export function KnowledgePage(props: Props) {
       <div className="memory-area-head">
         <h3>Sources to look things up in</h3>
         <span className="muted memory-hint knowledge-lede">
-          KOLONİ reads each once into a short guide; a role looks only in those you give it.{' '}
+          KOLONİ reads each once into a short guide; every agent here is told where it is.{' '}
           <Hint doc={GUIDE.knowledge}>
-            What the agents of {projectName} can look things up in. A role uses only what you give it: tick it on the
-            card, or on the role’s Knowledge tab. Knowledge marked “every project” is in all of your projects; “+ Add
-            knowledge” adds to this one.
+            What the agents of {projectName} can look things up in. You need not give it to a role; one that works with
+            it often looks it up better when you do: tick it on the card, or on the role’s Knowledge tab. Knowledge
+            marked “every project” is in all of your projects; “+ Add knowledge” adds to this one.
           </Hint>
         </span>
         <button type="button" className="btn btn-primary btn-small" onClick={() => setAdding(true)}>
