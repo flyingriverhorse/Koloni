@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import { expect, test } from 'vitest'
-import { StepNode } from './PlanNodes'
-import type { StepData } from './planMap'
+import { GoalNode, StepNode } from './PlanNodes'
+import type { GoalData, StepData } from './planMap'
 
 const shown = (over: Partial<StepData>) => {
   const data: StepData = {
@@ -34,6 +34,23 @@ test('a name cut at two lines is whole under the pointer, and to who hears the p
   expect(screen.getByRole('button', { name: new RegExp(LONG) })).toBeVisible()
   // (What it does now has room for its second line before there is one.)
   expect(screen.getByText('Reads')).toHaveClass('step-live')
+})
+
+test('how a point is known stands on a line of its own, whatever mark the point ends with', () => {
+  const points = [
+    { point: 'Products sort by unit price.', met: true, shown_by: 'The kept sorted() does it' },
+    { point: 'It fits a phone', met: false },
+  ]
+  render(
+    <ReactFlowProvider>
+      <GoalNode
+        {...({ data: { points, over: true } } as unknown as NodeProps<Node<GoalData & Record<string, unknown>>>)}
+      />
+    </ReactFlowProvider>,
+  )
+  expect(screen.getByText('The kept sorted() does it')).toHaveClass('plan-shown')
+  expect(screen.getByText('Not shown')).toHaveClass('plan-shown')
+  expect(screen.queryByText(/\.,/)).toBeNull()
 })
 
 test('a score is said in two places at most, and what went wrong under a tick is not green', () => {

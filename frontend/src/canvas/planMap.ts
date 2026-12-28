@@ -401,21 +401,35 @@ function findingsBetween({ state, on }: Reading): Map<number, { from: number; fo
   return back
 }
 
-/** All of it done or left out, and nobody at work on any of it still. */
-const isOver = (boxes: StepData[]) => boxes.every(box => ['done', 'out'].includes(box.look))
+/** All of it done, what was left out aside, and nobody at work for it still, of a step or of none. */
+const isOver = ({ steps, loose }: Reading, boxes: StepData[]) =>
+  standing(steps).length > 0 &&
+  boxes.every(box => ['done', 'out'].includes(box.look)) &&
+  !loose.some(agent => AT_WORK.has(agent.status))
+
+/** How many are at work, and how many wait for the user: steps, and the agents of none. */
+function busy(of: Reading, boxes: StepData[]): string[] {
+  const count = (look: StepLook) => boxes.filter(box => box.look === look).length
+  const asking = of.loose.filter(agent => atIt(of, [agent]).asking).length
+  const working = of.loose.filter(agent => AT_WORK.has(agent.status)).length - asking
+  const [work, asks] = [count('run') + working, count('asks') + asking]
+  return [work && `${work} at work`, asks && `${asks} ${asks === 1 ? 'waits' : 'wait'} for you`].filter(
+    said => typeof said === 'string',
+  )
+}
 
 /** "1 of 6 done, 3 at work", from the boxes under it. */
-function summary({ list, steps, state, runs }: Reading, boxes: StepData[]): string {
+function summary(of: Reading, boxes: StepData[]): string {
+  const { list, steps, state, runs } = of
   const [done, all] = [doneOf(steps), standing(steps).length]
-  const count = (...looks: StepLook[]) => boxes.filter(box => looks.includes(box.look)).length
-  const [work, asks] = [count('run'), count('asks')]
-  if (isOver(boxes)) {
+  if (isOver(of, boxes)) {
     const [from, to] = [Date.parse(runs[0]?.started_at ?? ''), lastEnd(state, runs)]
     return `All ${all} done${list.look !== 'working' && to && from ? `, in ${took(to - from)}` : ''}`
   }
-  const now = [work && `${work} at work`, asks && `${asks} ${asks === 1 ? 'waits' : 'wait'} for you`].filter(Boolean)
+  const now = busy(of, boxes)
+  if (!all) return ['Every step left out', ...now].join(', ')
   return !done && !now.length
-    ? `${plural(all, 'step')}, none ${count('begun') ? 'done' : 'started'}`
+    ? `${plural(all, 'step')}, none ${boxes.some(box => box.look === 'begun') ? 'done' : 'started'}`
     : [`${done} of ${all} done`, ...now].join(', ')
 }
 
@@ -445,7 +459,7 @@ function withMap(graph: Graph, of: Reading): Graph {
   const boxes = steps.map(step => step.data as StepData)
   const { points } = of.list
   const goal: GraphNode[] = points.length
-    ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data: { points, over: isOver(boxes) } }]
+    ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data: { points, over: isOver(of, boxes) } }]
     : []
   const loose = of.loose.filter(agent => !of.loose.some(one => one.id === agent.parent_agent_id))
   const beside = own.filter(node => node.kind === 'discussion' || loose.some(agent => node.id === `agent:${agent.id}`))

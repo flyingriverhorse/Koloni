@@ -39,7 +39,11 @@ const six = () =>
 
 const boxesOf = (nodes: GraphNode[], { positions, sizes }: ReturnType<typeof layoutGraph>) =>
   nodes.map(node => {
-    const size = sizes[node.id] ?? (['step', 'goal'].includes(node.kind) ? mapSize(node) : { width: 220, height: 80 })
+    const size =
+      sizes[node.id] ??
+      (['step', 'goal'].includes(node.kind)
+        ? mapSize(node)
+        : { width: 220, height: node.kind === 'attachment' ? 52 : 80 })
     return { id: node.id, ...positions[node.id], ...size }
   })
 
@@ -128,6 +132,19 @@ test('what agents made stands under their boxes, on a short line from each, and 
   const put = withPut(nodes, edges, auto, { 'step:w:2': { x: at.x + 500, y: at.y + 300 } })
   const [line, card] = [put.lines['shared:output:w:Coder'], put.positions['output:w:Coder']]
   expect(line.y2).toBe(card.y)
+  // ...and its line to the next step leaves from under the card, either way the work goes.
+  for (const direction of ['down', 'right'] as const) {
+    const auto = layoutGraph(nodes, edges, direction, 5)
+    const from = auto.positions['step:w:2']
+    const put = withPut(nodes, edges, auto, { 'step:w:2': { x: from.x - 60, y: from.y - 30 } })
+    const card = boxesOf(nodes, put).find(one => one.id === 'output:w:Coder')!
+    const lines = edges.filter(e => e.source === 'step:w:2' && put.trunks[e.id]).map(e => put.trunks[e.id])
+    expect(lines).not.toEqual([])
+    for (const line of lines)
+      line.slice(1).forEach((to, i) => {
+        expect(crosses({ x1: line[i].x, y1: line[i].y, x2: to.x, y2: to.y }, [card])).toBe(false)
+      })
+  }
   expect(card.x).toBe(auto.positions['output:w:Coder'].x + 500)
 })
 
@@ -156,6 +173,33 @@ test('what was noted has its place too: by the agent’s step, and by the one Or
     expect(cards.filter(card => !layout.positions[card.id])).toEqual([])
     expect(clean(nodes, edges, layout)).toEqual([])
   }
+})
+
+test('where one step has room, your message and its files stand over the Orchestrator, not left of it', () => {
+  const state = six()
+  const file = {
+    id: 'a',
+    message_id: state.messages.at(-1)!.id,
+    name: 'x.png',
+    size: 10,
+    mime: 'image/png',
+    given_to: [],
+    shown_to: {},
+  }
+  const { nodes, edges } = mapOf({ ...state, attachments: [file as never] })
+  expect(nodes.some(node => node.kind === 'attachment')).toBe(true)
+  const layout = layoutGraph(nodes, edges, 'down', 1)
+  const at = (id: string) => boxesOf(nodes, layout).find(one => one.id === id)!
+  const middleOf = (id: string) => at(id).x + at(id).width / 2
+  expect(at('request:w').y + at('request:w').height).toBeLessThan(at('agent:w').y)
+  expect(middleOf('request:w')).toBe(middleOf('agent:w'))
+  expect(clean(nodes, edges, layout)).toEqual([])
+  const line = layout.trunks['request:w>agent:w']
+  expect(line.at(-1)).toEqual({ x: middleOf('agent:w'), y: at('agent:w').y })
+  // Its box moved a little: the line still goes down to the other.
+  const to = { x: at('request:w').x + 20, y: at('request:w').y }
+  const moved = withPut(nodes, edges, layout, { 'request:w': to })
+  expect(moved.trunks['request:w>agent:w'].at(-1)).toEqual(line.at(-1))
 })
 
 test('what a step at work does now, on one row or two, moves nothing under it', () => {

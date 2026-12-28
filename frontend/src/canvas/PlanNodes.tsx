@@ -118,7 +118,7 @@ export function GoalNode({ data: { points, over } }: NodeProps<Node<GoalData & R
             <span>
               <span className="visually-hidden">{met ? 'Met: ' : 'Not met: '}</span>
               {point}
-              {shown ? `, ${shown}` : over && !met && ', not shown'}
+              {(shown || (over && !met)) && <span className="plan-shown">{shown ?? 'Not shown'}</span>}
             </span>
           </li>
         ))}

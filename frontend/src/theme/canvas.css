@@ -1994,6 +1994,12 @@ button.plan-step:hover {
   color: var(--warn);
 }
 
+.plan-shown {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
 .plan-goal > small {
   color: var(--muted);
   font-size: var(--text-meta);

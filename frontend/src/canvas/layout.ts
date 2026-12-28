@@ -1148,7 +1148,14 @@ function mapLines(
   stands: (id: string) => boolean,
 ): Layout['trunks'] {
   const byId = new Map(nodes.map(node => [node.id, node]))
-  const rect = (id: string) => ({ ...positions[id], ...(sizes[id] ?? sizeOf(byId.get(id)!, () => NODE)) })
+  const rect = (id: string) => {
+    const box = { ...positions[id], ...(sizes[id] ?? sizeOf(byId.get(id)!, () => NODE)) }
+    // (With the cards that still hang under it.)
+    const foot = edges
+      .filter(e => e.shared && e.source === id && Math.abs(positions[e.target].x - box.x) < 1)
+      .map(e => positions[e.target].y + sizes[e.target].height - box.y - box.height)
+    return { ...box, under: Math.max(0, ...foot) }
+  }
   // (Which way the work goes: from the Orchestrator's foot, or its side.)
   const first = edges.find(e => e.step && trunks[e.id])
   const down = !first || trunks[first.id][0].x === trunks[first.id][1].x

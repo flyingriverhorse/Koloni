@@ -97,8 +97,7 @@ export function planLayout(
   // The message, with its files, before the Orchestrator; behind it what no step has.
   const before = of('request', 'attachment', 'files')
   const behind = nodes.filter(node => node !== lead && ['agent', 'discussion'].includes(node.kind)).map(boxOf)
-  const wide = Math.max(0, ...before.map(box => box.wide))
-  stack(before, top.cross - BESIDE - wide)
+  const head = standBefore(before, top, down && columns === 1)
   stack(behind, endOf(top) + BESIDE)
   let main = 0
   rows.forEach((row, i) => {
@@ -113,7 +112,7 @@ export function planLayout(
   const at = new Map(all.map(box => [box.id, box]))
   const start = Math.min(...all.map(box => box.cross))
   const point = ([along, across]: Corner): Point =>
-    down ? { x: across - start, y: along } : { x: along, y: across - start }
+    down ? { x: across - start, y: along + head } : { x: along, y: across - start }
   const trunks: Layout['trunks'] = {}
   for (const edge of edges) {
     const [from, to] = [at.get(edge.source), at.get(edge.target)]
@@ -123,27 +122,17 @@ export function planLayout(
         ? wayBack(rows, from, to)
         : edge.step
           ? wayOn(rows, inGap, railOf(edges, edge), from, to)
-          : across(from, to)
+          : from.main < 0
+            ? onDown({ ...from, main: -ROW, long: 0 }, to)
+            : across(from, to)
     trunks[edge.id] = way.map(point)
   }
   const placed: Layout['positions'] = {
     ...positions,
     ...Object.fromEntries(all.map(box => [box.id, point([box.main, box.cross])])),
   }
-  // What an agent made: under its box, as wide as that.
   const lines: Layout['lines'] = {}
-  for (const box of all) {
-    let foot = placed[box.id].y + (down ? box.long : box.wide)
-    const width = down ? box.wide : box.long
-    const { x } = placed[box.id]
-    for (const { edge, card, size } of cardsOf(box.id)) {
-      const y = foot + CARD_STEP
-      placed[card.id] = { x, y }
-      sizes[card.id] = { width, height: size.height }
-      lines[edge.id] = { x1: x + width / 2, y1: foot, x2: x + width / 2, y2: y }
-      foot = y + size.height
-    }
-  }
+  for (const box of all) hang(cardsOf(box.id), box, down, { positions: placed, sizes, lines })
   return {
     positions: placed,
     sizes,
@@ -151,6 +140,30 @@ export function planLayout(
     ways: {},
     groups: [],
     trunks,
+  }
+}
+
+interface Card {
+  edge: GraphEdge
+  card: GraphNode
+  size: ReturnType<typeof blockSize>
+}
+/** What an agent made: under its box, as wide as that. */
+function hang(
+  cards: Card[],
+  { id, long, wide }: Box,
+  down: boolean,
+  { positions, sizes, lines }: Pick<Layout, 'positions' | 'sizes' | 'lines'>,
+) {
+  const [width, height] = down ? [wide, long] : [long, wide]
+  const { x, y: top } = positions[id]
+  let foot = top + height
+  for (const { edge, card, size } of cards) {
+    const y = foot + CARD_STEP
+    positions[card.id] = { x, y }
+    sizes[card.id] = { width, height: size.height }
+    lines[edge.id] = { x1: x + width / 2, y1: foot, x2: x + width / 2, y2: y }
+    foot = y + size.height
   }
 }
 
@@ -188,6 +201,16 @@ function stack(boxes: Box[], cross: number) {
     Object.assign(box, { main, cross })
     main += box.long + box.foot + 14
   }
+}
+
+/** The message and its files left of the Orchestrator, or `over` it, where one step has room: how high they reach over it. */
+function standBefore(before: Box[], top: Box, over: boolean): number {
+  const wide = Math.max(0, ...before.map(box => box.wide))
+  stack(before, over ? middle(top) - wide / 2 : top.cross - BESIDE - wide)
+  if (!over) return 0
+  const head = Math.max(0, ...before.map(box => box.main + box.long + ROW))
+  for (const box of before) box.main -= head
+  return head
 }
 
 const endOf = (box: Box) => box.cross + box.wide + box.aside
@@ -272,6 +295,18 @@ function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
   return straightened([...side(from, a), ...side(to, b).reverse()])
 }
 
+/** From the one's foot, cards and all, to the other's top, turning half way. */
+function onDown(from: Box, to: Box): Corner[] {
+  const foot = from.main + from.long + from.foot
+  const half = (foot + to.main) / 2
+  return straightened([
+    [foot, middle(from)],
+    [half, middle(from)],
+    [half, middle(to)],
+    [to.main, middle(to)],
+  ])
+}
+
 /** Between two that stand beside each other: out of the one's side, into the other's. */
 function across(from: Box, to: Box): Corner[] {
   const [a, b] = from.cross < to.cross ? [from, to] : [to, from]
@@ -296,24 +331,17 @@ function straightened(corners: Corner[]): Corner[] {
   })
 }
 
-/** A line with an end the user dragged elsewhere: from the one's foot to the other's top, turning half way. */
-export function draggedLine(edge: GraphEdge, from: Point & Size, to: Point & Size, down: boolean): Point[] {
-  const box = (one: Point & Size): Box =>
+type Dragged = Point & Size & { under: number }
+/** A line with an end the user dragged elsewhere. `under`: how far a box's cards hang under it. */
+export function draggedLine(edge: GraphEdge, from: Dragged, to: Dragged, down: boolean): Point[] {
+  const box = (one: Dragged): Box =>
     down
-      ? { id: '', main: one.y, cross: one.x, long: one.height, wide: one.width, foot: 0, aside: 0 }
-      : { id: '', main: one.x, cross: one.y, long: one.width, wide: one.height, foot: 0, aside: 0 }
+      ? { id: '', main: one.y, cross: one.x, long: one.height, wide: one.width, foot: one.under, aside: 0 }
+      : { id: '', main: one.x, cross: one.y, long: one.width, wide: one.height, foot: 0, aside: one.under }
   const [a, b] = [box(from), box(to)]
-  const half = (a.main + a.long + b.main) / 2
+  // (One over the other: your message, over the Orchestrator.)
+  const over = a.cross < endOf(b) && b.cross < endOf(a) && a.main + a.long <= b.main
   const corners =
-    edge.findings !== undefined
-      ? wayBack([[a], [b]], a, b)
-      : edge.step
-        ? straightened([
-            [a.main + a.long, middle(a)],
-            [half, middle(a)],
-            [half, middle(b)],
-            [b.main, middle(b)],
-          ])
-        : across(a, b)
+    edge.findings !== undefined ? wayBack([[a], [b]], a, b) : edge.step || over ? onDown(a, b) : across(a, b)
   return corners.map(([main, cross]) => (down ? { x: cross, y: main } : { x: main, y: cross }))
 }

@@ -204,6 +204,22 @@ test('all ticked while an agent works or asks: not over, and the map says who', 
   expect([jobOf(back), goal(back).over]).toEqual(['All 3 done', true])
 })
 
+test('all ticked while an agent of no step is at work: not over either', () => {
+  const list = shows([row(1, 'completed'), row(2, 'completed'), row(3, 'left_out')], [{ point: 'It runs', met: false }])
+  const goal = (state: ReturnType<typeof planWork>) => mapOf(state).nodes.find(n => n.kind === 'goal')!.data as GoalData
+  const works = planWork([list], [worker('Scout', null, 1)])
+  expect([jobOf(works), goal(works).over]).toEqual(['2 of 2 done, 1 at work', false])
+  expect(jobOf(planWork([list], [worker('Scout', null, 1, 3)]))).toBe('All 2 done')
+})
+
+test('every step left out: nothing is said to be done', () => {
+  const list = shows([row(1, 'left_out'), row(2, 'left_out'), row(3, 'left_out')], [{ point: 'It runs', met: false }])
+  const none = planWork([list])
+  expect(jobOf(none)).toBe('Every step left out')
+  expect((mapOf(none).nodes.find(n => n.kind === 'goal')!.data as GoalData).over).toBe(false)
+  expect(jobOf(planWork([list], [worker('Scout', null, 1)]))).toBe('Every step left out, 1 at work')
+})
+
 test('of one step left of an approved plan it is said as of one', () => {
   expect(jobOf(planWork([shows([row(1), row(2, 'left_out')])]))).toBe('1 step, none started')
 })

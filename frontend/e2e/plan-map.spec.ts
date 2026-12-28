@@ -63,6 +63,19 @@ for (const theme of ['light', 'dark'] as const)
         await expect(canvas).toBeVisible()
         await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+        // Where one step has room, your message stands over the Orchestrator, all of it on the page.
+        if (width === 390)
+          await expect
+            .poll(() =>
+              canvas.evaluate(flow => {
+                const [lane, you, lead] = [
+                  flow,
+                  ...flow.querySelectorAll('.react-flow__node-request, .react-flow__node-agent'),
+                ].map(el => el.getBoundingClientRect())
+                return you.left >= lane.left && you.right <= lane.right && you.bottom < lead.top
+              }),
+            )
+            .toBe(true)
         // (It is never drawn too small to read by itself.)
         const zoom = () =>
           canvas.locator('.react-flow__viewport').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a)
@@ -152,8 +165,10 @@ for (const theme of ['light', 'dark'] as const)
     await expect(step(4)).toContainText('second round')
     await expect(step(6)).toContainText('Nothing left to change')
     await expect(canvas.locator('.react-flow__edge.edge-findings')).toHaveCount(0)
-    await expect(goal).toContainText('Up to five are kept, 5 tests')
-    await expect(goal.locator('.plan-unmet')).toContainText('It fits a phone, not tried on a phone')
+    await expect(goal).toContainText('Up to five are kept')
+    await expect(goal.locator('.plan-met .plan-shown').first()).toHaveText('5 tests')
+    await expect(goal.locator('.plan-unmet')).toContainText('It fits a phone')
+    await expect(goal.locator('.plan-unmet .plan-shown')).toHaveText('not tried on a phone')
     await stands('done')
     // All of it is on record: the same after a reload.
     await page.reload()

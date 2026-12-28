@@ -278,7 +278,7 @@ starts does not move the canvas away from what you look at.
 ### The steps as a map { #the-map-of-the-steps }
 
 When you approve a plan, or the Orchestrator lists and numbers three steps or more, the canvas draws the steps in place of the agents.
-Your message is on top, the Orchestrator beside it says how far it is ("1 of 6 done, 3 at work"), and each step is one box.
+Your message is on top; the Orchestrator, beside it or on a narrow canvas under it, says how far it is ("1 of 6 done, 3 at work"), and each step is one box.
 
 ![An approved plan on the canvas: the first step is done, three agents work side by side on the three that waited for it, two steps wait, and under them stands when all of it is done](../images/canvas-steps.png)
 
