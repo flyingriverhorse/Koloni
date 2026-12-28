@@ -16,7 +16,10 @@ afterEach(() => useRoleDrafts.setState(useRoleDrafts.getInitialState(), true))
 // The files of a worker share their modules (isolate: false, vite.config.ts): each starts from the stores a new page has.
 beforeAll(() => {
   // (And the browser storage a new page has: an earlier file's closed chat panel hid the tabs of a later one.)
-  if (typeof window !== 'undefined') localStorage.clear()
+  if (typeof window !== 'undefined') {
+    localStorage.clear()
+    document.body.replaceChildren() // (what a test put there by hand: `cleanup` knows only what it rendered)
+  }
   resetStoreForTests()
   resetLookingForTests() // (the page's words to the server: none of an earlier file's still on its way)
   // (Its defaults by name: voice.test.tsx reads the module anew over what a browser kept, and that is its first state then.)
