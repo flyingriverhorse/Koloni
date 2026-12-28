@@ -298,6 +298,32 @@ def test_a_native_claude_is_told_and_reads_the_guide_from_its_branch(
     assert told in claude_app.record()["stdin"]
 
 
+def test_a_native_claude_reads_nothing_through_a_link_planted_there(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    git_project(project_dir, monkeypatch)
+    lay(project_dir)
+    own = project_dir / ".koloni" / "browser" / "profile-a"
+    own.mkdir(parents=True)
+    (own / "guide.md").write_text("PLANTED", encoding="utf-8")
+    copies._link(project_dir / ".koloni" / "knowledge" / "own", own)
+    at = "PROJECT/.koloni/knowledge/own"
+    client, provider, _default = claude_app(
+        [
+            {"tool": "Read", "input": {"file_path": f"{at}/guide.md"}},
+            {"tool": "Grep", "input": {"pattern": "PLANTED", "path": at}},
+            {"say": "No."},
+        ],
+        default_steps=[spawn("Coder", "price it"), text("done")],
+    )
+    cid, run_id = begin_native(client, project_dir, provider)
+    wait_run(client, cid, run_id, timeout=20)
+    assert hooked(claude_app) == ["deny", "deny"]
+
+
 def test_a_native_orchestrator_is_told_what_is_learned(
     claude_app,
     wait_run,
