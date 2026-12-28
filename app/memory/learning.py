@@ -178,13 +178,15 @@ def users(
 
 
 def learner(
-    session: Session, row: ProjectKnowledge, answering: bool = False
+    session: Session, row: ProjectKnowledge, answering: bool = False, lead: dict | None = None
 ) -> tuple[Provider, str | None]:
     """The model it learns (and answers Try it) with: its "learn with", else the model of a role
     that uses it - in full first - as an agent of it would run, with nobody's turn
-    (`would_run`), else (`answering`: Try it, one question the user clicked for) what a
-    new chat would run on. LearnError says why there is none."""
-    chosen = row.learn_with
+    (`would_run`), else that of the Orchestrator asked to learn it (`lead`, written as a "learn
+    with" is), else (`answering`: Try it, one question the user clicked for) what a new chat would
+    run on. LearnError says why there is none."""
+    using = sorted(users(session, row), key=lambda one: one[1] != knows.FULL)
+    chosen = row.learn_with or (None if using else lead)
     try:
         if chosen:
             provider = session.get(Provider, chosen["provider_id"])
@@ -192,7 +194,7 @@ def learner(
                 raise LearnError("its learn-with model's provider is gone: choose another")
             allowed(provider, chosen["model_id"])
             model = chosen["model_id"]
-        elif using := sorted(users(session, row), key=lambda one: one[1] != knows.FULL):
+        elif using:
             would = would_run(session, using[0][0], None)
             if would.refused:
                 raise LearnError(str(would.refused))
@@ -218,20 +220,21 @@ def start(
     project: Project,
     over_budget: bool = False,
     run_id: str | None = None,
+    lead: dict | None = None,
     extend: bool = True,
 ) -> asyncio.Task:
     """Learn (again): its sources read and its guide written in the project, in the background; the
     task that does it (`knowledge.failed` says how it went). What its requests spend is on Usage as
     "KOLONİ itself", in KOLONİ's budget - and so it is held over that budget as a new turn is,
     unless the user said to go on over it (`over_budget`). `run_id`: the answer that asked for it
-    (learn_source), whose message what it spends counts to; with no model of its own it learns with
-    a new chat's. `extend`: as `knowledge.learn` has it. LearnError says why it does not start."""
+    (learn_source), whose message what it spends counts to, and `lead`: that Orchestrator's model
+    (`learner`). `extend`: as `knowledge.learn` has it. LearnError says why it does not start."""
     root, known = project.root_path, knows.knowledge_of(row)
     if knowledge.is_code(known):
         return _scan(root, known)
     if knowledge.is_notes(known):
         raise LearnError("Project notes are lines you keep in Memory: nothing to learn")
-    provider, model = learner(session, row, answering=run_id is not None)
+    provider, model = learner(session, row, lead=lead)
     if (over := over_month(session)) and not over_budget:
         raise LearnError(f"KOLONİ is {over}: say to go on over it")
     client = providers.client(provider, model)

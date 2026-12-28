@@ -17,6 +17,7 @@ import pytest
 
 from app import git, workspace
 from app.memory import knowledge
+from app.memory.keyless import keyless
 from app.shapes import schemas
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
@@ -151,6 +152,16 @@ def test_a_key_in_its_files_goes_to_no_model_and_is_not_kept(project_dir, mylib)
     # (Line for line: the scan's line of a name is its line in what is kept.)
     lines = (project_dir / KEPT / "files" / "core.py.md").read_bytes().split(b"\n")
     assert lines[5:7] == [b"def last():", b"    return KEY"] and lines[7] == b"# caf\xc3\xa9\r"
+
+
+def test_a_private_key_with_no_end_is_hidden_to_the_end_of_the_text():
+    begin, end = PRIVATE.splitlines()[0], PRIVATE.splitlines()[-1]
+    cut = f"first\n{begin}\r\nMIIEvQIBADANBg\r\n\r\nkqhkiG9w0B=="
+    assert keyless(cut) == f"first\n{begin}\r\n***\r\n\r\n***"
+    whole = f"{PRIVATE}\nbetween\n{begin}\nMIIE"
+    assert keyless(whole) == f"{begin}\n***\n***\n{end}\nbetween\n{begin}\n***"
+    # (An end alone hides nothing.)
+    assert keyless(f"first\n{end}\nlast") == f"first\n{end}\nlast"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a junction is Windows' own")
