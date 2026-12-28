@@ -108,7 +108,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Knowledge**
 : The Memory page's **Sources** tab: topics read once from
-  web pages or project files into pages and a guide, for the roles you give them to. See
+  web pages or project files into pages and a guide that every agent is told of. See
   [Sources](../knowledge.md).
 
 **Learned**

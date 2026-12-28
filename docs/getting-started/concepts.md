@@ -100,8 +100,8 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
   agents learned reaches the Orchestrator at the start of its work, and another agent when its task names the subject. See [Memory](../memory.md).
 
 **Knowledge**
-: Reading you hand to agents: a docs site, files, a repository or a topic, read once and turned into a short guide. A role
-  uses it only if you give it to the role. It is on the Memory page's **Sources** tab. See
+: Reading for your agents: a docs site, files, a repository or a topic, read once and turned into a short guide. Every
+  agent in the project is told of it. It is on the Memory page's **Sources** tab. See
   [Sources to look things up in](../knowledge.md).
 
 ## Work over time

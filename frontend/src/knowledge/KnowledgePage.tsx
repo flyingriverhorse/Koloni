@@ -96,9 +96,9 @@ const removeAsked = (item: KnowledgeItem) =>
  * Decision 4: why its guide holds fewer pages than were read, and what Learn more adds - only from what the API says;
  * null when there is nothing to say. (One Learn's request count is the backend's, not said.)
  */
-function coverageLine({ learned, requests, estimate }: KnowledgeState): string | null {
+function coverageLine({ learned, requests }: KnowledgeState): string | null {
   if (!learned?.left) return null
-  const cost = requests ? ` (≈${requests} requests)` : estimate != null ? ` (≈ ${estimate.toFixed(2)} USD)` : ''
+  const cost = requests ? ` (≈${requests} requests)` : ''
   return `One Learn stops after a set number of requests. Learn more adds the rest${cost}.`
 }
 
