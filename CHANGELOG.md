@@ -31,6 +31,8 @@ How to write an entry (every release looks the same):
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](docs/use/candidates.md)).
 - **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](docs/use/plan-first.md#after-you-approve)).
 - **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Agents**: an agent can run your app on its own branch. The Orchestrator has files git ignores copied into the agent's folder, such as a local config; your `.env` or a key goes only if you allow it in the chat. The copies are never committed or taken in, and their secrets are masked in the chat and the records ([docs](docs/use/workspace.md#run-the-app)).
+- **Agents**: each agent on a branch is told a free port of its own, so two can run your app at once.
 
 ### Changed
 

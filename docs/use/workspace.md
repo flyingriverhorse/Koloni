@@ -58,6 +58,38 @@ Two things can still reach your project directly:
   are your project's own ([Known limits](../reference/known-limits.md#clis)). Where one of them is a link to a folder that
   holds something else, such as your code, a Claude Code run **Native** is not let into it.
 
+### Running your app on a branch { #run-the-app }
+
+An agent can start your app in its own worktree and try what it changed. Several agents can do so at once: each is told a free
+port of its own ("Port 53124 is yours for a server you start"). KOLONİ sets no variable for it, so your app must have a way to
+be given a port.
+
+A worktree holds nothing git ignores, so a `.env` or a local config is not there. The Orchestrator can have such files copied in
+as it opens the agent:
+
+- **A file named like a secret, or one that shows a key**, goes only where you allowed it. The Orchestrator asks you in the
+  chat, unless you have said so already: "you may use my .env to run it". At Full auto the judge reads your words, as it does
+  when an agent wants to read such a file. In a Full access chat, and where no judge can look, it goes unasked.
+- **Any other file git ignores** goes without a question.
+- **It is a copy.** What the agent changes in it stays out of your own file. It is never committed or taken in, no card shows
+  it, and it goes when the worktree does.
+- **Its secrets read `***`** to agents that work with KOLONİ's tools, in the chat and in every record. The app the agent starts
+  reads the real values. A CLI run **Native** reads the file with its own tools, so its text goes to that CLI's model provider.
+- **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project
+  go: no links, at most 20 files of 1 MB each.
+
+An agent opened by that agent works in the same worktree. It may read a secret file there unasked only if it was named for it too.
+
+If your project has a `.worktreeinclude` file (Claude Code's: one pattern a line, as in `.gitignore`), the Orchestrator is told
+which of your files it names. Nothing is copied by the list alone.
+
+??? note "Which secrets are masked"
+
+    KOLONİ hides the values of names such as `API_KEY` or `DB_PASSWORD`, long random values under any name, and the lines of a
+    key file. Not hidden: a value under 8 characters (`PIN=4821`), a plain-looking one under a name that says nothing, and one
+    your last commit holds too, such as a development password in `compose.yml`. After a restart of KOLONİ, a reading of the
+    file is judged again.
+
 ### Where git can hold no branch { #no-git-branch-here }
 
 The agent then works in the project itself. Its changes are in your folder as it writes them, and nothing waits on a
