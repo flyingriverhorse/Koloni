@@ -9,6 +9,7 @@ import subprocess
 import pytest
 
 from app.agent import MAX_WHAT, REPORT_SCHEMA, _handed_findings
+from app.agent.summary import LOOK_AGAIN
 from app.llm import model_native
 from app.llm.delivery import UNKNOWN
 from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
@@ -150,7 +151,7 @@ def test_only_a_check_role_is_given_the_schema(
     assert ("--json-schema" in seen["argv"]) is schema and bool(notes) is schema
 
 
-def test_a_check_role_answering_a_message_is_given_no_schema(
+def test_a_check_role_sent_on_by_a_message_is_asked_in_words_not_in_the_schema(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -166,7 +167,11 @@ def test_a_check_role_answering_a_message_is_given_no_schema(
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
     cid, run_id = start(client, project_dir, None, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert "--json-schema" not in claude_app.record()["argv"]  # (its last run: the reply)
+    seen = claude_app.record()  # (its last run: the reply; the schema has findings always, and a
+    # question's answer has none)
+    assert "--json-schema" not in seen["argv"]
+    assert "`## Findings`" in seen["stdin"] and "StructuredOutput" not in seen["stdin"]
+    assert seen["stdin"].index(LOOK_AGAIN) > seen["stdin"].index("`Findings: none`")
 
 
 def test_the_lead_is_given_no_schema_and_its_structured_output_goes_as_its_own_tool(

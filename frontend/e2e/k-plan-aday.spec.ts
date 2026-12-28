@@ -35,7 +35,9 @@ test('/candidates 2 with Plan first on: two plans read, one plan to approve, its
   // On Work the same card (0.2.4): its steps once, as boxes, what else it says over them, its buttons in sight in a low window and on
   // a phone; a line half typed on it is there after another page, and goes with Approve.
   await rail(page, 'Work').click()
-  const there = await waitingCard(page, /^Plan: Orchestrator asks/)
+  // (By its chat: a plan another test left waiting may stand there first.)
+  const mine = () => waitingCard(page, /^Plan: Orchestrator asks .*plan it, pl1/)
+  const there = await mine()
   await expect(there.getByRole('checkbox')).toHaveCount(2)
   await expect(there.getByText('Read it back.')).toHaveCount(1)
   await expect(there.getByText("I take Coder 2's plan")).toBeVisible()
@@ -44,6 +46,7 @@ test('/candidates 2 with Plan first on: two plans read, one plan to approve, its
   await rail(page, 'Chats').click()
   await expect(there).toHaveCount(0)
   await rail(page, 'Work').click()
+  await mine()
   await expect(add).toHaveValue('Say so when it is there')
   for (const [width, height] of [
     [1280, 950],

@@ -205,12 +205,10 @@ export function findingsLine(findings: Agent['findings']): { line: string; detai
   const byRole = new Map<string, number>()
   for (const f of findings) byRole.set(f.role ?? 'no role', (byRole.get(f.role ?? 'no role') ?? 0) + 1)
   const roles = [...byRole].map(([role, n]) => (n > 1 ? `${role} ×${n}` : role)).join(', ')
-  // B-192: a suggestion sends no work back - said apart, as Ready for you says it: "1 finding left, 1 suggestion".
-  const left = findings.filter(f => f.blocking !== false).length
-  const ideas = findings.length - left
-  const said = ideas
-    ? [...(left ? [`${plural(left, 'finding')} left`] : []), plural(ideas, 'suggestion')].join(', ')
-    : plural(left, 'finding')
+  // B-192: a suggestion sends no work back - said apart. (What it found, not what is left: a later look may say so.)
+  const faults = findings.filter(f => f.blocking !== false).length
+  const ideas = findings.length - faults
+  const said = [faults && plural(faults, 'finding'), ideas && plural(ideas, 'suggestion')].filter(Boolean).join(', ')
   return {
     line: `${said} → ${roles}`,
     detail: findings

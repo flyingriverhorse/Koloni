@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent import chat_candidates
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
+from app.agent.summary import _became, _hand_on
 from app.agent.words import (
     ANSWER_TOOLS,
     runs_commands,
@@ -426,7 +427,7 @@ class MemoryMixin:
         hear one asked in it."""
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
-            previous = record.status
+            previous, earlier = record.status, record.findings or []
             # (an expert's web search is for answering - its only work.)
             searches = bool(
                 (
@@ -452,10 +453,15 @@ class MemoryMixin:
                 if koloni or left is not None
                 else None
             )
+        # (As kept now: `target` may be from when a note was left. One cut short and told to go on
+        # is still at the same look: counted from its start.)
+        at = self._ctxs.get(target.agent_id, target)
+        if kind == "continue" and previous == "completed":
+            at = self._ctxs[target.agent_id] = replace(at, look_from=last_call or 0)
         now_on = self._role_now(target)
         inbound_id = self._reply_turn_send(ctx, target, body, koloni, inbound_id, left)
 
-        turn = replace(now_on, calls_from=last_call or 0, in_turn=True)
+        turn = replace(now_on, calls_from=last_call or 0, look_from=at.look_from, in_turn=True)
         if kind == "answer":
             turn = replace(
                 turn,
@@ -476,7 +482,7 @@ class MemoryMixin:
         waited = left is None and not ctx.depth and not let_go
         if waited:
             self._waited_on.add(target.agent_id)
-        began = False
+        began, found = False, None
         try:
             async with self._working(turn):
                 began = True
@@ -491,6 +497,10 @@ class MemoryMixin:
                 done: dict = {"status": status, "error": error, "ended_at": now()}
                 if reply:
                     done["report"] = reply
+                # (Its newest look stands; one cut short, or no look at all, takes nothing back:
+                # its opener is told which.)
+                found = self._found(turn, reply) if status == "completed" else None
+                done |= {} if found is None else {"findings": found}
                 # What it changed in this turn is taken into the project like the rest.
                 left_out = await self._take_in(
                     target, status, lambda: self._set_agent(ctx.cid, target.agent_id, **done)
@@ -517,7 +527,9 @@ class MemoryMixin:
         if left_out:
             reply = f"{reply}\n\n{left_out}" if reply else left_out
 
-        return self._reply_turn_result(ctx, target, kind, status, error, reply)
+        status, result = self._reply_turn_result(ctx, target, kind, status, error, reply)
+        became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
+        return status, result + became + _hand_on(found)
 
     def _reply_turn_send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, koloni: bool, inbound_id, left=None

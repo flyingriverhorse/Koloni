@@ -1138,14 +1138,16 @@ class Browser:
 
     async def _pdf_drawn(self) -> None:
         """A PDF counts as loaded while its viewer still stands empty (an agent took that picture,
-        28 Dec 2026): until the picture has changed since, and then stays as it is."""
+        28 Dec 2026): until the picture has changed since, and then stays as it is for as many
+        looks as that took, and one - a slow computer shows the viewer's bar before the page."""
         empty = last = (await self.screenshot())[0]
-        while True:
+        looks = changed = 0
+        while last == empty or looks <= 2 * changed:
             await asyncio.sleep(PDF_PAUSE)
             now = (await self.screenshot())[0]
-            if now == last != empty:
-                return
-            last = now
+            looks += 1
+            if now != last:
+                last, changed = now, looks
 
     async def where(self) -> str:
         """Where the page is, and its title: "http://127.0.0.1:5173/ - Vite App"."""

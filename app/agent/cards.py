@@ -156,11 +156,13 @@ def _unasked_note(ctx: Ctx) -> str:
 
 
 def _hands_back(ctx: Ctx) -> bool:
-    """Whether an agent told the findings hands its report back in REPORT_SCHEMA.
+    """Whether an agent told the findings hands its report back in REPORT_SCHEMA: at its task
+    only - the schema always holds findings, and a message may only ask it something (`LOOK_AGAIN`).
     shortcut: Claude Code's only - agy's flag was measured with --output-format json, not the
     stream-json it runs on here, and Codex's turn/start outputSchema (in 0.164's strings) not at
     all; give theirs once measured."""
-    return isinstance(ctx.model, ClaudeNativeClient) and ctx.model.command == "claude"
+    claude = isinstance(ctx.model, ClaudeNativeClient) and ctx.model.command == "claude"
+    return claude and not ctx.in_turn
 
 
 def _needs_its_tools(model: object, tools: Collection[str]) -> bool:

@@ -57,6 +57,12 @@ test('a step added on the way that says no wait stands under all before it; thos
   ]
   const { boxes, lines } = mapOf(planWork([shows(list)], [at('A', 1, 1, 5), at('B', 2, 2, 6), at('T', 5, 20)]))
   expect(boxes.map(box => box.row)).toEqual([0, 0, 1, 2, 3, 4])
+  // One sent a message later was over at its report all the same.
+  const report = { id: 'r', run_id: 'w', from_agent_id: 'A', to_agent_id: 'w', kind: 'report' as const, content: '' }
+  const asked = planWork([shows([row(1, 'completed'), row(2)])], [at('A', 1, 1, 25), at('B', 2, 20)], {
+    channelMessages: [{ ...report, created_at: worker('A', 1, 5).created_at }],
+  })
+  expect(mapOf(asked).lines).toContain('1>2')
   expect(lines).toContain('4>5')
   // Nobody said what waits for what: who worked when does.
   const bare = [row(1, 'completed'), row(2, 'completed'), row(3)]
@@ -353,9 +359,11 @@ test('sent back: the step is in its second round, the line of its findings goes 
   const back = (all: typeof edges) => all.filter(e => e.findings).map(e => [e.source, e.target, e.findings])
   expect(back(edges)).toEqual([['step:w:6', 'step:w:4', 2]])
   // Mended: the round stays on the box, the line back is gone.
+  const mendedBy = (minute: number) =>
+    state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed' as const, ended_at: at(minute) } : a))
   const mended = mapOf({
     ...state,
-    agents: state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed', ended_at: at(25) } : a)),
+    agents: mendedBy(25),
     toolCalls: [...lists, shows(steps('completed', 'pending'))],
   })
   expect(mended.said(4)).toEqual(['done', 'Done, second round'])
@@ -363,22 +371,43 @@ test('sent back: the step is in its second round, the line of its findings goes 
   // Begun once more for another reason: what was mended is not said again.
   const third = mapOf({
     ...state,
-    agents: [
-      ...state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed' as const, ended_at: at(25) } : a)),
-      worker('Coder 4', 4, 30),
-    ],
+    agents: [...mendedBy(25), worker('Coder 4', 4, 30)],
     toolCalls: [...lists, shows(steps('completed', 'completed')), shows(steps('inProgress', 'pending'))],
   })
   expect(third.said(4)[1]).not.toContain('finding')
   expect(third.said(4)[1]).toContain('Third round')
   expect(back(third.edges)).toEqual([])
-  // Looked at again by the same agent: its new report, not the findings its record keeps of the first look.
-  const looked = mapOf({
+  // Looked at again by the same agent, which finds nothing: its step says so; the line back stays till the step is ticked.
+  const agents = state.agents.map(a => (a.id === 'Reviewer' ? { ...a, findings: [] } : a))
+  const looked = mapOf({ ...state, agents, toolCalls: [...lists, shows(steps('completed', 'completed'))] })
+  expect(looked.said(6)).toEqual(['done', 'No findings, second round'])
+  expect(back(looked.edges)).toEqual([])
+  // By a new Reviewer: the step goes by that look, and each box says what its own agent found.
+  const anew = mapOf({
     ...state,
-    agents: state.agents.map(a => (a.id === 'Reviewer' ? { ...a, report: 'Nothing left to change.' } : a)),
+    agents: [...mendedBy(25), worker('Reviewer 2', 6, 26, 30, { role_name: 'Reviewer', findings: [] })],
     toolCalls: [...lists, shows(steps('completed', 'completed'))],
   })
-  expect(looked.said(6)).toEqual(['done', 'Nothing left to change, second round'])
+  expect(anew.said(6)).toEqual(['done', 'No findings, second round'])
+  expect(anew.box(6).team.map(one => one.line)).toEqual(['2 findings', 'No findings'])
+  expect(back(anew.edges)).toEqual([])
+  // The first is asked something after that: its end moves, its look does not.
+  const asked = mapOf({
+    ...state,
+    agents: [
+      ...mendedBy(25).map(a => (a.id === 'Reviewer' ? { ...a, ended_at: at(32) } : a)),
+      worker('Reviewer 2', 6, 26, 30, { role_name: 'Reviewer', findings: [] }),
+    ],
+    channelMessages: [
+      found,
+      { ...found, id: 'r', from_agent_id: 'Reviewer', to_agent_id: 'w', kind: 'report', created_at: at(15) },
+    ],
+    toolCalls: [...lists, shows(steps('completed', 'completed'))],
+  })
+  expect(asked.said(6)).toEqual(['done', 'No findings, second round'])
+  const open = mapOf({ ...state, agents })
+  expect(open.said(4)).toEqual(['run', 'Second round: mends 2 findings'])
+  expect(back(open.edges)).toEqual([['step:w:6', 'step:w:4', 2]])
 })
 
 test('an agent that names no step, or one the list has not, stands beside the Orchestrator; one a step’s agent opened is of that step', () => {

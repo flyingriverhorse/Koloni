@@ -753,10 +753,10 @@ test('an approved plan has one line of its own down to the Lead of its work turn
   expect(approved(graph(['p']).edges)).toEqual([])
 })
 
-test('B-192: a suggestion is said apart from a finding left on the node line', () => {
+test('B-192: a suggestion is said apart from a finding on the node line', () => {
   const said = (what: string, blocking: boolean) => ({ what, kind: 'code' as const, role: 'Coder', blocking })
   expect(findingsLine([said('greet says Helo', true), said('rename x', false)])?.line).toBe(
-    '1 finding left, 1 suggestion → Coder ×2',
+    '1 finding, 1 suggestion → Coder ×2',
   )
   expect(findingsLine([said('rename x', false)])?.line).toBe('1 suggestion → Coder')
   expect(findingsLine([said('a', true), said('b', true)])?.line).toBe('2 findings → Coder ×2')
