@@ -171,7 +171,10 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
   a folder writes nothing at all). KOLONİ removes the folder at the end; on Windows what a test left in it may stay in
   your temp folder.
 - **No tool waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
-  levels](../use/permissions.md)).
+  levels](../use/permissions.md)). On a CLI run **Native**, the CLI's own check looks at its own tools.
+- **On a CLI run Native** an empty tile takes the CLI's own tool of that kind too: commands, the web and opening agents.
+  A few it cannot take. The **Tools** tab names those of this role in a line, and has no line where every tile holds
+  ([Tiles on a Native CLI](#tiles-on-a-native-cli)).
 - **Writing means a branch.** A role that can write files or run commands works on a branch of its own. One that can do
   neither looks at the work where it is, and so do the built-in **Reviewer** and **Security reviewer**, their commands
   too. Beside a role that cannot write files the Orchestrator reads "changes no files" when it picks one.
@@ -179,6 +182,23 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
   and **Diagram pictures** on its **Tools** tab. It is then told not to make the change through a command.
 - **A sub-agent has its own role's tools**, also those its opener lacks. MCP servers differ: an agent has none its
   opener lacks ([MCP servers](../tools/mcp.md)).
+
+### Tiles on a Native CLI
+
+| Empty tile | Claude Code | Codex | Copilot | agy |
+|---|---|---|---|---|
+| **Search the web** | does not search | does not search | does not search | does not search |
+| **Web requests** and **Read pages**, both | opens no page | its search, where the role has it, still opens pages | opens no page | opens no page |
+| **Open sub-agents** | opens none but the one that reads a page, where the role may open pages | opens none in any case | opens none | opens none |
+| Reading files | still reads | still reads, by command, where the role has **Run commands** | still reads | still reads |
+| One of **Write files** and **Edit files** | still does both | holds | still does both, where the role has **Run commands** | still does both |
+
+- **A role with Run commands** can reach the web by a command, on every model. Switch the web off on the [Tools
+  page](../tools/built-in.md#the-switches) to have such a command refused.
+- **While the Orchestrator plans** it has no web tools, on a CLI run Native either.
+- **Codex** leaves its connected apps off too where the role has not both, the search and a tile that opens pages. That it leaves
+  its search and its apps off is not measured for Native.
+- **An agy provider saved to only read** does not ask KOLONİ about its own tools: there the web tiles take nothing from it.
 
 ## Editing a role
 
@@ -242,9 +262,10 @@ one**.
 ### Runs as
 
 **Its own agent**, or, with **Run inside the CLI of the agent that opens it** ticked, a helper inside the CLI: Claude Code
-or GitHub Copilot, run **Native**, may then open the role as a sub-agent of its own. It is cheaper. In return it gets none of KOLONİ's tools, has no place of its own on the
-canvas, does not count toward the limits on sub-agents, and stops with its opener. In Copilot it runs on the opener's
-model. Not for the Orchestrator.
+or GitHub Copilot, run **Native**, may then open the role as a sub-agent of its own. It is cheaper. In return it works
+without its skills, MCP servers, knowledge, thinking level and KOLONİ's own tools, has no place of its own on the canvas,
+does not count toward the limits on sub-agents, and stops with its opener. In Copilot it runs on the opener's model. In
+Claude Code a role with web tools opens as its own agent where its opener has none. Not for the Orchestrator.
 
 ### Safety stop
 

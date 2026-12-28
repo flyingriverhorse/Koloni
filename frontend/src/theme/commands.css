@@ -1154,6 +1154,10 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-note);
 }
 
+.tool-sum + .ag-note {
+  margin-bottom: 12px;
+}
+
 .tool-sum b {
   color: var(--text);
   font-weight: var(--weight-strong);

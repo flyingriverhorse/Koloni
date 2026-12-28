@@ -74,6 +74,7 @@ def test_built_in_roles_match_the_design():
         "Copywriter",
         "Accessibility reviewer",
     ]
+    web = ["web_search", "http_request", "read_page"]
     assert tools["Lead"] == list(ALL_TOOLS)
     assert tools["Planner"] == READ + [
         "spawn_agent",
@@ -91,6 +92,7 @@ def test_built_in_roles_match_the_design():
         "edit_file",
         *DIAGRAM,
         "run_command",
+        *web,
         *BROWSER,
         *COMPUTER,
         "spawn_agent",
@@ -135,6 +137,7 @@ def test_built_in_roles_match_the_design():
         "write_file",
         "edit_file",
         "run_command",
+        *web,
         *BROWSER,
         *COMPUTER,
         "spawn_agent",
@@ -178,7 +181,9 @@ def test_built_in_roles_match_the_design():
     def without_browser(name):
         return [tool for tool in tools[name] if tool not in (*BROWSER, *COMPUTER, *DIAGRAM)]
 
-    assert tools["Data engineer"] == tools["ML engineer"] == without_browser("Coder")
+    # (0.2.4: the Coder's web aside too)
+    coder = [tool for tool in without_browser("Coder") if tool not in web]
+    assert tools["Data engineer"] == tools["ML engineer"] == coder
     assert tools["Data scientist"] == without_browser("Researcher")
     assert tools["Model evaluator"] == without_browser("Tester")
     assert tools["MLOps engineer"] == tools["DevOps"]

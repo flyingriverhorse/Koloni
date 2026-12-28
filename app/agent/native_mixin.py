@@ -89,13 +89,12 @@ OVER_LONGEST = 60.0
 # What a turn of a CLI's used (`_Watch.spent`), in the order `_cut` takes it.
 SPENT = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_creation_input_tokens")
 # What a CLI working with its own tools still needs KOLONİ for.
-# shortcut: not add_skill - a native CLI Orchestrator proposes no skill; add it here (and to its
-# rules' words) when one should.
 # notify as an API model's Orchestrator has it, over the same call (`_run_call`): only where the
 # project has somewhere to send it (`_lead_tools`), at its limits.
 COLLABORATION_TOOLS = (
     "spawn_agent",
     "create_role",
+    "add_skill",
     "ask_user",
     "message_agent",
     "discuss",
@@ -111,6 +110,9 @@ COLLABORATION_TOOLS = (
     "remember",
     "recall",
 )
+
+# The web tiles that open a page: either gives a CLI its own page read.
+PAGES = ("http_request", "read_page")
 
 NATIVE_NEEDS_THE_TOOLS = (
     "The {role} role cannot work on {provider}: there the CLI uses its own tools, which "
@@ -261,7 +263,8 @@ class NativeMixin:
         the CLI's own and, on Claude Code, its model where it runs on this agent's provider and that
         provider may run it. Nothing else of the role's or the user's goes. A role with no tools is
         not given (it would get every tool of the CLI); nor one that runs commands where this
-        agent's own run was started without them; nor, where this agent's own writes are withheld
+        agent's own run was started without them; nor, on Claude Code, one with web tools that run
+        was started without; nor, where this agent's own writes are withheld
         (it has no write tool), one that would change things (its Bash would write in that agent's
         folder, past any diff); nor one given no model here where this agent's own model is closed
         to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
@@ -299,6 +302,11 @@ class NativeMixin:
                     or name in given
                     or closed(role, named)
                     or ("run" in withheld and "run_command" in capped)
+                    or not copilot  # (inside Copilot no role has any)
+                    and (
+                        ("search" in withheld and "web_search" in capped)
+                        or ("fetch" in withheld and {*PAGES} & {*capped})
+                    )
                     or ("write" in withheld and can_change_things(capped))
                 ):
                     continue
@@ -423,15 +431,16 @@ class NativeMixin:
                 # A role with no write tool starts without its own writes (Claude Code).
                 ("write", any(tool in ctx.tools for tool in WRITE_TOOLS)),
                 ("run", "run_command" in ctx.tools),
-                # Its own web tools, where KOLONİ's are switched off on the Tools page.
-                ("search", "web_search" not in off),
-                ("fetch", "read_page" not in off),  # (off with http_request too)
+                # Its own web tools, by the role's web tiles as this turn has them: its search, and
+                # what opens a page (neither with Read pages off on the Tools page).
+                ("search", "web_search" in ctx.tools),
+                ("fetch", "read_page" not in off and bool({*PAGES} & {*ctx.tools})),
                 # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
-                # Nor its own sub-agents (Claude Code's Agent) where none may be opened at all - its
-                # one that reads a page stays - or where they would run on its model and that is
-                # closed to agents. (agy's: refused by KOLONİ's hook.)
-                ("spawn", "spawn_agent" not in off),
+                # Nor its own sub-agents (Claude Code's Agent) where the role opens none, or where
+                # they would run on its model and that is closed to agents - its one that reads a
+                # page stays. (agy's: refused by KOLONİ's hook.)
+                ("spawn", "spawn_agent" in ctx.tools),
                 ("agents", not self._closed_here(ctx)),
                 *((own, False) for own in sorted(claude_off(off))),
             )

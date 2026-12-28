@@ -76,7 +76,7 @@ KOLONİ's own words, as they appear on screen.
   An agent starts one; it has a token budget. See [Discussions](../agents/discussions.md).
 
 **Expert**
-: A role that uses a [knowledge](../knowledge.md#experts) in **Full**: its guide at each step, up to 12,000 characters.
+: A role that uses a [knowledge](../knowledge.md#experts) in **Full**: its guide at each step (a CLI: once, as it starts), up to 12,000 characters.
   What it may do is on its tiles, as for any role.
 
 **Fact**

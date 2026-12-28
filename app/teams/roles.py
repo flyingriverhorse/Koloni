@@ -98,7 +98,7 @@ EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
 # `_caps`), and one switched off in the middle of an answer is offered and run no more (`_offered`,
 # `_refuse_call`).
 # A CLI working natively loses its own of the same kind as an unticked tile takes them (`withheld`)
-# and, by these two switches alone, its web tools ("search" / "fetch"): Claude Code's WebSearch /
+# and its web tools too ("search" / "fetch"): Claude Code's WebSearch /
 # WebFetch, Codex's search. Copilot is given neither of its own: it has KOLONİ's over its bridge
 # (`native_mixin`). agy's are refused by KOLONİ's hook, by their names (`agy_tools.AGY_WITHHELD`).
 # shortcut: a CLI is given its tools once as it starts (KOLONİ's, switched off later, is refused
@@ -285,6 +285,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *WRITE,
             *DIAGRAM,
             "run_command",
+            *WEB,
             *BROWSER,
             *COMPUTER,
             "spawn_agent",
@@ -348,6 +349,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *READ,
             *WRITE,
             "run_command",
+            *WEB,
             *BROWSER,
             *COMPUTER,
             "spawn_agent",
