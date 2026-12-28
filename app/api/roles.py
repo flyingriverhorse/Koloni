@@ -513,7 +513,7 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
 
 
 @router.post("/{role_id}/keep", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
-def keep_role(role_id: str, request: Request, session: Session = Depends(get_session)):
+async def keep_role(role_id: str, request: Request, session: Session = Depends(get_session)):
     """The user's word on a role made for one chat: it is every chat's from now on, with no more
     than its proposal showed and its maker still has. Its line then says what was kept."""
     # A write first, that changes nothing: what its maker has cannot change until this commits.

@@ -358,6 +358,7 @@ def test_background_is_offered_to_the_api_orchestrator_at_its_own_work_only(
     runner = client.app.state.runner
     asked = SimpleNamespace(name="run_command")
     lead = SimpleNamespace(
+        cid="c",
         depth=0,
         answering=False,
         discussion=False,
