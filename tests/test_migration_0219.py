@@ -9,7 +9,6 @@ from pathlib import Path
 
 from alembic import command
 
-from app.teams.roles import BUILTIN_ROLES, HIVE_KEEPER, SCOUT
 from tests.test_migration_0002 import _config
 from tests.test_migration_0106 import _role
 
@@ -70,8 +69,3 @@ def test_an_edited_one_is_left_alone(tmp_path):
         _role(conn, "Hive keeper", EDITED, 1, "plan")
     command.upgrade(cfg, "0219")
     assert _said(db)["Hive keeper"] == EDITED
-
-
-def test_a_new_install_is_given_the_migrations_words():
-    assert BUILTIN_ROLES[HIVE_KEEPER].instructions == M.NOW_KEEPER
-    assert BUILTIN_ROLES[SCOUT].instructions == M.NOW_SCOUT

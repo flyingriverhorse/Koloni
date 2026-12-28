@@ -17,13 +17,9 @@ GAIN = {"Lead", "Coder", "Tester", "Researcher", "Debugger", "UI designer"}
 
 
 def test_who_tries_a_page():
-    # (K-belge-ciktilari's Designer and K-site-roller's three are made with them, by no migration.)
-    later = {"Designer", "SEO specialist", "Copywriter", "Accessibility reviewer"}
-    given = {name: spec for name, spec in BUILTIN_ROLES.items() if name not in later}
-    assert {name for name, spec in given.items() if set(BROWSER) <= set(spec.tools)} == GAIN
-    assert not any(
-        set(BROWSER) & set(spec.tools) for name, spec in given.items() if name not in GAIN
-    )
+    now = GAIN & BUILTIN_ROLES.keys()  # (two of them went with 0262)
+    assert {name for name, spec in BUILTIN_ROLES.items() if {*BROWSER} <= {*spec.tools}} == now
+    assert {name for name, spec in BUILTIN_ROLES.items() if {*BROWSER} & {*spec.tools}} == now
 
 
 def _frozen():

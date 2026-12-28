@@ -9,25 +9,17 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from app.teams.roles import BUILTIN_ROLES, HIVE_KEEPER
+from app.teams.roles import BUILTIN_ROLES
 from tests.test_migration_0002 import _config
 from tests.test_migration_0109 import _role
 
-GIVEN = {"Lead", "Planner", "Coder", "Data engineer", "ML engineer"}
 GAIN = {"Architect", "Debugger", "Product owner", "Spec writer", "DevOps", "MLOps engineer"}
-# ...and by 0261 the others that write and run commands, whose CLI run Native opens some of its own.
-WORKS = {"Refactorer", "Data analyst", "Performance engineer", "Database engineer"}
-WORKS |= {"Dependency keeper"}
 
 
 def test_who_may_open_a_helper():
-    # (the Product owner of 0121 is the Hive keeper since 0174)
-    now = {HIVE_KEEPER if name == "Product owner" else name for name in GAIN}
-    assert {
-        name for name, spec in BUILTIN_ROLES.items() if "spawn_agent" in spec.tools
-    } == GIVEN | now | WORKS
-    for name in now:  # (each is told what a helper is for)
-        assert "spawn_agent" in BUILTIN_ROLES[name].instructions, name
+    # (of the six there are since 0262)
+    may = {name for name, spec in BUILTIN_ROLES.items() if "spawn_agent" in spec.tools}
+    assert may == {"Lead", "Coder"}
 
 
 def _frozen():

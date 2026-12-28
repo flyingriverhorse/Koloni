@@ -30,7 +30,7 @@ def _held(db):
 def test_every_role_that_writes_and_runs_commands_gets_it():
     both = {*WRITE, "run_command"}
     works = {name for name, spec in BUILTIN_ROLES.items() if both <= {*spec.tools}} - {LEAD}
-    assert works == {*M.TOOLS}
+    assert works == {"Coder"} < {*M.TOOLS}  # (the others went with 0262)
     assert all({*WEB, "spawn_agent"} <= {*BUILTIN_ROLES[name].tools} for name in works)
 
 
@@ -51,10 +51,9 @@ def test_they_get_the_tiles_the_users_own_lists_stay_and_back(tmp_path):
     before = _held(db)
     command.upgrade(cfg, M.revision)
     after = _held(db)
-    # A new install has the same (and the Coder one more: migration 0262).
-    for name in M.TOOLS:
-        now = [one for one in BUILTIN_ROLES[name].tools if (name, one) != ("Coder", "show")]
-        assert after[name] == now, name
+    # A new install has the same (and one more: migration 0262).
+    assert after["Coder"] == [one for one in BUILTIN_ROLES["Coder"].tools if one != "show"]
+    assert all({*WEB, "spawn_agent"} <= {*after[name]} for name in M.TOOLS)
     assert after["Coder (built-in)"] == after["Coder"]
     for name in ("Debugger (built-in 2)", "DevOps (built-in)", "Refactorer (built-in)", "Mine"):
         assert after[name] == before[name], name

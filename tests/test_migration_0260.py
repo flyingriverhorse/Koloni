@@ -39,9 +39,10 @@ def test_the_roles_get_the_new_words_the_users_own_stay_and_back(tmp_path):
     before = _said(db)
     command.upgrade(cfg, M.revision)
     after = _said(db)
-    # A new install says the same (the Coder's went on: migration 0262).
+    # A new install says the same (the Coder's went on: migration 0262, where two others went).
     for name, (_old, new) in M.WORDS.items():
-        assert after[name] == new and BUILTIN_ROLES[name].instructions.startswith(new), name
+        assert after[name] == new, name
+        assert name not in BUILTIN_ROLES or BUILTIN_ROLES[name].instructions.startswith(new), name
     assert after["Reviewer (built-in)"] == after["Reviewer"]
     assert (after["Coder (built-in)"], after["Mine"]) == (MINE, was)
     command.downgrade(cfg, M.down_revision)

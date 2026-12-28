@@ -214,9 +214,7 @@ def _keep(row: sa.RowMapping) -> None:
 
 
 def upgrade() -> None:
-    op.add_column(
-        "roles", sa.Column("came_with", sa.Boolean(), nullable=False, server_default=sa.false())
-    )
+    op.add_column("roles", sa.Column("came_with", sa.Boolean(), nullable=True))
     for name, row in _roles():
         if name in GONE:
             parts = ("description", "instructions", "tools", "kind")

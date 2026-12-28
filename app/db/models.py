@@ -1152,7 +1152,7 @@ class Role(Base):
     builtin: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by_agent: Mapped[bool] = mapped_column(Boolean, default=False)
     # KOLONİ came with it before 0.2.4; kept as the user had changed it (0262): not of their making.
-    came_with: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    came_with: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # The model agents in this role use; None means the conversation's.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)

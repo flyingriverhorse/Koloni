@@ -154,9 +154,9 @@ def test_a_role_the_user_changed_stays_as_their_own(tmp_path):
     }
     assert after.keys() - kept == {*BUILTIN_ROLES, "Coder (built-in)", "Mine", "For a chat"}
     for name in ("Mine", "For a chat"):
-        assert after[name] == {**before[name], "came_with": 0}
+        assert after[name] == {**before[name], "came_with": None}
     mine = {**before["Coder (built-in)"], "description": after["Coder"]["description"]}
-    assert after["Coder (built-in)"] == {**mine, "came_with": 0}
+    assert after["Coder (built-in)"] == {**mine, "came_with": None}
     # Back: built in again, with the user's changes - but for one they gave another name since.
     with sqlite3.connect(db) as conn:
         conn.execute("UPDATE roles SET name = 'Lookout' WHERE id = 'Planner'")
