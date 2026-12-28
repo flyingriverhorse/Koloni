@@ -22,7 +22,7 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.judge import risk_judge
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.shell.command_facts import line_facts
-from app.shell.command_runner import AS_PATCH, AS_WRITE, refused_by_rule
+from app.shell.command_runner import AS_PATCH, AS_SERVER, AS_WRITE, refused_by_rule
 from app.shell.commands import with_cwd
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import start, start_in_mode, text
@@ -495,3 +495,16 @@ def test_a_models_call_id_named_as_kolonis_own_is_never_kolonis(make_client, wai
     assert not any(one.casefold().startswith(("koloni_", "cli_")) for one in ids)
     sent = [m.get("tool_call_id") for m in model.calls[-1] if m.get("role") == "tool"]
     assert sent == ids
+
+
+@pytest.mark.parametrize(
+    ("command", "hides"),
+    [
+        ("Start-Process node -ArgumentList server.js -WindowStyle Hidden", True),
+        ("nohup npm run dev &", True),
+        ("Start-Process notepad", False),
+        ("grep -rn nohups .", False),
+    ],
+)
+def test_a_server_refused_for_starting_out_of_sight_says_how_one_is_left_on(command, hides):
+    assert (AS_SERVER in refused_by_rule({}, command)) is hides

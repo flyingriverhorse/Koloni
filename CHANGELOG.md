@@ -67,6 +67,7 @@ How to write an entry (every release looks the same):
 ### Fixed
 
 - **Permissions**: at Full auto the judge no longer refuses an agent that clears its own trial folder under the computer's temp folder and puts a copy of your app there to try it.
+- **Permissions**: an agent refused for starting a server out of sight is told how a server is left on, so it can still open the page and try it.
 - **Chat**: when a CLI no longer has the chat's model, the message says to pick another one and how to read the CLI's list again ([docs](docs/models/providers.md)).
 - **Chat**: a plan that waits for your approval goes on waiting when you send something else in between. It moves to the newest answer; a new plan, or work done since, takes its place. Before, half a sentence sent by mistake left the plan where only **Reject** worked ([docs](docs/use/plan-first.md)).
 - **Chat**, **Canvas**: one-line texts of questions and results no longer show the `**` of bold words.
