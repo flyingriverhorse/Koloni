@@ -3152,7 +3152,7 @@ export interface paths {
         /**
          * Project File History
          * @description The last works KOLONİ has on record of one file, for the line over it in the
-         *     Workspace; the path is vetted as the file endpoints vet theirs (a secret: 404, nothing said).
+         *     Workspace; the path is vetted as the file endpoints vet theirs.
          */
         get: operations["project_file_history_api_projects__project_id__file_history_get"];
         put?: never;
@@ -4511,6 +4511,28 @@ export interface paths {
          * @description The user's OK of what the Lead answered for them: it leaves "Decided for you".
          */
         post: operations["ok_api_questions__question_id__ok_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quoted
+         * @description "Ask about these lines": the lines as they go into the message box. Of a file named like a
+         *     secret, now or before it was renamed, no value goes, of a `.env` the
+         *     names; any other's are as they are.
+         */
+        post: operations["quoted_api_quote_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7445,7 +7467,8 @@ export interface components {
         /**
          * GitChangeOut
          * @description A file changed in the working tree and not committed, for the Workspace's Changes tab: its
-         *     path from the project, and git's letter - M, A, D, R (by its new path), ? untracked.
+         *     path from the project, and git's letter - M, A, D, R (by its new path; `was`: the old one, left
+         *     out for any other), ? untracked.
          */
         GitChangeOut: {
             /** Path */
@@ -7455,6 +7478,8 @@ export interface components {
              * @enum {string}
              */
             status: "M" | "A" | "D" | "R" | "?";
+            /** Was */
+            was?: string | null;
         };
         /**
          * GitCommitIn
@@ -10033,6 +10058,8 @@ export interface components {
             kind: "dir" | "file";
             /** Name */
             name: string;
+            /** Secret */
+            secret: boolean;
             /** Size */
             size: number | null;
         };
@@ -10524,6 +10551,21 @@ export interface components {
             most: number;
             /** Provider */
             provider: string;
+        };
+        /**
+         * QuoteIn
+         * @description Lines the user picked to ask about, and the file they are of (None: of several). `was`: the
+         *     name it was renamed from. `part`: not whole lines - it may begin inside a value.
+         */
+        QuoteIn: {
+            /** Part */
+            part: boolean;
+            /** Path */
+            path: string | null;
+            /** Text */
+            text: string;
+            /** Was */
+            was?: string | null;
         };
         /** RawLine */
         RawLine: {
@@ -19659,6 +19701,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quoted_api_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */

@@ -95,7 +95,7 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
     - **When git is read.** When you open either place, after each press, when an answer ends and when you come back to the page. **Read
       git again** is in **All commands**.
     - Of a file too large to show whole (a diff over 256 KB), only the parts that changed are shown, with how many lines are left out
-      between them. If those are over 256 KB too, or the file is not text, it says so instead. A secret's lines are never shown.
+      between them. If those are over 256 KB too, or the file is not text, it says so instead.
 
 ## Commit { #commit }
 
@@ -213,7 +213,7 @@ there.
 that are not sent yet say so. At most three lanes are drawn; a commit past them is hollow, with no line.
 
 Choose a commit to see what it changed, file by file, the first one's lines already in sight. A merge shows what it brought into the
-branch. Up to 200 files are listed. Secrets, links and submodules are left out, and a large file shows only its changed parts. Nothing is checked out or
+branch. Up to 200 files are listed. Links and submodules are left out, and a large file shows only its changed parts. Nothing is checked out or
 changed. Select lines and press **Ask about this** to ask the Orchestrator about them. The newest commit has **Undo this commit** and **Change its message** while it is on no remote.
 
 ## Take back { #take-back }
@@ -262,8 +262,9 @@ now stays in the list and says why.
 
 ## Secrets
 
-A file with a secret's name (`.env`, a key; [the security model](../security/model.md)) is listed with "a secret: never shown".
-KOLONİ never keeps its bytes either. **Tick all** leaves it out, and says so. Ticking it by itself asks first: "Once
+You see a file with a secret's name (`.env`, a key) and its lines as any other file; the list says "secret" beside it. This is your page:
+agents are given no more of it than before ([the security model](../security/model.md#secrets)). KOLONİ does not keep its bytes
+when you throw it away. **Tick all** leaves it out, and says so. Ticking it by itself asks first: "Once
 committed, a secret stays in the repository's history." A hard link is asked about the same way, because its other name may be a
 key. A file reached through a link out of the project is not ticked at all.
 

@@ -3,12 +3,12 @@ Written before the code.
 
 The window lists a project's folders one level at a time and shows a file's text, read only.
 Nothing outside the project is listed or read, a link is not followed, a secret file (`.env`, a
-key) is neither listed nor read, and a file too large or not text says so instead of its content.
+key) is the user's own, listed with its mark and read (test_user_sees_secrets.py), and a file too large or not text says so instead of its content.
 
 Contract:
-- `GET /api/projects/{id}/files?path=<folder>` ("" for the root) → `[{name, kind: "dir"|"file", size}]`
+- `GET /api/projects/{id}/files?path=<folder>` ("" for the root) → `[{name, kind: "dir"|"file", size, secret}]`
 - `GET /api/projects/{id}/file?path=<file>` → `{text: str | None, size, binary, too_large}`
-- Outside the project, a secret, or a link → 4xx; an unknown project → 404.
+- Outside the project, or a link → 4xx; an unknown project → 404.
 """
 
 import pytest
@@ -39,13 +39,13 @@ def listed(client, pid, path=""):
     return {e["name"]: e for e in answer.json()}
 
 
-def test_the_root_lists_its_folders_and_files_but_no_secret(client, project):
+def test_the_root_lists_its_folders_and_files_a_secret_marked(client, project):
     found = listed(client, project)
     assert found["sub"]["kind"] == "dir" and found["node_modules"]["kind"] == "dir"
     assert found["hello.py"]["kind"] == "file" and found["hello.py"]["size"] == len(
         b"print('hi')\n"
     )
-    assert ".env" not in found and "id_rsa" not in found
+    assert found[".env"]["secret"] and found["id_rsa"]["secret"] and not found["sub"]["secret"]
 
 
 def test_a_folder_is_listed_one_level_down(client, project):
@@ -71,11 +71,10 @@ def test_nothing_outside_the_project_is_listed(client, project, path):
     assert client.get(f"/api/projects/{project}/files", params={"path": path}).status_code >= 400
 
 
-@pytest.mark.parametrize("path", [".env", "id_rsa", "../hello.py", "C:/Windows/win.ini"])
-def test_a_secret_or_an_outside_file_is_not_read(client, project, path):
+@pytest.mark.parametrize("path", ["../hello.py", "C:/Windows/win.ini"])
+def test_an_outside_file_is_not_read(client, project, path):
     answer = client.get(f"/api/projects/{project}/file", params={"path": path})
     assert answer.status_code >= 400
-    assert "s3cr3t-value" not in answer.text and "BEGIN KEY" not in answer.text
 
 
 def test_an_unknown_project_is_404(client, project):

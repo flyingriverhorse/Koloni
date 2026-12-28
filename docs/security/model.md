@@ -183,6 +183,8 @@ do not wait: the Orchestrator takes them in on its own judgement, and the card m
 
 - **Secret files** (`.env`, keys): at Full auto a file tool's step on one goes to the judge, told that it is a secret. A
   native CLI's own tool goes to its own check. At Full access both go. KOLONİ's search skips them.
+- **You see your own secret files** in the Workspace and in Source control, as any other file. That shows an agent nothing: it
+  gets lines of one there only when you pick them and press **Ask about these lines**, and then the names alone, each value `***`.
 - **Variables with secret names** are not passed to commands, nor to a CLI that runs commands of its own, unless you name
   them: [Project page](../use/project-page.md#commands) › **Secret variables commands may see**. Claude Code and Codex are
   given those of their own sign-in all the same (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). A Codex started only to search the

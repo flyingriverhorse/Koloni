@@ -5,7 +5,7 @@ import { askAbout, linesIn, type Picked } from './askAbout'
 
 /**
  * Slice 80: text selected in a `[data-ask]` place - a file view, a diff, the chat's messages (its value: the file's path,
- * or empty; `data-ask-commit`: of that commit) - shows a small "Ask about this" by it. It puts a quote into the message box, which goes to the Orchestrator
+ * or empty; `data-ask-commit`: of that commit; `data-ask-was`: the name it was renamed from) - shows a small "Ask about this" by it. It puts a quote into the message box, which goes to the Orchestrator
  * as any message. The first Tab goes to it, and Esc puts it away; it never takes the selection (read as it changes).
  */
 export function AskAboutThis() {
@@ -39,6 +39,7 @@ export function AskAboutThis() {
         picked: {
           path: root.getAttribute('data-ask') || null,
           commit: root.getAttribute('data-ask-commit'),
+          was: root.getAttribute('data-ask-was'),
           ...linesIn(root, range, said),
         },
         x: box.right,
