@@ -21,9 +21,7 @@ AS_THEY_WERE = (
 WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
 )
-TAKEN_BACK = (
-    " These were inProgress and are pending now: {ids}. Send a step that is done as completed."
-)
+TAKEN_BACK = " Back from inProgress to pending: {ids}; one that is done is sent as completed."
 NOT_FIT = f" At most {PLAN_STEPS} steps fit. Not shown: the last ones{{which}}."
 NOT_MET = " Not ticked, as nothing was said that shows it (shown_by): {points}."
 READ_MOST = 100  # steps of a call read at all
@@ -153,11 +151,11 @@ def begun_anew(steps: list[dict], before: list[dict]) -> bool:
 def taken_back(steps: list[dict], before: list[dict]) -> str:
     """What a call's result says of the steps that were inProgress and are pending again (haiku did
     four and sent each so, and the finished work stood with none ticked). It changes none."""
-    was = {one.get("id", one["step"]): one["status"] for one in before}
+    begun = {_same(one["step"]) for one in before if one["status"] == "inProgress"}
     back = [
         str(one["id"]) if "id" in one else f"“{one['step']}”"
         for one in steps
-        if one["status"] == "pending" and was.get(one.get("id", one["step"])) == "inProgress"
+        if one["status"] == "pending" and _same(one["step"]) in begun
     ]
     return TAKEN_BACK.format(ids=", ".join(back)) if back else ""
 

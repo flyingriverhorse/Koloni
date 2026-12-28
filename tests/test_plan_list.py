@@ -322,11 +322,11 @@ def test_a_step_taken_back_from_at_work_is_told_and_what_is_done_is_counted(
     bare = [{"step": "Read it", "status": "inProgress"}, {"step": "Mend it", "status": "pending"}]
     back = plan_list.taken_back([bare[0] | {"status": "pending"}, bare[1]], bare)
     assert back == plan_list.TAKEN_BACK.format(ids="“Read it”")
+    # Another step under the number of one at work was never begun.
+    assert plan_list.taken_back([row(1, step="Ship it")], [row(1, "inProgress")]) == ""
 
 
-def test_a_wholly_new_list_leaves_the_old_ones_agents_that_are_done(
-    make_client, wait_run, project_dir
-):
+def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, project_dir):
     new = [row(1, "inProgress", step="Mend the login"), row(2, step="Try it")]
     scout = {"role": "Scout", "task": "b"}
     held = Gate()
@@ -357,7 +357,7 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents_that_are_done(
     until_true(
         lambda: (
             {one["name"]: one["step"] for one in agents_of(client, cid)}
-            == {"Lead": None, "Coder": None, "Scout": 2, "Tester": 1}
+            == {"Lead": None, "Coder": None, "Scout": None, "Tester": 1}
         ),
         20,
     )

@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
 import type { View } from '../api/types'
+import type { PlanRow } from '../state/applyEvent'
+import { agent, note, run } from '../test-fixtures'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph, withPut } from './layout'
 import { at, mapOf, planWork, row, shows, worker } from './planMap.fixtures'
@@ -127,6 +129,33 @@ test('what agents made stands under their boxes, on a short line from each, and 
   const [line, card] = [put.lines['shared:output:w:Coder'], put.positions['output:w:Coder']]
   expect(line.y2).toBe(card.y)
   expect(card.x).toBe(auto.positions['output:w:Coder'].x + 500)
+})
+
+test('what was noted has its place too: by the agent’s step, and by the one Orchestrator of all the answers', () => {
+  const state = six()
+  const rows = JSON.parse(state.toolCalls[0].arguments) as { steps: PlanRow[] }
+  const all = {
+    ...state,
+    runs: [...state.runs, run('x', 'running', { woken: 'report', woken_by: 'w' } as never)],
+    agents: [...state.agents, agent('x')],
+    toolCalls: [...state.toolCalls, shows(rows.steps, undefined, 'x')],
+    boardPosts: [
+      note('n1', 'w', { agent_id: 'Coder' }),
+      note('n2', 'w', { agent_id: 'Scout' }),
+      note('n3', 'w', { agent_id: 'w' }),
+      note('n4', 'x', { agent_id: 'x' }),
+    ],
+  }
+  const { nodes, edges } = mapOf(all)
+  const cards = nodes.filter(node => node.kind === 'shared')
+  expect(cards).toHaveLength(4)
+  const from = cards.map(card => edges.find(e => e.target === card.id)?.source)
+  expect(from.sort()).toEqual(['agent:Scout', 'agent:x', 'agent:x', 'step:w:2'])
+  for (const direction of ['down', 'right'] as const) {
+    const layout = layoutGraph(nodes, edges, direction, 5)
+    expect(cards.filter(card => !layout.positions[card.id])).toEqual([])
+    expect(clean(nodes, edges, layout)).toEqual([])
+  }
 })
 
 test('what a step at work does now, on one row or two, moves nothing under it', () => {
