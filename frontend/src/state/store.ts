@@ -510,6 +510,12 @@ const middled = (s: AppStore, change: (one: Middle) => Middle) => ({
   middles: { ...s.middles, [s.projectId ?? '']: change(s.middles[s.projectId ?? ''] ?? NO_TABS) },
 })
 
+/** A node picked, or none: what the inspector shows. On a phone it lies over the Canvas's own tab: that one comes. */
+const picking = (s: AppStore, nodeId: string | null) => ({
+  selectedNodeId: nodeId,
+  ...(nodeId !== null && onPhone() && middled(s, one => onTab(one, MAP))),
+})
+
 /** What `openFiles` sets: a file - or the Workspace - asked for, of the project itself. */
 const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
   ...middled(s, one => askedFor(one, key)),
@@ -1732,7 +1738,7 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     select(nodeId) {
-      set({ selectedNodeId: nodeId })
+      set(s => picking(s, nodeId))
     },
 
     turnId: null,
@@ -1801,7 +1807,7 @@ export const useApp = create<AppStore>()((set, get) => {
     openChange(changeId) {
       const change = get().conv?.fileChanges.find(f => f.id === changeId)
       // B-127: one still in a copy is in no file of the project - the window said "It could not be read"; its diff is in the inspector.
-      if (change?.status === 'in_copy') return set({ selectedNodeId: `file:${change.id}` })
+      if (change?.status === 'in_copy') return set(s => picking(s, `file:${change.id}`))
       get().openFiles(change?.path)
     },
 

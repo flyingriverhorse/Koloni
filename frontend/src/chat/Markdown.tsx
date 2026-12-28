@@ -14,6 +14,7 @@ import {
 import ReactMarkdown, { type Components, type ExtraProps, type UrlTransform, defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { api } from '../api/client'
+import type { ProjectFound } from '../api/types'
 import { LONGEST_COLOURED, MOST_COLOURED, canColour, colour } from '../changes/highlight'
 import { type PickedLines, useApp } from '../state/store'
 import { codeKind, fileNamed } from './codeKind'
@@ -81,27 +82,42 @@ function FileLink({
   path,
   lines,
   code,
+  bare,
   children,
 }: {
   path: string
   lines?: PickedLines
   /** Written as code: it looks as any path in the words does. */
   code?: boolean
+  bare?: boolean
   children: ReactNode
 }) {
   const projectId = useApp(s => s.projectId)
-  const [notThere, setNotThere] = useState(false)
-  if (notThere || !projectId)
+  const [reason, setReason] = useState<string>()
+  if (reason || !projectId)
     return (
-      <code className="md-path" title={notThere ? 'Not a file of the project' : undefined}>
+      <code className="md-path" title={reason}>
         {children}
       </code>
     )
-  const open = () =>
-    api.get(`/projects/${projectId}/file?path=${encodeURIComponent(path)}`).then(
-      () => useApp.getState().openFiles(path, lines),
-      () => setNotThere(true),
-    )
+  const open = async () => {
+    let file = path
+    try {
+      if (bare) {
+        const url = `/projects/${projectId}/files/find?name=${encodeURIComponent(path)}`
+        const { paths, more } = await api.get<ProjectFound>(url)
+        const matches = paths.filter(one => one.split('/').at(-1) === path)
+        if (more || matches.length > 1) return setReason('Could not identify one file. Use the full path.')
+        if (!matches.length) return setReason('Not a file of the project')
+        file = matches[0]
+      }
+      await api.get(`/projects/${projectId}/file?path=${encodeURIComponent(file)}`)
+      const state = useApp.getState()
+      if (state.projectId === projectId) state.openFiles(file, lines)
+    } catch {
+      setReason('Not a file of the project')
+    }
+  }
   return (
     <button type="button" className="link-btn md-file" title={`${path}: open it in the Workspace`} onClick={open}>
       {code ? <code className="md-path">{children}</code> : children}
@@ -121,9 +137,9 @@ function Code({ node, className, ...props }: ComponentProps<'code'> & ExtraProps
   const kind = text.endsWith('\n') ? null : codeKind(text)
   const file = kind === 'path' && !linked && !inCopy(text) ? fileNamed(text) : null
   const to = file && linkTo(encodeURI(file), root)
-  if (to && 'project' in to)
+  if (file && to && 'project' in to)
     return (
-      <FileLink path={to.project} lines={to.lines} code>
+      <FileLink key={file} path={to.project} lines={to.lines} code bare={!/[/\\]/.test(file)}>
         {props.children}
       </FileLink>
     )

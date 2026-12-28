@@ -75,9 +75,12 @@ def _handed(folder: str, write: list[str], read: list[str]) -> bool:
     )
 
 
-def _shows_a_key(ws: Workspace, path: str) -> bool:
+def _shows_a_key(ws: Workspace | bytes, path: str) -> bool:
     """Whether read_file would show a key (`holds_a_key`) in a line of this file, as it cuts
     its lines."""
+    if isinstance(ws, bytes):
+        lines = ws.decode("utf-8", "replace").splitlines()
+        return any(holds_a_key(line[:MAX_LINE_CHARS]) for line in lines)
     try:
         return any(holds_a_key(line) for line, _length in ws.lines(path, MAX_LINE_CHARS))
     except WorkspaceError:

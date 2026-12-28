@@ -536,7 +536,12 @@ def _open(runner: AgentRunner, cid: str) -> list[_Asked]:
 
 
 def answered(
-    runner: AgentRunner, ctx: Ctx, to: str, body: str, files: list | None = None
+    runner: AgentRunner,
+    ctx: Ctx,
+    to: str,
+    body: str,
+    files: list | None = None,
+    addressed: str | None = None,
 ) -> str | None:
     """message_agent of the chat's Orchestrator to an agent whose question it has read (its note
     delivered to it): its answer - the oldest such question of that name -, with the files it
@@ -545,7 +550,11 @@ def answered(
     if ctx.depth or ctx.answering or ctx.discussion:
         return None
     asked = next(
-        (one for one in _notes(runner, ctx, read=True) if one.name.casefold() == to.casefold()),
+        (
+            one
+            for one in _notes(runner, ctx, read=True)
+            if one.ctx.agent_id == addressed or one.name.casefold() == to.casefold()
+        ),
         None,
     )
     if asked is None:

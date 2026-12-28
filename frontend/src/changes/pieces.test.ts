@@ -41,7 +41,7 @@ test('lines gone from the start of a file, and all of it gone but one', () => {
 test('a file written again since the diff was taken is not marked; line ends of Windows are no difference', () => {
   expect(marked(['one', 'two', 'other'], parseDiff(parts))).toBeNull()
   expect(marked(['one'], parseDiff(parts))).toBeNull()
-  expect(said(marked(['a', 'b'], parseDiff('@@ -1 +1,2 @@\n a\r\n+b\r')))).toEqual(['ctx 1 a\r', 'add 2 b\r'])
+  expect(said(marked(['a', 'b'], parseDiff('@@ -1 +1,2 @@\n a\r\n+b\r')))).toEqual(['ctx 1 a', 'add 2 b'])
 })
 
 test('what differs of a line, marked in its HTML with no tag crossed and an entity one character', () => {

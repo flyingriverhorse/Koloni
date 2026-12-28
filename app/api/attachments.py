@@ -101,6 +101,12 @@ async def add_project_file(
     return await _keep(session, request, conversation_id, shown, None, data)
 
 
+class QuoteFile(BaseModel):
+    path: str | None = Field(default=None, max_length=4000)
+    was: str | None = Field(default=None, max_length=4000)
+    text: str | None = None
+
+
 class QuoteIn(BaseModel):
     """Lines the user picked to ask about, and the file they are of (None: of several). `was`: the
     name it was renamed from. `part`: not whole lines - it may begin inside a value."""
@@ -109,6 +115,7 @@ class QuoteIn(BaseModel):
     was: str | None = Field(default=None, max_length=4000)
     part: bool
     text: str
+    files: list[QuoteFile] | None = None
 
 
 # `NAME=value`, `NAME: value`, `export NAME=value`, up to the value. (One that begins with `=`, or
@@ -127,17 +134,32 @@ def _names_alone(text: str, bare: bool) -> str:
     return "\n".join(out)
 
 
+def _quoted(text: str, path: str | None, was: str | None, part: bool) -> str:
+    names = [name for name in (path, was) if name]
+    if path and path.strip() and not any(map(is_secret, names)):
+        return text
+    # (in free notes, `secrets.txt`, a password may stand where a name does: nothing of a line goes)
+    free = any(is_secret(name) and ".env" not in PurePath(name).name.lower() for name in names)
+    return _names_alone(text, part or free)
+
+
 @router.post("/quote", dependencies=[Depends(require_own_origin)])
 def quoted(body: QuoteIn) -> dict[str, str]:
     """ "Ask about these lines": the lines as they go into the message box. Of a file named like a
     secret, now or before it was renamed, no value goes, of a `.env` the
     names; any other's are as they are."""
-    names = [name for name in (body.path, body.was) if name]
-    if body.path and not any(map(is_secret, names)):
-        return {"text": body.text}
-    # (in free notes, `secrets.txt`, a password may stand where a name does: nothing of a line goes)
-    free = any(is_secret(name) and ".env" not in PurePath(name).name.lower() for name in names)
-    return {"text": _names_alone(body.text, body.part or free)}
+    files = body.files
+    if files is None:
+        return {"text": _quoted(body.text, body.path, body.was, body.part)}
+    if (
+        body.path is not None
+        or body.was is not None
+        or len(files) < 2
+        or any(not f.path or not f.path.strip() or f.text is None for f in files)
+        or "\n".join(f.text or "" for f in files) != body.text
+    ):
+        return {"text": _names_alone(body.text, body.part)}
+    return {"text": "\n".join(_quoted(f.text or "", f.path, f.was, body.part) for f in files)}
 
 
 @router.post(

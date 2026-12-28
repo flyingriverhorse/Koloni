@@ -31,5 +31,6 @@ export function codeKind(text: string): 'path' | 'command' | null {
 /** The file an inline code span names, its line kept (`lib/shop.js:12`); null: a folder, a pattern, no path at all. */
 export function fileNamed(text: string): string | null {
   const name = text.replace(/^(["'])(.+)\1$/, '$2')
-  return codeKind(text) === 'path' && EXTENSION.test(name.replace(LINES, '')) && !/[*?{}<>|$]/.test(name) ? name : null
+  const file = name.replace(LINES, '')
+  return codeKind(text) === 'path' && file.search(EXTENSION) > 0 && !/[*?{}<>|$]/.test(name) ? name : null
 }

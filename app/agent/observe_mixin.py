@@ -29,7 +29,7 @@ from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISH
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
 from app.judge.masking import masked
-from app.llm import told_changes
+from app.llm import raw, told_changes
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import CLAUDE_WRITES
 from app.shapes.serialize import command_event, command_out, file_change_out
@@ -103,7 +103,8 @@ MAX_CHANGES_PER_LOOK = 200
 def _kept(said: str) -> str:
     """What a CLI's own tool answered, as it is kept on record: its start and, where that is not
     all, KOLONİ's word that it is not - a later answer's model, sent the record, would else take
-    the CLI's whole reading of a file for one cut off there."""
+    the CLI's whole reading of a file for one cut off there. The secrets KOLONİ knows are masked."""
+    said = raw.hidden(said)
     if len(said) <= OBSERVED_RESULT_CHARS:
         return said
     return said[:OBSERVED_RESULT_CHARS] + KEPT_CUT

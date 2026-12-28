@@ -22,6 +22,8 @@ import pytest
 if importlib.util.find_spec("app.workspace.views") is None:
     pytest.skip("slice 39 is not built yet", allow_module_level=True)  # written before the code
 
+from app.workspace import Workspace, WorkspaceError  # noqa: E402
+from app.workspace.views import check_shown  # noqa: E402
 from tests.test_agent_writes import write  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
@@ -153,8 +155,44 @@ def test_an_agent_shows_a_picture_of_the_project(make_client, wait_run, project_
     assert answer.headers["content-type"] == "image/png"
 
 
-@pytest.mark.parametrize("where", ["above", "absolute", "unc", "missing", "other kind", "linked"])
-def test_show_puts_nothing_outside_the_project_missing_or_of_another_kind_before_the_user(
+def test_show_checks_text_before_listing_it(project_dir):
+    ws = Workspace(project_dir)
+    assert check_shown(ws, "hello.py") == "hello.py"
+    for path, data in (
+        ("bad.js", b"\0"),
+        ("bad.json", b"\xff"),
+        ("large.txt", b"x" * 262145),
+        (".env", b"SECRET=abc"),
+        (".koloni/worktrees/agent/config.js", b"{}"),
+    ):
+        file = project_dir / path
+        file.parent.mkdir(exist_ok=True, parents=True)
+        file.write_bytes(data)
+        with pytest.raises(WorkspaceError):
+            check_shown(ws, path)
+
+
+@pytest.mark.parametrize("path", ["shop.js", "shop.json", "Makefile", "hello.py"])
+def test_show_reads_text_only_on_request(make_client, wait_run, project_dir, path):
+    file = project_dir / path
+    file.write_bytes(b"{}")
+    client, _model = make_client([show(path), text("ok")])
+    cid, run_id = start(client, project_dir)
+    wait_run(client, cid, run_id)
+    (view,) = views(client, cid)
+    assert (view["kind"], view["path"]) == ("text", path)
+    answer = client.get(view["url"])
+    assert answer.headers["content-type"].startswith("text/plain") and answer.text == "{}"
+    assert client.get(view["url"], headers={"X-KOLONI-Key": ""}).status_code == 401
+    (project_dir / "other.js").write_bytes(b"other")
+    assert client.get(view["url"].replace(path, "other.js")).status_code == 404
+    for data, status in [(b"\x00", 404), (b"\xff", 404), (b"x" * 262145, 413)]:
+        file.write_bytes(data)
+        assert client.get(view["url"]).status_code == status
+
+
+@pytest.mark.parametrize("where", ["above", "absolute", "unc", "missing", "linked"])
+def test_show_puts_nothing_outside_the_project_or_missing_before_the_user(
     make_client, wait_run, project_dir, tmp_path, where
 ):
     outside = tmp_path / "outside.png"  # a real picture, of a kind that is shown
@@ -166,7 +204,6 @@ def test_show_puts_nothing_outside_the_project_missing_or_of_another_kind_before
         "absolute": str(outside),
         "unc": "\\\\127.0.0.1\\" + str(outside).replace(":", "$", 1),
         "missing": "missing.png",
-        "other kind": "hello.py",
         "linked": "linked.png",
     }[where]
     client, _model = make_client([show(path), text("ok")])

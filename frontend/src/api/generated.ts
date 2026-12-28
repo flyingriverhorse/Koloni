@@ -10556,12 +10556,23 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /** QuoteFile */
+        QuoteFile: {
+            /** Path */
+            path?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Was */
+            was?: string | null;
+        };
         /**
          * QuoteIn
          * @description Lines the user picked to ask about, and the file they are of (None: of several). `was`: the
          *     name it was renamed from. `part`: not whole lines - it may begin inside a value.
          */
         QuoteIn: {
+            /** Files */
+            files?: components["schemas"]["QuoteFile"][] | null;
             /** Part */
             part: boolean;
             /** Path */
@@ -11949,7 +11960,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "html" | "svg" | "md" | "image" | "drawio" | "pdf" | "docx" | "xlsx" | "pptx";
+            kind: "html" | "svg" | "md" | "image" | "drawio" | "pdf" | "docx" | "xlsx" | "pptx" | "text";
             /** Note */
             note: string | null;
             /** Path */

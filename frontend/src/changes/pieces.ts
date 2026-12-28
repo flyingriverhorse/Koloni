@@ -14,6 +14,18 @@ export type Piece = number | { at: number; count: number; sent: boolean }
 export type Fold = Exclude<Piece, number>
 type Row = Fold | [number | null, number | null]
 
+export interface LineRange {
+  from: number
+  to: number
+  removed: boolean
+}
+
+export function numberIn(line: DiffLine, range: LineRange, old = false) {
+  if (range.removed !== (line.kind === 'del') || (old && !range.removed)) return null
+  const no = range.removed ? line.oldNo : line.newNo
+  return no !== null && no >= range.from && no <= range.to ? no : null
+}
+
 /** The lines shown: an unchanged run kept to AROUND lines beside a change, unless opened. */
 export function piecesOf(lines: DiffLine[], opened: ReadonlySet<number>): Piece[] {
   const out: Piece[] = []
@@ -104,7 +116,7 @@ export function marked(text: string[], changed: DiffLine[]): DiffLine[] | null {
       // (nothing left of the part: the number is of the line before it)
       upTo(Number(start) + Number(count === '0'))
     } else if (line.kind === 'del') out.push(line)
-    else if (line.newNo !== at || line.text.replace(/\r$/, '') !== text[at - 1]) return null
+    else if (line.newNo !== at || line.text !== text[at - 1]) return null
     else {
       out.push(line)
       at++

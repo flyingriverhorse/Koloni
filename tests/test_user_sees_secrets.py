@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app import git
+from app.api import attachments
 from app.memory import code_map, knowledge
 from app.workspace import Workspace, WorkspaceError, koloni, project_files, project_map, views
 from tests.test_git_view import (
@@ -237,6 +238,28 @@ def test_a_line_quoted_from_it_says_its_name_and_never_its_value(quoted, line, s
     assert quoted(f"A=1\r\n{line}\nB=2") == f"A=***\n{said}\nB=***"
     # (picked inside a line: what stands before a `=` there may be the value's)
     assert quoted(line, part=True) == ("***" if line else "")
+
+
+def test_a_commit_quote_must_account_for_every_line_by_file():
+    def given(files):
+        body = attachments.QuoteIn(path=None, part=False, text=text, files=files)
+        return attachments.quoted(body)["text"]
+
+    plain = {"path": "shop.js", "text": "a=1\nb=2"}
+    secret = {"path": ".env", "text": "KEY=abc"}
+    text = "a=1\nb=2\nKEY=abc"
+    assert given([plain, secret]) == "a=1\nb=2\nKEY=***"
+    renamed = {**secret, "path": "shop.txt", "was": "secrets.txt"}
+    assert given([plain, renamed]) == "a=1\nb=2\n***"
+    for files in (
+        [plain],
+        [secret, plain],
+        [plain, {"text": secret["text"]}],
+        [plain, {"path": "x"}],
+        [plain, {**secret, "path": " "}],
+        [plain, {**secret, "text": "KEY=other"}],
+    ):
+        assert given(files) == "a=***\nb=***\nKEY=***"
 
 
 def test_whose_lines_are_quoted_so(quoted):

@@ -184,7 +184,15 @@ def look(project: Path) -> dict | None:
             return None
         off = core._no_filters(project, git, core._left(until))
         status = core._said(
-            project, git, until, "status", "--porcelain", "--ignore-submodules=all", **off
+            project,
+            git,
+            until,
+            "status",
+            "--porcelain=v2",
+            "-z",
+            "--untracked-files=all",
+            "--ignore-submodules=all",
+            **off,
         )
         rows = core._said(project, git, until, *core.REFS)
         if status is None or rows is None:
@@ -246,7 +254,7 @@ def look(project: Path) -> dict | None:
     here = core.folder_key(str(project), project)
     return {
         **seen,
-        "changed": len(status.splitlines()),
+        "changed": core._changed_count(status),
         "branches": branches,
         "current": current,
         "worktrees": [
@@ -254,6 +262,12 @@ def look(project: Path) -> dict | None:
             for one in seen["worktrees"]
         ],
     }
+
+
+def _changed_count(status: str) -> int:
+    seen = core._parsed(status)
+    groups = ("staged", "changed", "untracked", "conflicted")
+    return len({entry["path"] for group in groups for entry in seen[group]})
 
 
 def _letter(xy: str) -> str:

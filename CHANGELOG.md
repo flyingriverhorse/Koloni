@@ -23,6 +23,8 @@ How to write an entry (every release looks the same):
 
 ### Added
 
+- **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](docs/tools/built-in.md)).
+- **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](docs/use/workspace.md#a-file)).
 - **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. What waits for you comes first, with **Approve** and **Reject**. Where nothing changed it shows the project's README ([docs](docs/use/workspace.md#the-workspace)).
 - **Workspace**: go through a file's changes with two arrows, and see in the whole file where lines were removed. A press on the mark shows them.
 - **Workspace**: click a line's number, or drag over several, and press **Ask about these lines** to put them into your message. A box goes to a line by its number.
@@ -31,16 +33,20 @@ How to write an entry (every release looks the same):
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](docs/use/candidates.md)).
 - **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](docs/use/plan-first.md#after-you-approve)).
 - **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Agents**: an agent can run your app on its own branch. The Orchestrator has files git ignores copied into the agent's folder, such as a local config; your `.env` or a key goes only if you allow it in the chat. The copies are never committed or taken in, and their secrets are masked in the chat and the records ([docs](docs/use/workspace.md#run-the-app)).
+- **Agents**: each agent on a branch is told a free port of its own, so two can run your app at once.
 - **Agents**: an agent looks at the page it built in a narrow window and in the dark theme too, and is told when the page is wider than its window. Before, it always saw it 1280 pixels wide ([docs](docs/tools/built-in.md#browser)).
 - **Canvas**: an approved plan, or a list of three steps or more that the Orchestrator numbered, is drawn as a map of its steps: what waits for what, which agent is at work on which step and what came of it, what was left out or added, and a line back to a step a review sent back. Several ways tried in one step are lines in its box, and what an agent made stands under its step. Older chats stay as they were ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas**: under the last step stands when the job is done, in the Orchestrator's words, and what showed each point. One that nothing showed gets no tick ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ### Changed
 
+- **Models**: the window where you pick a chat's model says that this model leads the work, so a strong one is worth it ([docs](docs/models/providers.md)).
 - **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](docs/use/workspace.md#the-workspace)).
 - **Workspace**: the list says "changed", "new", "deleted" or "waits" in words instead of M, A and D. In a git project it marks your own edits too.
 - **Workspace**: a file that changed opens on its **Changes**, and **File** shows all of it. **Revert** there is now **Put it back as it was**: under **More**, or over the lines in a folder without git.
 - **Source control**: a file in the small window opens in its tab.
+- **Workspace** and **Source control**: files named like a secret (`.env`, a key) are shown to you like any other file, with the word "secret" beside them. Before, the Workspace left them out and Source control hid their lines. Agents are given no more of them than before: of lines you ask about no value goes (`API_KEY=***`), and **Tick all** still leaves them out ([docs](docs/use/source-control.md#secrets)).
 - **Tools**: every tool on the **KOLONİ's tools** tab has a switch now, not only a few. Switched off, no agent is given it, the Orchestrator included, whatever its role says: **Run commands**, **Write files**, **Open sub-agents**, **Ask questions**, **Show you a file** and the rest. A CLI run Native loses its own tools of the same kind too, its commands, writes, reads and sub-agents; the guide says what a switch cannot take from which CLI. The agent is told what is off, uses what it still has and says where the task needed one; the role keeps its tile. What you had switched off stays off ([docs](docs/tools/built-in.md#the-switches)).
 - **Agents**: an Orchestrator that may open no agents, by the switch or by its own tile, keeps what opens none: git, waiting for GitHub's checks, the steps of a longer job, agreeing on a plan, the advisor, its notes, and seeing and stopping an agent still at work. Before, it lost all of them with **Open sub-agents** ([docs](docs/tools/built-in.md#the-orchestrators-own-tools)).
 - **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](docs/agents/roles.md)).
@@ -50,11 +56,16 @@ How to write an entry (every release looks the same):
 - **Agents**: after big work that shows on the screen, the Orchestrator is told to have a **Tester** use it as you would. The Tester's words say so now; a Tester whose words you changed keeps yours ([docs](docs/agents/roles.md)).
 - **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](docs/automation/todo.md#follow-up-tasks)).
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
-- **Workspace** and **Source control**: files named like a secret (`.env`, a key) are shown to you like any other file, with the word "secret" beside them. Before, the Workspace left them out and Source control hid their lines. Agents are given no more of them than before: of lines you ask about no value goes (`API_KEY=***`), and **Tick all** still leaves them out ([docs](docs/use/source-control.md#secrets)).
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](docs/use/ready.md#a-secret)).
 
 ### Fixed
 
+- **Agents**: messages reach agents by the name and short ID on a report, such as `Coder 2 #e9c744` ([docs](docs/tools/built-in.md)).
+- **Source control**: the **Changes** count matches the file list, including individual files in new folders ([docs](docs/use/source-control.md#everyday-use)).
+- **Chat**: click `shop.js:12` to open the only file named `shop.js` in the project at line 12. An extension alone stays plain text ([docs](docs/use/workspace.md#a-file)).
+- **Workspace**: added lines in Windows files no longer show an extra `\r` at the end ([docs](docs/use/workspace.md#a-file)).
+- **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](docs/use/source-control.md#fetch-pull-and-push)).
+- **Source control**: when you ask about lines across files in a commit, only files named like secrets have their values hidden ([docs](docs/use/source-control.md)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
 - **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](docs/automation/todo.md#working-through-to-do)).
@@ -75,6 +86,10 @@ How to write an entry (every release looks the same):
 - **Chat**: `take_in` with an agent's name takes the one piece that waits under it. Once that agent had gone on in a later answer, the Orchestrator was told that the name "names more than one piece", with one listed.
 - **Workspace**: when two agents add the same new file, such as `.gitignore`, the second one's work can go in too. It was held back for good as "the project's own file there". Now it is a clash as in any file: its agent puts the two together, and it goes in. A file of yours that git does not have is still never written over, and the Orchestrator can tell you which one it is ([docs](docs/use/workspace.md#when-merge-waits)).
 - **Workspace**: taking an agent's work in, or merging another branch in, no longer loses your edits in a file you marked with `git update-index --assume-unchanged`. Git could throw them away when it stopped half way. KOLONİ names the file, changes nothing and says how to go on ([docs](docs/use/source-control.md#fetch-pull-and-push)).
+
+### Security
+
+- **CLIs**: what a CLI run Native reads with its own tools is kept in the chat with the secrets KOLONİ knows shown as `***`. Before, only its commands' output was.
 
 ## [0.2.3] - 2026-12-27
 

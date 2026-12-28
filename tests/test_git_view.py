@@ -74,6 +74,12 @@ def test_status_says_the_branch_and_how_many_files_are_not_committed(repo):
     (repo / "a.txt").write_text("changed\n")
     (repo / "new.txt").write_text("new\n")
     assert git.look(repo)["changed"] == 2
+    (repo / "new").mkdir()
+    for name in ("one", "two"):
+        (repo / "new" / name).write_text(name)
+    (repo / ".koloni" / "tmp").mkdir(parents=True, exist_ok=True)
+    (repo / ".koloni" / "tmp" / "ours").write_text("private")
+    assert git.look(repo)["changed"] == 4
 
 
 def test_other_branches_are_ahead_behind_and_joined_or_not(repo):

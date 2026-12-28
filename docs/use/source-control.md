@@ -6,7 +6,7 @@
 
 ## Everyday use
 
-1. **Open it.** Click **Changes** at the right end of the row over the canvas. Its number is how many files changed.
+1. **Open it.** Click **Changes** at the right end of the row over the canvas. Its number counts each changed file once, including each file in a new folder.
 2. **Tick the files** the commit is to hold, or press **Tick all**. Secrets are left out.
 3. **Say what the commit is about** and press **Commit 3 files**, or **Ctrl+Enter** (**⌘+Enter** on a Mac).
 4. **Send it.** The same button is then **Push 1 commit**, or **Publish this branch** the first time.
@@ -139,8 +139,9 @@ They do what you would type in a terminal, with your remote, your credentials an
 
 Pull waits while an agent works in the project. No pull sets anything aside: over files you have not committed, git refuses. Git itself writes over a
 file it ignores, such as a local config, where the remote has one of that name: KOLONİ looks first, names it and pulls nothing. Move
-it aside, then pull again. A file you marked with `git update-index --assume-unchanged` stops a merge that could write it, as git could lose
-your edits in it: keep a copy, take the mark off as the message says, and try again.
+it aside, then pull again. A file marked `--assume-unchanged` stops a merge that could overwrite it. If Git stops a pull
+over a file marked `--assume-unchanged` or `--skip-worktree`, keep a copy of your edits, remove the mark as the message
+explains and try again.
 
 **Three pushes ask once more.** The question starts on **Not now**:
 
@@ -214,7 +215,9 @@ that are not sent yet say so. At most three lanes are drawn; a commit past them 
 
 Choose a commit to see what it changed, file by file, the first one's lines already in sight. A merge shows what it brought into the
 branch. Up to 200 files are listed. Links and submodules are left out, and a large file shows only its changed parts. Nothing is checked out or
-changed. Select lines and press **Ask about this** to ask the Orchestrator about them. The newest commit has **Undo this commit** and **Change its message** while it is on no remote.
+changed. Select lines and press **Ask about this** to ask the Orchestrator about them. You can select lines across files.
+Only files named like secrets have their values hidden. If KOLONİ cannot tell which lines belong to which file, it hides
+all the values. The newest commit has **Undo this commit** and **Change its message** while it is on no remote.
 
 ## Take back { #take-back }
 

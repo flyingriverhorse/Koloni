@@ -1,7 +1,18 @@
 import { Fragment, type MouseEvent, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Sign } from '../changes/DiffView'
 import type { DiffLine } from '../changes/parseDiff'
-import { type Fold, type Piece, between, goneAt, piecesOf, placesOf, rowsOf, withMark } from '../changes/pieces'
+import {
+  type Fold,
+  type LineRange,
+  type Piece,
+  between,
+  goneAt,
+  numberIn,
+  piecesOf,
+  placesOf,
+  rowsOf,
+  withMark,
+} from '../changes/pieces'
 import { useColours } from '../changes/useColours'
 import { useApp } from '../state/store'
 
@@ -38,6 +49,7 @@ export const Line = memo(function Line(p: LineProps) {
     <div
       className={className.filter(Boolean).join(' ')}
       data-line={p.now ?? undefined}
+      data-removed={p.kind === 'del' ? p.no : undefined}
       data-place={p.place}
       {...(p.shown && { 'data-focus': '', tabIndex: -1 })}
     >
@@ -107,9 +119,6 @@ function wholeOf(lines: DiffLine[], opened: ReadonlySet<number>): (Piece | Gone)
   return out
 }
 
-const isIn = (line: number | null, range: readonly [number, number] | null) =>
-  line !== null && range !== null && line >= range[0] && line <= range[1]
-
 interface Props {
   path: string
   lines: DiffLine[]
@@ -117,8 +126,8 @@ interface Props {
   whole: boolean
   /** Before and after side by side. */
   split?: boolean
-  picked: readonly [number, number] | null
-  onPick(from: number, to: number): void
+  picked: LineRange | null
+  onPick(from: number, to: number, removed: boolean): void
   /** Under the last line picked. */
   children?: ReactNode
   /** The place that changed gone to last, by its number. */
@@ -141,30 +150,34 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
     if (focus !== null) box.current?.querySelector<HTMLElement>('[data-focus]')?.focus()
   }, [focus])
   // Where a drag over the numbers began; null: none is on.
-  const [from, setFrom] = useState<number | null>(null)
+  const [from, setFrom] = useState<{ no: number; removed: boolean } | null>(null)
   const pressed = useRef({ x: 0, y: 0 })
   useEffect(() => {
     const end = () => setFrom(null)
     window.addEventListener('mouseup', end)
     return () => window.removeEventListener('mouseup', end)
   }, [])
-  const lineAt = (event: MouseEvent, of: string) =>
-    Number((event.target as Element).closest(of)?.closest<HTMLElement>('[data-line]')?.dataset.line) || null
+  const lineAt = (event: MouseEvent) =>
+    (event.target as Element).closest<HTMLElement>('[data-line], [data-removed]')?.dataset
   function onMouseDown(event: MouseEvent) {
-    const at = event.button === 0 ? lineAt(event, '.diff-no') : null
-    if (at === null) return
+    if (event.button !== 0 || !(event.target as Element).closest('.diff-no')) return
+    const data = lineAt(event)
+    if (!data) return
+    const removed = data.removed !== undefined
+    const at = Number(data.removed ?? data.line)
     // (nor is text selected as the pointer goes on)
     event.preventDefault()
     pressed.current = { x: event.clientX, y: event.clientY }
-    const first = event.shiftKey && picked ? picked[0] : at
-    setFrom(first)
-    onPick(first, at)
+    const first = event.shiftKey && picked?.removed === removed ? picked.from : at
+    setFrom({ no: first, removed })
+    onPick(first, at, removed)
   }
   function onMouseOver(event: MouseEvent) {
     // (a pointer that stood still while the lines moved under it, at the file's end, drags nothing)
     const still = event.clientX === pressed.current.x && event.clientY === pressed.current.y
-    const at = from === null || still ? null : lineAt(event, '[data-line]')
-    if (at !== null) onPick(from!, at)
+    if (!from || still) return
+    const at = lineAt(event)?.[from.removed ? 'removed' : 'line']
+    if (at) onPick(from.no, Number(at), from.removed)
   }
 
   const line = (i: number, as: 'line' | 'half' = 'line', old = false) => {
@@ -182,7 +195,7 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
         html={html?.[i] ?? null}
         from={differs[i]?.[0]}
         to={differs[i]?.[1]}
-        picked={isIn(now, picked)}
+        picked={picked !== null && numberIn(lines[i], picked, old) !== null}
         place={place}
         here={place !== undefined && place === here}
         shown={now !== null && kind === 'ctx' && focus !== null && oldNo === focus}
@@ -225,12 +238,10 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
     )
   }
   // (once let go: put under each line dragged over it is laid out anew each time)
-  const last = from === null ? picked?.[1] : undefined
-  /** A piece, and what is said under the last line picked. */
   const drawn = (key: number, of: number | null, piece: ReactNode) => (
     <Fragment key={key}>
       {piece}
-      {of !== null && last !== undefined && lines[of].newNo === last && children}
+      {!from && picked && of !== null && numberIn(lines[of], picked) === picked.to && children}
     </Fragment>
   )
   const pieces = whole ? wholeOf(lines, gone) : piecesOf(lines, opened)
@@ -248,7 +259,7 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
               Array.isArray(row)
                 ? drawn(
                     key,
-                    row[1],
+                    picked?.removed ? row[0] : row[1],
                     <div className="diff-row">
                       {row[0] === null ? <div className="diff-half diff-none" /> : line(row[0], 'half', true)}
                       {row[1] === null ? <div className="diff-half diff-none" /> : line(row[1], 'half')}

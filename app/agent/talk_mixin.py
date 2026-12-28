@@ -20,11 +20,13 @@ from app.agent import asks_open, candidates_plans, lead_questions, message_modes
 from app.agent.cards import _cannot_write
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _ById, _lines_written_out
+from app.agent.take_in_mixin import HANDLE, _is
 from app.agent.words import ANSWER_TOOLS, CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
 from app.db.models import (
     Agent,
     BoardPost,
     Conversation,
+    Merge,
     Message,
     Run,
     ShownFile,
@@ -355,6 +357,7 @@ class TalkMixin:
             # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
+        self._offer_bring(ctx, schemas)
         self._at_work_offered(ctx, schemas)  # (background, stop_agent)
         if (
             getattr(ctx.model, "collaborates", True)
@@ -543,6 +546,26 @@ class TalkMixin:
             found.append((other, kind))
         return found
 
+    def _addressed(self: "AgentRunner", ctx: Ctx, to: str) -> str | None:
+        match = HANDLE.match(to)
+        if not match:
+            return None
+        name, prefix = match.groups()
+        with self._factory() as session:
+            agents = session.scalars(
+                select(Agent)
+                .join(Run, Run.id == Agent.run_id)
+                .where(
+                    Run.conversation_id == ctx.cid,
+                    or_(
+                        Agent.id.startswith(prefix),
+                        Agent.id.in_(select(Merge.agent_id).where(Merge.id.startswith(prefix))),
+                    ),
+                )
+            )
+            ids = [agent.id for agent in agents if _is(agent, name.casefold())]
+        return ids[0] if len(ids) == 1 else None
+
     async def _message(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
         """message_agent: give another agent a turn on a message, and return its reply. A name
         that no agent of this turn has may be that of an agent of an earlier turn of the topic:
@@ -567,15 +590,26 @@ class TalkMixin:
             raise ToolError("you cannot message yourself")
         body = self._plans_said(ctx, body)
         handed_files = self._named_files(ctx, args.get("attachments"))
-        if (given := lead_questions.answered(self, ctx, to, body, handed_files)) is not None:
+        addressed = self._addressed(ctx, to)
+        given = lead_questions.answered(self, ctx, to, body, handed_files, addressed)
+        if given is not None:
             return "succeeded", given  # (its answer to a question it read, which waits for it)
         reachable = self._reachable(ctx)
-        match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
+        match = next(
+            (
+                m
+                for m in reachable
+                if m[0].agent_id == addressed or m[0].name.casefold() == to.casefold()
+            ),
+            None,
+        )
         how, told = message_modes.how_of(self, ctx, args.get("how"))
         if (lead := self._lead_later(ctx, to, match)) is not None:  # (it outlives its answer)
             return "succeeded", told + self._to_lead_later(ctx, lead, body, handed_files)
         if match is None:
-            status, result = await self._message_unknown(ctx, call_id, to, body, reachable, args)
+            status, result = await self._message_unknown(
+                ctx, call_id, to, body, reachable, args, addressed
+            )
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
@@ -627,6 +661,7 @@ class TalkMixin:
         body: str,
         reachable,
         args: dict,
+        addressed: str | None = None,
     ) -> tuple[str, str]:
         """A message to a name the sender cannot reach now. An agent of an earlier turn of the
         topic goes on with it, and its reply is returned; otherwise a ToolError says why not
@@ -642,7 +677,10 @@ class TalkMixin:
         # Found by its name, among the agents `_earlier` finds and nowhere else:
         # nothing an agent writes here names an agent of another topic.
         before = [] if known is not None else self._earlier(ctx)
-        earlier = next((e for e in before if e.name.casefold() == to.casefold()), None)
+        earlier = next(
+            (e for e in before if e.agent_id == addressed or e.name.casefold() == to.casefold()),
+            None,
+        )
         if earlier is not None and candidates_plans.of(self, ctx.run_id):  # (it opens one again)
             raise ToolError(candidates_plans.EARLIER_AGENT.format(name=earlier.name))
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)

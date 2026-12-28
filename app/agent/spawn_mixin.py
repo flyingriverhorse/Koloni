@@ -769,6 +769,7 @@ class SpawnMixin(OpenHereMixin):
             self._named_there[child.agent_id] = whose
         try:
             await self._start_with_others(call_id)
+            await self._bring(ctx, call_id, child, args.get("bring"))
             status, result = await self._see_through(ctx, child)
         finally:
             takes = self._took.pop(child.agent_id, None)
@@ -776,7 +777,7 @@ class SpawnMixin(OpenHereMixin):
         unmoved = self._said_with_result(
             child,
             role,
-            unmoved + self._paid_told(child, provider, paid),
+            unmoved + self._paid_told(child, provider, paid) + self._left_behind(child),
             status=status,
             asked=asked,
             takes=takes,
@@ -963,6 +964,11 @@ class SpawnMixin(OpenHereMixin):
         ran: list[bool] = []
         self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
         try:
+            if let := self._may_bring.get(earlier.agent_id):
+                if child.agent_id in self._copies:
+                    self._may_bring[child.agent_id] = let.copy()
+                else:
+                    await self._bring(ctx, call_id, child, list(let), let)
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)
             await self._start_with_others(call_id)
@@ -971,7 +977,8 @@ class SpawnMixin(OpenHereMixin):
             if not ran:  # (stopped before it started: no copy, so no branch, for it)
                 for held in (self._on_branch, self._left_on):
                     held.pop(child.agent_id, None)
-        return status, result + self._paid_told(child, provider, paid)
+        said = self._paid_told(child, provider, paid) + self._left_behind(child)
+        return status, result + said
 
     def _ran_on_before(
         self: "AgentRunner",
@@ -1283,6 +1290,7 @@ class SpawnMixin(OpenHereMixin):
         named, made = self._on_branch.get(child.agent_id, ""), None
         if named:
             made = await self._working_copy(child, child.agent_id)
+        left = self._unsaid[child.agent_id] = self._bring_said(child)
         if told is not None and not told.done():
             here = self._no_place_told(child, child, keep=True)
             with self._factory() as session:
@@ -1290,7 +1298,7 @@ class SpawnMixin(OpenHereMixin):
                 here = here or new_branch_said(session, child.cid, named, made)
             said = PAID_TOLD.format(name=child.name, said=paid).strip() if paid else ""
             told.set_result(
-                " ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here, said]))
+                " ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here, left, said]))
             )
 
     def _paid_told(self: "AgentRunner", child: Ctx, opened_on: Provider, paid: str | None) -> str:

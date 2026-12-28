@@ -73,8 +73,9 @@ HALF_SAID = (
 )
 WRITTEN_OVER = "{files} would be written over: move it aside first"
 ASSUMED = (
-    "{files}: git is told to assume it unchanged, and a merge could throw your edits in it away - "
-    "keep a copy of them, run `git update-index --no-assume-unchanged <file>`, then try again"
+    "{files}: git is told to assume it unchanged or skip it. Keep a copy of your edits, "
+    "remove the mark with `git update-index --no-assume-unchanged <file>` or "
+    "`git update-index --no-skip-worktree <file>`, then try again"
 )
 HALF_SQUASH = (
     "a half-done squash is in your tree (files staged or unmerged): `git reset "

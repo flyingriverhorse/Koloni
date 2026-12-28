@@ -21,6 +21,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import git
+from app.agent.bring_mixin import HELD_BROUGHT, learn_again
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
@@ -274,7 +275,7 @@ def _branch_files(
         diffs = git.branch_diffs(
             copy.project,
             look.get("tip") or copy.branch or "",  # (the commit the look pinned: never moved)
-            [path for path, _ in listed[:MOST_BRANCH_DIFFS]],
+            [path for path, _ in listed[:MOST_BRANCH_DIFFS] if not copy.is_brought(path)],
             at=look.get("since") or copy.snapshot_sha,
         )
     except git.Refused:
@@ -296,6 +297,8 @@ def _branch_files(
             "additions": sum(line.startswith("+") for line in body) if body else None,
             "deletions": sum(line.startswith("-") for line in body) if body else None,
         }
+        if copy.is_brought(path):  # (its agent committed it: held, `_commit_line`)
+            found[path].update(state="refused", note=HELD_BROUGHT, diff=None)
     for path, why in {**(held or {}), **dict.fromkeys(copy.shut_files, copies.SHUT)}.items():
         found.setdefault(
             path,
@@ -598,6 +601,34 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
     return None, recorded, part
 
 
+def waiting_branch(merge: Merge) -> dict | None:
+    """A waiting branch's record on its card (`_kept_for_lead`), as `_kept_branch` gives a kept
+    copy's - {"branch", "start", "snapshot", "tip"}. None for any other card, and for one whose
+    record is not of KOLONİ's own shape: no branch of `git.BRANCH_PREFIX`'s, no start."""
+    state, start = merge.branch or {}, (merge.branch or {}).get("start")
+    name, snapshot = state.get("name"), state.get("snapshot")
+    if (
+        not (merge.taken or {}).get("waits")
+        or not isinstance(name, str)
+        or not name.startswith(git.BRANCH_PREFIX)
+        or not isinstance(start, list)
+        or len(start) != 2
+        or not all(isinstance(one, str) for one in start)
+    ):
+        return None
+    return {
+        "branch": name,
+        "start": (start[0], start[1]),
+        "tip": state.get("tip"),
+        "snapshot": snapshot if isinstance(snapshot, str) else None,
+        "card": True,  # (its Discard deletes the branch only at the tip its card shows)
+        "brought": state.get("brought"),
+        "brought_sha": state.get("brought_sha"),
+        # (...or, moved since and its files not read again, at the tip its card said it moved to)
+        "shown": state.get("moved_shown") or state.get("tip"),
+    }
+
+
 def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
     """The branch a kept copy in the folder `held` is a worktree of, as its agent's record
     says - {"branch", "start", "snapshot", "tip"} - only where that record names this copy's tree
@@ -620,6 +651,8 @@ def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
         "tip": record.get("tip"),
         "snapshot": snapshot if isinstance(snapshot, str) else None,
         "shown": record.get("shown"),  # (the commit its card shows: `_keep_copy`, a restart's)
+        "brought": tuple(one for one in record.get("brought") or () if isinstance(one, str)),
+        "brought_sha": record.get("brought_sha"),
     }
 
 
@@ -635,6 +668,9 @@ def _as_branch(copy: copies.Copy, record: dict | None) -> copies.Copy:
             record["start"],
             record["snapshot"],
         )
+        copy.brought = tuple(record.get("brought") or ())
+        copy.brought_sha = dict(record.get("brought_sha") or {})
+        learn_again(copy)
     return copy
 
 
