@@ -223,22 +223,23 @@ def test_past_its_share_and_used_up_a_pick_still_goes_one_tier_lower(team):  # n
 # --- never another account of the same CLI, to get past the limit of one -------------------------
 
 
-def second_codex(client, tier):
-    """Another account of Codex, that agents may use, with one model of `tier`."""
+def second_codex(client, tier, sign_in="koloni"):
+    """Another account of Codex, that agents may use, with one model of `tier`; `sign_in` "own": the
+    same account."""
     body = {"name": "Codex 2", "kind": "codex_cli", "mode": "native", "for_agents": True}
-    body |= {"options": {"sign_in": "koloni"}, "models": [{"name": "gpt-7", "tier": tier}]}
+    body |= {"options": {"sign_in": sign_in}, "models": [{"name": "gpt-7", "tier": tier}]}
     made = client.post("/api/providers", json=body)
     assert made.status_code == 201, made.text
     return made.json()["id"]
 
 
-def two_accounts(team, tier="strongest"):  # noqa: F811
+def two_accounts(team, tier="strongest", **more):  # noqa: F811
     """Codex · astra is the strongest, Codex 2 · gpt-7 of `tier`; Local and Fast have no tier."""
     client, _default, _fast = team([], [])
     first = team.providers["Codex"]["id"]
     body = {"models": [{"name": "astra", "tier": "strongest"}]}
     assert client.patch(f"/api/providers/{first}", json=body).status_code == 200
-    return client, first, second_codex(client, tier)
+    return client, first, second_codex(client, tier, **more)
 
 
 def strongest_coder(client):
@@ -285,3 +286,14 @@ def test_a_plan_past_its_share_steps_down_to_no_other_account(team):  # noqa: F8
     assert client.patch(f"/api/providers/{first}", json={"step_down_at": 80}).status_code == 200
     reading(client, first, 84)
     assert strongest_coder(client) == ("Codex", "tier", "None")
+
+
+def test_another_provider_of_the_same_account_is_no_other_account(team):  # noqa: F811
+    client, first, _second = two_accounts(team, tier="balanced", sign_in="own")
+    assert client.patch(f"/api/providers/{first}", json={"step_down_at": 80}).status_code == 200
+    reading(client, first, 84)
+    assert strongest_coder(client) == (
+        "Codex 2",
+        "tier",
+        "Codex's weekly plan 84% used: balanced instead of strongest",
+    )

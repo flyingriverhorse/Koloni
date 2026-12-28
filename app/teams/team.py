@@ -73,7 +73,7 @@ CLOSED_TO_AGENTS = (
     '{role} can\'t open: {what} open to agents. Tick "Agents may use" on the Models page.'
 )
 PICK_AN_OPEN_ONE = " Or pick a provider open to agents from the team guide."
-# Why a model is passed over after one of the same CLI whose plan is used up (`another_account_of`).
+# Why a model is passed over after one of the same CLI whose plan is used up (`other_account`).
 SAME_CLI = "{name} is another account of the same CLI"
 NOT_ELSEWHERE = f"{{role}} can't open: {{why}}, and {SAME_CLI}. Wait until it resets."
 
@@ -357,6 +357,8 @@ class Would:
     # ...and what each subscription last said of its plan (`plan_known`): used up or not is a
     # model's own matter (Copilot's auto), so `past` is asked of each.
     plans: dict[str, dict] = field(default_factory=dict)
+    # ...and whose plan each provider's is (`limits.account`).
+    accounts: dict[str, tuple] = field(default_factory=dict)
     # Of the team guide, by name: the providers that looked down when last read (`looked_down`).
     down: dict[str, str] = field(default_factory=dict)
     # The tiers a pick may step down to: the role's rule (`tier_range`).
@@ -370,7 +372,7 @@ class Would:
     says_blocked: bool = True
     # The role's own list of models (`Role.models`) in the user's order,
     # less those whose provider is not in the team guide now. Tried before the tier, each
-    # as `_with_room` tries the tier's; `_moved_on` moves along it and then the tier's.
+    # as `with_room` tries the tier's; `_moved_on` moves along it and then the tier's.
     preferred: tuple[tuple[Entry, str], ...] = ()
 
     def tried(self, tier: str, blocked_too: bool = False) -> list[tuple[Entry, str]]:
@@ -395,6 +397,13 @@ class Would:
             entry.name, self.plans.get(entry.name, {}), model
         )
 
+    def other_account(self, one: Entry, of: Entry) -> bool:
+        """Whether `one` is another account of `of`'s CLI: never turned to where `of` is past its
+        limit or its plan's share. An API kind's providers are other services, so not this."""
+        whose, clis = self.accounts, CLI_NAMES.values()  # (an entry's kind is its shown name)
+        apart = whose.get(one.name, one.name) != whose.get(of.name, of.name)
+        return apart and one.kind == of.kind and of.kind in clis
+
     def with_room[Model: str | None](
         self, tried: Iterable[tuple[Entry, Model]], gone: Iterable[Entry] = ()
     ) -> tuple[tuple[Entry, Model] | None, list[str]]:
@@ -413,7 +422,7 @@ class Would:
                     passed.append(why)
             elif limit := self.past(entry, name) or (
                 SAME_CLI.format(name=entry.name)
-                if any(another_account_of(entry, one) for one in gone)
+                if any(self.other_account(entry, one) for one in gone)
                 else None
             ):
                 gone.append(entry)
@@ -463,14 +472,6 @@ class Would:
     def first(self, tier: str) -> tuple[Entry, str] | None:
         """The tier's first model that `Would.pick` gives, or None."""
         return self.pick(tier)[0]
-
-
-def another_account_of(one: Entry, of: Entry) -> bool:
-    """Whether `one` is another provider of `of`'s CLI, which is another account of it.
-    Such an account is never stepped to when `of` is past its plan's share; an API kind's
-    providers are other services, so they are not this."""
-    clis = CLI_NAMES.values()  # (an entry's kind is the name it is shown by)
-    return one.provider_id != of.provider_id and one.kind == of.kind and of.kind in clis
 
 
 def not_listed(provider: Provider, model: str | None) -> NotListed | None:
@@ -629,6 +630,7 @@ def would_run(
         past_limit=past,
         plan_used=used,
         plans={e.name: plan_known(session, by_id[e.provider_id]) for e in whole},
+        accounts={e.name: account(by_id[e.provider_id]) for e in whole},
         down=down,
         steps=tuple(tier_range(role)) if role else (),
         says_blocked=role is None or role.name != LEAD,
