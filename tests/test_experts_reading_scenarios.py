@@ -8,7 +8,6 @@ import asyncio
 import json
 import os
 from datetime import UTC, datetime
-from types import SimpleNamespace
 
 import pytest
 
@@ -134,14 +133,7 @@ def test_a_topic_is_no_name_windows_keeps_for_a_device(topic):
         known(topic=topic)
 
 
-def test_the_guide_is_asked_once_capped_and_only_once_the_money_limit_pays(
-    monkeypatch, project_dir
-):
-    site = Site(monkeypatch, {f"{SITE}/robots.txt": OPEN})
-    price = SimpleNamespace(input=3.0, output=15.0, currency="USD")
-    with pytest.raises(knowledge.LearnError, match="money limit"):
-        learn(project_dir, known(max_usd=0.01), price=price)
-    assert site.asked == []  # (a limit that pays for no guide reads nothing)
+def test_the_guide_is_asked_once_and_capped(project_dir):
     (project_dir / "api.md").write_text("pay()", encoding="utf-8")
     _record, asked = learn(project_dir, known("api.md"))
     assert asked[0][0]["content"].startswith("You are asked one thing: to write a short guide")

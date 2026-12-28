@@ -1244,7 +1244,6 @@ class ProjectKnowledge(Base):
     topic: Mapped[str] = mapped_column(String(40))
     sources: Mapped[list] = mapped_column(JSON)
     max_pages: Mapped[int] = mapped_column(Integer)
-    max_usd: Mapped[float] = mapped_column(Float)
     # A repository's code files new to its guide a learning reads at most.
     max_code_files: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
     learn_with: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), default=None)

@@ -72,21 +72,20 @@ type LearnedCode = NonNullable<NonNullable<KnowledgeState['learned']>['code']>
 const docsRead = (pages: NonNullable<KnowledgeState['learned']>['pages']) =>
   pages.filter(one => one.read && !one.code).length
 /**
- * Whether Learn more adds to its guide: what its pages hold beyond it (where the money limit was not too low for one request), or a
- * repository's code files left - not where its page cap stopped them (a Learn reads no more; the card says to raise it).
+ * Whether Learn more adds to its guide: what its pages hold beyond it, or a repository's code files left - not where its page cap stopped them (a Learn reads no more; the card says to raise it).
  */
 const goesOn = (learned: KnowledgeState['learned']) =>
-  ((learned?.left ?? 0) > 0 && !learned?.short) ||
-  (!!learned?.code &&
-    learned.code.in_guide.length < learned.code.ranked &&
-    !learned.code.stopped?.startsWith('the page cap'))
+  (learned?.left ?? 0) > 0 || (codeLeft(learned) && !learned?.code?.stopped?.startsWith('the page cap'))
+/** Whether a repository's code files are not all in its guide yet. */
+const codeLeft = (learned: KnowledgeState['learned']) =>
+  !!learned?.code && learned.code.in_guide.length < learned.code.ranked
 
 /** What the next learning that adds to its guide costs at most, beside its button. (A repository's guide, from its docs and its code, costs model calls; its code map does not.) */
 function costOf(known: Knowledge, state: KnowledgeState): string {
   const priced =
     state.estimate == null
       ? `unknown cost${state.requests ? ` · ≈${state.requests} requests` : ''}`
-      : `${state.learned ? '≈' : 'at most'} ${state.estimate.toFixed(2)} USD`
+      : `${state.learned && !codeLeft(state.learned) ? '≈' : 'at most'} ${state.estimate.toFixed(2)} USD`
   return isCode(known) ? 'free · only changed files' : isRepo(known) ? `${priced} · code map free` : priced
 }
 
@@ -95,22 +94,12 @@ const removeAsked = (item: KnowledgeItem) =>
 
 /**
  * Decision 4: why its guide holds fewer pages than were read, and what Learn more adds - only from what the API says;
- * null when there is nothing to say. (One Learn's request count on a model with no known price is the backend's, not said.)
+ * null when there is nothing to say. (One Learn's request count is the backend's, not said.)
  */
-function coverageLine(state: KnowledgeState): string | null {
-  const learned = state.learned
-  if (!learned) return null
-  const read = docsRead(learned.pages)
-  const said: string[] = []
-  if (learned.short)
-    said.push(`The money limit stopped it: raise it to at least ${learned.short.toFixed(2)} USD to read further.`)
-  else if (learned.guide_from < read && state.estimate == null)
-    said.push('On a model with no known price one Learn stops after a set number of requests.')
-  if (learned.left > 0 && !learned.short)
-    said.push(
-      `Learn more adds the rest${state.requests ? ` (≈${state.requests} requests)` : state.estimate != null ? ` (≈ ${state.estimate.toFixed(2)} USD)` : ''}.`,
-    )
-  return said.join(' ') || null
+function coverageLine({ learned, requests, estimate }: KnowledgeState): string | null {
+  if (!learned?.left) return null
+  const cost = requests ? ` (≈${requests} requests)` : estimate != null ? ` (≈ ${estimate.toFixed(2)} USD)` : ''
+  return `One Learn stops after a set number of requests. Learn more adds the rest${cost}.`
 }
 
 /** KOLONİ's own guide, offered until it is added. Added only: learning it costs model calls, so it waits for Learn on its card. */
@@ -126,9 +115,7 @@ function AddOwnGuide({
   if (items === null || items.some(one => one.knowledge.sources.includes(KOLONI_GUIDE))) return null
   const add = () => {
     onSaid(null)
-    onAdd({ topic: 'KOLONİ guide', sources: [KOLONI_GUIDE], max_usd: 0.5, learn_with: null }).catch(err =>
-      onSaid(errorText(err)),
-    )
+    onAdd({ topic: 'KOLONİ guide', sources: [KOLONI_GUIDE], learn_with: null }).catch(err => onSaid(errorText(err)))
   }
   return (
     <Offer
@@ -175,7 +162,7 @@ export function KnowledgePage(props: Props) {
     setSaid(null)
     setScanning(true)
     // (A straight ' in the topic: agents name it to lookup as they type it.)
-    onAdd({ topic: "This project's code", sources: [CODE], max_usd: 0.5, learn_with: null })
+    onAdd({ topic: "This project's code", sources: [CODE], learn_with: null })
       .then(added => onLearn(added.id))
       .catch(err => setSaid(errorText(err)))
       .finally(() => setScanning(false))
@@ -330,7 +317,7 @@ function Card({
   const { knowledge: known, state } = item
   const learned = state.learned
   const read = learned ? docsRead(learned.pages) : 0
-  // K-uzman-derin: every page under its sources is read; its guide is written from as many as its money limit pays for.
+  // K-uzman-derin: every page under its sources is read; its guide is written from as many as one Learn after another wrote in.
   const written = learned?.guide_from ?? 0
   const code = isCode(known)
   const web = !code
@@ -487,7 +474,7 @@ function Card({
     <>
       {web && learned && (
         <div className="knowledge-cover">
-          {/* R162: all its pages are read; its guide is written from as many as its money limit pays for. */}
+          {/* R162: all its pages are read; its guide is written from as many as one Learn after another wrote in. */}
           <meter
             className="budget-meter"
             aria-label={`${known.topic}: pages in its guide`}
@@ -529,7 +516,7 @@ function Card({
           Spent:{' '}
           {learned.cost ? (
             <b>
-              {learned.cost.amount.toFixed(2)} of {known.max_usd.toFixed(2)} {learned.cost.currency}
+              {learned.cost.amount.toFixed(2)} {learned.cost.currency}
             </b>
           ) : (
             <>

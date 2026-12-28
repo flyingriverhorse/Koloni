@@ -10,7 +10,7 @@ Contract:
   most the page limit. Files are read as an attachment is (text, PDF, Word).
 - What was read is kept in parts under `.koloni/knowledge/<topic>/pages/` (each says its source,
   its text framed as data), the guide in `guide.md`, what was read and skipped and why in
-  `learned.json`. The money limit holds where the model's price is known.
+  `learned.json`, and what it cost where the model's price is known.
 
 No test touches the network: `app.web.raw` and `app.web.resolve` are stood in for.
 """
@@ -56,7 +56,6 @@ def known(*sources, **more):
             "topic": "Pay",
             "sources": list(sources) or [f"{SITE}/pay"],
             "max_pages": 20,
-            "max_usd": 0.5,
             "learn_with": None,
             **more,
         }
@@ -307,17 +306,12 @@ def test_learning_again_keeps_no_part_of_the_last_learning(project_dir):
     assert sorted(p.name for p in pages.iterdir()) == ["0001.md"]
 
 
-def test_the_money_limit_holds_where_the_price_is_known(project_dir):
+def test_its_cost_is_kept_where_the_price_is_known(project_dir):
     for n in range(3):
         (project_dir / f"p{n}.md").write_text(f"page {n} " + "w" * 9_000, encoding="utf-8")
     price = SimpleNamespace(input=3.0, output=15.0, currency="USD")
-    # 3000 tokens of the guide's answer at 15 USD a million: more than 0.01 USD.
-    with pytest.raises(knowledge.LearnError, match="money limit"):
-        learn(project_dir, known("p0.md", max_usd=0.01), price=price)
-    # 0.06 USD leaves 0.015 for what is sent: some 20 000 characters, two pages of three.
-    record, asked = learn(project_dir, known("p0.md", "p1.md", "p2.md", max_usd=0.06), price=price)
-    assert read(record) == ["p0.md", "p1.md", "p2.md"] and record["guide_from"] == 2
-    assert len(asked[0][1]["content"]) < 21_000
+    record, _asked = learn(project_dir, known("p0.md", "p1.md", "p2.md"), price=price)
+    assert read(record) == ["p0.md", "p1.md", "p2.md"] and record["guide_from"] == 3
     assert record["cost"] == {"amount": round((1000 * 3 + 200 * 15) / 1e6, 6), "currency": "USD"}
     # No price (a plan, a CLI, a local model): not counted, and none made up.
     record, _asked = learn(project_dir, known("p0.md"))
@@ -347,7 +341,6 @@ def test_an_expert_may_hold_any_tile_and_a_built_in_role_may_be_one(client, proj
         "topic": "Pay",
         "sources": ["docs/api.md"],
         "max_pages": 500,
-        "max_usd": 0.5,
         "learn_with": None,
         "removed": [],
         "weekly": False,
@@ -400,31 +393,6 @@ def wait_learned(client, role_id, pid):
             return state
         time.sleep(0.02)
     raise AssertionError(f"still learning: {state}")
-
-
-def test_the_money_limit_holds_on_the_providers_own_model_too(make_client, project_dir):
-    # (Its role names no model: the provider's default, known only once it is asked.)
-    client, _model = make_client({"Lead": [text("never asked")]})
-    (project_dir / "docs").mkdir()
-    (project_dir / "docs" / "api.md").write_text("pay(amount)", encoding="utf-8")
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    priced = client.put(
-        "/api/prices",
-        headers=OWN,
-        json={"model_id": "fake-model", "input": 3.0, "output": 15.0, "currency": "USD"},
-    )
-    assert priced.status_code == 200, priced.text
-    role = expert(
-        client, project_dir, {**EXPERT, "knowledge": {**EXPERT["knowledge"], "max_usd": 0.01}}
-    )
-    assert (
-        client.post(
-            f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN
-        ).status_code
-        == 202
-    )
-    state = wait_learned(client, role["id"], pid)
-    assert "money limit (0.01 USD)" in state["failed"] and state["guide"] is None
 
 
 def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(

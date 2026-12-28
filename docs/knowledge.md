@@ -27,11 +27,14 @@ no model reads it.
 
 ### What it may cost
 
-Learning asks a model. The cost stands beside the button.
+Learning asks a model. What it may cost stands beside the button, where the model's price is known. Before the first
+learning that is the most one press can cost; most cost far less.
+
+One press writes at most 40 sections of 60,000 characters, a repository's documents and code 40 each. **Learn more** goes
+on from there. A learning nobody pressed writes at most 5.
 
 | Setting | What it holds |
 |---|---|
-| **At most this much a learning (USD)** | 0.5 unless you change it. **Only where the model's price is known**: not on a CLI or a plan |
 | **At most this many pages (a safety cap)** | 500 unless you change it (under **More**) |
 | **At most this many code files a learning** | 100 for a repository or a folder; 0 writes no guide to its code (under **More**) |
 | **Learn with** | The model that writes the guide. At first, the model of a role that uses it. With no such role and no model picked, learning stops and says so |

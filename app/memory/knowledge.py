@@ -3,10 +3,10 @@ Its sources (an http(s) address, a path in the project, a topic to research, a r
 on this machine or KOLONİ's guide) are read once (`learn`): the text is kept, in parts, under the
 project's `.koloni/knowledge/<topic>/pages/` and a model writes a short guide from it (`guide.md`),
 with what was read and skipped, and why, in `learned.json`. Everything under the path is read (at
-most `max_pages`, a safety cap); the money limit says how much of it is written into the guide.
+most `max_pages`, a safety cap); a learning writes at most `CLICKED` sections of its guide.
 Pages over one request are written in slices of `MAX_GUIDE_INPUT` characters into sections
 (`guide/<hash>.md`), and `guide.md` is their map; a section whose slice is unchanged is not written
-again, so Learn again goes on where the last learning's money ended. The expert answers from its
+again, so Learn again goes on where the last learning ended. The expert answers from its
 guide (`brief`), reads the section a question needs, asks its look-up tool (`lookup`) and reads on
 with `read_file`: each part names its source on its first line and is framed as data (`web.framed`).
 A site is read from the address given and only under its path, in this order: its own list
@@ -78,7 +78,7 @@ MAX_LINKS = 1_000  # read off one list, sitemap or page
 MAX_LOG = 200  # lines of what was read and skipped
 MAX_SITEMAPS = 3  # a sitemap's own sitemaps followed
 # What one request of the guide is written from, at most (a slice), and what its answer is counted
-# at for the money limit.
+# at.
 MAX_GUIDE_INPUT = 60_000
 GUIDE_TOKENS = 3_000
 CHARS_A_TOKEN = 4  # shortcut: an estimate for any model; count with its tokenizer if it misleads
@@ -92,10 +92,10 @@ WEEKLY = "it is over a week old, and it is learned again weekly"
 NAMED = re.compile(r"\d{4}\.md")
 SECTIONS = "guide"  # its sections' folder, beside guide.md
 SECTION = re.compile(r"[0-9a-f]{12}\.md")  # (a section's name: its slice's hash)
-# Sections a learning nobody clicked for writes (the learn tool, a weekly learning) where the
-# price is not known: a CLI's or a plan's quota is the user's.
+# Sections a learning nobody clicked for writes (the learn tool, a weekly learning): the money and
+# a CLI's or a plan's quota are the user's.
 UNATTENDED = 5
-# And a click, on an unknown price: Learn more goes on from there.
+# And a click: Learn more goes on from there.
 CLICKED = 40
 WRITING_SECONDS = 1_800  # writing the sections: what is written by then is kept, the rest left
 # A learning at work, by its folder: none started twice at once; and why the last one failed.
@@ -1503,7 +1503,7 @@ May = Callable[[str], str | None]
 
 def searching(own) -> Search:
     """The web search agents' web_search makes (`web.results`), as the app's settings `own` say -
-    without the Anthropic API's, which is paid for by the search: no part of the money limit."""
+    without the Anthropic API's, which is paid for by the search: no part of what it cost."""
     url, order, agy = own.search_url, own.search_order, own.search_agy
 
     async def search(query: str) -> list[dict]:
@@ -1787,36 +1787,6 @@ def price_of(session: Session, provider: Provider, model_id: str):
     return price if price is not None and price.currency == "USD" else None
 
 
-def _budget(knowledge: dict, price) -> int:
-    """How many characters of the pages the guide is written from: what the money limit buys,
-    where the price is known. LearnError where it buys nothing."""
-    if price is None:
-        return MAX_GUIDE_INPUT
-    left = knowledge["max_usd"] - GUIDE_TOKENS * price.output / 1e6
-    most = MAX_GUIDE_INPUT if not price.input else int(left * 1e6 / price.input * CHARS_A_TOKEN)
-    if left <= 0 or most < 2_000:
-        raise LearnError(
-            f"the money limit ({knowledge['max_usd']:g} USD) does not pay for "
-            "writing the guide on this model"
-        )
-    return min(most, MAX_GUIDE_INPUT)
-
-
-def _question(knowledge: dict, read: list[tuple[str, str]], most: int) -> tuple[str, int, int]:
-    """The documents the guide is written from, each with its source, as much as `most` holds;
-    how many of them are in it, and how many of their characters."""
-    each = max(most // len(read), 1_500)
-    text, count, held = "", 0, 0
-    for source, page in read:
-        head = f"\n\n## {web._line(source, 300)}\n"
-        piece = head + page[:each]
-        if text and len(text) + len(piece) > most:
-            break
-        text, count = text + piece[:most], count + 1
-        held += max(0, len(piece[:most]) - len(head))
-    return web.framed(text.strip(), WHAT), count, held
-
-
 Ask = Callable[[list[dict]], Awaitable[tuple[str, object]]]
 
 
@@ -1995,7 +1965,6 @@ async def _learn(
 ) -> dict:
     # (Before anything is read: a file changed while it is read makes the guide old.)
     when = datetime.now(UTC)
-    budget = _budget(knowledge, price)  # (a limit that pays for no guide reads nothing)
     most = knowledge["max_pages"]
     tries = {"left": 3 * most, "until": time.monotonic() + READING_SECONDS, "tree": tree}
     removed = set(knowledge.get("removed") or ())
@@ -2012,7 +1981,7 @@ async def _learn(
     # to add: the guide stands - only when it was checked, and how, is written; no model is
     # asked. A click writes it again (its sections by their hash): a model chosen anew, labels
     # by a manifest added since. A repository's click too, where its model is the
-    # same and nothing was left for the money - each Learn goes on with the code files after.
+    # same and nothing was left - each Learn goes on with the code files after.
     if (
         changed == 0
         and not added
@@ -2054,35 +2023,15 @@ async def _learn(
         else None
     )
     if written is None and not docs:  # (a repository with no Markdown: its code's guide alone)
-        text, listed, labels, sections, used, left, spent, exact, empty, short = (
-            "",
-            "",
-            dict.fromkeys(LABELS, 0),
-            [],
-            0,
-            0,
-            0.0,
-            price is not None,
-            0,
-            None,
-        )
+        text, listed, labels, sections = "", "", dict.fromkeys(LABELS, 0), []
+        used, left, spent, exact, empty = 0, 0, 0.0, price is not None, 0
     elif written is None:
-        # One request: as much of the pages as its money buys (`_budget`) - a source of one
-        # slice, or a limit that pays for no section and the map. Its sections stay, for later.
-        documents, used, held = _question(knowledge, docs, budget)
-        said, answer = await _asked(ask, knowledge, documents)
-        (spent, exact), listed, sections, empty = _spent(answer, price, len(documents)), "", [], 0
-        left = sum(len(page) for _source, page in docs) - held
-        # (Learning again would pay for this same request: what one section and the map cost.)
-        short = (
-            math.ceil(200 * _call(MAX_GUIDE_INPUT, price)) / 100
-            if price is not None and (len(slices) > 1)
-            else None
-        )
-        text, labels = labelled(said, {source for source, _ in docs[:used]}, official)
+        said, answer = await _asked(ask, knowledge, _framed(docs))  # (one slice: one request)
+        (spent, exact), listed, sections = _spent(answer, price), "", []
+        used, left, empty = len(docs), 0, 0
+        text, labels = labelled(said, {source for source, _ in docs}, official)
     else:
         text, listed, labels, sections, used, left, spent, exact, empty = written
-        short = None
     if coding is not None:
         text, listed, labels, sections, left, spent, exact, empty, coding = await _with_code(
             root,
@@ -2097,7 +2046,7 @@ async def _learn(
             coding,
         )
         if not text.strip():
-            raise LearnError("the money limit pays for no part of its guide on this model")
+            raise LearnError("the model wrote no guide")
     if written is not None or coding is not None:  # (a repository's code sections move on)
         _clear_sections(root, where, {one["file"] for one in sections})
     _write_parts(root, where, before, parts)
@@ -2134,10 +2083,9 @@ async def _learn(
         "left": left,
         "sections": sections,
         "empty": empty,
-        "short": short,
         "skipped": skipped,
         "changed": changed,
-        # (Not known where a request said no tokens: its estimate held the limit only.)
+        # (Not known where a request said no tokens.)
         "cost": {"amount": round(spent, 6), "currency": "USD"} if exact else None,
         "removed": knowledge.get("removed", []),
         "labels": labels,
@@ -2218,14 +2166,12 @@ def _call(chars: int, price) -> float:
     return (chars / CHARS_A_TOKEN * price.input + GUIDE_TOKENS * price.output) / 1e6
 
 
-def _spent(answer: object, price, chars: int) -> tuple[float, bool]:
-    """What a request of the guide cost - by its tokens, else as `_call` counts it - and whether
-    that is known (a price, and its tokens)."""
-    if price is None:
-        return 0.0, False
+def _spent(answer: object, price) -> tuple[float, bool]:
+    """What a request of the guide cost, by its tokens, and whether that is known (a price, and
+    its tokens)."""
     sent, made = getattr(answer, "input_tokens", None), getattr(answer, "output_tokens", None)
-    if sent is None or made is None:
-        return _call(chars, price), False
+    if price is None or sent is None or made is None:
+        return 0.0, False
     return (sent * price.input + made * price.output) / 1e6, True
 
 
@@ -2257,6 +2203,13 @@ async def _written_in(ask: Ask, write_in: str, messages: list[dict]) -> tuple[st
 Part = tuple[str, str, str]  # (its name in pages/, its source, its text)
 
 
+def _framed(documents: list[tuple[str, str]]) -> str:
+    """What a request of the guide is written from: each document under its source, as data."""
+    return web.framed(
+        "\n\n".join(f"## {web._line(source, 300)}\n{text}" for source, text in documents), WHAT
+    )
+
+
 def _slices(parts: list[Part]) -> list[list[Part]]:
     """The parts in runs of at most `MAX_GUIDE_INPUT` characters, in order: a request each.
     shortcut: a page added or grown in the middle moves the cuts after it, and those sections
@@ -2283,32 +2236,28 @@ async def _sectioned(
     extend: bool,
     asked: str = GUIDE_ASKED,
     mapped: str = MAP_ASKED,
-) -> tuple[str, str, dict, list[dict], int, int, float, bool, int] | None:
+) -> tuple[str, str, dict, list[dict], int, int, float, bool, int]:
     """The guide in sections, a slice each, and its map over them. A section whose slice is the
     same is the one written before (named by its slice's hash: one a failed learning wrote is
-    kept too); the others are written while the money limit pays for them and for the map.
-    `extend` False (nobody clicked): only as many as the last learning had. Where the price is
-    not known, a learning writes at most `UNATTENDED` sections nobody clicked for, `CLICKED` a
-    click; and none after `WRITING_SECONDS`. A slice the model wrote nothing for is left out
-    (counted). Each is framed as data: it is written from fetched pages. Returns the map, the
-    list of its sections (`LISTED`), its labels, the sections, how many pages they are from,
-    the characters of the pages left out, what was spent, whether that is known and how many
-    slices came back empty; None: the money limit pays for no section and the map. `asked` and
-    `mapped`: what a section and the map are asked (a repository's code: `CODE_ASKED`).
+    kept too). A learning writes at most `CLICKED` others; where nobody clicked (`extend` False)
+    at most `UNATTENDED`, and no more in all than the last had; none after `WRITING_SECONDS`.
+    A slice the model wrote nothing for is left out (counted). Each is framed as data: it is
+    written from fetched pages. Returns the map, the list of its sections (`LISTED`), its labels,
+    the sections, how many pages they are from, the characters of the pages left out, what was
+    spent, whether that is known and how many slices came back empty. `asked` and `mapped`: what a
+    section and the map are asked (a repository's code: `CODE_ASKED`).
     shortcut: the map is asked again at every learning, even with no section changed (a weekly
     learning pays one request); keep it by its sections' hashes if that cost is felt.
     shortcut: a section's entries name the page's address, not its part and line (the expert's
     search over the pages gives those); number the slice's lines if answers need them direct."""
     before = len((learned(root, knowledge) or {}).get("sections") or [])
     reach = len(slices) if extend else before or len(slices)
-    most = None if price is not None else CLICKED if extend else UNATTENDED
+    most = CLICKED if extend else UNATTENDED
     until = time.monotonic() + WRITING_SECONDS
     spent, made, stop, exact = 0.0, [], False, price is not None
     written = empty = 0
     for at, run in enumerate(slices):
-        documents = web.framed(
-            "\n\n".join(f"## {web._line(source, 300)}\n{text}" for _name, source, text in run), WHAT
-        )
+        documents = _framed([(source, text) for _name, source, text in run])
         file = f"{SECTIONS}/{hashlib.sha256(documents.encode()).hexdigest()[:12]}.md"
         kept = koloni._text(root, f"{koloni.FOLDER}/{where}/{file}")[0]
         text = web.inside(kept) if kept else ""
@@ -2316,14 +2265,9 @@ async def _sectioned(
             stop = (
                 stop
                 or at >= reach
-                or (most is not None and written >= most)
+                or written >= most
                 or (not made and empty >= 3)
-                or (time.monotonic() > until)
-                or price is not None
-                and (
-                    spent + _call(len(documents), price) + _call(MAX_GUIDE_INPUT, price)
-                    > knowledge["max_usd"]
-                )
+                or time.monotonic() > until
             )
             if stop:
                 continue
@@ -2333,15 +2277,13 @@ async def _sectioned(
             except _Empty:  # (one slice the model leaves empty blocks none of the others)
                 empty += 1
                 continue
-            cost, known = _spent(answer, price, len(documents))
+            cost, known = _spent(answer, price)
             spent, exact = spent + cost, exact and known
             text = labelled(said, {source for _name, source, _text in run}, official)[0]
             koloni.write(root, f"{where}/{file}", web.framed(text, WHAT))
         made.append((file, run, text.strip()))
     if not made:
-        if empty:
-            raise LearnError("the model wrote no guide")
-        return None
+        raise LearnError("the model wrote no guide")
     sources = {source for _file, run, _text in made for _name, source, _part in run}
     text = made[0][2]
     if len(made) > 1:
@@ -2350,15 +2292,12 @@ async def _sectioned(
         documents = web.framed(
             "\n\n".join(f"## {file}\n{one[:each]}" for file, _run, one in made), WHAT
         )
-        # No map the money limit does not pay for (sections written before cost nothing), or
-        # one the model left empty: the sections' own openings stand for it.
-        text = "\n\n".join(one[:each] for _f, _r, one in made)[:MAX_BRIEF]
-        if price is None or spent + _call(len(documents), price) <= knowledge["max_usd"]:
-            answer = None
-            with contextlib.suppress(_Empty):
-                text, answer = await _asked(ask, knowledge, documents, mapped)
-            cost, known = _spent(answer, price, len(documents))
-            spent, exact = spent + cost, exact and known
+        # A map the model left empty: the sections' own openings stand for it.
+        text, answer = "\n\n".join(one[:each] for _f, _r, one in made)[:MAX_BRIEF], None
+        with contextlib.suppress(_Empty):
+            text, answer = await _asked(ask, knowledge, documents, mapped)
+        cost, known = _spent(answer, price)
+        spent, exact = spent + cost, exact and known
     text, labels = labelled(text, sources, official)
     # (Short lines: `brief` gives them a third of the guide's room; search finds the rest.)
     listed = LISTED + "\n".join(
@@ -2414,16 +2353,16 @@ async def _with_code(
 ) -> tuple:
     """The guide to how a repository's code works (`CODE_ASKED`), in sections of its
     own after its docs' (`docs`: their guide's text, list, labels, sections, characters left,
-    what they spent, whether that is known and their empty slices) and on what the money limit
-    has left after them; returns those, the code's added, and `coding` with the files in the guide
-    (each whole in a section written), those read and left for the money and what stopped it."""
+    what they spent, whether that is known and their empty slices); returns those, the code's
+    added, and `coding` with the files in the guide (each whole in a section written), those read
+    and left for the next learning and what stopped it."""
     text, listed, labels, sections, left, spent, exact, empty = docs
     done = None
     if parts:
         with contextlib.suppress(LearnError):  # (a code guide left empty: the docs' stands)
             done = await _sectioned(
                 root,
-                {**knowledge, "max_usd": knowledge["max_usd"] - spent},
+                knowledge,
                 ask,
                 price,
                 where,
@@ -2465,11 +2404,7 @@ async def _with_code(
         files.setdefault(source, []).append(name)
     in_guide = [source for source, names in files.items() if set(names) <= made]
     short = [source for source in files if source not in in_guide]
-    stopped = (
-        ("the money limit" if price is not None else "the requests one learning makes")
-        if short
-        else coding["stopped"]
-    )
+    stopped = "the requests one learning makes" if short else coding["stopped"]
     return (
         text,
         listed,
@@ -2503,25 +2438,24 @@ def requests(record: dict | None) -> int | None:
 
 
 def estimate(knowledge: dict, record: dict | None, price) -> float | None:
-    """What the next learning that adds to the guide costs at most (USD): writing what the pages
-    hold beyond it (`left`) in slices, and the map - none learned yet: its money limit. None: the
-    price is not known (a CLI, a plan, a model the catalogue does not price). A repository with
-    code files not in its guide yet: its money limit (the next files are not read yet)."""
+    """What the next learning that adds to the guide costs at most (USD): writing, `CLICKED`
+    sections at most, what the pages hold beyond it (`left`), and the map. What is not read yet
+    - all of it where none is learned, a repository's next code files - counts as many pages and
+    files as it may read, each at its longest. None: the price is not known (a CLI, a plan, a
+    model the catalogue does not price)."""
     if price is None:
         return None
     left, code = (record or {}).get("left"), (record or {}).get("code")
-    if (
-        not record
-        or not isinstance(left, int)
-        or isinstance(code, dict)
-        and len(code.get("in_guide") or []) < (code.get("ranked") or 0)
+    guides = [left if isinstance(left, int) else knowledge["max_pages"] * MAX_PAGE]
+    if is_repo(knowledge) and (
+        not isinstance(code, dict) or len(code.get("in_guide") or []) < (code.get("ranked") or 0)
     ):
-        return knowledge["max_usd"]
-    slices = -(-left // MAX_GUIDE_INPUT)
-    return min(
-        knowledge["max_usd"],
-        (left / CHARS_A_TOKEN * price.input + slices * GUIDE_TOKENS * price.output) / 1e6
-        + _call(MAX_GUIDE_INPUT, price),
+        guides.append(knowledge.get("max_code_files", CODE_FILES) * MAX_PAGE)
+    return sum(
+        chars / CHARS_A_TOKEN * price.input / 1e6
+        + -(-chars // MAX_GUIDE_INPUT) * GUIDE_TOKENS * price.output / 1e6
+        + _call(MAX_GUIDE_INPUT, price)
+        for chars in (min(one, CLICKED * MAX_GUIDE_INPUT) for one in guides)
     )
 
 

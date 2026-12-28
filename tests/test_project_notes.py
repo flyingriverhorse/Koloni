@@ -170,7 +170,6 @@ def test_a_project_notes_knowledge_of_0_1_9_is_no_role_s_and_not_listed(client, 
             topic=project_notes.TOPIC,
             sources=[knowledge.NOTES],
             max_pages=1000,
-            max_usd=0.5,
             removed=[],
             weekly=False,
         )

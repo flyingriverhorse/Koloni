@@ -37,7 +37,7 @@ def docs(tmp_path, monkeypatch):
 
 
 def kept(**more):
-    return knowledge.checked({**GUIDE, "max_pages": 20, "max_usd": 0.5, "learn_with": None, **more})
+    return knowledge.checked({**GUIDE, "max_pages": 20, "learn_with": None, **more})
 
 
 def test_its_source_is_its_own_and_names_no_path(docs):

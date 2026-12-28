@@ -9,7 +9,7 @@ from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 from tests.test_knowledge_page import _learned, _pid
 
-CODE = {"topic": "Code", "sources": ["code:"], "max_usd": 0.5, "removed": []}
+CODE = {"topic": "Code", "sources": ["code:"], "removed": []}
 FILES = {
     "pkg/__init__.py": "",
     "pkg/util.py": "import os\n\n\ndef foo(x):\n    return x\n\n\nclass Bar:\n    pass\n",

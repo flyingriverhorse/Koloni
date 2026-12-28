@@ -548,7 +548,6 @@ def test_a_learned_json_with_what_its_guide_could_not_answer_still_loads(
                 "left": 0,
                 "sections": [],
                 "empty": 0,
-                "short": None,
                 "skipped": [],
                 "changed": None,
                 "cost": {"amount": 0.0103, "currency": "USD"},

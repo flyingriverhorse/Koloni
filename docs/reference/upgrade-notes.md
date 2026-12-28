@@ -61,6 +61,8 @@ Take care when sharing your screen.
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
     are gone. **Revert** remains.
 
+    **Knowledge**: `max_usd` is neither taken nor given any more. A request that still sends it is refused (422).
+
 #### Migrations { #024-migrations }
 
 | Migration | What it does to your data |
@@ -70,6 +72,7 @@ Take care when sharing your screen.
 | 0257 | Tells the built-in Tester to try the app as you would. Keeps any wording you changed and leaves a Tester without its browser alone. |
 | 0258 | Adds roles for one chat. Your existing roles stay available in every chat. |
 | 0259 | Tells the built-in checking roles to look again at what they found, and the Tester to try the app from start to end. Keeps any wording you changed. |
+| 0260 | Deletes the money limit each knowledge had for a learning. Going back gives every one 0.5 USD. |
 
 ### 0.2.3
 

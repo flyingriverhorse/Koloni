@@ -1,7 +1,7 @@
-"""K-uzman-derin: an expert reads everything under its sources; its money limit says how much is
-written into its guide. Over one request, the pages are written in slices into sections
+"""K-uzman-derin: an expert reads everything under its sources; a learning writes so many sections
+of its guide. Over one request, the pages are written in slices into sections
 (`guide/<hash>.md`) under a map (`guide.md`); a section whose slice is unchanged is not written
-again, so Learn again goes on where the money ended, and a learning nobody clicked writes again
+again, so Learn again goes on where the last ended, and a learning nobody clicked writes again
 only what changed. A site's llms-full.txt is read whole. Where its documents do not have it, the
 expert asks for a web search rather than answering from memory. B-365: Learn uses the model the
 tab chose. Contract: `tests/test_experts_scenarios.py`.
@@ -10,6 +10,8 @@ tab chose. Contract: `tests/test_experts_scenarios.py`.
 import asyncio
 import json
 from types import SimpleNamespace
+
+import pytest
 
 from app.memory import knowledge
 from app.toolbox import web
@@ -107,17 +109,19 @@ def test_every_page_is_read_and_written_in_sections_under_a_map(monkeypatch, pro
     assert f"search (path {FOLDER}/guide)" in told
 
 
-def test_the_money_limit_says_how_far_and_learn_again_goes_on_from_there(monkeypatch, project_dir):
+def test_learn_again_goes_on_where_the_last_ended_and_says_what_it_costs(monkeypatch, project_dir):
     pages(monkeypatch)
-    kept = known(max_usd=0.1)
+    monkeypatch.setattr(knowledge, "CLICKED", 2)
+    kept = known()
+    # None learned yet: as much as it may read and write - two slices and the map, ~0.03 USD each.
+    most = knowledge.estimate(kept, None, PRICE)
     record, asked = deep(project_dir, kept, PRICE)
-    # Each slice ~0.03 USD, the map's ~0.03 kept for: two slices of three, all pages read.
     assert len(read(record)) == 30 and len(record["sections"]) == 2 and len(asked) == 3
     assert record["guide_from"] == 24 and record["left"] == 6 * PAGE
-    assert 0.06 < record["cost"]["amount"] <= 0.1
+    assert 0.06 < record["cost"]["amount"] <= most < 0.1
     # The tab's "Learn more (≈ N USD)": the third slice and the map.
     more = knowledge.estimate(kept, record, PRICE)
-    assert 0.05 < more < 0.06 and knowledge.estimate(kept, None, PRICE) == 0.1
+    assert 0.05 < more < 0.06
     assert knowledge.estimate(kept, record, None) is None
     # Learn again: the two written sections are kept as they are, the third and the map written.
     again, asked = deep(project_dir, kept, PRICE)
@@ -128,7 +132,8 @@ def test_the_money_limit_says_how_far_and_learn_again_goes_on_from_there(monkeyp
 
 def test_a_learning_nobody_clicked_writes_again_only_what_changed(monkeypatch, project_dir):
     pages(monkeypatch)
-    kept = known(max_usd=0.1)
+    monkeypatch.setattr(knowledge, "CLICKED", 2)
+    kept = known()
     record, _asked = deep(project_dir, kept, PRICE)
     pages(monkeypatch, changed=3)  # (a page of the first slice changed)
     again, asked = deep(project_dir, kept, PRICE, extend=False)
@@ -213,8 +218,8 @@ def test_many_sections_leave_the_map_and_a_way_to_each_in_the_brief(monkeypatch,
 
 def test_a_cost_no_request_said_the_tokens_of_is_not_known(monkeypatch, project_dir):
     pages(monkeypatch)
-    record, _asked = deep(project_dir, known(max_usd=0.1), PRICE, tokens=False)
-    assert record["cost"] is None and len(record["sections"]) == 2  # (its estimate held the limit)
+    record, _asked = deep(project_dir, known(), PRICE, tokens=False)
+    assert record["cost"] is None and len(record["sections"]) == 3
 
 
 def test_reading_stops_at_its_time_and_keeps_what_it_read(monkeypatch, project_dir):
@@ -330,7 +335,8 @@ def test_learn_on_the_tab_uses_the_model_it_was_saved_with_and_says_its_cost_fir
         == 200
     )
     state = client.get(f"/api/roles/{role['id']}/knowledge", params={"project_id": pid}).json()
-    assert state["estimate"] == 0.5  # (none learned yet: at most its money limit)
+    # (None learned yet: at most what one Learn may write, 40 sections and the map.)
+    assert state["estimate"] == pytest.approx(41 * (15_000 * 1 + 3_000 * 5) / 1e6)
     assert (
         client.post(
             f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN

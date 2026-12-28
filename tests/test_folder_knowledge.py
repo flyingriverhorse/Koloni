@@ -58,7 +58,6 @@ def kept(top: Path | str, root: Path | None = None, **more) -> dict:
             "topic": "Mylib",
             "sources": [f"folder: {top}"],
             "max_pages": 50,
-            "max_usd": 0.5,
             "learn_with": None,
             **more,
         },

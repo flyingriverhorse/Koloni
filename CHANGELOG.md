@@ -139,6 +139,7 @@ How to write an entry (every release looks the same):
 ### Removed
 
 - **Breaking:** The **API** no longer lets you approve or reject file changes. **Revert** remains ([upgrade notes](docs/reference/upgrade-notes.md#024)).
+- **Memory**: **At most this much a learning (USD)** is gone from **Add knowledge** and from a knowledge’s **Settings**. On a model with a known price it cut a guide short at 0.5 USD. One learning now writes up to 40 sections on every model and **Learn more** goes on from there. What it may cost stands beside the button, whole, and your monthly budget still holds it ([docs](docs/knowledge.md#what-it-may-cost), [upgrade notes](docs/reference/upgrade-notes.md#024)).
 
 ## [0.2.3] - 2026-12-27
 
