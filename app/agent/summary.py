@@ -477,9 +477,10 @@ def _hand_on(findings: list[dict] | None) -> str:
 # Told to a check role sent on by a message once it reported, after FINDINGS_PROMPT (before it, that
 # one's `Findings: none` had the last word, also for a question): its newest look stands.
 LOOK_AGAIN = (
-    "You reported on this work before. Where the message has you look at it again, that section "
-    "holds all that is wrong now, also what you found before and is not mended: it takes the place "
-    "of your earlier findings. "
+    "You reported on this work before. Where the message has you look at it again, look at what "
+    "was mended and what that touched: a new thing beside what the user asked for is a "
+    "suggestion. That section holds all that is wrong now, also what you found before and is not "
+    "mended: it takes the place of your earlier findings. "
 )
 ONLY_ASKED = (
     "Where the message only asks you something, leave the section out, `Findings: none` too: what "

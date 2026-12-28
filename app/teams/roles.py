@@ -897,6 +897,10 @@ def named_role(session: Session, name: str, chat_id: str | None = None) -> Role 
     return find_role(session, name, chat_id) or (find_role(session, LEAD) if title else None)
 
 
+# The two experts KOLONİ came with (migration 0103): no built-in roles, nor of the user's making.
+CAME_WITH = frozenset({"MLflow expert", "Databricks expert"})
+
+
 def list_roles(session: Session, chat_id: str | None = None) -> list[Role]:
     """Built-in roles first, in their fixed order, then the rest by creation."""
     order = {name: index for index, name in enumerate(BUILTIN_ROLES)}

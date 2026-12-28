@@ -50,7 +50,6 @@ from app.agent.words import (
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
-    ROLE_TO_KEEP,
     TALK_PROMPT,
     TEAM_PROMPT,
     TESTS_YOURS,
@@ -1383,7 +1382,7 @@ class ContextMixin:
                 f"{ctx.instructions}"
             )
         for told in (
-            ROLE_TO_KEEP if {"create_role", "suggest_role"} <= has else "",
+            self._roles_told(session, ctx, has),  # (one to keep, the user's own)
             self._spec_told(session, ctx),  # (Spec and plan on)
             self._waiting_told(session, ctx),  # (earlier turns' work for take_in)
             self._noted_told(session, ctx, has),  # (decisions of earlier answers, G101)

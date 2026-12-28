@@ -26,9 +26,11 @@ from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
     AGENT_TERMINAL,
+    OWN_ROLES,
     PLAN_KEPT,
     PLAN_LISTED,
     PLAN_STEPS,
+    ROLE_TO_KEEP,
     SPEC_AND_PLAN,
     TALKS_PROMPT,
     approved_text,
@@ -53,7 +55,7 @@ from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
-from app.teams.roles import LEAD, find_role, list_roles, title_of
+from app.teams.roles import CAME_WITH, LEAD, closed, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
@@ -675,6 +677,19 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             STANDING_NOTED.format(rows="; ".join(rows)) if rows else ""
         )
         return made
+
+    def _roles_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
+        """When to make a role to keep, and which open ones are the user's own, for their work."""
+        named = self._named(session, ctx.run_id)
+        own = [
+            f"- {title_of(role.name)}: {role.description or 'see its name'}"
+            for role in list_roles(session, ctx.cid)
+            if not (role.builtin or role.chat_id or role.name in CAME_WITH or closed(role, named))
+        ]
+        return "\n\n".join(
+            [ROLE_TO_KEEP] * ({"create_role", "suggest_role"} <= has)
+            + [OWN_ROLES.format(roles="\n".join(own))] * ("spawn_agent" in has and bool(own))
+        )
 
     def _opened_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
         """The roles that are off and open in this chat now, a line for each (`ROLE_OPEN_HERE`):

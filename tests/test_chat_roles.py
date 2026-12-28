@@ -9,7 +9,7 @@ from starlette.requests import Request
 
 from app.agent import chat_roles
 from app.agent.ctx import Ctx
-from app.agent.words import ROLE_TO_KEEP
+from app.agent.words import OWN_ROLES, ROLE_TO_KEEP
 from app.api.conversations import _delete_for_good, _remove
 from app.api.roles import keep_role
 from app.api.roles import new_role as new_lasting
@@ -303,6 +303,25 @@ def test_who_may_make_a_role_is_told_when_one_is_to_be_kept(make_client, wait_ru
         session.commit()
     wait_run(client, cid, say(client, cid))
     assert ROLE_TO_KEEP not in model.calls_of["Lead"][2][0]["content"]
+
+
+def test_the_users_own_roles_are_said_to_be_there_for_their_work(
+    make_client, wait_run, project_dir
+):
+    """Those of every chat, while they are on; not a built-in one or an expert KOLONİ came with."""
+    client, model = make_client({"Lead": [text("ok"), text("ok"), text("ok")]})
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    menus = {"name": "Menu checker", "description": "Checks a month's menus.", "tools": ["search"]}
+    made = client.post("/api/roles", json=menus)
+    assert made.status_code == 201, made.text
+    wait_run(client, cid, say(client, cid))
+    client.patch(f"/api/roles/{made.json()['id']}", json={"enabled": False})
+    wait_run(client, cid, say(client, cid))
+    before, with_it, off = (call[0]["content"] for call in model.calls_of["Lead"])
+    told = OWN_ROLES.format(roles="- Menu checker: Checks a month's menus.")
+    assert told in with_it
+    assert OWN_ROLES[:40] not in before and OWN_ROLES[:40] not in off
 
 
 def test_offer_after_completion_once_and_only_the_page_keeps_it(make_client, wait_run):

@@ -435,7 +435,7 @@
    "type": "function",
    "function": {
     "name": "create_role",
-    "description": "Use a fitting role first. If none fits, make one for this chat only. Give it just what it needs from your own tools, servers and skills, also to try what it reports.",
+    "description": "Use a fitting role first. If none fits, make one for this chat only. Give it just what it needs from your own tools, servers and skills, also to try what it reports. Also for somebody the user wants for work that comes back (\"every month\"): make the role before the first round, and have an agent in it do that round.",
     "parameters": {
      "type": "object",
      "properties": {

@@ -62,8 +62,9 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
 start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
-nothing more is wrong. That takes longer: say so where you want it quick. What is only a matter of taste may stay, and
-the answer names it.
+nothing more is wrong. A later look keeps to what was mended: what it finds new beside what you asked for goes on the
+To-do list. All this takes longer: say so where you want it quick. What is only a matter of taste may stay, and the answer
+names it.
 
 **Write**
 
@@ -299,9 +300,13 @@ keeps them with the agent, and the Orchestrator can hand them to the one who men
 failed counts as a finding too. Whether to make it one is the maker's judgement. Once you keep it, it stands in **Check**.
 
 If the role would help in other chats, the Orchestrator asks whether to keep it. Ask for somebody for work that comes back,
-and where no role fits it is told to do the first round, write what that taught it into a new role, and ask. For example:
-*I need somebody to check our price list every month.* A new chat does not know what the Orchestrator promised in this
-one; a role you keep is there. Nothing runs by itself: next month, open a chat and ask for it.
+and where no role fits it is told to make the role first, have an agent in it do this round, and ask. For example:
+*I need somebody to check our price list every month.* So the role has done the work once before you decide. A new chat
+does not know what the Orchestrator promised in this one; a role you keep is there. Nothing runs by itself: next month,
+open a chat and ask for the work.
+
+The Orchestrator is told which roles are your own, kept or made on **Agents**, and to open one for the work it is for,
+also where you do not name it. That takes longer than doing it itself. For it not to be used, switch the role off.
 
 The question says why. Open **What it is told, and all it may use** to read the role's instructions, tools and sources first.
 **Keep this role** adds it to **Agents** for every chat, with no more than what is shown there. If its maker has lost a

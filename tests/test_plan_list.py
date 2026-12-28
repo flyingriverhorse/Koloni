@@ -123,6 +123,9 @@ def test_what_a_model_writes_of_a_step_is_masked_cut_and_read_as_it_may_come():
     assert (two["step"], len(two["who"]), sorted(two)) == ("7", 200, ["status", "step", "who"])
     assert SECRET not in two["who"] and "***" in two["who"]
     assert plan_list.shown_steps("no") == plan_list.shown_steps([None]) == []
+    # (haiku's: 21 of 860 calls came back for it, 28 Dec 2026)
+    for sent in ("Read shop.py", {"title": "Read shop.py"}, {"text": "Read shop.py"}):
+        assert plan_list.shown_steps([sent]) == [{"step": "Read shop.py", "status": "pending"}]
 
 
 def test_unknown_numbers_and_circles_in_after_go_and_the_rest_stays():
