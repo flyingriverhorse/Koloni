@@ -3,8 +3,8 @@ In a turn the user watches at Full auto, a plain `git push` of a branch to its o
 `origin` - the one checked out, or another by its name (0.2.1, k-push-3: its facts say it is not the
 branch open in the project) - goes to the push question of the user's words (`push_ask`; the gate:
 `RiskJudgeMixin._push_takes`), never a card. A force push (`forced`; of main or master too) and a
-push of main, master or origin's default branch (`main`) go the same way, the question asking for
-that very thing by name; so do a delete of a branch, a tag and a branch sent to another configured
+push of main, master or origin's default branch (`main`) need their names unless `alone` applies.
+So do a delete of a branch, a tag and a branch sent to another configured
 remote (`special`, read as facts by `refused_special`). A URL or a path for the remote, several
 refs, `src:dst`, `:x`, `--mirror`, `--all` and `--tags` are refused.
 `read` reads the command line (the one reader the gate and the git tool's line share), `at_start`
@@ -34,6 +34,7 @@ from app.judge.push_here import (  # noqa: F401  (read here by `push_judge.` too
     drops_here,
     from_others,
     made_from,
+    only_branch,
     rewritten,
     sent_github,
     subjects_here,
@@ -468,7 +469,7 @@ def refused(
         # (`open` is `_pushed`'s: the question says so, `moved` reads HEAD by it. What origin
         # itself says it lacks, once asked; before, none - the question reads the subjects this
         # repository's refs of origin lack: `JudgeMixin._push_described`)
-        seen.update({key: sent[key] for key in ("commits", "empty") if key in sent})
+        seen.update({key: sent[key] for key in ("commits", "empty", "alone") if key in sent})
     return why
 
 
@@ -908,6 +909,18 @@ def _object(root: Path, exe: str, ref: str) -> str:
     return out.decode("ascii", "replace").strip()
 
 
+def alone(push: dict) -> bool:
+    """Check local branches and the last fetch of origin before the judge can allow contact."""
+    branch = push.get("branch")
+    if not (push.get("main") and push.get("in_hand") and branch in PROTECTED):
+        return False
+    if branch != push.get("to") or branch != push.get("began") or push.get("remote") != "origin":
+        return False
+    if any(push.get(key) for key in ("force", "delete", "tag", "pr")):
+        return False
+    return only_branch(Path(push["root"]), branch)
+
+
 def _ref_names(root: Path, exe: str, prefix: str, holding: str = "") -> list[str]:
     """The refs under `prefix` (those that hold commit `holding`, where given); [] where git
     says none or cannot tell (a commit not here)."""
@@ -1029,6 +1042,8 @@ def moved(judgement: dict | None, line: str) -> bool:
         # (HEAD on the branch open as it was looked at - `refused`'s `open`, where it pushed
         # another -, and the branch pushed at the commit looked at)
         pushed = seen["branch"]
+        if seen.get("alone") and not only_branch(root, pushed):
+            return True
         return branch != seen.get("open", pushed) or _tip(root, exe, pushed) != seen["tip"]
     except (git.Refused, KeyError, TypeError):
         return True
@@ -1418,6 +1433,12 @@ def _sends(
     except git.OutOfTime:
         return SCAN_LATE
     if sent is not None:
+        if (
+            remote == "origin"
+            and branch in PROTECTED
+            and any(name != branch and not name.startswith(git.BRANCH_PREFIX) for name in listed)
+        ):
+            sent["alone"] = False
         sent["commits"] = _subjects(root, exe, base, tip)
         sent["at_remote"] = listed.get(branch, "")  # (a force push's expected old value)
         sent |= {} if listed else {"empty": True}  # (the question: `judge_mixin.unshown_of`)

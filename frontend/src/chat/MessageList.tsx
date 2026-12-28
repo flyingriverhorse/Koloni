@@ -62,7 +62,7 @@ import { TurnCard, WokeLine } from './TurnCard'
 import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { answerLast, isLeadAsk } from './chatLine'
-import { AskedRow, AskLine } from './AskCard'
+import { AskedRow, AskLine, HeldLine, PanelQuestion } from './AskCard'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
 import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
@@ -78,6 +78,7 @@ import { when } from '../canvas/turns'
 const AnswerMarkdown = memo(Markdown)
 
 interface Props {
+  held?: Waiting[]
   state: ConvState
   replyTopic?: string
   onRemoveQueued: (runId: string) => void
@@ -263,6 +264,11 @@ function ChangeLine({ change, onOpen, onRevert }: ChangeLineProps) {
 type Handlers = Required<Pick<Props, 'onSelectAgent' | 'onDecideMerge' | 'onAnswer'>>
 /** A call as the chat shows it (`callView`). */
 type View = { node: ReactNode; stands: boolean; folds: boolean }
+function heldLine(cards: Waiting[] | undefined, id: string) {
+  const row = cards?.find(row => row.key === id)
+  return row && <HeldLine key={id} row={row} />
+}
+
 /** What `SubtreeRequests` needs to put a card before you and take your word on it. */
 export type RequestHandlers = Handlers
 const NONE: never[] = []
@@ -274,7 +280,17 @@ const stood = new Set<string>()
  * conversation is not in the chat, so their questions are brought here, each one
  * saying who asks - a question's card says it itself.
  */
-export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvState; on: Handlers }) {
+export function SubtreeRequests({
+  root,
+  state,
+  on,
+  held,
+}: {
+  held?: Waiting[]
+  root: Agent
+  state: ConvState
+  on: Handlers
+}) {
   const inside = new Map<string, Agent>([[root.id, root]])
   // Agents are stored parents first, so one pass collects the whole sub-tree.
   for (const agent of state.agents) {
@@ -306,24 +322,30 @@ export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvS
         ))}
       {state.toolCalls
         .filter(t => asksSecret(t) && inside.has(t.agent_id))
-        .map(t => (
-          <Fragment key={t.id}>
-            {asks(t.agent_id)}
-            <SecretWanted call={t} who={inside.get(t.agent_id)?.name || 'Agent'} />
-          </Fragment>
-        ))}
+        .map(
+          t =>
+            heldLine(held, t.id) ?? (
+              <Fragment key={t.id}>
+                {asks(t.agent_id)}
+                <SecretWanted call={t} who={inside.get(t.agent_id)?.name || 'Agent'} />
+              </Fragment>
+            ),
+        )}
       {/* What a sub-agent changed in its working copy: asked about once, for all of it. */}
       {state.merges
         .filter(m => hasCard(m) && inside.has(m.agent_id))
-        .map(m => (
-          <MergeCard
-            key={m.id}
-            merge={m}
-            name={inside.get(m.agent_id)?.name || 'Agent'}
-            unfinished={inside.get(m.agent_id)?.status === 'failed'}
-            onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
-          />
-        ))}
+        .map(
+          m =>
+            heldLine(held, m.id) ?? (
+              <MergeCard
+                key={m.id}
+                merge={m}
+                name={inside.get(m.agent_id)?.name || 'Agent'}
+                unfinished={inside.get(m.agent_id)?.status === 'failed'}
+                onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
+              />
+            ),
+        )}
       {/* Settled, and not all of it reached the project: said here, in a turn nobody watched too. */}
       {state.merges
         .filter(m => inside.has(m.agent_id) && !takenInLater(m, state.merges))
@@ -370,7 +392,7 @@ type WaitingProps = {
   openChat?: (chat: string) => Promise<void>
 }
 
-/** One thing that waits for you, as its own card: on the Work page (tek-ev §1). */
+/** Chat and Work share the same waiting cards. */
 export function WaitingCard({ state, row, on, onDecidePlan, openChat }: WaitingProps & { row: Waiting }): ReactNode {
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
@@ -635,6 +657,7 @@ function turnsOf(
 }
 
 export function MessageList({
+  held,
   state,
   replyTopic,
   onRemoveQueued,
@@ -760,6 +783,8 @@ export function MessageList({
   const askRow = (q: Question) => {
     if (!isLeadAsk(state, q))
       return <ChatQuestion key={q.id} question={q} onAnswer={answer => onAnswer(q.id, answer)} />
+    if (q.status === 'pending' && q.goes_on_at)
+      return <PanelQuestion key={q.id} conv={state} question={q} onAnswer={on.onAnswer} />
     return q.status === 'pending' ? (
       <AskLine key={q.id} question={q} who={nameOf(q.agent_id)} />
     ) : (
@@ -773,13 +798,14 @@ export function MessageList({
     return (
       <Fragment key={call.id}>
         {asks.map(askRow)}
-        {clash && (
-          <MergeCard
-            merge={clash}
-            {...mergeSaid(state, clash)}
-            onDecide={(...said) => onDecideMerge(clash.id, ...said)}
-          />
-        )}
+        {clash &&
+          (heldLine(held, clash.id) ?? (
+            <MergeCard
+              merge={clash}
+              {...mergeSaid(state, clash)}
+              onDecide={(...said) => onDecideMerge(clash.id, ...said)}
+            />
+          ))}
       </Fragment>
     )
   }
@@ -790,7 +816,7 @@ export function MessageList({
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
         {question}
-        <SubtreeRequests root={child} state={state} on={on} />
+        <SubtreeRequests held={held} root={child} state={state} on={on} />
       </Fragment>
     )
   }
@@ -845,7 +871,7 @@ export function MessageList({
           {/* (Nothing of it runs before the user's yes: it waits, it does not run.) */}
           <ToolRow call={call} waits={waits} icon={<Kind size={13} />} />
           {question}
-          {asksSecret(call) && <SecretWanted call={call} who={nameOf(call.agent_id)} />}
+          {asksSecret(call) && (heldLine(held, call.id) ?? <SecretWanted call={call} who={nameOf(call.agent_id)} />)}
           {change && (
             <ChangeLine change={change} onOpen={() => onOpenChange(change.id)} onRevert={() => onRevert(change.id)} />
           )}
@@ -1035,7 +1061,8 @@ export function MessageList({
   const planWords = (message: Message, run: Run) => {
     const text = answerText(message, run)
     const listed = run.plan?.status === 'proposed' && run.plan.text.trim() === text.trim()
-    return listed && state.runs.at(-1)?.id === run.id ? unlisted(text) : text
+    if (!listed || state.runs.at(-1)?.id !== run.id) return text
+    return held?.some(row => row.key === run.id) ? '' : unlisted(text)
   }
 
   /** The Lead's words - a quiet line where they only wait for the rest of the user's. */
@@ -1199,7 +1226,7 @@ export function MessageList({
       // answered or closed, it says nothing more (its model spoke; a Stop has KOLONİ's line).
       ...of(
         state.questions.filter(q => q.tool_call_id === null && q.status === 'pending'),
-        q => <ChatQuestion question={q} onAnswer={answer => onAnswer(q.id, answer)} />,
+        askRow,
       ),
       // Text from outside that read like orders to one of the turn's agents (93-A4): the Lead's is not named.
       ...of(state.warnings, w => (
@@ -1210,12 +1237,14 @@ export function MessageList({
       // (A later turn has started: as the server holds, it can only be turned down.)
       cards.push([
         'plan',
-        <PlanCard
-          key="plan"
-          run={run}
-          stale={state.runs.at(-1)?.id !== run.id}
-          onDecide={(...decision) => onDecidePlan(run.id, ...decision)}
-        />,
+        heldLine(held, run.id) ?? (
+          <PlanCard
+            key="plan"
+            run={run}
+            stale={state.runs.at(-1)?.id !== run.id}
+            onDecide={(...decision) => onDecidePlan(run.id, ...decision)}
+          />
+        ),
       ])
     }
     if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />])

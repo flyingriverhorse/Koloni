@@ -28,6 +28,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Chat** keeps cards only you can answer above the message box. Press their line in the conversation to focus them. You can fold a card or move between cards without losing what you typed ([docs](use/ready.md#cards-above-the-message-box)).
+- **Permissions** now lets you say “push it” for a plain push to `origin` when work began on `main` or `master` and it is the only branch. Project rules and saved preferences still apply ([docs](use/permissions-judge.md#what-needs-its-name)).
 - **Chat** saves the attachments you tick into `docs/attachments/`. Removing a queued message cancels the save. **Revert** still works after a restart. A link into a folder such as `.github/workflows/` is skipped ([docs](use/attachments.md)).
 - **Models**: the window where you pick a chat's model says that this model leads the work, so a strong one is worth it ([docs](models/providers.md)).
 - **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](use/workspace.md#the-workspace)).
@@ -48,6 +50,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Permissions** at **Full auto**: “Open a pull request and merge it once the checks are green” no longer holds back the push of your branch. Only the merge waits for the checks ([docs](use/permissions-judge.md#what-needs-its-name)).
 - **Permissions** at **Full auto** now tell the judge to allow an edit you asked for when a command writes it, and to refuse losing the rest of the file unless you asked for that too ([docs](use/permissions-judge.md)).
 - **Agents**: messages reach agents by the name and short ID on a report, such as `Coder 2 #e9c744` ([docs](tools/built-in.md)).
 - **Source control**: the **Changes** count matches the file list, including individual files in new folders ([docs](use/source-control.md#everyday-use)).

@@ -315,9 +315,10 @@ your hooks.
 
 - **At Full auto** everyday local git, such as staging, a commit or a new branch, runs. Staging a file named like a secret, a
   `revert`, a `pull`, a merge given up or a dropped stash go to Full auto's judge, which runs or refuses them.
-- **A push or a pull request** goes only where your own words in this chat ask for it. One sentence can ask for both. A push to `main`,
-  the remote's default branch or another remote needs its name in that sentence ([one key](permissions.md#two-keys-for-a-push)). There is
-  no card: a push that is refused tells the Orchestrator why.
+- **A push or a pull request** goes only where your own words in this chat ask for it. One sentence can ask for both. If work
+  began on `main` or `master` and it is [the only branch](permissions-judge.md#what-needs-its-name), “push it” is enough
+  for a plain push to `origin`. Otherwise name the default branch or another remote explicitly. If KOLONİ refuses
+  a push, it tells the Orchestrator why.
 - **At Full access** there is no judge and no push question. A push whose commits hold a secret KOLONİ knows is refused, as at Full auto ([Full access](permissions.md#full-access)).
 
 

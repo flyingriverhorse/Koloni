@@ -2052,6 +2052,50 @@ button.turn-name:hover {
   overflow: auto;
 }
 
+/* Only the body scrolls. Leave room for the action row when tabbing through a long plan. */
+.chat > .ask-card {
+  min-width: 0;
+  max-height: 45%;
+  overflow: hidden;
+  border-left: 3px solid var(--accent-fill);
+  margin-bottom: 8px;
+}
+
+.chat > .ask-card .ask-head {
+  flex: none;
+}
+
+.ask-page {
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scroll-padding-bottom: 5rem;
+}
+
+.ask-page > .cmd-approval {
+  border: none;
+}
+
+.ask-page .plan-long {
+  max-height: none;
+  overflow: visible;
+}
+
+.ask-page > .cmd-approval > .change-actions,
+.ask-page .ask-foot {
+  position: sticky;
+  bottom: 0;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  padding-block: 6px;
+}
+
+.ask-page:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .ask-card[hidden] {
   display: none;
 }

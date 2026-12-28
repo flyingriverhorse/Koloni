@@ -904,32 +904,20 @@ class RiskJudgeMixin(JudgeRoomMixin):
         found: tuple[str, dict | None],
         tool: bool = False,
     ) -> tuple[str, dict]:
-        """A push at Full auto on one key (0.2.1, "as it is in a Claude Code session"): what it is
-        (`_push_takes`; else refused, saying why), then the push question - the judge model's
-        reading of whether the user's own words ask for this very push (`_push_leave`). Its no:
-        refused, the agent told why and not to try it again another way in this answer
-        (`push_judge.PUSH_NO`) - where the judge could not look, so is a force push, main, a tag, a
-        delete, another remote or another branch than the one open. Its yes, or no look at all at
-        an ordinary push of the branch open (no judge model,
-        a failed or late request, an empty answer or one that says neither: it goes on the
-        Orchestrator's own reading of the user's words, and its record says so - `unjudged`,
-        `NOT_LOOKED_PUSH`): what it sends is looked at again (`_push_takes`: the question may take
-        seconds; it must be the push asked of; only now is origin asked) - the files named like
-        secrets it sends are shown to the judge and on its record, never refused in code (the
-        owner, 21 Dec 2026); on a yes their words are looked at after that last look
-        (`_push_words_still`: a "don't" sent meanwhile stops it). What went is kept for the answer
-        once its command ended well (`_went`: the next push's question shows it, with the sentence
-        it went on). Its record
-        keeps what was looked at (`push`), who pushed (`by`: a sub-agent from its worktree), and
-        on a yes the judge's quote and why (`quote`, `source`, `standing`, `why`, `named`): the
-        decision log's row of it
-        (`decisions._pushed_row`). `place`: where it runs, and whether that is a fact."""
+        """Ask about the exact push, then check it against the remote and the latest user words.
+        A newly discovered branch, secret name or extra commit can change the question.
+        Keep the facts and the judge's answer on the record used to pin the push.
+        Where the judge could not look: a force push, main, a tag, a delete, another remote or
+        another branch than the one open is refused; an ordinary push of the branch open goes on
+        the Orchestrator's own reading (`unjudged`, `NOT_LOOKED_PUSH`). Files named like secrets
+        are shown to the judge and on the record, never refused in code (the owner, 21 Dec 2026)."""
         root, known = place
         held: dict = {}
         pushed = await self._push_takes(ctx, command, cwd, root, found, known, tool=tool, held=held)
         if isinstance(pushed, str):
             return self._push_refused(pushed, push=held or None)
         asked = await self._push_leave(ctx, pushed)
+        pushed = pushed | (asked.facts or {})
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
             no, seen = not asked.held, await with_secrets(pushed, asked.secrets)
@@ -953,8 +941,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         ):
             asked = await self._push_leave(ctx, {**again, **more})
             if asked.no:
-                no, seen = not asked.held, await with_secrets(again, asked.secrets)
-                return self._push_refused(asked.no, asked.model, no, push=seen, said=asked.said)
+                seen = await with_secrets(again | (asked.facts or {}), asked.secrets)
+                return self._push_refused(
+                    asked.no, asked.model, not asked.held, push=seen, said=asked.said
+                )
         push = {**again, **(asked.facts or {})}  # (what it was shown, kept: its row says it)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": push}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
@@ -967,7 +957,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # start there is a moment no look covers - a word typed then, or a ref moved, is not
             # seen
             if not self._push_words_still(ctx, asked.digest):
-                return self._push_refused(WORDS_MOVED_PUSH, push=pushed)
+                return self._push_refused(WORDS_MOVED_PUSH, push=push)
             record |= self._judges_yes(ctx, leave)
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}

@@ -109,8 +109,14 @@ test('Stop keeps the work: what each Coder changed is committed on its branch an
   const { chat, cid } = await twoCoders(page)
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
-  // The agent that was at work: what it had changed waits on its card, its branch's.
-  await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
+  const branch = await branchOf(page, cid, 'Coder')
+  const held = chat.locator('#ask-card')
+  await expect(held.getByText('1 of 2')).toBeVisible({ timeout: 15_000 })
+  await chat
+    .getByRole('tabpanel')
+    .getByRole('button', { name: `Merge ${branch}? · waits for you` })
+    .click()
+  await expect(held.getByText(`Merge ${branch} into main? · 1 file`)).toBeVisible({
     timeout: 15_000,
   })
   await chat.getByRole('button', { name: /^Coder Write alpha\.txt/ }).click()
@@ -119,12 +125,10 @@ test('Stop keeps the work: what each Coder changed is committed on its branch an
   await page.waitForTimeout(400) // the canvas moves its view over a fifth of a second
   await shot(page, '19c-kept')
   // Leave nothing waiting for the specs after this one: Discard each.
-  const waits = chat.getByRole('button', { name: 'Discard', exact: true })
-  for (let left = await waits.count(); left > 0; left = await waits.count()) {
-    await waits.first().click()
-    await chat.getByRole('button', { name: 'Discard it' }).click()
-    await expect(waits).toHaveCount(left - 1, { timeout: 15_000 })
-  }
+  await discard(held)
+  await expect(held.getByRole('button', { name: 'Next card' })).toHaveCount(0, { timeout: 15_000 })
+  await discard(held)
+  await expect(held).toHaveCount(0, { timeout: 15_000 })
 })
 
 for (const theme of ['light', 'dark'] as const)

@@ -352,7 +352,8 @@ PR_WORDS = (
 # a Claude Code session that skips its permissions does.
 GIT_ASKED = (
     "A push - and a pull request - goes only where the user's words in this chat ask for it: "
-    "main, a force push, a tag or another remote only where they name it."
+    "they must name a force push, a tag or another remote. They must name main too, unless "
+    "it is a plain push to origin of the only branch, main or master, where the work began."
 )
 # The project's own git repository, one action a call (`GitToolMixin._git_tool`). Its
 # pr_comments was the tool read_pr_feedback until 0.1.11 (one pull request's feedback,

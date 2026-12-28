@@ -67,6 +67,21 @@ The same act has the same word on every card:
 
 In a chat, a card with a honey edge asks you something. A card with a grey edge only tells you something, and nothing waits on it.
 
+## Cards above the message box
+
+In **Chat**, a card stays above the message box when only you can answer it. This includes a plan or design
+to approve, a request for a secret, and **Merge** or **Take in** once the chat and its agents finish work.
+An Orchestrator question stays there if you chose to wait without a time limit. A question with a countdown
+stays where it was asked.
+
+Press the short line in the conversation to go straight to that card. Once you answer, the result appears
+there. If several cards need you, the oldest appears first. Use **Previous card** and **Next card** beside
+“1 of 3” to move between them.
+
+Scroll inside a long card to read it. Its buttons stay in view. **Fold the card** leaves one line.
+**Show the card** opens it again. A new card also opens the list. You keep what you typed when you fold
+a card, change cards or receive a message. The cursor stays where you are typing.
+
 ## The kinds of card
 
 | Card | Buttons | When |

@@ -155,13 +155,18 @@ sub-agent. At [Full access](permissions.md#full-access) it is not asked. A CLI r
 
 ### What needs its name { #what-needs-its-name }
 
-"Push it." asks for an ordinary push of the branch open in the project. It never covers these: your sentence has to ask
-for the very thing, in any language.
+“Push it” asks for an ordinary push of the branch you are working on. This includes a plain push to `origin`
+when the work began on `main` or `master` and that is the only branch. KOLONİ checks local branches and the
+branches it knows on `origin`. It ignores its own `koloni/` agent branches. If Git cannot confirm this, name the
+branch. If origin reports another branch after the judge says yes, the judge looks again.
+
+A saved preference or project rule such as “Only through pull requests” still applies. You can also take back
+a request before the push. In the following cases, say exactly what you want in any language.
 
 | The push | For example |
 |---|---|
 | A force push | "Force push it." |
-| `main`, `master` or origin's default branch | "Push it to main." |
+| A push to the default branch, `main` or `master` outside the case above | "Push it to main." |
 | A force push of main | Both: "Point main at this commit and force push main." |
 | A delete of a branch on the remote | "Delete feature/x on origin." |
 | A tag | "Tag it v1.2.0 and push the tag." |
