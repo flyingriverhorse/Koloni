@@ -307,14 +307,9 @@ export function Workspace({
     if (server) return <Preview key={server.id} command={server.command} who={who(server.command.agent_id)} />
     if (at.startsWith('copy:')) {
       const { agentId, path } = copyOf(at)
-      if (path) return <CopyFile agentId={agentId} path={path} />
-      return (
-        <CopyChanges
-          agentId={agentId}
-          stamp={agents.find(a => a.id === agentId)?.last_event_at ?? ''}
-          group={changeList.find(row => row.key === chosen)?.group}
-        />
-      )
+      const stamp = agents.find(a => a.id === agentId)?.last_event_at ?? ''
+      if (path) return <CopyFile agentId={agentId} path={path} stamp={stamp} />
+      return <CopyChanges agentId={agentId} stamp={stamp} group={changeList.find(row => row.key === chosen)?.group} />
     }
     if (chosen) return file(chosen)
     const top = read['']?.list

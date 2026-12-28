@@ -472,6 +472,15 @@ def test_only_the_bytes_let_through_or_a_still_plain_config_are_copied(
         assert "it changed since it was let through" in result_of(model_of(client), "s")
 
 
+def test_a_key_far_along_a_long_line_is_judged_too(make_client, wait_run, shop, judge_first):
+    judge = judge_first(LineJudge(default="risky"))
+    (shop / "local.json").write_text(" " * 3000 + "-----BEGIN PRIVATE KEY-----")
+    coder = [step(edit("two", "TWO-agent")), text("done")]
+    client, _cid, _run = ran(make_client, wait_run, shop, coder, "local.json")
+    assert judge.asked == ["spawn_agent local.json"]
+    assert not (tree(client)[0] / "local.json").exists()
+
+
 def test_the_judge_looks_at_the_bytes_returned_by_look(
     make_client, wait_run, shop, judge_first, monkeypatch
 ):

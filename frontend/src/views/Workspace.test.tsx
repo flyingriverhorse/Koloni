@@ -75,6 +75,16 @@ test('the same path in two tries opens the requested agent’s recorded diff', a
   expect(screen.queryByText('try_a')).toBeNull()
 })
 
+test('a file an agent at work changed twice shows all its copy changed, not the last edit alone', async () => {
+  const agents = [agent('r1', 'running', { id: 'c', name: 'Coder' })]
+  const fileChanges = [fileChange('f2', 'r1', { agent_id: 'c', path: 'a.txt', diff: '@@ -9 +9 @@\n-x\n+last_edit\n' })]
+  useApp.setState({ conv: convState({ agents, fileChanges }) })
+  panel({ agents }, 'copy:c/a.txt')
+  const shown = await screen.findByRole('region', { name: 'a.txt' })
+  expect(shown.querySelector('.diff')?.textContent).toMatch(/a.*b/s)
+  expect(screen.queryByText('last_edit')).toBeNull()
+})
+
 const entry = (name: string, kind: ProjectEntry['kind'] = 'file'): ProjectEntry => ({
   name,
   kind,
