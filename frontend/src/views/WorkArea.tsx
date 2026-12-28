@@ -10,7 +10,7 @@ import { useWidth } from './TwoPane'
 import { WorkTabs } from './WorkTabs'
 import { Workspace } from './Workspace'
 import { focusShown } from './rowEnd'
-import { CANVAS, MAP, NO_TABS, SPACE, draftOf, isDraft, tabShown, tabsIn } from './tabs'
+import { CANVAS, MAP, NO_TABS, SPACE, draftOf, isDraft, lastAsked, tabShown, tabsIn } from './tabs'
 import { type Item, asShown, keyOf, shownIn, useViews } from './views'
 
 /** Narrower than this, the Workspace shows its files or what changed, one at a time; and a file has them beside it only from this on. */
@@ -59,7 +59,7 @@ function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at:
     brought.current.add(once)
     const { middles, projectId, bringFile } = useApp.getState()
     const stays = middles[projectId ?? '']?.stays
-    const onCanvas = (at === MAP || (at === CANVAS && !phone)) && (!stays || stays !== conv?.runs.at(-1)?.id)
+    const onCanvas = (at === MAP || (at === CANVAS && !phone)) && (!stays || stays !== lastAsked(conv))
     bringFile(arrivedAt, at === SPACE || onCanvas)
     // (as it arrives: not again as the user goes to another tab)
     // eslint-disable-next-line react-hooks/exhaustive-deps

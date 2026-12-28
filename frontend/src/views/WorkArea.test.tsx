@@ -401,7 +401,9 @@ test('a file that was there before comes on its tab as an agent shows it, and ag
   await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
   await userEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
   expect(tab).toHaveAttribute('aria-selected', 'false')
-  // F999: the Canvas they went to stays for this answer; in the next what is shown comes in front again
+  // F999, F1000: the Canvas they went to stays for this answer, one an agent's report woke too; in the next what is
+  // shown comes in front again
+  conv.runs = [...conv.runs, run('woke', 'running', { woken: true })]
   calls('t1', 't2')
   await waitFor(() => expect(tab).toHaveAccessibleName('notes.md new'), { timeout: 3000 })
   expect(tab).toHaveAttribute('aria-selected', 'false')

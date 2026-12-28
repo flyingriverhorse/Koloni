@@ -844,12 +844,13 @@ test('the small window holds its place from the first paint, before git answers;
 const TOOL_REPO = `${REPO}-tool`
 const toolGit = gitIn(TOOL_REPO)
 
-test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a push to main the user’s words do not name is refused, saying why', async ({
+test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a push to main beside another branch, not named by the user’s words, is refused, saying why', async ({
   page,
 }) => {
   test.setTimeout(120_000)
   repository(TOOL_REPO, { 'hello.py': "print('hi')\n" })
   withOrigin(TOOL_REPO)
+  toolGit('branch', 'next') // (0.2.4: with main alone, "push it" is enough)
   put(TOOL_REPO, { 'hello.py': "print('hi there')\n" })
 
   const made = await page.request.post('/api/projects', { data: { root_path: TOOL_REPO }, headers: OWN })

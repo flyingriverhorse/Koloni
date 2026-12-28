@@ -248,19 +248,26 @@ test('at its narrowest the chat has nothing that scrolls sideways, a card that a
   )
   await page.reload()
   const chat = page.getByRole('region', { name: 'Chat' })
-  const card = chat.getByRole('article')
+  // (0.2.4: the card that asks stands above the message box, not in the answer)
+  const card = chat.getByRole('group', { name: 'Waiting for you' })
+  const said = chat.getByRole('article').getByText(/^Saved it under \/srv\/kept_notes/)
   await expect(card.getByLabel(`Value of ${SECRET}`)).toBeVisible()
-  await expect(card.getByText(/^Saved it under \/srv\/kept_notes/)).toBeVisible()
+  await expect(said).toBeVisible()
 
   await page.addStyleTag({ content: '.stage { --chat-w: 340px !important; }' })
   await expect.poll(async () => Math.round((await chat.boundingBox())!.width)).toBe(340)
-  // (All of the card: what of it runs past the list's end is named.)
+  // (All of the answer and of the card: what of them runs past the end is named.)
   const { wide, past, sideways } = await overflowOf(chat, '.turn, .turn *')
-  expect(past, "what of the card runs past the list's end").toEqual([])
+  expect(past, "what of the answer runs past the list's end").toEqual([])
+  const out = await card.evaluate(el =>
+    [...el.querySelectorAll('*')]
+      .filter(part => part.getBoundingClientRect().right > el.getBoundingClientRect().right + 1)
+      .map(part => `${part.getAttribute('class')}: ${part.textContent?.slice(0, 40)}`),
+  )
+  expect(out, "what runs past the card's end").toEqual([])
   expect(wide, 'the list scrolls sideways by').toBeLessThanOrEqual(1)
   expect(sideways).toEqual([])
   // The path wraps in its paragraph, all of it in sight.
-  const said = card.getByText(/^Saved it under \/srv\/kept_notes/)
   expect(
     await said.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height > 30),
   ).toBe(true)

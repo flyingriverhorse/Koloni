@@ -337,9 +337,7 @@ function CardLine({ id, words }: { id: string; words: string }) {
       onClick={() => document.dispatchEvent(new CustomEvent(ASKED, { detail: id }))}
     >
       <QuestionIcon size={13} aria-hidden />
-      <span className="ask-line-words">
-        {words} · <span className="ask-line-waits">waits for you</span>
-      </span>
+      <span className="ask-line-words">{words}</span> <span className="ask-line-waits">· waits for you</span>
     </button>
   )
 }

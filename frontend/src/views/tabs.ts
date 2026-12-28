@@ -16,10 +16,12 @@ export interface Middle {
   tabs: string[]
   at: string
   beside: boolean
-  /** The answer during which the user went to the Canvas themselves (`goTo`): nothing comes in front of it until the next. */
+  /** The answer (`lastAsked`) during which the user went to the Canvas themselves (`goTo`): nothing comes in front of it until the next. */
   stays?: string
 }
 export const NO_TABS: Middle = { tabs: [], at: CANVAS, beside: false }
+/** The chat's newest answer to the user: one an agent's report woke is the same work going on. */
+export const lastAsked = (conv: ConvState | null) => conv?.runs.filter(run => !run.woken).at(-1)?.id
 
 const KEY = 'koloni-tabs'
 /** A tab of one chat is not kept over a reload or shown in another chat. */
