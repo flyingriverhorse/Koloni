@@ -69,6 +69,16 @@ def test_a_label_is_held_to_the_list_the_documents_read_and_a_conflict(monkeypat
     assert record["labels"] == {"official": 1, "single source": 0, "unsure": 4}
 
 
+def test_the_users_own_files_are_official(project_dir):
+    """Prices from the user's own list were "single source", for their maker is not "Pay's own",
+    and an answer ended in "these prices are not confirmed"."""
+    (project_dir / "prices.md").write_text("A page costs 7 lira.", encoding="utf-8")
+    said = "- a page costs 7 lira · prices.md · official"
+    record, asked = learn(project_dir, known("prices.md"), said=said)
+    assert "or from a file, not a web page: the user's own document" in asked[0][0]["content"]
+    assert entries(project_dir) == [said] and record["labels"]["official"] == 1
+
+
 def kept_with(project_dir, kept, said, added):
     ask, _asked = asker(said)
 

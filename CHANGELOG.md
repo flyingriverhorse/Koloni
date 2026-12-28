@@ -130,6 +130,7 @@ How to write an entry (every release looks the same):
 - **Memory**: an agent that works in its own copy of the project can read a guide and its pages. It was told a path its copy does not hold, and read “does not exist” ([docs](docs/knowledge.md#how-agents-look-things-up)).
 - **Memory**: a folder or a repository that holds documents alone can be learned under **Sources**. Without a code file in it, learning stopped with “its files could not be read or kept” ([docs](docs/knowledge.md#a-folder-on-this-machine)).
 - **Memory**: a docs site on Read the Docs is learned whole. Its site map names only the start page of each version, so one page was read and the card said “1 of 1”. KOLONİ now follows the links from the start page there ([docs](docs/knowledge.md#adding-knowledge)).
+- **Memory**: what your own files say is marked as official in the guide written from them. It was marked “single source”, so an answer about your own price list ended with “not confirmed”. A guide learned before keeps its marks until it is written again ([docs](docs/knowledge.md#what-learning-does)).
 
 ### Security
 

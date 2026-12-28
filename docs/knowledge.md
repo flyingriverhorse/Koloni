@@ -43,7 +43,8 @@ first.
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. The guide can be wrong: try it with
+short examples, pitfalls, each marked as official, from a single source, or unsure. What your own files say counts as
+official. The guide can be wrong: try it with
 **Try it**, which asks a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
