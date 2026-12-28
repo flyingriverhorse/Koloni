@@ -59,8 +59,8 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
 start to end. What a Tester or Reviewer finds is mended, and the same agent looks again, until it finds nothing more that
-is wrong. Its row and the map show what it found last. That takes longer: say so where you want it quick. What is only
-a matter of taste may stay, and the answer names it.
+is wrong. That takes longer: say so where you want it quick. What is only a matter of taste may stay, and
+the answer names it.
 
 **Write**
 
@@ -115,6 +115,7 @@ for it, such as **Always strongest**. Its switch turns the role on and off and o
 - Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools. A line
   at the foot of the page says where it is now, with **Undo**.
   A role in **Check** ends its report with findings for the other roles; the others report in their own words.
+  When one looks again, its row shows what it found last.
 - A frame's **⋯** renames, colours, moves or deletes the category (one you made, once it is empty) and folds the others.
 
 ## A role's panel

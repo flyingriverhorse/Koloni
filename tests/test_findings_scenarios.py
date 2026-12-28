@@ -421,3 +421,64 @@ def test_a_check_role_that_answers_another_agent_is_asked_for_no_findings(
     )
     assert "| kind:" not in model.calls_of["Reviewer"][1][0]["content"]
     assert len(agent(snap, "Reviewer")["findings"]) == 3
+
+
+@pytest.mark.parametrize(
+    ("second", "steps", "told"),
+    [
+        (
+            "Findings: none",
+            (1, 1),
+            "Tester 2 looked after Tester and found nothing - say in Coder's task which of "
+            "Tester's findings still stand",
+        ),
+        (
+            "## Findings\n- the date is wrong | kind: code | role: Coder",
+            (None, None),
+            "Tester 2 looked after Tester and found 1 - name Tester 2, or say in Coder's task",
+        ),
+        ("Findings: none", (1, 2), None),  # (another step: what the first found still stands)
+        ("I could not start it.", (1, 1), None),  # (it said nothing of findings: no look)
+    ],
+    ids=["found nothing", "found something new", "of another step", "no look"],
+)
+def test_the_first_tester_s_findings_are_not_handed_on_unasked_once_a_new_one_looked(
+    make_client, wait_run, project_dir, second, steps, told
+):
+    # (Live, haiku: 6 of 9 chats opened a new Tester for the second look.)
+    def tester(at, id):
+        given = {"role": "Tester", "task": "Try the app"} | ({"step": at} if at else {})
+        return step(call("spawn_agent", given, id))
+
+    _, model, _ = run(
+        make_client,
+        wait_run,
+        project_dir,
+        [tester(steps[0], "t1"), tester(steps[1], "t2"), handed_to_a_coder(), text("done")],
+        Tester=[text("## Findings\n- the total is wrong | kind: code | role: Coder")],
+        Coder=[text("mended")],
+        **{"Tester 2": [text(second)]},
+    )
+    if told:
+        assert told in model.calls_of["Lead"][3][-1]["content"]
+        assert "Coder" not in model.calls_of
+    else:
+        assert "the total is wrong" in model.calls_of["Coder"][0][1]["content"]
+
+
+def test_two_testers_at_once_are_two_looks_not_a_second(make_client, wait_run, project_dir):
+    at_once = [
+        call("spawn_agent", {"role": "Tester", "task": f"Try the {one}"}, one)
+        for one in ("page", "server")
+    ]
+    _, model, snap = run(
+        make_client,
+        wait_run,
+        project_dir,
+        [step(*at_once), handed_to_a_coder(), text("done")],
+        Tester=[text("## Findings\n- the total is wrong | kind: code | role: Coder")],
+        Coder=[text("mended")],
+        **{"Tester 2": [text("Findings: none")]},
+    )
+    assert [a["name"] for a in snap["agents"]][1:] == ["Tester", "Tester 2", "Coder"]
+    assert "the total is wrong" in model.calls_of["Coder"][0][1]["content"]

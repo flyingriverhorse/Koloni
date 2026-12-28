@@ -109,6 +109,14 @@ def test_findings_from_takes_the_newest_agent_of_that_name_in_the_chain(client):
         session.commit()
         (_id, handed), _task = runner._findings_handed(_lead(w2, cid), "reviewer", coder, "Fix it")
         assert f"seen in {w1}" in handed and f"seen in {a}" not in handed
+        # (...also where it found nothing: what the one before it found is not handed on)
+        newest = _agent(session, w2, name="Reviewer")
+        newest.findings = []
+        session.commit()
+        with pytest.raises(ToolError, match="Reviewer has no findings to hand on"):
+            runner._findings_handed(_lead(w2, cid), "reviewer", coder, "Fix it")
+        session.delete(newest)
+        session.commit()
         with pytest.raises(ToolError, match="no agent of this turn is named"):  # (your next one)
             runner._findings_handed(_lead(b, cid), "reviewer", coder, "Fix it")
         # ...but one whose report your next answer was given: it waited for that one (you stopped).

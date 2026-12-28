@@ -429,6 +429,22 @@ CHECK_BESIDE = (
 )
 
 
+def _looked_after(session, runs: list[str], agent: Agent) -> Agent | None:
+    """The last agent of these turns whose look took the place of `agent`'s: of its role, on the
+    same step (or both on none), opened once it had ended, and its report said what it found."""
+    after = session.scalars(
+        select(Agent)
+        .where(
+            Agent.run_id.in_(runs),
+            Agent.role_name == agent.role_name,
+            Agent.step.is_not_distinct_from(agent.step),
+            Agent.created_at >= (agent.ended_at or now()),
+        )
+        .order_by(Agent.created_at.desc())
+    )
+    return next((one for one in after if one.findings is not None), None)
+
+
 class SpawnMixin(OpenHereMixin):
     async def _run_child(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:
         """A sub-agent's whole life, on its own model. Its failure is a result for its
@@ -856,6 +872,14 @@ class SpawnMixin(OpenHereMixin):
             )  # (a report it was given after your Stop)
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
+            if later := _looked_after(session, chain, found):
+                # (Seen live: a new Tester looks again, more often than the first one is asked to.)
+                name = f"name {later.name}, or " if later.findings else ""
+                raise ToolError(
+                    f"findings_from: {later.name} looked after {found.name} and found "
+                    f"{len(later.findings or []) or 'nothing'} - {name}say in {role.name}'s task "
+                    f"which of {found.name}'s findings still stand"
+                )
             if not found.findings:
                 # (Once a Tester opened findings_from the Debugger that fixed its tests.)
                 raise ToolError(

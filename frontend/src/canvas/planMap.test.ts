@@ -353,9 +353,11 @@ test('sent back: the step is in its second round, the line of its findings goes 
   const back = (all: typeof edges) => all.filter(e => e.findings).map(e => [e.source, e.target, e.findings])
   expect(back(edges)).toEqual([['step:w:6', 'step:w:4', 2]])
   // Mended: the round stays on the box, the line back is gone.
+  const mendedBy = (minute: number) =>
+    state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed' as const, ended_at: at(minute) } : a))
   const mended = mapOf({
     ...state,
-    agents: state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed', ended_at: at(25) } : a)),
+    agents: mendedBy(25),
     toolCalls: [...lists, shows(steps('completed', 'pending'))],
   })
   expect(mended.said(4)).toEqual(['done', 'Done, second round'])
@@ -363,10 +365,7 @@ test('sent back: the step is in its second round, the line of its findings goes 
   // Begun once more for another reason: what was mended is not said again.
   const third = mapOf({
     ...state,
-    agents: [
-      ...state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed' as const, ended_at: at(25) } : a)),
-      worker('Coder 4', 4, 30),
-    ],
+    agents: [...mendedBy(25), worker('Coder 4', 4, 30)],
     toolCalls: [...lists, shows(steps('completed', 'completed')), shows(steps('inProgress', 'pending'))],
   })
   expect(third.said(4)[1]).not.toContain('finding')
@@ -377,6 +376,15 @@ test('sent back: the step is in its second round, the line of its findings goes 
   const looked = mapOf({ ...state, agents, toolCalls: [...lists, shows(steps('completed', 'completed'))] })
   expect(looked.said(6)).toEqual(['done', 'No findings, second round'])
   expect(back(looked.edges)).toEqual([])
+  // By a new Reviewer: the step goes by that look, and each box says what its own agent found.
+  const anew = mapOf({
+    ...state,
+    agents: [...mendedBy(25), worker('Reviewer 2', 6, 26, 30, { role_name: 'Reviewer', findings: [] })],
+    toolCalls: [...lists, shows(steps('completed', 'completed'))],
+  })
+  expect(anew.said(6)).toEqual(['done', 'No findings, second round'])
+  expect(anew.box(6).team.map(one => one.line)).toEqual(['2 findings', 'No findings'])
+  expect(back(anew.edges)).toEqual([])
   const open = mapOf({ ...state, agents })
   expect(open.said(4)).toEqual(['run', 'Second round: mends 2 findings'])
   expect(back(open.edges)).toEqual([['step:w:6', 'step:w:4', 2]])
