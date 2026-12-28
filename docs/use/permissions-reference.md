@@ -420,11 +420,11 @@ agy is [experimental](../models/setup-cli.md#experimental-clis).
 - **When its check refuses a step**, agy ends without a word. KOLONİ then tells it to leave that step and go on, five
   times in one run at most. If it only asks for the same step again, the chat says that agy ended without an answer.
 - KOLONİ refuses at both levels what never runs, a change of its folders in `.koloni/`, a tool the role does not have and
-  the planted test key; also a web tool where you switched KOLONİ's off, and agy's own sub-agents where its model is
-  closed to agents. Of a tool that is no command and no file tool it reads only a command line and an address with
-  KOLONİ's own port.
-- Its web tools, another MCP server's tools and its own sub-agents are its own decision too. The steps of a sub-agent of
-  its own say "how it ended is not known". What a browser of its own does inside was not measured.
+  the planted test key. It also refuses a web tool of agy's where the role has no such tile or you switched KOLONİ's off,
+  and agy's own sub-agents where the role may open none or its model is closed to agents. Of a tool that is no command
+  and no file tool it reads only a command line and an address with KOLONİ's own port.
+- Past that, its web tools, another MCP server's tools and its own sub-agents are its own decision. The steps of a
+  sub-agent of its own say "how it ended is not known". What a browser of its own does inside was not measured.
 - If Full access ends while it works, it cannot be put on its check: KOLONİ refuses each further tool.
 - agy 1.5.18 had no check of its own here, 1.6.2 has; it can differ by account.
 

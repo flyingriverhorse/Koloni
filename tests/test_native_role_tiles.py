@@ -18,6 +18,8 @@ from tests.test_claude_native import (  # noqa: F401  (a fixture)
     reasons,
     start,
 )
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judged_by_local
 from tests.test_lead_tiles import OWN, lead_on, lead_tiles
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as codex_start
@@ -205,27 +207,25 @@ def test_claude_code_on_a_model_closed_to_agents_opens_a_page_and_no_agent(
 # --- New skills -----------------------------------------------------------------------------------
 
 
-def test_a_native_orchestrator_adds_a_skill_the_judge_is_asked_of(
+@pytest.mark.judge
+@pytest.mark.parametrize("verdict, ended", [("fine", "succeeded"), ("risky", "denied")])
+def test_a_native_orchestrator_adds_a_skill_kolonis_judge_looked_at(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
     skill_dir,  # noqa: F811
+    verdict,
+    ended,
 ):
-    asked = []
-    client, provider, _ = claude_app(
-        [{"koloni": "add_skill", "args": {"folder": str(skill_dir)}}, {"say": "ok"}]
+    client, provider, judge = claude_app(
+        [{"koloni": "add_skill", "args": {"folder": str(skill_dir)}}, {"say": "ok"}],
+        default_steps=[said(verdict)],
     )
-    runner = client.app.state.runner
-    judged = runner._judged
-
-    async def noted(ctx, call_id, name, *args, **more):
-        asked.append(name)
-        return await judged(ctx, call_id, name, *args, **more)
-
-    runner._judged = noted
+    judged_by_local(client, provider)
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id, WAIT)
     assert "add_skill" in claude_app.record()["tools"]
     (added,) = [one for one in snap["tool_calls"] if one["name"] == "add_skill"]
-    assert (asked, added["status"]) == (["add_skill"], "succeeded"), added
-    assert [one["name"] for one in client.get("/api/skills").json()] == ["tidy"]
+    assert (len(judge.calls), added["status"]) == (1, ended), added
+    kept = [one["name"] for one in client.get("/api/skills").json()]
+    assert kept == (["tidy"] if verdict == "fine" else [])
