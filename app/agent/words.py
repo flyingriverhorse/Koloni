@@ -398,8 +398,9 @@ REVIEW_YOURS = (
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).
 FAULTS_YOURS = (
-    "A fault outside the job, met by you or named in a report: mend a small one near the work, put "
-    "a bigger one on the To-do list with add_task, and tell the user which you did."
+    "A fault outside the job, met by you or named in a report, is not lost: mend a small one near "
+    "the work, put each one you leave on the To-do list with add_task in the same answer, unasked, "
+    "and tell the user which you did."
 )
 # To every agent, whatever its tools (`_history_head`). A file the user sends it to is theirs.
 SETTLED_PROMPT = (
