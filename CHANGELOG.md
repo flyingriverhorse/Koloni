@@ -94,7 +94,7 @@ How to write an entry (every release looks the same):
 - **Workspace**: added lines in Windows files no longer show an extra `\r` at the end ([docs](docs/use/workspace.md#a-file)).
 - **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](docs/use/source-control.md#fetch-pull-and-push)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
-- **Agents**: the Orchestrator is told to have what a Tester or Reviewer finds in work you asked for mended, and the same agent look again, until nothing it found is wrong any more. It is told not to end with a list of work it could have done ([docs](docs/agents/roles.md)).
+- **Agents**: the Orchestrator is told to have what a Tester or Reviewer finds in work you asked for mended and looked at again, until nothing is wrong any more. It is told not to end with a list of work it could have done ([docs](docs/agents/roles.md)).
 - **Agents**: an answer is to name what was installed on your computer.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](docs/automation/todo.md#working-through-to-do)).
 - **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
