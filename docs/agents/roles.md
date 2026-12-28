@@ -6,8 +6,11 @@ Open **Agents** on the left rail. The tab **Roles** shows them all; **History** 
 ## The roles
 
 You talk to the **Orchestrator**. It does small jobs itself. It opens another role as a sub-agent when a part of the
-work is a separate job for that role, or when a big job splits into independent parts. Which one is its judgement. You
-steer it in three ways:
+work is a separate job for that role, or when a big job splits into independent parts. Which one is its judgement. For
+more than a small change it is told to look at a good example of its kind first, and to use the result as you would
+before it shows it to you. Where it is a matter of taste, it is told to show you an early version with its own pick.
+
+You steer it in three ways:
 
 - **Name a role in your message**: "have the Reviewer look at it".
 - **Switch a role off** on its cell. The Orchestrator then opens it only in a chat where you name it, in a message (one you
@@ -138,9 +141,15 @@ at it as it is now, and press **Reset to default** again if you still want it.
 
 ### What to write as instructions
 
-Say what the role must do that a good model would not do by itself: what to hand back, what it must not touch, how it
-knows it is done. Two or three sentences are enough. For example: "Before a release, compare CHANGELOG.md with the
-commits since the last tag. List what is missing. Change no file."
+Say what a good model would not do by itself: how the role tries what it reports, what to hand back, what it must not
+touch, how it knows it is done. Two or three sentences are enough. Leave out today's files and goal, as each task says
+them. For example:
+
+> Check subtitles against the film's script. Work out overlaps and reading speed with a small script, not by eye; read
+> the words yourself. Report each fault with its time, the line as it is and as it should be, and say how many lines you
+> checked and which you could not judge. Change no file.
+
+Give the role the tools for that too: this one needs **Read files** and **Run commands**.
 
 What you typed and did not save stays while KOLONİ's page is open, also when you look at another role or another page:
 back on **Agents**, that role is open on what you typed. **Save** keeps it, **Cancel** throws it away.
@@ -163,8 +172,9 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
   your temp folder.
 - **No tool waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
   levels](../use/permissions.md)).
-- **Writing means a branch.** A role that can write files works on a branch of its own. One that cannot looks at the work
-  where it is, and the Orchestrator reads "changes no files" beside it when it picks a role.
+- **Writing means a branch.** A role that can write files or run commands works on a branch of its own. One that can do
+  neither looks at the work where it is, and so do the built-in **Reviewer** and **Security reviewer**, their commands
+  too. Beside a role that cannot write files the Orchestrator reads "changes no files" when it picks one.
 - **The Orchestrator** comes with every tool. To have it hand every change on, untick **Write files**, **Edit files**
   and **Diagram pictures** on its **Tools** tab. It is then told not to make the change through a command.
 - **A sub-agent has its own role's tools**, also those its opener lacks. MCP servers differ: an agent has none its
@@ -255,13 +265,20 @@ away.
 
 ### A role for one chat
 
-When no role fits, an agent can make one just for this chat. Open **Made a role for this chat** to see its tools,
+When no role fits, an agent can make one just for this chat. It is told to use a fitting role first, and to write the new
+one as [above](#what-to-write-as-instructions). Open **Made a role for this chat** to see its tools,
 MCP servers, skills and model. It can only use tools, servers and skills its maker still has and you have switched on.
 Its model must be open to agents. An expert may have **Ask questions**, **Learn** and **Look up** beside that, and its maker
 needs the web tools its sources call for.
 
-If the role did its job well and would help elsewhere, the Orchestrator asks whether to keep it. The same happens if you
-say you want the role again, for example: *I will check price lists like this often, I want a role for it.*
+A role that only looks and reports can be made as a checker. KOLONİ then asks it for findings as it asks a **Tester**,
+keeps them with the agent, and the Orchestrator can hand them to the one who mends them. A test run of its own that
+failed counts as a finding too. Whether to make it one is the maker's judgement. Once you keep it, it stands in **Check**.
+
+If the role did its job well and would help elsewhere, the Orchestrator asks whether to keep it. Ask for somebody for work
+that comes back, and it is told to make a role for it, have it do the first round, and ask then. For example: *I need
+somebody to check our price list every month.* A new chat does not know what the Orchestrator promised in this one; a role
+you keep is there.
 
 The question says why. Open **What it is told, and all it may use** to read the role's instructions, tools and sources first.
 **Keep this role** adds it to **Agents** for every chat, with no more than what is shown there. If its maker has lost a

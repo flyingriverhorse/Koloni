@@ -70,6 +70,7 @@ Take care when sharing your screen.
 | 0257 | Tells the built-in Tester to try the app as you would. Keeps any wording you changed and leaves a Tester without its browser alone. |
 | 0258 | Adds roles for one chat. Your existing roles stay available in every chat. |
 | 0259 | Tells the built-in checking roles to look again at what they found, and the Tester to try the app from start to end. Keeps any wording you changed. |
+| 0260 | Gives the built-in Orchestrator, Planner, Coder, Reviewer, Security reviewer and Docs writer new wording: how each tries what it says, and what it hands back. Keeps any wording you changed. |
 
 ### 0.2.3
 
