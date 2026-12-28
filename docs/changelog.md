@@ -120,6 +120,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Security
 
 - **CLIs**: what a CLI run Native reads with its own tools is kept in the chat with the secrets KOLONİ knows shown as `***`. Before, only its commands' output was.
+- **Memory**: what an agent’s file search finds in documents the project has learned is marked as data, not as instructions, as their pages are ([docs](knowledge.md#how-agents-look-things-up)).
 
 ### Removed
 

@@ -11,8 +11,10 @@ remembers is on the first tab ([Memory](memory.md)).
 
 1. Press **+ Add knowledge** and pick what it is.
 2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
-3. Press **Add and learn**, or **Add without learning** to learn later.
-4. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
+3. Choose the model that writes the guide in **Learn with**. Left as it is, that is the model of a role that uses it, so a
+   knowledge you give to no role needs one.
+4. Press **Add and learn**, or **Add without learning** to learn later.
+5. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
 
 | Kind | What it reads |
 |---|---|
