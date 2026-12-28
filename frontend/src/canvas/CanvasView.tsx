@@ -22,7 +22,7 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ConvState } from '../state/applyEvent'
 import { ChipBoard } from './chipPlaces'
@@ -118,6 +118,8 @@ interface Props {
   over?: string | null
   /** Where the button that opens the turn list is drawn: a place in the top bar; none, no list. */
   turnsIn?: HTMLElement | null
+  /** What the empty canvas says while no chat is open. */
+  noneOpen?: ReactNode
 }
 
 const TIMELINE_KEY = 'koloni-timeline-open'
@@ -423,6 +425,7 @@ export function CanvasView({
   onRenameTopic,
   over = null,
   turnsIn = null,
+  noneOpen,
 }: Props) {
   const conversationId = state?.conversation.id
   const rows = useMemo(() => (state ? turnRows(state) : []), [state])
@@ -1190,12 +1193,16 @@ export function CanvasView({
         }}
       />
     )
-  /** No node of the turn drawn: no message yet - the bee, once the conversation is read -, or no work of it on record. */
+  /** No node of the turn drawn: no chat open, no message yet - the bee, once the conversation is read -, or no work of it
+   *  on record. */
   const emptyNote = () =>
     graph.nodes.length === 0 && (
       <div className="canvas-empty muted">
-        {state && rows.length === 0 && <EmptyBee />}
-        {rows.length === 0 ? 'No message yet. Write one to start.' : 'Nothing of this message’s work is on record yet.'}
+        {(noneOpen || (state && rows.length === 0)) && <EmptyBee />}
+        {noneOpen ||
+          (rows.length === 0
+            ? 'No message yet. Write one to start.'
+            : 'Nothing of this message’s work is on record yet.')}
       </div>
     )
   /** The turn's timeline, under the canvas, while it is open. */

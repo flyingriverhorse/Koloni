@@ -77,6 +77,7 @@ function tab(over: Partial<Props> = {}) {
     onMove: vi.fn(async () => {}),
     onPart: vi.fn(async () => {}),
     onNew: vi.fn(async () => {}),
+    onClose: vi.fn(),
     onOpenFolder: vi.fn(async (path: string) => folder('new', path.split('\\').at(-1)!)),
     onBrowse: vi.fn(async (path: string | null) => listing(path ?? 'C:\\Users\\me')),
     full: false,
@@ -104,7 +105,7 @@ test('the project’s panel has its folder, New chat, its page and its branch, a
     within(panel())
       .getAllByRole('button')
       .map(b => b.textContent),
-  ).toEqual(['New chat', 'Project page', 'Branch: main', 'Change main folder'])
+  ).toEqual(['New chat', 'Project page', 'Branch: main', 'Change main folder', 'Close this tab'])
   expect(panel()).not.toHaveTextContent('Full access')
   await userEvent.click(within(panel()).getByRole('button', { name: 'Project page' }))
   expect(onProjectPage).toHaveBeenCalledOnce()
@@ -138,6 +139,7 @@ test('a plain chat’s panel says so and has the folders to give it by last use;
     expect.stringMatching(/^Skyulf-AgentC:\\work\\Skyulf-Agent · /),
     expect.stringMatching(/^oyun-projesiC:\\work\\oyun-projesi · /),
     'Choose a folder on this computerAny folder can be a project',
+    'Close this tab',
   ])
   await userEvent.click(within(panel()).getByRole('button', { name: /^oyun-projesi/ }))
   expect(onMove).toHaveBeenCalledWith('g')

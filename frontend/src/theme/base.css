@@ -878,7 +878,8 @@ p.hive-empty {
   }
 }
 
-/* On a phone one thing fits: the chat, the Canvas (its row says data-map), or the file on the tab shown. */
+/* On a phone one thing fits: the chat, the Canvas (its row says data-map; with no chat open there is none), or the file on
+   the tab shown. */
 @media (max-width: 800px) {
   .stage:has(> .chat:not(.chat-closed)) {
     --chat-w: 100%;
@@ -888,8 +889,8 @@ p.hive-empty {
     bottom: 0;
   }
 
-  .stage:not(:has(> [data-map])) > .canvas,
-  .stage:not(:has(> [data-map])) .react-flow__node {
+  .stage:has(> .chat):not(:has(> [data-map])) > .canvas,
+  .stage:has(> .chat):not(:has(> [data-map])) .react-flow__node {
     visibility: hidden !important;
   }
 

@@ -29,6 +29,15 @@
   pointer-events: none;
 }
 
+/* No chat is open: the ways back to one, under the line. */
+.canvas-empty-ways {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  pointer-events: auto;
+}
+
 /* With the chat open, in the middle of what its column leaves (0.1.4); the first steps under it too. */
 .stage:has(> .chat:not(.chat-closed)) .canvas-empty,
 .stage:has(> .chat:not(.chat-closed)) > .first-steps {

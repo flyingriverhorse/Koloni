@@ -176,14 +176,26 @@ test('the tabs are one tab stop: the arrows, Home and End move along them, Enter
   expect(screen.getByRole('button', { name: 'Chat: Fix the greeting' })).toHaveFocus()
 })
 
-test('the only tab cannot be closed: its chat is on the canvas; one closed while its chat is open is still shown', async () => {
+test('the last tab closes as any other, by Delete and from its panel; then "+" stands alone, with the focus, and opens a project', async () => {
+  // (a chat open whose tab is not remembered has it all the same)
   const on = tabs({ tabs: [] })
-  const only = screen.getByRole('tab', { name: 'greeter', selected: true })
-  only.focus()
+  const last = screen.getByRole('tab', { name: 'greeter', selected: true })
+  on.onClose.mockImplementationOnce(() => {})
+  on.onClose.mockImplementationOnce(() => on.again({ tabs: [], openTab: null, chatId: null }))
+  last.focus()
   await userEvent.keyboard('{Delete}')
-  expect(on.onClose).not.toHaveBeenCalled()
-  await userEvent.click(only)
-  expect(screen.getByRole('dialog', { name: 'This project' })).not.toHaveTextContent('Close this tab')
+  expect(on.onClose).toHaveBeenLastCalledWith('p')
+  await userEvent.click(last)
+  await userEvent.click(screen.getByRole('button', { name: 'Close this tab' }))
+  expect(on.onClose).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('tablist')).toBeNull()
+  const add = screen.getByRole('button', { name: 'Open a project' })
+  await waitFor(() => expect(add).toHaveFocus())
+  expect(screen.getAllByRole('button')).toEqual([add])
+  await userEvent.click(add)
+  const offered = screen.getByRole('dialog', { name: 'Open a project' })
+  await userEvent.click(within(offered).getByRole('button', { name: /^greeter/ }))
+  expect(on.onOpen).toHaveBeenCalledWith('p')
 })
 
 test('× closes a tab that is not open, no chat with it; the open one has none', async () => {

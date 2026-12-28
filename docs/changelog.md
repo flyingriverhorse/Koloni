@@ -48,6 +48,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](automation/todo.md#follow-up-tasks)).
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
+- **Canvas**: the last project's tab closes too, from its panel or with Delete. Only the empty Canvas is left, with **Open a project** and **Chats**, also after a reload. Your chats, their work and your files stay. Deleting your last chat leaves the same; before, KOLONİ started a new one ([docs](use/chat-and-canvas.md#tabs-above-the-canvas)).
 
 ### Fixed
 

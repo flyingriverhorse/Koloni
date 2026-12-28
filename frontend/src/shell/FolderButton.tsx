@@ -38,8 +38,8 @@ interface Props {
   full: boolean
   /** The project's branch, as a button; none where it is no repository. */
   branch?: ReactNode
-  /** Close its tab; no chat goes. None where it is the only one: its chat stays on the canvas. */
-  onClose?: () => void
+  /** Close its tab; no chat goes. */
+  onClose: () => void
 }
 
 /** Where a path's folder is: the parent of `C:\a\b` is `C:\a`, of `C:\a` the drive `C:\`, of `/a` the root. */
@@ -519,21 +519,19 @@ export function ProjectPanel({
       </div>
       {!project && folders()}
       {project && ofProject(project)}
-      {onClose && (
-        <div className="folder-close">
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={() => {
-              close()
-              onClose()
-            }}
-          >
-            Close this tab
-          </button>
-          <span className="muted">Its chats and files stay.</span>
-        </div>
-      )}
+      <div className="folder-close">
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => {
+            close()
+            onClose()
+          }}
+        >
+          Close this tab
+        </button>
+        <span className="muted">Its chats and files stay.</span>
+      </div>
     </div>
   )
 

@@ -33,6 +33,15 @@ export function remembered(): string[] {
   }
 }
 
+/** The last tab was closed here: no tab is remembered - not a browser that never remembered any. */
+export function closedAll(): boolean {
+  try {
+    return localStorage.getItem(KEY) === '[]'
+  } catch {
+    return false // storage is closed to the page: as a first visit
+  }
+}
+
 export function remember(tabs: string[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(tabs))
