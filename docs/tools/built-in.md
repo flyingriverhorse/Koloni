@@ -68,6 +68,8 @@ A browser of the agents' own, not yours.
 | **Read the page**, **Console** | Its text, and what it logged |
 
 An answer can show a page before and after a change. Press either picture to see it in a wide tab.
+
+The browser shows a PDF of the project too: an agent that made one opens it and looks at the page.
 Only screenshots KOLONİ took in this chat can appear in the answer. Other image addresses stay as text or links.
 KOLONİ keeps screenshots named in answers. If the file is gone, you see the caption and “picture no longer kept”.
 

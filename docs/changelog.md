@@ -102,7 +102,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an Orchestrator on Claude Code, Codex, Copilot or agy no longer waits for its agents with a sleep command. It was told that it waits while they work, and slept on for minutes after they had ended. An agent is told as well that the files other agents write do not come into its own copy: one slept as it waited for them there.
 - **Agents**: an agent whose command is refused because it stops programs by name (`taskkill /IM python.exe`), KOLONİ's own too, is told how to stop the one it started. It left what it had made untried before.
 - **Memory**: a note an agent keeps with a file but no lines is kept at once, without the file. It was refused and written again before.
-- **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before.
+- **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](tools/built-in.md#browser)).
 
 ### Security
 
