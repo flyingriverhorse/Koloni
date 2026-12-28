@@ -1,6 +1,6 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
 import type { Agent, Run } from '../api/types'
-import { firstLine } from '../chat/chatLine'
+import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type StepList, doneOf, shownBy, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
 import { isBeside } from '../changes/copies'
@@ -12,6 +12,7 @@ import {
   type GraphNode,
   activityOf,
   askedLine,
+  findingsOf,
   findingsLine,
   statusOf,
 } from './deriveGraph'
@@ -41,7 +42,7 @@ export interface StepData {
   look: StepLook
   /** Which row of the map it stands in. */
   row: number
-  /** The agent its box names and opens; null: none was opened for it. */
+  /** The agent its box names; null: none was opened for it. */
   agent: { id: string; name: string; model: string | null; since: string | null; until: string | null } | null
   line: string
   /** Ticked, though its agent failed or was stopped: `line` says how it ended. */
@@ -182,31 +183,37 @@ function lineOf(of: Reading, agent: Agent): Agent[] {
   return [agent, ...(before ? lineOf(of, before) : [])]
 }
 
-/** A step tried several ways: its line, and a row for each of the last round of them. Null: nobody works on it so, or none
- *  has since. Who is a try, and of which round, is KOLONİ's record (`Agent.try_round`). */
-function triesOf(of: Reading, step: Step, rounds: Agent[][]): Pick<StepData, 'line' | 'tries' | 'more'> | null {
-  const ways = rounds.flat().flatMap(agent => {
+// A continuation may have the original try's score and files on the earlier agent.
+function waysOf(of: Reading, rounds: Agent[][]) {
+  return rounds.flat().flatMap(agent => {
     const line = lineOf(of, agent)
-    const way = line.findLast(one => one.try_round)
+    const origin = line.findLast(one => one.try_round)
+    if (!origin) return []
     const cards = of.state.merges.filter(one => line.some(each => each.id === one.agent_id))
-    return way ? [{ agent, way, cards }] : []
+    const taken = cards.find(card => card.status === 'applied')
+    const tried = cards.findLast(card => card.taken?.tried)?.taken?.tried
+    return [{ agent, origin, cards, line, taken, tried }]
   })
+}
+
+function triesOf(of: Reading, step: Step, rounds: Agent[][]): Pick<StepData, 'line' | 'tries' | 'more'> | null {
+  const ways = waysOf(of, rounds)
   const now = ways.at(-1)
   if (!now || ways.length < 2 || !rounds.at(-1)!.includes(now.agent)) return null
   const measured = ways.flatMap(({ cards }) => cards.flatMap(card => card.taken?.tried ?? []))
   const rows = ways
-    .slice(ways.findLastIndex(({ way }) => way.try_round !== now.way.try_round) + 1)
-    .map(({ agent, cards }): Try => ({
+    .slice(ways.findLastIndex(({ origin }) => origin.try_round !== now.origin.try_round) + 1)
+    .map(({ agent, tried, taken }): Try => ({
       name: titleOf(agent.name || agent.role_name),
-      score: cards.findLast(card => card.taken?.tried)?.taken?.tried?.score ?? null,
+      score: tried?.score ?? null,
       atWork: AT_WORK.has(agent.status),
-      taken: cards.some(card => card.status === 'applied'),
+      taken: !!taken,
     }))
   const best = Math.max(...measured.flatMap(one => one.score ?? []))
   // (The one taken is always among those shown.)
   const shown = [...rows].sort((a, b) => Number(b.taken) - Number(a.taken)).slice(0, ROWS)
   return {
-    line: triedLine(rows, step.status === 'completed', now.way.try_round!, measured[0]?.rounds ?? 1, best),
+    line: triedLine(rows, step.status === 'completed', now.origin.try_round!, measured[0]?.rounds ?? 1, best),
     tries: rows.filter(row => shown.includes(row)),
     more: rows.length - shown.length,
   }
@@ -223,19 +230,25 @@ function triedLine(rows: Try[], over: boolean, round: number, most: number, best
   return `Tries ${plural(rows.length, 'way')}`
 }
 
-/** How often a step was ticked and begun anew: in this list, not in one before it that had none of its words. */
-function timesBack({ list }: Reading, step: Step): number {
+// A new list can reuse the numbers from one it shares no steps with.
+function historyOf({ list }: Reading, step: Step) {
   const all = list.calls.map(call => numbered(shownBy(call)?.steps ?? []))
   const goesOn = (steps: Step[], i: number) => !i || steps.some(one => all[i - 1].some(old => old.step === one.step))
-  const was = all
-    .slice(
-      Math.max(
-        0,
-        all.findLastIndex((steps, i) => !goesOn(steps, i)),
-      ),
-    )
-    .map(steps => steps.find(one => one.n === step.n)?.status)
-  return was.filter((status, i) => i && was[i - 1] === 'completed' && status && status !== 'completed').length
+  const start = Math.max(
+    0,
+    all.findLastIndex((steps, i) => !goesOn(steps, i)),
+  )
+  return all
+    .map((steps, i) => ({
+      status: steps.find(one => one.n === step.n)?.status,
+      at: list.calls[i].ended_at ?? list.calls[i].started_at,
+    }))
+    .slice(start)
+}
+
+function timesBack(was: ReturnType<typeof historyOf>): number {
+  return was.filter(({ status }, i) => i && was[i - 1].status === 'completed' && status && status !== 'completed')
+    .length
 }
 
 const ROUNDS = ['Second', 'Third', 'Fourth', 'Fifth']
@@ -330,7 +343,7 @@ function standsAs(of: Reading, step: Step, undone: number[], found: number): Sta
     const asked = askedLine(asking, of.state) ?? askedLead(of, asking)
     return { look: 'asks', line: out + (asked ? `Asks: ${asked}` : now(asking)) }
   }
-  const back = timesBack(of, step)
+  const back = timesBack(historyOf(of, step))
   if (working.length) {
     const line = now(working.find(agent => agent.depth === 1) ?? working[0])
     return { look: 'run', line: out + (back && !out ? againLine(back, found, step, line) : line) }
@@ -396,7 +409,7 @@ function findingsBetween({ state, on }: Reading): Map<number, { from: number; fo
   for (const { kind, from_agent_id, to_agent_id, content } of state.channelMessages) {
     const [from, to] = [stepOf.get(from_agent_id), stepOf.get(to_agent_id)]
     if (kind !== 'findings' || from === undefined || to === undefined || from === to || !last.has(to_agent_id)) continue
-    back.set(to, { from, found: content.split('\n').filter(line => line.startsWith('- ')).length })
+    back.set(to, { from, found: findingsOf(content).length })
   }
   return back
 }
@@ -435,7 +448,7 @@ function summary(of: Reading, boxes: StepData[]): string {
 
 /** Whether a list is drawn: an approved plan's, or one of three steps and more; never one side of a comparison. One nobody
  *  numbered - a chat's of before 0.2.4, a CLI's own plan - is none: no agent can say which step of it is its own. */
-function drawn(state: ConvState, { steps, runIds }: StepList): boolean {
+export function drawn(state: ConvState, { steps, runIds }: StepList): boolean {
   const at = state.runs.findIndex(run => run.id === runIds[0])
   if (at < 0 || state.runs[at].compare_id || !numbered(steps).length) return false
   return steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
@@ -527,6 +540,39 @@ function leadNode(of: Reading, lead: GraphNode, boxes: StepData[]): GraphNode {
   }
 }
 
+export const stepId = (head: string, n: number) => `step:${head}:${n}`
+
+export function stepDetails(state: ConvState, node: GraphNode) {
+  const box = node.data as StepData
+  const list = [...stepLists(state).lists.values()].find(one => one.runIds[0] === node.runId)!
+  const of = reading(state, list)
+  const step = of.steps.find(one => one.n === box.n)!
+  const agents = of.on.get(step.n) ?? []
+  const ways = waysOf(of, roundsOf(agents))
+  const waits = drawnWaits(of.steps).get(step.n)!
+  const history = historyOf(of, step)
+  const leadAsked = agents.some(agent => askedLead(of, agent) !== null)
+  const questions = state.questions.filter(q => {
+    if (q.status !== 'pending') return false
+    if (agents.some(agent => agent.id === q.agent_id)) return true
+    return leadAsked && list.runIds.includes(q.run_id) && isLeadAsk(state, q)
+  })
+  return {
+    box,
+    step,
+    orchestrator: byLead(step.who),
+    agents,
+    ways,
+    round: timesBack(history),
+    history,
+    waits: of.steps.filter(one => waits.includes(one.n)),
+    questions,
+    findings: state.channelMessages.filter(m => m.kind === 'findings' && agents.some(a => a.id === m.to_agent_id)),
+  }
+}
+
+export type StepDetails = ReturnType<typeof stepDetails>
+
 function stepNodes(
   of: Reading,
   head: string,
@@ -555,7 +601,7 @@ function stepNodes(
       running: look === 'run' || look === 'asks',
     }
     return {
-      id: `step:${head}:${step.n}`,
+      id: stepId(head, step.n),
       kind: 'step',
       runId: head,
       refId: agent?.id ?? '',

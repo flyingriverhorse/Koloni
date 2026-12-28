@@ -1,0 +1,181 @@
+.step-link,
+.step-file {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.step-left_out .step-link {
+  text-decoration: line-through;
+}
+
+.step-link:hover,
+.step-link[aria-pressed='true'] {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.plan-step[aria-expanded='true'],
+.plan-step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.chat:not(.chat-closed) ~ .canvas:has(> .step-panel) {
+  left: var(--chat-w);
+}
+
+.canvas:has(> .step-panel) {
+  container: step-map / size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+.canvas:has(> .step-panel) > .timeline {
+  grid-area: 3 / 1 / 4 / -1;
+  max-height: 60cqh;
+}
+
+.inspector.step-panel {
+  grid-area: 1 / 2;
+  position: static;
+  min-width: 0;
+  box-shadow: none;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-note);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@container step-map (width < 900px) {
+  .inspector.step-panel {
+    grid-area: 2 / 1 / 3 / -1;
+    width: auto;
+    max-height: calc((100cqh - var(--timeline-h, 0px)) / 2);
+    border-left: none;
+    border-top: 1px solid var(--border-strong);
+    animation: none;
+  }
+
+  @media (min-width: 801px) {
+    .chat-closed ~ .canvas > .step-panel {
+      margin-left: calc(var(--chat-w) + 22px);
+    }
+  }
+}
+
+.step-panel .insp-body {
+  display: block;
+  scrollbar-width: thin;
+}
+
+.step-panel header,
+.step-panel footer,
+.step-buttons,
+.step-file {
+  display: flex;
+  gap: 8px;
+}
+
+.step-panel header {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.step-panel h2 {
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0 0 3px;
+}
+
+.step-panel h3 {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  margin: 15px 0 4px;
+}
+
+.step-panel :is(p, ul, ol) {
+  margin: 0;
+  padding: 0;
+}
+
+.step-panel li {
+  list-style: none;
+  padding: 2px 0;
+}
+
+.step-panel ol li {
+  display: flex;
+  gap: 8px;
+}
+
+.step-panel time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-state-wait,
+.step-state-begun,
+.step-state-out,
+.step-panel time {
+  color: var(--muted);
+}
+
+.step-state-asks {
+  color: var(--warn);
+}
+
+.step-state-run {
+  color: var(--accent);
+}
+
+.step-state-done,
+.step-taken {
+  color: var(--ok);
+}
+
+.step-file {
+  width: 100%;
+  text-align: left;
+  font-size: var(--text-meta);
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.step-file span:first-child {
+  flex: 1;
+}
+
+.step-file:hover {
+  background: var(--hover);
+}
+
+.step-panel footer,
+.step-buttons {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.step-panel footer,
+.step-panel .cmd-approval,
+.step-panel .ask-card,
+.step-way {
+  margin-top: 14px;
+}
+
+.step-way {
+  border-top: 1px solid var(--border);
+}
+
+.step-panel .btn {
+  max-width: 100%;
+  white-space: normal;
+}

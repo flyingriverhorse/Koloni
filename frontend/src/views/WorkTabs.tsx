@@ -9,15 +9,17 @@ import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import type { FilesAt } from './WorkArea'
 import { endsRow, inView } from './rowEnd'
-import { CANVAS, MAP, SPACE, tabsIn } from './tabs'
+import { CANVAS, MAP, SPACE, copyOf, tabsIn } from './tabs'
 import { fileName, keyOf, servedOf } from './views'
 
 /** A tab's name: a file's, an agent's copy or a server's address. */
 function nameOf(tab: string, conv: ConvState | null): string {
   if (tab.startsWith('preview:')) return (conv && servedOf(conv).find(s => tab === `preview:${s.id}`)?.path) ?? tab
   if (!tab.startsWith('copy:')) return fileName(tab)
-  const agent = conv?.agents.find(a => tab === `copy:${a.id}`)
-  return `${agent ? titleOf(agent.name || agent.role_name) : 'an agent'}'s copy`
+  const { agentId, path } = copyOf(tab)
+  const agent = conv?.agents.find(a => agentId === a.id)
+  const name = agent ? titleOf(agent.name || agent.role_name) : 'an agent'
+  return path ? `${name} · ${fileName(path)}` : `${name}'s copy`
 }
 // B-165: two tabs of one name ("index.html" at the root and in game/) - the one in a folder says its folder.
 // shortcut: only its own folder is said, so files in folders of one name (a/game, b/game) still read alike; say more of the path if met.

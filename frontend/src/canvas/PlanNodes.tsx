@@ -2,7 +2,6 @@ import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { useNow } from '../agents/useNow'
-import { useApp } from '../state/store'
 import { type GoalData, type StepData, type StepLook, type Try, points as scored } from './planMap'
 import { took } from './timeline'
 
@@ -25,7 +24,7 @@ const Doors = () => (
 )
 
 /** For how long its agent has worked, or did. */
-function Took({ since, until }: { since: string; until: string | null }) {
+export function Took({ since, until }: { since: string; until: string | null }) {
   const now = useNow(1000)
   return <span className="step-time">{took((until ? Date.parse(until) : now) - Date.parse(since))}</span>
 }
@@ -63,9 +62,7 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
   )
 }
 
-/** A step of the request's list (0.2.4): its number and words, who is on it, and what it does or came to. With an agent, a
- *  press opens that one's window. */
-export function StepNode({ data }: NodeProps<Node<StepData & Record<string, unknown>>>) {
+export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData & Record<string, unknown>>>) {
   const { n, name, look, agent, line, lost, tries, more, running } = data
   const inside = (
     <>
@@ -89,18 +86,15 @@ export function StepNode({ data }: NodeProps<Node<StepData & Record<string, unkn
   return (
     <>
       <Doors />
-      {agent ? (
-        <button
-          type="button"
-          className={frame}
-          title={`Open ${agent.name}'s window`}
-          onClick={() => useApp.getState().openAgentWindow(agent.id)}
-        >
-          {inside}
-        </button>
-      ) : (
-        <div className={frame}>{inside}</div>
-      )}
+      <button
+        type="button"
+        id={id}
+        className={frame}
+        aria-expanded={open}
+        aria-controls={open ? 'step-panel' : undefined}
+      >
+        {inside}
+      </button>
     </>
   )
 }

@@ -1,0 +1,226 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { StepsCard } from '../chat/StepsCard'
+import { stepLists } from '../chat/stepList'
+import { Inspector } from '../inspector/Inspector'
+import type { ConvState } from '../state/applyEvent'
+import { resetStoreForTests, useApp } from '../state/store'
+import { assistantMessage, fileChange, question, toolCall } from '../test-fixtures'
+import { CanvasView } from './CanvasView'
+import { at, planWork, row, shows, taken, worker } from './planMap.fixtures'
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+})
+afterEach(() => {
+  cleanup()
+  resetStoreForTests()
+})
+
+const answer = vi.fn(async (_id: string, _words: string) => {})
+
+function Page({ state }: { state: ConvState }) {
+  const selectedId = useApp(s => s.selectedNodeId)
+  const select = useApp(s => s.select)
+  const draft = useApp(s => s.drafts[state.conversation.id])
+  const list = [...stepLists(state).lists.values()][0]
+  return (
+    <>
+      <StepsCard list={list} />
+      <textarea readOnly className="composer-input" value={draft} />
+      <CanvasView state={state} selectedId={selectedId} onSelect={select} />
+      <Inspector state={state} selectedId={selectedId} onClose={() => select(null)} />
+    </>
+  )
+}
+
+function show(state: ConvState) {
+  useApp.setState({ conv: state, answerQuestion: answer, drafts: { [state.conversation.id]: 'Keep this' } })
+  render(<Page state={state} />)
+}
+
+const panel = () => screen.getByRole('complementary', { name: /^\d+\./ })
+const button = (name: string | RegExp) => within(panel()).getByRole('button', { name })
+const box = (n: number) => document.getElementById(`step:w:${n}`)!
+const open = (n: number) => fireEvent.click(box(n))
+
+const waiting = () =>
+  planWork([shows([row(1), row(5, 'pending', { step: 'Export the list', after: [1], who: 'Coder' })])])
+
+test('a keyboard opens even an unassigned step and Escape, a second press and Close return focus', async () => {
+  show(waiting())
+  const user = userEvent.setup()
+  const step = box(5)
+  step.focus()
+  await user.keyboard('{Enter}')
+  expect(panel()).toHaveAccessibleName('5. Export the list')
+  expect(step).toHaveAttribute('aria-expanded', 'true')
+  expect(panel()).toHaveFocus()
+  expect(panel()).toHaveTextContent('Waits for1. Step 1')
+  expect(within(panel()).queryByRole('button', { name: /Open|Tell|Stop/ })).toBeNull()
+  await user.keyboard('{Escape}')
+  expect(step).toHaveFocus()
+  expect(step).toHaveAttribute('aria-expanded', 'false')
+  await user.keyboard(' ')
+  open(5)
+  expect(step).toHaveFocus()
+  expect(screen.queryByRole('complementary')).toBeNull()
+  open(5)
+  fireEvent.click(button('Close'))
+  expect(step).toHaveFocus()
+})
+
+test.each([
+  ['pending', 'Change it', 'Change step 5'],
+  ['pending', 'Leave it out', 'Leave step 5 out of the plan'],
+  ['completed', 'Do it again', 'Do step 5 again'],
+  ['left_out', 'Do it after all', 'Do step 5 after all'],
+] as const)('%s · %s appends to the draft without changing or sending the list', async (status, action, words) => {
+  const state = planWork([shows([row(1), row(5, status, { step: 'Export the list', why: 'A reason' })])])
+  show(state)
+  open(5)
+  expect(panel()).toHaveTextContent('A reason')
+  const before = state.toolCalls[0].arguments
+  fireEvent.click(button(action))
+  const input = screen.getByRole('textbox')
+  await waitFor(() => expect(input).toHaveFocus())
+  expect(input).toHaveValue(`Keep this\n\n${words} ("Export the list"): `)
+  expect(state.toolCalls[0].arguments).toBe(before)
+  expect(useApp.getState().conv).toBe(state)
+})
+
+test('the Steps card brings up the map and its step, then Open and Report replace the panel with the inspector', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 800px)' }))
+  const state = planWork(
+    [shows([row(1, 'inProgress'), row(2, 'completed')])],
+    [worker('Coder', 1, 1), worker('Tester', 2, 1, 4, { report: 'All green' })],
+  )
+  show(state)
+  fireEvent.click(screen.getByText(/^Steps ·/))
+  fireEvent.click(screen.getByRole('button', { name: 'Step 1' }))
+  expect(useApp.getState().turnId).toBe('w')
+  expect(useApp.getState().middles[''].at).toBe('~canvas')
+  expect(box(1)).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(button('Open Coder'))
+  expect(screen.getByRole('complementary')).toHaveAccessibleName('Inspector')
+  open(2)
+  expect(screen.getByRole('complementary')).toBe(panel())
+  expect(button('Do it again')).toBeVisible()
+  fireEvent.click(button('Tester’s report'))
+  expect(screen.getByRole('complementary')).toHaveTextContent('All green')
+})
+
+test('two agents, one question answered with the chat card, and only the named agent stopped or messaged', async () => {
+  const spawn = (id: string) => toolCall(id, 'w', 'spawn_agent', 'running')
+  const state = planWork(
+    [shows([row(1, 'inProgress'), row(2)]), spawn('a'), spawn('b')],
+    [
+      worker('Coder', 1, 1, undefined, { tool_call_id: 'a', model_id: 'large', chosen_why: 'Several files' }),
+      worker('Writer', 1, 2, undefined, { tool_call_id: 'b', model_id: 'small' }),
+    ],
+    { questions: [question('q', 'w', { agent_id: 'Writer', options: ['Yes', 'No'] })] },
+  )
+  const post = vi.fn(async () => new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', post)
+  show(state)
+  open(1)
+  expect(panel()).toHaveTextContent('Waits for you')
+  expect(panel()).toHaveTextContent(/large.*Several files.*small/)
+  fireEvent.click(button('Yes'))
+  await waitFor(() => expect(answer).toHaveBeenCalledWith('q', 'Yes'))
+  fireEvent.click(button('Stop Writer'))
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/api/agents/Writer/stop', expect.objectContaining({ method: 'POST' })),
+  )
+  fireEvent.click(button('Tell it something (Coder)'))
+  expect(useApp.getState().agentWindowId).toBe('Coder')
+  expect(screen.queryByRole('complementary')).toBeNull()
+})
+
+test('the checker’s own findings, file and clock stay on the step that went back', () => {
+  const state = planWork(
+    [shows([row(1, 'completed'), row(2)]), shows([row(1, 'inProgress', { why: 'Repair it' }), row(2)])],
+    [worker('Coder', 1, 1, 3), worker('Reviewer', 2, 2, 4), worker('Coder 2', 1, 5)],
+    {
+      channelMessages: [
+        {
+          id: 'm',
+          run_id: 'w',
+          from_agent_id: 'Reviewer',
+          to_agent_id: 'Coder 2',
+          kind: 'findings',
+          created_at: at(4),
+          content: 'Findings:\n- Missing address | kind: code',
+        },
+      ],
+      fileChanges: [fileChange('f', 'w', { agent_id: 'Coder', path: 'a.py' })],
+    },
+  )
+  show(state)
+  open(1)
+  expect(panel()).toHaveTextContent('Why it went back')
+  expect(panel()).toHaveTextContent('What the Reviewer foundMissing address')
+  expect(Array.from(panel().querySelectorAll('time'), t => t.dateTime)).toEqual([1, 3, 4, 5].map(at))
+  fireEvent.click(button(/a.py/))
+  expect(useApp.getState().filesAt.key).toBe('a.py')
+})
+
+test('all tries including earlier rounds keep their own model, times, files, score and decision', () => {
+  const first = worker('One', 1, 1, 3, { try_round: 1, model_id: 'tiny' })
+  const last = worker('Two', 1, 4, 7, { try_round: 2, model_id: 'large' })
+  const take = toolCall('t', 'w', 'take_in', 'succeeded', '{"agent":"Two"}', { message_id: 'why' })
+  const state = planWork([shows([row(1, 'completed', { why: 'Try both' }), row(2)]), take], [first, last], {
+    merges: [
+      taken('One', 'discarded', { waits: false, tried: { round: 1, rounds: 2, score: null } }),
+      {
+        ...taken('Two', 'applied', { by: 'orchestrator', waits: false, tried: { round: 2, rounds: 2, score: 91 } }),
+        decided_at: at(8),
+      },
+    ],
+    fileChanges: [
+      fileChange('a', 'w', { agent_id: 'One', path: 'a.py' }),
+      fileChange('b', 'w', { agent_id: 'Two', path: 'b.py' }),
+    ],
+  })
+  state.messages.push(assistantMessage('why', 'w', 'It passes both checks.'))
+  show(state)
+  open(1)
+  const ways = panel().querySelectorAll('.step-way')
+  expect(ways[0]).toHaveTextContent(/Round 1 of 2.*tiny.*2m 00s.*a.py/)
+  expect(ways[0]).not.toHaveTextContent(/Score|Taken|b.py/)
+  expect(ways[1]).toHaveTextContent(
+    /Round 2 of 2.*large.*3m 00s.*Score 91.*Taken by the Orchestrator.*both checks.*b.py/,
+  )
+  expect(panel()).toHaveTextContent('Two’s work taken in')
+  fireEvent.click(button(/a.py/))
+  expect(useApp.getState().filesAt.key).toBe('copy:One/a.py')
+})
+
+test('a question passed on by the Orchestrator uses the chat’s choices and Submit', async () => {
+  const ask = toolCall('a', 'w', 'ask_user', 'running', '{"question":"Guest?"}', { agent_id: 'Coder' })
+  show(
+    planWork([shows([row(1, 'inProgress'), row(2)]), ask], [worker('Coder', 1, 1)], {
+      questions: [question('lead', 'w', { question: 'Guests too?', options: ['Yes', 'No'] })],
+    }),
+  )
+  open(1)
+  fireEvent.click(within(panel()).getByRole('radio', { name: 'Yes' }))
+  fireEvent.click(button('Submit'))
+  await waitFor(() => expect(answer).toHaveBeenCalledWith('lead', 'Yes'))
+})
+
+test('an old list without numbers has no map or step links', () => {
+  show(planWork([shows([1, 2, 3].map(n => row(n, 'pending', { id: undefined })))]))
+  fireEvent.click(screen.getByText(/^Steps ·/))
+  expect(screen.getByText('Step 1')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Step 1' })).toBeNull()
+  expect(box(1)).toBeNull()
+})

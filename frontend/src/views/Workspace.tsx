@@ -4,7 +4,7 @@ import type { Agent, FileChange, View } from '../api/types'
 import type { ChangeAction } from '../changes/ChangeActions'
 import { madeBy } from '../changes/copies'
 import { type PickedLines, useApp } from '../state/store'
-import { CopyChanges } from './CopyChanges'
+import { CopyChanges, CopyFile } from './CopyChanges'
 import { FileButtons } from './FileButtons'
 import { FileList, LISTS, type List, SHAPES, type Shape, foundRows } from './FileList'
 import { Preview } from './Preview'
@@ -15,7 +15,7 @@ import type { FilesAt } from './WorkArea'
 import { CLOSED, LIVE, PLACE, changeRows, changeTree, standsOn } from './changeGroups'
 import { COPIES, PREVIEWS, fileTree } from './fileTree'
 import { type FoldersRead, useFolders, useFound, useGitList, useStamp } from './projectFiles'
-import { CANVAS, SPACE } from './tabs'
+import { CANVAS, SPACE, copyOf } from './tabs'
 import { FOLDER, type Item, PREVIEW_OF, keyOf, outside, shownIn } from './views'
 
 interface Props {
@@ -315,14 +315,17 @@ export function Workspace({
   /** Beside the list: a server's page, a copy's changes, the file chosen; with none chosen, all that changed. */
   function main() {
     if (server) return <Preview key={server.id} command={server.command} who={who(server.command.agent_id)} />
-    if (chosen?.startsWith('copy:'))
+    if (at.startsWith('copy:')) {
+      const { agentId, path } = copyOf(at)
+      if (path) return <CopyFile agentId={agentId} path={path} />
       return (
         <CopyChanges
-          agentId={chosen.slice(5)}
-          stamp={agents.find(a => a.id === chosen.slice(5))?.last_event_at ?? ''}
+          agentId={agentId}
+          stamp={agents.find(a => a.id === agentId)?.last_event_at ?? ''}
           group={changeList.find(row => row.key === chosen)?.group}
         />
       )
+    }
     if (chosen) return file(chosen)
     const top = read['']?.list
     return (

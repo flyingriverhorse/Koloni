@@ -51,6 +51,7 @@ import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, Request
 import { useOutputs } from './outputs'
 import { withPlanMaps } from './planMap'
 import { GoalNode, StepNode } from './PlanNodes'
+import { StepPanel } from './StepPanel'
 import { SharedNode } from './SharedNode'
 import { SAID, SAID_LINES, SaidBox } from './Said'
 import { saidSide } from './saidSide'
@@ -172,7 +173,7 @@ type Positions = Record<string, { x: number; y: number }>
 type Sizes = Record<string, { width: number; height: number }>
 
 /** How long the view takes to a fit. */
-const FIT_MS = 200
+const fitTime = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 200)
 /** How close the view comes when it goes to a node selected from elsewhere. */
 const CENTRE_ZOOM = 0.8
 
@@ -251,7 +252,6 @@ const standing = (n: GraphNode) =>
   n.kind === 'shared'
     ? { draggable: false, selectable: false, focusable: false }
     : isStep(n) && { selectable: false, focusable: false }
-/** (shortcut: a step picked opens its agent's window; its own panel is the next slice of the map.) */
 const isStep = (n: GraphNode | undefined) => n?.kind === 'step' || n?.kind === 'goal'
 
 /** The graph with its steps as big as they were measured to be. */
@@ -654,14 +654,15 @@ export function CanvasView({
     if (!stage) return
     if (!stage.width) return void (fitMissed.current = true)
     const room = roomIn(stage)
+    const duration = fitTime()
     if (
       !lastAnswer.current &&
       stage.width >= full.current &&
       room.width === stage.width &&
       room.height === stage.height
     ) {
-      fitting.current = performance.now() + FIT_MS
-      return void instance.fitView({ duration: FIT_MS, minZoom: MIN_ZOOM, maxZoom: FIT_MAX_ZOOM })
+      fitting.current = performance.now() + duration
+      return void instance.fitView({ duration, minZoom: MIN_ZOOM, maxZoom: FIT_MAX_ZOOM })
     }
     let tries = 0
     const narrowed = () => {
@@ -675,8 +676,8 @@ export function CanvasView({
         ? (longView(bounds, around) ?? allIn(bounds, part))
         : // (As wide as that part would be on the stage at its full width.)
           fitNarrowed(bounds, part, part.width + full.current - around.width, rectOf(selectedNode.current) ?? running())
-      fitting.current = performance.now() + FIT_MS
-      void instance.setViewport(selectedNode.current ? kept(view, around, null) : view, { duration: FIT_MS })
+      fitting.current = performance.now() + duration
+      void instance.setViewport(selectedNode.current ? kept(view, around, null) : view, { duration })
     }
     narrowed()
   }, [stageSize, turnBounds, rectOf, running, roomIn, longView, kept])
@@ -707,7 +708,7 @@ export function CanvasView({
       const work = userMoved.current || lastAnswer.current ? null : running()
       const next = kept(centred, stage, work)
       // (Straight there: the smooth way draws back a little on its way, and the zoom is to stay.)
-      if (next !== view) void instance.setViewport(next, { duration: 200, interpolate: 'linear' })
+      if (next !== view) void instance.setViewport(next, { duration: fitTime(), interpolate: 'linear' })
     },
     [stageSize, turnBounds, rectOf, running, roomIn, longView, kept],
   )
@@ -718,7 +719,7 @@ export function CanvasView({
       if (!instance || !node || !stage?.width) return false
       // (In the middle of what the chat leaves free.)
       const view = centredOn(node, roomIn(stage), Math.max(instance.getZoom(), CENTRE_ZOOM))
-      void instance.setViewport(selectedNode.current === id ? kept(view, stage, null) : view, { duration: 200 })
+      void instance.setViewport(selectedNode.current === id ? kept(view, stage, null) : view, { duration: fitTime() })
       return true
     },
     [rectOf, stageSize, roomIn, kept],
@@ -740,7 +741,7 @@ export function CanvasView({
       // (Of a long request its newest end; with a node picked there, only that one.)
       const end = bounds && !node ? longView(bounds, stage, view.zoom) : null
       const next = end ?? kept(view, stage, node && lastAnswer.current ? null : work)
-      if (next !== view) void instance.setViewport(next, { duration: 200 })
+      if (next !== view) void instance.setViewport(next, { duration: fitTime() })
     })
     return () => cancelAnimationFrame(frame)
   }, [follow, working, stageSize, running, rectOf, turnBounds, longView, kept])
@@ -1064,7 +1065,7 @@ export function CanvasView({
       ...(n.parent && { parentId: n.parent, extent: 'parent' as const }),
       ...standing(n),
       // One call that is selected shows on the tool node that lists it.
-      selected: n.id === shown?.id,
+      selected: n.id === (n.kind === 'step' ? selectedId : shown?.id),
       // An agent or a talk line picked: what is not its fades.
       ...(faded(n.id) && { className: 'canvas-faded' }),
     }
@@ -1239,6 +1240,7 @@ export function CanvasView({
           // the node (38b). Taken here: React Flow's own Esc would take the focus off it a frame later.
           if (event.key !== 'Escape' || !selectedId || !(event.target as Element).closest('.react-flow__node')) return
           event.stopPropagation()
+          if (selectedId.startsWith('step:')) document.getElementById(selectedId)?.focus({ preventScroll: true })
           onSelect(null)
         }}
       >
@@ -1270,9 +1272,13 @@ export function CanvasView({
                 const source = graph.nodes.find(n => n.id === node.id)
                 // (A card lights the two: K-shared-bagli.)
                 if (source?.kind === 'shared') return setLight({ id: node.id, under: selectedNow.current })
-                if (isStep(source)) return
+                if (source?.kind === 'goal') return
                 setTalk(null)
                 setLight(null)
+                if (source?.kind === 'step') {
+                  if (selectedId === node.id) document.getElementById(node.id)?.focus({ preventScroll: true })
+                  return onSelect(selectedId === node.id ? null : node.id)
+                }
                 // A closed box with something waiting for the user inside opens at one click.
                 if (source && isGroup(source)) {
                   const { open, attention } = source.data as GroupData
@@ -1388,6 +1394,12 @@ export function CanvasView({
         </ToggleGroup.Provider>
         {emptyNote()}
       </div>
+      <StepPanel
+        key={selectedId}
+        state={state}
+        node={graph.nodes.find(node => node.id === selectedId)}
+        onSelect={onSelect}
+      />
       {timelineStrip()}
       {legendOpen && (
         <div

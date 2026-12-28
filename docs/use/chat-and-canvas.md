@@ -301,8 +301,20 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 
 A step's name or line that is cut stands whole under the pointer. In a narrow window the canvas has a tab of its own, beside **Chat**.
 
-Click a step to open its agent's window; one with no agent has nothing to open. The map only shows: it holds no agent back. The
-arrow button, dragging and the **Timeline** work as for any request. A shorter list, one whose steps have no
+Click a box, or the step in **Steps** in the chat. The Canvas comes forward and the step opens beside the map, or below it
+when space is short. Press the box again or press **Escape** to close the panel and return to the box.
+
+- Answer a waiting question here just as you would in the chat. See who worked on the step, which model each agent used
+  and why, how long it took, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
+- For several tries, compare the files, times and any scores, including earlier **Evolve** rounds. The panel marks the work
+  taken in and shows the Orchestrator’s words when recorded with the decision.
+- While an agent works, **Open** its inspector, **Tell it something** or **Stop** just that agent. When it finishes,
+  open its **report**.
+- **Change it** and **Leave it out** are for a step that waits, **Do it again** for one that is done, and **Do it after all**
+  for one left out. Each adds a request after anything already in the message box. Edit it and send it when ready.
+  The list stays as it was until the Orchestrator changes it.
+
+The map holds no agent back. The arrow button, dragging and the **Timeline** work as for any request. A shorter list, one whose steps have no
 numbers (a CLI's own plan, a chat from before 0.2.4), and a request with none are drawn as agents.
 
 **No file changed** on an agent's report means that its role writes, but KOLONİ's record has no file from it. The
