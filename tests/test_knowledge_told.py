@@ -4,12 +4,15 @@ nothing of it put into its worktree. (Live, 28 Dec 2026: the Orchestrator, told 
 Coder "no rule known", and an invented price went into the code.)"""
 
 import json
+import os
 
 import pytest
 
+from app.agent import _kept_framed
+from app.agent.spawn_mixin import _plans_in_full
 from app.db.models import Role
 from app.memory import knowledge, knows
-from app.workspace import copies
+from app.workspace import Workspace, copies
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import calls, git_project, setup, write
@@ -174,6 +177,8 @@ def test_an_agent_on_a_branch_reads_the_guide_where_it_is_told_it_is(
     assert (top / "guide.md").read_text("utf-8") == "A page costs 7 lira."
     # Nothing of it is in its work.
     assert [[one["path"] for one in merge["files"]] for merge in snap["merges"]] == [["price.py"]]
+    first = model.calls_of["Coder"][0]
+    assert f"The price is in {at}/guide.md." in first[-1]["content"]
 
 
 def test_an_agent_on_a_branch_is_told_every_path_of_a_knowledge_in_full(
@@ -240,6 +245,26 @@ def test_a_link_planted_in_the_knowledge_folder_opens_nothing(
     for name in ("own", "outside", "src"):
         body = {"topic": name, "sources": ["a.md"]}
         assert knowledge.guide(str(project_dir), body) is None
+
+
+def test_kept_code_read_by_its_full_path_is_framed_as_data(project_dir, tmp_path):
+    kept = lay(project_dir) / "code" / "files"
+    kept.mkdir(parents=True)
+    (kept / "a.py.md").write_text("needle = 1\n", encoding="utf-8")
+    at = kept / "a.py.md"
+    # (a worktree without the link: the folder is ignored with what holds it)
+    ws = Workspace(tmp_path, {}, [at])
+    assert _kept_framed(ws, "read_file", {"path": str(at)}, "1: needle").startswith("[")
+    guide = Workspace(tmp_path, {}, [kept.parent.parent])
+    path = os.path.join(kept.parent.parent, "guide.md")
+    assert _kept_framed(guide, "read_file", {"path": path}, "x") == "x"
+
+
+def test_a_guide_named_by_a_relative_path_is_said_in_full(project_dir):
+    lay(project_dir)
+    full = (project_dir / HOME / "guide.md").as_posix()
+    assert _plans_in_full(f"Read {HOME}/guide.md.", project_dir, None) == f"Read {full}."
+    assert _plans_in_full(f"Read {HOME}/none.md.", project_dir, None) == f"Read {HOME}/none.md."
 
 
 def test_a_native_claude_is_told_and_reads_the_guide_from_its_branch(
