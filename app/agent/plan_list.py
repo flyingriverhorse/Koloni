@@ -44,6 +44,11 @@ def number(said: object) -> int | None:
     return said if type(said) is int and 0 < said < 1000 else None
 
 
+def is_for(step: dict, role: str) -> bool:
+    """Whether a step's `who` is this role: "a Security reviewer", "Coder"."""
+    return _same(step.get("who", "")).removeprefix("a ").removeprefix("the ") == _same(role)
+
+
 def _words(said: object) -> str:
     """A model's words on one line, masked, what nobody sees taken out, cut."""
     return masking.masked(said)[:PLAN_WORDS] if isinstance(said, str) else ""

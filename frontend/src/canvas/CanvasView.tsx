@@ -984,6 +984,7 @@ export function CanvasView({
       chips,
       light: id => setLight({ id, under: selectedNow.current }),
       openMemory: () => onOpenNode?.('memory', ''),
+      openAgent: agentId => onOpenNode?.('agent', agentId),
     }),
     [onOpenNode, chips, gate],
   )

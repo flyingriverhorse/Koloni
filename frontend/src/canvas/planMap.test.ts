@@ -123,9 +123,21 @@ test('at work comes from an agent alone: its live line, whatever the list says o
   expect(said(3)[0]).toBe('run')
   // The list says it is under way, and nobody is on it: no agent is drawn, nor said to work.
   expect(said(2)).toEqual(['begun', 'Begun, the Orchestrator says'])
-  expect(box(2).agent).toBeNull()
-  expect(box(1).agent).toMatchObject({ id: 'Coder', name: 'Coder', model: 'qwen', since: at(1), until: null })
-  // (Those steps' agents have no box of their own.)
+  expect(box(2).team).toEqual([])
+  expect(box(1).team).toMatchObject([
+    {
+      id: 'Coder',
+      name: 'Coder',
+      model: 'qwen',
+      since: at(1),
+      until: null,
+      look: 'run',
+      line: 'Waiting for the model…',
+    },
+  ])
+  // (What its agent's box says is not said twice.)
+  expect([box(1).said, box(2).said]).toEqual(['', 'Begun, the Orchestrator says'])
+  // (Those steps' agents hang under them, in the same node.)
   expect(nodes.filter(node => node.kind === 'agent').map(node => node.id)).toEqual(['agent:w'])
   expect(jobOf(state)).toBe('1 of 3 done, 2 at work')
 })
@@ -334,7 +346,9 @@ test('sent back: the step is in its second round, the line of its findings goes 
   })
   const { said, box, edges } = mapOf(state)
   expect(said(4)).toEqual(['run', 'Second round: mends 2 findings'])
-  expect(box(4).agent?.id).toBe('Coder 3')
+  // (Round after round: who made it, then who mends it.)
+  expect(box(4).team.map(one => one.id)).toEqual(['Coder 2', 'Coder 3'])
+  expect([box(4).said, box(6).said]).toEqual(['Second round: mends 2 findings', 'Looks again after 4'])
   expect(said(6)).toEqual(['wait', '2 findings. Looks again after 4'])
   const back = (all: typeof edges) => all.filter(e => e.findings).map(e => [e.source, e.target, e.findings])
   expect(back(edges)).toEqual([['step:w:6', 'step:w:4', 2]])
@@ -393,11 +407,11 @@ test('an agent that names no step, or one the list has not, stands beside the Or
   expect([found('agent:Helper'), found('agent:Under')]).toEqual(['step:w:1', 'agent:Scout'])
 })
 
-test('two agents on one step: the one at work is named; over, its agent back and not ticked, it says so', () => {
+test('two agents on one step: both are named, and the one at work says how it stands; over, its agent back and not ticked, it says so', () => {
   const two = [worker('Coder', 1, 1, 3), worker('Coder 2', 1, 2)]
   expect(mapOf(planWork([shows([row(1, 'inProgress'), row(2)])], two)).box(1)).toMatchObject({
     look: 'run',
-    agent: { id: 'Coder 2' },
+    team: [{ look: 'done' }, { id: 'Coder 2', look: 'run' }],
     tries: [],
   })
   const back = planWork([shows([row(1, 'inProgress'), row(2)])], [worker('Coder', 1, 1, 3, { report: 'It is in' })])

@@ -1067,7 +1067,7 @@ test('an approved plan’s steps on the canvas: three at work, then one sent bac
       .getByRole('button', { name: /^Approve/ })
       .click()
     const canvas = page.locator('.canvas-flow')
-    await expect(canvas.locator('.plan-step-run .step-agent', { hasText: MODEL_NAME })).toHaveCount(3, {
+    await expect(canvas.locator('.step-agent-run', { hasText: MODEL_NAME })).toHaveCount(3, {
       timeout: 30_000,
     })
     await settled(page)
@@ -1076,7 +1076,6 @@ test('an approved plan’s steps on the canvas: three at work, then one sent bac
     await answerAsk(chatOf(page), 'Yes')
     await expect(canvas.locator('.edge-arc')).toHaveText('2 findings', { timeout: 30_000 })
     await expect(canvas.locator('.plan-step-run')).toHaveCount(1) // (the one that asked is back)
-    await expect(canvas.locator('.plan-step-run .step-agent', { hasText: MODEL_NAME })).toHaveCount(1)
     await settled(page)
     await cropped(page, 'canvas-steps-back', await canvas.locator('.react-flow__node, .edge-arc').all())
     letMapOn(6)

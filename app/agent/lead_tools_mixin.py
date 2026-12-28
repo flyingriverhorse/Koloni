@@ -358,9 +358,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         self: "AgentRunner", ctx: Ctx, agent: Ctx, args: dict, opened: bool = False
     ) -> None:
         """spawn_agent's and message_agent's `step`, on the agent's record: which step of its list
-        the Orchestrator says it works on. None said for one it opens now: the one step it has in
-        progress, if there is just one - seen live, three of a step's agents stood beside the map,
-        and the step read "By the Orchestrator". It is told which (`_step_said`)."""
+        the Orchestrator says it works on. None said for one it opens now: the one step left that
+        is meant for its role, or the one step in progress, if there is just one - seen live, three
+        of a step's agents stood beside the map, and the step read "By the Orchestrator". It is
+        told which (`_step_said`)."""
         if ctx.depth:
             return
         step = plan_list.number(args.get("step"))
@@ -369,8 +370,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
                 steps, _points, _approved = self._list_so_far(
                     session, chain_of(session, ctx.run_id)
                 )
-            going = [one.get("id") for one in steps if one["status"] == "inProgress"]
-            step = going[0] if len(going) == 1 else None
+            left = [one for one in steps if one["status"] not in plan_list.OVER]
+            meant = [one for one in left if plan_list.is_for(one, title_of(agent.role))]
+            going = [one for one in left if one["status"] == "inProgress"]
+            step = next((own[0].get("id") for own in (meant, going) if len(own) == 1), None)
         if step:
             self._set_agent(agent.cid, agent.agent_id, step=step)
 

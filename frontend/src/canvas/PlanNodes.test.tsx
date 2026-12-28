@@ -1,41 +1,42 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { GoalNode, StepNode } from './PlanNodes'
 import type { GoalData, StepData } from './planMap'
+import { NodeActions } from './toggleGroup'
 
-const shown = (over: Partial<StepData>) => {
+const step = (over: Partial<StepData>) => {
   const data: StepData = {
     n: 1,
     name: 'A page to add them',
     look: 'wait',
     row: 0,
-    agent: null,
     team: [],
     shared: [],
     line: 'Not begun',
+    said: over.line ?? 'Not begun',
     lost: false,
     tries: [],
     more: 0,
     running: false,
     ...over,
   }
-  render(
+  return (
     <ReactFlowProvider>
       <StepNode {...({ data } as unknown as NodeProps<Node<StepData & Record<string, unknown>>>)} />
-    </ReactFlowProvider>,
+    </ReactFlowProvider>
   )
 }
+const shown = (over: Partial<StepData>) => render(step(over))
 const LONG =
   'A page to add an address, to change it and to take it away again, for guests and for those who are signed in too'
-const coder = { id: 'a', name: 'Coder', model: null, since: null, until: null }
+const coder = { id: 'a', name: 'Coder', model: null, since: null, until: null, line: 'Reads', look: 'run' as const }
 
 test('a long name is whole under the pointer, and to who hears the page', () => {
-  shown({ name: LONG, look: 'run', running: true, line: 'Reads', agent: coder })
+  shown({ name: LONG, look: 'run', running: true, line: 'Reads', said: '', team: [coder] })
   expect(screen.getByText(LONG)).toHaveAttribute('title', LONG)
   expect(screen.getByRole('button', { name: new RegExp(LONG) })).toBeVisible()
-  // (What it does now has room for its second line before there is one.)
-  expect(screen.getByText('Reads')).toHaveClass('step-live')
+  expect(screen.getByText('Reads')).toBeVisible()
 })
 
 test('how a point is known stands on a line of its own, whatever mark the point ends with', () => {
@@ -55,12 +56,25 @@ test('how a point is known stands on a line of its own, whatever mark the point 
   expect(screen.queryByText(/\.,/)).toBeNull()
 })
 
-test('agents side by side on a step each stand in its box, with what they do', () => {
+test('a step’s agents are boxes of their own under it: pressed, their window opens, not the step', () => {
   const mate = (name: string, line: string) => ({ ...coder, id: name, name, line })
-  const team = [mate('Coder', 'Writes order.js'), mate('Coder 2', 'Reads app.js')]
-  shown({ look: 'run', agent: coder, team, line: 'Writes order.js', running: true })
-  expect(screen.getByRole('button')).toHaveTextContent(/Coder.*Writes order\.js.*Coder 2.*Reads app\.js/)
-  expect(screen.getAllByText('Writes order.js')).toHaveLength(1)
+  const openAgent = vi.fn()
+  const pressed = vi.fn()
+  render(
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+    <div onClick={pressed}>
+      <NodeActions.Provider value={{ openAgent }}>
+        {step({ look: 'run', team: [mate('Coder', 'Writes order.js'), mate('Coder 2', 'Reads app.js')], said: '' })}
+      </NodeActions.Provider>
+    </div>,
+  )
+  const [own, first, second] = screen.getAllByRole('button')
+  expect(own).not.toHaveTextContent('Coder')
+  expect(first).toHaveTextContent(/Coder.*Writes order\.js/)
+  expect(second).toHaveTextContent(/Coder 2.*Reads app\.js/)
+  fireEvent.click(second)
+  expect(openAgent.mock.calls).toEqual([['Coder 2']])
+  expect(pressed).not.toHaveBeenCalled()
 })
 
 test('a score is said in two places at most, and what went wrong under a tick is not green', () => {

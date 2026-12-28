@@ -890,13 +890,21 @@ def test_only_who_has_a_list_is_offered_the_step(make_client, wait_run, project_
 
 
 @pytest.mark.parametrize(
-    "going, step_of", [(["inProgress", "pending"], 1), (["inProgress"] * 2, None)]
+    "going, who, step_of",
+    [
+        (["inProgress", "pending"], None, 1),
+        (["inProgress"] * 2, None, None),
+        (["inProgress"] * 2, "a coder", 2),
+        (["completed", "pending"], "Coder", 2),
+        (["inProgress", "pending"], "Reviewer", 1),
+    ],
 )
-def test_an_agent_opened_for_no_step_is_on_the_one_under_way(
-    make_client, wait_run, project_dir, going, step_of
+def test_an_agent_opened_for_no_step_is_on_the_one_it_can_only_be_for(
+    make_client, wait_run, project_dir, going, who, step_of
 ):
     """Seen live (28 Dec 2026): luna opened three agents in step 1 and named the step of none."""
     steps = [row(n, status) for n, status in enumerate(going, 1)]
+    steps[1] |= {"who": who} if who else {}
     client, model = make_client(
         {
             "Lead": [

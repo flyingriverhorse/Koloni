@@ -36,6 +36,8 @@ interface Box {
   cross: number
   long: number
   wide: number
+  /** How much of `long` is a step's own box, not its agents': there a line going back meets it. */
+  own: number
   /** What the cards under it take, along the work and across it: a line leaves from under them. */
   foot: number
   aside: number
@@ -51,13 +53,17 @@ export function mapSize(node: GraphNode): Size {
   if (node.kind === 'goal') {
     return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
   }
-  const { name, agent, team, line, tries, more, running } = node.data as StepData
+  const { name, said, tries, more } = node.data as StepData
   const lines = (text: string, most: number, at = 2) => Math.min(at, Math.ceil(text.length / most))
-  const rows = tries.length + (more ? 1 : 0) + (agent && !tries.length && !team.length ? 1 : 0)
-  // (Of one at work as `.step-live` holds it.)
-  const said = running && !tries.length && !team.length ? 2 : lines(line, 38)
-  return { width: STEP_W, height: 20 + lines(name, 32, 4) * 19 + rows * 20 + said * 18 + team.length * 49 + 6 }
+  const rows = tries.length + (more ? 1 : 0)
+  return {
+    width: STEP_W,
+    height: 24 + lines(name, 32, 4) * 19 + rows * 20 + lines(said, 38) * 18 + crewOf(node),
+  }
 }
+
+/** How high the boxes of a step's agents hang under its own (canvas.css, `.step-crew`). */
+const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepData).team.length * 58 : 0)
 
 /** `all` in rows of at most `most`, as even as they come. */
 function broken<T>(all: T[], most: number): T[][] {
@@ -82,8 +88,10 @@ export function planLayout(
   const boxOf = (node: GraphNode): Box => {
     const { width, height } = sizeOf(node)
     const under = cardsOf(node.id).reduce((sum, { size }) => sum + CARD_STEP + size.height, 0)
-    const [long, wide, foot, aside] = down ? [height, width, under, 0] : [width, height, 0, under]
-    return { id: node.id, main: 0, cross: 0, long, wide, foot, aside }
+    // (To the right, a line runs to the step's own box, not to the middle of all that hangs under it.)
+    const crew = crewOf(node)
+    const [long, wide, foot, aside] = down ? [height, width, under, 0] : [width, height - crew, 0, under + crew]
+    return { id: node.id, main: 0, cross: 0, long, wide, own: down ? height - crew : width, foot, aside }
   }
   const of = (...kinds: GraphNode['kind'][]) =>
     nodes.filter(node => kinds.includes(node.kind) && !node.parent).map(boxOf)
@@ -280,7 +288,7 @@ function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
   const lane = Math.max(...between.map(endOf)) + OUT
   /** Out of a box's side to the lane: over the row it stands in where another stands beside it there. */
   const side = (box: Box, row: number): Corner[] => {
-    const [end, at] = [endOf(box), box.main + box.long / 2]
+    const [end, at] = [endOf(box), box.main + box.own / 2]
     if (!rows[row].some(other => other.cross > box.cross))
       return [
         [at, end],
@@ -337,8 +345,26 @@ type Dragged = Point & Size & { under: number }
 export function draggedLine(edge: GraphEdge, from: Dragged, to: Dragged, down: boolean): Point[] {
   const box = (one: Dragged): Box =>
     down
-      ? { id: '', main: one.y, cross: one.x, long: one.height, wide: one.width, foot: one.under, aside: 0 }
-      : { id: '', main: one.x, cross: one.y, long: one.width, wide: one.height, foot: 0, aside: one.under }
+      ? {
+          id: '',
+          main: one.y,
+          cross: one.x,
+          long: one.height,
+          wide: one.width,
+          own: one.height,
+          foot: one.under,
+          aside: 0,
+        }
+      : {
+          id: '',
+          main: one.x,
+          cross: one.y,
+          long: one.width,
+          wide: one.height,
+          own: one.width,
+          foot: 0,
+          aside: one.under,
+        }
   const [a, b] = [box(from), box(to)]
   // (One over the other: your message, over the Orchestrator.)
   const over = a.cross < endOf(b) && b.cross < endOf(a) && a.main + a.long <= b.main

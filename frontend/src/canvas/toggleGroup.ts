@@ -17,6 +17,8 @@ export interface Actions {
   light?: (nodeId: string) => void
   /** Open the Memory page, from a block's memory row. */
   openMemory?: () => void
+  /** Open an agent's window, from its box under a step. */
+  openAgent?: (agentId: string) => void
 }
 
 export const NodeActions = createContext<Actions>({})
