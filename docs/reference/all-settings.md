@@ -73,7 +73,7 @@ In a chat with no folder, its tab over the canvas has **Runs without asking in t
 | Page | Settings |
 |---|---|
 | **Agents** | Each role's model, tools, knowledge, on / off. See [Roles](../agents/roles.md). |
-| **Tools** | KOLONİ's own tools on / off; each MCP server's trust, tools and roles; each skill's roles and scripts. See [KOLONİ's tools](../tools/built-in.md). |
+| **Tools** | KOLONİ's own tools on / off; each MCP server's trust, tools and roles; each skill on or off, and its scripts. See [KOLONİ's tools](../tools/built-in.md). |
 | **Memory** | Your preferences · This project's rules. See [Memory](../memory.md). |
 | **Knowledge** | Memory's sources part: each topic's sources, money limit, model and page cap. See [Sources](../knowledge.md). |
 | **Usage** | Each model's price. See [Usage and budgets](../money/usage.md#prices). |

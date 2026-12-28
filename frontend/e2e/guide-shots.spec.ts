@@ -856,12 +856,6 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
   expect((await give([...coder.mcp, 'postgres'])).ok()).toBe(true)
   try {
     await openChat(page)
-    // The Coder and the Orchestrator read release-notes: their bees sit on its jar.
-    await messageBox(page).fill('Ask a sub-agent in the Coder role to do this: read the release-notes skill')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await expect(chat.getByRole('button', { name: /Coder.*release-notes/ })).toContainText('done', { timeout: 20_000 })
-    await say(page, 'Read the release-notes skill', 'The skill is read.')
     // (A server's trust taken back is known from a reading on the page: the plan grows a tool, then it is read there.)
     writeFileSync(
       path.join(plans, 'browser-tools.json'),
@@ -901,6 +895,14 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     await page.setViewportSize({ width: 1280, height: 640 })
     await picture(page, 'tools-koloni')
 
+    // The Coder and the Orchestrator read release-notes: their bees sit on its jar.
+    await rail(page, 'Canvas').click()
+    await messageBox(page).fill('Ask a sub-agent in the Coder role to do this: read the release-notes skill')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await expect(chat.getByRole('button', { name: /Coder.*release-notes/ })).toContainText('done', { timeout: 20_000 })
+    await say(page, 'Read the release-notes skill', 'The skill is read.')
+    await rail(page, 'Tools').click()
     await page.getByRole('tab', { name: /^Skills/ }).click()
     await expect(page.getByRole('button', { name: /^Release notes/ })).toContainText('Coder, Orchestrator')
     await page.getByRole('button', { name: /^Release notes/ }).click()

@@ -121,7 +121,7 @@ new chats on it begin: **Same as Settings**, **Full auto** or **Full access**.
       on other versions.
     - A Native CLI gets KOLONİ's **Team** tools (opening sub-agents, new skills, asking you, To-do, notes and memory), the
       [browser and Diagram pictures](../tools/built-in.md) where its role has them and the Tools page has them on,
-      `show`, its role's [MCP servers](../tools/mcp.md#giving-a-server-to-roles) and
+      `show`, its role's [MCP servers](../tools/mcp.md#giving-a-server-to-roles) and the
       [skills](../tools/skills.md#giving-a-skill-to-roles). **Notify you** needs **Show a desktop notification** on and a
       chat with a folder; at most 6 a minute for one chat.
 

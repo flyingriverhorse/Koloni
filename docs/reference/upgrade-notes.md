@@ -33,7 +33,7 @@ took back is left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. |
+| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
@@ -83,6 +83,16 @@ you left them as they came, switched on or off.
 **The Orchestrator no longer makes roles.** You make them, on **Agents** ([a new role](../agents/roles.md#a-new-role)).
 Roles an agent made before stay and are your own. The page no longer marks them.
 
+**Skills belong to no role any more.** Every skill that is switched on is seen by the Orchestrator and every agent, and
+each reads it when its work is of that kind ([Skills](../tools/skills.md)). Look over **Tools** › **Skills** once:
+
+- A skill that any role had is open to all of them now, unless you had turned it off. Turn off one you do not want
+  everywhere.
+- A skill that no role had is turned off. Turn it on if you want it used.
+- The scripts of a skill set to **Run without asking** now run so for every agent with **Run commands**. Where that is too
+  much, choose **A second model looks at each run first** in its panel.
+- Which role had which skill is not kept. Write it down before you update if you want to know it later.
+
 ??? note "The roles that are gone"
 
     Planner, Debugger, Architect, Docs writer, Refactorer, UI designer, Data analyst, DevOps, Spec writer,
@@ -95,7 +105,9 @@ Roles an agent made before stay and are your own. The page no longer marks them.
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
     are gone. **Revert** remains.
 
-    **Roles**: `created_by_agent` is gone from the answers, and `create_role` is no tool to give a role.
+    **Roles**: `created_by_agent` and `skills` are gone from the answers, and `create_role` is no tool to give a role.
+
+    **Skills**: in `GET /api/record`, `skills` has rows only for agents that read the skill, without `used` and `in_brief`.
 
 #### Migrations { #024-migrations }
 
@@ -109,6 +121,7 @@ Roles an agent made before stay and are your own. The page no longer marks them.
 | 0260 | Gives the built-in Orchestrator, Planner, Coder, Reviewer, Security reviewer and Docs writer new wording: how each tries what it says, and what it hands back. Keeps any wording you changed. |
 | 0261 | Gives the built-in Coder, Debugger and the other roles that write and run commands the web tiles, as an empty web tile now holds on a CLI run Native too. Keeps the tools of a role you changed. |
 | 0262 | Deletes 25 ready roles, and the MLflow and Databricks experts with their knowledge, each only where you left it as it came. One you changed becomes a role of your own. Gives the built-in Coder, Tester and Researcher what those knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. Takes the tool that made roles from every role. |
+| 0263 | Turns off each skill that no role had, and forgets which role had which. |
 
 ### 0.2.3
 
