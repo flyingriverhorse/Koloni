@@ -40,6 +40,7 @@ How to write an entry (every release looks the same):
 - **Agents**: each agent on a branch is told a free port of its own, so two can run your app at once.
 - **Agents** can try a page in a narrow window and in the dark theme. Their browser starts in the light theme on every computer and tells them when the page is wider than its window ([docs](docs/tools/built-in.md#browser)).
 - **Canvas** maps an approved list of steps or three or more numbered steps. See what waits for what, who works on each step, what a reviewer sent back and, where given, what showed the job was done ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas** draws what an agent found back to the agent that mends it, with how many findings, also when the Orchestrator sends the same agent back to work with a message. It moves while they are being mended and is gone once they are looked at again. Before, only findings handed to a newly opened agent had a line ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: open a step on the map or from Steps in chat to answer questions, see agents, what they and the Orchestrator said, files, findings and tries, or draft a change to the plan ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ### Changed
@@ -65,7 +66,7 @@ How to write an entry (every release looks the same):
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](docs/use/ready.md#a-secret)).
 - **Canvas**: the last project's tab closes too, from its panel or with Delete. Only the empty Canvas is left, with **Open a project** and **Chats**, also after a reload. Your chats, their work and your files stay. Deleting your last chat leaves the same; before, KOLONİ started a new one ([docs](docs/use/chat-and-canvas.md#tabs-above-the-canvas)).
 - **Memory**: **Sources** is one box and a comb. Write a site, a repository, a folder, a file or a topic and press **Learn**. Each source is a cell that shows how it stands. Press it to read its guide and every page it was learned from, to find a word in them, or to ask it something. No model has to be chosen first. A role is given a source on its own **Knowledge** tab ([docs](docs/knowledge.md#the-knowledge-page)).
-- **Memory**: every agent that works in a project is told what the project has learned under **Sources**: the topic, its guide and its pages. You need not give it to a role. The Orchestrator is told to read the guide first and to put what decides the job in the task it hands on ([docs](docs/knowledge.md#how-agents-look-things-up)).
+- **Memory**: every agent that works in a project and may open files is told what the project has learned under **Sources**: the topic, its guide and its pages. You need not give it to a role. The Orchestrator is told to read the guide first and to put what decides the job in the task it hands on ([docs](docs/knowledge.md#how-agents-look-things-up)).
 
 ### Fixed
 
@@ -129,9 +130,11 @@ How to write an entry (every release looks the same):
 - **CLIs**: git works for an agent also where your computer hands git its settings by number (`GIT_CONFIG_COUNT`). KOLONİ took one of them for a secret and left it out, and every git command failed.
 - **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](docs/tools/built-in.md#browser)).
 - **Memory**: an agent that works in its own copy of the project can read a guide and its pages. It was told a path its copy does not hold, and read “does not exist” ([docs](docs/knowledge.md#how-agents-look-things-up)).
+- **Memory**: **Learn** works for a source you gave to no role and chose no model for: the Orchestrator's model writes the guide. It was refused before ([docs](docs/knowledge.md#what-it-may-cost)).
+- **Memory**: a learning nobody pressed (the weekly one, or an expert's own) leaves no guide shorter. One of 15 sections could come back with 5 ([docs](docs/knowledge.md#what-it-may-cost)).
 - **Memory**: a folder or a repository that holds documents alone can be learned under **Sources**. Without a code file in it, learning stopped with “its files could not be read or kept” ([docs](docs/knowledge.md#a-folder-on-this-machine)).
-- **Memory**: a docs site on Read the Docs is learned whole. Its site map names only the start page of each version, so one page was read and the card said “1 of 1”. KOLONİ now follows the links from the start page there ([docs](docs/knowledge.md#adding-knowledge)).
-- **Memory**: what your own files say is marked as official in the guide written from them. It was marked “single source”, so an answer about your own price list ended with “not confirmed”. A guide learned before keeps its marks until it is written again ([docs](docs/knowledge.md#what-learning-does)).
+- **Memory**: a docs site on Read the Docs is learned whole. Its site map names only the start page of each version, so one page was read and the card said “1 of 1”. KOLONİ now follows the links from the start page there, and from the version the site leads to when the address names none ([docs](docs/knowledge.md#adding-knowledge)).
+- **Memory**: what your own files say counts as official in the guide written from them, unless a file shows it is someone else’s, such as a saved web page. It was marked “single source”, so an answer about your own price list ended with “not confirmed”. A guide learned before keeps its marks until it is written again ([docs](docs/knowledge.md#what-learning-does)).
 
 ### Security
 
@@ -141,7 +144,7 @@ How to write an entry (every release looks the same):
 ### Removed
 
 - **Breaking:** The **API** no longer lets you approve or reject file changes. **Revert** remains ([upgrade notes](docs/reference/upgrade-notes.md#024)).
-- **Memory**: **At most this much a learning (USD)** is gone from **Add knowledge** and from a knowledge’s **Settings**. On a model with a known price it cut a guide short at 0.5 USD. One learning now writes up to 40 sections on every model and **Learn more** goes on from there. What it may cost stands beside the button, whole, and your monthly budget still holds it ([docs](docs/knowledge.md#what-it-may-cost), [upgrade notes](docs/reference/upgrade-notes.md#024)).
+- **Breaking:** **Memory**: **At most this much a learning (USD)** is gone from **Add knowledge** and from a knowledge’s **Settings**. On a model with a known price it cut a guide short at 0.5 USD. One learning now writes up to 40 sections on every model and **Learn more** goes on from there. What it may cost stands beside the button, whole, and **Learn** asks you first once you are over your monthly budget ([docs](docs/knowledge.md#what-it-may-cost), [upgrade notes](docs/reference/upgrade-notes.md#024)).
 
 ## [0.2.3] - 2026-12-27
 

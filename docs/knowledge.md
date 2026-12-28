@@ -40,14 +40,16 @@ It is named after what you wrote. If KOLONİ refuses it, the reason stands under
 Learning asks a model. Where the model is paid per token, **Settings** over the source's name says what one press can cost
 at most; most cost far less. What it spends counts toward your monthly budget; over it, **Learn** asks you first.
 
-One press writes at most 40 sections of 60,000 characters, a repository's documents and code 40 each. **Learn more** goes
-on from there. A learning nobody pressed writes at most 5. Reading stops after 10 minutes.
+One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
+on from there. A learning nobody pressed writes at most 5, or as many as the guide already has. Reading stops after 10
+minutes.
 
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. What your own files say counts as
-official. The guide can be wrong: **Ask it something** answers a question as an agent would.
+short examples, pitfalls, each marked as official, from a single source, or unsure. A file you give counts as official
+too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: **Ask it something** answers
+a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
@@ -98,7 +100,8 @@ role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
 ## How agents look things up
 
 An agent is told the topic, where the guide is, and that the pages it was written from lie beside it. It opens them as it opens
-any file, also from a working copy of its own; it cannot change them from there. An agent that may open others is told to read
+any file, also from a working copy of its own; it cannot change them from there. One that may open no files, or runs on a
+model that takes no tools, is told nothing. An agent that may open others is told to read
 the guide first and to put what decides the job in their task. With more than ten knowledges, ten are named and the rest
 counted.
 

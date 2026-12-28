@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Attachment, ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, convState, note, run, userMessage } from '../test-fixtures'
+import { sentBack } from './planMap.fixtures'
 import { along, type Drawn, drawScene, underCards } from './scenes.fixtures'
 
 const at = '2026-10-05T10:00:00Z'
@@ -96,6 +97,13 @@ const file = (id: string, given_to: string[]): Attachment => ({
   created_at: at,
 })
 
+/** The user's of 28 Dec, the last of the three in a role of its own: nobody looked again, and all three lines stand. */
+const three = () => {
+  const state = sentBack({ toolCalls: [] })
+  const agents = state.agents.map(one => (one.id === 'Security reviewer 2' ? { ...one, role_name: 'Reviewer' } : one))
+  return { ...state, agents }
+}
+
 /** Each: the lines that must be among those drawn, and the scene. */
 const CASES: Record<string, [string[], () => ConvState]> = {
   'ten agents, two with an answer they woke under them': [
@@ -119,7 +127,7 @@ const CASES: Record<string, [string[], () => ConvState]> = {
     () => scene(5, { w1: ['s0'], w2: ['s4', 'w1-1'] }, { w1: 3, w2: 2 }),
   ],
   'talk, findings and a wait between the rows': [
-    ['talk:agent:s5>agent:s0', 'findings:findings-s1-s4', 'waits:agent:s3>agent:s0'],
+    ['talk:agent:s5>agent:s0', 'findings:s1>s4', 'waits:agent:s3>agent:s0'],
     () => ({
       ...waiting(scene(6, { w: ['s0'] }), 's3', 's0'),
       channelMessages: [said('s5', 's0'), said('s1', 's4', 'findings')],
@@ -134,7 +142,7 @@ const CASES: Record<string, [string[], () => ConvState]> = {
     }),
   ],
   'notes and outputs, some a tall pile, of agents that talk, wait, found something and led to more': [
-    ['talk:agent:s1>agent:s0', 'findings:findings-s1-s4', 'waits:agent:s3>agent:s0', 'agent:s0>agent:w'],
+    ['talk:agent:s1>agent:s0', 'findings:s1>s4', 'waits:agent:s3>agent:s0', 'agent:s0>agent:w'],
     () => {
       const conv = waiting(scene(6, { w: ['s0'], x: ['s1', 's2'] }, { w: 2, x: 2 }), 's3', 's0')
       // (An agent's pile: two notes, more of them, and its use of the memory.)
@@ -165,8 +173,12 @@ const CASES: Record<string, [string[], () => ConvState]> = {
     },
   ],
   'findings past an agent beside': [
-    ['findings:findings-s0-s2'],
+    ['findings:s0>s2'],
     () => ({ ...scene(5), channelMessages: [said('s0', 's2', 'findings')] }),
+  ],
+  'what three found, back to the one that was there before them': [
+    ['Security reviewer', 'Tester', 'Security reviewer 2'].map(id => `findings:${id}>Coder`),
+    three,
   ],
   'a file handed to an agent of the second row': [
     ['handed:attachment:f>agent:s4', 'handed:attachment:g>agent:s5'],
@@ -197,7 +209,7 @@ test('talk and findings past the same rows run beside each other, their two labe
     530,
   )
   const column = (id: string) => Math.min(...along(drawn.edges.find(e => e.id === id)!.d).map(([x]) => x))
-  expect(column('findings:findings-s1-s4')).toBeLessThan(column('talk:agent:s5>agent:s0'))
+  expect(column('findings:s1>s4')).toBeLessThan(column('talk:agent:s5>agent:s0'))
   const [count, findings] = ['.edge-talk', '.edge-arc'].map(one =>
     /translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/
       .exec(document.querySelector<HTMLElement>(one)!.style.transform)!
@@ -237,6 +249,21 @@ describe.each([
     expect(drawn.edges.map(e => e.id)).toEqual(expect.arrayContaining(ids))
     expect(underCards(drawn)).toEqual([])
   })
+})
+
+test('going right, what others found goes back up its column to the one that mends it, round those between', async () => {
+  localStorage.setItem('koloni-canvas-direction', 'right')
+  const drawn = await drawScene(three())
+  const back = drawn.edges.filter(e => e.id.startsWith('findings:'))
+  expect(back).toHaveLength(3)
+  expect(underCards({ ...drawn, edges: back })).toEqual([])
+  const coder = drawn.nodes.find(n => n.id === 'agent:Coder')!
+  // (Into its foot from the one under it, into its side from further down.)
+  expect(back.map(e => along(e.d).at(-1))).toEqual([
+    [coder.x + coder.width / 2, coder.y + coder.height],
+    [coder.x + coder.width, coder.y + coder.height / 2],
+    [coder.x + coder.width, coder.y + coder.height / 2],
+  ])
 })
 
 /** Of the agents s0… opened together, how many stand in each row. */

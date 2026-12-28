@@ -4,7 +4,7 @@ import type { PlanRow } from '../state/applyEvent'
 import { agent, note, run } from '../test-fixtures'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph, withPut } from './layout'
-import { at, mapOf, planWork, row, shows, worker } from './planMap.fixtures'
+import { at, finding, handed, mapOf, planWork, row, shows, worker } from './planMap.fixtures'
 import { STEP_W, mapSize } from './planLayout'
 
 const FOUND = {
@@ -66,6 +66,29 @@ function clean(nodes: GraphNode[], edges: GraphEdge[], layout: ReturnType<typeof
   return hits
 }
 
+/** Two steps beside each other, whose Coders were sent back: by one of its step, by one of the other, by one of no step. */
+const back = () => {
+  const found = (id: string, step: number | null) =>
+    worker(id, step, 5, 6, { role_name: 'Tester', findings: [finding('Coder'), finding('UI designer')] })
+  return planWork(
+    [shows([row(1, 'completed'), row(2, 'inProgress', after(1)), row(3, 'inProgress', after(1)), row(4, 'pending')])],
+    [
+      worker('Coder', 2, 1),
+      found('Tester', 2),
+      worker('UI designer', 3, 1, undefined, { role_name: 'UI designer' }),
+      found('Tester 2', 3),
+      found('Tester 3', null),
+    ],
+    {
+      channelMessages: handed(
+        ...['Tester', 'Tester 2', 'Tester 3'].map((id): [string, string, 'report'] => [id, 'w', 'report']),
+        ['w', 'Coder', 'message'],
+        ['w', 'UI designer', 'message'],
+      ),
+    },
+  )
+}
+
 const ways: [Direction, number][] = [
   ['down', 5],
   ['down', 3],
@@ -82,6 +105,30 @@ test.each(ways)('going %s, %i in a row: nothing on another, no line through a bo
   expect(own.filter(e => !layout.trunks[e.id])).toEqual([])
   expect(Math.min(...Object.values(layout.positions).map(p => (direction === 'down' ? p.x : p.y)))).toBe(0)
 })
+
+test.each(ways)(
+  'sent back, going %s, %i in a row: the lines beside a step’s agents have room, no line through a box',
+  (direction, columns) => {
+    const { nodes, edges, box } = mapOf(back())
+    expect([2, 3].map(n => box(n).back.length)).toEqual([1, 1])
+    const layout = layoutGraph(nodes, edges, direction, columns)
+    expect(edges.filter(e => e.findings !== undefined && layout.trunks[e.id])).toHaveLength(4)
+    expect(clean(nodes, edges, layout)).toEqual([])
+    const boxes = boxesOf(nodes, layout)
+    for (const step of boxes.filter(one => ['step:w:2', 'step:w:3'].includes(one.id))) {
+      const beside = { ...step, x: step.x + step.width, width: 30 }
+      expect(
+        boxes.filter(
+          b =>
+            b.x < beside.x + 30 &&
+            beside.x < b.x + b.width &&
+            b.y < beside.y + beside.height &&
+            beside.y < b.y + b.height,
+        ),
+      ).toEqual([])
+    }
+  },
+)
 
 test('steps that wait for nothing between them stand side by side, those that wait under them; the message beside the Orchestrator', () => {
   const { nodes, edges } = mapOf(six())

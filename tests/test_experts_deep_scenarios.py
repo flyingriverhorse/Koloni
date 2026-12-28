@@ -105,8 +105,8 @@ def test_every_page_is_read_and_written_in_sections_under_a_map(monkeypatch, pro
     assert web.inside(section).startswith("## What it offers\n- part 1")
     # The expert is told to find and read the section a question needs.
     told = knowledge.brief(str(project_dir), kept)
-    assert f"map of its sections, in {FOLDER}/guide/" in told
-    assert f"search (path {FOLDER}/guide)" in told
+    assert f"map of its sections, in {project_dir.as_posix()}/{FOLDER}/guide/" in told
+    assert f"/{FOLDER}/guide)" in told
 
 
 def test_learn_again_goes_on_where_the_last_ended_and_says_what_it_costs(monkeypatch, project_dir):
@@ -213,7 +213,7 @@ def test_many_sections_leave_the_map_and_a_way_to_each_in_the_brief(monkeypatch,
     assert many > 60
     told = knowledge.brief(str(project_dir), kept)
     assert f"## What it offers\n- part {many + 1}" in told and "## Sections\n- guide/" in told
-    assert len(told) < 2 * knowledge.MAX_BRIEF and f"search (path {FOLDER}/guide)" in told
+    assert len(told) < 2 * knowledge.MAX_BRIEF and f"/{FOLDER}/guide)" in told
 
 
 def test_a_cost_no_request_said_the_tokens_of_is_not_known(monkeypatch, project_dir):

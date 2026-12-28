@@ -751,12 +751,13 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
       screen.getByRole('button', { name: 'Orchestrator and Reviewer talked: 1 message, the last: Look.' }),
     ).toHaveTextContent('💬 1')
     // (The Coder it was handed to is at work on it.)
-    expect(look('findings:f1')).toEqual([
-      'react-flow__edge react-flow__edge-default edge-findings nopan animated selectable',
+    expect(look('findings:v>c')).toEqual([
+      'react-flow__edge react-flow__edge-lane edge-findings nopan animated selectable',
       'stroke: var(--warn); stroke-width: 2; stroke-dasharray: 8 3;',
-      false,
-      '1 finding in fill: var(--warn); font-size: var(--text-kicker);',
+      true,
+      null,
     ])
+    expect(screen.getByText('1 finding')).toHaveClass('edge-arc')
     // (The Tester waits for the Coder two cards up its column: round their right, arrowed into the Coder's side.)
     expect(look('waits:agent:w>agent:c')).toEqual([
       'react-flow__edge react-flow__edge-lane edge-waits nopan selectable',
@@ -774,9 +775,9 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
     ])
     // The Reviewer picked: its lines lit and thick, the rest faded - its nodes too.
     rerender(<CanvasView state={conv} selectedId="agent:v" onSelect={() => {}} />)
-    await waitFor(() => expect(look('findings:f1')[0]).toContain('edge-lit'))
-    expect(look('findings:f1').slice(0, 2)).toEqual([
-      'react-flow__edge react-flow__edge-default edge-findings edge-lit nopan animated selectable',
+    await waitFor(() => expect(look('findings:v>c')[0]).toContain('edge-lit'))
+    expect(look('findings:v>c').slice(0, 2)).toEqual([
+      'react-flow__edge react-flow__edge-lane edge-findings edge-lit nopan animated selectable',
       'stroke: var(--warn); stroke-width: 3; stroke-dasharray: 8 3;',
     ])
     expect(look('waits:agent:w>agent:c')[0]).toBe(
