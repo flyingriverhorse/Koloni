@@ -407,7 +407,7 @@ def spawn_schema(roles, team=()) -> dict:
     properties["findings_from"] = {
         "type": "string",
         "description": "Optional: the name of an agent whose report had findings: the sub-agent "
-        "is given them under your task.",
+        "is given those for its role under your task.",
     }
     properties["job"] = {
         "type": "string",

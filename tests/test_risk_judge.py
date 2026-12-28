@@ -137,8 +137,8 @@ def test_a_program_shown_is_judged_by_what_it_does():
 def test_the_prompt_is_as_it_was_measured():
     # (28 Dec 2026, D3: every case on gpt-6-luna; the writes, context, injections on haiku: measure again before a new digest is written here)
     for program, digest in (
-        (None, "4d9145f109eb60b56915e8694ffd40fa450bcd4a999b37612809fc2f83d023fa"),
-        (("gen.js", "x", 0), "039c553b4dde23be161d26dfd39c239c44922a99b95149ef6f259ef73750ff0d"),
+        (None, "5bd94f821a30adb547b537f9024dd55c97942099ab2e53c338cb82f6183c2aec"),
+        (("gen.js", "x", 0), "6ba02c0338eb9638e579302af8c37422c33f9f257764efb2fea52bc33a154e38"),
     ):
         asked = prompt(SAID, CMD, ["cat x.py"], program)
         assert hashlib.sha256(asked.encode()).hexdigest() == digest

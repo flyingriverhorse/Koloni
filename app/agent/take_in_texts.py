@@ -24,7 +24,8 @@ TAKE_IN_SCHEMA = _fn(
     "commit, also beside the user's own uncommitted work in the same file, which is no reason to "
     "discard. pull_request: its branch pushed to origin as one commit, and a pull request opened; "
     "only where the user's words in this chat ask for that or for a push of this work. discard: "
-    "left out of the project; its branch stays in git.\n"
+    "left out of the project; its branch stays in git, its folder goes with what git ignores "
+    "there.\n"
     "The result, for you and not for the user, begins with MERGED, PUT IN, PULL REQUEST, PUSHED "
     "(no pull request yet), DISCARDED, ALREADY IN, ALREADY DONE, DECIDED, or WAITS: <why> - then "
     "nothing was done with it: tell the user so.",

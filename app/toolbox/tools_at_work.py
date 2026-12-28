@@ -194,8 +194,9 @@ AGREE_FIRST_SCHEMA = _fn(
     "agree_first",
     "Agree on the work with the user before anything changes, where they asked for it. way plan: "
     "your plan - your design, where Spec and plan is on - goes on a card they approve, change or "
-    "turn down; then end your answer: nothing may change before their word. way spec: Spec and "
-    "plan is turned on in this chat, and you are told how it goes.",
+    "turn down; then end your answer: nothing may change before their word. Approved, KOLONİ "
+    "writes it into the project as a document. way spec: Spec and plan is turned on in this chat, "
+    "and you are told how it goes.",
     {
         "way": {"type": "string", "enum": ["plan", "spec"]},
         "plan": {
