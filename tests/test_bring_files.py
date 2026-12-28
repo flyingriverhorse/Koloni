@@ -529,6 +529,27 @@ def test_only_its_own_writes_keep_the_read_exemption(reader):
     assert not runner._let_have(ctx, target)
 
 
+def test_another_agents_yes_for_newer_bytes_does_not_open_the_older_copy(reader):
+    _runner, _ctx, copy = reader
+    (copy.project / ".env").write_bytes(b"APP_NAME=newer")
+    grant = (hashlib.sha256(b"APP_NAME=newer").hexdigest(), True)
+    with pytest.raises(ToolError, match="has one already"):
+        bring_mixin._put(copy, ".env", grant, lambda: None)
+
+
+def test_a_file_that_could_not_be_written_is_not_known_as_brought(copy_of_shop, monkeypatch):
+    copy, kept = copy_of_shop, []
+
+    def full(*_):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Workspace, "write_new", full)
+    grant = (hashlib.sha256((copy.project / ".env").read_bytes()).hexdigest(), True)
+    with pytest.raises(ToolError, match="could not be copied"):
+        bring_mixin._put(copy, ".env", grant, lambda: kept.append(copy.brought))
+    assert kept == [(".env",), ()] and not copy.brought
+
+
 def test_an_option_may_name_a_brought_file_but_is_not_its_name(reader):
     runner, ctx, _copy = reader
     assert not runner._names_brought(ctx, "cat other=.env", None)[0]
@@ -552,6 +573,7 @@ def test_only_one_literal_operand_and_plain_printer_options_are_exempt(reader):
         "head -n 5 .env > out",
         "cat .env | more",
         "tail -f .env",
+        "Get-Content .env,.env",
     ):
         assert not runner._names_brought(ctx, command, None)[0], command
 

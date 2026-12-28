@@ -255,7 +255,9 @@ def _put(copy: copies.Copy, path: str, grant: Grant, remember: Callable[[], None
         if copy.here(path) is None:
             raise ToolError("a link leads out of the copy there")
         if copy.is_brought(path):
-            return
+            if copy.brought_sha.get(path) == digest:
+                return
+            raise ToolError("the copy has one already, not the same as the project's now")
         exists = os.path.lexists(target)
         if exists and not _matches(target, digest):
             raise ToolError("the copy has a file of that name already")
@@ -264,7 +266,13 @@ def _put(copy: copies.Copy, path: str, grant: Grant, remember: Callable[[], None
         remember()  # A crash after write_new must leave the path out of recovery's changes.
         if not exists:
             _unlinked(copy.root, path)
-            copy.workspace().write_new(path, data)
+            try:
+                copy.workspace().write_new(path, data)
+            except (OSError, WorkspaceError):
+                if not os.path.lexists(target):  # (nothing is there: a file made later is work)
+                    copy.brought = tuple(one for one in copy.brought if one != path)
+                    remember()
+                raise
             if os.name != "nt":  # (a `.env` only its owner may read stays so)
                 target.chmod(stat.S_IMODE((copy.project / path).stat().st_mode))
     except (OSError, WorkspaceError) as exc:
@@ -403,9 +411,8 @@ class BringMixin:
                         for fact in (SECRET_NAMED, BRINGS)
                     ]
                     shown = self._tool_shown(ctx, "spawn_agent", path, {})
-                    await self._judged(
-                        ctx, call_id, "spawn_agent", shown, facts, args={"bring": path}
-                    )
+                    asks = {"args": {"bring": path}, "keep": grant[0]}  # (these bytes alone)
+                    await self._judged(ctx, call_id, "spawn_agent", shown, facts, **asks)
                 let[path] = grant
             except _NobodyToAsk:
                 left.append(f"{as_json(one[:200])} ({NOT_LET})")
@@ -523,7 +530,7 @@ _PRINTERS = frozenset({"cat", "type", "get-content", "gc", "head", "tail"})
 
 def _printed(program: str, args: list[str]) -> str | None:
     """The single file a plain printer reads, with at most a display or count option."""
-    if program not in _PRINTERS:
+    if program not in _PRINTERS or any("," in one for one in args):  # (PowerShell: two files)
         return None
     if program == "cat" and args[:1] == ["-n"]:
         args = args[1:]

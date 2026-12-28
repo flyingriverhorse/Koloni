@@ -552,7 +552,8 @@ class TakeInMixin(TakeInWaysMixin):
             files = await asyncio.to_thread(_branch_files, copy, look, held)
             keeps = said.get("keep_branch")
             brought = await asyncio.to_thread(brought_back, copy, look, way, keeps)
-            back = brought or _held_back(files, kept)
+            held_back = _held_back(files, kept)  # (always: it hides what the card held before too)
+            back = brought or held_back
             seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)
             state["named"] = _named_in(look["files"])
             merged, secret, blocked, noted, asks, said_too = await self._branch_stands(
