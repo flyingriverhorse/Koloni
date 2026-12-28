@@ -855,7 +855,7 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
   const give = (mcp: string[]) => request.patch(`/api/roles/${coder.id}`, { headers: OWN, data: { mcp } })
   expect((await give([...coder.mcp, 'postgres'])).ok()).toBe(true)
   try {
-    await openChat(page)
+    await nameChat(page, await openChat(page), 'Write the release notes')
     // (A server's trust taken back is known from a reading on the page: the plan grows a tool, then it is read there.)
     writeFileSync(
       path.join(plans, 'browser-tools.json'),

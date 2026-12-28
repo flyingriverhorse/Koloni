@@ -41,6 +41,8 @@ def claude_plugin(folder: Path, given: dict[str, str]) -> tuple[list[str], dict[
     written afresh with its name and description only (no `allowed-tools`, no `hooks`); a skill with
     a line that would run as it loads is left out, and so is one that cannot be copied - neither is
     given on that run, nor its text in the instructions (`run_native`).
+    shortcut: it is made as the run starts, so a skill turned off then stays open to that run;
+    ask the shelf at its hook (`model_native.only_given`) if that is missed.
     shortcut: the user's own document skills (their `anthropic-skills` plugin: docx, pptx, pdf,
     xlsx) are never copied or shipped; the user's chosen plugin could be passed by its folder, with
     their opt-in, as a second --plugin-dir."""
