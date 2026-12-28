@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import FileChange, Message, Run, ToolCall
 from app.db.work_words import sent_into_work
+from app.shell.commands import only_reads
 from app.toolbox.tools import WRITE_TOOLS
 from app.workspace import MAX_WRITE_BYTES, sha256_text
 
@@ -37,23 +38,21 @@ _PLAINLY = re.compile(
     re.I,
 )
 _ENDS = re.compile(r"[;\n]|&&|\|\|")
-# A line that goes elsewhere first: where its names lead is not worked out.
-_GOES = re.compile(
-    r"(?<![\w-])(?:cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)(?![\w-])"
-    r"|(?:^|[;\n&|])\s*(?:\.|source)\s",
-    re.I,
-)
+MOST_LINE = 2000  # (characters: a longer line is not read, it would hold the app up)
 
 
 def deleted(line: str, cwd: str) -> list[str]:
     """The files `line` deletes, as the project names them: where each delete on it names whole,
-    plain files and nothing else. None where any does not."""
+    plain files, and nothing before one does more than read (`cd x`, `mv drafts/* .`: another file
+    by then). None where any does not."""
+    parts = _ENDS.split(line) if len(line) <= MOST_LINE else []
+    while parts and not _DELETES.match(parts[-1]):
+        parts.pop()
     found: list[str] = []
-    if _GOES.search(line):
-        return []
-    parts = _ENDS.split(line)
-    for n, part in enumerate(parts):
+    for part in parts:
         if not (deletes := _DELETES.match(part)):
+            if part.strip() and not only_reads(part):
+                return []
             continue
         # (a sign that only looks like a space may be a part of a name)
         odd = any(one.isspace() and one not in " \t\r" for one in part)
@@ -68,9 +67,6 @@ def deleted(line: str, cwd: str) -> list[str]:
             path = name.replace("\\", "/").removeprefix("./")
             if path.startswith("/") or ".." in path.split("/"):
                 return []
-            # (`mv notes.md look.html; rm look.html`: another file by then)
-            if any(path.rpartition("/")[2] in before for before in parts[:n]):
-                return []
             found.append(path if cwd in ("", ".") else f"{cwd.strip('/')}/{path}")
     return list(dict.fromkeys(found)) if len(found) <= MOST_FILES else []
 
@@ -78,8 +74,9 @@ def deleted(line: str, cwd: str) -> list[str]:
 def on_record(session: Session, ctx: "Ctx", files: list[str], in_copy: bool) -> dict[str, str]:
     """`files`, each with the digest of what it holds by the record, where it holds of all of them
     that KOLONİ's file tools alone wrote them since the user's last word: made new, and each change
-    of what the one before left (else somebody else wrote in between). In the project, what was
-    written there or came in with a branch; in a working copy, what this agent wrote there.
+    of what the one before left (else somebody else wrote in between). What this agent wrote where
+    it works; in the project also what came in with a branch. Not another agent's "applied": a
+    Take in from a copy of files writes its rows' "before" anew (`_apply_text`).
     shortcut: a file a CLI's own tool or a command made is not told of."""
     if not files:
         return {}
@@ -93,10 +90,11 @@ def on_record(session: Session, ctx: "Ctx", files: list[str], in_copy: bool) -> 
             or_(Run.by_user, sent_into_work()),
         )
     )
+    mine = FileChange.agent_id == ctx.agent_id
     here = (
-        (FileChange.status == "in_copy") & (FileChange.agent_id == ctx.agent_id)
+        mine & (FileChange.status == "in_copy")
         if in_copy
-        else FileChange.status.in_(("applied", "merged"))
+        else mine & (FileChange.status == "applied") | (FileChange.status == "merged")
     )
     rows = session.execute(
         select(
@@ -123,7 +121,9 @@ def on_record(session: Session, ctx: "Ctx", files: list[str], in_copy: bool) -> 
 
 
 def stand(root: Path, made: dict[str, str]) -> bool:
-    """Whether each of `made` is there, by no link, with what the record says it holds."""
+    """Whether each of `made` is there, by no link, with what the record says it holds.
+    shortcut: looked at before and after the judge's answer, not in the moment between that and
+    the run (as any delete the judge lets go) - hold `command_runner._gate_open` to it if met."""
     for path, digest in made.items():
         file = root / path
         try:

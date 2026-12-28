@@ -31,7 +31,7 @@ PAGE = "<p>a look</p>\n"
     [
         ("rm public/look.html", ".", ["public/look.html"]),
         ("rm -f ./look.html", "public", ["public/look.html"]),
-        ("npm test\nrm look.html\ngit status --short", ".", ["look.html"]),
+        ("git diff --check\nrm look.html\nnpm test", ".", ["look.html"]),
         (
             "Remove-Item -LiteralPath 'public\\look.html' -Force -ErrorAction SilentlyContinue",
             ".",
@@ -62,6 +62,10 @@ def test_the_files_a_plain_delete_names(line, cwd, files):
         "rm look.html > notes.md",
         "rm look\u20281.html",
         "mv notes.md look.html && rm look.html",
+        "Move-Item -Force drafts/* .; Remove-Item look.html",
+        "cat notes.md > look.html; rm look.html",
+        "npm test\nrm look.html",
+        "command rm notes.md; rm look.html",
         "rm look.html; rm -r src/*",
     ],
 )
@@ -73,6 +77,7 @@ def test_a_long_line_that_fits_nothing_is_read_at_once():
     began = time.perf_counter()
     for word in ("-a ", "a ", "a, ", "'", " "):
         assert made_here.deleted(f"rm {word * 5000}!", ".") == []
+    assert made_here.deleted("rm a;" + "\n" * 7800 + "rm " + "x " * 3900, ".") == []
     assert time.perf_counter() - began < 2  # (0.01 s; tried in every way, it does not end)
 
 
@@ -168,6 +173,8 @@ def test_only_what_was_written_there_counts(judging, wait_run, project_dir):
     assert known(status="in_copy", in_copy=True) == ["look.html"] and known(in_copy=True) == []
     other = SimpleNamespace(cid=ctx.cid, agent_id="another")
     assert known(status="in_copy", in_copy=True, by=other) == []
+    # (come in with a branch; not by a Take in from a copy of files, that writes "before" anew)
+    assert known(status="merged", by=other) == ["look.html"] and known(by=other) == []
     assert known(origin="cli") == known(tool_call_id=None) == known(kind="modify") == []
 
 
