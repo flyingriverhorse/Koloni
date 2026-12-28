@@ -9,6 +9,7 @@ from starlette.requests import Request
 
 from app.agent import chat_roles
 from app.agent.ctx import Ctx
+from app.agent.words import ROLE_TO_KEEP
 from app.api.conversations import _delete_for_good, _remove
 from app.api.roles import keep_role
 from app.api.roles import new_role as new_lasting
@@ -294,6 +295,21 @@ def test_another_chat_cannot_see_open_or_invite_it_and_gets_a_number(make_client
     assert not any(r["name"].startswith("Checker") for r in client.get("/api/roles").json())
     saved = client.post("/api/roles", headers=OWN, json={**CHECK, "description": "d"})
     assert saved.status_code == 201 and saved.json()["name"] == "Checker 3"
+
+
+def test_who_may_make_a_role_is_told_when_one_is_to_be_kept(make_client, wait_run, project_dir):
+    client, model = make_client(
+        {"Lead": [spawn("Coder"), text("ok"), text("ok")], "Coder": [text("done")]}
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert ROLE_TO_KEEP in model.calls_of["Lead"][0][0]["content"]
+    assert ROLE_TO_KEEP not in model.calls_of["Coder"][0][0]["content"]
+    with client.app.state.session_factory() as session:
+        session.add(Flag(name="tool_off:create_role", value="1"))
+        session.commit()
+    wait_run(client, cid, say(client, cid))
+    assert ROLE_TO_KEEP not in model.calls_of["Lead"][2][0]["content"]
 
 
 def test_offer_after_completion_once_and_only_the_page_keeps_it(make_client, wait_run):

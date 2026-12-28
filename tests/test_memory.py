@@ -30,6 +30,7 @@ from app.agent.words import (
     FAULTS_YOURS,
     OWN_TESTS,
     REVIEW_YOURS,
+    ROLE_TO_KEEP,
     TALK_PROMPT,
     TALKS_PROMPT,
     TESTS_YOURS,
@@ -42,7 +43,7 @@ from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.memory import learned
 from app.teams import handoff
-from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN, WHO_SPLITS
+from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN
 from app.toolbox.tools import (
     MESSAGE_FOR,
     OPENED_TOGETHER,
@@ -159,8 +160,8 @@ def plain(value, root: str):
         for real in (json.dumps(root)[1:-1], root):
             value = value.replace(real, "<root>")
         # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
-        # (k-hafiza); how it splits a job (K-rol-cogul); a sub-agent's question (B-182); its
-        # report's headings (K-devir-1); how much a sub-agent gets (K-brief-kalitesi); "ran:"
+        # (k-hafiza); a sub-agent's question (B-182); its report's headings (K-devir-1); how much a
+        # sub-agent gets (K-brief-kalitesi) and when a role is made to be kept (0.2.4); "ran:"
         # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
         for later in (
             *("\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
@@ -170,10 +171,9 @@ def plain(value, root: str):
                 for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
             ),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
-            *(" " + RAN, " " + WHO_SPLITS),
+            *(" " + RAN, "\n\n" + ROLE_TO_KEEP),
             *(" " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
-            "\n\n" + handoff.HEAD,
-            " " + ASKED_IN_WORDS,
+            *("\n\n" + handoff.HEAD, " " + ASKED_IN_WORDS),
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
             *("\n\n" + looked_at(one, ["browser_screenshot"]) for one in (TESTS_YOURS, OWN_TESTS)),

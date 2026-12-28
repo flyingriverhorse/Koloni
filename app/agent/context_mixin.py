@@ -49,6 +49,7 @@ from app.agent.words import (
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
+    ROLE_TO_KEEP,
     TALK_PROMPT,
     TEAM_PROMPT,
     TESTS_YOURS,
@@ -181,14 +182,12 @@ FINDINGS_PROMPT = (
     "End your report with a section `## Findings`, one line per finding: "
     "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
     f"of {', '.join(FINDING_KINDS)} and role is the one of these that should take it: "
-    "{roles}. Mark blocking only what must change before the work is done - a bug, what was "
-    "asked and not done, a security problem or a test or command that fails (both always "
-    "blocking); a nicety, style or "
-    "idea is a suggestion: whether it is done is the judgement of whoever opened you. "
-    "With nothing found, end it with `Findings: none`. A finding is about the work "
-    "you were given to check; what was already failing before it (an old broken test, say) is "
-    "no finding: say it on a line of its own before that section, `Already failing before: "
-    "<what>`."
+    "{roles}. Mark blocking only what must change before the work is done - a bug, what was asked "
+    "and not done, a security problem or a test or command that fails (both always blocking); a "
+    "nicety, style or idea is a suggestion: whether it is done is the judgement of whoever opened "
+    "you. With nothing found, end it with `Findings: none`. A finding is about the work you were "
+    "given to check; what was already failing before it (an old broken test, say) is no finding: "
+    "say it on a line of its own before that section, `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
@@ -1383,6 +1382,7 @@ class ContextMixin:
                 f"{ctx.instructions}"
             )
         for told in (
+            ROLE_TO_KEEP if {"create_role", "suggest_role"} <= has else "",
             self._spec_told(session, ctx),  # (Spec and plan on)
             self._waiting_told(session, ctx),  # (earlier turns' work for take_in)
             self._noted_told(session, ctx, has),  # (decisions of earlier answers, G101)

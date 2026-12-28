@@ -129,12 +129,13 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         AS_UNDERSTOOD,
         FAULTS_YOURS,
         REVIEW_YOURS,
+        ROLE_TO_KEEP,
         TALK_PROMPT,
         TALKS_PROMPT,
         TESTS_YOURS,
     )
     from app.executors.host import SHELL_WRITES
-    from app.teams.roles import WHO_SPLITS
+    from app.teams.roles import BUILTIN_ROLES
     from app.toolbox.tools_at_work import (
         AGREE_PROMPT,
         KEEP_PROMPT,
@@ -143,7 +144,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         WAYS_PROMPT,
     )
 
-    # (The Lead's own instructions end with the split rule, K-rol-cogul: counted as they grew;
+    # (The Lead's own instructions are counted as they are;
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system
     # prompt's line on a refusal grew 77 characters, B-321, and the shell line, B-324 - counted
     # with Windows PowerShell's, whichever shell this machine has - and its rule on asking, B-204;
@@ -154,11 +155,10 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         '- "Local" (OpenAI-compatible server, API, on this computer). Default model: its own choice.'
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(
-        1620
+        1442
         + 77
         + len(SHELL_WRITES)
-        + len(WHO_SPLITS)
-        + 1
+        + len(BUILTIN_ROLES["Lead"].instructions)
         + len(" " + ASKED_IN_WORDS)
         + len("\n\n" + AS_UNDERSTOOD)
         + len(" " + USER_AWAY.format(record=RECORDED))  # (a project's chat: note_decision)
@@ -178,6 +178,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 TALK_PROMPT,
                 REMEMBER_PROMPT,
                 BRIEF_PROMPT,
+                ROLE_TO_KEEP,
                 REPORT_ONCE,
                 SETTLED_PROMPT,
                 DATA_PROMPT,

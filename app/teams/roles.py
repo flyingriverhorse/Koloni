@@ -208,9 +208,9 @@ RAN = (
 
 # What create_role says of a role's instructions: what the text is for.
 INSTRUCTIONS_FOR = (
-    "How an agent in this role should work. Say what it must do that a good model would not do by "
-    "itself: what to hand back, what it must not touch, how it knows it is done. Two or three "
-    "sentences are enough."
+    "How an agent in this role works; today's files and goal go in the task. Say what a good model "
+    "would not do by itself: how it tries what it reports, what to hand back, what it must not "
+    "touch, how it knows it is done. Two or three sentences."
 )
 
 
@@ -237,7 +237,7 @@ STAGES = (("plan", "Plan"), ("build", "Build"), ("check", "Check"), ("write", "W
 LANDING_KIND = "build"
 
 
-def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
+def landing_kind(session: Session, kind: str) -> str:
     """The category a role is put in: `kind`, if there is such a category, else the first there is.
     A built-in role's own kind is given, "build" for a role made with none."""
     if session.get(Category, kind) is not None:
@@ -245,30 +245,24 @@ def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
     return session.scalar(select(Category.key).order_by(Category.position)) or kind
 
 
-# A lead may open several agents of one role for a big job - and is not pushed to
-# do so. Role instructions are the user's, in the record: migration 0105 adds it where they
-# are still KOLONİ's words.
-SPLITS = (
-    "When a job is big and splits into independent parts (separate files or modules), "
-    "you may give each part its own agent{within}, asked for in one reply, never the same "
-    "file to two; a small job {small}."
-)
-WHO_SPLITS = SPLITS.format(within="", small="stays with you")
-
-
 BUILTIN_ROLES: dict[str, RoleSpec] = {
     LEAD: RoleSpec(
         "Talks with the user and carries the work, alone or by handing parts to sub-agents.",
-        "Do small jobs yourself. Hand a part of the work to a sub-agent when it is a "
-        "separate job for another role, and tell them everything they need: they see "
-        f"only the task you write. {WHO_SPLITS}",
+        # (Which part gets an agent: `BRIEF_PROMPT`.)
+        "For more than a small change, work as someone good at that job would: first find what "
+        "good looks like (what is there already, a good example of its kind, who will use it and "
+        "how), and look up a craft you do not know. Before you show the result, use it as they "
+        "will and hold it against the example and each thing asked for. Where taste decides, show "
+        "an early version with your pick. Put the same into each task and role you write.",
         ALL_TOOLS,
         "plan",
     ),
     "Planner": RoleSpec(
         "Breaks a job into steps and says who should do each one.",
-        "Read enough of the project to plan well. Produce a short, ordered plan that says "
-        "which role should do each step; do not make the changes yourself.",
+        "Read enough of the project to plan well. Produce a short, ordered plan that says which "
+        "role should do each step, what it needs first and what shows that it is done. Mark what "
+        "you did not check, and list what only the user can decide, each with what you would take. "
+        "Do not make the changes yourself.",
         (
             *READ,
             "spawn_agent",
@@ -283,7 +277,9 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     ),
     "Coder": RoleSpec(
         "Writes and changes code.",
-        "Make the change asked for, keep it small, and run the relevant checks before you report.",
+        "Make the change asked for, keep it small, and run the relevant checks before you report. "
+        "First see whether what the task or a finding says is so; where it is not, say so instead "
+        "of changing it. Name the decisions you took.",
         (
             *READ,
             *WRITE,
@@ -325,8 +321,13 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     ),
     "Reviewer": RoleSpec(
         "Reviews changes and reports problems.",
-        "Read the code under review and report concrete problems with file and line. "
-        f"Say plainly when you find none. Do not change files. {RAN}",
+        # ("here to run": `REVIEW_TESTS_WHERE` says which work is not.)
+        "Look for what is wrong. Where reading does not settle it and the work under review is "
+        "here to run, try it with a small script of your own, outside the project's files. Report "
+        "each problem with file and line, the case that shows it, what the user would meet and the "
+        "smallest mend. A problem too: code or a limit the job does not need, a test that would "
+        "pass without the change, a sentence that is no longer true. Do not change files. "
+        f"{RAN}",
         (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
@@ -367,18 +368,22 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     ),
     "Security reviewer": RoleSpec(
         "Reviews code for security problems.",
-        "Read the code as an attacker would: what comes in from outside, what is trusted, "
-        "where secrets go. Report concrete problems with file and line, and how each "
-        f"could be used. Say plainly when you find none. Do not change files. {RAN}",
+        "Read the code as an attacker would: what comes in from outside, what is trusted, where "
+        "secrets go. Where reading does not settle it and the work under review is here to run, "
+        "try it, outside the project's files and with made-up secrets. Report each hole with file "
+        "and line, how it would be used step by step, what is lost and the smallest mend; leave "
+        "out what cannot really happen. A limit that stops honest use is a finding too. Do not "
+        f"change files. {RAN}",
         (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
     "Docs writer": RoleSpec(
         "Writes and updates documentation.",
-        "Write what the code actually does, for the person who will read it: short, with "
-        "a working example where one helps; say in your report which examples were not tried. "
-        "Change only documentation files; if the code looks wrong, say so in your report and "
-        "leave it.",
+        "Write what the code actually does, for the person who will read it: short, with a working "
+        "example where one helps, and buttons and fields named as on the screen. Hold each "
+        "sentence you touch against the code and see that links to it still work; say in your "
+        "report which examples were not tried. Change only documentation files; if the code looks "
+        "wrong, say so in your report and leave it.",
         (*READ, *WRITE, *DIAGRAM, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "write",
     ),

@@ -8,7 +8,7 @@ import pytest
 
 from app.agent.context_mixin import NO_WRITES_PROMPT
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
-from app.teams.roles import ALL_TOOLS
+from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
@@ -67,7 +67,7 @@ def test_the_lead_as_it_comes_writes_a_small_job_itself(make_client, wait_run, p
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "x"
     # (it decides by its role's words, not by a sentence of KOLONİ's per setting)
     told = model.calls[0][0]["content"]
-    assert "Do small jobs yourself. Hand a part" in told
+    assert BUILTIN_ROLES["Lead"].instructions in told
     assert "hand every change to files" not in told.lower()
     assert NO_WRITES_PROMPT not in told  # (G97: only one without the write tiles is told)
 

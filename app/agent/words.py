@@ -385,21 +385,29 @@ OWN_TESTS = (
     "work is together. If you changed code, add or update a test for it (for a fault, one you saw "
     "fail without the repair), or say why none fits.\n\n" + LOOK_AT_IT
 )
-# How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
+# How much of a job gets a sub-agent (its task: `spawn_schema`).
 # "You are not that agent": haiku took "Bir ajan ... okuyup liste çıkarsın" for a word to itself
 # (0 of 3 opened one in a Session, 27 Dec 2026).
 BRIEF_PROMPT = (
     'Where the user says an agent is to do it ("have an agent write a test", "let an agent read '
     'the notes", "bir ajan baksın"), they mean one you open, not you: call spawn_agent, however '
-    "small it is, also where it only reads, and never do it yourself then, whatever your role "
-    "says of small jobs. Only "
+    "small it is, also where it only reads, and never do it yourself then. Only "
     "if that agent could not do it, see why in its report: send it on with what it lacked or, "
     "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
     "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
     "is done sooner than explained, a small change among it, and open an agent where it pays: "
-    "parts that do not need each other and can go on side by side, much to read of which you need "
-    "only the outcome, a look by one who did not write it, a comparison or a review with angles "
-    "that each need a look of their own."
+    "parts that share no file and can go on side by side, opened in one reply, much to read of "
+    "which you need only the outcome, a look by one who did not write it, angles that each need a "
+    "look of their own."
+)
+# After its role's words, to an Orchestrator that may make a role and propose it. Asked for
+# "somebody to check our meal plan every month from now on", haiku did it itself, promised to go on
+# and made no role: 3 chats of 3, 28 Dec 2026. "Keep this role" is the button in `KoloniLine.tsx`.
+ROLE_TO_KEEP = (
+    'Where the user wants somebody for work that comes back ("every month"), never for a one-time '
+    "job, make a role for it with create_role if none fits, let an agent in it do the first round, "
+    "then propose it with suggest_role and say that Keep this role keeps it: a promise of your own "
+    "ends with this chat."
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.

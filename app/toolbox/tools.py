@@ -162,8 +162,8 @@ TOOL_SCHEMAS.append(
 )
 CREATE_ROLE_SCHEMA = _fn(
     "create_role",
-    "Use a fitting role first. If none fits, make one for this chat only. "
-    "Give it just what it needs from your own tools, servers and skills.",
+    "Use a fitting role first. If none fits, make one for this chat only. Give it just what it "
+    "needs from your own tools, servers and skills, also to try what it reports.",
     {
         "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
         "description": {"type": "string", "description": "One line: what the role is for."},
@@ -376,15 +376,15 @@ def spawn_schema(roles, team=()) -> dict:
     )
     properties: dict[str, dict] = {
         "role": {"type": "string", "description": "Name of one of the available roles."},
-        # The five things a task carries (OpenAI / Anthropic multi-agent research).
+        # What a task carries (OpenAI / Anthropic multi-agent research, and our own briefs).
         "task": {
             "type": "string",
             "description": "What the sub-agent should do, with "
-            "everything it needs to know: the goal; what done looks like (a check it can "
-            "run, or a question its report must answer); the files or part of the "
-            "project; what it must not touch; the shape of the report you want. Say what must come "
-            "out, never which tool to use: its tools may have other names than yours. First line: "
-            "the job in a few words.",
+            "everything it needs to know: the goal and why; what is known or ruled out; what done "
+            "looks like (a check it can run, or a question its report must answer); the files or "
+            "part of the project; what it must not touch; the shape of the report you want. Say "
+            "what must come out, never which tool to use: its tools may have other names than "
+            "yours. First line: the job in a few words.",
         },
     }
     if team:

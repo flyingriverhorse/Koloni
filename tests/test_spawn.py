@@ -243,11 +243,11 @@ def test_child_runs_with_a_clean_context_and_its_report_returns(make_client, wai
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
 
-    assert "Hand a part of the work" in model.calls[0][0]["content"]  # the Lead's instructions
+    assert BUILTIN_ROLES["Lead"].instructions in model.calls[0][0]["content"]
     child = model.calls[2]
     assert [m["role"] for m in child] == ["system", "user"]
     assert "You are the Reviewer sub-agent" in child[0]["content"]
-    assert "Say plainly when you find none" in child[0]["content"]
+    assert BUILTIN_ROLES["Reviewer"].instructions in child[0]["content"]
     assert "Your task comes from the Orchestrator (your opener)" in child[0]["content"]
     assert child[1]["content"] == "Review hello.py for bugs"
     assert "greeting" not in json.dumps(child) and "Looking." not in json.dumps(child)
