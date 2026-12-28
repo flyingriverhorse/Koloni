@@ -8,6 +8,7 @@ Whole turns on the scripted model; commands are real ones, run in the copy.
 
 import asyncio
 import os
+import re
 import shutil
 import time
 from pathlib import Path
@@ -553,6 +554,7 @@ def test_an_agent_is_told_once_and_in_full_that_it_works_in_a_copy(
         "applied: a.txt (+1 -0)\n\nFrom here on you work in your own branch's worktree: ",
         branch,
         project_dir,
+        port=True,
     )
     assert second == ("succeeded", "applied: b.txt (+1 -0)")
     ((_, below),) = calls(snap, "Coder 2", "write_file")
@@ -564,9 +566,12 @@ def test_an_agent_is_told_once_and_in_full_that_it_works_in_a_copy(
     )
 
 
-def told_in_full(said, opening, branch, project_dir):
-    """`said` is the worktree's told text whole: `opening`, `WORKTREE_TOLD` of `branch`, the
-    project's own path, `IGNORED_TOLD` - nothing more, nothing less."""
+def told_in_full(said, opening, branch, project_dir, port=False):
+    """`said` is the worktree's told text whole: `opening`, `WORKTREE_TOLD` of `branch` - with a
+    `port` of its own for the agent whose worktree it is -, the project's own path, `IGNORED_TOLD` -
+    nothing more, nothing less."""
+    said, ports = re.subn(r" Port \d+ is yours for a server you start\.", "", said)
+    assert ports == port
     head = opening + WORKTREE_TOLD.format(branch=branch)
     assert said.startswith(head) and said.endswith(IGNORED_TOLD), said
     assert same(said[len(head) : -len(IGNORED_TOLD)], project_dir), said

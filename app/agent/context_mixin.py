@@ -1385,6 +1385,7 @@ class ContextMixin:
             self._noted_told(session, ctx, has),  # (decisions of earlier answers, G101)
             self._opened_told(session, ctx, has),  # (roles that are off, open in this chat: K43)
             self._woken_told(session, ctx),  # (no message woke it: a report)
+            self._bring_told(ctx, has),  # (files git ignores, for an agent's branch)
             others,
         ):
             system += f"\n\n{told}" if told else ""

@@ -433,7 +433,7 @@ class TakeInMixin(TakeInWaysMixin):
         held = {
             path: carried.get(waiting.held_key(path), why)
             for path, why in held.items()
-            if not held_name(path, named)
+            if copy.is_brought(path) or not held_name(path, named)
         }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:

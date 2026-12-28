@@ -890,6 +890,7 @@ ACTION_WHAT = {
     "browser_type": "Let {who} type on a site's page without asking",
     "browser_key": "Let {who} act on a site's page without asking",
     "add_skill": "Let {who} add a skill without asking",
+    "spawn_agent": "Let {who} give an agent a copy of a secret file without asking",
     **dict.fromkeys(COMPUTER, "Let {who} use a program on your computer without asking"),
 }
 # A step let through that went, then failed (a send timed out, an MCP tool said it failed).

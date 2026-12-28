@@ -69,6 +69,8 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
+from app.agent.bring_mixin import HELD_BROUGHT, BringMixin
+from app.agent.bring_mixin import known as brought_secrets
 from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
 from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
@@ -738,6 +740,7 @@ class AgentRunner(
     OutsideMixin,
     TalkMixin,
     ApprovalsMixin,
+    BringMixin,
     NativeMixin,
     AttachmentsMixin,
     DiscussionsMixin,
@@ -935,6 +938,14 @@ class AgentRunner(
         # ran in it (agent id -> provider) and what they said with report_git.
         # shortcut: in memory - a restart in mid-turn loses them and says nothing of that turn.
         self._git_at: dict[str, dict | None] = {}
+        # run id -> the files git ignores that the project's `.worktreeinclude` names
+        self._included: dict[str, list[str]] = {}
+        # agent id -> the files let through for its copy (`_bring`); what was not, with why; and
+        # that in words till its opener is told.
+        # shortcut: in memory - after a restart such a file is judged again as it is read.
+        self._may_bring: dict[str, tuple[str, ...]] = {}
+        self._not_brought: dict[str, list[str]] = {}
+        self._unsaid: dict[str, str] = {}
         # run id -> the making of the project's map as the turn began (`project_map`), and its
         # brief as the Lead's first step found it (`_map_told`).
         self._map_tasks: dict[str, asyncio.Task] = {}
@@ -1557,6 +1568,8 @@ class AgentRunner(
         card: it goes on in that worktree (`_waiting_back`).
         shortcut: a branch's worktree kept over a restart or an error (a plain kept card) is not
         taken back - git refuses the branch while it is checked out there: the agent gets a copy."""
+        if let := self._may_bring.get(earlier):  # (what it was let have, in a new copy too)
+            self._may_bring[target.agent_id] = let
         if self._copy_owner(target) != target.agent_id:
             return  # (it works in its opener's copy: a branch is its owner's)
         if self._waiting_back(target, earlier):
@@ -1617,6 +1630,7 @@ class AgentRunner(
         # (`copies.load`), and a part copy's of before at that place is not this one's.
         where: dict[str, Any] = (
             {"tree": str(made.root), "parts": {str(made.root): made.part}}
+            | ({"brought": list(made.brought)} if made.brought else {})
             if made is not None
             else {}
         )
@@ -1679,6 +1693,9 @@ class AgentRunner(
                     made.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
                     made.made_at = started
                 self._copies[owner] = made
+                if made is not None:
+                    for one in self._line_of(owner):
+                        await asyncio.to_thread(self._bring_in, made, one)
                 where = await self._copy_record(ctx, owner, made, left)
                 self._set_agent(self._ctxs[owner].cid, owner, copy={"state": state, **where})
         copy = self._copies[owner]
@@ -1828,7 +1845,9 @@ class AgentRunner(
                 )[bool(copy and copy.branch)][not mine],
                 taken=taken,
                 git=said_of_git,
-                alongside=ALONGSIDE + (ASKED_OUTSIDE if ctx.own_check else ""),
+                alongside=ALONGSIDE
+                + (ASKED_OUTSIDE if ctx.own_check else "")
+                + self._brought_told(ctx, copy, mine),
                 folders=linked_words(ctx.own_check, bool(copy and copy.links)),
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
@@ -2316,6 +2335,7 @@ class AgentRunner(
             for path, kind, state in found
             if kind == "new" and state == "conflict"
         }
+        held |= {path: HELD_BROUGHT for path in own if copy.is_brought(path)}
         await asyncio.to_thread(
             git.commit_branch,
             copy.root,
@@ -3034,7 +3054,7 @@ class AgentRunner(
         # A secret given this turn is not read back another way either - out of a file a
         # command wrote it into. shortcut: hidden after a long line was cut
         # (`MAX_LINE_CHARS`), so one cut through is not; hide before cutting if that is seen.
-        if hidden := self.given_spellings(ctx.run_id):
+        if hidden := [*self.given_spellings(ctx.run_id), *brought_secrets()]:
             output = raw.hide(output, hidden)
         self._set_call(ctx.cid, call_id, status=status, result=output, ended_at=now())
         return status, output
@@ -3134,6 +3154,8 @@ class AgentRunner(
             ),
             *await self._searched(planned.command, place or ws.root, planned.cwd_rel),
         ]
+        prints, brought = self._names_brought(ctx, planned.command, planned.cwd_rel)
+        context += brought
         read = self._limits_read(request.name, planned.command)
         judged = None
         if not unasked:  # (never so with arguments: those are the agent's, `_skill_script`)
@@ -3145,7 +3167,7 @@ class AgentRunner(
                 planned.cwd_rel,
                 place or ws.root,
                 context,
-                exempt=unasked,
+                exempt=unasked or prints,
                 program=script.program,
                 read=read,
             )
@@ -3704,7 +3726,8 @@ class AgentRunner(
             # write down what it returned before the run stops. A search is not waited
             # for: its process is ended (`Workspace.search`), and that is its result.
             stop.set()
-            hidden = self.given_spellings(ctx.run_id)  # (taken before the turn drops them)
+            # (taken before the turn drops them)
+            hidden = [*self.given_spellings(ctx.run_id), *brought_secrets()]
             try:
                 self._set_call(
                     cid,
@@ -3756,6 +3779,11 @@ class AgentRunner(
                 planned = plan_write(ws, name, args)
             except AlreadyApplied as exc:  # (by the agent it waited for, or in its copy)
                 return "succeeded", str(exc)
+        if copy is not None and copy.is_brought(planned.path):
+            done = self._write_brought(copy, planned)
+            if done[0] == "succeeded":
+                self._wrote(ctx, ws, planned.path, name, known)
+            return done
         # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
         # but an instruction file alone (`standing_asks`); one outside was judged as outside.
         if standing_asks(standing) and copy is None and ws.granted is None:  # (a CLI's: judged)

@@ -511,6 +511,15 @@ class Copy:
     # (`push_judge.at_start` of `root`: its config's digest is the worktree's own) - a sub-agent's
     # push is compared with it (`RiskJudgeMixin._push_takes`). None: not read, or no branch.
     push_at: dict | None = None
+    # The files git ignores its agents were given to run the app with (`bring_mixin`): no work of
+    # theirs - never a change of the copy, whatever they do to them. On its agent's record too.
+    brought: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    # The port its agent was told is its own; None: not told yet.
+    port: int | None = field(default=None, repr=False, compare=False)
+
+    def is_brought(self, path: str) -> bool:
+        """Whether a path is one of the files the copy was given, however it is cased."""
+        return _key(path) in {_key(one) for one in self.brought}
 
     def holds(self, path: str) -> bool:
         """Whether a path from the project root is one this copy holds (`part`): all that Take
@@ -691,6 +700,8 @@ class Copy:
         copy's part, `NOT_IN_PART`). `base` is used instead of the copy's own. `sides` is what
         the two hold (as `sides` gives it), where the caller has read them already: what it shows
         of the file and how it stands are of one read."""
+        if self.is_brought(path):
+            return None
         was = (self.base if base is None else base).get(_key(path))
         there, here = sides or self.sides(path)
         if not self.holds(path):
@@ -787,7 +798,7 @@ class Copy:
         for path in unread:
             if self._known([path], self.names.values()):
                 raise PermissionError(errno.EACCES, "Permission denied", str(self.root / path))
-        return files
+        return [path for path in files if not self.is_brought(path)] if self.brought else files
 
     def _known(self, paths: list[str], names: Iterable[str] = ()) -> bool:
         """Whether one of `paths` is, or holds, a file of `names` or one the branch's git has."""

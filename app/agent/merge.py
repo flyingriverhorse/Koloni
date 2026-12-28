@@ -21,6 +21,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import git
+from app.agent.bring_mixin import HELD_BROUGHT, learn_again
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
@@ -296,6 +297,8 @@ def _branch_files(
             "additions": sum(line.startswith("+") for line in body) if body else None,
             "deletions": sum(line.startswith("-") for line in body) if body else None,
         }
+        if copy.is_brought(path):  # (its agent committed it: held, `_commit_line`)
+            found[path].update(note=HELD_BROUGHT, diff=None)
     for path, why in {**(held or {}), **dict.fromkeys(copy.shut_files, copies.SHUT)}.items():
         found.setdefault(
             path,
@@ -620,6 +623,7 @@ def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
         "tip": record.get("tip"),
         "snapshot": snapshot if isinstance(snapshot, str) else None,
         "shown": record.get("shown"),  # (the commit its card shows: `_keep_copy`, a restart's)
+        "brought": tuple(one for one in record.get("brought") or () if isinstance(one, str)),
     }
 
 
@@ -635,6 +639,8 @@ def _as_branch(copy: copies.Copy, record: dict | None) -> copies.Copy:
             record["start"],
             record["snapshot"],
         )
+        copy.brought = record.get("brought") or ()
+        learn_again(copy)
     return copy
 
 

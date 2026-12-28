@@ -355,6 +355,7 @@ class TalkMixin:
             # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
+        self._offer_bring(ctx, schemas)
         self._at_work_offered(ctx, schemas)  # (background, stop_agent)
         if (
             getattr(ctx.model, "collaborates", True)
