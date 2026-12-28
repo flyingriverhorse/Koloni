@@ -25,7 +25,7 @@ test('its words have Save and Cancel; saved, they can be taken back; a built-in 
   expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
   const words = screen.getByRole('textbox', { name: 'Instructions' })
   expect(words).toHaveAccessibleDescription(
-    'Say what this role must do that a good model would not do by itself: what to hand back, what it must not touch, how it knows it is done. Two or three sentences are enough. For example: Before a release, compare CHANGELOG.md with the commits since the last tag. List what is missing. Change no file.',
+    'Say what this role must do that a good model would not do by itself: how it tries what it reports, what to hand back, what it must not touch, how it knows it is done. Two or three sentences are enough. Leave out today’s files: each task names them. For example: Before a release, compare CHANGELOG.md with the commits since the last tag. List what is missing. Change no file.',
   )
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   await userEvent.type(words, ' Read first.')
