@@ -163,7 +163,9 @@ TOOL_SCHEMAS.append(
 CREATE_ROLE_SCHEMA = _fn(
     "create_role",
     "Use a fitting role first. If none fits, make one for this chat only. Give it just what it "
-    "needs from your own tools, servers and skills, also to try what it reports.",
+    "needs from your own tools, servers and skills, also to try what it reports. Also for somebody "
+    'the user wants for work that comes back ("every month"): make the role before the first '
+    "round, and have an agent in it do that round.",
     {
         "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
         "description": {"type": "string", "description": "One line: what the role is for."},

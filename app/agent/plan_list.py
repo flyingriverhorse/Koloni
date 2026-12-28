@@ -65,11 +65,14 @@ def shown_steps(said: object) -> list[dict]:
     and `why` only where they were written."""
     steps = []
     for one in said[:READ_MOST] if isinstance(said, list) else ():
+        if isinstance(one, str):
+            one = {"step": one}
         if not isinstance(one, dict):
             continue
         status, after = one.get("status"), one.get("after")
         step: dict = {
-            "step": _words(str(one.get("step") or "")),
+            # (haiku writes the words under another name at times)
+            "step": _words(str(one.get("step") or one.get("title") or one.get("text") or "")),
             "status": status if status in (*PLAN_STATUSES, LEFT_OUT) else "pending",
         }
         if own := number(one.get("id")):

@@ -337,10 +337,11 @@ LOOK_AT_IT = (
     + LOOK_AT_WINDOW
     + "Another program: use it. A picture, chart, deck or PDF: open it. "
     "An API or command: send a real request. A text or translation: read it through as its reader. "
-    "A guide you wrote: follow it as a newcomer. A number: work it out a second way. Mend what is "
-    "wrong in it and look again until it holds. Say what you could not look at. For code with "
-    "nothing to see and several files changed, give one sentence per file in the answer, with its "
-    "path in backticks."
+    "A guide you wrote: follow it as a newcomer. A number: work it out a second way. What is too "
+    "fast for your hands, such as a game: play it with a small script. Mend what is wrong in it "
+    "and look again until it holds: what it is for must be seen to work. Say what you could not "
+    "look at. For code with nothing to see and several files changed, give one sentence per file "
+    "in the answer, with its path in backticks."
 )
 
 
@@ -395,21 +396,32 @@ BRIEF_PROMPT = (
     "small it is, also where it only reads, and never do it yourself then. Only "
     "if that agent could not do it, see why in its report: send it on with what it lacked or, "
     "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
-    "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
+    "is yours to decide, no question to the user. Else do yourself what "
     "is done sooner than explained, a small change among it, and open an agent where it pays: "
     "parts that share no file and can go on side by side (open those in one reply); much to read "
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
     "a look of their own."
 )
 # After its role's words, to an Orchestrator that may make a role and propose it. Asked for
-# "somebody to check our meal plan every month from now on", haiku does the first round itself and
-# used to promise the next ones (28 Dec 2026). So the role comes after it, and its card asks
-# ("Keep this role", `KoloniLine.tsx`).
+# "somebody to check our meal plan every month from now on", haiku did the round itself and forgot
+# the role it was to make after it (17 of 24, 28 Dec 2026). So the role comes first, as the agent
+# the user asks for does (`BRIEF_PROMPT`), and is tried by its first round.
 ROLE_TO_KEEP = (
-    'Where the user wants somebody for work that comes back ("every month", not a one-time job) '
-    "and no role fits: after the first round make one with create_role, what the round taught you "
-    "in its words, and propose it with suggest_role in the same answer. Its card asks them, so you "
-    "need not. Promise no later round: nothing here runs by itself."
+    'Where the user wants somebody for work that comes back ("I need somebody who checks this '
+    'every month", not a one-time job), they mean a role, not you. Where none fits, your first '
+    "step is create_role, before you read the files (they go in the task). Write in its words what "
+    "one who knows this trade looks for, also what no file says. Then open an agent in it with "
+    "spawn_agent for this round, and propose the role with suggest_role: its card asks the user, "
+    "so you need not. Give the user all the agent brought: what you leave out, say, and why. "
+    "Promise no later round: nothing here runs by itself."
+)
+# ...and one with roles of the user's own, kept ones too. (haiku did such work by itself, 8 of 8,
+# with this said in other words here or in spawn_agent's description, 28 Dec 2026.)
+OWN_ROLES = (
+    "These roles are the user's own:\n{roles}\n"
+    "Work one of them is there for is that role's, not yours, also where the user does not name "
+    "it: your first step is spawn_agent with that role, before you read the files, however small "
+    "the work is. Give the user all it brought: what you leave out, say, and why."
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
@@ -424,14 +436,16 @@ REVIEW_YOURS = (
     "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses "
     "that others send, or outside input that reaches a command, a query, a path or a page is not "
     "done when its tests pass. The next step is always spawn_agent with the role Security "
-    "reviewer, small work and your own too. Have any other big change read by a Reviewer, and one "
-    "that shows on the screen, once it is in the project, used by a Tester as a user would: tell "
-    "it what was asked for and who will use it for what, not how it was made. Then go round until "
-    "it holds: mend what they found, small things too, see that it is in the project, and have "
-    "the one who found it look again (message_agent: it knows what it saw), unless the user wants "
-    "it quick. You are through when nothing it found is wrong any more, not after a number of "
-    "looks. An idea or a matter of taste starts no new look; a fault that comes back twice, tell "
-    "the user of. Either reviewer is told not to change files, and its commands are judged as any "
+    "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
+    "one that shows on the screen, once it is in the project, used by a Tester as a user would: "
+    "tell it what was asked for and who will use it for what, not how it was made. Then go round "
+    "until it holds: mend what they found, small things too, see that it is in the project, and "
+    "have the one who found it look again (message_agent: it knows what it saw), unless the "
+    "user wants it quick. You are through when nothing it found is wrong any more, not after a "
+    "number of looks. A later look is at what was mended and what that touched: what it finds "
+    "new beside what the user asked for goes on the To-do list or in your answer. That starts no "
+    "new look, nor does an idea or a matter of taste. A fault that comes back twice, tell the "
+    "user of. Either reviewer is told not to change files, and its commands are judged as any "
     "agent's: name the branch the work is on in its task, and what was asked for, not what you "
     "think of the work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
 )

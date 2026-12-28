@@ -2399,10 +2399,10 @@ CLAUDE_RUNS = ("Bash", "PowerShell", "Monitor")
 # shortcut: Monitor's events and a command it moves to the background by itself are not measured:
 # they end with the answer, as before; hold them too once their events are recorded.
 CLAUDE_SHELL = ("Bash", "PowerShell")
-# What only reads or ends a command it was let run in the background.
-CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash")
-# What a role without the run tool is not given at all: the shells and what goes with them.
-CLAUDE_SHELLS = (*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT, "REPL")
+# What only reads or ends a command it was let run in the background (Task…: 2.1.358's names).
+CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash", "TaskOutput", "TaskStop")
+# What a role without the run tool is not given at all (Task…: for a sub-agent of its own too).
+CLAUDE_SHELLS = (*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT[:3], "REPL")
 # Its tools that reach out of this machine: not given where nobody can be asked about them.
 CLAUDE_REACHES = ("WebFetch", "WebSearch")
 # The one hook KOLONİ registers with it, by the id its requests name (`_control`).
