@@ -18,8 +18,13 @@ const ROW = 40
 const RAILS = 2
 const RAIL = 10
 const BESIDE = 36
-/** How far a line going back runs outside the boxes. */
-const OUT = 24
+/** How far a line going back runs outside the boxes: what it says, half on each side of it, stands clear of them. */
+const OUT = 32
+/** From one agent's box under a step to the next (canvas.css `.step-crew`); how far right of them what one found goes back to
+ *  another of them, and to a second one (PlanNodes.tsx `Back`). */
+export const CREW = 58
+export const BACK = 24
+export const BACK_NEXT = 10
 
 interface Point {
   x: number
@@ -41,6 +46,9 @@ interface Box {
   /** What the cards under it take, along the work and across it: a line leaves from under them. */
   foot: number
   aside: number
+  /** What the lines back from one of its agents to another take beside it, across the work or along it. */
+  back: number
+  past: number
 }
 /** A corner of a line: along the work, and across it. */
 type Corner = [main: number, cross: number]
@@ -63,7 +71,12 @@ export function mapSize(node: GraphNode): Size {
 }
 
 /** How high the boxes of a step's agents hang under its own (canvas.css, `.step-crew`). */
-const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepData).team.length * 58 : 0)
+const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepData).team.length * CREW : 0)
+/** How wide the lines back beside them are. */
+export function backRoom(node: GraphNode): number {
+  const to = new Set(node.kind === 'step' ? (node.data as StepData).back.map(one => one.to) : [])
+  return to.size && BACK + (to.size - 1) * BACK_NEXT + 6
+}
 
 /** `all` in rows of at most `most`, as even as they come. */
 function broken<T>(all: T[], most: number): T[][] {
@@ -91,7 +104,8 @@ export function planLayout(
     // (To the right, a line runs to the step's own box, not to the middle of all that hangs under it.)
     const crew = crewOf(node)
     const [long, wide, foot, aside] = down ? [height, width, under, 0] : [width, height - crew, 0, under + crew]
-    return { id: node.id, main: 0, cross: 0, long, wide, own: down ? height - crew : width, foot, aside }
+    const [back, past] = down ? [backRoom(node), 0] : [0, backRoom(node)]
+    return { id: node.id, main: 0, cross: 0, long, wide, own: down ? height - crew : width, foot, aside, back, past }
   }
   const of = (...kinds: GraphNode['kind'][]) =>
     nodes.filter(node => kinds.includes(node.kind) && !node.parent).map(boxOf)
@@ -111,12 +125,13 @@ export function planLayout(
   rows.forEach((row, i) => {
     for (const box of row) box.main = main
     const long = Math.max(
-      ...row.map(box => box.long + box.foot),
+      ...row.map(box => box.long + box.foot + box.past),
       ...(i ? [] : [...before, ...behind].map(box => box.main + box.long + box.foot)),
     )
     main += long + gapOf(inGap[i])
   })
   const all = [...rows.flat(), ...before, ...behind]
+  const around = [[top, ...behind], ...rows.slice(1)]
   const at = new Map(all.map(box => [box.id, box]))
   const start = Math.min(...all.map(box => box.cross))
   const point = ([along, across]: Corner): Point =>
@@ -127,7 +142,7 @@ export function planLayout(
     if (!from || !to) continue
     const way =
       edge.findings !== undefined
-        ? wayBack(rows, from, to)
+        ? wayBack(around, from, to)
         : edge.step
           ? wayOn(rows, inGap, railOf(edges, edge), from, to)
           : from.main < 0
@@ -195,10 +210,13 @@ function rowsOf(nodes: GraphNode[], edges: GraphEdge[], most: number, boxOf: (no
 }
 
 function centre(row: Box[]) {
-  let cross = -(row.reduce((sum, box) => sum + box.wide + box.aside + BESIDE, -BESIDE) / 2)
+  // (The lines back of the last one stick out: a step alone stays under the Orchestrator.)
+  let cross = -(
+    row.reduce((sum, box) => sum + box.wide + box.aside + box.back + BESIDE, -BESIDE - row.at(-1)!.back) / 2
+  )
   for (const box of row) {
     box.cross = cross
-    cross += box.wide + box.aside + BESIDE
+    cross = endOf(box) + BESIDE
   }
 }
 
@@ -221,7 +239,7 @@ function standBefore(before: Box[], top: Box, over: boolean): number {
   return head
 }
 
-const endOf = (box: Box) => box.cross + box.wide + box.aside
+const endOf = (box: Box) => box.cross + box.wide + box.aside + box.back
 const middle = (box: Box) => box.cross + box.wide / 2
 const rowWith = (rows: Box[][], box: Box) => rows.findIndex(row => row.includes(box))
 
@@ -291,11 +309,11 @@ function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
     const [end, at] = [endOf(box), box.main + box.own / 2]
     if (!rows[row].some(other => other.cross > box.cross))
       return [
-        [at, end],
+        [at, end - box.back],
         [at, lane],
       ]
     return [
-      [at, end],
+      [at, end - box.back],
       [at, end + BESIDE / 2],
       [box.main - 8, end + BESIDE / 2],
       [box.main - 8, lane],
@@ -354,6 +372,8 @@ export function draggedLine(edge: GraphEdge, from: Dragged, to: Dragged, down: b
           own: one.height,
           foot: one.under,
           aside: 0,
+          back: 0,
+          past: 0,
         }
       : {
           id: '',
@@ -364,6 +384,8 @@ export function draggedLine(edge: GraphEdge, from: Dragged, to: Dragged, down: b
           own: one.width,
           foot: 0,
           aside: one.under,
+          back: 0,
+          past: 0,
         }
   const [a, b] = [box(from), box(to)]
   // (One over the other: your message, over the Orchestrator.)

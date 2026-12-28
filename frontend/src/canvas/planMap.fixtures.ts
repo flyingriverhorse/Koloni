@@ -1,6 +1,6 @@
-import type { Agent, Merge, View } from '../api/types'
+import type { Agent, ChannelMessage, Merge, View } from '../api/types'
 import type { ConvState, PlanPoint, PlanRow } from '../state/applyEvent'
-import { agent, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
 import { type StepData, withPlanMaps } from './planMap'
 
@@ -46,6 +46,63 @@ export function planWork(lists: ReturnType<typeof shows>[], agents: Agent[] = []
     ...over,
   })
 }
+
+/** What agents handed each other, in the order it was: who, to whom, as what, and the words. */
+export const handed = (...rows: [string, string, ChannelMessage['kind'], string?][]): ChannelMessage[] =>
+  rows.map(([from, to, kind, content = 'x'], i) => ({
+    id: `c${i}`,
+    run_id: 'w',
+    from_agent_id: from,
+    to_agent_id: to,
+    kind,
+    content,
+    created_at: at(40 + i),
+  }))
+
+export const finding = (role: string | null = 'Coder', blocking = true) => ({
+  what: 'x',
+  kind: 'code' as const,
+  role,
+  blocking,
+})
+
+/** The user's map of 28 Dec: one step, its Coder sent back by a message after each of three found something, and at work on
+ *  what the last one found. */
+export const sentBack = (over: Partial<ConvState> = {}) =>
+  planWork(
+    [shows([row(1, 'inProgress'), row(2), row(3), row(4)])],
+    [
+      worker('Coder', 1, 1),
+      worker('Security reviewer', 1, 10, 13, {
+        role_name: 'Security reviewer',
+        findings: [...[1, 2, 3].map(() => finding()), ...[1, 2, 3, 4].map(() => finding('Coder', false))],
+      }),
+      worker('Tester', 1, 14, 28, { role_name: 'Tester', findings: [finding()] }),
+      worker('Security reviewer 2', 1, 29, 31, {
+        role_name: 'Security reviewer',
+        findings: [finding(null), finding('Coder', false), finding('Coder', false)],
+      }),
+    ],
+    {
+      fileChanges: [fileChange('ch', 'w', { agent_id: 'Coder' })],
+      channelMessages: handed(
+        ['w', 'Coder', 'task'],
+        ['Coder', 'w', 'report'],
+        ['w', 'Security reviewer', 'task'],
+        ['Security reviewer', 'w', 'report'],
+        ['w', 'Coder', 'message', 'Round 2: mend these'],
+        ['Coder', 'w', 'reply'],
+        ['w', 'Tester', 'task'],
+        ['Tester', 'w', 'report'],
+        ['w', 'Coder', 'message', 'Round 3: mend this'],
+        ['Coder', 'w', 'reply'],
+        ['w', 'Security reviewer 2', 'task'],
+        ['Security reviewer 2', 'w', 'report'],
+        ['w', 'Coder', 'message', 'One last fix'],
+      ),
+      ...over,
+    },
+  )
 
 export const taken = (agentId: string, status: Merge['status'], tried?: Merge['taken'] & object): Merge =>
   ({ id: `m-${agentId}`, run_id: 'w', agent_id: agentId, status, files: [], created_at: at(9), taken: tried }) as never
