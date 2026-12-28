@@ -64,7 +64,7 @@ A browser of the agents' own, not yours.
 |---|---|
 | **Open a page** | Judged: a site you marked **Ask first** ([Project page](../use/project-page.md)) |
 | **Screenshots** | Pictures of the page, 1280 pixels wide and in the light theme at first. The agent can ask for 320 to 1920 pixels, and for the dark theme; the page stays so until it asks for another. It is told when the page is wider than its window. Saved in the project too, or in the agent's working copy, where one that may write files names a new `.png` |
-| **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment |
+| **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment, an **OK** to a site's question |
 | **Read the page**, **Console** | Its text, and what it logged |
 
 An answer can show a page before and after a change. Press either picture to see it in a wide tab.
@@ -72,6 +72,8 @@ Only screenshots KOLONİ took in this chat can appear in the answer. Other image
 KOLONİ keeps screenshots named in answers. If the file is gone, you see the caption and “picture no longer kept”.
 
 The browser shows a PDF of the project too: an agent that made one opens it and looks at the page.
+
+Where a page asks “Are you sure?” or for a text, the agent presses **Cancel** unless its step says to press **OK**; what was asked and what it pressed are in the step's result.
 
 ### Computer
 

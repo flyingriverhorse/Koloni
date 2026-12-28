@@ -8,9 +8,15 @@ from app.toolbox.computer_tools import fn as _fn
 BROWSER_HERE = (
     "This machine's pages (a preview you started with keep_running, or a file in the project), and "
     "sites out on the internet: one the user marked Ask first is looked at by KOLONİ's judge "
-    "first. On a site, sending a form, typing into a password field and clicking Sign in, Pay, "
-    "Buy and the like are looked at by KOLONİ's judge first."
+    "first. On a site, sending a form, typing into a password field, clicking Sign in, Pay, "
+    "Buy and the like, and any step with ok are looked at by KOLONİ's judge first."
 )
+# (A string and no switch: one a model fills in by reflex, "", is not an OK.)
+OK = {
+    "type": "string",
+    "description": "Presses OK on the question this brings up (confirm, prompt, leaving the page): "
+    'the text it asks for, else "yes". One question a call. Left out: Cancel.',
+}
 BROWSER_SCHEMAS = [
     _fn(
         "browser_open",
@@ -24,7 +30,8 @@ BROWSER_SCHEMAS = [
                 "description": "An address on this machine, such as "
                 "http://localhost:PORT/..., a file of the project by its path "
                 "(docs/index.html), or a site's address (https://example.com/).",
-            }
+            },
+            "ok": OK,
         },
         ["url"],
     ),
@@ -77,6 +84,7 @@ BROWSER_SCHEMAS = [
                 "type": "integer",
                 "description": "A number from the last browser_screenshot taken with marks.",
             },
+            "ok": OK,
         },
         [],
     ),
@@ -98,7 +106,7 @@ BROWSER_SCHEMAS = [
         "browser_key",
         "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, "
         "ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, or a single character.",
-        {"key": {"type": "string"}},
+        {"key": {"type": "string"}, "ok": OK},
         ["key"],
     ),
     _fn(
