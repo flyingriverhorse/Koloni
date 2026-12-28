@@ -934,7 +934,7 @@ class _Site:
         return False
 
     async def _from_sitemaps(self, one_page: bool) -> bool:
-        """Read the pages the site's sitemaps list (`all`); whether they listed any."""
+        """Read the pages the site's sitemaps list (`all`); whether they list any but the start."""
         # The sitemaps robots.txt names, where they are the site's own.
         maps = (
             []
@@ -959,10 +959,12 @@ class _Site:
                 else:
                     found.append(url)
         found = self.kept(found, f"{self.origin}/sitemap.xml")
-        if found:
-            await self.pages(found)
-            return True
-        return False
+        # (Read the Docs lists each version's start page alone: its pages are along its links.)
+        start = {_same(self.start), f"{self.origin}{self.prefix}"}
+        if all(_same(one) in start for one in found):
+            return False
+        await self.pages(found)
+        return True
 
     async def _along_links(self) -> None:
         # No list of its own: from the page given, along its links.

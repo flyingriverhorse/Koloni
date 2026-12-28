@@ -173,6 +173,34 @@ def test_with_no_list_of_its_own_its_sitemap_is_read(monkeypatch, project_dir):
     assert f"{SITE}/payout/b" not in site.asked
 
 
+@pytest.mark.parametrize("given", ["", "/", "/index.html"])
+def test_a_sitemap_of_the_versions_starts_alone_is_no_list_of_pages(
+    monkeypatch, project_dir, given
+):
+    """Read the Docs lists each version's start page, none of their pages: one page was read, and
+    the card said "1 of 1"."""
+    v1, start = f"{SITE}/en/v1", (200, HTML, "<p>Pay</p><a href='/en/v1/a.html'>a</a>")
+    site = Site(
+        monkeypatch,
+        {
+            f"{SITE}/robots.txt": OPEN,
+            f"{SITE}/sitemap.xml": (
+                200,
+                "application/xml",
+                f"<url><loc>{v1}/</loc></url><url><loc>{SITE}/en/v0/</loc></url>",
+            ),
+            v1: start,
+            f"{v1}/": start,
+            f"{v1}/index.html": start,
+            f"{v1}/a.html": (200, HTML, "<p>A</p><a href='b.html'>b</a>"),
+            f"{v1}/b.html": (200, HTML, "<p>B</p>"),
+        },
+    )
+    record, _asked = learn(project_dir, known(f"{v1}{given}"))
+    assert read(record) == [f"{v1}{given}", f"{v1}/a.html", f"{v1}/b.html"]
+    assert f"{SITE}/en/v0/" not in site.asked and site.asked.count(f"{v1}{given}") == 1
+
+
 def test_with_neither_its_links_are_followed_under_its_path_and_robots_txt_is_obeyed(
     monkeypatch, project_dir
 ):

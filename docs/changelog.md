@@ -113,6 +113,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: git works for an agent also where your computer hands git its settings by number (`GIT_CONFIG_COUNT`). KOLONİ took one of them for a secret and left it out, and every git command failed.
 - **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](tools/built-in.md#browser)).
 - **Memory**: an agent that works in its own copy of the project can read a guide and its pages. It was told a path its copy does not hold, and read “does not exist” ([docs](knowledge.md#how-agents-look-things-up)).
+- **Memory**: a folder or a repository that holds documents alone can be learned under **Sources**. Without a code file in it, learning stopped with “its files could not be read or kept” ([docs](knowledge.md#a-folder-on-this-machine)).
+- **Memory**: a docs site on Read the Docs is learned whole. Its site map names only the start page of each version, so one page was read and the card said “1 of 1”. KOLONİ now follows the links from the start page there ([docs](knowledge.md#adding-knowledge)).
 
 ### Security
 
