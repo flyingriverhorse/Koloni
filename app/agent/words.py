@@ -396,9 +396,9 @@ BRIEF_PROMPT = (
     "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
     "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
     "is done sooner than explained, a small change among it, and open an agent where it pays: "
-    "parts that share no file and can go on side by side, opened in one reply, much to read of "
-    "which you need only the outcome, a look by one who did not write it, angles that each need a "
-    "look of their own."
+    "parts that share no file and can go on side by side (open those in one reply); much to read "
+    "of which you need only the outcome; a look by one who did not write it; angles that each need "
+    "a look of their own."
 )
 # After its role's words, to an Orchestrator that may make a role and propose it. Asked for
 # "somebody to check our meal plan every month from now on", haiku does the first round itself and

@@ -101,7 +101,7 @@ How to write an entry (every release looks the same):
 - **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](docs/use/source-control.md#fetch-pull-and-push)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
 - **Agents**: a role an agent makes for a chat can be a checker. Its findings are asked for, kept and handed on, as a Tester's. Before, every such role reported in its own words, and nobody was handed what it found ([docs](docs/agents/roles.md#a-role-for-one-chat)).
-- **Agents**: the Orchestrator is not offered its own role for a helper any more, and is told that what a check found for the Orchestrator is its own to mend. Before, it sometimes opened a second Orchestrator for it.
+- **Agents**: the Orchestrator is not offered its own role for a helper any more, and is told that what a check found for the Orchestrator is for itself, to mend or to hand on. Before, it sometimes opened a second Orchestrator for it.
 - **Agents**: an agent that names an MCP server or a skill its role does not have, as it makes a role, is told which there are. Before, it heard only that there was none of that name.
 - **Agents**: the Orchestrator is told to have what a Tester or Reviewer finds in work you asked for mended and looked at again, until nothing is wrong any more. It is told not to end with a list of work it could have done ([docs](docs/agents/roles.md)).
 - **Agents**: an answer is to name what was installed on your computer.

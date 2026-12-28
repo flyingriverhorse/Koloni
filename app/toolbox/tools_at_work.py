@@ -494,8 +494,8 @@ GIT_FULL_ACCESS_SCHEMA["function"]["description"] = GIT_SCHEMA["function"]["desc
 
 SUGGEST_ROLE_SCHEMA = _fn(
     "suggest_role",
-    "Propose keeping a role of this chat if it did its job well and would help in other "
-    "chats, or the user asked for a role to keep. Skip one-offs.",
+    "Propose keeping a role of this chat that would help in other chats, or that the user asked "
+    "for to keep. Skip one-offs.",
     {"role": {"type": "string"}, "why": {"type": "string", "description": "One sentence."}},
     ["role", "why"],
 )

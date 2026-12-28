@@ -632,7 +632,7 @@ class SpawnMixin(OpenHereMixin):
             early = (
                 self._not_in_yet(session, ctx) if role is not None and role.kind == "check" else []
             )
-            known = ", ".join(self._open_roles(session, ctx))
+            known = self._roles_to_open(session, ctx)
             if role is not None:
                 shut = closed(role, named) or untiered
             # The sub-agent's own model (its role's choice, else the tier, else the

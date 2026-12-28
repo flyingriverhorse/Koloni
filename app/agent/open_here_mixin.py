@@ -13,7 +13,16 @@ from app.agent.ctx import Ctx
 from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
 from app.db.work_words import sent_into_work
-from app.teams.roles import closed, find_role, list_roles, names_said, title_of, typed_said, visible
+from app.teams.roles import (
+    ORCHESTRATOR,
+    closed,
+    find_role,
+    list_roles,
+    names_said,
+    title_of,
+    typed_said,
+    visible,
+)
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import CLOSED_AGAIN
 
@@ -155,6 +164,10 @@ class OpenHereMixin:
             raise ToolError("role: one that is off, and that the user named in this chat")
         self._set_call(ctx.cid, call_id, arguments=json.dumps({"role": role.name}))
         return CLOSED_AGAIN.format(role=role.name)
+
+    def _roles_to_open(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """`_open_roles` as an opener is told them: without the Orchestrator's own."""
+        return ", ".join(r for r in self._open_roles(session, ctx) if r != ORCHESTRATOR)
 
     def _open_roles(self: "AgentRunner", session, ctx: Ctx) -> list[str]:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those

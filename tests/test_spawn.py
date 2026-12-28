@@ -389,6 +389,7 @@ def test_unknown_role_and_empty_task_are_tool_errors(make_client, wait_run, proj
     unknown, empty, missing = snap["tool_calls"]
     assert unknown["status"] == empty["status"] == missing["status"] == "failed"
     assert "unknown role: Nobody" in unknown["result"] and "Reviewer" in unknown["result"]
+    assert "Orchestrator" not in unknown["result"]  # (no second one of itself)
     assert "task" in empty["result"] and "task" in missing["result"]
     assert len(snap["agents"]) == 1 and snap["channel_messages"] == []
     assert snap["runs"][0]["status"] == "completed"
@@ -407,9 +408,7 @@ def test_the_lead_s_role_is_not_offered_and_still_taken_by_its_title(
     assert "- Lead" not in listed["function"]["description"]
 
 
-def test_a_finding_for_the_orchestrator_is_said_to_be_its_own_to_mend(
-    make_client, wait_run, project_dir
-):
+def test_a_finding_for_the_orchestrator_is_said_to_be_for_it(make_client, wait_run, project_dir):
     # (Live, haiku: told "Findings to hand on: Orchestrator (1)", it opened a second one, 3 times.)
     found = (
         "## Findings\n- the title is wrong | kind: code | role: Orchestrator | blocking\n"
@@ -422,7 +421,7 @@ def test_a_finding_for_the_orchestrator_is_said_to_be_its_own_to_mend(
     wait_run(client, cid, run_id)
     told = model.calls_of["Lead"][1][-1]["content"]
     assert "Findings to hand on: Coder (1)\n" in told
-    assert "Findings for the Orchestrator itself, its own to mend: 1" in told
+    assert "Findings for you, to mend or to hand on in a task's words: 1" in told
 
 
 def test_an_agent_s_name_given_as_a_role_points_to_message_agent(

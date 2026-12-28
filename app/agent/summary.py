@@ -453,7 +453,7 @@ def _blocking(findings: list[dict] | None) -> list[dict]:
 
 def _hand_on(findings: list[dict] | None) -> str:
     """What its opener is told after a report with findings: which roles the blocking ones
-    are for (the Orchestrator's are its own: named as a role to hand on to, it opened a second one),
+    are for (not its own: with the Orchestrator named as one to hand on to, it opened a second one),
     and how many suggestions there are (its to hand on or not)."""
     blocking = _blocking(findings)
     ideas = len(findings or ()) - len(blocking)
@@ -465,7 +465,7 @@ def _hand_on(findings: list[dict] | None) -> str:
         said.append(f"no role named ({nobody})")
     return (
         ("\n\nFindings to hand on: " + ", ".join(said) if said else "")
-        + (f"\n\nFindings for the Orchestrator itself, its own to mend: {own}" if own else "")
+        + (f"\n\nFindings for you, to mend or to hand on in a task's words: {own}" if own else "")
         + (
             f"\n\nSuggestions, yours to mend, to hand on or to leave with a reason: {ideas}"
             if ideas

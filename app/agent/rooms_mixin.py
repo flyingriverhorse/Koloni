@@ -392,9 +392,8 @@ class RoomsMixin:
             f'created role "{name}" with tools: {", ".join(tools)}. '
             + ("It is an expert. " if known else "")
             + ("It ends its report with findings. " if checks else "")
-            + "Open a sub-agent in it with spawn_agent. Only this chat has it: once it did its "
-            "job well and would help in other chats, or the user wants to keep it, propose it "
-            "with suggest_role."
+            + "Open a sub-agent in it with spawn_agent. Only this chat has it: where it would help "
+            "in other chats, or the user wants to keep it, propose it with suggest_role."
         )
 
     def _create_role_args(self: "AgentRunner", args: dict) -> tuple[str, list[str], dict | None]:

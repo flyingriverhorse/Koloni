@@ -44,7 +44,6 @@ from app.teams.discussion import (
 from app.teams.roles import (
     closed,
     find_role,
-    list_roles,
     named_role,
     on_record_as,
     role_tools,
@@ -193,9 +192,7 @@ class DiscussionsMixin:
             opened = self._opened_this_turn(session, ctx.run_id)
             named = self._named(session, ctx.run_id)
             # (Those it may invite now: as spawn_agent's list.)
-            role_names = ", ".join(
-                title_of(r.name) for r in list_roles(session, ctx.cid) if not closed(r, named)
-            )
+            role_names = self._roles_to_open(session, ctx)
             here = {c.name.casefold(): c for c in self._ctxs.values() if c.run_id == ctx.run_id}
             # Every invitation is checked before anything is opened or written down.
             plans: list[tuple] = []
