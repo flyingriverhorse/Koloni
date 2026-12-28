@@ -304,7 +304,7 @@ RULES_FILE = ".koloni/rules.md"
 def rules_file(root: str) -> tuple[str | None, str | None]:
     """The folder's own rules, `.koloni/rules.md`, tidied as the user's are: (its rules - "" when
     it holds none, None when it is not there or not read; why it is not read, or None). Read as
-    the Files window reads a file: no link, no other name."""
+    the Workspace reads a file: no link, no other name."""
     try:
         read = project_files.text_of(root, RULES_FILE)
     except views.Refused as refused:

@@ -38,7 +38,7 @@ test('a .drawio opens on the viewer, drawn with its pages; what it names on the 
     message => /Content Security Policy|Refused to/i.test(message.text()) && refused.push(message.text()),
   )
   await openFreshConversation(page)
-  await page.getByRole('button', { name: /^Workspace/ }).click()
+  await page.getByRole('tab', { name: /^Workspace/ }).click()
   const files = filesOf(page)
   const item = files.getByRole('tree', { name: 'Files' }).getByRole('treeitem', { name: 'flow-drawio.drawio' })
   await expect(item).toBeVisible({ timeout: 10_000 })

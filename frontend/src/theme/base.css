@@ -437,11 +437,8 @@ ul.banner-why {
 }
 
 .stage {
-  /* The closed chat's width, leaving room beside it for the Workspace button; and the row it
-     stands in (slice 38e). shortcut: on a stage under 490px the button lies over the chat;
-     upgrade if a canvas that narrow is to be used. */
+  /* The closed chat's width (slice 38e). */
   --chat-w: max(220px, min(480px, calc(100% - 270px)));
-  --dock-row: 42px;
   flex: 1;
   min-width: 0;
   position: relative;
@@ -565,15 +562,6 @@ p.hive-empty {
   box-shadow: none;
 }
 
-/* Moved by the user (shell/move.ts): where it was put - and on a stage grown smaller since,
-   never past its edge. Taller than there is room for above where it was put, it is drawn lower.
-   shortcut: move.ts keeps it clear of the zoom buttons (bottom right) where it is put, not here; a
-   stage grown narrower since can bring a window low at the right over them - upgrade if seen. */
-.view-panel.moved {
-  left: clamp(14px, var(--x), 100% - var(--w));
-  bottom: clamp(var(--timeline-h, 0px), var(--y), 100% - max(min(260px, 50%), var(--h)));
-}
-
 /* Whichever window over the stage was used last lies over the others (shell/move.ts). */
 .stage > [data-front] {
   z-index: 7;
@@ -596,50 +584,6 @@ p.hive-empty {
 .move-grip:focus-visible {
   background: var(--hover);
   color: var(--text);
-}
-
-/* Beside the small box, at the foot of the canvas: the Workspace button (slices 38e, 42d). */
-.chat-dock {
-  position: absolute;
-  left: calc(22px + var(--chat-w));
-  bottom: calc(14px + var(--timeline-h, 0px));
-  z-index: 6;
-  display: flex;
-  gap: 6px;
-}
-
-.dock-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: calc(var(--dock-row) - 8px);
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-note);
-  font-weight: var(--weight-strong);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.dock-btn:hover:not(:disabled),
-.dock-btn[aria-expanded='true'] {
-  background: var(--accent-soft);
-}
-
-.dock-btn:disabled {
-  color: var(--faint);
-  cursor: default;
-}
-
-.dock-count {
-  color: var(--muted);
-  font-size: var(--text-meta);
-  font-weight: normal;
 }
 
 /* What the open box holds; hidden, not gone, while it is closed (ChatPanel.tsx). */
@@ -883,7 +827,7 @@ p.hive-empty {
   text-overflow: ellipsis;
 }
 
-/* --- the view panel (slice 39) ---------------------------------------------- */
+/* --- a file, or the Workspace, on its tab ---------------------------------------------- */
 
 /* Something new to view: a honey dot. */
 .view-dot {
@@ -894,100 +838,96 @@ p.hive-empty {
   background: var(--accent-fill);
 }
 
-/* To the right of the chat, over the canvas: --h of it tall (chatLine.ts HEIGHT), half the canvas wide - never
-   past the canvas's buttons at its right edge (15px + 26px, and a gap). Expanded, it lies over all of the canvas.
-   shortcut: on a stage too narrow for the chat and 280px beside it, it lies over the chat and the buttons. */
+.view-dot-waits {
+  background: var(--warn);
+}
+
+/* Over the canvas, all of it beside the open chat's column: the Workspace, or the file on the tab shown. (Left of the
+   inspector where that lies over the stage: B-157, canvas.css.) */
 .view-panel {
-  /* (Left of the inspector where that lies over the stage: B-157, canvas.css.) */
-  --room: calc(100% - var(--inspector-w, 0px));
-  --w: max(min(280px, calc(var(--room) - 28px)), min(50%, calc(var(--room) - var(--chat-w) - 42px - 41px)));
   position: absolute;
-  /* Beside the chat; on a canvas too narrow for both at least 280px wide, over the chat. */
-  left: max(14px, min(calc(var(--chat-w) + 28px), calc(var(--room) - 294px)));
-  /* Standing on the row of the Workspace button beside the small box: --h less that row. */
-  bottom: calc(14px + var(--dock-row) + var(--timeline-h, 0px));
-  height: calc(var(--h) - var(--dock-row));
+  inset: 0 var(--inspector-w, 0px) 0 0;
   z-index: 6;
   display: flex;
   flex-direction: column;
-  width: var(--w);
-  /* (Its header on the stage over the timeline, too: the dock row under it.) */
-  min-height: min(260px, 50%, calc(100% - 28px - var(--dock-row) - var(--timeline-h, 0px)));
-  max-height: min(50%, calc(100% - 28px - var(--dock-row) - var(--timeline-h, 0px)));
-  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-lg);
   overflow: hidden;
-}
-
-/* The chat open, there is no row under the window (Workspace's button is at the chat's foot): beside the
-   column it stands the stage's height, from under the Teams button (as a discussion's window) - its own buttons at
-   its right end are not under that one (moved or expanded, its own rules hold).
-   Below 1400px it keeps its own half height at the bottom: full height there left the turn no canvas at all
-   (at 1024 its cards ended up past the stage's edge or under the inspector).
-   shortcut: at 1440 the column and this window still leave the turn a strip about 240px wide; upgrade (a shorter
-   window, or the turn beside it) if it is met. */
-@media (min-width: 1400px) {
-  .chat:not(.chat-closed) ~ .view-panel:not(.moved, .view-panel-wide) {
-    top: 56px;
-    bottom: calc(14px + var(--timeline-h, 0px));
-    height: auto;
-    min-height: 0;
-    max-height: none;
-  }
-}
-
-/* CL-264: the open chat's column is a hard left edge - Workspace opens beside it, as wide as is left (at least 240px, over
-   the stage's right side), never over it. Dragged or expanded, its own rules hold: that is the user's own act. */
-.chat:not(.chat-closed) ~ .view-panel:not(.moved, .view-panel-wide) {
-  left: calc(var(--chat-w) + 14px);
-  width: max(240px, min(var(--w), calc(var(--room) - var(--chat-w) - 28px)));
 }
 
 .view-panel[hidden] {
   display: none;
 }
 
-.view-panel-wide {
-  inset: 14px;
-  bottom: calc(14px + var(--timeline-h, 0px));
-  width: auto;
-  height: auto;
-  max-height: none;
+/* The canvas and the first steps under it: laid out as they are, not drawn nor reached. The closed chat's small box too: Show the
+   chat is in the row. */
+.stage:has(> .view-panel:not([hidden])) > :is(.canvas, .first-steps, .chat-closed),
+.stage:has(> .view-panel:not([hidden])) .react-flow__node {
+  /* (React Flow writes each node's own on it) */
+  visibility: hidden !important;
 }
 
-.view-top {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+/* (The timeline is the canvas's: the column goes down to the stage's foot.) */
+.stage:has(> .view-panel:not([hidden])) > .chat:not(.chat-closed) {
+  bottom: 0;
 }
 
-.view-panel.moved .view-top,
-.view-panel:not(.view-panel-wide) .view-top {
-  cursor: move;
-  user-select: none;
-  touch-action: none;
+@media (min-width: 801px) {
+  .chat:not(.chat-closed) ~ .view-panel {
+    left: var(--chat-w);
+  }
 }
 
-.view-top .icon-btn {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  cursor: pointer;
+/* On a phone one thing fits: the chat, the Canvas (its row says data-map), or the file on the tab shown. */
+@media (max-width: 800px) {
+  .stage:has(> .chat:not(.chat-closed)) {
+    --chat-w: 100%;
+  }
+
+  .stage > .chat:not(.chat-closed) {
+    bottom: 0;
+  }
+
+  .stage:not(:has(> [data-map])) > .canvas,
+  .stage:not(:has(> [data-map])) .react-flow__node {
+    visibility: hidden !important;
+  }
+
+  .stage:has(> [data-map]) > .chat {
+    --w: 100%;
+    visibility: hidden;
+  }
+
+  .stage:has(> .chat:not(.chat-closed)):has(> [data-map]) {
+    --chat-w: 0px;
+  }
+
+  .chat-top > [aria-label='Hide chat'] {
+    display: none;
+  }
+
+  .stage:has(> .view-panel:not([hidden])) > .chat {
+    visibility: hidden;
+  }
 }
 
-/* A tab for each view, as the Changes window has; × closes the tab, not the view. */
+/* The tabs over the middle: in the canvas's row (bar.css). */
 .view-tabs {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
-  gap: 1px;
-  padding-top: 4px;
+  align-self: flex-end;
+  gap: 2px;
+  /* (over the row's line, so the tab shown is one with what is under it) */
+  margin-bottom: -1px;
+}
+
+/* (Canvas and Workspace stay as the files go by.) */
+.view-tabs-files {
+  min-width: 0;
+  display: flex;
+  gap: 2px;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .view-tab {
@@ -995,29 +935,65 @@ p.hive-empty {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 32px;
-  padding: 0 6px 0 10px;
-  border: 0;
-  border-radius: 6px 6px 0 0;
+  /* (30px as the buttons beside it, and down to the row's line) */
+  height: 35px;
+  padding: 0 12px 5px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: var(--text-note);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
   cursor: pointer;
 }
 
+/* A file's gives way before the files scroll; whole in its tooltip. */
+.view-tab-file {
+  flex: 0 1 auto;
+  min-width: 84px;
+  max-width: 240px;
+  padding-right: 6px;
+}
+
+/* (The one shown keeps its name while there is room for one.) */
+.view-tab-file[aria-selected='true'] {
+  flex-shrink: 0;
+  max-width: min(240px, 100%);
+}
+
+.view-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view-tab:hover {
+  color: var(--text);
+}
+
+.view-tab:focus-visible {
+  outline-offset: -2px;
+}
+
 .view-tab[aria-selected='true'] {
+  border-color: var(--border);
   background: var(--surface);
   color: var(--text);
-  box-shadow: inset 0 1.5px 0 var(--accent);
+}
+
+.view-tab-count {
+  color: var(--warn);
+  font-size: var(--text-meta);
 }
 
 .view-tab-close {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   color: var(--muted);
 }
@@ -1026,9 +1002,7 @@ p.hive-empty {
   background: var(--hover);
 }
 
-/* (.view-last-on: the "Last on this file" line, K-devir-4 - drawn as the path line is, under its own name) */
-.view-where,
-.view-last-on {
+.view-where {
   flex: none;
   display: flex;
   align-items: center;
@@ -1037,8 +1011,7 @@ p.hive-empty {
   border-bottom: 1px solid var(--border);
 }
 
-.view-where p,
-.view-last-on p {
+.view-where p {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -1072,11 +1045,6 @@ a.view-run {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
-}
-
-.view-note {
-  font-family: var(--sans);
-  font-size: var(--text-note);
 }
 
 .view-body {
@@ -1135,42 +1103,6 @@ a.view-run {
   background: var(--panel);
 }
 
-.two-pane-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 30px;
-  padding: 0 4px 0 10px;
-}
-
-.two-pane-title {
-  color: var(--muted);
-  font-size: var(--text-kicker);
-  font-weight: var(--weight-strong);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* Files | Changes (K-degisenler): the kicker twice, as tabs; the one shown in the text colour. */
-.two-pane-tabs {
-  display: flex;
-  gap: 12px;
-  min-width: 0;
-}
-
-.two-pane-tabs .two-pane-title {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.two-pane-tabs .two-pane-title[aria-selected='true'] {
-  color: var(--text);
-}
-
 .files-waiting:empty {
   display: none;
 }
@@ -1183,12 +1115,6 @@ a.view-run {
   text-overflow: ellipsis;
   color: var(--muted);
   font-size: var(--text-meta);
-}
-
-.two-pane-head .icon-btn,
-.two-pane-rail .icon-btn {
-  width: 24px;
-  height: 24px;
 }
 
 /* Its edge: dragged, or moved with the arrow keys, the files are wider or narrower. */
@@ -1204,13 +1130,6 @@ a.view-run {
 .two-pane-edge:focus-visible {
   background: var(--accent-fill);
   outline: none;
-}
-
-.two-pane-rail {
-  flex: none;
-  padding: 4px 3px;
-  background: var(--panel);
-  border-right: 1px solid var(--border);
 }
 
 .two-pane-main {
@@ -1331,40 +1250,16 @@ a.view-run {
   white-space: nowrap;
 }
 
-/* A state as a mark, in its tag's colour (the words are the row's name and on hover). */
-.tree-mark-warn {
-  color: var(--warn);
-}
-
-.tree-mark-ok {
-  color: var(--ok);
-}
-
-.tree-mark-del {
-  color: var(--del);
-}
-
-/* What this conversation changed (slice 42c): its folders dotted; a change that waits for you, a honey dot. */
-.tree-changed,
-.tree-wait {
+/* A folder with something changed in it (slice 42c). */
+.tree-changed {
   flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--warn);
-}
-
-.tree-changed {
   background: var(--muted);
 }
 
-.tree-wait {
-  display: inline-block;
-  margin-left: 5px;
-  vertical-align: middle;
-}
-
-/* "2 waiting · Next waiting ▸", above the tree. */
+/* The branch looked at, over the Workspace. */
 .files-waiting {
   flex: none;
   display: flex;
@@ -1421,12 +1316,8 @@ a {
   text-overflow: ellipsis;
 }
 
-.composer-files[aria-expanded='true'] {
-  background: var(--accent-soft);
-}
-
-/* Something new or waiting: it glows, softly, till the window is opened; held still for reduced motion. */
-.composer-files.glow {
+/* Something new or waiting: it glows, softly, till a tab is opened; held still for reduced motion. */
+.view-tab.glow {
   color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
   animation: glow 1.6s ease-in-out infinite;
@@ -1441,7 +1332,7 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer-files.glow {
+  .view-tab.glow {
     animation: none;
   }
 }

@@ -398,7 +398,7 @@ test('a spawn call that opened an agent is that agent, not a tool', () => {
   expect((g.nodes.find(n => n.id === 'agent:lead')!.data as AgentData).summary).toBe('1 tool')
 })
 
-test('G140: an agent that asked for a secret waits for it from you, not for a sub-agent', () => {
+test('G140: an agent that waits for a secret waits for it from you, not for a sub-agent', () => {
   const g = tree('running', {
     runs: [run('r', 'waiting_approval')],
     agents: [
@@ -407,9 +407,24 @@ test('G140: an agent that asked for a secret waits for it from you, not for a su
     ],
     toolCalls: [
       toolCall('s', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}', { agent_id: 'kid', started_at: '2026-12-22' }),
+      toolCall('s2', 'r', 'ask_secret', 'running', '{"name":"API_KEY"}', { agent_id: 'kid' }),
     ],
   })
   expect(activityOf(g, 'agent:kid')).toBe('Waits for a secret from you')
+  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
+})
+
+test('an agent whose card for a secret is open works on: its box says both, and is marked as waiting for you', () => {
+  const secret = { agent_id: 'kid', started_at: '2026-12-22' }
+  const g = tree('running', {
+    toolCalls: [
+      toolCall('s', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}', secret),
+      toolCall('t', 'r', 'list_dir', 'running', '{}', { agent_id: 'kid' }),
+    ],
+  })
+  const kid = g.nodes.find(n => n.id === 'agent:kid')!.data as AgentData
+  expect([kid.status, kid.attention]).toEqual(['running', true])
+  expect(kid.activity).toMatch(/^A secret waits for you · .*list_dir/)
   expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
 })
 

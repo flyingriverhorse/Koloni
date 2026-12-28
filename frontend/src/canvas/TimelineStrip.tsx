@@ -24,7 +24,7 @@ const HEIGHT = 220
 /** The least it is (its header and two lanes), and how much a key moves its edge. */
 const LEAST = 120
 const STEP = 24
-/** At most this share of the canvas, and never so tall that less than ROOM is left above it: the chat's and the view window's least, with their headers on the stage. */
+/** At most this share of the canvas, and never so tall that less than ROOM is left above it: the chat's least, with its header on the stage. */
 const MOST = 0.6
 const ROOM = 330
 
@@ -89,7 +89,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
 
   const strip = useRef<HTMLElement>(null)
   const [height, setHeight] = useState(storedHeight)
-  // The windows over the stage (the chat, its buttons, the view window) stand on the strip, not over it (base.css).
+  // The windows over the stage (the chat, an agent's) stand on the strip, not over it (base.css).
   useLayoutEffect(() => {
     const stage = strip.current?.closest<HTMLElement>('.stage')
     // (Never more than the strip can be - canvas.css - on a window made shorter since.)

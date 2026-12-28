@@ -182,28 +182,6 @@ for (const size of [
     if (process.env.KOLONI_SHOTS) await shot(page, `66-canvas-expanded-${size.width}x${size.height}`)
   })
 
-// (1024 wide: a stage under ~1044px, where the Workspace window came over the buttons before K-66-kalan.)
-test("at 1024x720 the Workspace window leaves the canvas's buttons free to press", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 720 })
-  await openFreshConversation(page)
-  const buttons = page.locator('.react-flow__controls')
-  const pressable = async () => {
-    const zoomIn = (await page.getByRole('button', { name: 'Zoom In' }).boundingBox())!
-    return page.evaluate(
-      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.react-flow__controls'),
-      [zoomIn.x + zoomIn.width / 2, zoomIn.y + zoomIn.height / 2],
-    )
-  }
-  await page.getByRole('button', { name: /^Workspace/ }).click()
-  const files = page.getByRole('region', { name: 'Workspace' })
-  await expect(files).toBeVisible()
-  // (Polled: the window takes its width from its stage as that is measured - a frame or more after it shows.)
-  const free = async (over: typeof files) =>
-    apart((await over.boundingBox())!, (await buttons.boundingBox())!) && (await pressable())
-  await expect.poll(() => free(files)).toBe(true)
-  if (process.env.KOLONI_SHOTS) await shot(page, '66-buttons-free-1024')
-})
-
 // (600px tall: there the window, 360px, came down over the buttons before slice 66's cap.)
 for (const height of [720, 600])
   test(`at 1280x${height} an agent's window, top right, ends above the canvas's buttons, bottom right`, async ({

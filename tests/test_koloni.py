@@ -647,7 +647,7 @@ def test_kolonis_own_folders_are_ignored_by_git_and_no_reader_of_changes_sees_th
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 def test_specs_and_plans_are_files_of_the_project_in_workspace_and_changes(project_dir):
     """Spec and plan (0.2.2): `.koloni/specs/` and `plans/` are looked at as any folder - what an
-    answer changed, Workspace's changes, the Files window - and git shows them (not ignored)."""
+    answer changed, Workspace's changes, the Workspace - and git shows them (not ignored)."""
     from app import git
     from app.git import status
     from app.workspace import project_files, stray_in_koloni

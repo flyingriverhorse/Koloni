@@ -1,4 +1,4 @@
-import { CaretDown, CaretUp, ChatsCircle, FolderSimple } from '@phosphor-icons/react'
+import { CaretDown, CaretUp, ChatsCircle } from '@phosphor-icons/react'
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -9,8 +9,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { waitingIn } from '../board/waiting'
-import { inProject } from '../changes/copies'
 import { currentTurn, turnOf, turnRows } from '../canvas/turns'
 import type { AppSettings, Provider, Role } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
@@ -26,7 +24,7 @@ import { NotesPanel } from '../notes/NotesPanel'
 import { notebookRun } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
-import { HEIGHT, NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
+import { NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
 import { drawn } from './checked'
 import { openWork } from '../ready/ready'
 import { useReady } from '../ready/useReady'
@@ -41,13 +39,9 @@ import { ChatStoryStrip } from './StoryStrip'
 import { AtWorkLine } from './AtWorkLine'
 import { StepsLine } from './StepsCard'
 import { CiLines } from './CiLine'
+import { keepChatOpen, setChatOpen, useChatIsOpen } from './chatOpen'
 import { PreferenceAsk } from './PreferenceAsk'
 import { DecidedChip } from './DecidedChip'
-import { toFront } from '../shell/move'
-import { FilesWindow } from '../views/FilesWindow'
-import { keyOf, useViews } from '../views/views'
-
-const OPEN_KEY = 'koloni-chat-open'
 
 /** What each tab is, said on hover: the user found Talk and Notes easy to forget. */
 const TAB_HINTS = {
@@ -58,14 +52,6 @@ const TAB_HINTS = {
 /** How much an arrow key moves the open chat's right edge, in px. */
 const STEP = 20
 
-function storedOpen(): boolean {
-  try {
-    return localStorage.getItem(OPEN_KEY) !== '0'
-  } catch {
-    return true
-  }
-}
-
 function keep(key: string, value: string) {
   try {
     localStorage.setItem(key, value)
@@ -75,10 +61,6 @@ function keep(key: string, value: string) {
 }
 
 const tabId = (name: string) => `chat-tab-${name.replaceAll(' ', '-')}`
-
-/** The Workspace button's name, with what waits for you and whether something is new. */
-const workspaceLabel = (waiting: number | null, fresher: boolean) =>
-  ['Workspace', waiting !== null && `${waiting} waiting`, fresher && 'new'].filter(Boolean).join(' ')
 
 /**
  * The open column's right edge (0.1.4): dragged, or moved with the arrow keys, it makes the chat wider or narrower,
@@ -197,124 +179,6 @@ function otherOf(
     : null
 }
 
-/**
- * The Workspace window (slices 42c, 42d) beside the chat: the project's tree, what agents changed, wrote or showed in it,
- * and the servers they keep running. Opened from its buttons, on a file asked for, or by itself on what comes new.
- * `button`: beside the small box while the chat is closed (`dock`), or at the open chat's foot (`chat`).
- */
-function useWorkspace(open: boolean, conv: ConvState | null) {
-  const decide = useApp(s => s.decide)
-  const filesOpen = useApp(s => s.filesOpen)
-  const filesAt = useApp(s => s.filesAt)
-  const filesRef = useApp(s => s.filesRef)
-  const gitSwitches = useApp(s => s.gitSwitches)
-  const openFiles = useApp(s => s.openFiles)
-  const project = useApp(s => s.projects.find(p => p.id === s.projectId))
-  // What waits for you here, as the Board counts it (38f-2): no number till it is read.
-  const waitingHere = useApp(s => waitingIn(s.everywhere, s.conv?.conversation.id))
-  const [wide, setWide] = useState(false)
-  const { views, fresh, see } = useViews(conv, filesOpen)
-  // Its two buttons: at the foot of the open chat, and beside the small box while the chat is closed.
-  const footButton = useRef<HTMLButtonElement>(null)
-  const filesButton = useRef<HTMLButtonElement>(null)
-  // The button that opened it - the chat's, the small box's: the focus goes back there.
-  const opener = useRef<HTMLElement | null>(null)
-  useEffect(() => {
-    // (opened, over the other windows)
-    const window = filesOpen && document.getElementById('files-window')
-    if (window) toFront(window)
-  }, [filesOpen, filesAt])
-  // What comes new - a file an agent shows or writes to be seen, a server once its address is
-  // known - opens Workspace at it, the focus left where it is. Open already, it goes there only if it
-  // opened by itself and was not touched since; else it is marked new there.
-  const opened = useRef(new Set<string>())
-  const byItself = useRef(false)
-  const arrived = views.find(
-    v => fresh.includes(v.id) && !opened.current.has(v.id) && (v.kind !== 'server' || v.command.preview_url),
-  )
-  const arrivedKey = arrived && (arrived.kind === 'server' ? `preview:${arrived.id}` : keyOf(arrived.path))
-  useEffect(() => {
-    if (!arrived || !arrivedKey) return
-    opened.current.add(arrived.id)
-    // (a change that waits for you is brought up once, as its run stops to ask (the store's `toBringUp`): not a second
-    // time when the list of what is new comes - on CI that came after the user's ✕ and opened the window again)
-    if (arrived.kind !== 'server' && arrived.status === 'proposed') return
-    if (useApp.getState().filesOpen && !byItself.current) return
-    byItself.current = true
-    useApp.getState().openFiles(arrivedKey)
-  }, [arrived, arrivedKey])
-  function closeFiles() {
-    byItself.current = false
-    useApp.getState().closeFiles()
-    setWide(false)
-    // Back to the button that opened it; opened by itself, or that one gone or hidden with the chat
-    // (the chat's own stays in the page, hidden, while it is closed): the one shown now.
-    const was = opener.current
-    const back = was?.isConnected && !was.closest('[hidden]') ? was : (open ? footButton : filesButton).current
-    opener.current = null
-    requestAnimationFrame(() => back?.focus())
-  }
-
-  // The Workspace button, where the user put it (42d): not in the top bar nor the open chat's header
-  // (19 Oct) - beside the small box while the chat is closed, and open, a small file-shaped one at its
-  // foot that glows while something is new or waits (20 Oct). Its number: what waits for you; beside
-  // the small box, its dot: something new.
-  const fresher = fresh.length > 0 && !filesOpen
-  const glows = !filesOpen && (fresh.length > 0 || (waitingHere ?? 0) > 0)
-  // (A plain chat has no folder, so no Workspace either.)
-  const files = (className: string, own: typeof filesButton, glow: boolean) =>
-    project && (
-      <button
-        ref={own}
-        type="button"
-        className={`${className}${glow ? ' glow' : ''}`}
-        aria-expanded={filesOpen}
-        aria-controls="files-window"
-        // (named in words, as it reads: "Workspace 2 waiting new")
-        aria-label={workspaceLabel(waitingHere, fresher)}
-        title="Workspace: the project's files, what agents changed, wrote or showed, and what waits for you"
-        onClick={event => {
-          if (filesOpen) return closeFiles()
-          opener.current = event.currentTarget
-          byItself.current = false
-          openFiles()
-        }}
-      >
-        <FolderSimple size={14} />
-        <span className="dock-label">Workspace</span>
-        {waitingHere !== null && <span className="mono dock-count">{waitingHere}</span>}
-        {fresher && <span className="view-dot" aria-hidden />}
-      </button>
-    )
-  // (0.1.5: the open chat's is the first under its message box, by its name, glowing while something is new or waits.)
-  const button = (where: 'dock' | 'chat') =>
-    where === 'dock' ? files('dock-btn', filesButton, false) : files('btn btn-small composer-files', footButton, glows)
-  const window = project && (
-    <FilesWindow
-      // (anew in another conversation: its tabs were that one's; and on another branch, looked at or switched to -
-      // its folders were read on the one before)
-      key={`${project.id} ${conv?.conversation.id} ${filesRef} ${gitSwitches}`}
-      project={project}
-      branch={filesRef}
-      changes={inProject(conv?.fileChanges ?? [])}
-      views={views}
-      fresh={fresh}
-      agents={conv?.agents ?? []}
-      open={filesOpen}
-      at={filesAt}
-      height={HEIGHT}
-      expanded={wide}
-      onExpand={() => setWide(!wide)}
-      onClose={closeFiles}
-      onSeen={see}
-      onDecide={decide}
-      // (used: what comes new is marked there, not opened over it)
-      onTouch={() => (byItself.current = false)}
-    />
-  )
-  return { button, window }
-}
-
 /** The closed chat's one line: what is unread, what happened last, what waits for you; a click opens the chat. */
 function ClosedLine({
   unread,
@@ -416,16 +280,11 @@ function ChatTabs({
  */
 function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   const setTab = useApp(s => s.showChatTab)
-  const [open, setOpen] = useState(storedOpen)
-  // Asked for from elsewhere: the chat opens, if it was closed, on that tab.
+  const open = useChatIsOpen()
+  // Asked for from elsewhere: the chat opened, if it was closed, on that tab.
   const openAsked = useApp(s => s.chatOpenAsked)
-  const [openedFor, setOpenedFor] = useState(openAsked)
-  if (openedFor !== openAsked) {
-    setOpenedFor(openAsked)
-    setOpen(true)
-  }
   useEffect(() => {
-    if (openAsked) keep(OPEN_KEY, '1')
+    if (openAsked) keepChatOpen(true)
   }, [openAsked])
   // ...and on what it was asked for in it: a card, the note (K-hazir-satir, K-shared-bagli).
   const at = useApp(s => s.chatAt)
@@ -453,8 +312,7 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
     moved.current = true
     // Opened while a card waits: on the chat, where it is.
     if (!open && conv && waitingCards(conv) > 0) setTab('Chat')
-    setOpen(!open)
-    keep(OPEN_KEY, open ? '0' : '1')
+    setChatOpen(!open)
   }
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== 'Escape' || !open) return
@@ -594,7 +452,6 @@ export function ChatPanel({ onSetup, onModels }: PanelProps) {
   )
   const { topicOf, goesTo, other, setInto } = useNextTopic(conv, shown)
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
-  const workspace = useWorkspace(open, conv)
   // (0.1.11: Full auto's judge is the app's, every project's)
   const appSettings = useSettings(s => s.settings)
   const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
@@ -670,7 +527,6 @@ export function ChatPanel({ onSetup, onModels }: PanelProps) {
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         ownCheck={whoLooks(chosen)}
         candidates={candidatesHere(conv, roles, opensNone, appSettings)}
-        workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open the Work page.
         waits={{ count: elsewhere, onOpen: () => openWork() }}
         model={modelPicker(conv, providers, roles, start)}
@@ -682,8 +538,6 @@ export function ChatPanel({ onSetup, onModels }: PanelProps) {
       {chat}
       <AutoReader />
       <VoiceWindow />
-      {!open && <div className="chat-dock">{workspace.button('dock')}</div>}
-      {workspace.window}
     </>
   )
 }

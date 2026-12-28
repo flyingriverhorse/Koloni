@@ -30,6 +30,7 @@ const worker = (over: Partial<BoardAgent> = {}): BoardAgent => ({
   changes_to_approve: 0,
   questions: 0,
   own_questions: 0,
+  secrets: 0,
   ...over,
 })
 const talk = (id: string, title: string, over: Partial<BoardConversation> = {}): BoardConversation => ({
@@ -287,6 +288,16 @@ test('a question is told as one, by who asks; what else waits keeps its words', 
     />,
   )
   expect(live).toHaveTextContent('Researcher waits for you · Docs')
+})
+
+test('a secret asked for counts and is told while its agent works on; its wait for it is no second one', () => {
+  const at = (agents: BoardAgent[]) => boardOf(talk('a', 'Docs', { agents }))
+  const wants = worker({ name: 'Coder', secrets: 1 })
+  const { rerender, container } = render(<NotificationBell board={at([worker()])} shownId={null} onOpen={() => {}} />)
+  rerender(<NotificationBell board={at([worker(), wants])} shownId={null} onOpen={() => {}} />)
+  expect(liveOf(container)).toHaveTextContent('Coder waits for you · Docs')
+  const held = { ...wants, status: 'waiting_approval' as const }
+  expect([wants, held].map(one => waitCount(talk('a', 'Docs', { agents: [one] })))).toEqual([1, 1])
 })
 
 test('every note goes on the bell’s list, newest first, the same words again too; one that comes while it is open is not new', async () => {

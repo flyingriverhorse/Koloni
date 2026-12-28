@@ -1,7 +1,7 @@
 """Routes for projects: the folders KOLONİ works in. Opening, deleting and every setting
 of a project is the user's, from the app's own page; reading is open, except that listing a
 GitHub repository's issues reads GitHub as the user and is the app's own page's alone. Also a
-project's git state, Files window, Changes, shared folder, project map and its `.koloni/`
+project's git state, Workspace, Changes, shared folder, project map and its `.koloni/`
 settings."""
 
 import asyncio
@@ -48,6 +48,7 @@ from app.shapes.schemas import (
     ProjectDeletePreviewOut,
     ProjectEntryOut,
     ProjectFileOut,
+    ProjectFoundOut,
     ProjectIn,
     ProjectMapOut,
     ProjectOut,
@@ -497,7 +498,7 @@ async def switch_branch(
     return _git_out(session, project, seen, unsaved)
 
 
-# The Files window: the project's tree one level at a time, and a file read only.
+# The Workspace: the project's tree one level at a time, and a file read only.
 # `ref`, a branch's full name from the git map, reads that branch from git instead -
 # without switching to it - and Changes is what it changed since it left the project's branch.
 @router.get(
@@ -508,7 +509,7 @@ async def switch_branch(
 def project_files_of(
     project_id: str, path: str = "", ref: str | None = None, session: Session = Depends(get_session)
 ):
-    """One level of the project's tree for the Files window; with `ref`, a branch's full name
+    """One level of the project's tree for the Workspace; with `ref`, a branch's full name
     from the git map, that branch is read from git instead - without switching to it."""
     root = _root(session, project_id)
     return (
@@ -516,6 +517,17 @@ def project_files_of(
         if ref
         else _answer(project_files.listing, root, path)
     )
+
+
+@router.get(
+    "/{project_id}/files/find",
+    response_model=ProjectFoundOut,
+    dependencies=[Depends(require_origin)],
+)
+def project_files_found(project_id: str, name: str, session: Session = Depends(get_session)):
+    """The project's files whose path holds `name`, for the Workspace's Find a file: by the
+    rules of its tree, so what that does not list is not found."""
+    return project_files.find(_root(session, project_id), name)
 
 
 @router.get(

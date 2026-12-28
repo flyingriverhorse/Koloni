@@ -11,6 +11,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](use/plan-first.md#after-you-approve)).
 - **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](use/candidates.md)).
+- **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. What waits for you comes first, with **Approve** and **Reject**. Where nothing changed it shows the project's README ([docs](use/workspace.md#the-workspace)).
+- **Workspace**: go through a file's changes with two arrows, and see in the whole file where lines were removed. A press on the mark shows them.
+- **Workspace**: click a line's number, or drag over several, and press **Ask about these lines** to put them into your message. A box goes to a line by its number.
+- **Workspace**: **Find a file** by its name in the whole project.
+- **Chat**: a file an answer names, as a link or in backticks (`src/shop.py:12`), opens at that line with a click.
 
 ### Changed
 
@@ -19,6 +24,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](agents/roles.md)).
 - **Tools**: every tool on the **KOLONİ's tools** tab has a switch now, not only a few. Switched off, no agent is given it, the Orchestrator included, whatever its role says: **Run commands**, **Write files**, **Open sub-agents**, **Ask questions**, **Show you a file** and the rest. A CLI run Native loses its own tools of the same kind too, its commands, writes, reads and sub-agents; the guide says what a switch cannot take from which CLI. The agent is told what is off, uses what it still has and says where the task needed one; the role keeps its tile. What you had switched off stays off ([docs](tools/built-in.md#the-switches)).
 - **Agents**: an Orchestrator that may open no agents, by the switch or by its own tile, keeps what opens none: git, waiting for GitHub's checks, the steps of a longer job, agreeing on a plan, the advisor, its notes, and seeing and stopping an agent still at work. Before, it lost all of them with **Open sub-agents** ([docs](tools/built-in.md#the-orchestrators-own-tools)).
+- **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](use/workspace.md#the-workspace)).
+- **Workspace**: the list says "changed", "new", "deleted" or "waits" in words instead of M, A and D. In a git project it marks your own edits too.
+- **Workspace**: a file that changed opens on its **Changes**, and **File** shows all of it. **Revert** there is now **Put it back as it was**: under **More**, or over the lines in a folder without git.
+- **Source control**: a file in the small window opens in its tab.
+- **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
 
 ### Fixed
 
@@ -37,6 +47,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: `take_in` with an agent's name takes the one piece that waits under it. Once that agent had gone on in a later answer, the Orchestrator was told that the name "names more than one piece", with one listed.
 - **Workspace**: when two agents add the same new file, such as `.gitignore`, the second one's work can go in too. It was held back for good as "the project's own file there". Now it is a clash as in any file: its agent puts the two together, and it goes in. A file of yours that git does not have is still never written over, and the Orchestrator can tell you which one it is ([docs](use/workspace.md#when-merge-waits)).
 - **Workspace**: taking an agent's work in, or merging another branch in, no longer loses your edits in a file you marked with `git update-index --assume-unchanged`. Git could throw them away when it stopped half way. KOLONİ names the file, changes nothing and says how to go on ([docs](use/source-control.md#fetch-pull-and-push)).
+- **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
+- **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
+- **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](automation/todo.md#working-through-to-do)).
+- **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
 
 ## [0.2.3] - 2026-12-27
 

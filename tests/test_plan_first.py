@@ -175,6 +175,27 @@ def test_a_command_of_a_plan_turn_is_refused_by_the_turn_and_one_no_role_has_by_
     assert "not available to the Orchestrator role" in refused(tools=["read_file"])
 
 
+def test_the_jobs_on_the_to_do_are_read_while_a_plan_is_made_and_not_changed(
+    make_client, wait_run, project_dir
+):
+    # A trial, 27 Dec 2026: "/plan do the jobs on To-do" - the plan asked where the list was.
+    from tests.kept_helpers import OWN
+    from tests.test_knowledge_page import _pid
+    from tests.test_spawn import call, step
+
+    client, model = make_client([step(call("read_backlog", {}, "b")), text(PLAN)])
+    pid = _pid(client, project_dir)
+    client.post(f"/api/projects/{pid}/backlog", json={"title": "Write a README"}, headers=OWN)
+    cid, run_id = begin(client, project_dir, plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    (row,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "b"]
+    assert "Write a README" in row["result"]
+    # (the work reads the plan, not the list: the plan is to say that its tasks are ticked)
+    assert "write among its details, with each task's id: with change_task" in row["result"]
+    offered = {schema["function"]["name"] for schema in model.tool_args[0]}
+    assert "read_backlog" in offered and not offered & {"add_task", "change_task"}
+
+
 def test_a_plan_first_answer_keeps_the_orchestrators_look_up_into_its_knowledge(
     make_client, wait_run, project_dir
 ):

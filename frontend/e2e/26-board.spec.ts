@@ -63,7 +63,7 @@ test('two conversations of one project: the limit, and the file both want', asyn
   // list opens it.)
   await open(page, FIRST)
   await expect(strip).toHaveText(WANTED)
-  await page.getByRole('button', { name: /^Workspace/ }).click()
+  await page.getByRole('tab', { name: /^Workspace/ }).click()
   await changes.getByRole('button', { name: 'Reject' }).click()
   await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   // The file is the second lead's now: nobody waits for anybody, and the strip goes by itself.
@@ -72,7 +72,7 @@ test('two conversations of one project: the limit, and the file both want', asyn
   // The second one's change is turned down too.
   await open(page, SECOND)
   await expect(strip).toHaveCount(0)
-  await page.getByRole('button', { name: /^Workspace/ }).click()
+  await page.getByRole('tab', { name: /^Workspace/ }).click()
   await changes.getByRole('button', { name: 'Reject' }).click()
   await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
 })

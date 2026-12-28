@@ -25,7 +25,7 @@ from app.shell.commands import SHARED_GIT
 from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import calls, over, write
+from tests.test_claim_scenarios import calls, write
 from tests.test_git_view import run
 from tests.test_parallel import until
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
@@ -1003,21 +1003,21 @@ def test_a_link_a_submodule_or_gits_own_files_on_the_branch_are_said_and_a_link_
     ).stdout.strip()
     run(copy.root, "update-index", "--add", "--cacheinfo", f"120000,{blob},lnk")
     run(copy.root, "commit", "-qm", "a link")
-    (copy.root / ".gitignore").write_text(".venv/\n!.env\n")
-    committed(copy, ".gitignore")
-    assert git.branch_look(repo, copy.branch)["special"] == [".gitignore", "lnk"]
+    (copy.root / ".gitattributes").write_text("*.png binary\n")
+    committed(copy, ".gitattributes")
+    assert git.branch_look(repo, copy.branch)["special"] == [".gitattributes", "lnk"]
     run(repo, "config", "core.symlinks", "true")
     git.merge_branch(repo, tip(repo, copy), "m", runtime / "no-hooks", "main")  # (the user's click)
     assert not (repo / "lnk").is_symlink() and (repo / "lnk").read_text() == "../../out"
 
 
-def test_at_full_auto_a_branch_that_changes_gitignore_waits_for_the_user(
+def test_at_full_auto_a_branch_that_changes_gitattributes_waits_for_the_user(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
         make_client,
         repo,
-        [*over(".gitignore", ".venv/\n!.env\n"), text("A done")],
+        [step(write(".gitattributes", "*.png binary\n", "w")), text("A done")],
         then=[take(id="t")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -1025,10 +1025,10 @@ def test_at_full_auto_a_branch_that_changes_gitignore_waits_for_the_user(
     assert merge["status"] == "kept"
     assert "changes how git reads the project" in merge["branch"]["note"]
     answer = result_of(model_of(client), "t")
-    assert answer == WAITS.format(why=BRANCH_SPECIAL.format(files=".gitignore")), answer
-    assert (repo / ".gitignore").read_text() == ".venv/\n"
+    assert answer == WAITS.format(why=BRANCH_SPECIAL.format(files=".gitattributes")), answer
+    assert not (repo / ".gitattributes").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200  # (the user's)
-    assert (repo / ".gitignore").read_text() == ".venv/\n!.env\n"
+    assert (repo / ".gitattributes").read_text() == "*.png binary\n"
 
 
 @pytest.mark.parametrize(
@@ -1276,11 +1276,8 @@ def test_gits_own_files_are_found_in_any_case_and_lfs_too(repo, runtime):
     (copy.root / ".GITATTRIBUTES").write_text("* -text\n")
     (copy.root / ".lfsconfig").write_text("[lfs]\n")
     committed(copy, "sub/.GitIgnore", ".GITATTRIBUTES", ".lfsconfig")
-    assert git.branch_look(repo, copy.branch)["special"] == [
-        ".GITATTRIBUTES",
-        ".lfsconfig",
-        "sub/.GitIgnore",
-    ]
+    # (a .gitignore is a file like any other)
+    assert git.branch_look(repo, copy.branch)["special"] == [".GITATTRIBUTES", ".lfsconfig"]
 
 
 def test_a_half_done_squash_in_the_tree_is_said_and_undone_by_the_user(repo, runtime):

@@ -32,7 +32,7 @@ It has three tabs:
   ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)).
 - **The row under your words**: **Attach** ([Attachments](attachments.md)), the [permission level](permissions.md),
   **Auto-read**, **Talk** and **Dictate** ([Voice](voice.md)), and **Send**.
-- **Under the box**: **Workspace**, **New topic**, **New chat**, and how many things wait elsewhere in this project, which
+- **Under the box**: **New topic**, **New chat**, and how many things wait elsewhere in this project, which
   opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
@@ -129,7 +129,7 @@ switched on in Settings › When you're asked.
   ([A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card)).
 - **While agents work**, one line over the chat says so: "3 agents at work · 1 waits for you · ≈ 0.40 USD"
   ([The line over the chat](talk-while-agents-work.md#the-line-over-the-chat)).
-- **A link to a file of the project** opens the [Workspace](workspace.md#show-in-folder) on it. A path outside the project
+- **A link to a file of the project** opens it in a tab of the [Workspace](workspace.md#a-file), at its line where the link names one. A path outside the project
   is plain text. A web address opens in a new tab.
 - **A message's ⋯ menu** has **Copy** and **Show its work on the canvas**.
 - **A long chat** opens on its newest 40 answers, and on older ones that still wait for you. **Show 40 earlier answers**
@@ -186,8 +186,9 @@ KOLONİ has no Undo button for an answer. Taking work back is git's:
 
 - **Work an agent did** is one commit once it is merged. Say "take that back": the Orchestrator reverts that commit with
   its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
-- **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Each change has **Revert** on
-  its row in the Workspace's **Changes**. It puts the file back unless it was edited since.
+- **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Open the file in
+  the [Workspace](workspace.md#a-file): **Put it back as it was**, under **More** (without git, over its lines), does so unless it was
+  edited since.
 - **Your own last commit**, not pushed yet: **Undo this commit**, under **Take back** in [Source control](source-control.md#take-back), keeps its
   changes, ticked.
 - **Several answers back**: ask for each commit to be reverted, newest first, or use git yourself.
@@ -216,7 +217,8 @@ Full access**. The open one also has its chat's name: click the name for the pro
   tab stays.
 - **+2** on the open tab counts the other folders its chat may use; the project's panel lists them.
 
-Under the tabs the canvas has a row of its own: **Recent**, the chat's latest messages, and at its right end **Changes**,
+Under the tabs the canvas has a row of its own. It begins with the tabs **Canvas**, **Workspace** and one for each file you
+opened ([The Workspace](workspace.md#the-workspace)). Then come **Recent**, the chat's latest messages, and at its right end **Changes**,
 which opens [Source control](source-control.md) in a small window. The branch's name stands beside it where there is room.
 
 ## The project's panel { #the-folder-button }

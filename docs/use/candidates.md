@@ -173,7 +173,7 @@ Nothing is changed or measured meanwhile, so the project need not be a git repos
 
 ??? note "What a candidate that writes a plan may do"
 
-    - It may list, read and search files, look at pictures, read notes and memory, and ask a question, which goes to the Orchestrator. Where its
+    - It may list, read and search files, look at pictures, read notes, memory and To-do, and ask a question, which goes to the Orchestrator. Where its
       role has them, it may also use **Search the web** and **Read pages**.
     - Writing, commands, git, **Web requests**, MCP and skills are refused and not offered.
     - On Claude Code, Codex or Copilot run Native, or on agy, it is opened as a read-only role is. A tool KOLONİ does not know, such as an MCP server

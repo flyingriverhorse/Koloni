@@ -113,6 +113,13 @@ test('a copy is one row, by how it stands; git’s files no agent made, the gone
   expect(got.find(r => r.key === 'copy:t')?.path).toBe("Tester's copy")
 })
 
+test('a new file written again stays new till git holds it, as Source control says; one git holds is changed', () => {
+  const changes = [fileChange('a', 'r', { path: 'a.py', status: 'applied', kind: 'modify' })]
+  const words = (status?: 'A' | 'M' | '?') =>
+    rows({ changes, git: status ? [{ path: 'a.py', status }] : null }).map(r => r.words)
+  expect([words('?'), words('A'), words('M'), words()]).toEqual([['new'], ['new'], ['changed'], ['changed']])
+})
+
 test('on a branch looked at, what git says is what that branch changed', () => {
   expect(
     rows({ git: [{ path: 'pay.py', status: 'A' }], branch: 'refs/heads/feature/pay' }).map(r => [r.group, r.words]),
@@ -162,20 +169,18 @@ test('the tree: each group a folder with its count, its lines in it, the files b
 })
 
 test('the top line says what the list is, in plain words - not what the tool is doing', () => {
-  expect(changesSaid(undefined, 0, 'shop', null)).toBe('Looking for changes…')
-  expect(changesSaid({ list: [] }, 0, 'shop', null)).toBe('Nothing changed.')
-  expect(changesSaid({ list: [] }, 2, 'shop', null)).toBe(
-    "This chat's work, and what git sees changed in shop since the last commit.",
+  expect(changesSaid(undefined, 0, null)).toBe('Looking for changes…')
+  expect(changesSaid({ list: [] }, 0, null)).toBe('Nothing changed.')
+  expect(changesSaid({ list: [] }, 2, null)).toBe('Since the last commit.')
+  expect(changesSaid({ list: null }, 2, null)).toMatch(
+    /^No git here, or it did not answer in time: this is what this chat’s agents changed\. Your own edits/,
   )
-  expect(changesSaid({ list: null }, 2, 'shop', null)).toBe(
-    "No git here, or it did not answer in time: this is what this chat's agents changed.",
-  )
-  expect(changesSaid({ list: null, failed: true }, 2, 'shop', null)).toBe(
+  expect(changesSaid({ list: null, failed: true }, 2, null)).toBe(
     "The changes could not be read: this is what this chat's agents changed.",
   )
   // (a read that failed is said so, not "Nothing changed")
-  expect(changesSaid({ list: null, failed: true }, 0, 'shop', null)).toBe('The changes could not be read.')
-  expect(changesSaid({ list: [] }, 2, 'shop', 'refs/heads/x')).toBe('')
+  expect(changesSaid({ list: null, failed: true }, 0, null)).toBe('The changes could not be read.')
+  expect(changesSaid({ list: [] }, 2, 'refs/heads/x')).toBe('')
 })
 
 test('a file stands on its latest live change, in Files and in Changes alike: one closed after it with nothing in it (B-342), or said no to, does not hide it', () => {

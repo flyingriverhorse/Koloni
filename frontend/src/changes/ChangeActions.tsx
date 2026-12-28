@@ -9,6 +9,8 @@ export type ChangeAction = 'approve' | 'reject' | 'revert'
 interface Props {
   change: FileChange
   onDecide: (action: ChangeAction) => Promise<void>
+  /** What Revert is called here. */
+  back?: string
 }
 
 const SETTLED: Partial<Record<FileChange['status'], [text: string, tag: string]>> = {
@@ -23,7 +25,7 @@ const SETTLED: Partial<Record<FileChange['status'], [text: string, tag: string]>
 }
 
 /** The decisions a change still allows: approve/reject while proposed, revert once applied. */
-export function ChangeActions({ change, onDecide }: Props) {
+export function ChangeActions({ change, onDecide, back = 'Revert' }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -57,7 +59,7 @@ export function ChangeActions({ change, onDecide }: Props) {
       {change.status === 'applied' && (
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('revert')}>
           <ArrowCounterClockwise size={13} />
-          Revert
+          {back}
         </button>
       )}
       {settled && <span className={settled[1]}>{settled[0]}</span>}

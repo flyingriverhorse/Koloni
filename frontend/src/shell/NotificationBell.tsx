@@ -27,7 +27,8 @@ type Note = Said & { id: number }
 const KEPT = 50
 
 type Agents = Board['conversations'][number]['agents']
-const asks = (agent: Agents[number]) => agent.status === 'waiting_approval' || agent.status === 'proposed'
+const asks = (agent: Agents[number]) =>
+  agent.status === 'waiting_approval' || agent.status === 'proposed' || agent.secrets > 0
 
 type Talk = Board['conversations'][number]
 

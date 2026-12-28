@@ -34,7 +34,7 @@ test('KOLONİ opens with no setup page; a plain chat is given no file tools; a f
   const tab = projectTab(page)
   await expect(tab).toHaveAccessibleName(/^No folder/)
   await say(page, 'what can you do here, 86a', 'No file tools here: a plain chat.')
-  await expect(page.getByRole('button', { name: /^Workspace/ })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: /^Workspace/ })).toHaveCount(0)
   // It has no Project page: its panel opens what runs without asking in it, in a window (0.1.11).
   await (await projectPanel(page)).getByRole('button', { name: 'Runs without asking in this chat' }).click()
   const runs = page.getByRole('dialog', { name: 'Runs without asking in this chat' })

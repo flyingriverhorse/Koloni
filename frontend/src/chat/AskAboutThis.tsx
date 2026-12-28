@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChatCircleText } from '@phosphor-icons/react'
-import { useApp } from '../state/store'
-import { linesIn, type Picked, quoteOf, writerOf } from './askAbout'
+import { askAbout, linesIn, type Picked } from './askAbout'
 
 /**
  * Slice 80: text selected in a `[data-ask]` place - a file view, a diff, the chat's messages (its value: the file's path,
@@ -75,21 +74,7 @@ export function AskAboutThis() {
   async function ask(picked: Picked) {
     held.current.dismissed = true
     setShown(null)
-    const state = useApp.getState()
-    // (the branch the Workspace reads: one looked at, else the project's own)
-    const branch = (state.filesRef ?? state.gitBranch)?.replace(/^refs\/heads\//, '') ?? null
-    // (a commit's lines are of the file as it was there: neither the branch nor who wrote it last is theirs)
-    const now = picked.commit ? null : picked.path
-    const quote = quoteOf(picked, now ? await writerOf(now) : null, now ? branch : null)
-    const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
-    const was = state.drafts[key] ?? ''
-    state.setDraft(key, `${was}${was && !was.endsWith('\n\n') ? (was.endsWith('\n') ? '\n' : '\n\n') : ''}${quote}`)
-    state.showChatTab('Chat', true)
-    requestAnimationFrame(() => {
-      const box = document.querySelector<HTMLTextAreaElement>('.composer-input')
-      box?.focus()
-      box?.setSelectionRange(box.value.length, box.value.length)
-    })
+    await askAbout(picked)
   }
 
   return createPortal(

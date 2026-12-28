@@ -30,6 +30,8 @@ for (const [width, title] of [
     const state = page.locator('[data-run="waiting_approval"]')
     const turns = page.getByRole('button', { name: /^Recent/ })
     await expect(state).toBeVisible()
+    // (0.2.4: this narrow the chat and the Canvas are a tab each)
+    if (width <= 800) await page.getByRole('tab', { name: 'Canvas', exact: true }).click()
     await expect(turns).toBeVisible()
     // the title is cut short: what was too long for the line gave way
     if (title) {
@@ -46,6 +48,7 @@ for (const [width, title] of [
     for (const each of [a, b]) expect(each.x + each.width).toBeLessThanOrEqual(width)
 
     // (The file is left as it was.)
+    if (width <= 800) await page.getByRole('tab', { name: 'Chat', exact: true }).click()
     await answerAsk(page.getByRole('region', { name: 'Chat' }))
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })

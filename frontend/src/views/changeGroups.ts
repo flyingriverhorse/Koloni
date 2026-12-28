@@ -42,6 +42,9 @@ export const GIT_SAYS: Record<GitChange['status'], string> = {
   R: 'renamed',
   '?': 'new, not in git',
 }
+/** What a change did to its file: one git does not hold yet stays new, however often it was written since. */
+export const didOf = (change: FileChange, inGit?: GitChange['status']) =>
+  change.kind === 'modify' && (inGit === '?' || inGit === 'A') ? 'new' : DID[change.kind]
 const COPY_GROUP = { waits: 'Waits for you', kept: 'Kept', 'at work': 'At work' } as const
 
 /** A change that changed its file, or will: the others left it as it was. */
@@ -113,10 +116,10 @@ export function heading(change: FileChange, name: string, messages: Message[]): 
 }
 
 /** What a change did and how it stands, in words: "changed, you said no", "new, outside the project". */
-const saidOf = (change: FileChange, words: string) =>
-  [DID[change.kind], words, outside(change.path) && 'outside the project'].filter(Boolean).join(', ')
+const saidOf = (change: FileChange, words: string, inGit?: GitChange['status']) =>
+  [didOf(change, inGit), words, outside(change.path) && 'outside the project'].filter(Boolean).join(', ')
 
-/** The rows of the Changes tab, group by group in `GROUPS`' order. */
+/** The rows of Changed, group by group in `GROUPS`' order. */
 export function changeRows({ changes, git, agents, merges, messages, name, branch }: Sources): ChangeRow[] {
   const seen = new Map((git ?? []).map(c => [keyOf(c.path), c]))
   const rows: ChangeRow[] = []
@@ -131,7 +134,7 @@ export function changeRows({ changes, git, agents, merges, messages, name, branc
       group,
       who: heading(change, madeBy(change, name(change.agent_id)), messages),
       at,
-      words: saidOf(change, words),
+      words: saidOf(change, words, seen.get(key)?.status),
     })
   }
   const others = branch ? `Changed on ${branch.replace(/^refs\/(heads|remotes)\//, '')}` : 'Not by an agent'
@@ -161,7 +164,7 @@ function copyRows(agents: Agent[], merges: Merge[], name: (agentId: string) => s
   })
 }
 
-/** "Changes · N": with git, what git lists - as the top bar counts it; without, this chat's changes that are not closed. */
+/** "Changed N": with git, what git lists - as the top bar counts it; without, this chat's changes that are not closed. */
 export const changesCount = (rows: ChangeRow[], git: GitChange[] | null) =>
   git?.length ?? rows.filter(row => row.group !== CLOSED).length
 
@@ -199,13 +202,12 @@ export function changeTree(rows: ChangeRow[], asTree: boolean): TreeFile[] {
 }
 
 /**
- * What the Changes tab shows, in plain words: what the list is, with git or without - not what the tool is doing. `git`
+ * What Changed shows, in plain words: what the list is, with git or without - not what the tool is doing. `git`
  * undefined: not read yet. On a branch looked at, its banner says it.
  */
 export function changesSaid(
   git: { list: unknown[] | null; failed?: boolean } | undefined,
   rows: number,
-  root: string,
   branch: string | null,
 ): string {
   if (!git) return 'Looking for changes…'
@@ -213,6 +215,6 @@ export function changesSaid(
   if (rows === 0) return 'Nothing changed.'
   if (branch) return ''
   return git.list
-    ? `This chat's work, and what git sees changed in ${root} since the last commit.`
-    : "No git here, or it did not answer in time: this is what this chat's agents changed."
+    ? 'Since the last commit.'
+    : 'No git here, or it did not answer in time: this is what this chat’s agents changed. Your own edits are not listed.'
 }

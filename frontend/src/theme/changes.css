@@ -9,7 +9,7 @@
   /* Wide enough for its files and a diff side by side, as far as beside the chat leaves room;
      never narrower than before slice 42a. */
   width: max(min(580px, calc(100% - 28px)), min(860px, calc(100% - var(--chat-w) - 42px)));
-  /* (ending above the view window, which stands in the canvas's lower half) */
+  /* (in the canvas's upper half) */
   height: min(560px, calc(50% - 21px));
   border-radius: var(--radius-lg);
   background: var(--surface);

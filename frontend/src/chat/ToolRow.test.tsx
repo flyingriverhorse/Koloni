@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { convState, toolCall } from '../test-fixtures'
 import { useApp } from '../state/store'
-import { keyOf } from '../views/views'
 import { ToolRow } from './ToolRow'
 import { shotOf } from './toolSummary'
 
@@ -35,7 +34,7 @@ test('the step shows the picture small and a click puts it beside the chat', asy
   const picture = screen.getByRole('img', { name: 'Screenshot ab12cd34-ef56ab78.png' })
   expect(picture).toHaveAttribute('src', `/api/conversations/c51/views/${CALL}/ab12cd34-ef56ab78.png`)
   await userEvent.click(screen.getByRole('button', { name: 'Screenshot ab12cd34-ef56ab78.png' }))
-  expect(openFiles).toHaveBeenCalledWith(keyOf('.koloni/browser/shots/ab12cd34-ef56ab78.png'))
+  expect(openFiles).toHaveBeenCalledWith('.koloni/browser/shots/ab12cd34-ef56ab78.png')
 })
 
 test('a step of another tool has no picture', () => {

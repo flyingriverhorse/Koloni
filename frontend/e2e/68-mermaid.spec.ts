@@ -6,7 +6,7 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, openFreshConversation, shot, viewChanges } from './helpers'
+import { contrasts, middleTabs, openFreshConversation, shot, viewChanges } from './helpers'
 import { MODEL_URL, PROJECT_DIR } from './paths.mjs'
 
 // (tall enough for the open chat to show the whole answer in a shot)
@@ -147,7 +147,7 @@ test('a .md file with a diagram is drawn in the Workspace preview, in both theme
   await expect(chatOf(page).getByText('The note is written.')).toBeVisible({ timeout: 20_000 })
   const panel = page.getByRole('region', { name: 'Workspace' })
   await viewChanges(page)
-  await expect(panel.getByRole('tab', { name: 'diagram68.md' })).toHaveAttribute('aria-selected', 'true')
+  await expect(middleTabs(page).getByRole('tab', { name: 'diagram68.md' })).toHaveAttribute('aria-selected', 'true')
   await panel.getByRole('button', { name: 'Preview' }).click()
 
   // Named by its own title (accTitle).

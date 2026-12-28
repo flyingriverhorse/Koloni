@@ -24,6 +24,7 @@ const agent = (over: Partial<BoardAgent> = {}): BoardAgent => ({
   changes_to_approve: 0,
   questions: 0,
   own_questions: 0,
+  secrets: 0,
   ...over,
 })
 

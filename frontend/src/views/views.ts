@@ -1,6 +1,6 @@
 /**
  * The conversation's views (slice 39): the files agents wrote, or put before the user with
- * `show`, previewed in the Workspace window (42c) and new there till opened. The list is read from
+ * `show`, previewed in the Workspace (42c) and new there till opened. The list is read from
  * the server, and read again when a change is made or decided or a file is shown (a screenshot of the
  * agent's browser too, slice 51). While the window is open it also checks every 2 s for changes on disk.
  */
@@ -19,14 +19,21 @@ export const STATUS_WORDS: Record<View['status'], string> = {
   shown: 'Shown',
 }
 
+/** A time as the clock says it here. */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+/** A path outside the project. */
+export const outside = (key: string) => /^([a-z]:)?\//i.test(key)
+/** K-dallar: what a question about the project's files adds to read a branch instead. */
+export const onBranch = (branch: string | null) => (branch ? `&ref=${encodeURIComponent(branch)}` : '')
+
 export const fileName = (path: string) => path.split('/').at(-1) ?? path
 
 /**
- * A file's key in the Workspace window (42c): its path, by '/' - and on Windows in one case, as the
+ * A file's key in the Workspace (42c): its path, by '/' - and on Windows in one case, as the
  * system opens it (`Hello.py` is `hello.py`). shortcut: the browser's system is taken for the
  * server's (KOLONİ answers on loopback only); a folder written in two cases is still two folders.
  */
-/** A folder asked for in the Workspace window - opened there, with the folders over it - not a file's key. */
+/** A folder asked for in the Workspace - opened there, with the folders over it - not a file's key. */
 export const FOLDER = 'folder:'
 /** K-belge-ciktilari: a file asked for on its preview (an output on the canvas), not on its diff. */
 export const PREVIEW_OF = 'preview-of:'
@@ -65,7 +72,7 @@ export interface Served {
   kind: 'server'
   command: Command
 }
-/** What the Workspace window previews: a file an agent wrote or showed, or a server it keeps running. */
+/** What the Workspace previews: a file an agent wrote or showed, or a server it keeps running. */
 export type Item = View | Served
 
 /** The conversation's servers, once started, newest first. */
@@ -79,6 +86,16 @@ export const servedOf = (conv: ConvState): Served[] =>
       command: c,
     }))
     .reverse()
+
+/** The files its agents put before the user with `show`, oldest first, as each result names it. */
+export const shownIn = (conv: ConvState | null): string[] =>
+  (conv?.toolCalls ?? [])
+    .filter(c => c.name === 'show' && c.status === 'succeeded')
+    .flatMap(c => /^shown: (.+) is in the view/.exec(c.result ?? '')?.[1] ?? [])
+
+/** A thing in the view and how often an agent showed it: a file shown again is new again, though it was there before. */
+export const asShown = (conv: ConvState | null, v: Item): string =>
+  `${v.id} ${v.kind === 'server' ? 0 : shownIn(conv).filter(path => keyOf(path) === keyOf(v.path)).length}`
 
 /** What the list is read again for: a change made or decided, a file shown. */
 export function viewsStamp(conv: ConvState): string {
@@ -189,19 +206,19 @@ export function useViews(conv: ConvState | null, open: boolean) {
     null,
   )
   const served = conv ? servedOf(conv) : []
-  const servedNow = useRef(served)
+  const now = useRef({ conv, served })
   useEffect(() => {
-    servedNow.current = served
+    now.current = { conv, served }
   })
   const receive = useCallback(
     (views: View[]) => {
       if (!cid || projectId === undefined) return
       // What was already there when the list was first read is not new.
-      const initial = servedNow.current
+      const { conv, served } = now.current
       setRead(was =>
         was?.cid === cid && was.projectId === projectId
           ? { ...was, views }
-          : { cid, projectId, views, seen: new Set([...views, ...initial].map(v => v.id)) },
+          : { cid, projectId, views, seen: new Set([...views, ...served].map(v => asShown(conv, v))) },
       )
     },
     [cid, projectId],
@@ -209,10 +226,16 @@ export function useViews(conv: ConvState | null, open: boolean) {
   useViewList(conv, open ? 'open' : 'workspace', receive)
   const listed = read?.cid === cid && read.projectId === projectId ? read : null
   const views: Item[] = [...served, ...(listed?.views ?? [])]
-  const fresh = listed ? views.filter(v => !listed.seen.has(v.id)).map(v => v.id) : []
+  const fresh = listed ? views.filter(v => !listed.seen.has(asShown(conv, v))).map(v => v.id) : []
   /** These were seen: no longer new. */
   const see = useCallback(
-    (ids: string[]) => setRead(was => was && { ...was, seen: new Set([...was.seen, ...ids]) }),
+    (ids: string[]) =>
+      setRead(was => {
+        if (!was) return was
+        const { conv, served } = now.current
+        const these = [...served, ...was.views].filter(v => ids.includes(v.id))
+        return { ...was, seen: new Set([...was.seen, ...these.map(v => asShown(conv, v))]) }
+      }),
     [],
   )
   return { views, fresh, see }

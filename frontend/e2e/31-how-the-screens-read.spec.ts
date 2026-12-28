@@ -522,18 +522,15 @@ for (const theme of ['light', 'dark'] as const)
       await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
       // (0.2.1's k-yol-kartsiz: the turn waited on the Orchestrator's question, which opens no Workspace)
       const view = page.getByRole('region', { name: 'Workspace' })
-      // What an agent shows opens it by itself; beside the small box, Workspace, and the window's tabs (slices 38e, 42c).
+      // What an agent shows opens on its tab by itself.
       await page.getByLabel('Message', { exact: true }).fill('show the chart')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByText('There is the chart.')).toBeVisible({ timeout: 20_000 })
       await expect(view.getByRole('img', { name: 'chart39.png' })).toBeVisible({ timeout: 10_000 })
-      await chat.getByRole('button', { name: 'Hide chat' }).click()
-      await expect(page.locator('.chat-dock').getByRole('button', { name: /^Workspace/ })).toBeVisible()
-      await check(page.locator('.chat-dock'), 2)
-      await check(view.getByRole('tablist', { name: 'Open files' }), 1)
-      await check(view.locator('.view-where'), 1)
-      await view.getByRole('button', { name: 'Close workspace' }).click()
-      await chat.getByRole('button', { name: /^Chat/ }).click()
+      const middle = page.getByRole('tablist', { name: 'Canvas, Workspace and open files' })
+      await check(middle, 3)
+      await check(view.locator('.viewer-head'), 1)
+      await middle.getByRole('tab').first().click()
 
       // The settings whose notes were folded: the project's, a provider's, a role's, a server's.
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()

@@ -297,8 +297,8 @@ KOLONİ's own words, as they appear on screen.
   [Working copies](../use/workspace.md#working-copies).
 
 **Workspace**
-: The side window with the project's files, what agents changed, wrote or showed, and what waits
-  for you.
+: The tab beside the Canvas with the project's files, all that changed and what waits for you. Each file you open has
+  a tab beside it. See [The Workspace](../use/workspace.md#the-workspace).
 
 ## Words of older versions
 

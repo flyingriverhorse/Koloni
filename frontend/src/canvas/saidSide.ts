@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 const SAID_BOX = { width: 380, height: 320 }
 const GAP = 8
 /** What else lies over the canvas, that the box opening on its right keeps clear of. */
-const WINDOWS = '.chat, .view-panel, .agent-window, .changes'
+const WINDOWS = '.chat, .agent-window, .changes'
 
 type Place = { position: PanelPosition; style?: CSSProperties }
 const rectOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
@@ -43,8 +43,7 @@ function pastChat(chat: DOMRect, canvas: DOMRect): Place | null {
  * over the canvas is there (live, the box was drawn under it): then its foot, or just past the open chat's column, or
  * its top middle. Read as it opens: the chat may have been opened, closed or widened since. Once the user moved the
  * box, it stays where they put it (`useMove`).
- * shortcut: the box is taken to be at most SAID_BOX big; measure it if a longer one is seen under the chat. And with
- * Workspace beside the column too, nowhere is clear: its top middle lies under that window; upgrade if it is met. */
+ * shortcut: the box is taken to be at most SAID_BOX big; measure it if a longer one is seen under the chat. */
 export function saidSide(): Place {
   const [chat, canvas] = [rectOf('.chat'), rectOf('.react-flow')]
   if (!canvas?.width) return { position: 'top-left' }

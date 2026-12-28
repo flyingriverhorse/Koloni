@@ -123,10 +123,6 @@ test('beside the open chat’s column (0.1.4) it opens at the canvas’s top jus
   // An agent's window at the top right: not on the right, nor under the column - past it.
   laidOut({ ...at, '.agent-window': [842, 14, 520, 360] })
   expect(saidSide()).toEqual({ position: 'top-left', style: { marginLeft: 428 } })
-  // Workspace beside the column as well: nowhere is clear, its top middle as before.
-  document.body.append(Object.assign(document.createElement('div'), { className: 'view-panel' }))
-  laidOut({ ...at, '.agent-window': [842, 14, 520, 360], '.view-panel': [448, 56, 688, 730] })
-  expect(saidSide()).toEqual({ position: 'top-center' })
 })
 
 test('dragged by its head it goes where it is put, inside the canvas, and is there again next time; its grip moves it with the arrow keys; Close still closes', async () => {

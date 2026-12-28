@@ -10,7 +10,6 @@ import { AgentWindow } from '../agents/AgentWindow'
 import { Inspector } from '../inspector/Inspector'
 import { agent, assistantMessage, convState, openAgentFold, run, toolCall, userMessage } from '../test-fixtures'
 import { useApp } from '../state/store'
-import { keyOf } from '../views/views'
 import { Markdown } from './Markdown'
 import { MessageList } from './MessageList'
 
@@ -121,7 +120,7 @@ test('there is no sixth place: Markdown is rendered by the shared component alon
   const rendering = Object.keys(sources).filter(
     path => !path.endsWith('.test.tsx') && /from 'react-markdown'|<img\b|dangerouslySetInnerHTML/.test(sources[path]),
   )
-  // (and the Files window's picture: a file of the project or the conversation, at the app's own address -
+  // (and the Workspace's picture: a file of the project or the conversation, at the app's own address -
   // slices 39, 42c; and coloured code, a diff's or a file's: highlight.js's own output, which escapes the text - 42a;
   // and a picture the user attached, at the app's own address, typed by its bytes - 85b;
   // and a browser screenshot of the agent's call, at the app's own address, its name KOLONİ's own - 51;
@@ -131,7 +130,8 @@ test('there is no sixth place: Markdown is rendered by the shared component alon
     '../canvas/CanvasView.tsx',
     '../changes/DiffView.tsx',
     '../shell/Rail.tsx',
-    '../views/FilesWindow.tsx',
+    '../views/Lines.tsx',
+    '../views/Previewed.tsx',
     './Attach.tsx',
     './Markdown.tsx',
     './ToolRow.tsx',
@@ -210,7 +210,8 @@ test('B-182: a link into an agent’s working copy is the file’s path in the p
 describe('0.1.12: a link to a file of the project opens the Workspace on it', () => {
   const root = 'C:\\work\\shop'
   const inShop = () =>
-    useApp.setState({ projectId: 'p1', projects: [{ id: 'p1', root_path: root } as Project], filesOpen: false })
+    useApp.setState({ projectId: 'p1', projects: [{ id: 'p1', root_path: root } as Project], middles: {} })
+  const shown = () => useApp.getState().middles.p1?.at
   const reads = (ok: boolean) =>
     vi.spyOn(api, 'get').mockImplementation(() => (ok ? Promise.resolve({}) : Promise.reject(new Error('404'))))
 
@@ -232,8 +233,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     const button = within(container).getByRole('button', { name: 'the file' })
     await userEvent.click(button)
     expect(read).toHaveBeenCalledWith(`/projects/p1/file?path=${encodeURIComponent(path)}`)
-    await waitFor(() => expect(useApp.getState().filesOpen).toBe(true))
-    expect(useApp.getState().filesAt.key).toBe(keyOf(path))
+    await waitFor(() => expect(shown()).toBe(path))
   })
 
   test('Enter on it opens it too', async () => {
@@ -242,7 +242,96 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     render(<Markdown>{'[deck](reports/deck.pptx)'}</Markdown>)
     screen.getByRole('button', { name: 'deck' }).focus()
     await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(useApp.getState().filesAt.key).toBe(keyOf('reports/deck.pptx')))
+    await waitFor(() => expect(shown()).toBe('reports/deck.pptx'))
+  })
+
+  test.each([
+    ['src/a.py#L12', { from: 12, to: 12 }],
+    ['src/a.py#L12-L18', { from: 12, to: 18 }],
+    ['C:/work/shop/src/a.py:12-18', { from: 12, to: 18 }],
+    ['src/a.py:12:5', { from: 12, to: 12 }],
+    ['src/a.py#notes', undefined],
+  ])('%s opens at the lines it names', async (href, lines) => {
+    inShop()
+    reads(true)
+    render(<Markdown>{`[there](${href})`}</Markdown>)
+    await userEvent.click(screen.getByRole('button', { name: 'there' }))
+    await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key: 'src/a.py', lines }))
+  })
+
+  test.each([
+    ['shop.py:12', 'shop.py', { from: 12, to: 12 }],
+    ['README.md:3', 'README.md', { from: 3, to: 3 }],
+    ['shop.py:12:5', 'shop.py', { from: 12, to: 12 }],
+    ['shop.py:12-18', 'shop.py', { from: 12, to: 18 }],
+  ])('%s, a file at the project’s top level, is no web scheme: it opens at its line', async (href, key, lines) => {
+    inShop()
+    reads(true)
+    render(<Markdown>{`[there](${href})`}</Markdown>)
+    await userEvent.click(screen.getByRole('button', { name: 'there' }))
+    await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key, lines }))
+  })
+
+  test.each([
+    'javascript:12',
+    'javascript:alert(1)',
+    'JAVASCRIPT:12:5',
+    'data:12',
+    'data:text/html,x.py:12',
+    'vbscript:12',
+    'java.script:alert(1)',
+    'x.py:12+alert(1)',
+    'blob:12',
+  ])('%s stays refused: an empty address, never a button', href => {
+    inShop()
+    const { container } = render(<Markdown>{`[bad](${href})`}</Markdown>)
+    expect(container.querySelector('a')).toHaveAttribute('href', '')
+    expect(within(container).queryByRole('button')).toBeNull()
+  })
+
+  test.each([
+    ['lib/shop.js:190-193', 'lib/shop.js', { from: 190, to: 193 }],
+    ['shop.py:12', 'shop.py', { from: 12, to: 12 }],
+    ['README.md', 'README.md', undefined],
+    ['C:\\work\\shop\\src\\a.py', 'src/a.py', undefined],
+  ])('%s in backticks, as models write a path, opens it as a link to it does', async (text, key, lines) => {
+    inShop()
+    const read = reads(true)
+    const { container } = render(<Markdown>{`See \`${text}\`.`}</Markdown>)
+    expect(container.querySelector('button code.md-path')).toHaveTextContent(text)
+    await userEvent.click(screen.getByRole('button', { name: text }))
+    expect(read).toHaveBeenCalledWith(`/projects/p1/file?path=${encodeURIComponent(key)}`)
+    await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key, lines }))
+  })
+
+  test.each([
+    'src/',
+    'src/**/*.ts',
+    'and/or',
+    '/plan',
+    'npm test',
+    'os.path',
+    '../out.py',
+    '/etc/x.conf',
+    '.koloni/worktrees/r/a/tree/x.py',
+  ])('%s in backticks names no file of the project to open: no button', text => {
+    inShop()
+    const { container } = render(<Markdown>{`See \`${text}\`.`}</Markdown>)
+    expect(container.querySelector('p code')).toHaveTextContent(text)
+    expect(within(container).queryByRole('button')).toBeNull()
+  })
+
+  test('a path in backticks inside a link is the link’s own text, no button in it; one not there becomes its text', async () => {
+    inShop()
+    reads(false)
+    const { container } = render(
+      <Markdown>{'[`a.py`](src/a.py), [`b.py`](https://example.com/b.py) and `gone.py`'}</Markdown>,
+    )
+    expect(within(container).getAllByRole('button')).toHaveLength(2)
+    expect(container.querySelector('a button, button button')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'gone.py' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'gone.py' })).toBeNull())
+    expect(container.querySelector('code[title="Not a file of the project"]')).toHaveTextContent('gone.py')
   })
 
   test('one the server does not read becomes its text, the Workspace left shut', async () => {
@@ -252,7 +341,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     await userEvent.click(screen.getByRole('button', { name: 'gone' }))
     await waitFor(() => expect(container.querySelector('code.md-path')).toHaveTextContent('gone'))
     expect(screen.queryByRole('button', { name: 'gone' })).toBeNull()
-    expect(useApp.getState().filesOpen).toBe(false)
+    expect(shown()).toBeUndefined()
   })
 
   test.each([
@@ -264,6 +353,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     ['/etc/passwd'],
     ['file:///C:/Windows/win.ini'],
     ['file://server/share/x.pdf'],
+    ['file://server/x.py:12'],
     ['%2E%2E/outside.pptx'],
   ])('%s, outside the project, is its text: no link, no button, nothing asked', href => {
     inShop()

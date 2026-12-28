@@ -1,5 +1,5 @@
 // K-38b-sinirlar in the browser: on a narrow canvas an agent's window opens clear of the chat (where the stage has room
-// beside its column), beside the Workspace window without hiding it, and says on its header what came new while the
+// beside its column), over the file or the Workspace on its tab without hiding it, and says on its header what came new while the
 // user looked elsewhere.
 import { mkdirSync } from 'node:fs'
 import os from 'node:os'
@@ -26,11 +26,10 @@ for (const [width, height] of [
   [1440, 900],
 ] as const) {
   // At 1024 the chat's column (0.1.4) and the inspector leave about 224px of the stage: no room for the window beside
-  // the column (it lies over the chat, in front: move.ts placeWindow's shortcut). Workspace beside the column stands
-  // full height from 1400px only, so at 1024 the turn keeps the canvas above it.
+  // the column (it lies over the chat, in front: move.ts placeWindow's shortcut).
   const roomy = width > 1024
   for (const theme of ['light', 'dark'] as const) {
-    test(`K-38b-sinirlar ${width}x${height} (${theme}): an agent's window opens ${roomy ? 'off the chat, not over Workspace' : 'in front, off the message box'}, and counts what came new`, async ({
+    test(`K-38b-sinirlar ${width}x${height} (${theme}): an agent's window opens ${roomy ? 'off the chat, over the Workspace' : 'off the message box'}, and counts what came new`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height })
@@ -43,18 +42,18 @@ for (const [width, height] of [
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 20_000 })
 
-      // Workspace beside the chat, opened by its button, then the Lead picked (the inspector takes the stage's right)
-      // and its window opened.
+      // The Orchestrator picked (the inspector takes the stage's right), its window opened, and the Workspace on its tab
+      // beside the chat.
       const files = page.getByRole('region', { name: 'Workspace' })
-      await chat.getByRole('button', { name: /^Workspace/ }).click()
-      await expect(files).toBeVisible()
-      await expect(chat.getByRole('button', { name: /^Workspace/ })).toHaveAttribute('aria-expanded', 'true')
       const lead = page.locator('.react-flow__node-agent', { hasText: 'Orchestrator' })
       await lead.locator('.node-title').click()
       await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeVisible()
       await lead.locator('.node-title').dblclick()
       const window = page.getByRole('region', { name: 'Agent window' })
       await expect(window).toBeVisible()
+      await expect(window).toHaveAttribute('data-front', '')
+      await page.getByRole('tab', { name: /^Workspace/ }).click()
+      await expect(files).toHaveAttribute('data-front', '')
 
       const [stage, own, under, other] = [
         await box(page.locator('.stage')),
@@ -62,12 +61,9 @@ for (const [width, height] of [
         await box(chat),
         await box(files),
       ]
-      expect(holds(own, other) || holds(other, own)).toBe(false)
+      expect(holds(own, other)).toBe(false)
       if (roomy) expect(meets(own, under)).toBe(false)
-      else {
-        await expect(window).toHaveAttribute('data-front', '')
-        expect(meets(own, await box(chat.getByLabel('Message', { exact: true })))).toBe(false)
-      }
+      else expect(meets(own, await box(chat.getByLabel('Message', { exact: true })))).toBe(false)
       expect(
         own.x >= stage.x &&
           own.y >= stage.y &&

@@ -4,7 +4,6 @@ import type { ToolCall } from '../api/types'
 import { commandSeconds } from '../commands/commandStatus'
 import { StatusLabel } from '../shell/StatusLabel'
 import { useApp } from '../state/store'
-import { keyOf } from '../views/views'
 import type { End } from './toolRuns'
 import { shotOf, toolName, toolSummary, webNote } from './toolSummary'
 
@@ -74,7 +73,7 @@ const shotButton = (call: ToolCall, shot: string, cid: string) => (
     type="button"
     className="tool-row-shot"
     title="Open beside the chat"
-    onClick={() => useApp.getState().openFiles(keyOf(shot))}
+    onClick={() => useApp.getState().openFiles(shot)}
   >
     <img
       src={`/api/conversations/${cid}/views/${call.id}/${encodeURIComponent(shot.split('/').at(-1) ?? '')}`}

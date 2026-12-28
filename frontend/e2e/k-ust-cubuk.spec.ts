@@ -477,7 +477,8 @@ test('the open chat and the canvas’s row stand side by side: neither hides the
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await expect(chat.getByText('The reviewer found no problems.')).toBeVisible({ timeout: 20_000 })
-  const recent = page.locator('.canvas-row-left button')
+  const recent = page.locator('.work-row-canvas button')
+  const first = page.locator('.work-row .view-tab').first()
   const changes = page.getByRole('button', { name: /^Changes: Source Control/ })
   for (const beside of [false, true])
     for (const kept of ['340', '760']) {
@@ -495,7 +496,11 @@ test('the open chat and the canvas’s row stand side by side: neither hides the
       for (const width of [1800, 1366, 1210, 1200, 1199, 1000, 800, 761, 760, 390]) {
         await page.setViewportSize({ width, height: 700 })
         // (Under 1200 px the two lie over the page, on a phone over the chat too: that is theirs.)
-        const seen = [recent, changes, ...(beside && width < 1200 ? [] : [chat.locator('.chat-top')])]
+        const seen = [
+          width > 800 ? recent : first,
+          changes,
+          ...(beside && width < 1200 ? [] : [chat.locator('.chat-top')]),
+        ]
         await expect(async () => {
           for (const one of seen) expect(await covered(one), `at ${width}, the chat ${kept}`).toEqual([])
         }).toPass({ timeout: 10_000 })

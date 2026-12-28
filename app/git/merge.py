@@ -60,10 +60,11 @@ def merge_file(
     return code, out
 
 
-# What of a branch is never merged unasked: what tells git itself how to read the tree - which
-# files it leaves out, how it turns them on the way in and out, where submodules come from - and an
-# entry that is no file: a link (120000), a submodule (160000).
-GIT_OWN = frozenset({".gitattributes", ".gitmodules", ".gitignore", ".lfsconfig"})
+# What of a branch is never merged unasked: what tells git itself how to read the tree - how it
+# turns files on the way in and out (a program may run), where submodules come from - and an entry
+# that is no file: a link (120000), a submodule (160000). Not a .gitignore: it runs nothing, its
+# change shows and reverts, and a job done while the user was away stopped at one (27 Dec 2026).
+GIT_OWN = frozenset({".gitattributes", ".gitmodules", ".lfsconfig"})
 NOT_FILES = frozenset({"120000", "160000"})
 # A squash that stopped half way (`merge_branch`): what is in the user's tree, and its undo.
 HALF_SAID = (

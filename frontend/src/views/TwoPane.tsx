@@ -1,11 +1,9 @@
 /**
- * The Workspace window's body (slices 42a, 42c), as VS Code has it: the files on the left, as a tree
+ * What a tab beside the Canvas holds (slices 42a, 42c), as VS Code has it: the files on the left, as a tree
  * by their folders, and what is opened on the right. The tree is one stop in the tab order (arrows
  * within it); which folders are open is the caller's (it reads a folder as it opens), the files'
- * width as dragged is kept in this browser. In a narrow window the files are hidden at first, a
- * button away.
+ * width as dragged is kept in this browser.
  */
-import { SidebarSimple } from '@phosphor-icons/react'
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -41,8 +39,8 @@ export interface TreeFile {
 interface Props {
   /** What this browser keeps the files' width under. */
   name: string
-  /** What stands over the files: the "Files" kicker, or the Workspace's Files | Changes tabs. */
-  title?: ReactNode
+  /** The files beside what is opened, alone, or not shown (a button of the caller's shows and hides them). */
+  at: 'beside' | 'alone' | 'none'
   /** The tree's name for a screen reader: what it lists. */
   label?: string
   /** The top level in the order given; below it folders first, then files, by name. */
@@ -54,22 +52,15 @@ interface Props {
   /** A folder, by its key ('/' and its path), open or not. */
   isOpen(key: string): boolean
   onFolder(key: string, open: boolean): void
-  /** Above the tree, under its title. */
+  /** Above the tree. */
   head?: ReactNode
   /** Small buttons at a file's row's end (the Workspace's Show in folder); `current`: the row the arrows are on. */
   rowTools?(file: TreeFile, current: boolean): ReactNode
   children: ReactNode
 }
 
-/**
- * Narrower than this, a window has its files hidden at first. (520 less the 41px the Workspace window gives up to
- * end left of the canvas's buttons, K-66-kalan: it hides them on no stage where it did not before.)
- */
-const NARROW = 479
-const WIDTH = 200
-const LEAST = 120
-/** Dragged narrower than this, the files are hidden. */
-const GONE = 80
+const WIDTH = 250
+const LEAST = 170
 const STEP = 16
 
 /**
@@ -177,7 +168,7 @@ const chosen = (row: Row, selected: Props['selected'], reveal: Props['reveal'], 
 
 export function TwoPane({
   name,
-  title,
+  at: place,
   label = 'Files',
   files,
   selected,
@@ -191,19 +182,6 @@ export function TwoPane({
 }: Props) {
   const box = useWidth()
   const tree = useRef<HTMLDivElement>(null)
-  // (hidden at first in a narrow window)
-  const hiddenFirst = (box.width ?? Infinity) < NARROW
-  // Hidden or shown by the user; till then, as wide as the window allows.
-  const [shown, setShown] = useState<boolean | null>(null)
-  // The button pressed goes with what it hid or showed: the focus goes to the other one.
-  const toggled = useRef(false)
-  const hide = useRef<HTMLButtonElement>(null)
-  const show = useRef<HTMLButtonElement>(null)
-  function showFiles(yes: boolean) {
-    toggled.current = true
-    setShown(yes)
-  }
-  const open = shown ?? !hiddenFirst
   const [width, setWidth] = useState(() =>
     stored(`koloni-${name}-files-width`, WIDTH, read => typeof read === 'number' && read >= LEAST && read < 2000),
   )
@@ -221,12 +199,6 @@ export function TwoPane({
     // (as it is opened, not as the caller's callback changes)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, where])
-
-  useEffect(() => {
-    if (!toggled.current) return
-    toggled.current = false
-    ;(shown ? hide : show).current?.focus()
-  }, [shown])
 
   const rows = rowsOf(files, isOpen)
   // (its row is there once the folders over it are read)
@@ -276,7 +248,6 @@ export function TwoPane({
   // (a width kept in a wider window is held to this one)
   const across = Math.min(width, most)
   function resize(next: number) {
-    if (next < GONE) return setShown(false)
     const kept = Math.round(Math.max(LEAST, Math.min(most, next)))
     setWidth(kept)
     keep(`koloni-${name}-files-width`, kept)
@@ -304,22 +275,9 @@ export function TwoPane({
 
   return (
     <div ref={box.measure} className="two-pane">
-      {open && (
+      {place !== 'none' && (
         <>
-          <div className="two-pane-files" style={{ width: across }}>
-            <div className="two-pane-head">
-              {title ?? <span className="two-pane-title">Files</span>}
-              <button
-                ref={hide}
-                type="button"
-                className="icon-btn"
-                aria-label="Hide files"
-                title="Hide files"
-                onClick={() => showFiles(false)}
-              >
-                <SidebarSimple size={14} />
-              </button>
-            </div>
+          <div className="two-pane-files" style={place === 'alone' ? { flex: 1 } : { width: across }}>
             {head}
             <div ref={tree} role="tree" aria-label={label} className="tree" onKeyDown={onKeyDown}>
               {rows.map((row, n) => (
@@ -344,41 +302,29 @@ export function TwoPane({
                   {(row.file?.dot || row.changed) && (
                     <span className={row.changed ? 'tree-changed' : 'view-dot'} aria-hidden />
                   )}
-                  {row.file && <span className="tree-meta mono">{row.file.mark ?? row.file.meta}</span>}
+                  {row.file && <span className="tree-meta">{row.file.mark ?? row.file.meta}</span>}
                   {row.file && rowTools?.(row.file, n === current)}
                 </div>
               ))}
             </div>
           </div>
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize files"
-            aria-valuenow={across}
-            aria-valuemin={LEAST}
-            aria-valuemax={most}
-            tabIndex={0}
-            className="two-pane-edge"
-            title="Drag, or the arrow keys: wider or narrower; to the left edge, hidden"
-            {...edge}
-          />
+          {place === 'beside' && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize files"
+              aria-valuenow={across}
+              aria-valuemin={LEAST}
+              aria-valuemax={most}
+              tabIndex={0}
+              className="two-pane-edge"
+              title="Drag, or the arrow keys: wider or narrower"
+              {...edge}
+            />
+          )}
         </>
       )}
-      {!open && (
-        <div className="two-pane-rail">
-          <button
-            ref={show}
-            type="button"
-            className="icon-btn"
-            aria-label="Show files"
-            title="Show files"
-            onClick={() => showFiles(true)}
-          >
-            <SidebarSimple size={14} />
-          </button>
-        </div>
-      )}
-      <div className="two-pane-main">{children}</div>
+      {place !== 'alone' && <div className="two-pane-main">{children}</div>}
     </div>
   )
 }

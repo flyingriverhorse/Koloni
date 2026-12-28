@@ -640,11 +640,18 @@ class FileChangeDiffOut(BaseModel):
 
 
 class ProjectEntryOut(BaseModel):
-    """One file or folder of a project's tree, in the Files window."""
+    """One file or folder of a project's tree, in the Workspace."""
 
     name: str
     kind: Literal["dir", "file"]
     size: int | None  # a folder's: None
+
+
+class ProjectFoundOut(BaseModel):
+    """The project's files whose path holds the words looked for."""
+
+    paths: list[str]
+    more: bool  # the search ended before the tree did
 
 
 class SharedPathIn(BaseModel):
@@ -1467,6 +1474,8 @@ class BoardAgent(BaseModel):
     # Of its questions, its own: not KOLONİ's card about it (`Question.leave`). Only
     # these are said as the agent asking.
     own_questions: int
+    # Its cards for a secret, open while it works on.
+    secrets: int
 
 
 class BoardTurn(BaseModel):

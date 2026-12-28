@@ -136,3 +136,53 @@ def test_a_folder_lists_its_first_2000_entries(tmp_path):
     for n in range(2100):
         (tmp_path / f"f{n:04}.txt").touch()
     assert len(project_files.listing(str(tmp_path), "")) == 2000
+
+
+def test_a_file_is_found_by_its_name_in_any_folder_by_the_trees_own_rules(client, project_dir):
+    for path in ("src/Cart.py", "src/deep/cart_test.py", "node_modules/cart/cart.js", ".ssh/cart"):
+        (project_dir / path).parent.mkdir(parents=True, exist_ok=True)
+        (project_dir / path).write_text("x")
+    (project_dir / ".env.cart").write_text("TOKEN=s3cr3t")
+    pid = client.post("/api/projects", json={"name": "p", "root_path": str(project_dir)}).json()[
+        "id"
+    ]
+
+    def found(name):
+        return client.get(f"/api/projects/{pid}/files/find", params={"name": name}).json()
+
+    assert found("cart") == {"paths": ["src/Cart.py", "src/deep/cart_test.py"], "more": False}
+    assert found("deep\\CART")["paths"] == ["src/deep/cart_test.py"]
+    assert found(" ") == found("no such name") == {"paths": [], "more": False}
+
+
+def test_a_search_by_name_ends_and_says_there_may_be_more(tmp_path, monkeypatch):
+    (tmp_path / "a").mkdir()
+    for n in range(5):
+        (tmp_path / f"f{n}.txt").touch()
+    monkeypatch.setattr(project_files, "MOST_FOUND", 3)
+    assert project_files.find(str(tmp_path), "f") == {
+        "paths": ["f0.txt", "f1.txt", "f2.txt"],
+        "more": True,
+    }
+    monkeypatch.setattr(project_files, "FIND_SECONDS", 0)
+    assert project_files.find(str(tmp_path), "f") == {"paths": [], "more": True}
+
+
+def test_a_search_says_there_may_be_more_where_a_folder_was_not_looked_at_whole(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(project_files, "MOST_LISTED", 3)
+    for n in range(3):
+        (tmp_path / f"f{n}.txt").write_text("x")
+    assert project_files.find(str(tmp_path), "f0") == {"paths": ["f0.txt"], "more": False}
+    (tmp_path / "f3.txt").write_text("x")
+    assert project_files.find(str(tmp_path), "nothing") == {"paths": [], "more": True}
+
+
+def test_the_places_never_opened_are_reckoned_once_a_search(tmp_path, monkeypatch):
+    for name in ("one", "two", "three"):
+        (tmp_path / name).mkdir()
+    asked, places = [], project_files._inside
+    monkeypatch.setattr(project_files, "_inside", lambda root: asked.append(root) or places(root))
+    project_files.find(str(tmp_path), "f")
+    assert len(asked) == 1

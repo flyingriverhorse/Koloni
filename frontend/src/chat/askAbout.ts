@@ -65,6 +65,25 @@ export async function writerOf(path: string): Promise<Writer | null> {
   return { name: titleOf(last.agent_role), atWork: agent !== undefined && AT_WORK.has(agent.status) }
 }
 
+/** A quote of what is picked, put into the message box - the chat opened, the caret after it. */
+export async function askAbout(picked: Picked) {
+  const state = useApp.getState()
+  // (the branch the Workspace reads: one looked at, else the project's own)
+  const branch = (state.filesRef ?? state.gitBranch)?.replace(/^refs\/heads\//, '') ?? null
+  // (a commit's lines are of the file as it was there: neither the branch nor who wrote it last is theirs)
+  const now = picked.commit ? null : picked.path
+  const quote = quoteOf(picked, now ? await writerOf(now) : null, now ? branch : null)
+  const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
+  const was = state.drafts[key] ?? ''
+  state.setDraft(key, `${was}${was && !was.endsWith('\n\n') ? (was.endsWith('\n') ? '\n' : '\n\n') : ''}${quote}`)
+  state.showChatTab('Chat', true)
+  requestAnimationFrame(() => {
+    const box = document.querySelector<HTMLTextAreaElement>('.composer-input')
+    box?.focus()
+    box?.setSelectionRange(box.value.length, box.value.length)
+  })
+}
+
 const LINE = '.diff-line, .diff-half'
 
 /** A line's number: the new side's where a diff has two, the old one's for a removed line. */
