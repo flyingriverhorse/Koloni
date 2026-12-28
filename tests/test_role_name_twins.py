@@ -14,6 +14,8 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 TOOLS = ["read_file", "write_file", "run_command"]
 
 # (the role there, a name that reads as it)

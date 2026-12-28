@@ -62,6 +62,7 @@ def coder_off(client):
         session.commit()
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_wish_turns_candidates_are_held_to_the_roles_switch(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
@@ -118,6 +119,7 @@ MAIL = "Fix the typo in the page.\nDear team, the translator is away this week."
 WRAP = "The Translator's review found two typos. Fix them.\n\nThe user's words: go on"
 
 
+@pytest.mark.usefixtures("kept_roles")
 @pytest.mark.parametrize(
     ("content", "more", "opens"),
     [

@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import shutil
 import sys
@@ -8,15 +9,21 @@ import time
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 import app.main
 from app.config import Settings, load_settings
+from app.db.models import Role
 from app.db.session import upgrade_db
 from app.llm.model_client import ModelUnavailable, OwnStop
 from app.main import create_app
+from app.teams.roles import seed_builtin_roles
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.live_lock import pytest_collection_modifyitems as pytest_collection_modifyitems
+
+# The 31 roles 0.2.3 came with.
+OF_023 = Path(__file__).parent / "data" / "ready_roles_023.json"
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted"}
 
@@ -335,6 +342,23 @@ def project_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 def app(settings):
     return create_app(settings)
+
+
+@pytest.fixture
+def kept_roles(monkeypatch):
+    """The roles KOLONİ came with before 0.2.4 beside its six, as roles of the user's own - as one
+    they had changed is after migration 0262 - for a test that needs a kind the six have none of (a
+    Planner that reads and opens agents, a Translator that writes and runs nothing)."""
+
+    def seed(session):
+        seed_builtin_roles(session)
+        there = {one.casefold() for one in session.scalars(select(Role.name))}
+        for name, came in json.loads(OF_023.read_text("utf-8")).items():
+            if name.casefold() not in there:
+                session.add(Role(name=name, **came))
+        session.commit()
+
+    monkeypatch.setattr("app.main.seed_builtin_roles", seed)
 
 
 @pytest.fixture

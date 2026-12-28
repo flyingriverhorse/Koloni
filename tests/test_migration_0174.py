@@ -219,13 +219,3 @@ def test_a_saved_command_named_as_the_scout_takes_a_free_name(tmp_path):
     with sqlite3.connect(db) as conn:
         names = dict(conn.execute("SELECT id, name FROM own_commands WHERE id LIKE 'n%'"))
     assert names == {"n0": "scout-command-2", "n1": "Scout-command", "n2": "hive-keeper"}
-
-
-def test_an_agent_asking_for_an_old_name_is_told_the_new_one():
-    from app.teams.roles import was_named
-
-    assert was_named("Product owner") == " - Product owner is now the Hive keeper"
-    assert (
-        was_named(" assistant   product owner ") == " - assistant   product owner is now the Scout"
-    )
-    assert was_named("Coder") == ""

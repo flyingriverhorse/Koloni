@@ -5,6 +5,8 @@ Contract: see `tests/test_experts_scenarios.py`. An expert is offered `learn` at
 (no role lists it).
 """
 
+import pytest
+
 from app.db.models import OwnRequest
 from tests.test_chat_flow import text
 from tests.test_experts_scenarios import GUIDE, READS, learn
@@ -294,6 +296,7 @@ def test_an_expert_an_agent_makes_gets_its_tiles_whatever_its_maker_holds(
     assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_the_stock_planner_makes_an_expert_naming_learn_and_lookup(
     make_client, wait_run, project_dir
 ):

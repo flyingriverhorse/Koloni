@@ -72,38 +72,6 @@ from tests.turn_helpers import without_limits
 
 BEFORE = Path(__file__).with_name("agents_sent_before_memory.json")
 NEW_TOOLS = ("remember", "recall")
-LATER_ROLES = (
-    "Debugger",
-    "Architect",
-    "Security reviewer",
-    "Docs writer",
-    "Refactorer",
-    # slice 43
-    "UI designer",
-    "Data analyst",
-    "DevOps",
-    "Spec writer",
-    "Performance engineer",
-    "Database engineer",
-    "Dependency keeper",
-    "Translator",
-    "Summarizer",
-    # slice 52
-    "Hive keeper",
-    "Scout",
-    # K-takim-duzen
-    "Data engineer",
-    "ML engineer",
-    "Data scientist",
-    "Model evaluator",
-    "MLOps engineer",
-    # K-belge-ciktilari
-    "Designer",
-    # K-site-roller
-    "SEO specialist",
-    "Copywriter",
-    "Accessibility reviewer",
-)
 TASK = "REVIEW-TASK look at the project"
 # What changes memory is taken only from the app's own page, which says where it is from.
 ORIGIN = "http://127.0.0.1:8790"
@@ -269,25 +237,18 @@ def without_memory(tools):
             fn["description"] = fn["description"].replace(*by)
             # The reason for a pick came later too (slice 25c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("why", None)
-            # So did how hard the job is, and five built-in roles (slice 28a): one more
-            # input, and their five lines in the list of roles - no other word. (The tier
+            # So did how hard the job is, and the Security reviewer (slice 28a): one more
+            # input, and its line in the list of roles - no other word. (The tier
             # the Lead picks took that input's place, slice 81b.)
             tool["function"]["parameters"]["properties"].pop("tier", None)
             # And how hard its model thinks (slice 59a): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("effort", None)
             # And whose findings it carries (slice 84c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("findings_from", None)
-            for name in LATER_ROLES:
-                tool["function"]["description"] = tool["function"]["description"].replace(
-                    f"\n- {name} — {BUILTIN_ROLES[name].description}", ""
-                )
-            # And migration 0103's two experts, roles of the user's own (K-takim-duzen).
-            for topic in ("MLflow", "Databricks"):
-                tool["function"]["description"] = tool["function"]["description"].replace(
-                    f"\n- {topic} expert — Knows {topic}: carries its whole guide and answers "
-                    "from its sources.",
-                    "",
-                )
+            name = "Security reviewer"
+            tool["function"]["description"] = tool["function"]["description"].replace(
+                f"\n- {name} — {BUILTIN_ROLES[name].description}", ""
+            )
     return kept
 
 

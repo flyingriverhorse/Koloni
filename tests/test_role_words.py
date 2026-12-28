@@ -27,6 +27,8 @@ from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, role_id, spawn
 from tests.test_tools_switched_off import switch
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 
 @pytest.fixture(autouse=True)
 def _a_computer_it_can_use(monkeypatch):

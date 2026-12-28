@@ -28,6 +28,8 @@ from tests.test_session_agent import (
 from tests.test_spawn import begin, call, step
 from tests.test_steer_at_work import ECHOES, at_work
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 OPEN = ROLE_OPEN_HERE.format(role="Translator")
 
 

@@ -96,6 +96,7 @@ def test_a_word_enters_the_work_and_the_answer_its_report_wakes_and_the_steps_go
     assert head in str(model.calls_of["Lead"][-1][0]["content"])
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_the_word_is_theirs_and_the_plans_text_still_nobodys(make_client, wait_run, project_dir):
     word = "Ask the Docs writer. Always sign the commits. The model m2 is good at tests."
     asks = lambda quote, own: call(  # noqa: E731
@@ -150,6 +151,7 @@ def test_the_word_is_theirs_and_the_plans_text_still_nobodys(make_client, wait_r
     assert snap["conversation"]["permission_mode"] == "full_auto"
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_their_answer_in_the_work_names_a_role_as_under_a_message_of_theirs(
     make_client, wait_run, project_dir
 ):

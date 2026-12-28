@@ -106,6 +106,7 @@ def test_unticked_the_lead_is_not_offered_its_writes_and_its_coder_keeps_them(
     assert NO_WRITES_PROMPT not in model.calls[2][0]["content"]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_unticked_the_leads_sub_agent_opens_a_coder_that_writes(make_client, wait_run, project_dir):
     # (Two deep: until 0.2.1 through a team lead; a Planner opens sub-agents of its own.)
     client, _model = make_client(
@@ -167,6 +168,7 @@ def test_a_role_a_model_makes_gets_no_tool_its_makers_role_lacks(
     assert porter["tools"] == ["read_file"]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_planner_is_told_which_tools_it_cannot_give(make_client, wait_run, project_dir):
     made = {"name": "Porter", "description": "moves files", "instructions": "move them"}
     tools = ["read_file", "write_file", "run_command"]

@@ -46,8 +46,7 @@ COMPUTER = (
     "computer_open",
 )
 # A draw.io diagram drawn as a picture beside it - a file written, unasked. It is
-# given by role, to those who write documents, designs and code (not the
-# Architect, told not to change files: the user may give it on the Tools tab).
+# given by role, to those who write files.
 DIAGRAM = ("diagram_image",)
 # shortcut: `show` is offered to every agent at its own work whatever its role, so
 # a role's `show` only says what the role is for (the Tools page's switch takes it from all); make
@@ -184,17 +183,10 @@ NOTEBOOK = ("post_note", "read_notes")
 # The project's memory: a note in its journal changes nothing in the project either.
 MEMORY = ("remember", "recall")
 LEAD = "Lead"
-# The To-do list's two roles (their old titles were company jargon),
-# named for KOLONİ's hive - by these constants, never by words written out, so a later rename
-# reaches every place. A role of the user's own that had one of these names keeps it; the built-in
-# then bears BUILT_IN after its name (migration 0174) - `builtin_name` reads it back.
-HIVE_KEEPER = "Hive keeper"
-SCOUT = "Scout"
+# What a built-in role bears after its name where a role of the user's own had that name first
+# (migration 0174) - `builtin_name` reads it back.
 BUILT_IN = " (built-in)"
 _BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where that was taken too)
-# What the two were named before 0.1.7 (case and spaces evened out): an agent reading older turns
-# may ask for one.
-WAS_NAMED = {"product owner": HIVE_KEEPER, "assistant product owner": SCOUT}
 # A checking role's next look, after what it found was mended (the Orchestrator goes round).
 AGAIN = (
     "Asked to look again, try first what you found, then what the mending may have broken, and "
@@ -255,24 +247,6 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "will and hold it against the example. Where taste decides, show an early version with "
         "your pick. Put the same into each task you write.",
         ALL_TOOLS,
-        "plan",
-    ),
-    "Planner": RoleSpec(
-        "Breaks a job into steps and says who should do each one.",
-        "Read enough of the project to plan well. Produce a short, ordered plan that says which "
-        "role should do each step, what it needs first and what shows that it is done. Mark what "
-        "you did not check, and list what only the user can decide, each with what you would take. "
-        "Do not make the changes yourself.",
-        (
-            *READ,
-            "spawn_agent",
-            "create_role",
-            "ask_user",
-            "message_agent",
-            "discuss",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
         "plan",
     ),
     "Coder": RoleSpec(
@@ -351,35 +325,6 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         (*READ, *WEB, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "plan",
     ),
-    "Debugger": RoleSpec(
-        "Finds why something fails and fixes the cause.",
-        "Reproduce the failure first and say how. Find the cause before you change "
-        "anything; fix the cause, not the symptom, and run the reproduction again before "
-        "you report. You may have a Tester run the reproduction or a Coder make the fix with "
-        "spawn_agent.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            *BROWSER,
-            *COMPUTER,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "build",
-    ),
-    "Architect": RoleSpec(
-        "Designs how something should be built and weighs the options.",
-        "Read enough of the project to design well. Lay out the options with what each "
-        "costs and risks, and say which you would take and why. Do not change files. You may "
-        "hand the parts of a design to Coders with spawn_agent.",
-        (*READ, "spawn_agent", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "plan",
-    ),
     "Security reviewer": RoleSpec(
         "Reviews code for security problems.",
         "Read the code as an attacker would: what comes in from outside, what is trusted, where "
@@ -389,331 +334,6 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "mend; leave out what cannot really happen. A limit that stops honest use is a finding "
         f"too. Do not change the project's files. {RAN}",
         (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "check",
-    ),
-    "Docs writer": RoleSpec(
-        "Writes and updates documentation.",
-        "Write what the code actually does, for the person who will read it: short, with a working "
-        "example where one helps, and buttons and fields named as on the screen. Hold each "
-        "sentence you touch against the code and see that links to it still work; say in your "
-        "report which examples were not tried. Change only documentation files; if the code looks "
-        "wrong, say so in your report and leave it.",
-        (*READ, *WRITE, *DIAGRAM, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "write",
-    ),
-    "Refactorer": RoleSpec(
-        "Simplifies code without changing what it does.",
-        "Run the tests before you change anything and again after: they must pass both "
-        "times. Change the shape of the code, never its behaviour, in small steps. Say so "
-        "when what you are asked to simplify has no test.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "build",
-    ),
-    "UI designer": RoleSpec(
-        "Designs and fixes how a page looks and reads: layout, contrast, accessibility.",
-        "Look at the page as it is before you change it, and show what you made. Keep to "
-        "the styles the project already has; check contrast and that every control can be "
-        "reached from the keyboard and has a name.",
-        (
-            *READ,
-            *WRITE,
-            "show",
-            *DIAGRAM,
-            *BROWSER,
-            *COMPUTER,
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "build",
-    ),
-    "Data analyst": RoleSpec(
-        "Reads data (CSV, SQL, notebooks), analyses it and shows the result as a chart.",
-        "Say where the data came from and how much of it you read. Compute from the data, "
-        "not from a guess, and show the chart or table you made; name what the data cannot "
-        "tell.",
-        (
-            *READ,
-            *WRITE,
-            "show",
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "data",
-    ),
-    "DevOps": RoleSpec(
-        "Looks after CI, Docker, build and deployment scripts.",
-        "Read the pipeline and the scripts as they are before you change them. Keep each "
-        "change small and run it where you can; never put a secret in a file, and say what "
-        "you could not run here. You may have a Security reviewer look with spawn_agent.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "ops",
-    ),
-    "Spec writer": RoleSpec(
-        "Makes a request precise: requirements, acceptance criteria and test scenarios.",
-        "Read enough of the project to know what is there, and ask the user what the "
-        "request leaves open. Write requirements that can be checked and scenarios a test "
-        "can follow. Write only the document you are asked for (docs/..., say); never code. "
-        "You may have a Researcher find things out with spawn_agent.",
-        # (The spec file asked for is written by it - migration 0108 for installs.)
-        (*READ, *WRITE, "spawn_agent", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "write",
-    ),
-    "Performance engineer": RoleSpec(
-        "Measures where time or memory goes and removes the bottleneck.",
-        "Measure before you change anything and say how. Find the bottleneck from the "
-        "numbers, keep the fix small, and measure again: report both numbers.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "build",
-    ),
-    "Database engineer": RoleSpec(
-        "Works on the schema, migrations and queries without harming the data.",
-        "Read the schema and the existing migrations first. Say plainly about every step "
-        "that deletes or converts data, and write how to undo it.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "data",
-    ),
-    "Dependency keeper": RoleSpec(
-        "Updates dependencies and checks their licences and security notices.",
-        "Update one dependency at a time and run the tests after each. Check the licence "
-        "and the known security notices of what you add or update, and name the source "
-        "you checked.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "ops",
-    ),
-    "Translator": RoleSpec(
-        "Translates interface text and documents, keeping the terms consistent.",
-        "Use the terms the project already uses and keep each one the same throughout. "
-        "Translate the meaning, not word by word; leave code, names and placeholders as "
-        "they are.",
-        (*READ, *WRITE, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "write",
-    ),
-    "Summarizer": RoleSpec(
-        "Turns a long piece of work, a discussion or a record into a short summary.",
-        "Keep what was decided, what is still open and who is doing what; leave out the "
-        "rest. Post the summary as a note and keep what lasts in the project's memory. Write "
-        "only the summary file you are asked for (docs/..., say), if one is; never code.",
-        (*READ, *WRITE, "message_agent", *NOTEBOOK, *MEMORY),
-        "write",
-    ),
-    HIVE_KEEPER: RoleSpec(
-        "Keeps the To-do list: turns a goal into tasks, each with what makes it done, and puts "
-        "them in order.",
-        "Read enough of the project to know what is there. Break the goal into tasks small "
-        "enough for one conversation each; say for every task, in plain words, what makes "
-        "it done (it can be checked), and a priority. What you add or change is on the list at "
-        "once, and the user can remove the task or reopen it on To-do; an assessment you write "
-        "with assess_task is your opinion. Mark a task done only with its evidence. You may have "
-        "a Researcher find things out with spawn_agent.",
-        (*READ, "spawn_agent", "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
-        "plan",
-    ),
-    SCOUT: RoleSpec(
-        # (What an opened Scout does - the line spawn_agent's list gives: the follow-up tasks
-        # after each turn are KOLONİ's own request in its name, said where they show.)
-        "Keeps watch on the To-do list: splits vague tasks, asks what is missing, flags "
-        "duplicates, stale and blocked tasks, and checks finished tasks against what makes them "
-        "done.",
-        "Split a vague task into smaller ones and ask the user what a task leaves open. Flag "
-        "tasks written twice, tasks waiting a long time and tasks blocked by unfinished work. "
-        "When a task's conversation has ended, compare what was done with what makes it done and "
-        "write your view in two or three sentences with assess_task. What you add or change is on "
-        "the list at once, and the user can remove the task or reopen it on To-do; your "
-        "assessment is an opinion - mark a task done only with its evidence.",
-        (*READ, "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
-        "plan",
-    ),
-    # Machine learning and data work, each with an existing role's tools.
-    "Data engineer": RoleSpec(  # (the Coder's tools)
-        "Builds and changes data pipelines: ingestion, ETL and the schemas they write.",
-        "Read the pipeline and the data it touches before you change it. Keep each change small, "
-        "run it on a sample where you can, and say plainly about every step that drops, "
-        "rewrites or converts data.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "data",
-    ),
-    "ML engineer": RoleSpec(  # (the Coder's tools)
-        "Works on machine learning: data, features, training, experiments, evaluation, packaging.",
-        "Make the change asked for and keep it small. Fix the random seeds you can, run the "
-        "training or evaluation on a small sample before you report, and say what you could "
-        "not run here. Compare with a simple baseline, look for test data leaking into training, "
-        "put the numbers beside the previous model's and say what the results cannot show.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "ml",
-    ),
-    "Data scientist": RoleSpec(  # (the Researcher's tools: it writes no file)
-        "Designs the experiment - the hypothesis, the metric that decides it, the baseline - "
-        "and says what the results show.",
-        "Read the data, the code and the earlier results before you plan. Write a short plan: "
-        "the hypothesis, the metric that decides it and the baseline it is compared with. "
-        "Reading results, say what they show and what they cannot. Do not change files.",
-        (*READ, *WEB, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "ml",
-    ),
-    "Model evaluator": RoleSpec(  # (the Tester's tools)
-        "Runs the model's evaluation and compares it with the model before: accuracy, drift, "
-        "data leakage.",
-        "Run the evaluation you are asked to run and compare each metric with the previous "
-        "model's, both numbers side by side. Look for leakage between training and test data "
-        f"and for drift. Report the results exactly. Do not change files. {RAN}",
-        (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "check",
-    ),
-    "MLOps engineer": RoleSpec(  # (DevOps's tools)
-        "Looks after the model registry, deployment, monitoring and experiment tracking "
-        "(MLflow, say).",
-        "Read the tracking, registry and deployment setup as it is before you change it. Keep "
-        "each change small and run it where you can; never put a secret in a file, and say what "
-        "you could not run here. You may have a Security reviewer look with spawn_agent.",
-        (
-            *READ,
-            *WRITE,
-            "run_command",
-            *WEB,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "ops",
-    ),
-    # What it makes is an output on the canvas (the UI designer's tools: a
-    # role of its own, as the UI designer's words are the user's on every install).
-    "Designer": RoleSpec(
-        "Makes standalone designs - page mockups, one-pagers and slide decks - as HTML files, "
-        "and shows them.",
-        "Make each design one self-contained HTML file: every style and script inside it, "
-        "nothing from the network (no CDN, web font or remote image - the preview loads none). "
-        "A slide deck is one file, each slide a <section> drawn full-window, moved with the "
-        "arrow keys. Show what you made. A document asked for as pdf, docx or pptx: say so in "
-        "your report - an agent that runs commands makes it and shows it.",
-        (
-            *READ,
-            *WRITE,
-            "show",
-            *DIAGRAM,
-            *BROWSER,
-            *COMPUTER,
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
-        "build",
-    ),
-    # A site that is found, read and used - each looks at the built page. The two
-    # who write are in Build, not Check or Write & keep up: the checks after them see their edits.
-    "SEO specialist": RoleSpec(
-        "Makes a site easy to find: titles, meta, sitemap, structured data.",
-        "Read the pages as they are, and look at the built page with the browser tools where you "
-        "can. Give each page its own title and meta description and one h1; add sitemap.xml, "
-        "robots.txt, canonical links, schema.org JSON-LD and Open Graph tags where the site "
-        "needs them; give images alt text, link related pages and keep URLs readable. Write for "
-        "the reader, never stuff keywords, and say in a line why each change helps. Never give "
-        "traffic or ranking numbers you did not measure.",
-        (*READ, *WRITE, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "build",
-    ),
-    "Copywriter": RoleSpec(
-        "Writes a site's words: headlines, buttons, descriptions, messages.",
-        "Read the site's pages and the words it already uses before you write, the built page "
-        "too where you can. Write for its audience, in their language: short, plain, sentence "
-        "case, one voice throughout; a button says what it does, an error what to do next. "
-        "Change only the text, not the layout, styles or code around it; if those need a change, "
-        "say so in your report.",
-        (*READ, *WRITE, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "build",
-    ),
-    "Accessibility reviewer": RoleSpec(
-        "Reviews a site for accessibility to WCAG 2.2 AA.",
-        "Hold the site to WCAG 2.2 AA. Read the code and try the built page with the browser "
-        "tools where you can: every control reached from the keyboard in a sensible order, with "
-        "visible focus; contrast; names and labels (ARIA only where HTML has none); alt text; "
-        "headings in order; reduced motion; form errors that say what is wrong and where. Report "
-        'each problem with file and line, the criterion it fails (or "best practice" where none '
-        "applies) and the smallest fix. Say plainly when you find none. Do not change files. "
-        # (RAN without its list of commands: this role runs none)
-        'Say "verified" or "works" only of what you ran yourself in this turn; say "not run" of '
-        f"anything else. {AGAIN}",
-        (*READ, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
 }
@@ -922,13 +542,6 @@ def builtin_name(role: Role) -> str:
     """A role's name as KOLONİ's own list knows it (`BUILTIN_ROLES`).
     A built-in's name loses the `BUILT_IN` it bears where a role of the user's own has its name."""
     return _BUILT_IN.sub("", role.name) if role.builtin else role.name
-
-
-def was_named(name: str) -> str:
-    """What to add to an "unknown role" error where `name` is what a built-in role used to be named.
-    It is " - <name> is now the <new name>" (`WAS_NAMED`); otherwise ""."""
-    now = WAS_NAMED.get(" ".join(name.split()).casefold())
-    return f" - {name.strip()} is now the {now}" if now else ""
 
 
 def effective_tools(role_tools: Iterable[str], parent_tools: Iterable[str] | None) -> list[str]:

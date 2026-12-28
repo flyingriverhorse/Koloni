@@ -1,5 +1,7 @@
 """Slice 49: which model writes the plan, and what never plans."""
 
+import pytest
+
 from tests.fakes import ScriptedModel
 from tests.test_chat_flow import text
 from tests.test_claude_native import (  # noqa: F401  (a fixture)
@@ -69,6 +71,7 @@ def test_with_no_strongest_model_the_conversations_own_writes_the_plan(
     assert client.patch(f"/api/conversations/{cid}", json={"plan_first": True}).status_code == 200
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_plan_first_plans_with_the_planner_role_switched_off(
     team,
     wait_run,

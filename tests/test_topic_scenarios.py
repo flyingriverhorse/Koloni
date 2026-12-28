@@ -231,6 +231,7 @@ def test_going_on_with_an_agent_counts_against_the_turns_agents(make_client, wai
     assert [a["name"] for a in agents_of(snap, second["id"])] == ["Lead", "Reviewer"]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_continued_agent_has_what_its_role_may_do_today(make_client, wait_run, project_dir):
     spawn_one = step(call("spawn_agent", {"role": "Refactorer", "task": OLD_TASK}, "s1"))
     go_on = step(call("message_agent", {"to": "Refactorer", "message": MORE}, "m1"))

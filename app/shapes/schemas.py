@@ -3617,7 +3617,7 @@ class BacklogDecideIn(BaseModel):
 
 
 class BacklogDrafter(BaseModel):
-    """Who "Write it with the Hive keeper" asks (`api.backlog._drafter`): its provider and
+    """Who "Split into tasks" asks (`api.backlog._drafter`): its provider and
     model (None: its default), or why nobody is asked now."""
 
     why: str | None
@@ -3634,7 +3634,7 @@ class BacklogDraftIn(BaseModel):
 
 class DraftStory(BaseModel):
     title: str
-    # Short lines the Hive keeper would have its notebook keep.
+    # Short lines its notebook is to keep.
     notes: list[str] = []
     tasks: list[BacklogTaskIn]
 

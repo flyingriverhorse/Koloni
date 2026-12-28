@@ -19,7 +19,6 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
-from app.teams.roles import HIVE_KEEPER
 from app.teams.team import quoted
 from app.todo import stories
 from app.todo.likeness import alike as alike
@@ -240,9 +239,9 @@ def wait_for(session: Session, task: BacklogTask, after: list[str]) -> None:
 ENDED = stories.ENDED  # (a turn's statuses once it is over)
 
 
-# "Write it with the Hive keeper": the user's rough note as stories and their tasks, the way that
-# role breaks work down (`roles.py`), asked once with no tools. Nothing is saved: the page shows
-# them to add (`add_tree`). No goal: To-do's goal level is hidden (its rows are kept).
+# "Split into tasks": the user's rough note as stories and their tasks, asked of a model once with
+# no tools. Nothing is saved: the page shows them to add (`add_tree`). No goal: To-do's goal level
+# is hidden (its rows are kept).
 DRAFT_MOST, DRAFT_STORIES = 12, 4
 DRAFT = (
     "You are asked one thing: to write the user's note as To-do tasks of a software project, "
@@ -389,9 +388,7 @@ def add_tree(session: Session, project_id: str, tree: dict, created_by: str) -> 
         )
         if one.get("notes"):
             notes = [("decision", note) for note in one["notes"]]
-            stories.add_notes(
-                story, notes, HIVE_KEEPER, session.get_one(Project, project_id).pass_env
-            )
+            stories.add_notes(story, notes, "KOLONİ", session.get_one(Project, project_id).pass_env)
         story_ids.append(story.id)
         for fields in one["tasks"]:
             put(fields, story.id)

@@ -1,12 +1,16 @@
 """Slice 81b's edges: what the acceptance set (tests/test_agents_teams_scenarios.py) leaves open -
 what the Lead is told of the roles it may open, and the record the Agents page draws."""
 
+import pytest
+
 from tests.kept_helpers import WHY, patch_role, spawn
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import not_the_users, text
 from tests.test_spawn import begin, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, tiered
+
+pytestmark = pytest.mark.usefixtures("kept_roles")
 
 OWN = {"Origin": ORIGIN}
 

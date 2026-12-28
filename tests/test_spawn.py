@@ -18,6 +18,8 @@ from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 READ = ["list_dir", "read_file", "search", "view_image"]  # (28e)
 NOTEBOOK = ["post_note", "read_notes"]
 MEMORY = ["remember", "recall"]

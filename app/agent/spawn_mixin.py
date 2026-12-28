@@ -72,7 +72,6 @@ from app.teams.roles import (
     role_tools,
     shown_name,
     title_of,
-    was_named,
 )
 from app.teams.team import (
     ClosedToAgents,
@@ -740,7 +739,7 @@ class SpawnMixin(OpenHereMixin):
                         f"{agent.name} is an agent of this turn, not a role: "
                         "message_agent reaches it"
                     )
-            raise ToolError(f"unknown role: {wanted}{was_named(wanted)}. Available roles: {known}")
+            raise ToolError(f"unknown role: {wanted}. Available roles: {known}")
         if shut:
             raise ToolError(f"{shut}. Available roles: {known}")
         if tier is not None and len(why or "") > MAX_WHY:
@@ -966,8 +965,8 @@ class SpawnMixin(OpenHereMixin):
             if role is None:
                 raise ToolError(
                     f"{earlier.name} cannot be gone on with: its role, {earlier.role}, no longer "
-                    f"exists{was_named(earlier.role)} - it will not come back: open a sub-agent in "
-                    "a role that exists with spawn_agent and tell it what it needs to know."
+                    "exists - it will not come back: open a sub-agent in a role that exists with "
+                    "spawn_agent and tell it what it needs to know."
                 )
             conversation = session.get_one(Conversation, ctx.cid)
             # Going on with an agent opens one: the same door as spawn_agent's.

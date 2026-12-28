@@ -577,6 +577,7 @@ def test_a_skills_script_and_a_program_are_not_run_once_commands_are_off(
     assert snap["commands"] == [] and computer.did("open") == []
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_sub_agents_own_sub_agent_is_given_none_either(make_client, wait_run, project_dir):
     client, model, _pid, cid = began(
         make_client,

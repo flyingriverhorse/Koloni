@@ -601,6 +601,7 @@ def test_two_open_questions_of_one_name_the_oldest_is_answered_first(monkeypatch
     asyncio.run(scenario())
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_sub_agents_question_goes_to_the_orchestrator_not_its_opener(
     make_client, wait_run, project_dir
 ):
@@ -901,6 +902,7 @@ def finished(holder, *names):
     return check
 
 
+@pytest.mark.usefixtures("kept_roles")
 @pytest.mark.parametrize("deep", [False, True])
 def test_a_question_in_a_reply_turn_the_orchestrator_waits_for_lets_its_wait_go(
     make_client, wait_run, project_dir, deep

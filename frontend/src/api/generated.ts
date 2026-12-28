@@ -2806,10 +2806,9 @@ export interface paths {
         put?: never;
         /**
          * Draft Tasks
-         * @description The user's rough note written as tasks by a model asked once, with no tools, as the
-         *     Hive keeper breaks a goal (`backlog.DRAFT`): nothing is saved - the page shows them, and
-         *     each is added by the user's word. What it spends is on Usage as KOLONİ itself, in this
-         *     project.
+         * @description The user's rough note written as tasks by a model asked once, with no tools
+         *     (`backlog.DRAFT`): nothing is saved - the page shows them, and each is added by the user's
+         *     word. What it spends is on Usage as KOLONİ itself, in this project.
          */
         post: operations["draft_tasks_api_projects__project_id__backlog_draft_post"];
         delete?: never;
@@ -2827,7 +2826,7 @@ export interface paths {
         };
         /**
          * Read Drafter
-         * @description Who "Write it with the Hive keeper" asks first - its provider and model (None: its
+         * @description Who "Split into tasks" asks first - its provider and model (None: its
          *     default) - or why nobody is asked now.
          */
         get: operations["read_drafter_api_projects__project_id__backlog_drafter_get"];
@@ -2850,7 +2849,7 @@ export interface paths {
         put?: never;
         /**
          * Add Tree
-         * @description The Hive keeper's draft - a goal, its stories and their tasks, as the user changed it -
+         * @description The draft - a goal, its stories and their tasks, as the user changed it -
          *     added at once by the user's word: the tasks todo, each the user's (`backlog.add_tree`).
          */
         post: operations["add_tree_api_projects__project_id__backlog_tree_post"];
@@ -5811,7 +5810,7 @@ export interface components {
         };
         /**
          * BacklogDrafter
-         * @description Who "Write it with the Hive keeper" asks (`api.backlog._drafter`): its provider and
+         * @description Who "Split into tasks" asks (`api.backlog._drafter`): its provider and
          *     model (None: its default), or why nobody is asked now.
          */
         BacklogDrafter: {
