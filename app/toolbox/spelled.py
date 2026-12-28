@@ -17,6 +17,7 @@ TO_USER = frozenset(
         "update_plan",
         "note_decision",
         "suggest_preference",
+        "suggest_role",
         "note_model",
         "remember",
     }

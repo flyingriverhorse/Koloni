@@ -13,7 +13,7 @@ from app.agent.ctx import Ctx
 from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
 from app.db.work_words import sent_into_work
-from app.teams.roles import closed, find_role, list_roles, names_said, title_of, typed_said
+from app.teams.roles import closed, find_role, list_roles, names_said, title_of, typed_said, visible
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import CLOSED_AGAIN
 
@@ -67,11 +67,14 @@ class OpenHereMixin:
         """The roles that are off and the user's own words name in the chat of `run_id`, each with
         the place of the last answer they did, and when (`_users_words`): never one of theirs from
         before they switched the role off (`Role.off_at`)."""
-        roles = session.execute(select(Role.name, Role.created_by_agent, Role.created_at)).all()
+        scope = visible(session.get_one(Run, run_id).conversation_id)
+        roles = session.execute(
+            select(Role.name, Role.created_by_agent, Role.created_at).where(scope)
+        ).all()
         off = {
             name.casefold(): at
             for name, at in session.execute(
-                select(Role.name, Role.off_at).where(Role.enabled.is_(False))
+                select(Role.name, Role.off_at).where(scope, Role.enabled.is_(False))
             )
         }
         if not off:
@@ -146,7 +149,7 @@ class OpenHereMixin:
         closed in it again. Its record is the call itself, which `_named` reads. ToolError for a
         role no word of theirs opened."""
         with self._factory() as session:
-            role = find_role(session, str(args.get("role") or ""))
+            role = find_role(session, str(args.get("role") or ""), ctx.cid)
             open_here = self._said_in_chat(session, ctx.run_id)
         if role is None or role.name.casefold() not in open_here:
             raise ToolError("role: one that is off, and that the user named in this chat")
@@ -157,4 +160,4 @@ class OpenHereMixin:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those
         that are on, and those the user's message names (`_named`)."""
         named = self._named(session, ctx.run_id)
-        return [title_of(r.name) for r in list_roles(session) if not closed(r, named)]
+        return [title_of(r.name) for r in list_roles(session, ctx.cid) if not closed(r, named)]

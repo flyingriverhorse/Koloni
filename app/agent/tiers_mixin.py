@@ -484,7 +484,7 @@ class TiersMixin:
             return None
         with self._factory() as session:
             agent = session.get_one(Agent, child.agent_id)
-            role = find_role(session, child.role)
+            role = find_role(session, child.role, child.cid)
             provider = session.get(Provider, child.provider_id) if child.provider_id else None
             said, failure, _resets, refused = self._failed[child.agent_id]
             if (
@@ -671,7 +671,7 @@ class TiersMixin:
         if child.provider_id is None:
             return ""
         with self._factory() as session:
-            role = find_role(session, child.role)
+            role = find_role(session, child.role, child.cid)
             provider = session.get(Provider, child.provider_id)
             if role is None or provider is None or role.provider_id or role.models:
                 return ""

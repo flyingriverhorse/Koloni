@@ -7,6 +7,19 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 
+class ChatRoleOut(BaseModel):
+    id: str
+    description: str = ""
+    instructions: str = ""
+    sources: list[str] = []
+    tools: list[str]
+    servers: list[str]
+    skills: list[str]
+    model: str
+    why: str
+    kept: bool = False
+
+
 class QuestionNoteOut(BaseModel):
     """What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
     "asked" the question's note, "reminder" and "ended" KOLONİ's later notes of it, "line" its chat

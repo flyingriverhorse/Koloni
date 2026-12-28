@@ -1142,7 +1142,9 @@ class Role(Base):
     __tablename__ = "roles"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
-    # One line shown to a model choosing a sub-agent.
+    chat_id: Mapped[str | None] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    maker_id: Mapped[str | None] = mapped_column(String(32))
+    proposal_id: Mapped[str | None] = mapped_column(String(32))
     description: Mapped[str] = mapped_column(Text, default="")
     # Added to the system prompt of an agent with this role.
     instructions: Mapped[str] = mapped_column(Text, default="")
@@ -1152,10 +1154,7 @@ class Role(Base):
     # The model agents in this role use; None means the conversation's.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
-    # The models its agents are tried on first, in the user's order
-    # ({"provider_id", "model_id"}); one not had now (past its limit, down, not to be picked)
-    # is passed over for the next, and after them come the role's own model, then its tier
-    # (`app.teams.team.would_run`). None or empty: none.
+    # Models to try before its own model and tier, in user order.
     models: Mapped[list | None] = mapped_column(JSON, default=None)
     # Where the role has no model of its own: always the first model the user gave this tier
     # ("fast" | "balanced" | "strongest") among what may be picked for the role - the user's

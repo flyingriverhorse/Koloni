@@ -49,6 +49,7 @@ from app.teams.roles import (
     LOOKUP,
     closed,
     find_role,
+    grants,
     list_roles,
     off_told,
     on_record_as,
@@ -248,24 +249,45 @@ class TalkMixin:
         )
         return seen + self.commands.output_of(self.commands.server(ctx.cid, command.id), since)
 
+    def _bounded(self: "AgentRunner", ctx: Ctx) -> Ctx:
+        """Apply later revocations to calls, including a CLI calling an old schema."""
+        if not ctx.depth:
+            return ctx
+        with self._factory() as session:
+            role = find_role(session, ctx.role, ctx.cid)
+            if role is None or (role.chat_id is None and not role.proposal_id):
+                return ctx
+            tools, servers, _ = grants(session, role)
+        if set(ctx.tools) <= set(tools) and set(ctx.mcp) <= set(servers):
+            return ctx
+        return replace(
+            ctx,
+            tools=tuple(t for t in ctx.tools if t in tools),
+            mcp=tuple(s for s in ctx.mcp if s in servers),
+        )
+
     def _offered(
         self: "AgentRunner", ctx: Ctx, tools, always: bool = False, show: bool = False
     ) -> list[dict]:
         """The schemas of `tools` for this agent, as things stand right now."""
+        ctx = self._bounded(ctx)
         serving = self._serving_offered(ctx, tools)
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.
             off = tools_off(session)
             if "run_command" not in ctx.tools:
                 off |= {"computer_open"}  # (it is a command: `ComputerMixin._program_opened`)
-            tools = [tool for tool in tools if tool not in off]
+            give = []
+            if "create_role" in tools and (maker := find_role(session, ctx.role, ctx.cid)):
+                give = [tool for tool in grants(session, maker)[0] if tool not in off]
+            tools = [tool for tool in tools if tool not in off and tool in ctx.tools]
             # (and what is offered by its tools: its skills' scripts, the Orchestrator's own)
             ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool not in off))
             roles = []
             if "spawn_agent" in tools:
                 # Only those it may open now: on, or named.
                 named = self._named(session, ctx.run_id)
-                roles = [role for role in list_roles(session) if not closed(role, named)]
+                roles = [role for role in list_roles(session, ctx.cid) if not closed(role, named)]
             # Read at every step, like the roles: what the user unticks is gone at once.
             team = (
                 guide(list_providers(session), models_dev.load(self.settings.runtime_root))
@@ -328,6 +350,7 @@ class TalkMixin:
             others,
             earlier,
             show and "show" not in off,
+            give,
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = knows.one_look_up(schemas)  # (one look-up tool)
@@ -407,9 +430,9 @@ class TalkMixin:
         if ctx.answering or ctx.discussion:
             may &= ANSWER_TOOLS
         project_id = session.get_one(Conversation, ctx.cid).project_id
-        if not knows.used_here(session, find_role(session, ctx.role), project_id):
+        if not knows.used_here(session, find_role(session, ctx.role, ctx.cid), project_id):
             may -= {LEARN, LOOKUP}
-        return off_told(session, ctx.role, off & may)
+        return off_told(session, ctx.role, off & may, ctx.cid)
 
     def _earlier(self: "AgentRunner", ctx: Ctx) -> list[topics.Earlier]:
         """The agents of earlier turns of the topic that this agent can go on with, read off the
@@ -1200,7 +1223,7 @@ class TalkMixin:
                 )
             except backlog.Refused as exc:
                 raise ToolError(str(exc)) from None
-            run, lead = session.get(Run, ctx.run_id), find_role(session, ctx.role)
+            run, lead = session.get(Run, ctx.run_id), find_role(session, ctx.role, ctx.cid)
             has = set(lead.tools if lead else ()) - tools_off(session)
             plans = bool(run and run.plan_turn and not ctx.depth and "change_task" in has)
             session.commit()

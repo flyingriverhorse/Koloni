@@ -10,6 +10,10 @@ class NoteMarks:
     blocks: Mapped[dict | None]
 
     @property
+    def chat_role(self) -> dict | None:
+        return (self.blocks or {}).get("chat_role") if self.role == "koloni" else None
+
+    @property
     def question(self) -> dict | None:
         """KOLONİ's note or line of a sub-agent's question to the Orchestrator - its part, the
         question, its Talk row and how it ended (`lead_questions._mark`) -, for the page alone:

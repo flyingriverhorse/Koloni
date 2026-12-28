@@ -644,11 +644,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
   /** What an event of the open conversation says changed elsewhere: read again. */
   function readAgainOn(type: string) {
-    // An agent added a role: the Agents page and the next spawn should know it.
-    if (type === 'role.created')
-      void get()
-        .loadRoles()
-        .catch(() => {})
     // A skill was added (by you, or an agent on Full auto's judge's word), and given to roles.
     if (type === 'skill.created') void Promise.all([get().loadRoles(), get().loadSkills()]).catch(() => {})
     // The project's memory changed, here or in another conversation: if it is on

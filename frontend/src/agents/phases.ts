@@ -70,7 +70,7 @@ const WRITES = new Set([
   'claude__MultiEdit',
   'claude__NotebookEdit',
 ])
-const ASKS = new Set(['ask_user', 'create_role'])
+const ASKS = new Set(['ask_user'])
 /** Phases that take the next call of their kind; the others stand alone (each has a row to act on). */
 const GROUPS = new Set<PhaseKind>(['read', 'change', 'beside', 'command', 'talked', 'tool'])
 
@@ -335,7 +335,7 @@ const LINES: Record<PhaseKind, (state: ConvState, phase: Phase) => { title: stri
     result: callMarks(calls),
   }),
   asked: (_, { calls }) => ({
-    title: calls[0].name === 'create_role' ? 'Asked you for a new role' : 'Asked you a question',
+    title: 'Asked you a question',
     result: working(calls) ? 'waits for you' : callMarks(calls),
   }),
   tool: (_, { calls }) => ({

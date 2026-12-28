@@ -1,5 +1,6 @@
 """The agent's tools: schemas sent to the model and the code that runs them."""
 
+import copy
 import difflib
 import json
 import re
@@ -161,9 +162,8 @@ TOOL_SCHEMAS.append(
 )
 CREATE_ROLE_SCHEMA = _fn(
     "create_role",
-    "Create a new role that sub-agents can be opened in, when none of the existing roles "
-    "fits a job. The role is kept for later turns. List only tools your own role has: one it "
-    "lacks is refused.",
+    "Use a fitting role first. If none fits, make one for this chat only. "
+    "Give it just what it needs from your own tools, servers and skills.",
     {
         "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
         "description": {"type": "string", "description": "One line: what the role is for."},
@@ -171,17 +171,19 @@ CREATE_ROLE_SCHEMA = _fn(
         "tools": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "Tool names the role may use, from: list_dir, read_file, search, "
-            "write_file, edit_file, run_command, web_search, http_request, read_page, notify, "
-            "spawn_agent, create_role, add_skill, ask_user, message_agent, discuss, "
-            "read_backlog, add_task, change_task, assess_task, post_note, read_notes, remember, "
-            "recall, learn, lookup.",
+            "description": "Tool names from your role.",
         },
+        "servers": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "MCP server names.",
+        },
+        "skills": {"type": "array", "items": {"type": "string"}, "description": "Skill names."},
+        "model": {"type": "string", "description": "Model name as for spawn_agent."},
         "knows": {
             "type": "string",
             "description": "Optional, for an expert (a role that carries a whole knowledge and "
-            "can be asked): what it knows, in a word or two (Stripe). It is given ask_user, learn "
-            "and lookup too; those two need a knowledge.",
+            "can be asked): what it knows, in a word or two (Stripe).",
         },
         "sources": {
             "type": "array",
@@ -829,6 +831,13 @@ WEB_SCHEMAS = {
 }
 
 
+def _creation(given) -> dict:
+    schema = copy.deepcopy(CREATE_ROLE_SCHEMA)
+    props = schema["function"]["parameters"]["properties"]
+    props["tools"]["description"] = "Choose from: " + ", ".join(given)
+    return schema
+
+
 def tool_schemas_for(
     agent_tools,
     roles,
@@ -838,6 +847,7 @@ def tool_schemas_for(
     others=(),
     earlier=(),
     show: bool = False,
+    give=(),
 ) -> list[dict]:
     """The schemas of the tools one agent may use, in their fixed order.
     message_agent is offered when somebody can be reached, or `always`: a CLI session is
@@ -854,7 +864,7 @@ def tool_schemas_for(
     schemas += [
         schema
         for name, schema in (
-            ("create_role", CREATE_ROLE_SCHEMA),
+            ("create_role", _creation(give) if give else CREATE_ROLE_SCHEMA),
             ("add_skill", ADD_SKILL_SCHEMA),
             ("ask_user", ASK_USER_SCHEMA),
             ("run_command", ASK_SECRET_SCHEMA),

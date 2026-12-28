@@ -248,8 +248,21 @@ The most tokens one agent of the role may use ([What stops an agent](step-limits
 **Close** leaves what you filled in for later: **New role** shows it again, also after another page. **Cancel** throws it
 away.
 
-An agent can make a role too, at once and without asking you. The role gets no tool its maker lacks; an expert gets **Ask
-questions**, **Look up** and **Learn** all the same. A name that reads like another role's is refused.
+### A role for one chat
+
+When no role fits, an agent can make one just for this chat. Open **Made a role for this chat** to see its tools,
+MCP servers, skills and model. It can only use tools, servers and skills its maker still has and you have switched on.
+Its model must be open to agents. This also applies to experts.
+
+If the role did its job well and would help elsewhere, the Orchestrator asks whether to keep it. The same happens if you
+say you want the role again, for example: *I will check price lists like this often, I want a role for it.*
+
+The question says why. Open **What it is told, and all it may use** to read the role's instructions, tools and sources first.
+**Keep this role** adds it to **Agents** for every chat, with no more than what is shown there. If its maker has lost a
+tool since, or its model is closed to agents now, the role goes without it. If you do nothing, the role goes when the
+chat is deleted. What an expert learned stays on the project's **Knowledge** page.
+
+If a name is taken only in another chat, the new role gets a number, including when you create it on **Agents**.
 
 ## History
 

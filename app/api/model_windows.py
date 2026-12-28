@@ -69,7 +69,7 @@ def _known(request: Request) -> list[tuple[ModelWindowOut, object]]:
     copy = models_dev.load(request.app.state.settings.runtime_root)
     found = []
     with request.app.state.session_factory() as session:
-        roles = session.scalars(select(Role)).all()
+        roles = session.scalars(select(Role).where(Role.chat_id.is_(None))).all()
         for provider in list_providers(session):
             for name in _names(provider, roles):
                 # (What a run is measured against: a CLI's own catalogue is only the Models page's.)

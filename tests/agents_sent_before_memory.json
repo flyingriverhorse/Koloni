@@ -423,7 +423,7 @@
    "type": "function",
    "function": {
     "name": "create_role",
-    "description": "Create a new role that sub-agents can be opened in, when none of the existing roles fits a job. The role is kept for later turns. List only tools your own role has: one it lacks is refused.",
+    "description": "Use a fitting role first. If none fits, make one for this chat only. Give it just what it needs from your own tools, servers and skills.",
     "parameters": {
      "type": "object",
      "properties": {
@@ -444,7 +444,25 @@
        "items": {
         "type": "string"
        },
-       "description": "Tool names the role may use, from: list_dir, read_file, search, write_file, edit_file, run_command, spawn_agent, create_role, ask_user, message_agent, discuss, post_note, read_notes."
+       "description": "Choose from: list_dir, read_file, search, view_image, write_file, edit_file, show, diagram_image, run_command, web_search, http_request, read_page, browser_open, browser_screenshot, browser_click, browser_type, browser_key, browser_scroll, browser_read, browser_console, notify, spawn_agent, create_role, ask_user, message_agent, discuss, learn, lookup, post_note, read_notes, remember, recall"
+      },
+      "servers": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "MCP server names."
+      },
+      "skills": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Skill names."
+      },
+      "model": {
+       "type": "string",
+       "description": "Model name as for spawn_agent."
       }
      },
      "required": [

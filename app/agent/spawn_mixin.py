@@ -67,9 +67,9 @@ from app.llm.providers import (
 from app.teams import handoff
 from app.teams.roles import (
     closed,
-    effective_tools,
     find_role,
     named_role,
+    role_tools,
     shown_name,
     title_of,
     was_named,
@@ -303,6 +303,29 @@ def _first_for(session, role: Role, would: Would) -> list[Entry]:
         )
 
     return sorted(would.pick_from, key=after)
+
+
+def role_model(
+    session, role: Role, conversation: Conversation, model: object, caps: tuple[str, ...]
+) -> None:
+    """Resolve the same named pick as spawn_agent before saving it on a chat role."""
+    if model is None or model == "":
+        return
+    if not isinstance(model, str) or not model.strip():
+        raise ToolError("model must be a model name")
+    would = would_run(session, role, conversation, tools=role_tools(session, role, caps))
+    try:
+        picked, named, _ = settled(_first_for(session, role, would), None, model.strip(), None)
+        entry, name = choose(would.pick_from, picked or "", named)
+    except ValueError:
+        raise ToolError(f"no model named {model.strip()} is available to agents") from None
+    provider = session.get_one(Provider, entry.provider_id)
+    name, refused, _ = for_agent(would, role, provider, name, None, not_listed(provider, name))
+    if refused:
+        raise ToolError(refused.to_agent)
+    if why := would.cannot_pick.get(entry.name) or past_its_limit(session, provider):
+        raise ToolError(why)
+    role.provider_id, role.model_id = provider.id, name
 
 
 def _past_limit(
@@ -594,7 +617,7 @@ class SpawnMixin(OpenHereMixin):
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut, unmoved, fell = False, None, None, "", None
         with self._factory() as session:
-            role = named_role(session, wanted)
+            role = named_role(session, wanted, ctx.cid)
             conversation = session.get_one(Conversation, ctx.cid)
             named = self._named(session, ctx.run_id)
             untiered = _untiered(role, tier)
@@ -618,7 +641,7 @@ class SpawnMixin(OpenHereMixin):
                 session,
                 role,
                 conversation,
-                tools=effective_tools(role.tools, self._caps(ctx)) if role else None,
+                tools=role_tools(session, role, self._caps(ctx)) if role else None,
                 tier=None if shut or named_model else tier,
             )
             provider, model_name = would.provider, would.model_id
@@ -653,7 +676,7 @@ class SpawnMixin(OpenHereMixin):
             # (The user's word holds also where the role runs on what they named already.)
             whose = users or (named_model and "own")
             if chosen and whose == "own" and not shut and role is not None:
-                tools = effective_tools(role.tools, self._caps(ctx))
+                tools = role_tools(session, role, self._caps(ctx))
                 if went := _past_limit(session, role, conversation, tools, provider, model_name):
                     would, fell = went
                     provider, model_name, chosen = would.provider, would.model_id, False
@@ -909,7 +932,7 @@ class SpawnMixin(OpenHereMixin):
         ToolError, among them: its role is gone, or shut to this turn - a stop last time is no
         refusal."""
         with self._factory() as session:
-            role = find_role(session, earlier.role)
+            role = find_role(session, earlier.role, ctx.cid)
             if role is None:
                 raise ToolError(
                     f"{earlier.name} cannot be gone on with: its role, {earlier.role}, no longer "
@@ -923,7 +946,7 @@ class SpawnMixin(OpenHereMixin):
                 raise ToolError(f"{earlier.name} cannot be gone on with: {shut}")
             past = session.get_one(Agent, earlier.agent_id)  # (the agent gone on with)
             # On the tier it was opened on, as a fresh agent of its role given that tier.
-            tools = effective_tools(role.tools, self._caps(ctx))
+            tools = role_tools(session, role, self._caps(ctx))
             would, tier = carried(session, role, conversation, past, tools)
             provider, model_name, chosen = would.provider, would.model_id, False
             before = self._ran_on_before(
@@ -1021,7 +1044,7 @@ class SpawnMixin(OpenHereMixin):
         if outside_rule(role, provider, model_name) or not on_list(provider, model_name):
             return None
         model = _in_its_chat(ctx, self.providers.client(provider, model_name))
-        tools = effective_tools(role.tools, self._caps(ctx))
+        tools = role_tools(session, role, self._caps(ctx))
         if cannot_pick(_needs_its_tools(model, tools), provider.name, tools, role.name):
             return None
         return provider.id, model_name
@@ -1069,7 +1092,7 @@ class SpawnMixin(OpenHereMixin):
                 f"limit of {max_agents} sub-agents per turn reached. Do the rest yourself.",
             )
             caps = self._caps(ctx)
-            tools = effective_tools(role.tools, caps)
+            tools = role_tools(session, role, caps)
             # PAID_SWITCH: KOLONİ's move of it, or its opener's pick, onto a provider paid per
             # token - a fact on its record and told, nobody asked.
             paid = self._paid_for(session, ctx, role, conversation, provider, tools, tier)

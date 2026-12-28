@@ -35,7 +35,6 @@ export const EVENT_TYPES = [
   'discussion.updated',
   'discussion_post.created',
   'board.posted',
-  'role.created',
   // A skill an agent added.
   'skill.created',
   'question.created',

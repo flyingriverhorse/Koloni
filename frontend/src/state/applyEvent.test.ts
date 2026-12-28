@@ -438,7 +438,6 @@ test('an event that changes nothing hands back the very state it was given', () 
   expect(applyEvent(s, 5, 'run.started', run)).toBe(s)
   expect(applyEvent(s, 3, 'view.shown', {})).toBe(s)
   for (const type of [
-    'role.created',
     'skill.created',
     'memory.changed',
     'backlog.changed',
