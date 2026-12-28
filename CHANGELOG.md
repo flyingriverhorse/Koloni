@@ -73,6 +73,7 @@ How to write an entry (every release looks the same):
 - **Chat**: the card for a plan written by a Codex model holds the plan. Before, a last line such as "I cannot change files here" could stand on it instead ([docs](docs/use/plan-first.md)).
 - **Chat**: once one agent's work goes into your project, the other cards that wait show at once what is now in their way. Before, you saw it only after you pressed **Merge** ([docs](docs/use/workspace.md#put-in-uncommitted)).
 - **Canvas**: the Canvas stays in front when you go to it while an answer is being written. What an agent shows then waits in its tab, with a mark ([docs](docs/use/workspace.md)).
+- **Full auto**: an agent may delete a file it wrote itself on the way, such as a page made only to look at. KOLONİ tells its judge that the file was not there before your message and is as the agent left it ([docs](docs/use/permissions-judge.md)).
 - **Chat**, **Canvas**: one-line texts of questions and results no longer show the `**` of bold words.
 - **Permissions** at **Full auto**: “Open a pull request and merge it once the checks are green” no longer holds back the push of your branch. Only the merge waits for the checks ([docs](docs/use/permissions-judge.md#what-needs-its-name)).
 - **Permissions** at **Full auto** now tell the judge to allow an edit you asked for when a command writes it, and to refuse losing the rest of the file unless you asked for that too ([docs](docs/use/permissions-judge.md)).

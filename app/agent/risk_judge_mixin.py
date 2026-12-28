@@ -25,6 +25,7 @@ from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
 from app.agent.judge_mixin import by_now, unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
+from app.agent.made_here import MADE, named_in, written
 from app.checked import ledger, proof
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
@@ -1107,8 +1108,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 return None
             own = project_map.own_test(project.test_commands, command, cwd) and not must
             earlier = self._risk_earlier(session, ctx)
+            made = written(session, ctx.cid) if harm and known else {}
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
+        if made and (
+            own_made := await asyncio.to_thread(named_in, command, made, root, cwd or ".")
+        ):
+            facts = [*facts, command_facts.context_fact("made", MADE, names=own_made)]
         plain, path, program, digest, exact = await asyncio.to_thread(
             _looked,
             "program",
