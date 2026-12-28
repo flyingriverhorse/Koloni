@@ -1020,7 +1020,7 @@ async def test_a_page_that_goes_elsewhere_as_its_address_is_read_is_read_again(
     asked, send, moved_on = [], one._send, "Inspected target navigated or closed"
 
     async def moved(method, params=None, session=None):
-        if method == "Runtime.evaluate":
+        if method == "Runtime.evaluate" and params["expression"] != browser._KIND_JS:
             asked.append(params["expression"])
             if len(asked) <= moves:
                 raise browser.BrowserError(f"{method}: {moved_on}")
