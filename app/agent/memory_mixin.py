@@ -453,13 +453,15 @@ class MemoryMixin:
                 if koloni or left is not None
                 else None
             )
+        # (As kept now: `target` may be from when a note was left. One cut short and told to go on
+        # is still at the same look: counted from its start.)
+        at = self._ctxs.get(target.agent_id, target)
         if kind == "continue" and previous == "completed":
-            # (One cut short and told to go on is still at the same look: counted from its start.)
-            target = self._ctxs[target.agent_id] = replace(target, look_from=last_call or 0)
+            at = self._ctxs[target.agent_id] = replace(at, look_from=last_call or 0)
         now_on = self._role_now(target)
         inbound_id = self._reply_turn_send(ctx, target, body, koloni, inbound_id, left)
 
-        turn = replace(now_on, calls_from=last_call or 0, in_turn=True)
+        turn = replace(now_on, calls_from=last_call or 0, look_from=at.look_from, in_turn=True)
         if kind == "answer":
             turn = replace(
                 turn,
