@@ -171,17 +171,13 @@ def plain(value, root: str):
             ),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
             *(" " + RAN, " " + WHO_SPLITS),
-            " " + ASK_NOT_REPORT,
-            " " + handoff.REPORT_PROMPT,
+            *(" " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
             "\n\n" + handoff.HEAD,
             " " + ASKED_IN_WORDS,
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
-            # (0.2.0, 0.2.1; as told with a browser and, in the tests, no computer)
-            "\n\n" + looked_at(TESTS_YOURS, ("browser_screenshot",)),
-            "\n\n" + looked_at(OWN_TESTS, ("browser_screenshot",)),
-            "\n\n" + REVIEW_YOURS,
-            "\n\n" + FAULTS_YOURS,
+            *("\n\n" + looked_at(one, ["browser_screenshot"]) for one in (TESTS_YOURS, OWN_TESTS)),
+            *("\n\n" + REVIEW_YOURS, "\n\n" + FAULTS_YOURS),
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
             # JSON keeps its letters as they are)
