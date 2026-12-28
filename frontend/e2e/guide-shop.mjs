@@ -59,13 +59,8 @@ const README = `# Tea shop
 
 A small web shop for tea.
 
-## Run it
-
-    python shop.py
-
-## Run the tests
-
-    python -m pytest
+    python shop.py      # run it
+    python -m pytest    # run the tests
 `
 
 /** The shop's files, committed; a picture may leave one out, or change one. */

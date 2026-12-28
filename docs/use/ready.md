@@ -74,6 +74,8 @@ to approve, a request for a secret, and **Merge** or **Take in** once the chat a
 An Orchestrator question stays there if you chose to wait without a time limit. A question with a countdown
 stays where it was asked.
 
+![A card over the message box: Merge koloni/coder-… into main? with the new README's lines, Merge and Discard; in the chat above it a line says that it waits for you](../images/first-merge.png)
+
 Press the short line in the conversation to go straight to that card. Once you answer, the result appears
 there. If several cards need you, the oldest appears first. Use **Previous card** and **Next card** beside
 “1 of 3” to move between them.
