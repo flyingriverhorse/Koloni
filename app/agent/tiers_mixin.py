@@ -563,7 +563,7 @@ class TiersMixin:
             # shortcut: a subscription past its step-down share (`plan_used`) is not stepped
             # down here as `Would.pick` does: the tier's next is taken; step it down too if a
             # move is seen landing on one.
-            # (Nor, past a limit, another account of its CLI: `another_account`.)
+            # (Nor, past a limit, another account of its CLI, the chat's too: `another_account`.)
             found, _passed = would.with_room(
                 (
                     (entry, name)

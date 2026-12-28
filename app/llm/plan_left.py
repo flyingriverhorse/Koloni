@@ -91,7 +91,9 @@ def plan_known(session: Session, provider: Provider) -> dict:
     now = datetime.now(UTC)
     reading = _reading(session, provider, now)
     windows = [w for w in _known(reading, now) if _whole(w) or w["name"] == CHAT]
-    return {**reading, "windows": windows} if windows else {}
+    # (Said to be reached, of a window not known now: that says nothing of those left.)
+    reached = reading.get("reached") and len(windows) == len(reading["windows"])
+    return {**reading, "windows": windows, "reached": reached} if windows else {}
 
 
 def used_up(name: str, reading: dict, model: str | None) -> str | None:
