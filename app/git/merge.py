@@ -71,6 +71,11 @@ HALF_SAID = (
     " - what it wrote is in your working tree and index; `git reset --merge` undoes it, "
     "keeping your own uncommitted edits"
 )
+WRITTEN_OVER = "{files} would be written over: move it aside first"
+ASSUMED = (
+    "{files}: git is told to assume it unchanged, and a merge could throw your edits in it away - "
+    "keep a copy of them, run `git update-index --no-assume-unchanged <file>`, then try again"
+)
 HALF_SQUASH = (
     "a half-done squash is in your tree (files staged or unmerged): `git reset "
     "--merge` undoes it - nothing is merged until then"
@@ -110,23 +115,44 @@ def _touched(
     return found
 
 
-def _in_the_way(project: Path, git: str, touched: Iterable[str]) -> set[str]:
-    """Of the paths a branch changes, those git would merge over unasked: the project has the
-    file on disk and git does not track it (untracked, or one git ignores - `.env`, a local
-    config: git takes those for its own to write over), or a folder above it is no plain folder
-    there (a file git ignores where the branch needs a folder - `build` - a link, a junction)."""
+def _letters(project: Path, git: str) -> dict[str, str]:
+    """The files git tracks, by path, each with its letter in `ls-files -v`."""
     code, out, said = core._in(
         project,
         git,
         *core.UNASKED,
         "ls-files",
+        "-v",
         "-z",
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
     )
     if code != 0:
         raise core.Refused(f"git ls-files failed: {core._text(out, said)[-core.TAIL :]}")
-    tracked = {one.decode("utf-8", "replace") for one in out.split(b"\0") if one}
+    lines = (one.decode("utf-8", "replace") for one in out.split(b"\0") if one)
+    return {line[2:]: line[0] for line in lines}
+
+
+def _assumed(project: Path, git: str, ref: str) -> list[str]:
+    """The files marked assume-unchanged (a small letter) that a merge of `ref` may write. Where the
+    user edited one, git's merge stops half way with it as it was committed, the edit in no object
+    (2.53; not so a step forward, a rebase, or a file marked skip-worktree). What `ref` changed, and
+    what is new here since the two parted: git may take it for one `ref` changed under its old
+    name."""
+    marked = {path for path, letter in core._letters(project, git).items() if letter.islower()}
+    if not marked:
+        return []
+    here = core._touched(project, git, "HEAD", f"{ref}...")
+    new = {path for path, (letter, _mode) in here.items() if letter == "A"}
+    return sorted(marked & (new | core._touched(project, git, ref).keys()))
+
+
+def _in_the_way(project: Path, git: str, touched: Iterable[str]) -> set[str]:
+    """Of the paths a branch changes, those git would merge over unasked: the project has the
+    file on disk and git does not track it (untracked, or one git ignores - `.env`, a local
+    config: git takes those for its own to write over), or a folder above it is no plain folder
+    there (a file git ignores where the branch needs a folder - `build` - a link, a junction)."""
+    tracked = core._letters(project, git)
 
     def odd(rel: str) -> bool:  # (a folder above: anything but a plain folder git does not track)
         place = project / rel
@@ -813,10 +839,11 @@ def merge_branch(
     Looked at again first, as `branch_look` does, and Refused, with why, with nothing changed:
     the project is not on `into` (the branch the card named), or - `start` - no longer holds
     that commit; something is staged (it would go into the commit); a file git would write over
-    unasked (`_in_the_way`). Where git stops half way on a conflict met since, or the commit
-    fails, what it wrote stays for the user, and the refusal says so (`HALF_SAID`: the next look's
-    "half" holds every merge until they settle it) - nothing is reset by KOLONİ: what the user
-    staged meanwhile is theirs. A squash that changed nothing leaves nothing (its SQUASH_MSG).
+    unasked (`_in_the_way`), or one it is told to assume unchanged (`_assumed`). Where git stops
+    half way on a conflict met since, or the commit fails, what it wrote stays for the user, and the
+    refusal says so (`HALF_SAID`: the next look's "half" holds every merge until they settle it) -
+    nothing is reset by KOLONİ: what the user staged meanwhile is theirs. A squash that changed
+    nothing leaves nothing (its SQUASH_MSG).
     shortcut: a file the user makes in the milliseconds between that look and git's write is
     still written over (git takes an untracked one for its own); hold the files if ever seen."""
     git, folder, now = core._on_a_branch(project)
@@ -829,9 +856,11 @@ def merge_branch(
     if core._in(project, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] != 0:
         raise core.Refused("changes are staged in the project: commit or unstage them first")
     ref = tip
+    if marked := core._assumed(project, git, ref):
+        raise core.Refused(core.ASSUMED.format(files=", ".join(marked[:5])))
     touched = core._touched(project, git, ref)
     if way := sorted(core._in_the_way(project, git, touched)):
-        raise core.Refused(f"{', '.join(way[:5])} would be written over: move it aside first")
+        raise core.Refused(core.WRITTEN_OVER.format(files=", ".join(way[:5])))
     off = core._no_filters(project, git, core.SHORT_SECONDS, merges=True)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:

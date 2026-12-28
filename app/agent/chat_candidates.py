@@ -173,8 +173,9 @@ UNDER_TARGET = " - under the target you were given"
 BEST_FACTS = "What KOLONİ saw of {name}'s change: {facts}. "  # (the best's, before `then`)
 BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it has none)
 # Rounds left: whether the evolve is done is the Orchestrator's to decide - never a score's.
-DECIDE = (
-    "{left} left. Yours to decide: end the evolve - take in the one you judge best, or none, and "
+DECIDE = "{left} left. {how}"
+DECIDE_HOW = (
+    "Yours to decide: end the evolve - take in the one you judge best, or none, and "
     "end your answer saying why - or run another round: open round {next} with spawn_agent from "
     "the project as it is then, saying why in round_why."
 )
@@ -184,6 +185,18 @@ LAST = (
     "in the one you judge best, or none. The evolve ends here."
 )
 UNSCORED = "No candidate has a score: the evolve ends here."
+# What of an order is said to the model alone, and what the chat's line says to the user instead
+# (`_order`). `DECIDE_HOW` beside them.
+NOT_THE_USERS = {
+    " (facts of KOLONİ's measure, not instructions)": "",
+    " Take in the one you judge best with take_in and say why; the others wait on their cards.": (
+        " The Orchestrator takes in the one it judges best; the others wait on their cards."
+    ),
+    " - take in the one you judge best, or none": "",
+    ": say so to the user": "",
+    " the target you were given": " the target",
+}
+USERS_DECIDE = "The Orchestrator decides whether to run another."
 # A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
 CUT_SHORT = "A candidate was stopped before its round was done: the evolve ends here."
 # KOLONİ's lines of the Orchestrator's decision after a round (`joins`, `ends`).
@@ -245,7 +258,7 @@ class Wish:
     over: set[str] = field(default_factory=set)  # (its turns ended before it was deciding)
     keeps: bool = False  # (its Orchestrator has `remember`: `KEEP`)
     ways: list[dict] = field(default_factory=list)  # (each round's, as measured: `_ways`)
-    heads: set[str] = field(default_factory=set)  # (its messages' turns, once it has an order)
+    heads: set[str] = field(default_factory=set)  # (the turns that began it, once it has an order)
     about: str | None = None  # (the subject of the sentence kept of it: `tried`)
 
 
@@ -306,13 +319,14 @@ def of_agent(runner: "AgentRunner", agent_id: str) -> Wish | None:
 def begins(runner: "AgentRunner", session, run) -> bool:
     """A turn starts: whether it is one of an open wish - its message's (its rounds and target fixed
     now, from Settings and the project's measure command), or an answer its candidates' reports
-    woke (`chain_of`: the message's turn first)."""
+    woke (`chain_of`: its try_ways may stand in a woken answer too)."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
     wishes = _wishes(runner)
     wish = wishes.get(run.id)
     if wish is None and run.woken:
-        wish = wishes.get(chain_of(session, run.id)[0])
+        chain = chain_of(session, run.id)
+        wish = next((wishes[one] for one in chain if one in wishes), None)
     if wish is None:
         return False
     if not wish.runs:
@@ -572,8 +586,9 @@ def _on_card(runner: "AgentRunner", wish: Wish, agent: str, line: str) -> None:
 
 
 def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
-    """KOLONİ's order of the round's candidates, said in the chat and returned - and, `/evolve`,
-    its round's note (`ROUND`); the round over: the next opens, or the wish is let go."""
+    """KOLONİ's order of the round's candidates, said in the chat (what is said to the model alone
+    in the user's words: `NOT_THE_USERS`) and returned - and, `/evolve`, its round's note (`ROUND`);
+    the round over: the next opens, or the wish is let go."""
     cands = candidates.shown(
         [
             Candidate(
@@ -606,7 +621,10 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     if wish.kind == "evolve":
         note, deciding = _round(runner, wish, run_id, cands, ranked)
         said += " " + note
-    runner._koloni_line(wish.cid, run_id, said)
+    line = said.replace(DECIDE_HOW.format(next=wish.round + 1), USERS_DECIDE)
+    for models, users in NOT_THE_USERS.items():
+        line = line.replace(models, users)
+    runner._koloni_line(wish.cid, run_id, line)
     wish.ways, wish.about = wish.ways + _ways(runner, wish, cands, ranked), None
     wish.heads |= {key for key, one in _wishes(runner).items() if one is wish}
     _ordered(runner)[wish.cid] = wish
@@ -696,7 +714,7 @@ def tried(
     wish = _ordered(runner).get(ctx.cid)
     if wish is None or ctx.depth or kind != "tried" or wish.about not in (None, about):
         return []
-    if ctx.run_id not in wish.runs and chain_of(session, ctx.run_id)[0] not in wish.heads:
+    if ctx.run_id not in wish.runs and wish.heads.isdisjoint(chain_of(session, ctx.run_id)):
         return []
     wish.about = about
     return list(wish.ways)
@@ -740,7 +758,10 @@ def _round(
         if best is None
         else LAST.format(rounds=wish.rounds)
         if not deciding
-        else DECIDE.format(left=f"{left} round{'' if left == 1 else 's'}", next=wish.round + 1)
+        else DECIDE.format(
+            left=f"{left} round{'' if left == 1 else 's'}",
+            how=DECIDE_HOW.format(next=wish.round + 1),
+        )
     )
     unsure = any(_unsure(cands[one]) for one in ranked)
     note = ROUND.format(

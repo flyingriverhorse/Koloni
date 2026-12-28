@@ -71,7 +71,7 @@ export function CommitFiles({ projectId, sha }: { projectId: string; sha: string
   if (files === null) return null
   if (typeof files === 'string') return <p className="scm-note">{files}</p>
   if (files.length === 0)
-    return <p className="scm-note">No file to show: it changed none, or only secrets, links and submodules.</p>
+    return <p className="scm-note">No file to show: it changed none, or only links and submodules.</p>
   return (
     <div className="scm-commit-files">
       {files.slice(0, MOST_FILES).map((file, n) => (

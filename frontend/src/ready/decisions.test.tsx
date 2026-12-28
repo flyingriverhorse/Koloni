@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Command, Decision, DecisionLog } from '../api/types'
 import { Decisions, type LoadDecisions, madeSince, useDecisions } from './Decisions'
-import { heardOf, markdown, markdownRow, weekStart } from './decisionLog'
+import { heardOf, markdown, markdownRow, stamp, weekStart } from './decisionLog'
 import { useApp } from '../state/store'
 import { command, conversation, convState, question } from '../test-fixtures'
 import { unaskedCommands } from '../chat/waiting'
@@ -19,6 +19,9 @@ afterEach(() => vi.unstubAllGlobals())
 
 const NOW = new Date(2026, 10, 25, 12, 0)
 const at = (hour: number, minute: number) => new Date(2026, 10, 25, hour, minute).toISOString()
+/** A time of today as the rest of the page writes it. */
+const clock = (hour: number, minute: number) =>
+  new Date(2026, 10, 25, hour, minute).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
 const answer: Decision = {
   id: 'answer:q1',
@@ -174,20 +177,19 @@ test('the Markdown: when, who and KOLONİ’s sentence as they are; a quote, an 
     [
       'Decided for you (Today):',
       '',
-      '- 04:40 · Orchestrator · Answered a question for you: ` Which database for the tests? ` → ` SQLite ` · why: ` they make one in a temp folder `',
-      "- 03:55 · Your rule · Ran a command without asking, on a line of this project's rules: ` rm -rf build ` · why: `` see ![x](https://evil.example/a.png?k=1) and `code` @octocat <img src=x> # heading ``",
+      `- ${clock(4, 40)} · Orchestrator · Answered a question for you: \` Which database for the tests? \` → \` SQLite \` · why: \` they make one in a temp folder \``,
+      `- ${clock(3, 55)}` +
+        " · Your rule · Ran a command without asking, on a line of this project's rules: ` rm -rf build ` · why: `` see ![x](https://evil.example/a.png?k=1) and `code` @octocat <img src=x> # heading ``",
       '',
       'The judge let 3 commands run.',
     ].join('\n'),
   )
   // A row of before today says its day.
-  const before = markdown(
-    { rows: [{ ...task, at: new Date(2026, 10, 23, 22, 5).toISOString() }], judge_fine: 0, more: false },
-    'This week',
-    NOW,
-  )
-  expect(before).toMatch(
-    /^- \S+ 22:05 · Orchestrator · Decided on a task the Scout proposed: ` Fix the login timeout ` → ` Add `/m,
+  const monday = new Date(2026, 10, 23, 22, 5).toISOString()
+  const before = markdown({ rows: [{ ...task, at: monday }], judge_fine: 0, more: false }, 'This week', NOW)
+  expect(stamp(monday, NOW)).toContain(new Date(monday).toLocaleDateString(undefined, { weekday: 'short' }))
+  expect(before).toContain(
+    `\n- ${stamp(monday, NOW)} · Orchestrator · Decided on a task the Scout proposed: \` Fix the login timeout \` → \` Add \``,
   )
 })
 

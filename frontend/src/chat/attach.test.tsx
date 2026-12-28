@@ -217,6 +217,20 @@ describe('the chips of the next message', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).toBeNull()
   })
+
+  test('a file of the project: what is named like a secret is not among them', async () => {
+    const file = { kind: 'file' as const, size: 1, secret: false }
+    vi.spyOn(api, 'get').mockResolvedValue([
+      { ...file, name: '.env', secret: true },
+      { ...file, name: 'hello.py' },
+    ])
+    inChat([])
+    await userEvent.click(screen.getByRole('button', { name: 'Attach' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'A file of the project…' }))
+    const picker = await screen.findByRole('dialog', { name: 'A file of the project' })
+    expect(await within(picker).findByRole('button', { name: 'hello.py' })).toBeInTheDocument()
+    expect(within(picker).queryByRole('button', { name: '.env' })).toBeNull()
+  })
 })
 
 describe('what a file is said to be', () => {

@@ -82,12 +82,12 @@ function besideRows({ views, fresh, agents, who }: Sources): TreeFile[] {
 /** The folders read, each entry under its folder: a file by its key, a folder by its path under the root. */
 const readRows = ({ root, read, nameIn }: Sources): TreeFile[] =>
   Object.entries(read).flatMap(([folder, { list }]) =>
-    (list ?? []).map(({ name, kind }) => {
+    (list ?? []).map(({ name, kind, secret }) => {
       const path = folder ? `${folder}/${name}` : name
       const isFolder = kind === 'dir'
       const id = isFolder ? `${root.key}/${path}` : keyOf(path)
       if (!isFolder) nameIn(id, path)
-      return { id, path: `${root.name}/${path}`, folder: isFolder, title: path, meta: '' }
+      return { id, path: `${root.name}/${path}`, folder: isFolder, title: path, meta: secret ? 'secret' : '' }
     }),
   )
 

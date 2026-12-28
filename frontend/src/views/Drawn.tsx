@@ -59,7 +59,8 @@ export function PdfView({ src, path }: { src: string; path: string }) {
   )
 }
 
-export function Note({ src }: { src: string }) {
+/** A note, drawn from `src`; `onFailed`: it is not given there. */
+export function Note({ src, onFailed }: { src: string; onFailed?: () => void }) {
   const [text, setText] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -68,7 +69,11 @@ export function Note({ src }: { src: string }) {
       .then(answer => (answer.ok ? answer.text() : Promise.reject(answer.status)))
       .then(
         read => !gone && (setText(read), setFailed(false)),
-        () => !gone && setFailed(true),
+        () => {
+          if (gone) return
+          setFailed(true)
+          onFailed?.()
+        },
       )
     return () => {
       gone = true

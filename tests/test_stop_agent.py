@@ -114,10 +114,11 @@ def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project
                 step(call("spawn_agent", {"role": "Coder", "task": "run the tests"}, "s1")),
                 text("it was stopped"),
             ],
-            # (a secret asked for by its name: its card waits - 0.2.1: a command and a file tool's
-            # write wait on none)
+            # (a secret asked for by its name, and again, which waits on its card - 0.2.1: a
+            # command and a file tool's write wait on none)
             "Coder": [
                 step(call("ask_secret", {"name": "API_KEY", "why": "tests"}, "w1")),
+                step(call("ask_secret", {"name": "API_KEY", "why": "tests"}, "w2")),
                 text("never"),
             ],
         },
@@ -129,7 +130,7 @@ def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project
             t for t in s["tool_calls"] if t["name"] == "ask_secret" and t["status"] == "pending"
         ]
 
-    snap = until(client, cid, asked)
+    snap = until(client, cid, lambda s: statuses(s).get("Coder") == "waiting" and asked(s) and s)
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -137,7 +138,7 @@ def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project
     # Its opener's call came back with it - no try-again advice for a Stop.
     told = tool_result(model.calls_of["Lead"][1], "s1")
     assert "Coder failed: stopped by the user" in told and "another model" not in told
-    assert len(model.calls_of["Coder"]) == 1
+    assert len(model.calls_of["Coder"]) == 2
 
 
 def test_stop_from_another_origin_is_403(make_client, wait_run, project_dir):

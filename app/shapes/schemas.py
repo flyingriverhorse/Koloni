@@ -645,6 +645,7 @@ class ProjectEntryOut(BaseModel):
     name: str
     kind: Literal["dir", "file"]
     size: int | None  # a folder's: None
+    secret: bool  # named like one: shown to the user, given to no model
 
 
 class ProjectFoundOut(BaseModel):
@@ -1007,10 +1008,12 @@ class GitOut(BaseModel):
 
 class GitChangeOut(BaseModel):
     """A file changed in the working tree and not committed, for the Workspace's Changes tab: its
-    path from the project, and git's letter - M, A, D, R (by its new path), ? untracked."""
+    path from the project, and git's letter - M, A, D, R (by its new path; `was`: the old one, left
+    out for any other), ? untracked."""
 
     path: str
     status: Literal["M", "A", "D", "R", "?"]
+    was: str | None = None
 
 
 class FileHistoryOut(BaseModel):
@@ -1486,6 +1489,8 @@ class BoardAgent(BaseModel):
     # Of its questions, its own: not KOLONİ's card about it (`Question.leave`). Only
     # these are said as the agent asking.
     own_questions: int
+    # Its cards for a secret, open while it works on.
+    secrets: int
 
 
 class BoardTurn(BaseModel):

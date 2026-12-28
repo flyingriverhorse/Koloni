@@ -376,10 +376,10 @@ MAX_WHY_CHARS = 500
 ASK_SECRET_SCHEMA = _fn(
     "ask_secret",
     "Ask the user for a secret your commands need (an API key, a password) by its variable's "
-    "name, and say why. They type it on a card you never see: given, the commands run in "
-    "this turn have it in their environment under that name, and it is hidden where they "
-    "print it as it is. KOLONİ does not tell you its value; it is gone when the turn ends. "
-    "Never ask for one in the chat.",
+    "name, and say why. It puts up a card you never see and returns: go on with what does not need "
+    "it. You are told when they give it; the commands you start then have it in their environment "
+    "under that name, hidden where they print it as it is, until the turn ends. With nothing else "
+    "left, call it again with that name: it waits. Never ask for one in the chat.",
     {
         "name": {"type": "string", "description": "The variable's name, e.g. STRIPE_API_KEY."},
         "why": {"type": "string", "description": "In a sentence, what your commands need it for."},

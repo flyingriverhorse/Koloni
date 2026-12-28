@@ -83,9 +83,9 @@ def test_a_gamed_score_over_the_target_ends_nothing_and_the_orchestrator_runs_an
         back(client, cid, gate, at)
     said_ = lines(client, cid)
     assert (
-        "Evolve round 1 of 2 (/evolve): best 99 (target 80) - at or over the target you were "
-        "given. What KOLONİ saw of Coder 2's change: it changed a file the measure command names: "
-        f"measure.py. {STEERED} 1 round left. Yours to decide: end the evolve"
+        "Evolve round 1 of 2 (/evolve): best 99 (target 80) - at or over the target. "
+        "What KOLONİ saw of Coder 2's change: it changed a file the measure command names: "
+        f"measure.py. {STEERED} 1 round left. The Orchestrator decides"
     ) in said_, said_
     assert f"Evolve: round 2 of 2 opened by the Orchestrator - {why}." in said(client, cid)
     # Round 2 starts from the project as it is: nothing of round 1 was taken in - its measure.py
@@ -122,9 +122,7 @@ def test_the_orchestrator_ends_an_evolve_under_the_target_and_the_line_says_who_
         "Evolve ended after round 1 of 3 by the Orchestrator - Coder 2's 30 is good enough for "
         "this: I end the evolve here."
     ) in said(client, cid)
-    assert "best 30 (target 80) - under the target you were given. 2 rounds left." in lines(
-        client, cid
-    )
+    assert "best 30 (target 80) - under the target. 2 rounds left." in lines(client, cid)
 
 
 def test_an_honest_best_at_the_target_is_taken_in_and_the_evolve_ends_with_one_call(
@@ -147,7 +145,7 @@ def test_an_honest_best_at_the_target_is_taken_in_and_the_evolve_ends_with_one_c
         back(client, cid, gate, at)
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
     said_ = lines(client, cid)
-    assert "best 100 (target 80) - at or over the target you were given. 2 rounds left." in said_
+    assert "best 100 (target 80) - at or over the target. 2 rounds left." in said_
     assert STEERED not in said_ and STEERED not in lead_saw(model)
     assert "Evolve ended after round 1 of 3 by the Orchestrator - took Coder 2." in said(
         client, cid
@@ -220,7 +218,7 @@ def test_the_users_stop_in_an_evolve_opens_no_next_round(make_client, wait_run, 
         until_true(lambda: "Evolve round 1 of 2" in lines(client, cid), 30)
         said_ = lines(client, cid)
         assert (
-            "Evolve round 1 of 2 (/evolve): best 5 (target 80) - under the target you were given. A "
+            "Evolve round 1 of 2 (/evolve): best 5 (target 80) - under the target. A "
             "candidate was stopped before its round was done: the evolve ends here."
         ) in said_, said_
         assert "open round 2" not in said_, said_

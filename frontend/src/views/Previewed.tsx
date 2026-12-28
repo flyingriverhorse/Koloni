@@ -125,6 +125,8 @@ interface Props {
   view: View | undefined
   projectId: string
   script: Script
+  /** A note is not given for a preview: one named like a secret, say. */
+  onFailed(): void
 }
 
 /** What it draws, by its kind, from `src`. */
@@ -134,9 +136,10 @@ function Drawing({
   projectId,
   live,
   src,
+  onFailed,
 }: Omit<Props, 'view' | 'script'> & { live: boolean; src: string }) {
   if (kind === 'image') return <img className="view-image" src={src} alt={path} />
-  if (kind === 'md') return <Note src={src} />
+  if (kind === 'md') return <Note src={src} onFailed={onFailed} />
   if (kind === 'pdf') return <PdfView key={src} src={src} path={path} />
   // (by its path: written again, its text is posted to the same frame)
   if (kind === 'drawio') return <DrawioView key={path} src={src} path={path} projectId={projectId} />
@@ -145,7 +148,7 @@ function Drawing({
 }
 
 /** A file drawn: a page or a drawing in a sandboxed frame - a page's script only once asked for -, a note, a picture, a pdf, a diagram; or why not. */
-export function Previewed({ path, kind, view, projectId, script }: Props) {
+export function Previewed({ path, kind, view, projectId, script, onFailed }: Props) {
   const { live, always, declined, onRun, onDecline } = script
   const [error, setError] = useState<string | null>(null)
   const src = previewSrc(view, path, projectId)
@@ -176,7 +179,7 @@ export function Previewed({ path, kind, view, projectId, script }: Props) {
         ) : !src ? (
           <p className="view-empty muted">Outside the project: not previewed here.</p>
         ) : (
-          <Drawing path={path} kind={kind} projectId={projectId} live={live} src={src} />
+          <Drawing path={path} kind={kind} projectId={projectId} live={live} src={src} onFailed={onFailed} />
         )}
       </div>
     </>

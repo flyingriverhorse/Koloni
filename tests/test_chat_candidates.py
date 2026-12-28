@@ -223,16 +223,21 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     lines = "\n".join(said(client, cid))
     # The round's facts, then the Orchestrator's word: it took Coder 2 in and ran another round.
     assert (
-        "Evolve round 1 of 2 (/evolve): best 12 (target 80) - under the target you were given. 1 "
-        "round left. Yours to decide: end the evolve"
+        "Evolve round 1 of 2 (/evolve): best 12 (target 80) - under the target. 1 round left. "
+        "The Orchestrator decides whether to run another."
     ) in lines, lines
     assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try." in (
         said(client, cid)
     )
     assert (
-        "Evolve round 2 of 2 (/evolve): best 40 (target 80) - under the target you were given. That "
-        "was its last round of the 2 Settings allows: no other round can be opened"
+        "Evolve round 2 of 2 (/evolve): best 40 (target 80) - under the target. That was its last "
+        "round of the 2 Settings allows: no other round can be opened. The evolve ends here."
     ) in lines, lines
+    assert "KOLONİ's order of the 2 candidates - by score, then the smaller change" in lines, lines
+    # (What is said to the model stays with the model.)
+    models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "you were given")
+    assert not [word for word in models if word in lines], lines
+    assert "Yours to decide: end the evolve" in str(model.calls_of["Lead"])
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
     with client.app.state.session_factory() as session:
         tried = [one.taken["tried"] for one in session.query(Merge)]

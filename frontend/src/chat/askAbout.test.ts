@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import type { FileHistory } from '../api/types'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, convState } from '../test-fixtures'
-import { linesIn, MOST_LINES, quoteOf, writerOf } from './askAbout'
+import { given, linesIn, MOST_LINES, quoteOf, writerOf } from './askAbout'
 
 afterEach(() => {
   resetStoreForTests()
@@ -73,6 +73,27 @@ describe('the quote "Ask about this" puts into the message box', () => {
   )
 })
 
+describe('the text a quote holds', () => {
+  test('a file’s lines are the server’s, which masks those of a secret; without its answer none are quoted', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ text: 'KEY=***' })
+    expect(await given({ ...code, path: '.env', text: 'KEY=made-up' })).toBe('KEY=***')
+    expect(post).toHaveBeenCalledWith('/quote', { path: '.env', part: false, text: 'KEY=made-up' })
+    // (what it was named before, and that it is not whole lines, are told)
+    await given({ ...code, was: '.env', part: true })
+    expect(post).toHaveBeenLastCalledWith('/quote', { path: code.path, was: '.env', part: true, text: code.text })
+    // (of two files of a commit)
+    expect(await given({ ...code, path: null, commit: 'ab12cd3' })).toBe('KEY=***')
+    post.mockRejectedValue(new Error('gone'))
+    expect(await given({ ...code, path: '.env', text: 'KEY=made-up' })).not.toContain('made-up')
+  })
+
+  test('a message’s words are as they are', async () => {
+    const post = vi.spyOn(api, 'post')
+    expect(await given({ path: null, from: null, to: null, text: 'use the banner' })).toBe('use the banner')
+    expect(post).not.toHaveBeenCalled()
+  })
+})
+
 /** Lines as the file view (one number) or a unified diff (old and new) draw them. */
 function view(rows: [string[], string][]): HTMLElement {
   const root = document.createElement('div')
@@ -113,7 +134,7 @@ describe('the lines a selection covers', () => {
     expect(linesIn(root, range, range.toString())).toEqual({ from: 5, to: 5, text: 'gone\nadded' })
     range.setStart(textOf(root, 2), 1)
     range.setEnd(textOf(root, 2), 4)
-    expect(linesIn(root, range, range.toString())).toEqual({ from: 5, to: 5, text: 'dde' })
+    expect(linesIn(root, range, range.toString())).toEqual({ from: 5, to: 5, text: 'dde', part: true })
     // (all of them removed: said)
     root.children[1].classList.add('diff-del')
     range.selectNodeContents(textOf(root, 1))
@@ -136,7 +157,12 @@ describe('the lines a selection covers', () => {
     words.textContent = 'use the banner'
     document.body.append(words)
     range.selectNodeContents(words)
-    expect(linesIn(words, range, 'use the banner')).toEqual({ from: null, to: null, text: 'use the banner' })
+    expect(linesIn(words, range, 'use the banner')).toEqual({
+      from: null,
+      to: null,
+      text: 'use the banner',
+      part: true,
+    })
   })
 
   test('in a diff side by side, the lines of the side the selection began in', () => {

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
@@ -175,7 +175,7 @@ def list_knowledge(project_id: str, session: Session = Depends(get_session)):
                     ProjectKnowledge.project_id.is_(None), ProjectKnowledge.project_id == project_id
                 )
             )
-            .order_by(ProjectKnowledge.created_at, ProjectKnowledge.id)
+            .order_by(ProjectKnowledge.created_at, literal_column("knowledge.rowid"))
         )
         if not knowledge.is_notes(knows.knowledge_of(row))
     ]

@@ -137,11 +137,8 @@ function Usual({ repo, asking }: { repo: Repo; asking: ReactNode }) {
   )
 }
 
-/** A file's tab, beside the canvas. (A secret's lines are shown nowhere: the full page says so.) */
-function openFile({ path, secret }: ChangedFile) {
-  if (secret) showPage('changes', path)
-  else makeWay(() => useApp.getState().openFiles(path))
-}
+/** A file's tab, beside the canvas. */
+const openFile = ({ path }: ChangedFile) => makeWay(() => useApp.getState().openFiles(path))
 
 export function NothingChanged({ born }: { born: boolean }) {
   return (
