@@ -91,6 +91,48 @@ async function showsNoHome(target: Page | Locator, name: string) {
   for (const home of HOMES) expect(seen, `${name} shows ${home}`).not.toContain(home)
 }
 
+/** A source of the shop's as a learning leaves it, laid down (a real one reads the web): read from `from`, so that it is
+ *  old where that is not its source now. */
+async function learnedOf(page: Page, topic: string, source: string, count: number, from: string) {
+  const { root, id } = await shop(page)
+  const made = await page.request.post(`/api/projects/${id}/knowledge`, {
+    headers: OWN,
+    data: { topic, sources: [source] },
+  })
+  expect(made.ok(), await made.text()).toBe(true)
+  const at = path.join(root, (await made.json()).state.folder)
+  const said = (what: string) => `- ${what} · ${source} · official`
+  mkdirSync(at, { recursive: true })
+  writeFileSync(
+    path.join(at, 'guide.md'),
+    [
+      '## What it offers',
+      said('Checkout is a page Stripe hosts, where the customer pays'),
+      said('A payment is a PaymentIntent, from its start to its end'),
+      '## Pitfalls',
+      said('Amounts are in the smallest unit: 1000 is 10.00 USD'),
+      '',
+    ].join('\n'),
+  )
+  const pages = Array.from({ length: count }, (_, nth) => ({ source: `${source}/${nth + 1}`, read: true, why: null }))
+  writeFileSync(
+    path.join(at, 'learned.json'),
+    JSON.stringify({
+      learned_at: new Date().toISOString(),
+      sources: [from],
+      removed: [],
+      model: 'Claude Code · haiku',
+      pages,
+      unread: 0,
+      parts: [],
+      guide_from: count,
+      cost: null,
+      labels: {},
+      added: [],
+    }),
+  )
+}
+
 /** A picture for the guide, in docs/images. */
 async function picture(target: Page | Locator, name: string) {
   await showsNoHome(target, name)
@@ -295,11 +337,18 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })
+  for (const [topic, source, pages, now] of [
+    ['docs.stripe.com', 'https://docs.stripe.com/payments', 24, source => source],
+    ['flask', 'repo: https://github.com/pallets/flask', 61, source => source],
+    ['VAT for tea', 'research: VAT for tea', 9, () => 'its sources before'],
+  ] satisfies [string, string, number, (source: string) => string][])
+    await learnedOf(page, topic, source, pages, now(source))
   await page.reload() // (the plans' line over the page goes with their providers)
   await page.getByRole('button', { name: 'Memory', exact: true }).click()
   await page.getByRole('tab', { name: /^Sources/ }).click()
-  await expect(page.getByRole('article', { name: 'MLflow' })).toBeVisible()
-  await page.setViewportSize({ width: 1280, height: 640 })
+  await page.getByRole('button', { name: 'docs.stripe.com, 24 pages, learned' }).click()
+  await expect(page.getByText('Checkout is a page Stripe hosts')).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 720 })
   await picture(page, 'knowledge')
 })
 

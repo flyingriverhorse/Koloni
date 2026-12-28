@@ -24,6 +24,8 @@ import { GitStartSaid } from './shell/GitStartSaid'
 import { ModelBanner } from './shell/ModelBanner'
 import { KnowledgePage } from './knowledge/KnowledgePage'
 import { mayBeOld } from './knowledge/fresh'
+import { OWN_GUIDE, topicOf } from './knowledge/kind'
+import { pagesOf } from './knowledge/pagesApi'
 import { MemoryPage } from './memory/MemoryPage'
 import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
 import { ModelsPage } from './models/ModelsPage'
@@ -926,6 +928,14 @@ export function App() {
         onPart={sources => setView(sources ? 'knowledge' : 'memory')}
         sourcesPart={knowledgePart(project)}
         old={knowledge ? knowledge.filter(item => mayBeOld(item.state)).length : null}
+        onOwnGuide={
+          view !== 'knowledge' || !knowledge || knowledge.some(one => one.knowledge.sources.includes(OWN_GUIDE))
+            ? undefined
+            : async () => {
+                const body = { topic: topicOf(OWN_GUIDE, knowledge), sources: [OWN_GUIDE], learn_with: null }
+                go('knowledge', (await useApp.getState().addKnowledge(body)).id)
+              }
+        }
         linked={projects.filter(one => project.memory_links?.includes(one.id)).map(one => one.name)}
         onLinked={() => useApp.getState().askSettings('memory-links')}
         searchFor={pick?.view === 'memory' ? { words: pick.id, n: pick.n } : undefined}
@@ -954,11 +964,9 @@ export function App() {
     <KnowledgePage
       items={knowledge}
       error={knowledgeError}
-      projectName={project.name}
+      picked={picked('knowledge')}
       providers={providers}
       otherProjects={projects.filter(one => one.id !== project.id)}
-      roles={roles}
-      onUse={useApp.getState().useKnowledge}
       onReload={useApp.getState().loadKnowledge}
       onAdd={useApp.getState().addKnowledge}
       onSave={useApp.getState().saveKnowledge}
@@ -966,6 +974,7 @@ export function App() {
       onLearn={useApp.getState().learnKnowledge}
       onTry={useApp.getState().tryKnowledge}
       onCopy={useApp.getState().copyKnowledge}
+      {...pagesOf(project.id)}
       onReadFile={useApp.getState().knowledgeFile}
     />
   )

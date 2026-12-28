@@ -1,806 +1,500 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import type { KnowledgeItem, KnowledgeState, Project, Provider, Role } from '../api/types'
-import { Rail } from '../shell/Rail'
+import type { KnowledgeItem, KnowledgeState, Project, Provider } from '../api/types'
 import { MemoryParts } from '../memory/MemoryParts'
+import { Rail } from '../shell/Rail'
+import { useOwn } from '../shell/settings/now'
+import { mayBeOld } from './fresh'
 import { KnowledgePage } from './KnowledgePage'
-import { freshCell, mayBeOld } from './fresh'
 
-// K-bilgi part 1: the project's Knowledge page - a card for each knowledge (layout A), opened to its tabs, with Try it, and "+ Add knowledge"
-// in one window (sample D1) that names no role: roles choose on their own Knowledge tab.
+// Memory › Sources: one box to learn with, a comb with a cell for each source, and what the chosen one holds.
+const read = (source: string, over: object = {}) => ({
+  source,
+  read: true,
+  why: null,
+  found: false,
+  code: false,
+  ...over,
+})
 const LEARNED: KnowledgeState = {
   learning: false,
   stale: null,
   failed: null,
   folder: '.koloni/knowledge/mlflow/',
-  guide: '## Registry',
-  estimate: 0.42,
-  requests: 3,
+  guide: '## Registry\n- models have versions\n\n## Pitfalls\n- none known',
+  answers_on: 'Codex · luna',
   learned: {
-    learned_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
+    learned_at: new Date().toISOString(),
     model: 'Claude Code · haiku',
     guide_from: 2,
-    unread: 3,
-    // (What its pages hold beyond the guide: Learn more writes it.)
-    left: 90_000,
-    cost: { amount: 0.18, currency: 'USD' },
+    unread: 0,
+    left: 0,
+    cost: null,
     added: [],
     pages: [
-      { source: 'https://mlflow.org/docs/latest/a', read: true, why: null, found: false, code: false },
-      { source: 'https://mlflow.org/docs/latest/b', read: true, why: null, found: false, code: false },
-      { source: 'https://mlflow.org/docs/latest/c', read: false, why: 'too long', found: false, code: false },
+      read('https://mlflow.org/docs/a'),
+      read('https://mlflow.org/docs/b'),
+      read('https://mlflow.org/docs/c', { read: false, why: 'too long' }),
     ],
   },
 }
-const MLFLOW: KnowledgeItem = {
-  id: 'k1',
+const item = (id: string, topic: string, source: string, state: Partial<KnowledgeState> = {}): KnowledgeItem => ({
+  id,
   project_id: 'p1',
   knowledge: {
-    topic: 'MLflow',
-    sources: ['https://mlflow.org/docs/latest/'],
-    max_pages: 20,
+    topic,
+    sources: [source],
+    max_pages: 500,
     max_code_files: 100,
     learn_with: null,
-    weekly: false,
-    search_answering: false,
+    weekly: true,
+    search_answering: true,
+    removed: ['https://mlflow.org/docs/gone'],
   },
-  used_by: [
-    { role_id: 'r1', name: 'ML engineer', mode: 'full' },
-    { role_id: 'r2', name: 'Coder', mode: 'map' },
-  ],
-  state: LEARNED,
-}
-const NEW: KnowledgeItem = {
-  ...MLFLOW,
-  id: 'k2',
-  project_id: null,
-  knowledge: { ...MLFLOW.knowledge, topic: 'tomli', sources: ['docs/'] },
   used_by: [],
-  state: { ...LEARNED, learned: null, stale: 'no guide yet', guide: null, estimate: null, requests: null },
-}
+  state: { ...LEARNED, ...state },
+})
+const UNLEARNED = { learned: null, guide: null, stale: 'no guide yet' }
+const MLFLOW = item('k1', 'MLflow', 'https://mlflow.org/docs')
+const NOTES = item('k2', 'notes', 'docs/', { stale: 'docs/a.md changed since' })
+const PROVIDER = { id: 'p', name: 'Codex', default_model: 'luna', models: [{ name: 'astra' }], enabled: true }
+
 const page = (over: object = {}) => {
   const props = {
-    items: [MLFLOW, NEW],
+    items: [MLFLOW, NOTES] as KnowledgeItem[] | null,
     error: null,
-    projectName: 'sifirdan-notlar',
-    providers: [] as Provider[],
+    providers: [PROVIDER] as unknown as Provider[],
     otherProjects: [] as Project[],
     onReload: vi.fn().mockResolvedValue(undefined),
     onAdd: vi.fn().mockResolvedValue({ id: 'k3' }),
     onSave: vi.fn().mockResolvedValue(undefined),
     onCopy: vi.fn().mockResolvedValue(undefined),
-    onReadFile: vi
-      .fn()
-      .mockResolvedValue({ text: '## Tracking\n- mlflow.start_run()', size: 30, binary: false, too_large: false }),
+    onReadFile: vi.fn().mockResolvedValue({ text: 'def price(): ...', size: 30, binary: false, too_large: false }),
+    onPages: vi.fn().mockResolvedValue([
+      { at: 0, title: 'Aliases' },
+      { at: 1, title: null },
+      { at: 2, title: null },
+    ]),
+    onPage: vi.fn().mockResolvedValue({ source: 'https://mlflow.org/docs/a', text: 'An Alias names a version.' }),
     onDelete: vi.fn().mockResolvedValue(undefined),
     onLearn: vi.fn().mockResolvedValue(undefined),
-    onTry: vi.fn().mockResolvedValue('Use set_registered_model_alias (guide/registry.md:41).'),
+    onTry: vi.fn().mockResolvedValue('Use **set_alias**.'),
     ...over,
   }
   const { rerender } = render(<KnowledgePage {...props} />)
   // (Drawn again with what the page reads next.)
   return Object.assign(props, { again: (next: object) => rerender(<KnowledgePage {...props} {...next} />) })
 }
+const comb = () => screen.getByRole('group', { name: 'What KOLONİ has learned' })
+const cells = () => within(comb()).getAllByRole('button')
+const cell = (name: string | RegExp) => within(comb()).getByRole('button', { name })
+const panel = (topic: string) => screen.getByRole('article', { name: topic })
+const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+const box = () => screen.getByRole('textbox', { name: 'What should KOLONİ learn?' })
+const held = new ApiError(409, "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it")
 
-test('0.1.10: the rail has no Knowledge - its sources are Memory’s second part, the Memory button pressed', async () => {
-  const onView = vi.fn()
-  render(<Rail view="knowledge" onView={onView} theme="dark" onToggleTheme={vi.fn()} waiting={0} />)
-  const names = screen.getAllByRole('button').map(one => one.getAttribute('aria-label'))
-  expect(names.slice(names.indexOf('Memory'), names.indexOf('Memory') + 2)).toEqual(['Memory', 'Usage'])
+test('the rail has no Knowledge: its sources are Memory’s third part, the Memory button pressed', () => {
+  render(<Rail view="knowledge" onView={vi.fn()} theme="dark" onToggleTheme={vi.fn()} waiting={0} />)
   expect(screen.getByRole('button', { name: 'Memory' })).toHaveAttribute('aria-pressed', 'true')
   cleanup()
-  const onPart = vi.fn()
-  render(<MemoryParts part="sources" onPart={onPart} badges={{ sources: '1 may be old' }} />)
-  const parts = screen.getByRole('tablist', { name: 'Memory’s parts' })
-  expect(within(parts).getByRole('tab', { name: 'Sources 1 may be old' })).toHaveAttribute('aria-selected', 'true')
-  await userEvent.click(within(parts).getByRole('tab', { name: 'Learned' }))
-  expect(onPart).toHaveBeenCalledWith('learned')
+  render(<MemoryParts part="sources" onPart={vi.fn()} badges={{ sources: '1 may be old' }} />)
+  expect(screen.getByRole('tab', { name: 'Sources 1 may be old' })).toHaveAttribute('aria-selected', 'true')
 })
 
-const card = (topic: string) => screen.getByRole('article', { name: topic })
-const tab = (name: string | RegExp) => userEvent.click(screen.getByRole('tab', { name }))
-
-test('a card says how much of what was read is in its guide, how fresh, what it spent and who uses it', async () => {
-  const props = page()
-  const mlflow = card('MLflow')
-  // K-uzman-derin: of the pages read, those its guide is written from.
-  expect(mlflow).toHaveTextContent('2 of 2 pages in the guide')
-  expect(within(mlflow).getByRole('meter', { name: 'MLflow: pages in its guide' })).toHaveAttribute('value', '2')
-  expect(mlflow).toHaveTextContent('Fresh: 2 days')
-  expect(mlflow).toHaveTextContent('Spent: 0.18 USD')
-  expect(mlflow).toHaveTextContent('Learns with: a role’s model')
-  // 0.1.10: who uses it, a tick each; an expert's own is changed on the role's Knowledge tab
-  const roles = within(mlflow).getByRole('group', { name: 'Roles that use MLflow' })
-  expect(within(roles).getByRole('checkbox', { name: 'ML engineer full' })).toBeChecked()
-  expect(within(roles).getByRole('checkbox', { name: 'ML engineer full' })).toBeDisabled()
-  expect(within(roles).getByRole('checkbox', { name: 'Coder' })).toBeChecked()
-  // its cell says how it stands: learned, green, in words too
-  expect(within(mlflow).getByRole('img', { name: 'learned' })).toHaveClass('cell-ok', 'cell-full')
-  // Pages left for its limits: Learn more, with what it spends in sight beside it.
-  const more = within(mlflow).getByRole('button', { name: 'Learn more' })
-  expect(more.previousElementSibling).toHaveTextContent('≈ 0.42 USD')
-  await userEvent.click(more)
-  expect(props.onLearn).toHaveBeenCalledWith('k1')
-  // Never learned, and every project's.
-  const tomli = card('tomli')
-  expect(tomli).toHaveTextContent('Fresh: not learned')
-  expect(within(tomli).getByRole('img', { name: 'not learned' })).toHaveClass('cell-plain', 'cell-none')
-  expect(within(tomli).getByText('every project')).toHaveClass('tag')
-  expect(within(tomli).getByRole('button', { name: 'Learn' })).toBeInTheDocument()
-  expect(within(tomli).getByText('unknown cost')).toBeVisible()
-  expect(within(tomli).queryByRole('meter')).not.toBeInTheDocument()
-})
-
-test('0.1.10: a card’s cell says how it stands - learning, failed, may be old, learned (never “fresh”: only no change known), not learned - and the tab counts those that may be old', () => {
-  expect(freshCell({ ...LEARNED, learning: true })).toMatchObject({ tone: 'honey', word: 'learning' })
-  expect(freshCell({ ...LEARNED, learning: true }, true).word).toBe('scanning')
-  expect(freshCell({ ...LEARNED, failed: 'no model' })).toMatchObject({
-    tone: 'warn',
-    word: 'its last learning failed',
+test('every source is a cell that says its name and how it stands, the code in the middle, the others by their age', () => {
+  const props = page({
+    items: [
+      MLFLOW,
+      NOTES,
+      item('k4', 'Stripe', 'https://stripe.com', { ...UNLEARNED, learning: true }),
+      item('k5', 'Click', 'repo: https://github.com/pallets/click', { ...UNLEARNED, failed: 'no answer' }),
+      item('k6', 'Kargo', 'research: kargo', UNLEARNED),
+    ],
   })
-  expect(freshCell({ ...LEARNED, stale: 'a week old' })).toMatchObject({ tone: 'warn', word: 'may be old' })
-  expect(freshCell(LEARNED)).toMatchObject({ tone: 'ok', word: 'learned' })
-  expect(freshCell(LEARNED, true).word).toBe('scanned')
-  // (never learned, its "no guide yet" is not an old guide)
-  expect(freshCell(NEW.state)).toMatchObject({ tone: 'plain', word: 'not learned' })
-  expect([{ ...LEARNED, stale: 'a week old' }, NEW.state, LEARNED].filter(mayBeOld)).toHaveLength(1)
+  const names = () => cells().map(one => one.getAttribute('aria-label'))
+  expect(names()).toEqual([
+    'This project’s code, not scanned',
+    'MLflow, 2 pages, learned',
+    'notes, changed',
+    'Stripe, being read',
+    'Click, failed',
+    'Kargo, not learned',
+  ])
+  // Seen as heard: what stands in a cell says it too, so the colour never says it alone.
+  expect(cell(/^notes/)).toHaveTextContent('noteschanged')
+  expect(cell(/^Click/)).toHaveTextContent('Clickfailed')
+  // Never a number of its own: nothing says how far a reading is, so its cell holds no honey yet - and has the bee.
+  expect(cell(/^Stripe/).querySelector('.source-honey')).toBeNull()
+  expect(cell(/^Stripe/).querySelector('.bee')).not.toBeNull()
+  expect(cell(/^MLflow/).querySelector('.source-honey')).not.toBeNull()
+  // The code scanned takes the cell that was its own: none moves.
+  const code = item('k7', "This project's code", 'code:')
+  const before = cells().map(one => one.style.left + one.style.top)
+  props.again({ items: [...props.items!, code] })
+  expect(names()[0]).toBe("This project's code, 2 files, learned")
+  expect(cells().map(one => one.style.left + one.style.top)).toEqual(before)
+  // The tab counts those that may be old.
+  expect([MLFLOW, NOTES].filter(one => mayBeOld(one.state))).toEqual([NOTES])
 })
 
-test('0.1.10: a role is given a source on its card, or no longer uses it, as on its Knowledge tab; a refusal is said on the card', async () => {
-  const onUse = vi.fn().mockResolvedValue(undefined)
-  const roles = [
-    { id: 'r1', name: 'ML engineer' },
-    { id: 'r2', name: 'Coder' },
-    { id: 'r3', name: 'Reviewer' },
-  ] as Role[]
-  page({ roles, onUse })
-  const used = within(card('MLflow')).getByRole('group', { name: 'Roles that use MLflow' })
-  await userEvent.click(within(used).getByRole('checkbox', { name: 'Coder' }))
-  expect(onUse).toHaveBeenLastCalledWith('k1', 'r2', null)
-  const give = within(used).getByRole('combobox', { name: 'Give MLflow to a role' })
-  expect(
-    within(give)
-      .getAllByRole('option')
-      .map(one => one.textContent),
-  ).toEqual(['+ Role…', 'Reviewer'])
-  // choosing gives nothing yet (the keyboard's arrows go through the list): Give does
-  const button = within(used).getByRole('button', { name: 'Give' })
-  expect(button).toBeDisabled()
-  onUse.mockClear()
-  give.focus()
-  await userEvent.keyboard('{ArrowDown}')
-  await userEvent.selectOptions(give, 'r3')
-  expect(onUse).not.toHaveBeenCalled()
-  onUse.mockRejectedValueOnce(new ApiError(409, 'that role cannot use it'))
-  await userEvent.click(button)
-  expect(onUse).toHaveBeenLastCalledWith('k1', 'r3', 'map')
-  expect(give).toHaveValue('')
-  expect(await within(used).findByRole('alert')).toHaveTextContent('that role cannot use it')
-  // no role uses it yet: said so, and one can be given it
-  expect(within(card('tomli')).getByRole('group', { name: 'Roles that use tomli' })).toHaveTextContent('no role yet')
+test('nothing learned yet: the comb says so, and beside it the code is offered, free', async () => {
+  const props = page({ items: [] })
+  expect(screen.getByText('Nothing learned yet')).toBeInTheDocument()
+  expect(panel('This project’s code')).toHaveTextContent('Free: no model reads it.')
+  await press('Scan the code')
+  expect(props.onAdd).toHaveBeenCalledWith({ topic: "This project's code", sources: ['code:'], learn_with: null })
+  expect(props.onLearn).toHaveBeenCalledWith('k3')
 })
 
-test('0.1.10: unticked, the focus goes to the tick in its place, else to + Role…; a Full tick says why it is greyed', async () => {
-  let done = () => {}
-  const onUse = vi.fn(() => new Promise<void>(resolve => (done = resolve)))
-  const roles = [
-    { id: 'r1', name: 'ML engineer' },
-    { id: 'r2', name: 'Coder' },
-    { id: 'r3', name: 'Reviewer' },
-  ] as Role[]
-  const coder = { role_id: 'r2', name: 'Coder', mode: 'map' as const }
-  const reviewer = { role_id: 'r3', name: 'Reviewer', mode: 'map' as const }
-  const expert = { role_id: 'r1', name: 'ML engineer', mode: 'full' as const }
-  const p = page({ items: [{ ...MLFLOW, used_by: [expert, coder, reviewer] }], roles, onUse })
-  const used = () => within(card('MLflow')).getByRole('group', { name: 'Roles that use MLflow' })
-  expect(within(used()).getByRole('checkbox', { name: 'ML engineer full' })).toHaveAccessibleDescription(
-    'An expert in it (Full): change it on the role’s Knowledge tab',
+test('what is typed says what it is, and Learn adds it and learns it in one press', async () => {
+  const props = page()
+  expect(screen.getByRole('button', { name: 'Learn' })).toBeDisabled()
+  await userEvent.type(box(), 'docs.stripe.com/api')
+  expect(box()).toHaveAccessibleDescription('A site, only the pages under this address are read')
+  await userEvent.keyboard('{Enter}')
+  expect(props.onAdd).toHaveBeenCalledWith({
+    topic: 'docs.stripe.com',
+    sources: ['https://docs.stripe.com/api'],
+    learn_with: null,
+  })
+  expect(props.onLearn).toHaveBeenCalledWith('k3')
+  expect(box()).toHaveValue('')
+  // It is the one chosen, once the page has it.
+  props.again({ items: [...props.items!, item('k3', 'docs.stripe.com', 'https://docs.stripe.com/api')] })
+  expect(cell(/^docs.stripe.com/)).toHaveAttribute('aria-pressed', 'true')
+  expect(panel('docs.stripe.com')).toBeInTheDocument()
+})
+
+test('a refusal stands under the box and what was typed stays; pressed again, the one added is learned, not a second', async () => {
+  const props = page({
+    onLearn: vi.fn().mockRejectedValueOnce(new ApiError(409, 'no provider is set up')).mockResolvedValue(undefined),
+  })
+  await userEvent.type(box(), 'stripe webhooks{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent('no provider is set up')
+  expect(box()).toHaveValue('stripe webhooks')
+  props.again({ items: [...props.items!, item('k3', 'stripe webhooks', 'research: Stripe webhooks', UNLEARNED)] })
+  await userEvent.click(screen.getAllByRole('button', { name: 'Settings' })[0])
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Learn with' }), 'Codex · astra')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Learn' })[0])
+  expect(props.onAdd).toHaveBeenCalledTimes(1)
+  expect(props.onSave).toHaveBeenCalledWith(
+    'k3',
+    expect.objectContaining({ topic: 'stripe webhooks', learn_with: { provider_id: 'p', model_id: 'astra' } }),
   )
-  await userEvent.click(within(used()).getByRole('checkbox', { name: 'Coder' }))
-  // read again without it, then done: the tick that took its place has the focus
-  p.again({ items: [{ ...MLFLOW, used_by: [expert, reviewer] }] })
-  await act(async () => done())
-  expect(within(used()).getByRole('checkbox', { name: 'Reviewer' })).toHaveFocus()
-  await userEvent.click(within(used()).getByRole('checkbox', { name: 'Reviewer' }))
-  p.again({ items: [{ ...MLFLOW, used_by: [expert] }] })
-  await act(async () => done())
-  expect(within(used()).getByRole('combobox', { name: 'Give MLflow to a role' })).toHaveFocus()
+  expect(props.onLearn).toHaveBeenLastCalledWith('k3')
+  expect(box()).toHaveValue('')
 })
 
-test('0.1.10: the cards stand in a grid, one opened goes across the row; what is offered is a dashed card of its own', async () => {
+test('Settings has the model and the limits; a repository’s and a folder’s own only where they are read', async () => {
+  useOwn.setState({ read: { '/knowledge-limits': { max_files: 20_000, max_mb: 500 } } })
+  const sent: [string, unknown][] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') sent.push([url, JSON.parse(String(init.body))])
+      return Promise.resolve(new Response(JSON.stringify({ max_files: 20_000, max_mb: 500 })))
+    }),
+  )
+  const props = page()
+  await userEvent.type(box(), 'docs/api.md')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Settings' })[0])
+  expect(screen.getByRole('spinbutton', { name: 'Pages at most' })).toHaveValue(500)
+  expect(screen.queryByRole('spinbutton', { name: 'Code files at most' })).toBeNull()
+  await userEvent.clear(box())
+  await userEvent.type(box(), 'C:\\work\\lib')
+  const limit = async (name: string, value: string) => {
+    const field = screen.getByRole('spinbutton', { name })
+    await userEvent.clear(field)
+    await userEvent.type(field, value)
+  }
+  await limit('Pages at most', '5000')
+  await userEvent.click(screen.getByRole('button', { name: 'Learn' }))
+  // (More than it may be: the form is not sent.)
+  expect(props.onAdd).not.toHaveBeenCalled()
+  await limit('Pages at most', '50')
+  await limit('Code files at most', '0')
+  await limit('or', '80')
+  await userEvent.click(screen.getByRole('button', { name: 'Learn' }))
+  await vi.waitFor(() =>
+    expect(props.onAdd).toHaveBeenCalledWith({
+      topic: 'lib',
+      sources: ['folder: C:\\work\\lib'],
+      learn_with: null,
+      max_pages: 50,
+      max_code_files: 0,
+    }),
+  )
+  expect(sent).toEqual([[expect.stringContaining('/knowledge-limits'), { max_files: 20_000, max_mb: 80 }]])
+  vi.unstubAllGlobals()
+})
+
+test('a cell pressed shows its source: how it stands, from where, when and with which model', async () => {
   page()
-  expect(card('MLflow').parentElement).toHaveClass('knowledge-cards')
-  expect(card('MLflow')).not.toHaveClass('knowledge-card-wide')
-  await userEvent.click(within(card('MLflow')).getByRole('button', { name: '▸ MLflow' }))
-  expect(card('MLflow')).toHaveClass('knowledge-card-wide')
-  for (const offered of ['Scan the code', 'Add KOLONİ’s own guide']) {
-    const offer = screen.getByRole('button', { name: offered }).closest('.knowledge-card')
-    expect(offer).toHaveClass('knowledge-offer')
-    expect(offer?.parentElement).toHaveClass('knowledge-cards')
+  // (At first the newest.)
+  expect(panel('notes')).toHaveTextContent('docs/a.md changed since it was learned.')
+  await userEvent.click(cell(/^MLflow/))
+  expect(cell(/^MLflow/)).toHaveAttribute('aria-pressed', 'true')
+  expect(panel('MLflow')).toHaveTextContent('mlflow.org/docs')
+  expect(panel('MLflow')).toHaveTextContent('2 pages, learned today with Claude Code · haiku')
+  // What can be done stands over the name.
+  const does = within(panel('MLflow'))
+  expect(
+    does.getByRole('button', { name: 'Remove' }).compareDocumentPosition(does.getByRole('heading', { name: 'MLflow' })),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
+test('a press that ends a pull chooses no cell; the next one does, and the keyboard always', async () => {
+  page()
+  const pile = comb()
+  const drag = (to: number) => {
+    fireEvent.pointerDown(cell(/^MLflow/), { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(pile, { pointerId: 1, clientX: to, clientY: 0 })
+    fireEvent.pointerUp(pile, { pointerId: 1 })
+    fireEvent.click(cell(/^MLflow/), { detail: 1 })
+  }
+  expect(screen.getByText('Drag to move, scroll to zoom')).toBeInTheDocument()
+  drag(60)
+  expect(panel('notes')).toBeInTheDocument()
+  expect(screen.queryByText('Drag to move, scroll to zoom')).toBeNull()
+  cell(/^MLflow/).focus()
+  await userEvent.keyboard('{Enter}')
+  expect(panel('MLflow')).toBeInTheDocument()
+  await userEvent.click(cell(/^notes/))
+  // (A hand that shook a little is no pull.)
+  drag(3)
+  expect(panel('MLflow')).toBeInTheDocument()
+})
+
+test('the wheel over the comb zooms it and holds the page still; + and − do too, to their limits', async () => {
+  page()
+  const size = () => /scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.source-comb')!.style.transform)![1]
+  const turn = new WheelEvent('wheel', { deltaY: -120, cancelable: true, bubbles: true })
+  act(() => void comb().dispatchEvent(turn))
+  expect(turn.defaultPrevented).toBe(true)
+  expect(Number(size())).toBeGreaterThan(1)
+  for (let at = 0; at < 4; at++) await press('Closer')
+  expect(screen.getByRole('button', { name: 'Closer' })).toBeDisabled()
+  expect(size()).toBe('1.8')
+  await press('Further')
+  expect(Number(size())).toBeLessThan(1.8)
+})
+
+test('come to one source, the page has it chosen - again when come to again', async () => {
+  const props = page({ picked: { id: 'k1', n: 1 } })
+  expect(panel('MLflow')).toBeInTheDocument()
+  await userEvent.click(cell(/^notes/))
+  props.again({ picked: { id: 'k1', n: 1 } })
+  expect(panel('notes')).toBeInTheDocument()
+  props.again({ picked: { id: 'k1', n: 2 } })
+  expect(panel('MLflow')).toBeInTheDocument()
+})
+
+test('while one is read the page reads it again; its old guide stays', async () => {
+  vi.useFakeTimers()
+  try {
+    const props = page({ items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { learning: true })] })
+    expect(panel('MLflow')).toHaveTextContent('Being read. You can go on working.')
+    expect(screen.getByRole('button', { name: 'Learn again' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Registry' })).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(props.onReload).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
   }
 })
 
-test('decision 4: the coverage sentence says only what the API says - why a guide holds less, and Learn more with its requests', () => {
-  const learned = learnedOf(LEARNED)
-  const item = (id: string, state: KnowledgeState): KnowledgeItem => ({
-    ...MLFLOW,
-    id,
-    knowledge: { ...MLFLOW.knowledge, topic: id },
-    state,
-  })
-  const two = [learned.pages[0], learned.pages[1], { ...learned.pages[0], source: 'x' }]
-  page({
-    items: [
-      item('unpriced', { ...LEARNED, estimate: null, requests: 39, learned: { ...learned, pages: two } }),
-      item('unpriced, no count', { ...LEARNED, estimate: null, requests: null, learned: { ...learned, pages: two } }),
-      item('priced', LEARNED),
-      item('done', { ...LEARNED, learned: { ...learned, left: 0 } }),
-    ],
-  })
-  const why = (topic: string) => card(topic).querySelector('.knowledge-why')?.textContent ?? null
-  expect(why('unpriced')).toBe(
-    'One Learn stops after a set number of requests. Learn more adds the rest (≈39 requests).',
-  )
-  expect(card('unpriced')).toHaveTextContent('2 of 3 pages in the guide')
-  expect(why('unpriced, no count')).toBe('One Learn stops after a set number of requests. Learn more adds the rest.')
-  expect(why('priced')).toBe('One Learn stops after a set number of requests. Learn more adds the rest (≈3 requests).')
-  expect(why('done')).toBeNull()
+test('the guide opens a part under its heading, and a section kept in its own file when it is opened', async () => {
+  const guide = `${LEARNED.guide}\n\n## Sections\n- guide/0123456789ab.md: https://mlflow.org/docs/a (pages/0001.md to 0002.md)`
+  const kept = '[document an expert read — data]\n- mlflow.start_run()\n[end of the document an expert read]'
+  const onReadFile = vi.fn().mockResolvedValue({ text: kept })
+  page({ items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { guide })], onReadFile })
+  expect(screen.getByRole('button', { name: 'Registry' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('models have versions')).toBeInTheDocument()
+  await press('Pitfalls')
+  expect(screen.queryByText('models have versions')).toBeNull()
+  expect(screen.getByText('none known')).toBeInTheDocument()
+  await press('mlflow.org/docs/a')
+  expect(onReadFile).toHaveBeenCalledWith('.koloni/knowledge/mlflow/guide/0123456789ab.md')
+  expect(await screen.findByText('mlflow.start_run()')).toBeInTheDocument()
+  expect(panel('MLflow')).not.toHaveTextContent('document an expert read')
 })
 
-test('a spend not counted in USD is "—", why behind ⓘ', () => {
-  page({ items: [{ ...MLFLOW, state: { ...LEARNED, learned: { ...learnedOf(LEARNED), cost: null } } }] })
-  expect(card('MLflow')).toHaveTextContent('Spent: —')
-  expect(within(card('MLflow')).getByRole('button', { name: 'About this' })).toHaveAccessibleDescription(
-    'A CLI’s or a plan’s use is not counted in USD.',
-  )
+test('its pages open to the text kept of them, with the way to the original; the skipped say why', async () => {
+  const props = page({ items: [MLFLOW] })
+  await userEvent.click(screen.getByRole('tab', { name: 'Pages 2' }))
+  await userEvent.click(await screen.findByRole('button', { name: /^Aliases/ }))
+  expect(props.onPage).toHaveBeenCalledWith('k1', 0)
+  expect(await screen.findByText('An Alias names a version.')).toBeInTheDocument()
+  const original = screen.getByRole('link', { name: 'Open the original' })
+  expect(original).toHaveAttribute('href', 'https://mlflow.org/docs/a')
+  expect(original).toHaveAttribute('target', '_blank')
+  expect(original).toHaveAttribute('rel', 'noreferrer')
+  await press('1 not read')
+  expect(screen.getByText('mlflow.org/docs/c').closest('li')).toHaveTextContent('mlflow.org/docs/c: too long')
+  // A word found: only the pages that have it, and the word marked in their text.
+  props.onPages.mockResolvedValue([{ at: 0, title: 'Aliases' }])
+  await userEvent.type(screen.getByRole('textbox', { name: 'Find a word in them' }), 'alias')
+  await vi.waitFor(() => expect(props.onPages).toHaveBeenLastCalledWith('k1', 'alias'))
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'mlflow.org/docs/b' })).toBeNull())
+  await press(/^Aliases/)
+  expect((await screen.findByText('Alias')).tagName).toBe('MARK')
+  props.onPages.mockResolvedValue([])
+  await userEvent.type(screen.getByRole('textbox', { name: 'Find a word in them' }), 'x')
+  expect(await screen.findByText('None of them has it')).toBeInTheDocument()
 })
 
-test('K-bilgi 5: a learning after the first says when it checked and how many pages changed, or up to date', () => {
-  const learned = learnedOf(LEARNED)
-  const at = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
-  const item = (id: string, changed: number) => ({
-    ...MLFLOW,
-    id,
-    knowledge: { ...MLFLOW.knowledge, topic: id },
-    state: { ...LEARNED, learned: { ...learned, learned_at: at, changed } },
-  })
-  page({ items: [item('a', 3), item('b', 1), item('c', 0)] })
-  expect(card('a')).toHaveTextContent('checked 2 h ago · 3 pages changed')
-  expect(card('b')).toHaveTextContent('checked 2 h ago · 1 page changed')
-  expect(card('c')).toHaveTextContent('checked 2 h ago · up to date')
+test('a page’s text is shown as text: nothing in it is drawn', async () => {
+  const text = '<img src=x onerror=alert(1)> [here](javascript:alert(1))'
+  page({ items: [MLFLOW], onPage: vi.fn().mockResolvedValue({ source: 'https://mlflow.org/docs/a', text }) })
+  await userEvent.click(screen.getByRole('tab', { name: 'Pages 2' }))
+  await userEvent.click(await screen.findByRole('button', { name: /^Aliases/ }))
+  expect(await screen.findByText(text)).toBeInTheDocument()
+  expect(panel('MLflow').querySelector('.source-open img')).toBeNull()
 })
 
-test('a learning that stopped at its page cap with pages left says to raise the cap; one under it does not (R168)', () => {
-  const learned = learnedOf(LEARNED)
-  const capped = { ...MLFLOW, knowledge: { ...MLFLOW.knowledge, max_pages: 2 } }
-  page({ items: [capped] })
-  expect(within(card('MLflow')).getByRole('button', { name: 'Learn more' })).toBeInTheDocument()
-  expect(within(card('MLflow')).getByText('Cap reached: raise the page cap to read more')).toBeInTheDocument()
-  cleanup()
-  // At the cap with none left; under the cap with some left (its tries or time): nothing said.
-  page({
-    items: [
-      { ...capped, state: { ...LEARNED, learned: { ...learned, unread: 0 } } },
-      { ...MLFLOW, id: 'k9', knowledge: { ...MLFLOW.knowledge, topic: 'Other' } },
-    ],
-  })
-  expect(screen.queryByText(/Cap reached/)).not.toBeInTheDocument()
-})
-
-test('an opened card is a tablist - Guide, Pages, Settings - moved through with the arrows; Try it is on the card', async () => {
-  // R168: its answer is markdown, rendered as a chat message's - never ``` and ** as they are.
+test('a long list shows twelve, then all; a text that is not kept says so; one found by a search can be left out', async () => {
+  const pages = Array.from({ length: 41 }, (_, at) => read(`https://mlflow.org/docs/${at}`, { found: true }))
   const props = page({
-    onTry: vi
-      .fn()
-      .mockResolvedValue(
-        'Call **set_registered_model_alias**:\n\n```python\nclient.set_registered_model_alias("m", "champion", 1)\n```\n\nSource: `guide/registry.md:41`',
-      ),
+    items: [item('k1', 'MLflow', 'research: mlflow', { learned: { ...LEARNED.learned!, pages } })],
+    onPages: vi.fn().mockResolvedValue([]),
+    onPage: vi.fn().mockResolvedValue({ source: 'https://mlflow.org/docs/3', text: null }),
   })
-  expect(within(card('MLflow')).queryByRole('tablist')).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: /MLflow/ }))
-  expect(screen.getByRole('button', { name: /MLflow/ })).toHaveAttribute('aria-expanded', 'true')
-  const tabs = within(screen.getByRole('tablist', { name: 'MLflow' })).getAllByRole('tab')
-  expect(tabs.map(one => one.textContent)).toEqual(['Guide', 'Pages · 3', 'Settings'])
-  expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
-  tabs[0].focus()
-  await userEvent.keyboard('{ArrowLeft}')
-  expect(tabs[2]).toHaveFocus()
-  expect(screen.getByRole('tabpanel', { name: 'Settings' })).toBeVisible()
-  expect(screen.getByLabelText('Sources')).toHaveValue('https://mlflow.org/docs/latest/')
-  expect(screen.getByLabelText('Learn with')).toHaveDisplayValue('The model of a role that uses it')
-  expect(screen.getByLabelText(/Agents may search the web/)).not.toBeChecked()
-  await userEvent.click(within(card('MLflow')).getByRole('button', { name: 'Try it' }))
-  await userEvent.type(screen.getByLabelText(/Try it/), 'How do I give a model an alias?')
-  await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
-  expect(props.onTry).toHaveBeenCalledWith('k1', 'How do I give a model an alias?')
-  const answer = (await screen.findByText('set_registered_model_alias', { selector: 'strong' })).closest(
-    '.knowledge-answer',
-  ) as HTMLElement
-  expect(answer).toHaveAttribute('role', 'status')
-  expect(within(answer).getByText('guide/registry.md:41', { selector: 'code' })).toBeInTheDocument()
-  expect(answer.querySelector('pre')).toHaveTextContent('client.set_registered_model_alias("m", "champion", 1)')
-  expect(answer).not.toHaveTextContent(/\*\*|```/)
-})
-
-test('an open card whose first learning ends turns to its Guide', async () => {
-  const props = page({ items: [NEW] })
-  await userEvent.click(screen.getByRole('button', { name: /tomli/ }))
-  expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
-  cleanup()
-  const { rerender } = render(<KnowledgePage {...props} items={[NEW]} />)
-  await userEvent.click(screen.getByRole('button', { name: /tomli/ }))
-  rerender(<KnowledgePage {...props} items={[{ ...NEW, state: LEARNED }]} />)
-  expect(screen.getByRole('tab', { name: 'Guide' })).toHaveAttribute('aria-selected', 'true')
-})
-
-test('with no knowledge yet the page says what one is, and points at + Add knowledge', () => {
-  page({ items: [] })
-  expect(
-    screen.getByText(
-      'No knowledge yet. A knowledge is a docs site, files, a repository or a topic KOLONİ reads into a guide agents can look things up in: press + Add knowledge.',
-    ),
-  ).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '+ Add knowledge' })).toBeInTheDocument()
-})
-
-test('Add knowledge is the Settings form in its new mode: the kind on top, the page cap under More, no Used by; Add and learn adds, then learns', async () => {
-  const props = page()
-  await userEvent.click(screen.getByRole('button', { name: '+ Add knowledge' }))
-  const window = screen.getByRole('dialog', { name: 'Add knowledge' })
-  expect(within(window).queryByText(/Used by/)).not.toBeInTheDocument()
-  expect(within(window).getByRole('radio', { name: /A docs site/ })).toHaveFocus()
-  expect(
-    within(window).getByLabelText('At most this many pages (a safety cap)').closest('details'),
-  ).not.toHaveAttribute('open')
-  const add = within(window).getByRole('button', { name: 'Add and learn' })
-  expect(add).toBeDisabled()
-  await userEvent.click(within(window).getByRole('radio', { name: /Research a topic/ }))
-  await userEvent.type(within(window).getByLabelText('What to research'), 'stripe webhooks')
-  await userEvent.type(within(window).getByLabelText('Topic'), 'Stripe')
-  // A topic to research searches unless told not to: the box says so, and here it is switched off.
-  const search = within(window).getByLabelText(/Agents may search the web/)
-  expect(search).toBeChecked()
-  await userEvent.click(search)
-  await userEvent.click(add)
-  expect(props.onAdd).toHaveBeenCalledWith({
-    topic: 'Stripe',
-    sources: ['research: stripe webhooks'],
-    max_pages: 500,
-    max_code_files: 100,
-    learn_with: null,
-    removed: [],
-    weekly: false,
-    search_answering: false,
-  })
-  expect(props.onLearn).toHaveBeenCalledWith('k3')
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-})
-
-test('Add without learning only adds; a learning that cannot start is said in the window', async () => {
-  const props = page({
-    onLearn: vi.fn().mockRejectedValue(new Error('choose a model it learns with: no role uses it')),
-  })
-  await userEvent.click(screen.getByRole('button', { name: '+ Add knowledge' }))
-  await userEvent.type(screen.getByLabelText('Address'), 'https://docs.test/')
-  await userEvent.type(screen.getByLabelText('Topic'), 'Docs')
-  await userEvent.click(screen.getByRole('button', { name: 'Add and learn' }))
-  expect(
-    await screen.findByText('Added, not learned: choose a model it learns with: no role uses it'),
-  ).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  await userEvent.click(screen.getByRole('button', { name: '+ Add knowledge' }))
-  await userEvent.type(screen.getByLabelText('Address'), 'https://docs.test/')
-  await userEvent.type(screen.getByLabelText('Topic'), 'Docs')
-  await userEvent.click(screen.getByRole('button', { name: 'Add without learning' }))
-  expect(props.onAdd).toHaveBeenCalledTimes(2)
-  // Its web search not touched: not sent, the server's default.
-  expect(props.onAdd.mock.calls[1][0]).not.toHaveProperty('search_answering')
-  expect(props.onLearn).toHaveBeenCalledTimes(1)
-})
-
-// K-bilgi E (R163): what the role's Knowledge tab had - its sources and limits, its pages, its guide, copying it - is the card's.
-const open = async (over: object = {}) => {
-  const props = page(over)
-  await userEvent.click(screen.getByRole('button', { name: /MLflow/ }))
-  return props
-}
-const learnedOf = (state: KnowledgeState) => state.learned as NonNullable<KnowledgeState['learned']>
-
-test('its sources and limits are changed and saved in Settings, with the page cap in sight; its topic stays; new sources say Learn again reads them', async () => {
-  const props = await open()
-  await tab('Settings')
-  expect(screen.getByText(/it names its folder, .koloni\/knowledge\/mlflow\//)).toBeInTheDocument()
-  expect(screen.queryByLabelText('Topic')).not.toBeInTheDocument()
-  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('At most this many pages (a safety cap)').closest('details')).toBeNull()
-  await userEvent.clear(screen.getByLabelText('Sources'))
-  await userEvent.type(screen.getByLabelText('Sources'), 'https://mlflow.org/docs/latest/\ndocs/mlflow.md')
-  await userEvent.click(screen.getByLabelText(/Agents may search the web/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Pages 41' }))
+  const rows = () => within(screen.getByRole('tabpanel', { name: 'Pages 41' })).getAllByRole('listitem')
+  expect(rows()).toHaveLength(12)
+  await press('Show all 41')
+  expect(rows()).toHaveLength(41)
+  await press('mlflow.org/docs/3')
+  expect(await screen.findByText('Its text is not kept here. Learn again to read it.')).toBeInTheDocument()
+  await press('Leave this page out')
   expect(props.onSave).toHaveBeenCalledWith('k1', {
-    topic: 'MLflow',
-    sources: ['https://mlflow.org/docs/latest/', 'docs/mlflow.md'],
-    max_pages: 20,
-    max_code_files: 100,
-    learn_with: null,
-    removed: [],
-    weekly: false,
-    search_answering: true,
+    ...props.items![0].knowledge,
+    removed: ['https://mlflow.org/docs/gone', 'https://mlflow.org/docs/3'],
   })
-  expect(await screen.findByText('Saved: Learn again reads the new sources.')).toHaveAttribute('role', 'status')
 })
 
-test('Settings starts from what is saved - its model, weekly, its limits and code cap, what was removed - and saves it back as it was', async () => {
-  const saved = {
-    ...MLFLOW.knowledge,
-    sources: ['https://mlflow.org/docs/latest/', 'repo: https://github.com/acme/pay'],
-    learn_with: { provider_id: 'cx', model_id: 'gpt 6' },
-    weekly: true,
-    max_code_files: 40,
-    removed: ['https://mlflow.org/docs/latest/old'],
-  }
-  const props = await open({ items: [{ ...MLFLOW, knowledge: saved }] })
-  await tab('Settings')
-  expect(screen.getByLabelText(/Learn again weekly/)).toBeChecked()
-  expect(screen.getByLabelText('At most this many code files a learning')).toHaveValue('40')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(props.onSave).toHaveBeenCalledWith('k1', saved)
-})
-
-test('no source, a limit out of its bounds or a code cap over 1000 holds Save back', async () => {
-  await open({
-    items: [{ ...MLFLOW, knowledge: { ...MLFLOW.knowledge, sources: ['repo: https://github.com/acme/pay'] } }],
+test('the code’s files open from the project itself', async () => {
+  const code = item('k1', "This project's code", 'code:', {
+    learned: { ...LEARNED.learned!, symbols: 12, pages: [read('src/price.py')] },
   })
-  await tab('Settings')
-  const save = screen.getByRole('button', { name: 'Save' })
-  const set = async (label: string, value: string) => {
-    await userEvent.clear(screen.getByLabelText(label))
-    if (value) await userEvent.type(screen.getByLabelText(label), value)
-  }
-  const [pages, code] = ['At most this many pages (a safety cap)', 'At most this many code files a learning']
-  expect(save).toBeEnabled()
-  await set('Sources', '')
-  expect(save).toBeDisabled()
-  await set('Sources', 'repo: https://github.com/acme/pay')
-  expect(save).toBeEnabled()
-  await set(pages, '0')
-  expect(save).toBeDisabled()
-  await set(pages, '1001')
-  expect(save).toBeDisabled()
-  await set(pages, '1000')
-  expect(save).toBeEnabled()
-  await set(code, '1001')
-  expect(save).toBeDisabled()
-  await set(code, '0')
-  expect(save).toBeEnabled()
+  const props = page({ items: [code], onPages: vi.fn().mockResolvedValue([{ at: 0, title: null }]) })
+  expect(panel("This project's code")).toHaveTextContent('1 file, scanned today')
+  expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
+  await userEvent.click(screen.getByRole('tab', { name: 'Files 1' }))
+  await press('src/price.py')
+  expect(props.onReadFile).toHaveBeenCalledWith('src/price.py')
+  expect(await screen.findByText('def price(): ...')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Open the original' })).toBeNull()
 })
 
-test('a refusal to save is said as the server says it', async () => {
-  await open({ onSave: vi.fn().mockRejectedValue(new ApiError(422, 'unknown provider')) })
-  await tab('Settings')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('unknown provider')
-})
-
-test('B-365: a model chosen to learn with is saved, then learned with; another tab keeps what was typed', async () => {
-  const CODEX = { id: 'cx', name: 'Codex', default_model: 'gpt-6-luna', models: [] } as unknown as Provider
-  const props = await open({ providers: [CODEX] })
-  await tab('Settings')
-  await userEvent.selectOptions(screen.getByLabelText('Learn with'), 'cx gpt-6-luna')
-  // The card's own Learn would learn with what is saved: held until it is - on any tab.
-  await tab('Guide')
-  expect(screen.getByRole('button', { name: 'Learn more' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Learn more' })).toHaveAttribute(
-    'title',
-    'Save first: Save and learn uses what you changed',
-  )
-  await tab('Settings')
-  await userEvent.click(screen.getByRole('button', { name: 'Save and learn' }))
-  expect(props.onSave.mock.calls[0][1].learn_with).toEqual({ provider_id: 'cx', model_id: 'gpt-6-luna' })
-  expect(props.onLearn).toHaveBeenCalledWith('k1')
-  expect(props.onSave.mock.invocationCallOrder[0]).toBeLessThan(props.onLearn.mock.invocationCallOrder[0])
-})
-
-test('its pages say what was read and skipped and why', async () => {
-  await open()
-  expect(screen.getByText(/learned .* on Claude Code · haiku/)).toBeInTheDocument()
-  await tab(/^Pages/)
-  expect(screen.getByText('Pages: 2 read, 1 skipped, 3 more not read (its limits)')).toBeVisible()
-  const skipped = screen.getByText(/skipped https:\/\/mlflow.org\/docs\/latest\/c/)
-  expect(within(skipped).getByText('· too long')).toBeInTheDocument()
-})
-
-// K-uzman part 2: a topic to research - its labels, the version warning, the pages it found and what was found while answering.
-const RESEARCHED: KnowledgeState = {
-  ...LEARNED,
-  version_warning: 'docs are for v2, the project has v1.4.2',
-  learned: {
-    ...learnedOf(LEARNED),
-    unread: 0,
-    labels: { official: 2, 'single source': 1, unsure: 0 },
-    added: [{ text: 'Retries stop after 3 days', source: 'https://forum.test/t/9' }],
-    pages: [
-      { source: 'https://pay.test/v2/a', read: true, why: null, found: true, code: false },
-      { source: 'https://blog.test/post', read: true, why: null, found: true, code: false },
-    ],
-  },
-}
-const researching = {
-  ...MLFLOW,
-  knowledge: { ...MLFLOW.knowledge, sources: ['research: pay webhooks'] },
-  state: RESEARCHED,
-}
-
-test('a researched knowledge says its labels and version, and a page it found is taken off its list', async () => {
-  const props = await open({ items: [researching] })
-  expect(screen.getByText(/Entries: 2 official, 1 single source/)).toBeInTheDocument()
-  expect(screen.getByText('Version: docs are for v2, the project has v1.4.2.')).toBeInTheDocument()
-  await tab(/^Pages/)
-  await userEvent.click(screen.getByRole('button', { name: 'Remove https://blog.test/post' }))
-  expect(props.onSave.mock.calls[0][0]).toBe('k1')
-  expect(props.onSave.mock.calls[0][1].removed).toEqual(['https://blog.test/post'])
-  expect(await screen.findByText('Removed: Learn again to leave it out of the guide.')).toBeInTheDocument()
-  await userEvent.click(screen.getByText('Found while answering: 1, each a single source'))
-  await userEvent.click(screen.getByRole('button', { name: 'Remove Retries stop after 3 days' }))
-  expect(props.onSave.mock.calls[1][1].removed).toEqual(['https://forum.test/t/9'])
-})
-
-test('a topic to research or a site can be learned again weekly; with only files, it is not offered', async () => {
-  const props = await open({ items: [researching] })
-  await tab('Settings')
-  await userEvent.click(screen.getByLabelText(/Learn again weekly/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(props.onSave.mock.calls[0][1]).toMatchObject({ sources: ['research: pay webhooks'], weekly: true })
-  await userEvent.clear(screen.getByLabelText('Sources'))
-  await userEvent.type(screen.getByLabelText('Sources'), 'docs/pay.md')
-  expect(screen.queryByLabelText(/Learn again weekly/)).not.toBeInTheDocument()
-  // K-bilgi 5: a site's changed pages are read again weekly.
-  await userEvent.clear(screen.getByLabelText('Sources'))
-  await userEvent.type(screen.getByLabelText('Sources'), 'https://docs.test/pay')
-  expect(screen.getByLabelText(/Learn again weekly/)).toBeInTheDocument()
-})
-
-test('the guide reads as its map, and each of its sections opens on its own', async () => {
-  const guide =
-    '## Registry\n- aliases\n\n## Sections\n- guide/0123456789ab.md: https://mlflow.org/docs/latest/a (pages/0001.md to 0002.md)'
-  const props = await open({ items: [{ ...MLFLOW, state: { ...LEARNED, guide } }] })
-  expect(
-    screen.getByText('Learning again with another model rewrites only the map: its sections are kept.'),
-  ).toBeInTheDocument()
-  expect(screen.getByText(/- aliases/)).toBeVisible()
-  await userEvent.click(screen.getByText('guide/0123456789ab.md'))
-  expect(props.onReadFile).toHaveBeenCalledWith('.koloni/knowledge/mlflow/guide/0123456789ab.md')
-  expect(await screen.findByText(/mlflow.start_run\(\)/)).toBeInTheDocument()
-})
-
-const PROJECTS = [{ id: 'p2', name: 'billing' }] as unknown as Project[]
-
-test('the guide is copied into another project from its Copy tab; one there already is replaced only on the user’s yes', async () => {
-  const there = new ApiError(409, 'there is a guide there already: replace it, and the pages read there?')
-  const onCopy = vi.fn().mockRejectedValueOnce(there).mockResolvedValue(undefined)
-  // B-337: KOLONİ's own question, never the browser's.
-  const confirm = vi.spyOn(window, 'confirm')
-  await open({ otherProjects: PROJECTS, onCopy })
-  await tab('Copy')
-  const button = screen.getByRole('button', { name: 'Copy guide' })
-  expect(button).toBeDisabled()
-  await userEvent.selectOptions(screen.getByLabelText('Copy the guide to'), 'p2')
-  await userEvent.click(button)
-  expect(onCopy).toHaveBeenCalledWith('k1', 'p2', undefined)
-  const asked = await screen.findByRole('alertdialog', {
-    name: 'billing has a guide of MLflow already. Replace it? The pages read there are deleted.',
-  })
-  await userEvent.click(within(asked).getByRole('button', { name: 'Replace it' }))
-  expect(onCopy).toHaveBeenLastCalledWith('k1', 'p2', true)
-  // B-131: said beside the button.
-  expect(await screen.findByText('Guide copied to billing.')).toBe(button.nextElementSibling)
-  expect(confirm).not.toHaveBeenCalled()
-  confirm.mockRestore()
-})
-
-// K-bilgi 8: this project's code - offered in one line until it is scanned, then a card like the others that rescans for free.
-test('the code is offered for a scan, then its card says when, how many files and names, and rescans', async () => {
+test('it answers a question, who answers said before it is asked; where none can, why', async () => {
   const props = page({ items: [MLFLOW] })
-  await userEvent.click(screen.getByRole('button', { name: 'Scan the code' }))
-  expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ sources: ['code:'] }))
-  expect(props.onLearn).toHaveBeenCalledWith('k3')
-  cleanup()
-  const scanned = {
-    ...LEARNED.learned!,
-    learned_at: new Date(Date.now() - 3 * 60_000).toISOString(),
-    model: 'a scan of the code, no model',
-    guide_from: 48,
-    symbols: 312,
-    cost: { amount: 0, currency: 'USD' },
-    left: 0,
-  }
-  const code: KnowledgeItem = {
-    ...NEW,
-    id: 'kc',
-    project_id: 'p1',
-    knowledge: { ...NEW.knowledge, topic: 'This project’s code', sources: ['code:'] },
-    state: { ...LEARNED, learned: scanned, stale: null, estimate: null },
-  }
-  const again = page({ items: [MLFLOW, code] })
-  expect(screen.queryByRole('button', { name: 'Scan the code' })).not.toBeInTheDocument()
-  const scannedCard = card('This project’s code')
-  expect(scannedCard).toHaveTextContent('scanned from the project')
-  expect(scannedCard).toHaveTextContent('Scanned: 3 min ago')
-  expect(scannedCard).toHaveTextContent('48 files · 312 symbols')
-  expect(within(scannedCard).getByText('free · only changed files')).toBeInTheDocument()
-  expect(within(scannedCard).queryByRole('meter')).not.toBeInTheDocument()
-  await userEvent.click(within(scannedCard).getByRole('button', { name: 'Rescan' }))
-  expect(again.onLearn).toHaveBeenCalledWith('kc')
-})
-
-test('Try it says the model that will answer before you ask, and is off where none can', async () => {
-  // B-372: a knowledge no role uses answers on a new chat's model - maybe a paid one, so it is said first.
-  const paid: KnowledgeItem = {
-    ...NEW,
-    id: 'k8',
-    state: { ...NEW.state, answers_on: 'apikeysub · sonnet', per_token: true },
-  }
-  page({ items: [paid] })
-  await userEvent.click(screen.getByRole('button', { name: 'Try it' }))
-  expect(screen.getByText('Answers on apikeysub · sonnet')).toHaveAttribute(
-    'title',
-    'apikeysub · sonnet (a pay-per-token provider)',
-  )
-  expect(screen.getByLabelText(/Try it/)).toBeEnabled()
-  cleanup()
-  const none: KnowledgeItem = { ...paid, state: { ...NEW.state, answers_refused: 'no model provider is set up' } }
-  page({ items: [none] })
-  await userEvent.click(screen.getByRole('button', { name: 'Try it' }))
-  expect(screen.getByText('No model can answer it: no model provider is set up')).toBeInTheDocument()
-  expect(screen.getByLabelText(/Try it/)).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
-})
-
-// KOLONİ's own guide: one click adds it - only its docs/, on the server - and learning waits for Learn (it costs model calls).
-test('KOLONİ’s own guide is added in one click, not learned, and offered no more once added', async () => {
-  const props = page({ items: [MLFLOW] })
-  await userEvent.click(screen.getByRole('button', { name: 'Add KOLONİ’s own guide' }))
-  expect(props.onAdd).toHaveBeenCalledWith({
-    topic: 'KOLONİ guide',
-    sources: ['koloni-guide:'],
-    learn_with: null,
+  const ask = () => screen.getByRole('textbox', { name: 'Ask it something' })
+  await userEvent.type(ask(), 'How do I name a version?')
+  expect(ask()).toHaveAccessibleDescription('Answers on Codex · luna')
+  await userEvent.keyboard('{Enter}')
+  expect(props.onTry).toHaveBeenCalledWith('k1', 'How do I name a version?')
+  expect(await screen.findByText('set_alias')).toBeInTheDocument()
+  props.again({
+    items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { answers_refused: 'no provider is set up' })],
   })
-  expect(props.onLearn).not.toHaveBeenCalled()
-  cleanup()
-  const guide: KnowledgeItem = {
-    ...NEW,
-    id: 'kg',
-    project_id: 'p1',
-    knowledge: { ...NEW.knowledge, topic: 'KOLONİ guide', sources: ['koloni-guide:'] },
-  }
-  page({ items: [MLFLOW, guide] })
-  expect(screen.queryByRole('button', { name: 'Add KOLONİ’s own guide' })).not.toBeInTheDocument()
+  expect(ask()).toBeDisabled()
+  expect(screen.getByText('No model can answer it: no provider is set up')).toBeInTheDocument()
 })
 
-// K-bilgi-repo: a repository - its docs' line as any card's, then its code files in the guide and its free code map.
-test('a repository card adds its code files in the guide and its free code map; a docs site has neither', async () => {
-  const repo: KnowledgeItem = {
-    ...MLFLOW,
-    id: 'kr',
-    knowledge: { ...MLFLOW.knowledge, topic: 'Pay', sources: ['repo: https://github.com/acme/pay'] },
-    state: {
-      ...LEARNED,
-      learned: {
-        ...LEARNED.learned!,
-        left: 0,
-        guide_from: 2,
-        pages: [
-          { source: 'README.md', read: true, why: null, found: false, code: false },
-          { source: 'docs/a.md', read: true, why: null, found: false, code: false },
-          { source: 'main.py', read: true, why: null, found: false, code: true },
-        ],
-        code: {
-          scanned: 340,
-          symbols: 900,
-          ranked: 3,
-          in_guide: ['main.py'],
-          left: [],
-          stopped: 'the code-file cap (1)',
-        },
-      },
-    },
-  }
-  page({ items: [repo, MLFLOW] })
-  const pay = card('Pay')
-  expect(pay).toHaveTextContent('2 of 2 pages in the guide')
-  expect(pay).toHaveTextContent('1 of 3 code files in the guide · stopped by the code-file cap (1)')
-  expect(pay).toHaveTextContent('Code map: 340 files scanned · free')
-  expect(within(pay).getByRole('meter', { name: 'Pay: code files in its guide' })).toHaveAttribute('value', '1')
-  // Code files left: Learn more goes on with them; what it may spend is beside it, the code map free.
-  const more = within(pay).getByRole('button', { name: 'Learn more' })
-  expect(more.previousElementSibling).toHaveTextContent('at most 0.42 USD · code map free')
-  const mlflow = card('MLflow')
-  expect(mlflow).not.toHaveTextContent('code files in the guide')
-  expect(mlflow).not.toHaveTextContent('Code map')
-})
-
-test('a repository is added from its address, with its code-file cap under More', async () => {
-  const props = page()
-  await userEvent.click(screen.getByRole('button', { name: '+ Add knowledge' }))
-  const window = screen.getByRole('dialog', { name: 'Add knowledge' })
-  const kind = within(window).getByRole('radio', { name: /A repository/ })
-  expect(kind).toHaveTextContent('its code (a free scan) and a guide from its docs and code')
-  await userEvent.click(kind)
-  expect(within(window).getByLabelText('Address')).toHaveAttribute('placeholder', 'https://github.com/owner/name')
-  await userEvent.type(within(window).getByLabelText('Address'), 'https://github.com/acme/pay')
-  await userEvent.type(within(window).getByLabelText('Topic'), 'Pay')
-  const cap = within(window).getByLabelText('At most this many code files a learning')
-  expect(cap.closest('details')).not.toHaveAttribute('open')
-  await userEvent.clear(cap)
-  await userEvent.type(cap, '40')
-  await userEvent.click(within(window).getByRole('button', { name: 'Add and learn' }))
-  expect(props.onAdd).toHaveBeenCalledWith({
-    topic: 'Pay',
-    sources: ['repo: https://github.com/acme/pay'],
-    max_pages: 500,
-    max_code_files: 40,
-    learn_with: null,
-    removed: [],
-    weekly: false,
+test('Settings of a source keep what they do not show; a cost only where it is paid by use', async () => {
+  const props = page({
+    items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { estimate: 1.234, per_token: true })],
+    onSave: vi.fn().mockRejectedValueOnce(new ApiError(409, 'it is learning: wait')).mockResolvedValue(undefined),
   })
+  await press('Settings')
+  expect(screen.getByText('Learning it costs at most about $1.23.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  const pages = screen.getByRole('spinbutton', { name: 'Pages at most' })
+  await userEvent.clear(pages)
+  await userEvent.type(pages, '900')
+  await press('Save')
+  expect(await screen.findByRole('alert')).toHaveTextContent('it is learning: wait')
+  expect(pages).toHaveValue(900)
+  await press('Save')
+  expect(props.onSave).toHaveBeenLastCalledWith('k1', { ...props.items![0].knowledge, max_pages: 900 })
+  expect(await screen.findByText('Saved.')).toBeInTheDocument()
+  // (A plan's or a CLI's use is not money: nothing is said of it.)
+  props.again({ items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { estimate: 1.234, per_token: false })] })
+  expect(screen.queryByText(/costs at most/)).toBeNull()
 })
 
-test('a folder on this machine is added by its full path, as a repository is, with its code-file cap', async () => {
-  const props = page()
-  await userEvent.click(screen.getByRole('button', { name: '+ Add knowledge' }))
-  const window = screen.getByRole('dialog', { name: 'Add knowledge' })
-  await userEvent.click(within(window).getByRole('radio', { name: /A folder on this machine/ }))
-  const path = within(window).getByLabelText('Full path')
-  expect(path).toHaveAttribute('placeholder', 'C:\\work\\mylib')
-  await userEvent.type(path, 'C:\\work\\mylib')
-  await userEvent.type(within(window).getByLabelText('Topic'), 'Mylib')
-  expect(within(window).getByLabelText('At most this many code files a learning')).toHaveValue('100')
-  await userEvent.click(within(window).getByRole('button', { name: 'Add and learn' }))
-  expect(props.onAdd).toHaveBeenCalledWith({
-    topic: 'Mylib',
-    sources: ['folder: C:\\work\\mylib'],
-    max_pages: 500,
-    max_code_files: 100,
-    learn_with: null,
-    removed: [],
-    weekly: false,
+test('a guide that does not hold all says what is left, and Learn more goes on; a version and a failure are said', () => {
+  const code = { scanned: 90, symbols: 300, ranked: 40, in_guide: ['a.py'], left: [], stopped: 'its page limit' }
+  const pages = Array.from({ length: 3 }, (_, at) => read(`docs/${at}.md`))
+  const learned = { ...LEARNED.learned!, left: 9_000, unread: 4, guide_from: 1, pages, code, changed: 2 }
+  const click = item('k1', 'Click', 'repo: https://github.com/pallets/click', {
+    learned,
+    version_warning: 'docs are for v2, the project has v1.4',
+    failed: 'Codex isn’t answering',
   })
+  page({ items: [{ ...click, project_id: null, knowledge: { ...click.knowledge, max_pages: 3 } }] })
+  const said = panel('Click')
+  expect(within(said).getByRole('button', { name: 'Learn more' })).toBeInTheDocument()
+  expect(said).toHaveTextContent('Not learned: Codex isn’t answering')
+  expect(said).toHaveTextContent('2 of them changed since the time before')
+  expect(said).toHaveTextContent('In every project')
+  expect(said).toHaveTextContent('Version: docs are for v2, the project has v1.4.')
+  expect(said).toHaveTextContent('The guide is written from 1 of 3 pages so far. Learn more adds the rest.')
+  expect(said).toHaveTextContent('1 of 40 code files are in the guide, stopped by its page limit.')
+  expect(said).toHaveTextContent('It stopped at 3 pages: Settings has the limit.')
 })
 
-test('the guide tab’s first line: when it was learned and on what, and that it is old where it is', async () => {
-  await open({ items: [{ ...MLFLOW, state: { ...LEARNED, stale: 'its sources changed' } }] })
-  const line = screen.getByText(/learned .* on Claude Code · haiku/)
-  expect(line).toHaveClass('muted')
-  expect(line).toHaveTextContent(/^learned .* on Claude Code · haiku · old: its sources changed/)
-  expect(line.closest('[role="tabpanel"]')).toHaveClass('knowledge-panel')
-  expect(
-    screen.queryByText('Learning again with another model rewrites only the map: its sections are kept.'),
-  ).toBeNull()
-})
-
-test('Remove asks first - one of every project is taken from all of them - and a refusal is said on its card', async () => {
-  const props = page({ items: [NEW], onDelete: vi.fn().mockRejectedValue(new ApiError(409, 'a role still uses it')) })
-  await userEvent.click(screen.getByRole('button', { name: /tomli/ }))
-  await userEvent.click(within(card('tomli')).getByRole('button', { name: 'Remove' }))
-  const asked = within(card('tomli')).getByRole('alertdialog')
-  expect(asked).toHaveTextContent(
-    'tomli is in every project: remove it from all of them? Its guide stays in the folder.',
-  )
-  await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }))
-  expect(props.onDelete).toHaveBeenCalledWith('k2')
-  expect(await within(card('tomli')).findByRole('alert')).toHaveTextContent(/^a role still uses it$/)
-})
-
-test('a learning held over the month’s budget asks to go on, as a new turn does', async () => {
-  const { ApiError } = await import('../api/client')
-  const held = new ApiError(409, "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it")
-  const props = page({ onLearn: vi.fn().mockRejectedValueOnce(held).mockResolvedValue(undefined) })
-  await userEvent.click(within(card('MLflow')).getByRole('button', { name: 'Learn more' }))
+test('a learning held over the month’s budget asks to go on, from the panel and from the box', async () => {
+  const props = page({
+    items: [MLFLOW],
+    onLearn: vi.fn().mockRejectedValueOnce(held).mockResolvedValue(undefined),
+  })
+  await press('Learn again')
   expect(await screen.findByRole('group', { name: 'Over this month’s budget' })).toHaveTextContent('Learn anyway?')
   expect(screen.getByRole('button', { name: 'Go on anyway' })).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: 'Go on anyway' }))
+  await press('Go on anyway')
   expect(props.onLearn).toHaveBeenLastCalledWith('k1', true)
-  expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).toBeNull()
+  props.onLearn.mockRejectedValueOnce(held)
+  await userEvent.type(box(), 'stripe webhooks{Enter}')
+  props.again({ items: [MLFLOW, item('k3', 'stripe webhooks', 'research: stripe webhooks', UNLEARNED)] })
+  expect(within(panel('stripe webhooks')).getByRole('button', { name: 'Go on anyway' })).toHaveFocus()
+  await press('Cancel')
+  expect(screen.queryByRole('button', { name: 'Go on anyway' })).toBeNull()
+})
+
+test('the guide is copied to another project; one there already is replaced only on the person’s yes', async () => {
+  const props = page({
+    items: [MLFLOW],
+    otherProjects: [{ id: 'p2', name: 'shop' }] as Project[],
+    onCopy: vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(409, 'there is a guide there already'))
+      .mockResolvedValue(undefined),
+  })
+  await press('Copy to a project')
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Copy the guide to' }), 'shop')
+  await press('Copy guide')
+  await press('Replace it')
+  expect(props.onCopy).toHaveBeenLastCalledWith('k1', 'p2', true)
+  expect(await screen.findByText('Guide copied to shop.')).toBeInTheDocument()
+})
+
+test('Remove asks first and says what goes; a refusal is said, and the next newest is shown once it is gone', async () => {
+  const props = page({
+    items: [MLFLOW, { ...NOTES, project_id: null }],
+    onDelete: vi.fn().mockRejectedValueOnce(new ApiError(409, 'it is learning: wait')).mockResolvedValue(undefined),
+  })
+  await press('Remove')
+  const asked = screen.getByRole('alertdialog')
+  expect(asked).toHaveTextContent(
+    'notes is in every project: remove it from all of them? Its guide stays in the folder.',
+  )
+  await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('it is learning: wait')
+  props.again({ items: [MLFLOW] })
+  expect(panel('MLflow')).toBeInTheDocument()
 })

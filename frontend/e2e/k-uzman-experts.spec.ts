@@ -5,8 +5,8 @@ import { OWN, contrasts, dropKnowledge, openFreshConversation, shot } from './he
 import { PROJECT_DIR } from './paths.mjs'
 
 // K-uzman (mockup X): Agents -> New role -> Expert, from a file of the project; its Knowledge tab has it on, in full. K-bilgi
-// E: on the Knowledge page, Learn reads it once and the scripted model writes the guide, kept in the project's
-// .koloni/knowledge/pay/; its row says what was read, when, on what, and shows the guide. What a spec makes it takes away.
+// E: on Memory's Sources, Learn reads it once and the scripted model writes the guide, kept in the project's
+// .koloni/knowledge/pay/; its panel says what was read, when, on what, and shows the guide. What a spec makes it takes away.
 const DOCS = path.join(PROJECT_DIR, 'docs-uzman')
 const KEPT = path.join(PROJECT_DIR, '.koloni', 'knowledge', 'pay')
 type Named = { id: string; name: string }
@@ -24,7 +24,7 @@ const lowContrast = async (page: Page) =>
   (await page.locator('.paged').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`an expert made from a file of the project learns it once and its Knowledge page row says so (${theme})`, async ({
+  test(`an expert made from a file of the project learns it once, and its source says so (${theme})`, async ({
     page,
   }) => {
     test.setTimeout(60_000)
@@ -55,29 +55,23 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `k-uzman-knowledge-tab-${theme}`)
     expect(await lowContrast(page)).toEqual([])
 
-    // What it read and its guide: on the Knowledge page.
+    // What it read and its guide: on Memory's Sources, its cell pressed.
     await panel.getByRole('button', { name: 'on Knowledge →' }).click()
-    const row = page.locator('.knowledge-card').filter({ hasText: 'Pay expert full' })
-    await row.getByRole('button', { name: /Pay/ }).click()
-    await row.getByRole('tab', { name: 'Settings' }).click()
-    const knowledge = page.locator('.knowledge-page')
-    await expect(knowledge.getByLabel('Sources')).toHaveValue('docs-uzman/pay.md')
-    await row.getByRole('button', { name: 'Learn', exact: true }).click()
+    await page.getByRole('button', { name: 'Pay, not learned' }).click()
+    const source = page.getByRole('article', { name: 'Pay' })
+    await expect(source).toContainText('docs-uzman/pay.md')
+    await source.getByRole('button', { name: 'Learn', exact: true }).click()
 
-    await expect(row).toContainText('1 of 1 pages in the guide', { timeout: 15_000 })
-    await expect(row.getByRole('button', { name: 'Learn again' })).toBeEnabled()
-    // Its first learning done, the open card turns to its guide.
-    await expect(row.getByRole('tab', { name: 'Guide' })).toHaveAttribute('aria-selected', 'true')
-    await row.getByRole('tab', { name: 'Settings' }).click()
-    await expect(knowledge.getByText(/it names its folder, .koloni\/knowledge\/pay\//)).toBeVisible()
-    await row.getByRole('tab', { name: /^Pages/ }).click()
-    await expect(knowledge.getByText('Pages: 1 read, 0 skipped')).toBeVisible()
-    await expect(knowledge.getByText('read docs-uzman/pay.md')).toBeVisible()
-    await row.getByRole('tab', { name: 'Guide' }).click()
-    await expect(knowledge.getByText(/^learned \d+ \w+/)).toBeVisible()
-    await expect(knowledge.locator('.knowledge-guide')).toContainText('pay(amount)` takes a payment')
+    await expect(source).toContainText('1 page, learned today', { timeout: 15_000 })
+    await expect(source.getByRole('button', { name: 'Learn again' })).toBeEnabled()
+    // Its first learning done, the panel opens its guide.
+    await expect(source.getByRole('tab', { name: 'The guide' })).toHaveAttribute('aria-selected', 'true')
+    await expect(source).toContainText('pay(amount) takes a payment')
     await shot(page, `k-uzman-knowledge-${theme}`)
-    expect((await knowledge.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    expect((await source.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await source.getByRole('tab', { name: 'Pages 1' }).click()
+    await source.getByRole('button', { name: /^Pay/ }).click()
+    await expect(source).toContainText('Amounts are in cents.')
   })
 }
 

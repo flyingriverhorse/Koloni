@@ -57,7 +57,6 @@ export function ExpertForm({
         </div>
       )}
       <Sources
-        knowledge={null}
         providers={providers}
         busy={busy || !topic.trim()}
         button="Create expert"
