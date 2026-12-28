@@ -64,6 +64,9 @@ An agent can start your app in its own worktree and try what it changed. Several
 port of its own ("Port 53124 is yours"). KOLONİ sets no variable for it, so your app must have a way to
 be given a port.
 
+The server an agent starts in its worktree stays on while that agent works, so that it can open the page and try it. It stops
+when the agent's work ends. One agent has at most three at once.
+
 A worktree holds nothing git ignores, so a `.env` or a local config is not there. The Orchestrator can have such files copied in
 as it opens the agent:
 
@@ -75,6 +78,8 @@ as it opens the agent:
   the worktree does. KOLONİ never commits it or takes it in. If the branch still includes it,
   the card shows its name and blocks the merge. To open a pull request or keep the branch after
   merging, the agent must remove it from every commit.
+- **A `.env` the agent wrote itself** to try the app stays in its worktree too, where git ignores it. Your own is not touched, and
+  the rest of the work goes in without it.
 - **Secrets KOLONİ knows** show as `***` to agents using its tools, in the chat and in the record. The app the agent starts
   reads the real values. A CLI run **Native** reads the file with its own tools, so its text goes to that CLI's model provider.
 - **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project

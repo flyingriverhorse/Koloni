@@ -230,7 +230,8 @@ class TalkMixin:
             raise ToolError("argument since must be a whole number, 0 or more")
         if (later := self._command_later_of(ctx, command_id.strip())) is not None:
             return await self._command_later_call(ctx, name, later, since, waits)
-        command = self.commands.server(ctx.cid, command_id.strip())
+        whose = ctx.agent_id if ctx.depth else None
+        command = self.commands.server(ctx.cid, command_id.strip(), whose)
         if name == "stop_command":
             return await self.commands.stop_own(command, ctx.agent_id, ctx.depth == 0)
         # Read again only where recall_output would give its command's output again: not one

@@ -1,6 +1,7 @@
 """Slice 42b beyond its acceptance set: how an address is read from a server's output, what a
 command that keeps running may not do, and a real server on this machine stopped with Stop."""
 
+import asyncio
 import json
 import sys
 import time
@@ -198,33 +199,24 @@ def test_an_address_printed_last_with_nothing_after_it_is_taken_once_quiet(
     assert "serving http://127.0.0.1:4000" in model.calls[1][-1]["content"]
 
 
-@pytest.mark.parametrize("why", ["sub-agent", "copy", "unwatched", "lead"])
-def test_no_server_for_a_sub_agent_in_a_working_copy_nor_a_turn_nobody_watches(tmp_path, why):
+@pytest.mark.parametrize("why", ["three", "unwatched", "lead"])
+def test_no_fourth_server_in_a_copy_nor_one_in_a_turn_nobody_watches(tmp_path, why):
     project = SimpleNamespace(root_path=str(tmp_path))
     (tmp_path / "copy").mkdir()
-    ws = Workspace(tmp_path / "copy" if why in ("copy", "lead") else tmp_path)
+    ws = Workspace(tmp_path / "copy" if why != "unwatched" else tmp_path)
     runner = CommandRunner(None, None, None, None)
-
-    async def where():
-        return ws
+    runner.with_agent = {"1": "a", "2": "a", "3": "a", "4": "b"}
+    runner._may_serve(None, "c", project, Workspace(tmp_path / "copy"), True, None, "b")
 
     with pytest.raises(ToolError) as refused:
-        runner._may_serve(
-            None,
-            "c",
-            project,
-            ws,
-            why != "unwatched",
-            where if why == "sub-agent" else None,
-            lead=why == "lead",
-        )
+        runner._may_serve(None, "c", project, ws, why != "unwatched", None, "a", lead=why == "lead")
     # (B-311 review: a recipe's Lead in its copy has nobody above it to start the server.)
     assert (
         "nobody watches"
         if why == "unwatched"
         else "the user's Take in"
         if why == "lead"
-        else "not in a working copy"
+        else "commands of yours keep running"
     ) in str(refused.value)
 
 
@@ -247,3 +239,40 @@ def test_an_api_s_port_out_there_is_not_closed(client):
         session.add(Provider(name="api", kind="anthropic", base_url="https://api.anthropic.com"))
         session.commit()
     assert 443 not in client.app.state.runner.commands.closed_ports()
+
+
+def test_a_command_that_never_got_on_record_is_ended(tmp_path):
+    """The review: between its start and its record nothing would ever have stopped it."""
+    ended = []
+
+    class Running:
+        async def kill(self):
+            ended.append("kill")
+
+        async def close(self):
+            ended.append("close")
+
+    runner = object.__new__(CommandRunner)
+    runner._ending = {}
+    runner._set = lambda *_a, **_k: (_ for _ in ()).throw(OSError("the disk is full"))
+    with pytest.raises(OSError):
+        asyncio.run(runner._begun("c", "k", Running(), tmp_path))
+    assert ended == ["kill", "close"]
+
+
+def test_an_agents_servers_are_cancelled_before_anything_is_waited_for():
+    """The review: a Stop while its MCP servers ended skipped them."""
+
+    async def ends():
+        runner = object.__new__(CommandRunner)
+        hers, other = (asyncio.ensure_future(asyncio.sleep(60)) for _ in range(2))
+        runner.with_agent = {"1": "a", "2": "b"}
+        runner._serving = {"1": ("c", hers), "2": ("c", other)}
+        lives = runner.end_with("a")
+        assert lives == {hers} and hers.cancelling() and not other.cancelling()
+        assert runner.end_with("a") == {hers} and hers.cancelling() == 1
+        await runner.gone(lives)
+        assert hers.cancelled()
+        other.cancel()
+
+    asyncio.run(ends())

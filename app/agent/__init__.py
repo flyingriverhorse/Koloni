@@ -207,7 +207,7 @@ from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
-from app.agent.take_in_texts import BRANCH_THEIRS
+from app.agent.take_in_texts import BRANCH_THEIRS, OWN_ENV
 from app.agent.take_in_ways import origin_here
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -215,6 +215,7 @@ from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
 from app.agent.talk_mixin import TURN_ENDING as TURN_ENDING
 from app.agent.talk_mixin import TalkMixin
 from app.agent.tiers_mixin import TiersMixin
+from app.agent.waiting import is_env
 from app.agent.words import (
     AGENT_TERMINAL,
     CANARY_REFUSED,
@@ -2279,7 +2280,8 @@ class AgentRunner(
         brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
         holding a secret KOLONİ knows, a new file where the project has its own that git does not
         track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
-        the clash is git's to say, as of any file.
+        the clash is git's to say, as of any file. An agent's own .env to run the app with, which
+        git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold.
         A file named as a secret (.env, id_rsa) is committed as any other: take_in's first call
         names it to the Orchestrator, whose judgement it then is (the owner, 21 Dec 2026:
         `NAMED_TOLD`), and its card names it before the user's Merge (`NAMED_CARD`).
@@ -2303,10 +2305,14 @@ class AgentRunner(
         )
         # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file.
         theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
+        to_run: set[str] = set()
         try:
-            tracked = set(await asyncio.to_thread(git.tracked, copy.project, theirs))
+            ignored = await asyncio.to_thread(git.ignored, copy.root, theirs)
+            to_run = {path for path in ignored if is_env(path) and path not in own}
+            theirs = [path for path in theirs if path not in to_run]
+            changed = [path for path in changed if path not in to_run]
             # (Tracked there by force, though ignored: `git add` would refuse it on the branch.)
-            tracked -= await asyncio.to_thread(git.ignored, copy.root, theirs)
+            tracked = set(await asyncio.to_thread(git.tracked, copy.project, theirs)) - ignored
         except git.Refused:  # (git does not say: held)
             tracked = set()
         # (The secret last, so that it is what a file of both is held for: `_held_before` keeps it.)
@@ -2316,6 +2322,7 @@ class AgentRunner(
             if _secret_in(copy, path, True) or held_name(path, copy.secret_held)
         }
         held |= {path: HELD_BROUGHT for path in own if copy.is_brought(path)}
+        held |= dict.fromkeys(to_run, OWN_ENV)
         await asyncio.to_thread(
             git.commit_branch,
             copy.root,
