@@ -624,7 +624,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
 ):
     from app.agent import ASK_NOT_REPORT, TRUST_RECORD
     from app.agent.context_mixin import NO_CHANGE_TOLD
-    from app.agent.words import OWN_TESTS
+    from app.agent.words import OWN_TESTS, looked_at
     from app.executors.host import SHELL_WRITES
     from app.teams.handoff import REPORT_PROMPT
     from app.toolbox.tools_at_work import REMEMBER_PROMPT
@@ -638,6 +638,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     # PowerShell's shell line, whichever shell this machine has; L1's line on a writer that changed
     # nothing grows the prompt only: counted once)
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
+    told = looked_at(OWN_TESTS, ["browser_screenshot"])  # (no test has the computer's tools)
     budget = (
         # (368 of it slack the shortened links' share needs: once labelled as twice a thin-task
         # line, which never reached this request; less half the 72 characters of the test
@@ -647,7 +648,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + len(ASK_NOT_REPORT)
         + len(NO_CHANGE_TOLD)
         + 440
-        + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(OWN_TESTS) + 2)
+        + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(told) + 2)
         + len(REMEMBER_PROMPT)
         # (0.2.3: the filler grew two phrases, and each link names the Orchestrator, no longer the
         # shorter "Lead": 810 to 1220 pass, however long the folder is)

@@ -322,19 +322,32 @@ LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
     "![After](.koloni/browser/shots/<name>.png) on consecutive lines using the saved paths "
     "(new page: After only). As a sub-agent, report the paths to the Orchestrator. "
 )
+# (haiku, told "A program: use it" alone, ran its tests and opened no window, 28 Dec 2026)
+LOOK_AT_WINDOW = (  # (told where it can use the computer: `looked_at`)
+    "A program with a window, however small: once its tests pass, open that window on the user's "
+    "computer with computer_open and use it as they would: computer_type, computer_press, and see "
+    "in each answer's picture what is wrong. Nobody needs to be asked for this: it is the program "
+    "the user asked for. Touch no other window of theirs, and close it after. "
+)
 LOOK_AT_IT = (
     "Where what you changed can be seen or used, look at it yourself before you say it is done: "
-    "reading the code is not looking. "
+    "neither reading the code nor passing tests is looking. "
     + LOOK_AT_PAGE
-    + "A program: use it. A picture, deck or PDF: open it. An API or command: send a real "
+    + LOOK_AT_WINDOW
+    + "Another program: use it. A picture, deck or PDF: open it. An API or command: send a real "
     "request. Say what you could not look at. For code with nothing to see and several files "
     "changed, give one sentence per file in the answer, with its path in backticks."
 )
 
 
 def looked_at(told: str, tools: Collection[str]) -> str:
-    """`told` for one with these tools: the browser's are named only to who has them."""
-    return told if "browser_screenshot" in tools else told.replace(LOOK_AT_PAGE, "")
+    """`told` for one with these tools: the browser's and the computer's are named only to who has
+    them."""
+    if "browser_screenshot" not in tools:
+        told = told.replace(LOOK_AT_PAGE, "")
+    if "computer_open" not in tools:
+        told = told.replace(LOOK_AT_WINDOW + "Another program", "A program")
+    return told
 
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided

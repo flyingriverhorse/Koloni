@@ -8,10 +8,12 @@ import pytest
 
 from app.agent.spawn_mixin import CHECK_BESIDE
 from app.agent.words import FAULTS_YOURS, LOOK_AT_IT, OWN_TESTS, REVIEW_YOURS, looked_at
+from app.computer import base as computer
 from app.memory import knowledge
 from app.teams.roles import RAN
 from app.toolbox.tools import CREATE_ROLE_SCHEMA
 from app.workspace import project_map
+from tests.kept_helpers import names, offered_to
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as start_agy
 from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401  (a fixture)
@@ -24,6 +26,13 @@ from tests.test_native_agent import start as start_on
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, role_id, spawn
 from tests.test_tools_switched_off import switch
+
+
+@pytest.fixture(autouse=True)
+def _a_computer_it_can_use(monkeypatch):
+    """What an agent is told of its tools, the same on every system: as on Windows."""
+    monkeypatch.setattr(computer, "supported", lambda: True)
+
 
 KOLONIS = "Use run_command to run tests and builds and check your work."
 ITS_OWN = "Use your own shell to run tests and builds and check your work."
@@ -120,7 +129,8 @@ def test_who_changes_something_is_told_to_look_at_it_where_it_can(
     request, wait_run, project_dir, role, looks, tests
 ):
     told = _told(request, wait_run, project_dir, "KOLONİ", role)
-    assert told.count(LOOK_AT_IT) == looks and (_one_line(OWN_TESTS) in told) == tests
+    words = looked_at(LOOK_AT_IT, ["browser_screenshot", *["computer_open"] * tests])
+    assert told.count(words) == looks and (_one_line(OWN_TESTS) in told) == tests
     assert ("report the paths to the Orchestrator" in told) == looks
     assert "each fault you saw outside your task - you do not mend those" in told
 
@@ -156,8 +166,29 @@ def test_who_has_no_browser_is_told_to_look_but_not_with_which_tool(
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     told = model.calls_of[role][0][0]["content"]
-    assert looked_at(LOOK_AT_IT, ()) in told and "with width 1280" not in told
+    assert looked_at(LOOK_AT_IT, ("computer_open",)) in told and "with width 1280" not in told
     assert ".koloni/browser/shots/" not in told and "one sentence per file" in told
+
+
+@pytest.mark.parametrize("off", [None, "computer", "computer_open"])
+@pytest.mark.parametrize("role", ["Coder", "Lead", "UI designer"])
+def test_the_computers_tools_are_named_only_to_who_is_given_them(
+    make_client, wait_run, project_dir, role, off
+):
+    """(Seen live, 28 Dec 2026: haiku, told "A program: use it", ran the tests of the desktop
+    program it wrote and never opened its window.)"""
+    answers = {"Lead": [spawn(role, "x") if role != "Lead" else text("ok"), *[text("ok")] * 3]}
+    client, model = make_client(answers | ({role: [text("done")]} if role != "Lead" else {}))
+    if off:
+        switch(client, off)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls_of[role][0][0]["content"]
+    given = names(model.tool_args[0]) if role == "Lead" else offered_to(model, role)
+    offered = "computer_open" in given
+    assert offered is (off is None and role != "UI designer")  # (it runs no command, so opens none)
+    assert ("computer with computer_open" in told) == offered
+    assert (". A program: use it." in told) != offered
 
 
 @pytest.mark.parametrize("runs", ["session_app", "native_app", "claude_app"])

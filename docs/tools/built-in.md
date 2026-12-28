@@ -289,7 +289,8 @@ commit it" makes it commit only if every test command passed.
 
 **A look at the result.** Whoever changes something that can be seen or used, the Orchestrator or an agent, is told to look
 at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using
-it; a picture or a deck by opening it; an API by a real request. A small change gets a small look, and the answer says what
+it; a picture or a deck by opening it; an API by a real request. A program with a window is
+[opened on your computer](computer.md) without asking you, where the tools for that are on. A small change gets a small look, and the answer says what
 nobody could look at. After big work that shows on the screen the Orchestrator is told to have a
 [Tester](../agents/roles.md) use it as you would. These are words to a model: KOLONİ does not check that it looked.
 

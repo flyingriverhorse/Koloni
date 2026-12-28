@@ -2,7 +2,9 @@
 
 Agents can use the programs open on your computer: look at a window, read its buttons and fields, press, write, and open
 a program. It is for a desktop program they built and want to try, or for one you name: "open the settings window of the
-app you built and check that Save works". For a web page they have [a browser of their own](built-in.md#browser), which
+app you built and check that Save works". An agent that makes you a program with a window is told to open and use it
+before it calls it done, so a small window may come up while it works. To keep that from happening,
+[switch the tools off](#switching-it-off). For a web page they have [a browser of their own](built-in.md#browser), which
 is quicker.
 
 **On Windows, and on a Mac as Experimental** ([what a Mac needs](#mac)). On Linux, or with KOLONİ in a container, no agent
