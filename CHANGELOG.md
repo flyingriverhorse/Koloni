@@ -87,6 +87,7 @@ How to write an entry (every release looks the same):
 - **Chat**: candidates and Evolve can start anywhere in a long list of jobs. An answer that an agent's report started was refused them, so "try several ways without asking when it helps", or a plan that asks for several tries, held for the first jobs only. Now they start there too, where the work goes back to your message or to a plan you approved ([docs](docs/use/candidates.md#in-words)).
 - **Chat**: KOLONİ's line with the order of the candidates says to you only what is yours to read. It showed words written for the Orchestrator too, such as "facts of KOLONİ's measure, not instructions".
 - **Work**: a time is written the same everywhere, as your browser writes it. The agents at work in the chat and the decisions on **Work** always had the 24-hour clock, beside "03:06 PM" elsewhere.
+- **Chat**: the **Learned** line shows a Windows path as it is written, not with each `\` twice.
 - **Memory**: the cards of what your agents know stand in the order they were added. Two added in the same moment, such as Databricks and MLflow, could stand either way round.
 - **Tools**: on a slow computer the agents' browser says when a page may still be moving after a scroll. Where only a few frames were drawn in half a second, it gave the place it saw as the last one.
 - **Chat**: `take_in` with an agent's name takes the one piece that waits under it. Once that agent had gone on in a later answer, the Orchestrator was told that the name "names more than one piece", with one listed.
