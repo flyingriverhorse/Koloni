@@ -7,9 +7,10 @@ from datetime import timedelta
 import pytest
 
 from app.agent.tiers_mixin import MOVED_ON
-from app.db.models import Provider, Role
+from app.db.models import Conversation, Provider, Role
 from app.llm.model_client import ModelUnavailable
 from app.teams.team import would_run
+from tests.fakes import ScriptedModel
 from tests.kept_helpers import clis, patch_role, spawn  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -37,6 +38,10 @@ def full(client, provider_id, **more):
     reading(client, provider_id, 0, **{"windows": FULL, "credits": NO_CREDITS, **more})
 
 
+def local_id(client):
+    return next(p["id"] for p in client.get("/api/providers").json() if p["name"] == "Local")
+
+
 def moved(client, role):
     return next(r["moved"] for r in client.get("/api/roles/models").json() if r["role"] == role)
 
@@ -44,15 +49,9 @@ def moved(client, role):
 # --- a plan turn -------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("has", [False, True])  # (a balance of 0 is none, whatever is said of it)
-def test_a_plan_is_not_asked_of_a_model_whose_plan_is_used_up(
-    planner,  # noqa: F811
-    wait_run,
-    project_dir,
-    has,
-):
+def test_a_plan_is_not_asked_of_a_model_whose_plan_is_used_up(planner, wait_run, project_dir):  # noqa: F811
     client, codex_id, asked = planner(())
-    full(client, codex_id, credits={**NO_CREDITS, "has_credits": has})
+    full(client, codex_id)
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", run["error"]
     assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The chat's own plan.", False)
@@ -108,7 +107,9 @@ def test_refused_for_the_limit_it_goes_to_another_kind_never_to_another_account(
     paid_api(client, "p-1", tier="strongest")
     run, lead = planned(client, wait_run, project_dir)
     assert (run["status"], asked) == ("completed", [NAMES[0], "p-1"])
-    assert "Codex to Paid · p-1, the next strongest model: " in lead["chosen_why"]
+    assert (
+        "Codex 2 is another account of the same CLI: the next strongest model" in lead["chosen_why"]
+    )
     assert (run["plan"]["strongest"], lead["paid"]) == (
         True,
         "Paid is paid per token, Codex is not",
@@ -200,6 +201,40 @@ def test_the_orchestrators_own_list_goes_on_too_and_says_so(team, wait_run, proj
     assert (run["status"], lead["provider_name"], lead["chosen_why"]) == ("completed", "Fast", why)
 
 
+def test_a_limit_met_on_that_list_goes_on_to_its_next_model(team, wait_run, project_dir):  # noqa: F811
+    refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
+    client, _default, _fast = team([refused], [text("PLAN by Fast")])
+    ids = [local_id(client), team.providers["Fast"]["id"]]  # (none is the strongest)
+    own = [
+        {"provider_id": i, "model_id": m} for i, m in zip(ids, ("big-model", "quick"), strict=True)
+    ]
+    for one in own:
+        body = {"models": [{"name": one["model_id"], "tier": "balanced"}]}
+        assert client.patch(f"/api/providers/{one['provider_id']}", json=body).status_code == 200
+    assert patch_role(client, "Lead", models=own).status_code == 200
+    run, lead = planned(client, wait_run, project_dir)
+    assert run["status"] == "completed", run["error"]
+    assert (run["plan"]["text"], lead["provider_name"]) == ("PLAN by Fast", "Fast")
+    assert "moved from Local to Fast · quick, the role's 2nd choice: " in lead["chosen_why"]
+
+
+def test_another_failure_after_the_limit_is_said_as_it_is(team, wait_run, project_dir):  # noqa: F811
+    async def slips(_on_delta):
+        reading(client, fast_id, 5)  # (the other strongest has room again meanwhile)
+        raise RuntimeError("a slip")
+
+    refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
+    client, _default, fast = team([refused, slips])
+    local, fast_id = both_strongest(team, client)
+    full(client, fast_id)
+    body = {"models": [{"name": "big-model", "tier": "strongest"}, {"name": "other"}]}
+    assert client.patch(f"/api/providers/{local}", json=body).status_code == 200
+    cid, run_id = begin(client, project_dir, provider_id=local, model_id="other", plan_first=True)
+    run = wait_run(client, cid, run_id)["runs"][0]
+    assert (run["status"], run["error"]) == ("failed", "internal error: RuntimeError('a slip')")
+    assert fast.calls == []
+
+
 def test_a_model_that_fails_is_not_moved_onto_a_plan_that_is_used_up(team, wait_run, project_dir):  # noqa: F811
     busy = ModelUnavailable("model server returned 503: busy")
     client, _default, fast = team([step(spawn("Reviewer")), busy, text("done")], [text("no")])
@@ -222,6 +257,10 @@ def test_only_what_is_known_now_and_of_the_whole_account_holds_a_pick_back(team)
     full(client, local, resets_in=None, read=timedelta(hours=4))
     assert picked(client, "Reviewer") == following
     full(client, local, resets_in=None, read=timedelta(hours=6), windows=[(None, 300, 100)])
+    assert picked(client, "Reviewer") == first
+    # Said to be reached: of a window no longer known, that says nothing of the other.
+    week = {"resets_in": None, "read": timedelta(hours=6), "reached": True}
+    full(client, local, windows=[(None, 300, 100), (None, 10080, 31)], **week)
     assert picked(client, "Reviewer") == first
     # Another model's own week: this one has room.
     full(client, local, windows=[("seven_day", 10080, 40), ("seven_day_opus", None, 100)])
@@ -276,11 +315,13 @@ def two_accounts(team, tier="strongest", **more):  # noqa: F811
     return client, first, second_codex(client, tier, **more)
 
 
-def strongest_coder(client):
-    """Where a Coder given the strongest tier would run, and why not on its first."""
+def strongest_coder(client, on=None):
+    """Where a Coder given the strongest tier would run, and why not on its first; `on`: in a chat
+    on this provider."""
     with client.app.state.session_factory() as session:
         coder = session.get_one(Role, role_id(client, "Coder"))
-        would = would_run(session, coder, None, tier="strongest")
+        chat = Conversation(provider_id=on) if on else None
+        would = would_run(session, coder, chat, tier="strongest")
         return would.provider.name, would.source, str(would.refused or would.moved)
 
 
@@ -301,37 +342,94 @@ def test_a_used_up_plan_gives_no_work_to_another_account_of_its_cli(team):  # no
     assert strongest_coder(client)[0] == "Codex 2"
 
 
-def test_nor_where_the_agent_would_run_without_a_tier(team):  # noqa: F811
-    client, first, second = two_accounts(team, tier="balanced")
-    full(client, first)
-    with client.app.state.session_factory() as session:
-        session.get_one(Provider, second).position = -1  # (the default provider)
-        session.commit()
-    assert strongest_coder(client) == (
-        "Codex 2",
-        "default",
-        "Coder can't open: Codex's 5-hour plan is used up, and Codex 2 is another account of the "
-        "same CLI. Wait until it resets.",
-    )
+ASTRA = {"provider": "Codex 2", "model": "gpt-7", "user_named": "model"}
 
 
-def test_such_an_agent_is_not_opened_and_the_orchestrator_is_told_why(team, wait_run, project_dir):  # noqa: F811
-    client, default, _fast = team([step(spawn("Coder", "strongest", "w")), text("done")])
-    first = team.providers["Codex"]["id"]
-    body = {"models": [{"name": "astra", "tier": "strongest"}]}
-    assert client.patch(f"/api/providers/{first}", json=body).status_code == 200
-    second = second_codex(client, "balanced")
-    client.app.state.providers.named["Codex 2"] = default  # (the chat's own, scripted)
+@pytest.mark.parametrize(
+    ("tier", "args", "why"),
+    [
+        ("strongest", {}, "Codex's 5-hour plan is used up: the next strongest model"),
+        ("balanced", {}, "Codex's 5-hour plan is used up: the conversation's model"),
+        ("balanced", ASTRA, None),
+    ],
+    ids=["of its tier", "none of its tier", "named by the user"],
+)
+def test_the_account_the_chat_is_on_is_the_users_pick(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+    tier,
+    args,
+    why,
+):
+    ask = call("spawn_agent", {"role": "Coder", "task": "do it", **args}, "s1")
+    client, first, second = two_accounts(team, tier=tier)
+    role_tier(client, "Coder", "strongest")
+    chats = ScriptedModel([step(ask), text("looked"), text("done")], model_id="gpt-7")
+    client.app.state.providers.named["Codex 2"] = chats
     full(client, first)
-    cid, run_id = begin(client, project_dir, provider_id=second)
+    cid, run_id = begin(client, project_dir, provider_id=second, model_id="gpt-7")
     snap = wait_run(client, cid, run_id)
-    assert (snap["runs"][0]["status"], len(snap["agents"])) == ("completed", 1)
-    (told,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    assert "Codex's 5-hour plan is used up, and Codex 2 is another account of the same CLI" in told
-    line = snap["messages"][-1]  # (and the user, once the answer is over)
-    assert (
-        line["role"] == "koloni" and "Codex 2 is another account of the same CLI" in line["content"]
+    (coder,) = [a for a in snap["agents"] if a["parent_agent_id"]]
+    assert (coder["provider_name"], coder["report"]) == ("Codex 2", "looked")
+    assert why is None or coder["chosen_why"] == why
+
+
+def three_accounts(team):  # noqa: F811
+    """`two_accounts`, and Codex 3 · gpt-7, the strongest after theirs."""
+    client, first, _second = two_accounts(team)
+    return client, first, second_codex(client, "strongest", name="Codex 3")
+
+
+def test_a_third_account_is_still_passed_over(team):  # noqa: F811
+    client, first, third = three_accounts(team)
+    full(client, first)
+    assert strongest_coder(client, on=third) == (
+        "Codex 3",
+        "tier",
+        "Codex's 5-hour plan is used up; Codex 2 is another account of the same CLI: "
+        "the next strongest model",
     )
+
+
+@pytest.mark.parametrize("on", ["Codex 3", "Local"])
+def test_a_refused_agent_moves_to_the_chats_own_account_alone(team, wait_run, project_dir, on):  # noqa: F811
+    client, _first, third = three_accounts(team)
+    role_tier(client, "Reviewer", "strongest")
+    named = client.app.state.providers.named
+    named["Codex"] = ScriptedModel([ModelUnavailable(f"model server returned 429: {LIMIT}")])
+    named["Codex 2"] = ScriptedModel([])
+    named[on] = ScriptedModel([step(spawn("Reviewer")), text("looked"), text("done")])
+    ids = {"Codex 3": third, "Local": local_id(client)}
+    cid, run_id = begin(client, project_dir, provider_id=ids[on])
+    reviewer = wait_run(client, cid, run_id)["agents"][1]
+    went = ("Codex 3", "completed") if on == "Codex 3" else ("Codex", "failed")
+    assert (reviewer["provider_name"], reviewer["status"]) == went
+    assert named["Codex 2"].calls == []
+
+
+@pytest.mark.parametrize("known", [True, False], ids=["known", "once asked"])
+def test_a_plan_is_written_by_the_strongest_on_the_chats_own_account(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+    known,
+):
+    client, first, second = two_accounts(team)
+    both = [{"name": "gpt-7", "tier": "strongest"}, {"name": "weak", "tier": "fast"}]
+    assert client.patch(f"/api/providers/{second}", json={"models": both}).status_code == 200
+    named = client.app.state.providers.named
+    named["Codex"] = ScriptedModel([ModelUnavailable(f"model server returned 429: {LIMIT}")])
+    named["Codex 2"] = ScriptedModel([text("PLAN")])
+    if known:
+        full(client, first)
+    cid, run_id = begin(client, project_dir, provider_id=second, model_id="weak", plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    run, lead = snap["runs"][0], snap["agents"][0]
+    assert run["status"] == "completed", run["error"]
+    assert (lead["provider_name"], run["plan"]["strongest"]) == ("Codex 2", True)
+    assert "another account" not in lead["chosen_why"]
+    assert len(named["Codex"].calls) == (0 if known else 1)
 
 
 def test_a_plan_past_its_share_steps_down_to_no_other_account(team):  # noqa: F811

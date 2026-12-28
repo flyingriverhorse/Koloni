@@ -149,8 +149,9 @@ For a second GitHub account, add a second Copilot provider with a token of that 
 real account yet, and KOLONİ takes the plan reading of two Copilot providers for one: when one is at its limit, the other
 is held back too.
 
-**Accounts are not used to get past a limit.** When one account reaches its plan's limit, KOLONİ never moves its work to
-another account of the same CLI. It may move to another kind of provider.
+**Accounts are not used to get past a limit.** When one account reaches its plan's limit, KOLONİ does not look for another
+account of the same CLI. It may move the work to another kind of provider, or to the account you put the chat on: that one
+is your own choice.
 
 ### Your own Claude Code setup
 

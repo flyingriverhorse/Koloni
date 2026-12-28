@@ -34,9 +34,13 @@ This needs no setting. Where a plan is used up and the account has no credits to
   asked, and say so if they are refused.
 
 KOLONİ goes by what the plan last said of itself. If that was not known yet and the refusal comes only once the model is
-asked, a plan goes on to the next model all the same, and a sub-agent once. Work never goes to
-[another account of the same CLI](setup-cli.md#several-accounts) for this. Where only that is left, the sub-agent does not
-open and the Orchestrator is told.
+asked, a plan goes on to the next model all the same, and a sub-agent once.
+
+KOLONİ does not turn to [another account of the same CLI](setup-cli.md#several-accounts) for this. The account you put the
+chat on is your own choice: plans and sub-agents may run there.
+
+Claude's paid extra usage is not seen, so a Claude plan at 100% is passed over also where you pay for more. agy's plan is
+never passed over, since its limits are kept for each group of models.
 
 ## An API key
 

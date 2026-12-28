@@ -15,7 +15,7 @@ from app.api.usage import over_limit
 from app.config import is_local
 from app.db.models import Conversation, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
-from app.llm.limits import account, another_account, on_server
+from app.llm.limits import account, on_server
 from app.llm.plan_left import plan_known, plan_used, used_up
 from app.llm.providers import (
     CLI_NAMES,
@@ -75,7 +75,6 @@ CLOSED_TO_AGENTS = (
 PICK_AN_OPEN_ONE = " Or pick a provider open to agents from the team guide."
 # Why a model is passed over after one of the same CLI whose plan is used up (`other_account`).
 SAME_CLI = "{name} is another account of the same CLI"
-NOT_ELSEWHERE = f"{{role}} can't open: {{why}}, and {SAME_CLI}. Wait until it resets."
 
 
 @dataclass(frozen=True)
@@ -359,6 +358,10 @@ class Would:
     plans: dict[str, dict] = field(default_factory=dict)
     # ...and whose plan each provider's is (`limits.account`); None: the user's own server.
     accounts: dict[str, tuple | None] = field(default_factory=dict)
+    # The account the chat is on: the user's own pick, never "another account" (28 Dec 2026).
+    chats: tuple | None = None
+    # The providers that met their limit in this very answer, and the others on their accounts.
+    spent: tuple[Entry, ...] = ()
     # Of the team guide, by name: the providers that looked down when last read (`looked_down`).
     down: dict[str, str] = field(default_factory=dict)
     # The tiers a pick may step down to: the role's rule (`tier_range`).
@@ -398,11 +401,12 @@ class Would:
         )
 
     def other_account(self, one: Entry, of: Entry) -> bool:
-        """Whether `one` is another account of `of`'s CLI: never turned to where `of` is past its
-        limit or its plan's share. An API kind's providers are other services, so not this."""
+        """Whether `one` is another account of `of`'s CLI, and not the chat's: never turned to where
+        `of` is past its limit or its plan's share. An API kind's providers are other services, so
+        not this."""
         whose, clis = self.accounts, CLI_NAMES.values()  # (an entry's kind is its shown name)
-        same = (None, whose.get(of.name, of.name))
-        return whose.get(one.name, one.name) not in same and one.kind == of.kind and of.kind in clis
+        fine = (None, self.chats, whose.get(of.name, of.name))
+        return whose.get(one.name, one.name) not in fine and one.kind == of.kind and of.kind in clis
 
     def with_room[Model: str | None](
         self, tried: Iterable[tuple[Entry, Model]], gone: Iterable[Entry] = ()
@@ -410,10 +414,12 @@ class Would:
         """The first of the `tried` models that is not passed over, and why the others were.
         Returns (model or None, reasons). A model whose provider is held back (`cannot_pick`),
         past its limit (`past`) or looked down is passed over, and so is another account of a CLI
-        passed over for its limit, here or before (`gone`). If every one is passed over, the first
-        that looked down is still returned, since what was read of it may be old."""
-        passed, down, first_down, gone = [], [], None, list(gone)
+        passed over for its limit, here or before (`gone`, `spent`). If every one is passed over,
+        the first that looked down is still returned, since what was read of it may be old."""
+        passed, down, first_down, gone = [], [], None, [*self.spent, *gone]
         for entry, name in tried:
+            if entry in self.spent:
+                continue  # (its own refusal says why)
             if entry.name in self.cannot_pick:
                 # Said too (else Codex passed over for a role with no commands went unsaid):
                 # its first sentence, "Codex cannot be chosen for the Reviewer role".
@@ -553,30 +559,13 @@ def _role_list(role: Role | None, by_entry: dict, by_id: dict) -> tuple[list, li
     return preferred, dropped
 
 
-def _not_elsewhere(
-    would: Would, role: Role | None, gone: list[Entry], by_id: dict[str, Provider]
-) -> NotListed | None:
-    """Why no agent of the role is opened where it would run with no model of its list or tier: that
-    is another account of a CLI passed over for its limit (`gone`). The Orchestrator's own answer is
-    not held: its chat's model is the user's pick. Part of `would_run`."""
-    if role is None or role.name == LEAD or would.source not in ("conversation", "default"):
-        return None
-    to = would.provider
-    for one in gone:
-        failed = by_id[one.provider_id]
-        if account(failed) != account(to) and another_account(failed, to, "rate_limited"):
-            why, name = would.past(one, None), shown_name(to.name)
-            said = NOT_ELSEWHERE.format(role=shown_name(role.name), why=why, name=name)
-            return ClosedToAgents(said, said + (PICK_AN_OPEN_ONE if would.pick_from else ""))
-    return None
-
-
 def would_run(
     session: Session,
     role: Role | None,
     conversation: Conversation | None,
     tools: Iterable[str] | None = None,
     tier: str | None = None,
+    spent: Iterable[str] = (),
 ) -> Would:
     """The one place that says where a role's agent runs and what may be picked for it.
     A turn's lead, `spawn_agent` and a discussion's new member act on it, and the table of who
@@ -595,7 +584,8 @@ def would_run(
     What its caller knows of the agent goes into that: `tools`, what the agent will really
     have (never more than its opener may hand on). Left out: the role's own tools, which is what
     the table shows. A tier's model that could not run under them is passed over, and so is a
-    provider not the role's own that could not: the next one in the user's order is taken."""
+    provider not the role's own that could not: the next one in the user's order is taken. `spent`:
+    the providers (ids) that met their limit in this answer, passed over with their accounts."""
     provider, model_id, source = resolved(session, role, conversation)
     providers = list_providers(session)
     whole = entries = guide(providers)
@@ -624,6 +614,7 @@ def would_run(
     }
     by_entry = {e.provider_id: e for e in whole}
     preferred, dropped = _role_list(role, by_entry, by_id)
+    at_limit = {account(by_id[one]) for one in spent if one in by_id}
     would = replace(
         would,
         past_limit=past,
@@ -632,6 +623,8 @@ def would_run(
         accounts={
             e.name: None if on_server(one := by_id[e.provider_id]) else account(one) for e in whole
         },
+        chats=account(resolved(session, None, conversation)[0]),
+        spent=tuple(e for e in whole if account(by_id[e.provider_id]) in at_limit),
         down=down,
         steps=tuple(tier_range(role)) if role else (),
         says_blocked=role is None or role.name != LEAD,
@@ -658,8 +651,6 @@ def would_run(
         moved += (
             ": the conversation's model" if source == "conversation" else ": the default provider"
         )
-    if wanted and not found:
-        gone += [one for one, name in would.tried(wanted) if would.past(one, name)]
     if passed:  # (none of the role's list had: why, then where it runs instead)
         moved = f"{'; '.join(passed)}: none of the role's models" + (f"; {moved}" if moved else "")
     would = replace(would, tier=wanted, moved=moved)
@@ -672,7 +663,7 @@ def would_run(
             source="tier",
         )
     cannot = _in_the_way(role, has, would.provider)
-    refused = not_listed(would.provider, would.model_id) or _not_elsewhere(would, role, gone, by_id)
+    refused = not_listed(would.provider, would.model_id)
     if (
         refused is None
         and role is not None

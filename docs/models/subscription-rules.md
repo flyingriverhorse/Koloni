@@ -29,6 +29,7 @@ For Codex, no rule either way was found.
 - It does not talk to the vendor's service for the CLI.
 - For Claude Code and Codex, you can have it keep a separate
   [sign-in folder](setup-cli.md#sign-in-for-claude-code-and-codex). You still sign in through the vendor's own sign-in.
-- When one account reaches its plan's limit, it never moves the work to another account of the same CLI.
+- When one account reaches its plan's limit, it does not look for another account of the same CLI. Work may still run on
+  the account you put the chat on.
 
 What a CLI's use costs you is set by your plan. See [Usage and budgets](../money/usage.md).
