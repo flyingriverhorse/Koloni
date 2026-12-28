@@ -212,6 +212,8 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
       finds files by name with one tool that belongs to **List folders** and **Search** both: it goes when both are off.
     - **Search the web**, **Web requests** or **Read pages** off: Codex is also told to leave its connected apps off. That it does so
       is not measured.
+    - The web and **Open sub-agents** go in the same way where only a role's own tile is empty ([Tiles on a Native
+      CLI](../agents/roles.md#tiles-on-a-native-cli)).
     - **Open sub-agents** off: Claude Code and agy open none of their own. Claude Code keeps the one that reads a web page,
       while **Read pages** is on. Copilot is not given the roles you let run inside it. Codex opens none of its own here
       in any case.

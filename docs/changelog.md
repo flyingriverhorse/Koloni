@@ -49,6 +49,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
 - **Canvas**: the last project's tab closes too, from its panel or with Delete. Only the empty Canvas is left, with **Open a project** and **Chats**, also after a reload. Your chats, their work and your files stay. Deleting your last chat leaves the same; before, KOLONİ started a new one ([docs](use/chat-and-canvas.md#tabs-above-the-canvas)).
+- **Agents**: on a CLI run Native, a role without the web tiles does not use the CLI's own web tools, and one without **Open sub-agents** opens none of the CLI's own agents. Before, a role that writes and runs commands had them all the same. The **Tools** tab says in a line what an empty tile does not hold there ([docs](agents/roles.md#tiles-on-a-native-cli)).
+- **Agents**: **Coder** and **Debugger** come with the web tiles, on every kind of model, so that they can look things up as before on a Native CLI. An installation you have gets them where you did not change the role's tools.
+- **Agents** says on a role what differs on a CLI: who looks at its tools when it runs Native, what a role that runs inside a CLI does without, and that a knowledge in **Full** is given once, as the CLI starts.
 
 ### Fixed
 
@@ -107,6 +110,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Memory**: a note an agent keeps with a file but no lines is kept at once, without the file. It was refused and written again before.
 - **Tools**: an agent that tries your app can press **OK** where the page asks “Are you sure?”, and write the text a page asks for. Before, it could only cancel, so a delete was never tried to its end. On a site out on the internet KOLONİ's judge looks at it first ([docs](tools/built-in.md#browser)).
 - **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](tools/built-in.md#browser)).
+- **Agents**: on agy run Native a role that only reads, such as the Researcher, can search the web and open pages where it has the tiles. Before, its search was refused.
+- **Agents**: on Claude Code run Native the Orchestrator can open a web page where its provider is closed to agents. Before, only its search worked there.
+- **Agents**: **New skills** works on a CLI run Native too: the Orchestrator can add a skill there. Before, it had no such tool.
 
 ### Security
 
