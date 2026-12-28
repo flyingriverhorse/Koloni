@@ -55,8 +55,11 @@ for (const theme of ['light', 'dark'] as const)
     const stands = async (name: string) => {
       for (const width of [390, 700, 960, 1440]) {
         await page.setViewportSize({ width, height: 900 })
-        // (This narrow the chat and the Canvas are a tab each.)
-        if (width < 800) await middleTabs(page).getByRole('tab', { name: 'Canvas', exact: true }).click()
+        // (This narrow the chat and the Canvas are a tab each, once the page has seen how narrow it is.)
+        if (width < 800) {
+          await expect(middleTabs(page).getByRole('tab', { name: 'Chat', exact: true })).toBeVisible()
+          await middleTabs(page).getByRole('tab', { name: 'Canvas', exact: true }).click()
+        }
         await expect(canvas).toBeVisible()
         await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
