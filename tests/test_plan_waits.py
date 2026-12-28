@@ -4,10 +4,11 @@ the user starts - the plan's work, or their next message. A turn in between woul
 behind, and could begin its work before their yes."""
 
 import pytest
+from sqlalchemy import select
 
 from app.agent import chat_candidates
 from app.agent.living_mixin import PLAN_REFUSED, WAKE_LEFT, WAKE_PLANNED
-from app.db.models import Run
+from app.db.models import Message, Run
 from app.llm.model_client import StepResult
 from tests.conftest import Gate, set_settings
 from tests.test_agree_first import CARD, PLAN, said_by
@@ -194,9 +195,8 @@ def test_with_plan_first_on_it_waits_for_the_next_plan_too(
     until_true(lambda: said(client, cid) == [WAKE_PLANNED], 30)
     run_id = say(client, cid, "plan it otherwise")
     snap = wait_run(client, cid, run_id, 30)
-    if then == "no plan":
-        assert next(run for run in snap["runs"] if run["id"] == run_id)["plan"] is None
-        return read_by_one(client, model, cid)
+    if then == "no plan":  # (nothing written instead: the first one goes on waiting)
+        assert next(run for run in snap["runs"] if run["id"] == run_id)["plan"]["text"] == PLAN
     assert woken_runs(client, cid) == [] and "A done" not in str(model.calls_of["Lead"][-1])
     if then == "approve":
         approved(client, wait_run, cid, run_id)
@@ -329,3 +329,63 @@ def test_an_evolves_round_over_while_a_plan_waits_goes_on_in_the_answer_that_rea
     assert str(model.calls[at]).count("/evolve waits for your word after round 1 of 3") == 1
     orders = [one for one in said(client, cid) if "order of the 2" in one]
     assert len(orders) == 1 + goes_on, said(client, cid)
+
+
+STEPS = "The export:\n\n1. Write export.py\n2. Test it"
+
+
+def plan_answer(by, plan=STEPS):
+    if by == "Plan first":
+        return [text(plan)]
+    return [step(call("agree_first", {**CARD, "plan": plan}, "a")), text("On its card.")]
+
+
+def plans(client, cid):
+    with client.app.state.session_factory() as session:
+        turns = select(Run.plan).where(Run.conversation_id == cid).order_by(Run.created_at)
+        return list(session.scalars(turns))
+
+
+@BY
+def test_a_plan_goes_on_waiting_past_an_answer_that_is_neither_work_nor_a_plan(
+    make_client, wait_run, project_dir, by
+):
+    """Seen live (28 Dec 2026): half a sentence sent by mistake, and "Go on, I'm listening" stood on
+    the card as the plan to approve; the plan itself could only be rejected."""
+    lead = [*plan_answer(by), text("Go on, I'm listening."), text("Yes?"), text("Exported.")]
+    client, model = make_client({"Lead": lead})
+    mode = {"plan_first": "plan"} if by == "Plan first" else {}
+    cid, first = begin(client, project_dir, content="add an export", **mode)
+    wait_run(client, cid, first)
+    for words in ("half a thou", "sorry"):
+        last = say(client, cid, words)
+        wait_run(client, cid, last)
+        *before, plan = plans(client, cid)
+        assert not any(before), before
+        assert (
+            plan["text"].startswith(STEPS) and plan["status"] == "proposed" and plan["of"] == first
+        )
+    work = client.post(f"/api/runs/{last}/plan/approve", json={}, headers=OWN).json()["run_id"]
+    wait_run(client, cid, work)
+    with client.app.state.session_factory() as session:
+        asked = session.scalar(select(Message).where(Message.run_id == work))
+        assert asked.typed == "add an export"  # (its request, not the stray words)
+
+
+@BY
+def test_a_newer_plan_or_work_leaves_the_plan_behind(make_client, wait_run, project_dir, by):
+    newer = STEPS + "\n3. Say so in the README"
+    lead = [*plan_answer(by), *plan_answer(by, newer)]
+    client, model = make_client({"Lead": lead})
+    mode = {"plan_first": "plan"} if by == "Plan first" else {}
+    cid, first = begin(client, project_dir, content="add an export", **mode)
+    wait_run(client, cid, first)
+    wait_run(client, cid, say(client, cid, "and the README"))
+    old, new = plans(client, cid)
+    assert (old["status"], new["status"], "of" in new) == ("proposed", "proposed", False)
+    assert "README" in new["text"]
+    if by == "agree_first":  # (a turn that wrote: what it did stands, and the plan is old)
+        write = step(call("write_file", {"path": "x.txt", "content": "x"}, "w"))
+        model.by_agent["Lead"] = [write, text("Did it.")]
+        wait_run(client, cid, say(client, cid, "just do it"))
+        assert plans(client, cid)[-1] is None

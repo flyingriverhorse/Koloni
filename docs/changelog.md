@@ -51,6 +51,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Permissions**: at Full auto the judge no longer refuses an agent that clears its own trial folder under the computer's temp folder and puts a copy of your app there to try it.
+- **Chat**: when a CLI no longer has the chat's model, the message says to pick another one and how to read the CLI's list again ([docs](models/providers.md)).
+- **Chat**: a plan that waits for your approval goes on waiting when you send something else in between. It moves to the newest answer; a new plan, or work done since, takes its place. Before, half a sentence sent by mistake left the plan where only **Reject** worked ([docs](use/plan-first.md)).
+- **Chat**, **Canvas**: one-line texts of questions and results no longer show the `**` of bold words.
 - **Permissions** at **Full auto**: “Open a pull request and merge it once the checks are green” no longer holds back the push of your branch. Only the merge waits for the checks ([docs](use/permissions-judge.md#what-needs-its-name)).
 - **Permissions** at **Full auto** now tell the judge to allow an edit you asked for when a command writes it, and to refuse losing the rest of the file unless you asked for that too ([docs](use/permissions-judge.md)).
 - **Agents**: messages reach agents by the name and short ID on a report, such as `Coder 2 #e9c744` ([docs](tools/built-in.md)).

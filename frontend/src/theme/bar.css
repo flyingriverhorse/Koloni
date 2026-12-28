@@ -520,7 +520,7 @@
 .work-row {
   position: absolute;
   top: -40px;
-  left: 10px;
+  left: 3px;
   right: calc(var(--row-end, 120px) + 8px);
   z-index: 8;
   display: flex;
@@ -634,7 +634,7 @@
   }
 
   .stage:has(> .chat:not(.chat-closed)) > .work-row {
-    left: calc(var(--chat-w) + 10px);
+    left: calc(var(--chat-w) + 3px);
   }
 }
 

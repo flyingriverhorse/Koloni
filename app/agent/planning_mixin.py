@@ -9,13 +9,13 @@ from dataclasses import replace
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
-from app.agent import asks_open, candidates_plans
+from app.agent import asks_open, candidates_plans, plan_document
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
-from app.db.models import Agent, Conversation, Message, Provider, Run
+from app.db.models import Agent, Conversation, FileChange, Message, Provider, Run
 from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name, tools_off
@@ -79,6 +79,10 @@ NOT_IN_A_PLAN = (
 SWITCHED_OFF = (
     "it is switched off on the Tools page for every project, where only the user can switch it on"
 )
+
+
+def _has_steps(plan: dict) -> bool:
+    return bool(plan_document.approved_steps(plan["text"]))
 
 
 class PlanningMixin:
@@ -258,6 +262,36 @@ class PlanningMixin:
             session.commit()
             self.bus.emit(ctx.cid, None, "conversation.updated", conversation_out(conversation))
         return SPEC_ON + SPEC_AND_PLAN.format(today=date.today().isoformat())
+
+    def _plan_goes_on(self: "AgentRunner", run_id: str) -> None:
+        """The plan that waited when the user wrote again goes on waiting, on this answer's card,
+        where the answer is neither work nor another plan: seen live (28 Dec 2026), half a sentence
+        sent by mistake was answered "Go on, I'm listening", that stood as the plan to approve, and
+        the plan itself could only be rejected. `of`: the turn that wrote it, whose request it is
+        for (`api.runs.start_work`)."""
+        with self._factory() as session:
+            run = session.get(Run, run_id)
+            before = run and session.scalar(
+                select(Run)
+                .where(Run.conversation_id == run.conversation_id, Run.id != run_id)
+                .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+                .limit(1)
+            )
+            if not run or not before or before.topic_id != run.topic_id:
+                return
+            plan = before.plan
+            if not plan or plan["status"] != "proposed":
+                return
+            if run.plan and not (run.plan_turn and _has_steps(plan) and not _has_steps(run.plan)):
+                return
+            changed = select(FileChange.id).where(FileChange.run_id == run_id)
+            opened = select(Agent.id).where(Agent.run_id == run_id, Agent.depth > 0)
+            if session.scalar(changed.limit(1)) or session.scalar(opened.limit(1)):
+                return
+            run.plan, before.plan = {**plan, "of": plan.get("of") or before.id}, None
+            session.commit()
+            for one in (before, run):
+                self.bus.emit(one.conversation_id, one.id, "run.updated", run_out(one))
 
     def _plans_refused(
         self: "AgentRunner",

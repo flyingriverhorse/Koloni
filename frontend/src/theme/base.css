@@ -689,12 +689,15 @@ p.hive-empty {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* (as the canvas's row beside it: one line under both) */
+  min-height: 40px;
   padding-right: 8px;
   border-bottom: 1px solid var(--border);
 }
 
 .chat-top .tabs {
   flex: 1;
+  align-self: stretch;
   border-bottom: 0;
 }
 
@@ -1787,13 +1790,16 @@ button.turn-name:hover {
   cursor: pointer;
 }
 
+.md-shots > span {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+/* Whole, a phone's tall one too: what changed may stand at its foot. */
 .md-shot img {
   display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  max-height: 360px;
-  object-fit: cover;
-  object-position: top;
+  max-width: 100%;
+  max-height: 420px;
   margin-bottom: 4px;
   border: 1px solid var(--border);
   border-radius: 8px;

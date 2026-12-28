@@ -82,6 +82,29 @@ describe('screenshots in an answer', () => {
     expect(row).toHaveTextContent('After')
   })
 
+  // Seen live (28 Dec 2026): haiku names each picture over it, and they stood one above the other.
+  test.each(['\n', '\n\n'])('a line that only names a picture stands over it in the row (%j)', gap => {
+    useApp.setState({ conv: convState({ toolCalls: [before, after] }) })
+    const second = `![After](${path.replace('1234abcd', 'fe012345')})`
+    const { container } = render(
+      <Markdown>{`Done.\n\n**Before (phone):**${gap}${line}\n\nAfter (phone, dark):${gap}${second}\n\nAll 5 tests passed:`}</Markdown>,
+    )
+    const [row, ...more] = Array.from(container.querySelectorAll('.md-shots'))
+    expect(more).toHaveLength(0)
+    expect(Array.from(row!.children, one => one.textContent!.replace('\n', ''))).toEqual([
+      'Before (phone):Before',
+      'After (phone, dark):After',
+    ])
+    expect(container).toHaveTextContent(/^Done\..*All 5 tests passed:$/)
+  })
+
+  test('words between two pictures keep them apart', () => {
+    useApp.setState({ conv: convState({ toolCalls: [before, after] }) })
+    const second = `![After](${path.replace('1234abcd', 'fe012345')})`
+    const { container } = render(<Markdown>{`${line}\n\nThen I made the text lighter.\n\n${second}`}</Markdown>)
+    expect(container.querySelectorAll('.md-shots')).toHaveLength(2)
+  })
+
   test('only the literal path counts, even when Markdown would decode it', () => {
     useApp.setState({ conv: convState({ toolCalls: [before] }) })
     const paths = [

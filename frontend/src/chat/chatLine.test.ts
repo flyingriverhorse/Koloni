@@ -13,6 +13,7 @@ import {
 } from '../test-fixtures'
 import {
   answerLast,
+  firstLine,
   isLeadAsk,
   LATE_FAILED,
   latestOf,
@@ -214,4 +215,9 @@ test('leadQuestions lists the Orchestrator’s open questions in order; leadQues
   expect(leadQuestion(conv)?.id).toBe('a')
   // In its turn, its own question - asked or answered - is the Orchestrator's; KOLONİ's card and a sub-agent's are not.
   expect(conv.questions.filter(q => isLeadAsk(conv, q)).map(q => q.id)).toEqual(['a', 'done', 'b'])
+})
+
+test('one line of a longer text is shown without the marks of bold words and headings', () => {
+  expect(firstLine('\n**Two** ways: 2 ** 3, `a`.\nmore')).toBe('Two ways: 2 ** 3, `a`.')
+  expect(firstLine('## Which one?')).toBe('Which one?')
 })

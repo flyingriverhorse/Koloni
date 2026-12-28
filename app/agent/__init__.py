@@ -1394,10 +1394,10 @@ class AgentRunner(
         taken in. The status and error as they stand after."""
         self._answered.add(run_id)
         if status == "completed":
-            # Before the turn is on record: what is found of it later is the written answer.
-            self._take_say(run_id, ctx)
+            self._take_say(run_id, ctx)  # (first: what is found of it later is the written answer)
             if t.planning:
                 self._take_plan(run_id, ctx, bool(t.strongest))
+        self._plan_goes_on(run_id)
         return status, error
 
     async def _lead_after(

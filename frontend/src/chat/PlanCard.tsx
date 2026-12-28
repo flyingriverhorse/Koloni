@@ -120,7 +120,7 @@ export function PlanCard({ run, stale = false, alone = false, chat, openChat, on
 function whatNext(stale: boolean, what: string): string {
   if (stale) return stalePlan(what)
   if (what === 'design') return 'Approve here, or write what you want changed: the design is made anew.'
-  return 'Approve here. A new message leaves this plan behind.'
+  return 'Approve here. You can still write: this plan waits until a new one or other work takes its place.'
 }
 
 /** The user's word on a plan, on its way: `over` - the server held the work back over the month's budget: the user is asked. */

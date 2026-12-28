@@ -296,9 +296,11 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **What waits for what** gives each step its place. Steps that wait for nothing stand side by side; one that waits stands under
   those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
   no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
-- **A box says at most three things**: the step; its agents, one line each with model and time; and what they do now, or what came of it.
+- **A step's agents hang under it**, each in a small box of its own: its name, model and time, and what it does now or what came of it.
+  Four at most: those at work and the newest. Press one to open its window; press the step for its panel.
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
-  one while that was the only step under way. An agent of no step stands beside the Orchestrator.
+  one while that was the only step under way, or the only one left for its role. An agent of no step stands
+  beside the Orchestrator.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.

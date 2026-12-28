@@ -63,8 +63,9 @@ your decision and the text on record.
 
 KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
-If a later message started meanwhile, the card says "This plan was not decided": reject it, or ask again. What you had typed on it
-is then in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
+You can still write while the card waits. An answer that brings no new plan and changes nothing leaves it as it is: the card moves
+under that answer, and you approve it there. A new plan, or work done since, takes its place: the old card says "This plan was not
+decided", and what you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
 
 Which changes the Orchestrator makes itself, and which go to a sub-agent, is set by its own
 [Tools tiles](../agents/roles.md#a-roles-panel).
@@ -154,8 +155,8 @@ command is kept, and the chat says "Reports wait: a plan waits for your word."
 
 - **Approve** the plan, and they go into its work.
 - **Reject** it, and an answer reads them at once.
-- **Write a new message instead**, and they go into its answer. With Plan first on, that answer is a plan again, and they wait for
-  your word on that one.
+- **Write a new message instead**, and they go into its answer. With Plan first on, they wait for
+  your word on the plan.
 
 An `/evolve` round that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
 opened before the plan work on; one that asks the Orchestrator something meanwhile is told to go on without an answer.

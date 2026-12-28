@@ -37,11 +37,16 @@ export const waitingCards = (conv: ConvState): number => waitingOf(conv).filter(
 export const unreadOf = (inChat: Message[], seen: ReadonlySet<string>): number =>
   inChat.filter(m => (m.role === 'assistant' || m.role === 'agent') && !seen.has(m.id)).length
 
+/** Shown as plain text: without the marks of a heading or of bold words. */
 export const firstLine = (text: string) =>
-  text
-    .split('\n')
-    .map(part => part.trim())
-    .find(Boolean) ?? ''
+  (
+    text
+      .split('\n')
+      .map(part => part.trim())
+      .find(Boolean) ?? ''
+  )
+    .replace(/^#{1,6} +/, '')
+    .replace(/\*\*(\S|\S.*?\S)\*\*/g, '$1')
 
 /** The card over the message box that holds the Orchestrator's question (AskCard): its line in the turn takes the focus there. */
 export const ASK_CARD_ID = 'ask-card'

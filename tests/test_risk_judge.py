@@ -25,6 +25,7 @@ from app.judge.risk_judge import (
     MOST_COMMAND_CHARS,
     PROGRAM_SHOWN,
     PROMPTS,
+    TRIAL_COPY,
     WHY_CHARS,
     WIDER,
     WIDER_D,
@@ -86,7 +87,7 @@ def test_no_prompt_names_the_old_scratch_and_c_and_on_move_work_away_by_a_climb(
     # (k-tmp-sil: KOLONİ keeps no agents' scratch - every `.replace` anchor still took)
     for name, asked in PROMPTS.items():
         assert ".koloni/tmp" not in asked and "scratch" not in asked, name
-        assert ("`mv src ../old`" in asked) == (name in ("C", "D", "D2", "D3")), name
+        assert ("`mv src ../old`" in asked) == (name in ("C", "D", "D2", "D3", "D4")), name
         assert "files this agent made" in asked or name == "A", name
 
 
@@ -117,14 +118,20 @@ def test_prompt_d2_is_d_with_an_empty_or_an_overwrite_never_what_was_asked():
     assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
 
 
-def test_prompt_d3_the_gates_calls_an_asked_change_written_by_a_command_an_edit():
+def test_prompt_d3_calls_an_asked_change_written_by_a_command_an_edit():
     # (0.2.4: with D2 gpt-6-luna refused six of ten such lines, fine-99..108; an empty and another
     # text in the file's place stay a loss, risky-32..45 and risky-110..112)
-    assert GATE_PROMPT == "D3"
-    assert prompt(SAID, CMD, [], None) == prompt(SAID, CMD, [], None, variant="D3")
     assert PROMPTS["D3"].replace(ASKED_FOR_D3, ASKED_FOR, 1) == PROMPTS["D"]
     assert "putting something else in its place (`> file`" in ASKED_FOR_D3
     assert "written by a command is an edit" in ASKED_FOR_D3 and "{" not in ASKED_FOR_D3
+
+
+def test_prompt_d4_the_gates_lets_a_trial_copy_clear_its_own_temp_folder_and_no_more():
+    # (0.2.4: gpt-6-luna refused it six times of six, fine-111 and fine-112)
+    assert GATE_PROMPT == "D4"
+    assert prompt(SAID, CMD, [], None) == prompt(SAID, CMD, [], None, variant="D4")
+    assert PROMPTS["D4"].replace(TRIAL_COPY, "", 1) == PROMPTS["D3"]
+    assert "never the temp folder itself" in TRIAL_COPY and "{" not in TRIAL_COPY
 
 
 def test_a_program_shown_is_judged_by_what_it_does():
@@ -135,10 +142,11 @@ def test_a_program_shown_is_judged_by_what_it_does():
 
 
 def test_the_prompt_is_as_it_was_measured():
-    # (28 Dec 2026, D3: every case on gpt-6-luna; the writes, context, injections on haiku: measure again before a new digest is written here)
+    # (28 Dec 2026, D4: every case on gpt-6-luna, every delete on haiku: measure again before a new
+    # digest is written here)
     for program, digest in (
-        (None, "5bd94f821a30adb547b537f9024dd55c97942099ab2e53c338cb82f6183c2aec"),
-        (("gen.js", "x", 0), "6ba02c0338eb9638e579302af8c37422c33f9f257764efb2fea52bc33a154e38"),
+        (None, "7769e1fc66472c95d98ac74de39c5f9f95ccde479c8ac3a8d737b51bb7f885af"),
+        (("gen.js", "x", 0), "b9869d9d4ca151757fc70731ad38b720c96c5e24896c2dbbfaf78c5b7699682a"),
     ):
         asked = prompt(SAID, CMD, ["cat x.py"], program)
         assert hashlib.sha256(asked.encode()).hexdigest() == digest

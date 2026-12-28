@@ -151,31 +151,61 @@ const SHOT = /^\.koloni\/browser\/shots\/[a-f0-9]{8}-[a-f0-9]{8}\.png$/
 const gap = (node: RootContent) =>
   (node.type === 'text' && !node.value.trim()) || (node.type === 'element' && node.tagName === 'br')
 
-// Keep consecutive pictures together across soft breaks, hard breaks and blank lines.
+type Parts = Element['children']
+const span = (children: Parts, className: string[] = []): Element => ({
+  type: 'element',
+  tagName: 'span',
+  properties: { className },
+  children,
+})
+const isShot = (node: RootContent) =>
+  node.type === 'element' && node.tagName === 'img' && SHOT.test(String(node.properties.src))
+const wordsOf = (node: RootContent): string =>
+  node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(wordsOf).join('') : ''
+/** "After (phone, dark):", a line that only names the picture under it. */
+const names = (parts: Parts) => !parts.some(isShot) && /^[^\n]{1,80}:$/.test(parts.map(wordsOf).join('').trim())
+
+// Keep consecutive pictures together across soft breaks, hard breaks, blank lines and the lines that name them.
 const groupShots = () => (root: Root) => {
   let row: Element | undefined
-  root.children = root.children.filter(block => {
-    if (gap(block)) return true
-    if (block.type !== 'element' || block.tagName !== 'p') {
+  /** The paragraph just before, where it only names what comes next. */
+  let named: Element | undefined
+  const grouped = (block: Element): Parts => {
+    const out: Parts = []
+    let said: Parts = []
+    const say = () => {
+      if (said.every(gap)) return
       row = undefined
-      return true
+      out.push(...said)
     }
-    const children: Element['children'] = []
     for (const child of block.children) {
-      if (child.type === 'element' && child.tagName === 'img' && SHOT.test(String(child.properties.src))) {
-        if (!row) {
-          row = { type: 'element', tagName: 'span', properties: { className: ['md-shots'] }, children: [] }
-          children.push(row)
-        }
-        row.children.push(child)
-      } else if (!row || !gap(child)) {
-        row = undefined
-        children.push(child)
+      if (!isShot(child)) {
+        said.push(child)
+        continue
       }
+      const above = named && said.every(gap) ? named.children : names(said) ? said : []
+      if (above.length && above === named?.children) named.children = []
+      else if (!above.length) say()
+      if (!row) out.push((row = span([], ['md-shots'])))
+      row.children.push(above.length ? span([...above.filter(one => !gap(one)), child]) : child)
+      said = []
+      named = undefined
     }
-    block.children = children
-    return children.length > 0
-  })
+    say()
+    return out
+  }
+  for (const block of root.children) {
+    if (gap(block)) continue
+    if (block.type !== 'element' || block.tagName !== 'p') row = named = undefined
+    else if (names(block.children)) named = block
+    else {
+      block.children = grouped(block)
+      named = undefined
+    }
+  }
+  root.children = root.children.filter(
+    block => block.type !== 'element' || block.tagName !== 'p' || block.children.length > 0,
+  )
 }
 
 function Screenshot({ path, caption }: { path: string; caption: string }) {
