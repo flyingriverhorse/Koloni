@@ -288,14 +288,27 @@
   stroke-width: 5;
 }
 
+/* The focus ring, round the cell's own shape: apart from the rim, so that a chosen one shows it too. */
+.source-focus {
+  display: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 18;
+}
+
 .source-cell:focus-visible {
+  z-index: 4;
   outline: none;
 }
 
-.source-cell:focus-visible .source-rim {
-  stroke: var(--wax-chosen);
-  stroke-dasharray: 7 4;
-  stroke-width: 5;
+.source-cell:focus-visible .source-focus {
+  display: inline;
+}
+
+.source-cell:focus-visible .source-wax {
+  stroke: var(--shelf-wall);
+  stroke-width: 11;
+  paint-order: stroke;
 }
 
 /* Never learned: no wax yet, its edge dashed. */
@@ -708,10 +721,6 @@
 /* Where the window has the room the page stands still, the comb and the panel fill it side by side, and only the
    panel scrolls. */
 @media (min-width: 1001px) and (min-height: 600px) {
-  .memory-page > .memory-scroll:has(> .knowledge-page) {
-    overflow: hidden;
-  }
-
   .knowledge-page {
     flex: 1;
     min-height: 0;
@@ -721,7 +730,7 @@
     flex: 1 1 0;
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: 0;
+    min-height: 240px;
   }
 
   .source-desk {

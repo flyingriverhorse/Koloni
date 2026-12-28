@@ -85,6 +85,12 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
   const mlflow = cells.getByRole('button', { name: /^MLflow/ })
   const code = cells.getByRole('button', { name: /project’s code/ })
   await code.click()
+  // By keyboard the focus is seen on a cell of its own, chosen or not: a ring round it.
+  await expect(code.locator('.source-focus')).toBeHidden()
+  await page.keyboard.press('Tab')
+  await expect(cells.locator('.source-focus').filter({ visible: true })).toHaveCount(1)
+  await page.keyboard.press('Shift+Tab')
+  await expect(code.locator('.source-focus')).toBeVisible()
   // (Its middle: under the pointer a cell is drawn a little larger.)
   const middle = async () => {
     const { x, y, width, height } = (await mlflow.boundingBox())!
@@ -114,6 +120,13 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
   ]
   expect(Math.abs(left.width - right.width)).toBeLessThan(2)
   expect(left.y).toBe(right.y)
+  // A low window with the box's settings open: the comb and the panel keep a height to be used in.
+  await page.setViewportSize({ width: 1024, height: 610 })
+  await page.getByLabel('What should KOLONİ learn?').fill('github.com/pallets/click')
+  await page.locator('.learn-box').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByLabel('Code files at most')).toBeVisible()
+  expect((await page.locator('.source-panel').boundingBox())!.height).toBeGreaterThanOrEqual(240)
+  await page.getByLabel('What should KOLONİ learn?').fill('')
   // Narrower: one below the other, nothing cut off sideways.
   for (const width of [800, 390]) {
     await page.setViewportSize({ width, height: 800 })

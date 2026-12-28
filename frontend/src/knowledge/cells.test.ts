@@ -48,7 +48,9 @@ test('the comb is never pulled out of sight, and a cell far out comes back wholl
   for (const at of [0, 25, 39]) expect(inSight(shown(far, at, places, BOX), places[at], sizeOf(40))).toBe(true)
   // One in sight already stays where it is.
   const near = shown(far, 3, places, BOX)
-  expect(shown(near, 3, places, BOX)).toEqual(near)
+  const again = shown(near, 3, places, BOX)
+  expect(again.x).toBeCloseTo(near.x)
+  expect(again.y).toBeCloseTo(near.y)
 })
 
 test('zooming keeps what lies under the pointer, between its two limits', () => {

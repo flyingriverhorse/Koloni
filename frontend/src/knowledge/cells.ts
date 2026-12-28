@@ -79,7 +79,7 @@ export function shown(view: View, at: number, places: Point[], box: Box): View {
     return pulled + between(-room, now, room) - now
   }
   return held(
-    { x: into(box.width, size * 0.56, place.x, view.x), y: into(box.height, size * 0.64, place.y, view.y), z: view.z },
+    { x: into(box.width, size * 0.6, place.x, view.x), y: into(box.height, size * 0.68, place.y, view.y), z: view.z },
     places,
   )
 }

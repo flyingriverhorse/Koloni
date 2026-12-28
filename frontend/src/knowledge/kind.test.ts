@@ -69,6 +69,9 @@ test('a guide opens by its headings; a # in a code block is none, and its kept s
 test('the original of a page is its own address; a repository’s file is on its site, one on this computer has none', () => {
   expect(original('https://pay.test/a', 'https://pay.test')).toBe('https://pay.test/a')
   expect(original('docs/a b.md', 'repo: https://github.com/o/n')).toBe('https://github.com/o/n/blob/HEAD/docs/a%20b.md')
+  expect(original('a.md', 'repo: https://github.com/o/n.git/tree/main/docs')).toBe(
+    'https://github.com/o/n/blob/HEAD/a.md',
+  )
   expect(original('docs/a.md', 'docs/')).toBeNull()
   // Only an address: what a kept file names is no script.
   expect(original('javascript:alert(1)', 'https://pay.test')).toBeNull()

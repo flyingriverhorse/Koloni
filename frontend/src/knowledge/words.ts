@@ -57,7 +57,7 @@ export function fromWhere(source: string): { words: string; address: boolean } {
 /** Its own address on the web: the page's, or the file's in its repository. None for a file on this computer. */
 export function original(source: string, from: string): string | null {
   if (/^https?:\/\//i.test(source)) return source
-  const repo = /^repo:\s*(https:\/\/\S+?)(?:\.git)?\/?$/i.exec(from)?.[1]
+  const repo = /^repo:\s*(https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+?)(?:\.git)?(?:\/|$)/i.exec(from)?.[1]
   return repo ? `${repo}/blob/HEAD/${source.split('/').map(encodeURIComponent).join('/')}` : null
 }
 

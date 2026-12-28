@@ -79,6 +79,7 @@ function SourceCell({
         <clipPath id={clip}>
           <path d={HEXAGON} />
         </clipPath>
+        <path className="source-focus" d={HEXAGON} />
         <path className="source-wax" d={HEXAGON} />
         {full > 0 && (
           <path
