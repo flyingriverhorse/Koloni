@@ -335,7 +335,7 @@ LOOK_AT_IT = (
     "neither reading the code nor passing tests is looking. "
     + LOOK_AT_PAGE
     + LOOK_AT_WINDOW
-    + "Another program: use it. A picture, deck or PDF: open it. "
+    + "Another program: use it. A picture, chart, deck or PDF: open it. "
     "An API or command: send a real request. A text or translation: read it through as its reader. "
     "A guide you wrote: follow it as a newcomer. A number: work it out a second way. Mend what is "
     "wrong in it and look again until it holds. Say what you could not look at. For code with "
