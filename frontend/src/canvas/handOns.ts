@@ -15,59 +15,134 @@ export interface HandOn {
   at: string
 }
 
+type Read = Pick<ConvState, 'agents' | 'channelMessages' | 'fileChanges' | 'runs'>
+type Finding = NonNullable<Agent['findings']>[number]
+/** What one agent found that must change: each with the agents it can be for. */
+interface Open {
+  from: Agent
+  found: { one: Finding; to: Set<string> }[]
+}
+
+const known = new WeakMap<Read['channelMessages'], { of: Read; all: HandOn[] }>()
+
+/** Whose findings went back to whom, one for each two agents. Worked out once for a record: the canvas and its map of steps
+ *  both ask, at every piece of an answer that comes in. */
+export function handOns({ agents, channelMessages, fileChanges, runs }: Read): HandOn[] {
+  const last = known.get(channelMessages)
+  if (last?.of.agents === agents && last.of.fileChanges === fileChanges && last.of.runs === runs) return last.all
+  const of = { agents, channelMessages, fileChanges, runs }
+  const all = read(of)
+  known.set(channelMessages, { of, all })
+  return all
+}
+
 /**
- * Whose findings went back to whom, one for each two agents, read from the record: handed to a new agent with its task
- * (`findings`), or an agent sent back to work by its opener's message after another one's report. None once the one that
- * found them has looked again: what it found before is off its record, and what it finds now is not handed on yet.
- * shortcut: its answer to a mere question counts as such a look, so the line goes early; say on the record which it was if
- * that is missed.
+ * Read from the record: handed to a new agent with its task (`findings`), or an agent sent back to work by its opener's
+ * message after another one's report. None once they were looked at again: by the one that found them, or by one of its role
+ * opened for its step since (the server's `_looked_after`).
+ * shortcut: what a message is about is not on record: one that only asks something, or gives other work, counts as sent back
+ * with what was found, and the answer to it as a look; say on the record which it was if that is missed.
  */
-export function handOns(state: ConvState): HandOn[] {
+function read(state: Read): HandOn[] {
   const { agents, channelMessages: rows } = state
   const byId = new Map(agents.map(one => [one.id, one]))
-  const heads = headsOf(state.runs)
-  /** Who opened it; the Orchestrator of each answer of a request is one. */
-  const openerOf = ({ parent_agent_id, run_id }: Agent) =>
-    byId.get(parent_agent_id ?? '')?.depth ? parent_agent_id : heads.get(run_id)
-  const { looked, sent } = lastOf(rows, byId)
-  const all = new Map<string, HandOn>()
+  const { openOf, lookOf } = teams(state, byId)
+  const { looked, anew } = looks(rows, byId, lookOf)
+  const all = new Map<string, HandOn & { row: number }>()
+  /** By agent, the row that handed it something last: what it is at work on. */
+  const latest = new Map<string, number>()
   // (What one agent was sent back with is not on its way to the next that hears a word.)
   const given = new Set<Finding>()
-  const hand = (from: Agent, to: Agent, i: number, which: Finding[], found = which.length) => {
-    const pair = `${from.id}>${to.id}`
-    if (!found || (looked.get(from.id) ?? -1) > i || all.has(pair)) return
-    const active = to.status === 'running' && (sent.get(to.id) ?? -1) <= i
-    all.set(pair, { from: from.id, to: to.id, found, active, at: rows[i].created_at })
+  const hand = (from: Agent, to: Agent, row: number, which: Finding[], count = which.length) => {
+    if (!count || (looked.get(from.id) ?? -1) > row) return
+    latest.set(to.id, row)
     for (const one of which) given.add(one)
+    if ((anew.get(lookOf(from)) ?? -1) > row) return
+    const pair = `${from.id}>${to.id}`
+    const found = count + (all.get(pair)?.found ?? 0)
+    all.set(pair, { from: from.id, to: to.id, found, active: false, at: rows[row].created_at, row })
   }
   for (const [i, row] of rows.entries()) {
     const [by, to] = [byId.get(row.from_agent_id), byId.get(row.to_agent_id)]
     if (!by || !to) continue
     if (row.kind === 'findings') hand(by, to, i, namedIn(by, to), carried(row.content))
     if (by.id !== to.parent_agent_id || !sendsBack(row.kind, to)) continue
-    const here = agents.filter(one => openerOf(one) === openerOf(to))
-    for (const from of here.filter(one => looked.has(one.id)))
-      hand(
+    for (const { from, found } of openOf(to))
+      if (looked.has(from.id) && from.id !== to.id && from.id !== to.continues_id)
+        hand(
+          from,
+          to,
+          i,
+          found.filter(f => f.to.has(to.id) && !given.has(f.one)).map(f => f.one),
+        )
+  }
+  return [...all.values()].map(({ row, ...one }) => ({
+    ...one,
+    active: byId.get(one.to)?.status === 'running' && latest.get(one.to) === row,
+  }))
+}
+
+/** Those that work together - whom one agent opened, or the Orchestrator in all answers of a request: what they found that is
+ *  still to be handed on (`openOf`), and which of them look at the same (`lookOf`). */
+function teams({ agents, fileChanges, runs }: Read, byId: Map<string, Agent>) {
+  const heads = headsOf(runs)
+  const openerOf = ({ parent_agent_id, run_id }: Agent) =>
+    (byId.get(parent_agent_id ?? '')?.depth ? parent_agent_id : heads.get(run_id)) ?? ''
+  const before = (one: Agent) => byId.get(one.continues_id ?? '')
+  const stepOf = (one: Agent) => one.step ?? before(one)?.step
+  const made = new Set(fileChanges.filter(f => MADE.has(f.status) && !isBeside(f)).map(f => f.agent_id))
+  /** It made changes, and is no checker itself. */
+  const makes = (one: Agent) => {
+    const its = [one, before(one)]
+    return its.some(it => it && made.has(it.id)) && !its.some(it => it?.findings)
+  }
+  const team = new Map<string, Agent[]>()
+  for (const one of agents) team.set(openerOf(one), [])
+  for (const one of agents) team.get(openerOf(one))!.push(one)
+  // (Gone on with in a later answer: what it finds there stands.)
+  const goneOn = new Set(agents.filter(one => one.findings).map(one => one.continues_id))
+  const open = new Map<string, Open[]>()
+  for (const [opener, here] of team) {
+    const makers = here.filter(makes)
+    /** Those of the role a finding names - what names nobody here is for one that made changes -, on its step if there are. */
+    const isFor = (role: string | null, step: number | null | undefined) => {
+      const named = here.filter(one => one.role_name === role)
+      const its = named.length ? named : makers
+      const near = step ? its.filter(one => stepOf(one) === step) : []
+      return new Set((near.length ? near : its).map(one => one.id))
+    }
+    const finders = here.filter(one => one.findings?.length && !goneOn.has(one.id))
+    open.set(
+      opener,
+      finders.map(from => ({
         from,
-        to,
-        i,
-        meantFor(state, here, from, to).filter(one => !given.has(one)),
-      )
+        found: from
+          .findings!.filter(one => one.blocking !== false)
+          .map(one => ({ one, to: isFor(one.role, stepOf(from)) })),
+      })),
+    )
   }
-  return [...all.values()]
+  return {
+    openOf: (to: Agent) => open.get(openerOf(to)) ?? [],
+    lookOf: (one: Agent) => [openerOf(one), one.role_name, stepOf(one) ?? ''].join('|'),
+  }
 }
 
-/** By agent, the place among the rows (two of one moment have one time) of its last report, and of the last word sent to it. */
-function lastOf(rows: ConvState['channelMessages'], byId: Map<string, Agent>) {
-  const [looked, sent] = [new Map<string, number>(), new Map<string, number>()]
-  for (const [i, { kind, from_agent_id: from, to_agent_id: to }] of rows.entries()) {
-    if ((kind === 'report' || kind === 'reply') && byId.get(from)?.parent_agent_id === to) looked.set(from, i)
-    if (kind === 'message' || kind === 'task') sent.set(to, i)
+/** By agent, the row of its last report (two rows of one moment have one time); and by what is looked at, the row that opened
+ *  the last one that said what it found. */
+function looks(rows: Read['channelMessages'], byId: Map<string, Agent>, lookOf: (one: Agent) => string) {
+  const [looked, opened, anew] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()]
+  for (const [i, { kind, from_agent_id, to_agent_id }] of rows.entries()) {
+    if (kind === 'task') opened.set(to_agent_id, i)
+    const from = byId.get(from_agent_id)
+    if ((kind !== 'report' && kind !== 'reply') || !from || from.parent_agent_id !== to_agent_id) continue
+    looked.set(from.id, i)
+    if (!from.findings) continue
+    if (from.continues_id) looked.set(from.continues_id, i)
+    anew.set(lookOf(from), Math.max(anew.get(lookOf(from)) ?? -1, opened.get(from.id) ?? -1))
   }
-  return { looked, sent }
+  return { looked, anew }
 }
-
-type Finding = NonNullable<Agent['findings']>[number]
 
 /** The findings that name an agent's role; all of them where none does (as the server hands them, `_carried`). */
 function namedIn({ findings }: Agent, { role_name }: Agent): Finding[] {
@@ -78,20 +153,6 @@ function namedIn({ findings }: Agent, { role_name }: Agent): Finding[] {
 /** A message to an agent that is over sends it back to work; so does the task of one that goes on with an earlier answer's. */
 const sendsBack = (kind: string, to: Agent) => kind === 'message' || (kind === 'task' && !!to.continues_id)
 
-/** Of the lines handed with a task, those that must change: all, where they are only suggestions. */
-function carried(content: string): number {
-  const lines = content.split('\n').filter(line => line.startsWith('- '))
-  return lines.filter(line => !line.endsWith('| suggestion')).length || lines.length
-}
-
-/** What must change of an agent's findings that is for this one: what names its role - and where it made changes, and is no
- *  checker itself, what names nobody who is `here`. */
-function meantFor(state: ConvState, here: Agent[], from: Agent, to: Agent): Finding[] {
-  const its = [to.id, to.continues_id]
-  if (its.includes(from.id) || here.some(one => one.continues_id === from.id && one.findings)) return []
-  const maker =
-    state.fileChanges.some(f => its.includes(f.agent_id) && MADE.has(f.status) && !isBeside(f)) &&
-    !here.some(one => its.includes(one.id) && one.findings)
-  const nobodys = (role: string | null) => maker && !here.some(one => one.role_name === role)
-  return (from.findings ?? []).filter(f => f.blocking !== false && (f.role === to.role_name || nobodys(f.role)))
-}
+/** Of the lines handed with a task, those that must change. */
+const carried = (content: string): number =>
+  content.split('\n').filter(line => line.startsWith('- ') && !line.endsWith('| suggestion')).length

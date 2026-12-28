@@ -97,6 +97,13 @@ const file = (id: string, given_to: string[]): Attachment => ({
   created_at: at,
 })
 
+/** The user's of 28 Dec, the last of the three in a role of its own: nobody looked again, and all three lines stand. */
+const three = () => {
+  const state = sentBack({ toolCalls: [] })
+  const agents = state.agents.map(one => (one.id === 'Security reviewer 2' ? { ...one, role_name: 'Reviewer' } : one))
+  return { ...state, agents }
+}
+
 /** Each: the lines that must be among those drawn, and the scene. */
 const CASES: Record<string, [string[], () => ConvState]> = {
   'ten agents, two with an answer they woke under them': [
@@ -171,7 +178,7 @@ const CASES: Record<string, [string[], () => ConvState]> = {
   ],
   'what three found, back to the one that was there before them': [
     ['Security reviewer', 'Tester', 'Security reviewer 2'].map(id => `findings:${id}>Coder`),
-    () => sentBack({ toolCalls: [] }),
+    three,
   ],
   'a file handed to an agent of the second row': [
     ['handed:attachment:f>agent:s4', 'handed:attachment:g>agent:s5'],
@@ -246,7 +253,7 @@ describe.each([
 
 test('going right, what others found goes back up its column to the one that mends it, round those between', async () => {
   localStorage.setItem('koloni-canvas-direction', 'right')
-  const drawn = await drawScene(sentBack({ toolCalls: [] }))
+  const drawn = await drawScene(three())
   const back = drawn.edges.filter(e => e.id.startsWith('findings:'))
   expect(back).toHaveLength(3)
   expect(underCards({ ...drawn, edges: back })).toEqual([])

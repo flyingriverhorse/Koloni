@@ -422,7 +422,6 @@ test('sent back by a message inside one step: its box has the lines, and there i
       .back.map(one => [one.from, one.found, one.active])
   const { edges } = mapOf(sentBack())
   expect(back(sentBack())).toEqual([
-    ['Security reviewer', 3, false],
     ['Tester', 1, false],
     ['Security reviewer 2', 1, true],
   ])

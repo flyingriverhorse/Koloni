@@ -280,8 +280,8 @@ starts does not move the canvas away from what you look at.
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
 - **What one agent found goes back to the one that mends it**: a line in the warning colour with how many findings, also where the
   Orchestrator sends an agent that worked before back to work. One line for each two agents, however many rounds; only what must change
-  counts, not suggestions. It moves while they are being mended, then stands still, and is gone once the agent that found them has
-  looked again.
+  counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
+  looked again, or a new one of its role opened for the same step.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.

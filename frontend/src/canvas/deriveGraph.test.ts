@@ -291,10 +291,9 @@ test('findings handed on are a line of their own from the agent that found them,
   expect(line('agent:old')).toBeNull()
 })
 
-test('sent back by a message after others found something: a line from each of them, the one it is at work on flowing', () => {
+test('sent back by a message after others found something: a line from each whose findings stand, the one it is at work on flowing', () => {
   const lines = deriveGraph(sentBack({ toolCalls: [] })).edges.filter(e => e.findings !== undefined)
   expect(lines.map(e => [e.source, e.target, e.findings, e.active])).toEqual([
-    ['agent:Security reviewer', 'agent:Coder', 3, false],
     ['agent:Tester', 'agent:Coder', 1, false],
     ['agent:Security reviewer 2', 'agent:Coder', 1, true],
   ])

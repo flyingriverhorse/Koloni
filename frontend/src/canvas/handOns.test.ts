@@ -16,11 +16,8 @@ const then = (state: ConvState, ...rows: Parameters<typeof handed>): ConvState =
 })
 
 test('sent back by a message after each report: one line a pair, with what must change, the last at work', () => {
-  expect(lines(sentBack())).toEqual([
-    'Security reviewer > Coder: 3',
-    'Tester > Coder: 1',
-    'Security reviewer 2 > Coder: 1, at work',
-  ])
+  // (The second Security reviewer looked again at what the first one found.)
+  expect(lines(sentBack())).toEqual(['Tester > Coder: 1', 'Security reviewer 2 > Coder: 1, at work'])
   expect(lines(changed(sentBack(), 'Coder', { status: 'completed' })).filter(one => one.includes('at work'))).toEqual(
     [],
   )
@@ -35,7 +32,6 @@ test('once the finder has looked again its line is gone, and what it finds then 
   const anew = changed(clean, 'Tester', { findings: [finding(), finding()] })
   expect(lines(anew).filter(one => one.startsWith('Tester'))).toEqual([])
   expect(lines(then(anew, ['w', 'Coder', 'message']))).toEqual([
-    'Security reviewer > Coder: 3',
     'Security reviewer 2 > Coder: 1',
     'Tester > Coder: 2, at work',
   ])
@@ -54,6 +50,68 @@ const base = (found: ReturnType<typeof finding>[], rows: Parameters<typeof hande
     channelMessages: handed(['Tester', 'w', 'report'], ...rows),
     ...more,
   })
+
+test('looked at again by a new one of that role: gone once it has said what it found, on the same step and opened since', () => {
+  const state = (over: object, rows: Parameters<typeof handed> = [['Tester 2', 'w', 'report']]) => {
+    const first = base(
+      [finding()],
+      [['w', 'Coder', 'message'], ['Coder', 'w', 'reply'], ['w', 'Tester 2', 'task'], ...rows],
+    )
+    const second = worker('Tester 2', 1, 20, 21, { role_name: 'Tester', findings: [], ...over })
+    return lines({ ...first, agents: [...first.agents, second] })
+  }
+  const stands = ['Tester > Coder: 1, at work']
+  expect(state({})).toEqual([])
+  // Not yet over; ended without a word of what it found; for another step.
+  expect(state({ findings: null }, [])).toEqual(stands)
+  expect(state({ findings: null })).toEqual(stands)
+  expect(state({ step: 2 })).toEqual(stands)
+  // Opened beside the first, and only its report came later.
+  const beside = base([finding()], [])
+  const both = [...beside.agents, worker('Tester 2', 1, 5, 9, { role_name: 'Tester', findings: [] })]
+  const rows = handed(
+    ['w', 'Tester 2', 'task'],
+    ['Tester', 'w', 'report'],
+    ['w', 'Coder', 'message'],
+    ['Tester 2', 'w', 'report'],
+  )
+  expect(lines({ ...beside, agents: both, channelMessages: rows })).toEqual(stands)
+})
+
+test('two makers and a finder each: each line goes to the maker of its own step', () => {
+  const rows: Parameters<typeof handed> = [
+    ['Tester', 'w', 'report'],
+    ['Tester 2', 'w', 'report'],
+    ['w', 'Coder', 'message'],
+    ['w', 'Coder 2', 'message'],
+  ]
+  const two = (role: string | null, step = 2) =>
+    sentBack({
+      agents: [
+        agent('w'),
+        worker('Coder', 1, 1),
+        worker('Tester', 1, 5, 6, { role_name: 'Tester', findings: [finding(role), finding(role)] }),
+        worker('Coder 2', 2, 1),
+        worker('Tester 2', step, 5, 6, { role_name: 'Tester', findings: [finding(role)] }),
+      ],
+      fileChanges: ['Coder', 'Coder 2'].map(id => fileChange(id, 'w', { agent_id: id })),
+      channelMessages: handed(...rows),
+    })
+  const own = ['Tester > Coder: 2, at work', 'Tester 2 > Coder 2: 1, at work']
+  expect(lines(two('Coder'))).toEqual(own)
+  expect(lines(two(null))).toEqual(own)
+  // A finder of a step where nobody made anything: the role decides.
+  expect(lines(two('Coder', 3))).toEqual(['Tester > Coder: 2, at work', 'Tester 2 > Coder: 1, at work'])
+})
+
+test('sent back again for the same findings, it is at work on them again', () => {
+  const rows: Parameters<typeof handed> = [
+    ['w', 'Coder', 'message'],
+    ['Coder', 'w', 'reply'],
+    ['w', 'Coder', 'message', 'Still broken'],
+  ]
+  expect(lines(base([finding()], rows))).toEqual(['Tester > Coder: 1, at work'])
+})
 
 test('no line where the message cannot be about findings', () => {
   const none = (state: ConvState) => expect(lines(state)).toEqual([])
@@ -103,13 +161,22 @@ test('sent back with one agent, they are not on their way to the next that is se
   ])
 })
 
-test('handed to a new agent with its task: as many as must change, till the finder has looked again', () => {
+test('handed to a new agent with its task: as many as must change, till the finder has looked again, in a later answer too', () => {
   const rows: Parameters<typeof handed> = [
     ['w', 'Coder', 'task'],
     ['Tester', 'Coder', 'findings', '- a | kind: code | role: Coder\n- b | kind: ui | role: Coder | suggestion'],
   ]
   expect(lines(base([finding()], rows))).toEqual(['Tester > Coder: 1, at work'])
   expect(lines(base([], [...rows, ['Coder', 'w', 'report'], ['Tester', 'w', 'reply']]))).toEqual([])
+  const over = base(
+    [finding()],
+    [...rows, ['Coder', 'w', 'report'], ['w', 'Tester b', 'task'], ['Tester b', 'w', 'report']],
+  )
+  const clean = worker('Tester b', null, 20, 21, { role_name: 'Tester', continues_id: 'Tester', findings: [] })
+  expect(lines({ ...over, agents: [...over.agents, clean] })).toEqual([])
+  // (Only ideas: nothing must change.)
+  const ideas = '- a | kind: code | role: Coder | suggestion'
+  expect(lines(base([finding('Coder', false)], [['Tester', 'Coder', 'findings', ideas]]))).toEqual([])
 })
 
 test('an agent gone on with in a later answer of the request is sent back too; one of another request is not', () => {
