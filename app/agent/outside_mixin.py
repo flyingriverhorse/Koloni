@@ -733,7 +733,7 @@ class OutsideMixin:
                 # (a steering file is asked once, where it is written: `_write` - both facts told;
                 # one brought for it was asked then: `_bring`)
                 steers = name in WRITE_TOOLS and self._steers_asked(ctx, ws, path)
-                if steers or self._let_have(ctx, target):
+                if steers or self._let_have(ctx, ws.root / path):
                     return ws
                 if secret_named(path, rel):
                     fact = context_fact("secret", SECRET_NAMED, names=[rel])

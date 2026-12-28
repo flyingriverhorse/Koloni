@@ -964,6 +964,11 @@ class SpawnMixin(OpenHereMixin):
         ran: list[bool] = []
         self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
         try:
+            if let := self._may_bring.get(earlier.agent_id):
+                if child.agent_id in self._copies:
+                    self._may_bring[child.agent_id] = let.copy()
+                else:
+                    await self._bring(ctx, call_id, child, list(let), let)
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)
             await self._start_with_others(call_id)

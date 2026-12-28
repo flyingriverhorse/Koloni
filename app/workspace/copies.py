@@ -514,6 +514,7 @@ class Copy:
     # The files git ignores its agents were given to run the app with (`bring_mixin`): no work of
     # theirs - never a change of the copy, whatever they do to them. On its agent's record too.
     brought: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    brought_sha: dict[str, str] = field(default_factory=dict, repr=False, compare=False)
     # The port its agent was told is its own; None: not told yet.
     port: int | None = field(default=None, repr=False, compare=False)
 

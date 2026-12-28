@@ -71,15 +71,18 @@ as it opens the agent:
   chat, unless you have said so already: "you may use my .env to run it". At Full auto the judge reads your words, as it does
   when an agent wants to read such a file. In a Full access chat, and where no judge can look, it goes unasked.
 - **Any other file git ignores** goes without a question.
-- **It is a copy.** What the agent changes in it stays out of your own file. It is never committed or taken in, no card shows
-  it, and it goes when the worktree does.
+- **It is a copy.** What the agent changes in it stays out of your own file. The copy goes when
+  the worktree does. KOLONİ never commits it or takes it in. If the branch still includes it,
+  the card shows its name and blocks the merge. To open a pull request or keep the branch after
+  merging, the agent must remove it from every commit.
 - **Its secrets read `***`** to agents that work with KOLONİ's tools, in the chat and in every record. The app the agent starts
   reads the real values. A CLI run **Native** reads the file with its own tools, so its text goes to that CLI's model provider.
 - **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project
   go: no links, at most 20 files of 1 MB each.
 
 An agent opened by that agent works in the same worktree, so the file is there. KOLONİ's tools read it for that second agent
-unasked only if it was named for it too. A CLI run **Native** reads it with its own tools.
+unasked only if it was named for it too and still holds what KOLONİ copied or edited there.
+A CLI run **Native** reads it with its own tools.
 
 If your project has a `.worktreeinclude` file (Claude Code's: one pattern a line, as in `.gitignore`), the Orchestrator is told
 which of your files it names. Nothing is copied by the list alone.

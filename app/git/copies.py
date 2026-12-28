@@ -910,6 +910,14 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
 
 
 @core._chained
+def paths_since(project: Path, start: str, tip: str) -> list[str]:
+    """Paths touched in any commit, including deletions and merges against each parent."""
+    git, _folder = core.repository(project)
+    args = ("log", "--format=", "--name-only", "-z", "--no-renames", "--root", "-m")
+    return core._listed(core._said_or_refused(project, git, None, *args, f"{start}..{tip}", "--"))
+
+
+@core._chained
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""

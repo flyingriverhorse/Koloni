@@ -4,16 +4,18 @@ are no work of the agent's, their secrets are masked, and the agent has a port o
 
 Whole turns on the scripted model. Every value here is made up."""
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app import git as app_git
-from app.agent import bring_mixin
+from app.agent import AgentRunner, bring_mixin
 from app.agent.bring_mixin import (
     BRING_PROMPT,
     HELD_BROUGHT,
@@ -23,10 +25,11 @@ from app.agent.bring_mixin import (
     secrets_in,
 )
 from app.agent.merge import _as_branch, _kept_branch
+from app.agent.take_in_mixin import waiting_branch
 from app.db.models import Agent, FileChange
 from app.llm import raw
-from app.toolbox.tools import ToolError
-from app.workspace import copies
+from app.toolbox.tools import PlannedChange, ToolError
+from app.workspace import Workspace, copies
 from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -40,7 +43,7 @@ from tests.test_outside_folders_scenarios import converse, project
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import CHECK, LINES, git, needs_git, repository, start
-from tests.test_take_in_tool import edit, model_of, result_of
+from tests.test_take_in_tool import again, edit, model_of, result_of
 
 pytestmark = [needs_git, pytest.mark.usefixtures("this_python_first")]
 
@@ -245,6 +248,89 @@ def test_a_kept_copy_knows_after_a_restart_what_was_brought(
         _as_branch(copy, _kept_branch(session, merge.agent_id, root.parent))
     assert copy.is_brought(".env") and copy.state(".env") is None
     assert VALUE in bring_mixin.known()
+    waiting = _as_branch(copies.Copy(shop, root, {}, {}, {}), waiting_branch(merge))
+    assert waiting.is_brought(".env") and waiting.state(".env") is None
+    merge.branch = {k: v for k, v in merge.branch.items() if not k.startswith("brought")}
+    assert waiting_branch(merge, _record)["brought"] == [".env"]
+
+
+def test_going_on_in_the_waiting_branch_keeps_its_file_out_of_the_record(
+    make_client, wait_run, shop, judge_first
+):
+    judge_first(LineJudge(default="fine"))
+    coder = [
+        step(edit("two", "TWO-agent")),
+        text("done"),
+        step(edit("5000", "6000", id="w", path="local.json")),
+        step(edit("three", "THREE-agent", id="e2")),
+        text("done again"),
+    ]
+    client, cid, run_id = ran(make_client, wait_run, shop, coder, "local.json")
+    root = Path(waiting_card(client, run_id).kept_in)
+    go_on = step(call("message_agent", {"to": "Coder", "message": "go on"}, "m"))
+    model_of(client).by_agent["Lead"] += [go_on, text("ok")]
+    snap = again(client, cid, "go on", wait_run)
+    merge = waiting_card(client, next(r["id"] for r in snap["runs"] if r["id"] != run_id))
+    assert Path(merge.kept_in) == root and "6000" in (root / "local.json").read_text()
+    assert [one["path"] for one in merge.files] == ["lines.txt"]
+    with client.app.state.session_factory() as session:
+        assert {one.path for one in session.query(FileChange)} == {"lines.txt"}
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_a_new_copy_reuses_only_the_bytes_the_judge_saw(
+    make_client, wait_run, shop, judge_first, changed
+):
+    judge = judge_first(LineJudge(default="fine"))
+    coder = [step(edit("two", "TWO-agent")), text("done")]
+    client, cid, run_id = ran(make_client, wait_run, shop, coder, ".env")
+    merge = waiting_card(client, run_id)
+    assert client.post(f"/api/merges/{merge.id}/approve").status_code == 200
+    if changed:
+        (shop / ".env").write_text("APP_NAME=changed", encoding="utf-8")
+    model = model_of(client)
+    model.by_agent["Coder"] += [step(edit("three", "THREE-agent", id="e2")), text("done")]
+    go_on = step(call("message_agent", {"to": "Coder", "message": "go on"}, "m"))
+    model.by_agent["Lead"] += [go_on, text("ok")]
+    again(client, cid, "go on", wait_run)
+    assert judge.asked.count("spawn_agent .env") == (2 if changed else 1)
+
+
+@pytest.mark.parametrize("removed", [False, True])
+def test_a_brought_file_in_a_commit_even_where_it_was_removed(
+    make_client, wait_run, shop, monkeypatch, removed
+):
+    commit = AgentRunner._commit_line
+
+    async def committed(self, owner, copy, first):
+        git(copy.root, "add", "-f", "local.json", "lines.txt")
+        git(copy.root, "commit", "-qm", "both")
+        if not removed:
+            raise app_git.Refused("made-up failure")
+        git(copy.root, "rm", "--cached", "local.json")
+        git(copy.root, "commit", "-qm", "only lines")
+        return await commit(self, owner, copy, first)
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", committed)
+    coder = [step(edit("two", "TWO-agent")), text("done")]
+    client, _cid, run_id = ran(make_client, wait_run, shop, coder, "local.json")
+    merge = waiting_card(client, run_id)
+    url = f"/api/merges/{merge.id}/approve"
+    if not removed:
+        (held,) = [one for one in merge.files if one["path"] == "local.json"]
+        assert held["state"] == "refused" and held["diff"] is None
+        assert HELD_BROUGHT in merge.branch["held"].values()
+    ways = [{"way": "pull_request"}, {"keep_branch": True}]
+    if not removed:
+        ways += [{"way": "merge"}, {"way": "uncommitted"}]
+    for way in ways:
+        went = client.post(url, json=way)
+        assert went.status_code == 409, went.text
+        assert "local.json" in went.text and "out of the commits" in went.text
+        assert (shop / "lines.txt").read_bytes() == LINES.encode()
+    if removed:
+        assert client.post(url).status_code == 200
+        assert "TWO-agent" in (shop / "lines.txt").read_text()
 
 
 def test_a_brought_file_its_agent_commits_is_held_off_the_merge(
@@ -328,6 +414,148 @@ def test_each_way_a_cli_works_has_the_file_in_its_copy(request, wait_run, shop, 
 # --- which files ----------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("name", "replacement", "allowed"),
+    [
+        (".env", "APP_NAME=other", False),
+        ("local.json", "-----BEGIN PRIVATE KEY-----", False),
+        ("local.json", '{"port": 6000}', True),
+    ],
+)
+def test_only_the_bytes_let_through_or_a_still_plain_config_are_copied(
+    make_client, wait_run, shop, judge_first, monkeypatch, name, replacement, allowed
+):
+    judge_first(LineJudge(default="fine"))
+    original = bring_mixin.look
+
+    def swapped(project, path):
+        found = original(project, path)
+        (project / path).write_text(replacement, encoding="utf-8")
+        return found
+
+    monkeypatch.setattr(bring_mixin, "look", swapped)
+    coder = [step(edit("two", "TWO-agent")), text("done")]
+    client, _cid, _run = ran(make_client, wait_run, shop, coder, name)
+    root, record = tree(client)
+    assert (name in record.get("brought", [])) == allowed
+    if allowed:
+        assert (root / name).read_text() == replacement
+    else:
+        assert not (root / name).exists()
+        assert "it changed since it was let through" in result_of(model_of(client), "s")
+
+
+def test_the_judge_looks_at_the_bytes_returned_by_look(
+    make_client, wait_run, shop, judge_first, monkeypatch
+):
+    judge = judge_first(LineJudge(default="risky"))
+    key = b"-----BEGIN PRIVATE KEY-----"
+    monkeypatch.setattr(bring_mixin, "look", lambda *_: ("local.json", key))
+    coder = [step(edit("two", "TWO-agent")), text("done")]
+    client, _cid, _run = ran(make_client, wait_run, shop, coder, "local.json")
+    assert judge.asked == ["spawn_agent local.json"]
+    assert not (tree(client)[0] / "local.json").exists()
+
+
+def test_the_agent_record_precedes_the_write(make_client, wait_run, shop, monkeypatch):
+    seen = []
+    real = Workspace.write_new
+    bring = AgentRunner._bring_in
+
+    def bringing(self, *args):
+        def watch(ws, path, data):
+            with self._factory() as session:
+                agent = session.query(Agent).filter(Agent.name == "Coder").one()
+                seen.append((agent.copy or {}).get("brought"))
+            real(ws, path, data)
+
+        monkeypatch.setattr(Workspace, "write_new", watch)
+        bring(self, *args)
+
+    monkeypatch.setattr(AgentRunner, "_bring_in", bringing)
+    coder = [step(edit("two", "TWO-agent")), text("done")]
+    ran(make_client, wait_run, shop, coder, "local.json")
+    assert seen == [["local.json"]]
+
+
+@pytest.fixture
+def copy_of_shop(shop, tmp_path):
+    root = tmp_path / "copy"
+    root.mkdir()
+    return copies.Copy(shop, root, {}, {}, {})
+
+
+@pytest.mark.parametrize("exists", [False, True])
+def test_the_destination_cannot_cross_a_link_even_within_the_copy(copy_of_shop, exists):
+    copy = copy_of_shop
+    (copy.project / "more").mkdir()
+    (copy.project / "more" / "config").write_bytes(b"plain")
+    link, folder = copy.root / "more", copy.root / "elsewhere"
+    folder.mkdir()
+    if exists:
+        (folder / "config").write_bytes(b"plain")
+    if sys.platform == "win32":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(folder)], check=True)
+    else:
+        link.symlink_to(folder, target_is_directory=True)
+    grant = (hashlib.sha256(b"plain").hexdigest(), False)
+    with pytest.raises(ToolError, match="link"):
+        bring_mixin._put(copy, "more/config", grant, lambda: None)
+    assert not copy.brought and (folder / "config").exists() == exists
+
+
+@pytest.fixture
+def reader(copy_of_shop):
+    copy = copy_of_shop
+    grant = (hashlib.sha256((copy.project / ".env").read_bytes()).hexdigest(), True)
+    bring_mixin._put(copy, ".env", grant, lambda: None)
+    runner = bring_mixin.BringMixin()
+    runner._copy_of = lambda _: copy
+    runner._may_bring = {"child": {".env": grant}}
+    return runner, SimpleNamespace(agent_id="child"), copy
+
+
+def test_only_its_own_writes_keep_the_read_exemption(reader):
+    runner, ctx, copy = reader
+    target = copy.root / ".env"
+    assert runner._let_have(ctx, target)
+    planned = PlannedChange(".env", "modify", ENV, "APP_NAME=edited")
+    assert runner._write_brought(copy, planned)[0] == "succeeded"
+    assert runner._let_have(ctx, target)
+    target.write_bytes(b"something else")
+    assert not runner._let_have(ctx, target)
+    target.write_bytes(planned.after.encode())
+    os.link(target, copy.root / "also")
+    assert not runner._let_have(ctx, target)
+
+
+def test_an_option_may_name_a_brought_file_but_is_not_its_name(reader):
+    runner, ctx, _copy = reader
+    assert not runner._names_brought(ctx, "cat other=.env", None)[0]
+    assert not runner._names_brought(ctx, "cat --env-file=.env", None)[0]
+    assert runner._names_brought(ctx, "run --env-file=.env", None)[1]
+
+
+def test_only_one_literal_operand_and_plain_printer_options_are_exempt(reader):
+    runner, ctx, _copy = reader
+    for command in (
+        "cat -n .env",
+        "head -n 5 .env",
+        "tail -n 2 .env",
+        "Get-Content .env -TotalCount 5",
+    ):
+        assert runner._names_brought(ctx, command, None)[0], command
+    for command in (
+        "cat .env .env",
+        "cat -n .env other",
+        "cat 5 .env",
+        "head -n 5 .env > out",
+        "cat .env | more",
+        "tail -f .env",
+    ):
+        assert not runner._names_brought(ctx, command, None)[0], command
+
+
 def refused(project, name):
     with pytest.raises(ToolError) as said:
         look(project, name)
@@ -405,6 +633,7 @@ def test_the_orchestrator_is_told_of_it_and_what_the_list_names(make_client, wai
     [
         (".env", f"export SHOP_API_KEY='{VALUE}'  # the shop's", VALUE),
         (".env", f"PLAIN={VALUE}", VALUE),
+        (".npmrc", "//registry.example/:_authToken=ordinary-token", "ordinary-token"),
         ("appsettings.json", json.dumps({"shop": {"apiKey": VALUE}}), VALUE),
         ("config.yml", f"db:\n  password: {VALUE}\n", VALUE),
         ("local.ini", f"[db]\nclient-secret = {VALUE}\n", VALUE),
@@ -433,7 +662,8 @@ def test_a_line_of_dashes_and_a_word_are_no_secret():
     assert secrets_in("local.ini", plain.encode()) == []
 
 
-def test_a_value_the_last_commit_holds_is_no_secret(shop):
+def test_a_value_the_last_commit_holds_is_no_secret(shop, monkeypatch):
+    monkeypatch.setattr(bring_mixin, "MOST_SECRETS", 1)
     (shop / "compose.yml").write_text("POSTGRES_PASSWORD: dev-password-1\n", encoding="utf-8")
     git(shop, "add", "compose.yml")
     git(shop, "commit", "-q", "-m", "compose")

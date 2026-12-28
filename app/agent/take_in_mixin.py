@@ -22,12 +22,13 @@ import contextlib
 import os
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 
 from app import git
 from app.agent import branch_rows, card_closed, on_top, waiting
+from app.agent.bring_mixin import HELD_BROUGHT, brought_back
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
@@ -319,6 +320,12 @@ class TakeInMixin(TakeInWaysMixin):
         waiting for the Orchestrator (with `why` where it is the user's alone); its facts.
         `branch`: a branch's files as its card shows them, and the card's branch (`_branch_waits`)
         - the commit it is at goes on its agent's record too, for a go-on (`_branch_again`)."""
+        if branch and copy.brought:
+            files, state = branch
+            state.update(brought=list(copy.brought), brought_sha=copy.brought_sha)
+            state.setdefault("held", {}).update(
+                {waiting.held_key(path): HELD_BROUGHT for path in files if copy.is_brought(path)}
+            )
         self._keep_live(owner.agent_id, copy, WAITS_KEPT, branch and branch[0])
         with self._factory() as session:
             merge = session.scalar(
@@ -543,7 +550,9 @@ class TakeInMixin(TakeInWaysMixin):
                 raise git.Refused(look["note"] or NOT_ALONE)
             look, lead, top = await self._looked_how(ctx, merge_id, copy, look, way, unasked)
             files = await asyncio.to_thread(_branch_files, copy, look, held)
-            back = _held_back(files, kept)
+            keeps = said.get("keep_branch")
+            brought = await asyncio.to_thread(brought_back, copy, look, way, keeps)
+            back = brought or _held_back(files, kept)
             seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)
             state["named"] = _named_in(look["files"])
             merged, secret, blocked, noted, asks, said_too = await self._branch_stands(
@@ -833,7 +842,8 @@ class TakeInMixin(TakeInWaysMixin):
                 )
             ).all()
             for merge in kept:
-                record = waiting_branch(merge)
+                where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
+                record = waiting_branch(merge, where)
                 if record is None or merge.id in self._deciding:
                     continue
                 run = session.get_one(Run, merge.run_id)
@@ -853,7 +863,8 @@ class TakeInMixin(TakeInWaysMixin):
                 card = merge.branch or {}
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
                 merge.check, merge.decided_at = None, now()
-                where = session.get_one(Agent, earlier).copy or {}
+                if copy.brought:
+                    where = {**where, "brought": list(copy.brought)}
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
                 # its card's, else its agent's record of them)
                 copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
@@ -1275,7 +1286,7 @@ async def _landed[T](result: T) -> T:
     return result
 
 
-def waiting_branch(merge: Merge) -> dict | None:
+def waiting_branch(merge: Merge, where: dict | None = None) -> dict | None:
     """A waiting branch's record on its card (`_kept_for_lead`), as `_kept_branch` gives a kept
     copy's - {"branch", "start", "snapshot", "tip"}. None for any other card, and for one whose
     record is not of KOLONİ's own shape: no branch of `git.BRANCH_PREFIX`'s, no start."""
@@ -1290,12 +1301,16 @@ def waiting_branch(merge: Merge) -> dict | None:
         or not all(isinstance(one, str) for one in start)
     ):
         return None
+    # Older cards kept the paths only on the agent, whose next copy can replace that record.
+    earlier = where if where and where.get("tree") == merge.kept_in else {}
     return {
         "branch": name,
         "start": (start[0], start[1]),
         "tip": state.get("tip"),
         "snapshot": snapshot if isinstance(snapshot, str) else None,
         "card": True,  # (its Discard deletes the branch only at the tip its card shows)
+        "brought": state.get("brought", earlier.get("brought")),
+        "brought_sha": state.get("brought_sha"),
         # (...or, moved since and its files not read again, at the tip its card said it moved to)
         "shown": state.get("moved_shown") or state.get("tip"),
     }

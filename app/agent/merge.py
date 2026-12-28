@@ -275,7 +275,7 @@ def _branch_files(
         diffs = git.branch_diffs(
             copy.project,
             look.get("tip") or copy.branch or "",  # (the commit the look pinned: never moved)
-            [path for path, _ in listed[:MOST_BRANCH_DIFFS]],
+            [path for path, _ in listed[:MOST_BRANCH_DIFFS] if not copy.is_brought(path)],
             at=look.get("since") or copy.snapshot_sha,
         )
     except git.Refused:
@@ -298,7 +298,7 @@ def _branch_files(
             "deletions": sum(line.startswith("-") for line in body) if body else None,
         }
         if copy.is_brought(path):  # (its agent committed it: held, `_commit_line`)
-            found[path].update(note=HELD_BROUGHT, diff=None)
+            found[path].update(state="refused", note=HELD_BROUGHT, diff=None)
     for path, why in {**(held or {}), **dict.fromkeys(copy.shut_files, copies.SHUT)}.items():
         found.setdefault(
             path,
@@ -639,7 +639,8 @@ def _as_branch(copy: copies.Copy, record: dict | None) -> copies.Copy:
             record["start"],
             record["snapshot"],
         )
-        copy.brought = record.get("brought") or ()
+        copy.brought = tuple(record.get("brought") or ())
+        copy.brought_sha = dict(record.get("brought_sha") or {})
         learn_again(copy)
     return copy
 

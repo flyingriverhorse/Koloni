@@ -7,12 +7,13 @@ as the others KOLONİ knows (`known`)."""
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import os
 import re
 import socket
 import stat
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
@@ -57,6 +58,7 @@ BRING_PROPERTY = {
 }
 # More secrets than this and hiding them in all that is shown would hold KOLONİ up.
 MOST_SECRETS = 500
+Grant = tuple[str, bool]  # sha256 and whether it needed the judge
 
 # Told to the Orchestrator: {listed}, what the project's own list names.
 BRING_PROMPT = (
@@ -110,6 +112,7 @@ def wordish() -> list[str]:
 
 # `NAME=value`, `name: value`, `"name": "value",` on a line of its own...
 _PAIR = re.compile(r"""\s*(?:export\s+|-\s+)?["']?([A-Za-z_][\w.-]*)["']?\s*[=:]\s*(.*)""")
+_REGISTRY = re.compile(r"^\s*//[^\s=]+:(?=_authToken\s*=)", re.I)
 # ...and a JSON pair wherever it stands.
 _JSON_PAIR = re.compile(r'"([\w.-]{1,200})"\s*:\s*("(?:[^"\\\n]|\\.)*")')
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|[.-]")
@@ -133,7 +136,10 @@ def secrets_in(path: str, data: bytes) -> list[str]:
     for name, written in _JSON_PAIR.findall(text):
         with contextlib.suppress(ValueError):
             pairs.append((name, json.loads(written)))
+    npm = PurePath(path).name.lower() == ".npmrc"
     for line in text.splitlines():
+        if npm:
+            line = _REGISTRY.sub("", line)
         if _RANDOM.fullmatch(line.strip()):  # (a key alone: the `=` it ends with makes no pair)
             pairs.append(("key", line.strip()))
         elif pair := _PAIR.fullmatch(line):
@@ -158,10 +164,20 @@ def _learn(project: Path, path: str, data: bytes) -> None:
     holds too (a compose file's development password): it is no secret, and masked, no file with it
     could be edited. ToolError where it holds too many to hide. Blocking."""
     found = secrets_in(path, data)
-    if len(found) > MOST_SECRETS:
+    new = set(found) - git.committed_already(project, found)
+    if len(new) > MOST_SECRETS:
         raise ToolError(f"it holds over {MOST_SECRETS} secrets, more than KOLONİ can hide")
-    _secrets.update(set(found) - git.committed_already(project, found))
+    _secrets.update(new)
     raw.read_again()
+
+
+def _unlinked(root: Path, named: str) -> Path:
+    here = root
+    for part in PurePath(named).parts:
+        here = here / part
+        if here.is_symlink() or here.is_junction():
+            raise ToolError("a link is on the way to it")
+    return here
 
 
 def _stands_at(root: Path, named: str) -> tuple[Path, os.stat_result]:
@@ -174,11 +190,7 @@ def _stands_at(root: Path, named: str) -> tuple[Path, os.stat_result]:
         raise ToolError("name it by its path from the project root, inside the project")
     if odd := not_written_as_named(named):
         raise ToolError(odd)
-    here = root
-    for part in parts:
-        here = here / part
-        if here.is_symlink() or here.is_junction():
-            raise ToolError("a link is on the way to it")
+    here = _unlinked(root, named)
     seen, real = here.lstat(), here.resolve()
     folders = {_name(part) for part in real.relative_to(root).parts}
     if folders & {".git", ".koloni", "cli-homes", *CLI_HOMES} or Workspace(root).koloni_s(real):
@@ -215,28 +227,63 @@ def look(project: Path, named: str) -> tuple[str, bytes]:
     return rel, data
 
 
-def _put(copy: copies.Copy, path: str) -> None:
+def _matches(target: Path, digest: str) -> bool:
+    seen = target.lstat()
+    if not stat.S_ISREG(seen.st_mode) or seen.st_nlink != 1 or seen.st_size > MOST_BYTES:
+        return False
+    with target.open("rb") as file:
+        opened = os.fstat(file.fileno())
+        return (
+            os.path.samestat(seen, opened)
+            and opened.st_nlink == 1
+            and hashlib.sha256(file.read(MOST_BYTES + 1)).hexdigest() == digest
+        )
+
+
+def _put(copy: copies.Copy, path: str, grant: Grant, remember: Callable[[], None]) -> None:
     """A file let through, looked at again and copied into the working copy, as a new file; one that
     is there is left as it is, and is brought only where it is the project's. ToolError with why it
     was not. Blocking."""
-    path, data = look(copy.project, path)
-    if copy.is_brought(path):
-        return
-    target = copy.here(path)
-    if target is None:
-        raise ToolError("a link leads out of the copy there")
-    _learn(copy.project, path, data)
+    real, data = look(copy.project, path)
+    digest = hashlib.sha256(data).hexdigest()
+    if real != path or (
+        digest != grant[0] and (grant[1] or secret_in_project(real) or _shows_a_key(data, real))
+    ):
+        raise ToolError("it changed since it was let through: open an agent with it again")
     try:
-        if os.path.lexists(target):
-            if target.read_bytes() != data:
-                raise ToolError("the copy has a file of that name already")
-        else:
+        target = _unlinked(copy.root, path)
+        if copy.here(path) is None:
+            raise ToolError("a link leads out of the copy there")
+        if copy.is_brought(path):
+            return
+        exists = os.path.lexists(target)
+        if exists and not _matches(target, digest):
+            raise ToolError("the copy has a file of that name already")
+        _learn(copy.project, path, data)
+        copy.brought = (*copy.brought, path)
+        remember()  # A crash after write_new must leave the path out of recovery's changes.
+        if not exists:
+            _unlinked(copy.root, path)
             copy.workspace().write_new(path, data)
             if os.name != "nt":  # (a `.env` only its owner may read stays so)
                 target.chmod(stat.S_IMODE((copy.project / path).stat().st_mode))
     except (OSError, WorkspaceError) as exc:
         raise ToolError(f"it could not be copied: {exc}") from None
-    copy.brought = (*copy.brought, path)
+    copy.brought_sha[path] = digest
+
+
+def brought_back(copy: copies.Copy, look: dict, way: str, keeps: object) -> str | None:
+    """What cannot go in with the branch, even on a second click: a brought file in what it
+    changes, or - where its commits go out or stay (`keeps`: its branch kept) - in any of them."""
+    if not copy.brought:
+        return None
+    paths = list(look["files"])
+    if copy.start and (way == "pull_request" or way == "merge" and keeps):
+        paths.extend(git.paths_since(copy.project, copy.start[1], look["tip"]))
+    for path in paths:
+        if copy.is_brought(path):
+            return f"KOLONİ copied in {path}. The agent must take it out of the commits."
+    return None
 
 
 def learn_again(copy: copies.Copy) -> None:
@@ -319,7 +366,12 @@ class BringMixin:
                 tool["parameters"]["properties"]["bring"] = BRING_PROPERTY
 
     async def _bring(
-        self: "AgentRunner", ctx: Ctx, call_id: str, child: Ctx, named: object
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        child: Ctx,
+        named: object,
+        earlier: dict[str, Grant] | None = None,
     ) -> None:
         """spawn_agent's `bring`: each file looked at and, named like a secret or showing a key, put
         to the judge as a read of it is (`_judged`) - for this one agent, a helper's own again. What
@@ -334,17 +386,18 @@ class BringMixin:
             self._not_brought[child.agent_id] = None
             return
         owner = self._copy_owner(child) or ""
-        copy = self._copies.get(owner)  # (a helper's: the one it works in is made, mostly)
         left: list[str] = []
-        let: list[str] = []
+        let: dict[str, Grant] = {}
         self._not_brought[child.agent_id] = left
         project = Path(ctx.folder)
         asked = list(dict.fromkeys(map(str, named)))
         for one in asked[:MOST_FILES]:
             try:
-                path, _data = await asyncio.to_thread(look, project, one)
+                path, data = await asyncio.to_thread(look, project, one)
                 secret = secret_in_project(path) or secret_in_project(one)
-                if secret or await asyncio.to_thread(_shows_a_key, Workspace(project), path):
+                judged = secret or await asyncio.to_thread(_shows_a_key, data, path)
+                grant = (hashlib.sha256(data).hexdigest(), judged)
+                if judged and (earlier or {}).get(path) != grant:
                     facts = [
                         context_fact("secret", fact, names=[path])
                         for fact in (SECRET_NAMED, BRINGS)
@@ -353,26 +406,33 @@ class BringMixin:
                     await self._judged(
                         ctx, call_id, "spawn_agent", shown, facts, args={"bring": path}
                     )
-                let.append(path)
+                let[path] = grant
             except _NobodyToAsk:
                 left.append(f"{as_json(one[:200])} ({NOT_LET})")
             except ToolError as exc:
                 left.append(f"{as_json(one[:200])} ({exc})")
         if len(asked) > MOST_FILES:
             left.append(f"{len(asked) - MOST_FILES} more (at most {MOST_FILES} files)")
-        self._may_bring[child.agent_id] = tuple(let)
-        if copy is not None:
-            await asyncio.to_thread(self._bring_in, copy, child.agent_id)
-            with self._factory() as session:
-                record = session.get_one(Agent, owner).copy or {}
-            self._set_agent(ctx.cid, owner, copy={**record, "brought": list(copy.brought)})
+        self._may_bring[child.agent_id] = let
+        if copy := self._copies.get(owner):
+            async with self._copying.setdefault(owner, asyncio.Lock()):
+                await asyncio.to_thread(self._bring_in, copy, owner, child.agent_id)
 
-    def _bring_in(self: "AgentRunner", copy: copies.Copy, agent_id: str) -> None:
+    def _bring_in(self: "AgentRunner", copy: copies.Copy, owner: str, agent_id: str) -> None:
         """What was let through for an agent, copied into the copy it works in. Blocking."""
-        for path in self._may_bring.get(agent_id, ()):
+
+        def remember() -> None:
+            with self._factory() as session:
+                agent = session.get_one(Agent, owner)
+                agent.copy = {**(agent.copy or {}), "brought": list(copy.brought)}
+                session.commit()
+
+        let = self._may_bring.get(agent_id, {})
+        for path, grant in list(let.items()):
             try:
-                _put(copy, path)
+                _put(copy, path, grant, remember)
             except ToolError as exc:
+                del let[path]
                 left = self._not_brought.get(agent_id) or []
                 self._not_brought[agent_id] = [*left, f"{as_json(path)} ({exc})"]
         copy.left = tuple(one for one in copy.left if not copy.is_brought(one))
@@ -400,7 +460,7 @@ class BringMixin:
         whose copy it is - the port that is its own, the same each time it is told."""
         if copy is None:
             return ""
-        names = [one for one in self._may_bring.get(ctx.agent_id, ()) if copy.is_brought(one)]
+        names = [one for one in self._may_bring.get(ctx.agent_id, {}) if copy.is_brought(one)]
         if mine and copy.port is None:
             copy.port = _free_port([one.port for one in self._copies.values() if one and one.port])
         return (PORT_YOURS.format(port=copy.port) if mine and copy.port else "") + (
@@ -413,9 +473,13 @@ class BringMixin:
         copy = self._copy_of(ctx)
         if copy is None:
             return False
-        with contextlib.suppress(OSError, ValueError):
-            path = target.resolve().relative_to(copy.root.resolve()).as_posix()
-            return copy.is_brought(path) and path in self._may_bring.get(ctx.agent_id, ())
+        with contextlib.suppress(OSError, ValueError, ToolError):
+            # (one folder by two names: macOS's /var is /private/var, a CLI may say either)
+            real = copy.root.resolve()
+            path = target.relative_to(real if target.is_relative_to(real) else copy.root).as_posix()
+            if copy.is_brought(path) and path in self._may_bring.get(ctx.agent_id, {}):
+                digest = copy.brought_sha.get(path)
+                return bool(digest and _matches(_unlinked(copy.root, path), digest))
         return False
 
     def _names_brought(
@@ -431,13 +495,13 @@ class BringMixin:
         here = copy.root / (cwd or ".")
 
         def let(word: str) -> bool:
-            return self._let_have(ctx, here / word.strip("'\"").split("=")[-1])
+            return self._let_have(ctx, here / word.strip("'\""))
 
-        if not all(let(word) for word in words):
+        if not all(let(word.removeprefix("--env-file=")) for word in words):
             return False, []
         program, *rest = _words(command.strip())
-        prints = is_plain(command) and program.lower() in _PRINTERS
-        only = prints and bool(rest) and all(let(word) for word in rest)
+        operand = _printed(program.lower(), rest) if is_plain(command) else None
+        only = bool(operand and let(operand))
         return only, [context_fact("secret", WAS_BROUGHT, names=words)]
 
     @staticmethod
@@ -450,7 +514,24 @@ class BringMixin:
             copy.workspace().write_text(planned.path, planned.after)
         except WorkspaceError as exc:
             return "failed", f"error: {exc}"
+        copy.brought_sha[planned.path] = hashlib.sha256(planned.after.encode()).hexdigest()
         return "succeeded", f"applied: {planned.path}, in your copy alone{planned.note}"
 
 
 _PRINTERS = frozenset({"cat", "type", "get-content", "gc", "head", "tail"})
+
+
+def _printed(program: str, args: list[str]) -> str | None:
+    """The single file a plain printer reads, with at most a display or count option."""
+    if program not in _PRINTERS:
+        return None
+    if program == "cat" and args[:1] == ["-n"]:
+        args = args[1:]
+    elif program in ("head", "tail") and len(args) == 3:
+        if args[0] in ("-n", "-c", "--lines", "--bytes") and args[1].isdigit():
+            return args[2]
+    elif program in ("gc", "get-content") and len(args) == 3:
+        for at in (0, 1):
+            if args[at].lower() in ("-totalcount", "-head", "-tail") and args[at + 1].isdigit():
+                return args[2] if not at else args[0]
+    return args[0] if len(args) == 1 else None

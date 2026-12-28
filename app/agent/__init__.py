@@ -69,7 +69,7 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
-from app.agent.bring_mixin import HELD_BROUGHT, BringMixin
+from app.agent.bring_mixin import HELD_BROUGHT, BringMixin, Grant
 from app.agent.bring_mixin import known as brought_secrets
 from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
 from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
@@ -943,7 +943,7 @@ class AgentRunner(
         # agent id -> the files let through for its copy (`_bring`); what was not, with why (None:
         # it gets no copy); and that in words till its opener is told.
         # shortcut: in memory - after a restart such a file is judged again as it is read.
-        self._may_bring: dict[str, tuple[str, ...]] = {}
+        self._may_bring: dict[str, dict[str, Grant]] = {}
         self._not_brought: dict[str, list[str] | None] = {}
         self._unsaid: dict[str, str] = {}
         # run id -> the making of the project's map as the turn began (`project_map`), and its
@@ -1568,8 +1568,6 @@ class AgentRunner(
         card: it goes on in that worktree (`_waiting_back`).
         shortcut: a branch's worktree kept over a restart or an error (a plain kept card) is not
         taken back - git refuses the branch while it is checked out there: the agent gets a copy."""
-        if let := self._may_bring.get(earlier):  # (what it was let have, in a new copy too)
-            self._may_bring[target.agent_id] = let
         if self._copy_owner(target) != target.agent_id:
             return  # (it works in its opener's copy: a branch is its owner's)
         if self._waiting_back(target, earlier):
@@ -1630,7 +1628,6 @@ class AgentRunner(
         # (`copies.load`), and a part copy's of before at that place is not this one's.
         where: dict[str, Any] = (
             {"tree": str(made.root), "parts": {str(made.root): made.part}}
-            | ({"brought": list(made.brought)} if made.brought else {})
             if made is not None
             else {}
         )
@@ -1693,11 +1690,11 @@ class AgentRunner(
                     made.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
                     made.made_at = started
                 self._copies[owner] = made
-                if made is not None:
-                    for one in self._line_of(owner):
-                        await asyncio.to_thread(self._bring_in, made, one)
                 where = await self._copy_record(ctx, owner, made, left)
                 self._set_agent(self._ctxs[owner].cid, owner, copy={"state": state, **where})
+                if made is not None:
+                    for one in self._line_of(owner):
+                        await asyncio.to_thread(self._bring_in, made, owner, one)
         copy = self._copies[owner]
         if copy is None:  # (one nobody waits for never writes in the project: `_outlives`)
             self._no_copy_lives(owner)
@@ -2178,7 +2175,7 @@ class AgentRunner(
             unattended = run.unattended
             files = {one["path"]: dict(one) for one in merge.files}
             tree, recorded, part = _kept_as(session, agent.id, copies.place(runtime, name))
-            waits = waiting_branch(merge)  # (its own record, not the agent's: a go-on rewrites it)
+            waits = waiting_branch(merge, agent.copy)
             on_branch = waits or _kept_branch(session, agent.id, copies.place(runtime, name))
         # What Take in was asked for: the folder goes only when all of that was taken.
         asked = [path for path, one in files.items() if one["state"] in OPEN]
