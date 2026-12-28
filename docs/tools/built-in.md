@@ -171,8 +171,8 @@ role says. The role keeps its tile, which then says **off on the Tools page**, a
   comes back with the next answer, or the next agent opened.
 - **What the agent is told.** Which tools it would have now are off in every project, to use what it still has, not to
   get round a switch with a command, to say so where the task needed one, and to keep nothing of it in Memory.
-- **One tool has no switch:** the one the **Scout** judges a To-do task with (`assess_task`). It is that role's own job and
-  has no tile on any role. Switch the role off instead.
+- **One tool has no switch:** the one the **Orchestrator** judges a To-do task with (`assess_task`). It has no tile
+  on any role either.
 
 Some switches do more than take their own tool:
 

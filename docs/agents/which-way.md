@@ -32,13 +32,13 @@ Switch a role off on [**Agents**](roles.md#the-roles) to keep the Orchestrator f
 
 **"Fix the failing date test."** Just ask. The Orchestrator does it itself or opens one Coder, and runs your tests.
 
-**"Add a password reset page, with review and tests."** Just ask, or name the order: "have the Spec writer write a spec for me
-to approve, then a Coder build it, then the UI designer look at the screens".
+**"Add a password reset page, with review and tests."** Just ask, or name the order: "write a spec for me to approve
+first, then have a Coder build it, then a Tester try the screens".
 
 **"Fix this crash, and make sure it stays fixed."** Say how: "first a test that shows the crash, then the fix".
 
-**"Should we keep SQLite or move to Postgres?"** A discussion: ask the Orchestrator to have the Architect and the Database
-engineer discuss it. Nothing changes. Set its token limit first.
+**"Should we keep SQLite or move to Postgres?"** A discussion: ask the Orchestrator to have the Researcher and a Coder
+discuss it. Nothing changes. Set its token limit first.
 
 **"Make this function faster, and keep the fastest version."** `/evolve make this function faster`. Set a **Measure
 command** first ([Project page](../use/project-page.md#tests-and-git)): the last line it prints is a score from 0 to 100.

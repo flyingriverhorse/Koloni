@@ -96,10 +96,6 @@ KOLONİ's own words, as they appear on screen.
   outside the ordinary, before it runs: **fine** runs it, **risky** refuses it. Where it cannot look, the step runs and
   its row says so. It is a net, not a wall. See [Full auto's judge](../use/permissions.md#full-autos-judge).
 
-**Hive keeper**
-: The built-in role that keeps the To-do list: it turns a goal into stories and tasks, each with what
-  makes it done, and puts them in order. See [To-do](../automation/todo.md).
-
 **Kept card**
 : A card for work kept on disk as files, not as a branch to merge, with **Take in** and **Discard**. It comes from
   before 0.2.0, or from a worktree that could not be read. Only your click takes it in: it writes every file
@@ -209,11 +205,6 @@ KOLONİ's own words, as they appear on screen.
   model. KOLONİ comes with built-in roles such as Coder, Tester, Reviewer and Researcher, and you can add your own.
   A role you switched off opens in a chat where you name it in a message or in your answer to the Orchestrator's
   question. See [Roles](../agents/roles.md).
-
-**Scout**
-: The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
-  missing, flags duplicates, stale and blocked tasks, and checks finished tasks against what makes
-  them done. See [Follow-up tasks](../automation/todo.md#follow-up-tasks).
 
 **Send now**
 : The message box's first button (Enter) while an answer runs: your message goes into the answer at work,

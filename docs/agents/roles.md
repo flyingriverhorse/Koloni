@@ -16,75 +16,31 @@ You steer it in three ways:
 - **Switch a role off** on its cell. The Orchestrator then opens it only in a chat where you name it, in a message (one you
   send into a running answer too) or in your answer to its question. Named once, it stays open in that chat, and in no other. Say "do not use it any more" and the
   Orchestrator closes it there again, until you next name it.
-  To say it for every chat of the project, say so: "in this project never use the Translator". Switching it off after you
+  To say it for every chat of the project, say so: "in this project never use the Tester". Switching it off after you
   named it closes it there too. A name in text you pasted does not count.
 - **Say an order of work**: a spec first, then the build, then a review ([Which way to
   work](which-way.md#an-order-of-work-that-sticks)).
 
 The Orchestrator is always on. Every other role can be switched off.
 
-KOLONİ comes with 31 roles, grouped here by what they do. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web and open sub-agents too.
-
-**Plan and find out**
+KOLONİ comes with six roles. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web and open sub-agents too.
 
 | Role | What it is for |
 |---|---|
 | **Orchestrator** ✎ ▶ | Talks with you and carries the work, alone or by handing parts on |
-| **Planner** | Breaks a job into steps and says which role does each |
-| **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
-| **Architect** | Designs how something should be built and weighs the options |
-| **Spec writer** ✎ | Makes a request precise: requirements and test scenarios |
-| **Hive keeper** | Turns a goal into To-do tasks, each with what makes it done, in order |
-| **Scout** | Keeps watch on the To-do list: vague, duplicate, stale and blocked tasks |
-
-**Build**
-
-| Role | What it is for |
-|---|---|
 | **Coder** ✎ ▶ | Does any piece of work it is handed, start to end: code first, also documents, translations, decks, designs, data, CI and dependencies |
-| **Debugger** ✎ ▶ | Finds why something fails and fixes the cause |
-| **Refactorer** ✎ ▶ | Simplifies code without changing what it does |
-| **UI designer** ✎ | Designs and fixes how a page looks and reads |
-| **Designer** ✎ | Makes standalone designs, page mockups and slide decks as HTML |
-| **DevOps** ✎ ▶ | Looks after CI, Docker, build and deployment scripts |
-| **Dependency keeper** ✎ ▶ | Updates dependencies, checks licences and security notices |
-| **Database engineer** ✎ ▶ | The schema, migrations and queries |
-| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
-
-**Check**
-
-| Role | What it is for |
-|---|---|
 | **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
-| **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
+| **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
+
+You need no role for each kind of work: a Coder also translates, draws a deck or reads your data. For a role of your own,
+such as a translator that knows your words, ask the Orchestrator for one or press [**New role**](#a-new-role).
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
 start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
 nothing more is wrong. That takes longer: say so where you want it quick. What is only a matter of taste may stay, and
 the answer names it.
-
-**Write**
-
-| Role | What it is for |
-|---|---|
-| **Docs writer** ✎ | Writes and updates documentation |
-| **Translator** ✎ | Translates interface text and documents |
-| **Summarizer** ✎ | Turns long work or a discussion into a short summary |
-| **Copywriter** ✎ | Writes a site's headlines, buttons and messages |
-| **SEO specialist** ✎ | Makes a site easy to find: titles, meta, sitemap |
-
-**Data and machine learning**
-
-| Role | What it is for |
-|---|---|
-| **Data analyst** ✎ ▶ | Reads data, analyses it and shows a chart |
-| **Data engineer** ✎ ▶ | Builds and changes data pipelines |
-| **Data scientist** | Designs the experiment and says what the results show |
-| **ML engineer** ✎ ▶ | Works on machine learning: data, features, training, experiments, evaluation, packaging |
-| **Model evaluator** ▶ | Runs a model's evaluation and compares it with the one before |
-| **MLOps engineer** ✎ ▶ | Looks after the model registry, deployment and monitoring |
 
 A role of your own that already had the name of a new built-in one keeps it; the built-in one then has "(built-in)"
 after its name.
@@ -94,8 +50,8 @@ after its name.
 ![The Agents page: each role a six-sided cell in its category's frame, and the Reviewer read beside them](../images/agents-page.png)
 
 The **Orchestrator** has the row on top, with how many agents are at work as you open the page. Under it each role is a
-six-sided cell, in the frame of its category: **Plan**, **Build**, **Data**, **ML**, **Ops**, **Check** and **Write & keep up**, and your
-own. The sides of a cell say what the role can do:
+six-sided cell, in the frame of its category: **Plan**, **Build** and **Check**, and your own. KOLONİ's **Data**, **ML**,
+**Ops** and **Write & keep up** show once you put a role in them. The sides of a cell say what the role can do:
 
 | Side | The tools it stands for |
 |---|---|
