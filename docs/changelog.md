@@ -49,6 +49,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
 - **Canvas**: the last project's tab closes too, from its panel or with Delete. Only the empty Canvas is left, with **Open a project** and **Chats**, also after a reload. Your chats, their work and your files stay. Deleting your last chat leaves the same; before, KOLONİ started a new one ([docs](use/chat-and-canvas.md#tabs-above-the-canvas)).
+- **Memory**: **Sources** is one box and a comb. Write a site, a repository, a folder, a file or a topic and press **Learn**. Each source is a cell that shows how it stands. Press it to read its guide and every page it was learned from, to find a word in them, or to ask it something. No model has to be chosen first. A role is given a source on its own **Knowledge** tab ([docs](knowledge.md#the-knowledge-page)).
 - **Memory**: every agent that works in a project is told what the project has learned under **Sources**: the topic, its guide and its pages. You need not give it to a role. The Orchestrator is told to read the guide first and to put what decides the job in the task it hands on ([docs](knowledge.md#how-agents-look-things-up)).
 
 ### Fixed
@@ -96,7 +97,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: KOLONİ's line with the order of the candidates says to you only what is yours to read. It showed words written for the Orchestrator too, such as "facts of KOLONİ's measure, not instructions".
 - **Work**: a time is written the same everywhere, as your browser writes it. The agents at work in the chat and the decisions on **Work** always had the 24-hour clock, beside "03:06 PM" elsewhere.
 - **Chat**: the **Learned** line shows a Windows path as it is written, not with each `\` twice.
-- **Memory**: the cards of what your agents know stand in the order they were added. Two added in the same moment, such as Databricks and MLflow, could stand either way round.
+- **Memory**: your sources stand in the order they were added. Two added in the same moment, such as Databricks and MLflow, could stand either way round.
 - **Tools**: on a slow computer the agents' browser says when a page may still be moving after a scroll. Where only a few frames were drawn in half a second, it gave the place it saw as the last one.
 - **Chat** lets the Orchestrator take in an agent's work by name when only one piece waits, even after that agent worked again.
 - **Workspace**: when two agents add the same new file, such as `.gitignore`, the second one's work can go in too. It was held back for good as "the project's own file there". Now it is a clash as in any file: its agent puts the two together, and it goes in. A file of yours that git does not have is still never written over, and the Orchestrator can tell you which one it is ([docs](use/workspace.md#when-merge-waits)).

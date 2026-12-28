@@ -9,78 +9,83 @@ remembers is on the first tab ([Memory](memory.md)).
 
 ## Adding knowledge
 
-1. Press **+ Add knowledge** and pick what it is.
-2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
-3. Choose the model that writes the guide in **Learn with**. Left as it is, that is the model of a role that uses it, so a
-   knowledge you give to no role needs one.
-4. Press **Add and learn**, or **Add without learning** to learn later.
-5. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
+Write what KOLONİ should learn into the box and press **Learn**. The line under the box says what it was taken for:
 
-| Kind | What it reads |
+| You write | What it reads |
 |---|---|
-| **A docs site** | Only the pages under the web address you give |
-| **Files here** | A folder or a file in this project |
-| **A repository** | A public GitHub repository ([more](#a-repository)) |
-| **A folder on this machine** | A folder outside this project ([more](#a-folder-on-this-machine)) |
-| **Research a topic** | What it finds on the web about a topic |
+| `docs.stripe.com/api` | **A site**: only the pages under this address |
+| `github.com/pallets/click` | **A repository**: a public one on GitHub ([more](#a-repository)) |
+| `C:\work\mylib` | **A folder on this computer**: one outside this project, by its full path ([more](#a-folder-on-this-machine)) |
+| `docs/` or `docs/api.md` | **A file or folder of this project** |
+| `stripe webhooks` | **A topic**: what it finds on the web about it |
 
-**This project's code** and [KOLONİ's own guide](#kolonis-own-guide) are offered as dashed cards. **Scan the code** is free:
-no model reads it.
+It is named after what you wrote. If KOLONİ refuses it, the reason stands under the box and your words stay.
 
-### What it may cost
+**This project's code** is always there, dashed until you press **Scan the code**. That is free: no model reads it.
+[KOLONİ's own guide](#kolonis-own-guide) is in the page's **More** menu.
 
-Learning asks a model. What it may cost stands beside the button, where the model's price is known. Before the first
-learning that is the most one press can cost; most cost far less.
+### Settings
 
-One press writes at most 40 sections of 60,000 characters, a repository's documents and code 40 each. **Learn more** goes
-on from there. A learning nobody pressed writes at most 5.
+**Settings** beside that line opens these. For a source you have, the same are under **Settings** over its name.
 
 | Setting | What it holds |
 |---|---|
-| **At most this many pages (a safety cap)** | 500 unless you change it (under **More**) |
-| **At most this many code files a learning** | 100 for a repository or a folder; 0 writes no guide to its code (under **More**) |
-| **Learn with** | The model that writes the guide. At first, the model of a role that uses it. With no such role and no model picked, learning stops and says so |
-| **Learn again weekly** | Web sources only |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's, or that of a role that uses it |
+| **Pages at most** | 500 unless you change it, 1,000 at most |
+| **Code files at most** | A repository or a folder: 100 a learning. 0 writes no guide to its code |
+| **Stop at … files or … MB** | A repository or a folder: no more is read. The same for every source |
 
-Reading stops after 10 minutes. What a learning spends counts toward your monthly budget; over it, **Learn** asks you
-first.
+### What it may cost
+
+Learning asks a model. Where the model is paid per token, **Settings** over the source's name says what one press can cost
+at most; most cost far less. What it spends counts toward your monthly budget; over it, **Learn** asks you first.
+
+One press writes at most 40 sections of 60,000 characters, a repository's documents and code 40 each. **Learn more** goes
+on from there. A learning nobody pressed writes at most 5. Reading stops after 10 minutes.
 
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
 short examples, pitfalls, each marked as official, from a single source, or unsure. What your own files say counts as
-official. The guide can be wrong: try it with
-**Try it**, which asks a question as an agent would.
+official. The guide can be wrong: **Ask it something** answers a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
 - **Learn again** reads only what changed. If nothing changed, no model is asked.
 
-## The sources part {#the-knowledge-page}
+## The comb {#the-knowledge-page}
 
-![The Memory page's Sources tab: the Databricks and MLflow cards side by side, each with its cell, and This project's code and KOLONİ's own guide offered as dashed cards](images/knowledge.png)
+![The Memory page's Sources tab: the box on top, under it on the left the comb with a cell for each source, and on the right the chosen one, its guide open](images/knowledge.png)
 
-Each knowledge is a card. Its topic opens **Guide**, **Pages**, **Settings** and **Copy** (to another project). The cell says how
-it stands:
+Each source is a cell. A new one goes to the comb's edge, so the others keep their place.
 
 | Cell | Meaning |
 |---|---|
-| Green, filled | Learned, and KOLONİ knows of no change since |
-| Honey, filled | Learning |
-| Red-orange, filled | May be old, or the last learning failed. Hover over **Fresh:** for the reason |
-| Empty | Not learned yet |
+| Full, with its pages counted | Learned, and KOLONİ knows of no change since |
+| About half full, **changed** | Its source changed since. Press it for the reason |
+| A bee, **being read** | Learning. You can go on working |
+| **failed** | The last learning failed. Press it for the reason |
+| Dashed, **not learned** | Not learned yet |
 
-!!! warning "Green does not mean up to date"
-    KOLONİ looks at a project's files each time. It looks at a site or a topic only with **Learn again weekly** on, once a
-    week. It never looks at a repository, a folder or this project's code by itself: learn or scan again.
+Pull the comb with the mouse or a finger. Zoom with the mouse wheel, or with **+** and **−**.
 
-To remove a knowledge, use the link on its **Settings** tab. Its guide stays in the folder. A repository's kept code and
-pages are deleted.
+Press a cell and its source opens beside the comb:
+
+- **Learn again**, **Settings**, **Copy to a project** and **Remove** stand on top. A source that is removed leaves its guide in the
+  folder; a repository's kept code and pages are deleted.
+- **Ask it something** asks its guide a question. The model that answers is named before you ask.
+- **The guide** opens by its headings.
+- **Pages** has every page it read, each opened to the text KOLONİ kept of it. **Find a word in them** shows only the pages
+  that have it, and **Open the original** opens the page itself. What was not read is at the end, with why. A page that a
+  search found can be left out.
+
+!!! warning "Full does not mean up to date"
+    KOLONİ looks at a project's files each time. It never looks at a repository, a folder or this project's code by itself,
+    and at a site or a topic only for an expert made with **Learn again weekly**: learn or scan again.
 
 ## Giving knowledge to a role
 
-On the card, under **Used by:**, choose the role in **+ Role…** and press **Give**: it uses the knowledge as a **Map**. Untick a role there to
-take it away. For **Full**, open the role's **Knowledge** tab on the Agents page:
+Open the role's **Knowledge** tab on the Agents page:
 
 | Choice | What the role gets |
 |---|---|
@@ -111,34 +116,34 @@ An expert is a role that carries a whole knowledge and can be asked.
 It is named "*topic* expert" and comes with reading, **Ask questions**, **Look up** and **Learn**. The Orchestrator, or another
 agent, opens it when a job needs it.
 
-**When its guide has no answer**, it may search the web if **Agents may search the web when it has no answer** is on, whatever
-its tiles say. If that is off, it asks the Orchestrator. What it finds is not added to the guide by itself.
+**When its guide has no answer**, it may search the web if **Agents may search the web when it has no answer** was on when
+you made it, whatever its tiles say. If it was off, it asks the Orchestrator. What it finds is not added to the guide by itself.
 
 An expert can learn again by itself while it answers (never KOLONİ's own guide or a folder on this machine), from web sources only while **Web requests** is on on the [Tools
 page](tools/built-in.md). With a model paid per token it learns at most once an answer.
 
 ## A repository
 
-Add it as `https://github.com/<owner>/<name>`. Only public GitHub repositories can be added.
+Write it as `github.com/<owner>/<name>`. Only public GitHub repositories can be added.
 
 KOLONİ reads three things: its Markdown files, its most central code files for a guide to how the code works, and a
 free **code map** of its Python, JavaScript and TypeScript files. With the map agents can ask where a name is defined and who calls
 it. What they read there is marked as data, not as instructions.
 
-If the card says **N of M code files in the guide**, press **Learn more** to go on.
+If it says that only some of its code files are in the guide, press **Learn more** to go on.
 
 ??? note "How it is fetched, and what is kept"
     - **Learn** clones the last commit into a temporary folder outside your project and deletes that folder after reading. **Nothing in
       it is run**, and none of your git settings or sign-ins are used.
     - A repository of more than 50,000 files or 300 MB is refused, and so is a clone with less than 2 GB free. Change the
-      limits in Settings › Memory and web, under **Rarely needed**: **Knowledge reads at most, files** (100 to 1,000,000) and **size** (1 to 10,240 MB).
+      limits (100 to 1,000,000 files, 1 to 10,240 MB) under [Settings](#settings) here, or in Settings › Memory and web.
     - The guide, the pages and the code are kept as text in `.koloni/knowledge/<topic>/`, out of git, search and the list of
       changes. Hidden folders are not kept. The code map reads at most 4 MB a file and 64 MB in all.
     - Changing it to another kind of source deletes the kept code and pages too. A knowledge cannot be changed while it learns.
 
 ## A folder on this machine
 
-Give its full path, for example `folder: C:\work\mylib`. It is learned as a repository is, with the same limits, and is
+Write its full path, for example `C:\work\mylib`. It is learned as a repository is, with the same limits, and is
 its knowledge's only source. Nothing is written into the folder, and nothing in it is run.
 
 **Only you can add a folder.** No agent can add or change one, and its expert never learns it by itself.
@@ -152,8 +157,8 @@ These are refused: a drive's root, your home folder or one that holds it, its `A
 
 ## KOLONİ's own guide
 
-**Add KOLONİ's own guide** adds this guide as a knowledge called **KOLONİ guide**. Press **Learn** on its card, give it to a
-role, and ask in a chat "what does Summarise a long context at do?". Only the pages of this guide are read, never KOLONİ's code, `.env` or
+On the **Sources** tab, press **More** › **Add KOLONİ's own guide**: this guide becomes a source called **KOLONİ guide**. Press
+**Learn**, then ask in a chat "what does Summarise a long context at do?". Only the pages of this guide are read, never KOLONİ's code, `.env` or
 data.
 
 ## Project notes
