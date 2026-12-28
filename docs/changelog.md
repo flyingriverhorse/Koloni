@@ -115,6 +115,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent whose command is refused because it stops programs by name (`taskkill /IM python.exe`), KOLONİ's own too, is told how to stop the one it started. It left what it had made untried before.
 - **Memory**: a note an agent keeps with a file but no lines is kept at once, without the file. It was refused and written again before.
 - **Tools**: an agent that tries your app can press **OK** where the page asks “Are you sure?”, and write the text a page asks for. Before, it could only cancel, so a delete was never tried to its end. On a site out on the internet KOLONİ's judge looks at it first ([docs](tools/built-in.md#browser)).
+- **Tools**: an agent can press the space bar in its browser, so it can play a game it made to the end. A game that listens for the space bar or a number key got neither, and a space was not written into a field.
+- **Chat**: what a CLI's own tools did is said in words, “Read 2 files, searched 1 time”, not “claude__Read ×2, claude__Glob ×1”. A job's name with letters written as codes (“Men\u00fc”) is shown as “Menü”.
+- **CLIs**: git works for an agent also where your computer hands git its settings by number (`GIT_CONFIG_COUNT`). KOLONİ took one of them for a secret and left it out, and every git command failed.
 - **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](tools/built-in.md#browser)).
 - **Agents**: on agy run Native a role that only reads, such as the Researcher, can search the web and open pages where it has the tiles. Before, its search was refused.
 - **Agents**: on Claude Code run Native the Orchestrator can open a web page where its provider is closed to agents. Before, only its search worked there.

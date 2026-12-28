@@ -1280,18 +1280,22 @@ class Browser:
         if code is None and len(key) != 1:
             raise BrowserError(
                 f"unknown key {key!r}: one character, or one of "
-                + ", ".join(k for k in KEYS if k != " ")
+                + ", ".join(k.replace(" ", "Space") for k in KEYS)
             )
         self.marked = ("", [])  # (a key may scroll a box inside the page: `scroll`)
         self._loading.clear()
         self._loaded.clear()
+        # (The place on the keyboard, which a game listens for: "Space", "Digit1", "KeyA".)
+        place = "Space" if key == " " else key if code else f"Key{key.upper()}"
+        if key.isdecimal():
+            place = f"Digit{key}"
         for kind in ("keyDown", "keyUp"):
-            params: dict = {"type": kind, "key": key, "code": key if code else f"Key{key.upper()}"}
+            params: dict = {"type": kind, "key": key, "code": place}
             if code:
                 params["windowsVirtualKeyCode"] = code
             if kind == "keyDown" and key == "Enter":
                 params["text"] = "\r"
-            elif kind == "keyDown" and code is None:
+            elif kind == "keyDown" and len(key) == 1:
                 params["text"] = key
             await self._call("Input.dispatchKeyEvent", params)
         return f"pressed {key}; now at {await self._settled()}"

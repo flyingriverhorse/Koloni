@@ -439,7 +439,10 @@ def _plain(text: str | None, limit: int) -> str | None:
 
 def job_name(said: object) -> str | None:
     """The name an opener gave a job, on one line and cut; None for none (or no text)."""
-    return _plain(said, MAX_JOB) if isinstance(said, str) else None
+    if not isinstance(said, str):
+        return None
+    # (Seen from haiku: "Men\u00fc", its letter escaped twice.)
+    return _plain(re.sub(r"\\u([0-9a-fA-F]{4})", lambda at: chr(int(at[1], 16)), said), MAX_JOB)
 
 
 def _task_line(task: str | None) -> str | None:

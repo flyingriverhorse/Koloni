@@ -213,3 +213,28 @@ def test_on_a_site_an_ok_is_judged_first_whatever_the_button_says(
     # (an OK goes with the site its judge was told)
     assert [one for one in spoken if one[0]] == [("yes", "site.test")] * 2
     assert "'Start'" in click and "'Start'" not in key
+
+
+@REAL
+def test_the_real_chrome_gives_a_page_the_key_a_keyboard_would(make_client, wait_run, project_dir):
+    """A game goes by the key's place ("Space"), a field by its text."""
+    (project_dir / "game.html").write_text(
+        "<title>Game</title><p id=seen></p><p id=field></p><input id=name><script>"
+        "onkeydown = e => { seen.textContent += `[${e.code}|${e.key}]` };"
+        "oninput = e => { field.textContent = `(${e.target.value})` }</script>",
+        encoding="utf-8",
+    )
+    asked = [("browser_open", {"url": "game.html"})]
+    asked += [("browser_key", {"key": key}) for key in ("Space", " ", "a", "7", "ArrowUp")]
+    asked += [("browser_type", {"selector": "#name", "text": "Zoe"})]
+    asked += [
+        ("browser_key", {"key": "Space"}),
+        ("browser_key", {"key": "B"}),
+        ("browser_read", {}),
+    ]
+    steps = [step(call(name, args, f"k{n}")) for n, (name, args) in enumerate(asked)]
+    client, _model = make_client([*steps, text("done")])
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    read = wait_run(client, cid, run_id, timeout=120)["tool_calls"][-1]["result"]
+    assert "[Space| ][Space| ][KeyA|a][Digit7|7][ArrowUp|ArrowUp]" in read, read
+    assert "(Zoe B)" in read, read

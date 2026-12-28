@@ -99,6 +99,7 @@ def test_a_session_a_file_or_a_helper_is_named_not_held_back_though_its_value_is
         "DB_PASSWORD_FILE",
         "GIT_CREDENTIAL_HELPER",
         "GOOGLE_APPLICATION_CREDENTIALS",
+        "GIT_CONFIG_KEY_0",  # (git's settings by number: held back, every git command failed)
     ]
     assert commands.held_back(dict.fromkeys(held + named, "x" * 20)) == held
     assert commands.secret_name("WT_SESSION")  # (what such a one prints is still masked)
