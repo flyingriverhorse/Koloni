@@ -226,11 +226,6 @@ def test_learn_and_try_it_on_the_page(make_client, project_dir):
     (project_dir / "docs" / "api.md").write_text("pay(amount) takes a payment", encoding="utf-8")
     pid = _pid(client, project_dir)
     row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
-    # No role uses it, and it names no model to learn with: nothing to learn on.
-    no_model = client.post(
-        f"/api/knowledge/{row['id']}/learn", json={"project_id": pid}, headers=OWN
-    )
-    assert no_model.status_code == 409 and "choose a model" in no_model.text
     asked = {"project_id": pid, "question": "How do I pay?"}
     made = client.post(
         "/api/roles", headers=OWN, json={"name": "Pay expert", "description": "", "tools": READS}
@@ -975,3 +970,86 @@ def test_a_knowledge_ticks_its_tiles_once_and_a_reset_keeps_them(client, project
     assert not {"learn", "lookup"} & set(mapped["tools"])
     reset = client.post(f"/api/roles/{researcher['id']}/reset", headers=OWN).json()
     assert "lookup" in reset["tools"] and "learn" not in reset["tools"]  # (Map: no learn)
+
+
+def test_a_source_no_role_uses_learns_with_a_new_chats_model(make_client, project_dir):
+    client, model = make_client({"Lead": [text("## What it offers\n- `pay(amount)`")]})
+    (project_dir / "docs").mkdir()
+    (project_dir / "docs" / "api.md").write_text("pay(amount) takes a payment", encoding="utf-8")
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    # Who will answer is said before it is asked - and it is who learns.
+    assert row["state"]["answers_refused"] is None and row["state"]["answers_on"]
+    started = client.post(
+        f"/api/knowledge/{row['id']}/learn", json={"project_id": pid}, headers=OWN
+    )
+    assert started.status_code == 202, started.text
+    state = _learned(client, row["id"], pid)
+    assert state["failed"] is None and "pay(amount)" in state["guide"] and len(model.calls) == 1
+
+
+def test_the_pages_a_learning_read_are_read_by_their_place(client, project_dir):
+    from app.memory import knowledge
+    from app.toolbox import web
+
+    kept = project_dir / ".koloni" / "knowledge" / "pay"
+    (kept / "pages").mkdir(parents=True)
+    texts = {
+        "https://docs.test/iade": "# İade süreci\n\nOn dört gün içinde.",
+        "https://docs.test/pay": "---\nPaying\n\nIt takes an amount.",
+    }
+    for at, (source, body) in enumerate(texts.items(), 1):
+        (kept / "pages" / f"000{at}.md").write_text(
+            web.framed(f"Source: {source}\n\n{body}", knowledge.WHAT),
+            encoding="utf-8",
+            newline="\n",
+        )
+    listed = [
+        {"source": source, "read": True, "why": None, "sha": knowledge._sha(body)}
+        for source, body in texts.items()
+    ]
+    skipped = {"source": "https://docs.test/old", "read": False, "why": "not found"}
+    # A page whose kept text is not the one read: never shown as it.
+    other = {"source": "https://docs.test/other", "read": True, "why": None, "sha": "another"}
+    (project_dir / "secret.md").write_text("SECRET", encoding="utf-8")
+    away = {"source": "../../../secret.md", "read": True, "why": None}
+    (kept / "learned.json").write_text(
+        json.dumps(
+            {
+                "learned_at": "2026-11-01T00:00:00+00:00",
+                "model": "Fake",
+                "pages": [*listed, skipped, other, away],
+                "guide_from": 2,
+                "cost": None,
+                "parts": ["0001.md", "0002.md", "../../../secret.md"],
+                "sources": PAY["sources"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    at = f"/api/knowledge/{row['id']}/pages"
+
+    def found(words: str) -> list[int]:
+        got = client.get(at, params={"project_id": pid, "find": words})
+        assert got.status_code == 200, got.text
+        return [one["at"] for one in got.json()]
+
+    pages = client.get(at, params={"project_id": pid}).json()
+    assert [one["title"] for one in pages] == ["İade süreci", "Paying", None, None, None]
+    assert found("amount") == [1] and found("iade") == [0] == found("SURECI")
+    assert found("docs.test/pay") == [1] and found("SECRET") == [4] and found("nowhere") == []
+
+    first = client.get(f"{at}/0", params={"project_id": pid}).json()
+    assert first == {"source": listed[0]["source"], "text": texts[listed[0]["source"]]}
+    # Nothing kept of it: said so, and no file of the project is read in its place.
+    for place in (2, 3, 4):
+        assert client.get(f"{at}/{place}", params={"project_id": pid}).json()["text"] is None
+    for place in (5, -1):
+        assert client.get(f"{at}/{place}", params={"project_id": pid}).status_code == 404
+    # Another project sees none of it.
+    (project_dir / "other").mkdir()
+    there = {"project_id": _pid(client, project_dir / "other")}
+    assert client.get(at, params=there).status_code == 404
+    assert client.get(f"{at}/0", params=there).status_code == 404

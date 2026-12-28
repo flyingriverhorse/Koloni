@@ -1,13 +1,13 @@
-"""A project's Knowledge page - its knowledge (and every project's), which roles use it
-and how (a role's Knowledge tab), Learn, Try it and copying a guide. How it is learned is
-`app.knowledge`'s; `app.api.roles` reads and learns an expert's by these. Every change is the
-user's, from the app's own page (`require_own_origin`): what KOLONİ fetches for a knowledge, and
-what a learning or an answer spends, is the user's to start."""
+"""A project's Sources page - its knowledge (and every project's), which roles use it
+and how (a role's Knowledge tab), Learn, a question asked of it, the pages it read and copying a
+guide. How it is learned is `app.knowledge`'s; `app.api.roles` reads and learns an expert's by
+these. Every change is the user's, from the app's own page (`require_own_origin`): what KOLONİ
+fetches for a knowledge, and what a learning or an answer spends, is the user's to start."""
 
 import asyncio
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
@@ -29,7 +29,7 @@ from app.llm.providers import (
     mode_of,
     resolved,
 )
-from app.memory import code_map, knowledge, knows
+from app.memory import code_map, kept_pages, knowledge, knows
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
@@ -44,6 +44,7 @@ from app.shapes.schemas import (
     TryIn,
     TryOut,
 )
+from app.shapes.schemas_memory import KnowledgePageOut, KnowledgePageText
 from app.teams import roles
 from app.teams.team import would_run
 from app.workspace import koloni
@@ -121,7 +122,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     if knowledge.is_code(known):  # (answered from the scan: no model)
         return found
     try:
-        provider, model = learner(session, row, answering=True)
+        provider, model = learner(session, row)
     except HTTPException as exc:
         found.answers_refused = str(exc.detail)  # pyrefly: ignore[unnecessary-type-conversion]  # (a detail: any JSON)
         return found
@@ -129,8 +130,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     found.per_token = (
         provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
     )
-    # (Learn has no fallback: a knowledge no role uses and with no learn-with has no price.)
-    if knowledge.is_notes(known) or not (row.learn_with or users(session, row)):
+    if knowledge.is_notes(known):
         return found
     model = model or provider.default_model
     price = knowledge.price_of(session, provider, model) if model else None
@@ -362,13 +362,11 @@ def _any_row(session: Session, knowledge_id: str) -> ProjectKnowledge:
     return row
 
 
-def learner(
-    session: Session, row: ProjectKnowledge, answering: bool = False
-) -> tuple[Provider, str | None]:
-    """The model it learns (and answers Try it) with: its "learn with", else the model of a role
-    that uses it - in full first - as an agent of it would run, with nobody's turn
-    (`would_run`), else (`answering`: Try it, one question the user clicked for) what a
-    new chat would run on. HTTPException 409 says why there is none."""
+def learner(session: Session, row: ProjectKnowledge) -> tuple[Provider, str | None]:
+    """The model it learns (and answers a question) with: its "learn with", else the model of a
+    role that uses it - in full first - as an agent of it would run, with nobody's turn
+    (`would_run`), else the Orchestrator's: what a new chat would run on. HTTPException 409 says
+    why there is none."""
     chosen = row.learn_with
     try:
         if chosen:
@@ -382,11 +380,9 @@ def learner(
             if would.refused:
                 raise HTTPException(409, str(would.refused))
             provider, model = would.provider, would.model_id
-        elif answering:
+        else:
             provider, model, _source = resolved(session, None, None)
             allowed(provider, model)
-        else:
-            raise HTTPException(409, "choose a model it learns with: no role uses it")
     except (NotListed, ModelUnavailable) as exc:  # (OwnStop too: no provider is set up)
         raise HTTPException(409, str(exc)) from None
     over = over_limit(session, provider)
@@ -530,7 +526,7 @@ async def try_it(
         )
     if knowledge.guide(project.root_path, known) is None:
         raise HTTPException(409, "it has learned nothing in this project yet: Learn first")
-    provider, model = learner(session, row, answering=True)
+    provider, model = learner(session, row)
     client = request.app.state.providers.client(provider, model)
     asked = (provider.name, mode_of(provider))
     messages = await asyncio.to_thread(knowledge.asked_of, project.root_path, known, body.question)
@@ -542,9 +538,36 @@ async def try_it(
     except ModelUnavailable as exc:
         reason = str(exc).replace(provider.api_key, "[key]") if provider.api_key else str(exc)
         raise HTTPException(502, f"{provider.name} isn't answering ({reason})") from None
-    if not row.learn_with and not users(session, row):  # (nobody chose it: say which it was)
-        said += f"\n\n*No role uses it: answered on {provider.name} · {model}, a new chat's model.*"
     return TryOut(answer=said)
+
+
+@router.get("/knowledge/{knowledge_id}/pages", response_model=list[KnowledgePageOut])
+def list_pages(
+    knowledge_id: str,
+    project_id: str,
+    find: str = Query("", max_length=200),
+    session: Session = Depends(get_session),
+):
+    """The pages its last learning read, each by its place in `learned.pages` with its title;
+    `find`: only those with these words in their address or their text."""
+    project = project_of(session, project_id)
+    known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
+    return [
+        KnowledgePageOut(at=at, title=title)
+        for at, title in kept_pages.pages(project.root_path, known, find)
+    ]
+
+
+@router.get("/knowledge/{knowledge_id}/pages/{at}", response_model=KnowledgePageText)
+def read_page(knowledge_id: str, at: int, project_id: str, session: Session = Depends(get_session)):
+    """The text KOLONİ kept of one page its last learning read, named by its place in
+    `learned.pages` and never by a path; `text` is None where none was kept (a copied guide)."""
+    project = project_of(session, project_id)
+    known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
+    found = kept_pages.page(project.root_path, known, at)
+    if found is None:
+        raise HTTPException(404, "page not found")
+    return KnowledgePageText(source=found[0], text=found[1])
 
 
 GUIDE_THERE = "there is a guide there already"  # (the page asks, and sends replace)

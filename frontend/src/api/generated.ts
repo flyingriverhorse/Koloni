@@ -1631,6 +1631,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/{knowledge_id}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pages
+         * @description The pages its last learning read, each by its place in `learned.pages` with its title;
+         *     `find`: only those with these words in their address or their text.
+         */
+        get: operations["list_pages_api_knowledge__knowledge_id__pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/{knowledge_id}/pages/{at}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Page
+         * @description The text KOLONİ kept of one page its last learning read, named by its place in
+         *     `learned.pages` and never by a path; `text` is None where none was kept (a copied guide).
+         */
+        get: operations["read_page_api_knowledge__knowledge_id__pages__at__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge/{knowledge_id}/roles/{role_id}": {
         parameters: {
             query?: never;
@@ -8337,6 +8379,27 @@ export interface components {
             used_by: components["schemas"]["KnowledgeUser"][];
         };
         /**
+         * KnowledgePageOut
+         * @description A page a knowledge's last learning read: its place in `learned.pages`, and its title - the
+         *     first line of the text kept of it (None: no text kept).
+         */
+        KnowledgePageOut: {
+            /** At */
+            at: number;
+            /** Title */
+            title: string | null;
+        };
+        /**
+         * KnowledgePageText
+         * @description What KOLONİ kept of one of those pages: whose it is, and its text (None: none kept).
+         */
+        KnowledgePageText: {
+            /** Source */
+            source: string;
+            /** Text */
+            text: string | null;
+        };
+        /**
          * KnowledgeStateOut
          * @description An expert's knowledge in one project, for its Knowledge tab.
          */
@@ -14988,6 +15051,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pages_api_knowledge__knowledge_id__pages_get: {
+        parameters: {
+            query: {
+                project_id: string;
+                find?: string;
+            };
+            header?: never;
+            path: {
+                knowledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgePageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_page_api_knowledge__knowledge_id__pages__at__get: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path: {
+                knowledge_id: string;
+                at: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgePageText"];
                 };
             };
             /** @description Validation Error */

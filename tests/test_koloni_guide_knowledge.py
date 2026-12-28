@@ -79,7 +79,7 @@ def test_learning_reads_only_its_markdown_into_the_project(docs, project_dir):
     assert knowledge.stale(str(project_dir), kept()) == "use/chat.md changed since"
 
 
-def test_adding_it_learns_nothing_and_learning_asks_for_a_model(client, project_dir, docs):
+def test_adding_it_learns_nothing(client, project_dir, docs):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     added = client.post(f"/api/projects/{pid}/knowledge", json=GUIDE, headers=OWN)
     assert added.status_code == 201, added.text
@@ -87,11 +87,6 @@ def test_adding_it_learns_nothing_and_learning_asks_for_a_model(client, project_
     assert state["learning"] is False and state["learned"] is None
     assert state["stale"] == "no guide yet"
     assert not (project_dir / ".koloni" / "knowledge" / "koloni-guide").exists()
-    # Learning starts only on the user's Learn - and, as for any knowledge, on a model chosen.
-    learning = client.post(
-        f"/api/knowledge/{added.json()['id']}/learn", json={"project_id": pid}, headers=OWN
-    )
-    assert learning.status_code == 409 and "choose a model" in learning.text
 
 
 def test_the_real_guide_is_read_through_the_project_readers_markdown_only():
