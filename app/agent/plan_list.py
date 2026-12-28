@@ -87,7 +87,7 @@ def _same(words: str) -> str:
 
 
 def _numbered(
-    steps: list[dict], was: dict[int, dict], closed: Iterable[int] = ()
+    steps: list[dict], was: dict[int, dict], closed: Iterable[int | None] = ()
 ) -> dict[int, dict]:
     """The steps by their numbers, in their order. One with a known step's words is that step,
     whatever number it was sent under (models number a list anew): of several with the same words
