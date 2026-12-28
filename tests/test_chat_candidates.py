@@ -3,8 +3,10 @@ agents the Orchestrator opens, each on a git branch of its own; KOLONİ measures
 with the last report of a round, tells its order of them as a fact; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
 
+from sqlalchemy import select
+
 from app.agent import chat_candidates
-from app.db.models import Agent, Merge, Message, Run
+from app.db.models import Agent, Event, Merge, Message, Run
 from app.shapes.serialize import merge_out
 from tests.conftest import Gate, set_settings
 from tests.kept_helpers import MEASURE, SCRIPT
@@ -155,6 +157,14 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
             lines
         )
         assert merge_out(found[name])["taken"]["tried"] == {"score": size, "round": 1, "rounds": 1}
+        # ...and an open page is told, not only one loaded again.
+        with client.app.state.session_factory() as session:
+            told = [
+                one.payload["taken"]
+                for one in session.scalars(select(Event).where(Event.type == "merge.updated"))
+                if one.payload["id"] == found[name].id
+            ]
+        assert any((one or {}).get("tried", {}).get("score") == size for one in told), told
     rounds = rounds_of(client, cid)
     assert {*rounds.pop("Lead")} == {None} and rounds == dict.fromkeys(found, [1])
     # Nothing goes in by itself.
