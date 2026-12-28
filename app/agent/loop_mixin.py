@@ -19,7 +19,7 @@ from sqlalchemy import func, or_, select
 
 from app import levels
 from app import memory as kept
-from app.agent import answers_out, asks_open, lead_questions
+from app.agent import answers_out, asks_open, lead_questions, secret_cards
 from app.agent.cards import _goes_on, _in_its_chat
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
@@ -529,6 +529,7 @@ class LoopMixin:
                     pass  # (not while the git map switches the project's branch)
             self._map_start(ctx)  # (not waited for: made while git is looked at, and after)
             await self._git_start(ctx)  # (the Orchestrator's, once: before any agent works)
+            await self._include_read(ctx)
             # In here: the Orchestrator may wait for room in its project, and Stop ends that too.
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)
@@ -725,7 +726,9 @@ class LoopMixin:
             # An answer it did not wait for comes now, and is read.
             if (
                 not (ctx.answering or ctx.discussion)
-                and await answers_out.woken(self, ctx, status)
+                and (
+                    await answers_out.woken(self, ctx, status) or secret_cards.came_late(self, ctx)
+                )
                 and status == "completed"
             ):
                 # (Not woken to answer a word, nor by its question's answer alone: its note says.)
@@ -756,6 +759,7 @@ class LoopMixin:
         if not (ctx.answering or ctx.discussion):
             answers_out.drop(self, ctx)
             asks_open.let_go(agent_id=ctx.agent_id)  # (its questions its CLI let go of: unread now)
+            secret_cards.ends(self, ctx)
             # Stopped, the sub-agents it did not wait for stop with it - and the Orchestrator's
             # however it ended: the turn's end comes next (its copies, its record), and
             # nobody above is left to read them. (A sub-opener that failed leaves them at

@@ -125,7 +125,14 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     )
     from app.agent.context_mixin import AGAIN_PROMPT, ASKED_IN_WORDS, USER_AWAY
     from app.agent.questions_mixin import RECORDED
-    from app.agent.words import AS_UNDERSTOOD, REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
+    from app.agent.words import (
+        AS_UNDERSTOOD,
+        FAULTS_YOURS,
+        REVIEW_YOURS,
+        TALK_PROMPT,
+        TALKS_PROMPT,
+        TESTS_YOURS,
+    )
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
     from app.toolbox.tools_at_work import (
@@ -175,6 +182,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 SETTLED_PROMPT,
                 DATA_PROMPT,
                 f"{TESTS_YOURS}\n\n{REVIEW_YOURS}",
+                FAULTS_YOURS,
             )
         )
         # (The list of models stands under TEAM_PROMPT since 0.2.3, not in spawn_agent.)

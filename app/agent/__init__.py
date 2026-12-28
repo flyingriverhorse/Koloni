@@ -60,7 +60,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import candidates_plans, card_closed, lead_questions, on_top
+from app.agent import candidates_plans, card_closed, lead_questions, on_top, secret_cards
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -69,6 +69,8 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
+from app.agent.bring_mixin import HELD_BROUGHT, BringMixin, Grant
+from app.agent.bring_mixin import known as brought_secrets
 from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
 from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
@@ -205,6 +207,7 @@ from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
+from app.agent.take_in_texts import BRANCH_THEIRS
 from app.agent.take_in_ways import origin_here
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -312,11 +315,10 @@ from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.arguments import unknown_arguments
+from app.toolbox.browser_tools import BROWSER_TOOLS
 from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
     BACKLOG_TOOLS,
-    BROWSER_TOOLS,
-    MAX_WHY_CHARS,
     READ_TOOLS,
     SERVING_TOOLS,
     WEB_SCHEMAS,
@@ -489,26 +491,6 @@ OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
 OLD_SIDE_TURN = (
     "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
 )
-# A secret asked for by its variable's name: what the model is told - never its value.
-SECRET_NAME = re.compile(r"[A-Z_][A-Z0-9_]{0,99}")
-# What changes how a program runs, or which program runs - not a secret to be given.
-RUNS_BY = re.compile(
-    r"PATH|PATHEXT|COMSPEC|SYSTEMROOT|WINDIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|"
-    r"TMPDIR|SHELL|ENV|BASH_ENV|PROMPT_COMMAND|PS4|IFS|NODE_OPTIONS|NODE_PATH|PERL5OPT|"
-    r"PERL5LIB|RUBYOPT|RUBYLIB|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|"
-    r"(PYTHON|LD_|DYLD_|GIT_|DOCKER_|NPM_CONFIG_)\w*|\w*_PROXY",
-    re.IGNORECASE,
-)
-SECRET_GIVEN = (
-    "{name} was given: the commands run in this turn have it in their environment under that "
-    "name. Its value is not shown to you; it is hidden where a command prints it as it is, "
-    "and it is gone when the turn ends."
-)
-SECRET_DENIED = (
-    "rejected: the user declined to give {name}. This is their decision, not a tool error: do "
-    "not ask for it again or look for it another way. Go on without it, or ask what they "
-    "would like instead."
-)
 
 # --- two agents do not change one file at a time: `claims_mixin`, `app.workspace.claims` ----------
 
@@ -567,10 +549,6 @@ KEPT = (
     "{folder} for the user to look at"
 )
 # A line's work on a git branch of its own (`_commit_line`, `_merge_asks`).
-BRANCH_THEIRS = (
-    "not taken: the project has its own file there, which git leaves out - the "
-    "merge would write over it"
-)
 BRANCH_SECRET = (
     "{files} on the branch holds a secret KOLONİ knows: not merged - take it off "
     "the branch first, or Discard, which deletes the branch"
@@ -738,6 +716,7 @@ class AgentRunner(
     OutsideMixin,
     TalkMixin,
     ApprovalsMixin,
+    BringMixin,
     NativeMixin,
     AttachmentsMixin,
     DiscussionsMixin,
@@ -805,9 +784,10 @@ class AgentRunner(
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
         # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
-        # tool call id -> (run id, variable's name, future resolved with "given" or "reject"):
-        # an ask_secret card
-        self._secret_asks: dict[str, tuple[str, str, asyncio.Future[str]]] = {}
+        # tool call id -> its open ask_secret card; (run, name, agent) -> the note that says it was
+        # given, "" where a call of the agent's did
+        self._secret_asks: dict[str, secret_cards.SecretCard] = {}
+        self._secret_told: dict[tuple[str, str, str], str] = {}
         # run id -> {name: value} given on those cards: in memory only, until the turn ends.
         self._secrets_given: dict[str, dict[str, str]] = {}
         # run id -> its planted test key, where the app plants one: as a given secret is.
@@ -935,6 +915,14 @@ class AgentRunner(
         # ran in it (agent id -> provider) and what they said with report_git.
         # shortcut: in memory - a restart in mid-turn loses them and says nothing of that turn.
         self._git_at: dict[str, dict | None] = {}
+        # run id -> the files git ignores that the project's `.worktreeinclude` names
+        self._included: dict[str, list[str]] = {}
+        # agent id -> the files let through for its copy (`_bring`); what was not, with why (None:
+        # it gets no copy); and that in words till its opener is told.
+        # shortcut: in memory - after a restart such a file is judged again as it is read.
+        self._may_bring: dict[str, dict[str, Grant]] = {}
+        self._not_brought: dict[str, list[str] | None] = {}
+        self._unsaid: dict[str, str] = {}
         # run id -> the making of the project's map as the turn began (`project_map`), and its
         # brief as the Lead's first step found it (`_map_told`).
         self._map_tasks: dict[str, asyncio.Task] = {}
@@ -1120,7 +1108,11 @@ class AgentRunner(
         )
         self.commands.closed_ports = self._closed_ports
         self.commands.secrets = lambda run_id: {
-            **self._secrets_given.get(run_id, {}),
+            **{  # (not one another took the place of: `secret_cards.give`)
+                name: value
+                for name, value in self._secrets_given.get(run_id, {}).items()
+                if secret_cards.SECRET_NAME.fullmatch(name)
+            },
             **self._planted(run_id),
         }
 
@@ -1681,6 +1673,9 @@ class AgentRunner(
                 self._copies[owner] = made
                 where = await self._copy_record(ctx, owner, made, left)
                 self._set_agent(self._ctxs[owner].cid, owner, copy={"state": state, **where})
+                if made is not None:
+                    for one in self._line_of(owner):
+                        await asyncio.to_thread(self._bring_in, made, owner, one)
         copy = self._copies[owner]
         if copy is None:  # (one nobody waits for never writes in the project: `_outlives`)
             self._no_copy_lives(owner)
@@ -1828,7 +1823,9 @@ class AgentRunner(
                 )[bool(copy and copy.branch)][not mine],
                 taken=taken,
                 git=said_of_git,
-                alongside=ALONGSIDE + (ASKED_OUTSIDE if ctx.own_check else ""),
+                alongside=ALONGSIDE
+                + (ASKED_OUTSIDE if ctx.own_check else "")
+                + self._brought_told(ctx, copy, mine),
                 folders=linked_words(ctx.own_check, bool(copy and copy.links)),
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
@@ -2159,7 +2156,7 @@ class AgentRunner(
             unattended = run.unattended
             files = {one["path"]: dict(one) for one in merge.files}
             tree, recorded, part = _kept_as(session, agent.id, copies.place(runtime, name))
-            waits = waiting_branch(merge)  # (its own record, not the agent's: a go-on rewrites it)
+            waits = waiting_branch(merge)
             on_branch = waits or _kept_branch(session, agent.id, copies.place(runtime, name))
         # What Take in was asked for: the folder goes only when all of that was taken.
         asked = [path for path, one in files.items() if one["state"] in OPEN]
@@ -2284,7 +2281,9 @@ class AgentRunner(
         copy leaves out or refuses) or committed since it began (not under `copies.LINKED` or
         `NOT_COPIED`), as the worktree has them now: its tip is what they left, which the squash
         brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
-        holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`).
+        holding a secret KOLONİ knows, a new file where the project has its own that git does not
+        track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
+        the clash is git's to say, as of any file.
         A file named as a secret (.env, id_rsa) is committed as any other: take_in's first call
         names it to the Orchestrator, whose judgement it then is (the owner, 21 Dec 2026:
         `NAMED_TOLD`), and its card names it before the user's Merge (`NAMED_CARD`).
@@ -2307,15 +2306,20 @@ class AgentRunner(
             }
         )
         # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file.
-        held = {
+        theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
+        try:
+            tracked = set(await asyncio.to_thread(git.tracked, copy.project, theirs))
+            # (Tracked there by force, though ignored: `git add` would refuse it on the branch.)
+            tracked -= await asyncio.to_thread(git.ignored, copy.root, theirs)
+        except git.Refused:  # (git does not say: held)
+            tracked = set()
+        # (The secret last, so that it is what a file of both is held for: `_held_before` keeps it.)
+        held = {path: BRANCH_THEIRS for path in theirs if path not in tracked} | {
             path: SECRET_IN_COPY
             for path in changed
-            if _secret_in(copy, path, True) or held_name(path, copy.secret_held)  # (`_held_before`)
-        } | {
-            path: BRANCH_THEIRS
-            for path, kind, state in found
-            if kind == "new" and state == "conflict"
+            if _secret_in(copy, path, True) or held_name(path, copy.secret_held)
         }
+        held |= {path: HELD_BROUGHT for path in own if copy.is_brought(path)}
         await asyncio.to_thread(
             git.commit_branch,
             copy.root,
@@ -3034,9 +3038,12 @@ class AgentRunner(
         # A secret given this turn is not read back another way either - out of a file a
         # command wrote it into. shortcut: hidden after a long line was cut
         # (`MAX_LINE_CHARS`), so one cut through is not; hide before cutting if that is seen.
-        if hidden := self.given_spellings(ctx.run_id):
+        if hidden := [*self.given_spellings(ctx.run_id), *brought_secrets()]:
             output = raw.hide(output, hidden)
-        self._set_call(ctx.cid, call_id, status=status, result=output, ended_at=now())
+        # (An ask_secret that put its card up: its row is the card, open till the user's word.)
+        up = call_id in self._secret_asks
+        ended = {"status": "pending"} if up else {"status": status, "ended_at": now()}
+        self._set_call(ctx.cid, call_id, result=output, **ended)
         return status, output
 
     def _copy_linked(self, ctx: Ctx, owner: str | None) -> bool:
@@ -3134,6 +3141,8 @@ class AgentRunner(
             ),
             *await self._searched(planned.command, place or ws.root, planned.cwd_rel),
         ]
+        prints, brought = self._names_brought(ctx, planned.command, planned.cwd_rel)
+        context += brought
         read = self._limits_read(request.name, planned.command)
         judged = None
         if not unasked:  # (never so with arguments: those are the agent's, `_skill_script`)
@@ -3145,7 +3154,7 @@ class AgentRunner(
                 planned.cwd_rel,
                 place or ws.root,
                 context,
-                exempt=unasked,
+                exempt=unasked or prints,
                 program=script.program,
                 read=read,
             )
@@ -3211,7 +3220,7 @@ class AgentRunner(
         elif request.name == "use_skill":
             status, output = "succeeded", self._use_skill(ctx, args)
         elif request.name == "ask_secret":
-            status, output = await self._ask_secret(ctx, call_id, args)
+            status, output = "succeeded", await secret_cards.ask(self, ctx, call_id, args)
         else:
             status, output = await self._tool_call_2(ctx, call_id, ws, request, args)
         return status, output
@@ -3580,71 +3589,9 @@ class AgentRunner(
         except OSError:
             return False
 
-    async def _ask_secret(self, ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
-        """An agent asks, with why, for a secret by its variable's name: the user types it on a
-        card, kept in memory for this turn and forgotten when it ends (`_forget_turn`) - for the
-        environment of the turn's commands only (`CommandRunner.secrets`). Neither the record nor a
-        model is ever given the value. Refused for an agent without run_command or a CLI on its own
-        tools, a why missing or too long, and a name not of capitals, digits and _ (no digit first,
-        at most 100), KOLONİ's own (KOLONI_*) or one that changes what runs (`RUNS_BY`). A no denies
-        the call (`_NobodyToAsk`)."""
-        name, why = args.get("name"), args.get("why")
-        # shortcut: not for a CLI working with its own tools - its shell's environment is set
-        # when it starts; hand the value on there if a native agent ever needs one.
-        if ctx.answering:
-            raise ToolError("ask_secret is not available while answering a message")
-        if "run_command" in {*ctx.tools} & self._off():
-            raise ToolError(f"ask_secret is not available without run_command: {SWITCHED_OFF}")
-        if "run_command" not in ctx.tools or getattr(ctx.model, "native", False):
-            raise ToolError("ask_secret is only for an agent that runs commands with run_command")
-        if (
-            not isinstance(name, str)
-            or not SECRET_NAME.fullmatch(name)
-            or name.startswith("KOLONI_")
-        ):
-            raise ToolError(
-                "name: a variable's name in capitals, digits and _, e.g. "
-                "STRIPE_API_KEY - and none of KOLONİ's own (KOLONI_*)"
-            )
-        if RUNS_BY.fullmatch(name):
-            raise ToolError(
-                f"name: {name} changes what runs, or how (a path, a program's "
-                "options, a proxy, git's or Docker's settings): it is not a secret "
-                "to be given. Ask for the key itself, e.g. GITHUB_TOKEN"
-            )
-        if not isinstance(why, str) or not why.strip() or len(why) > MAX_WHY_CHARS:
-            raise ToolError(f"why: say in at most {MAX_WHY_CHARS} characters what it is for")
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._secret_asks[call_id] = (ctx.run_id, name, future)
-        self._set_call(ctx.cid, call_id, status="pending")
-        self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-
-        def resolved(*_heard) -> None:
-            if self._secret_asks.pop(call_id, None) is not None:
-                self._set_call(ctx.cid, call_id, status="running")
-
-        try:
-            word = await self._users_word(ctx, future, resolved)
-        finally:
-            resolved()
-            self._update_run(ctx.run_id, ctx.cid, status="running")
-        if word == "reject":
-            raise _NobodyToAsk(SECRET_DENIED.format(name=name))
-        return "succeeded", SECRET_GIVEN.format(name=name)
-
     def give_secret(self, call_id: str, value: str | None) -> bool:
-        """The user's word on an ask_secret card: the value, or None for no; a value for a turn
-        that is over is not kept. False if nothing waits for it."""
-        asked = self._secret_asks.get(call_id)
-        if asked is None or asked[2].done():
-            return False
-        run_id, name, future = asked
-        # (Nothing is kept for a turn that is over: it would never be dropped.)
-        if value is not None and (self.is_active(run_id) or self._living.get(run_id)):
-            self._secrets_given.setdefault(run_id, {})[name] = value
-            raw.read_again()
-        future.set_result("reject" if value is None else "given")
-        return True
+        """The user's word on an ask_secret card (`secret_cards.give`)."""
+        return secret_cards.give(self, call_id, value)
 
     def given_spellings(self, run_id: str | None = None) -> list[str]:
         """The secrets given on a card in a turn, and its planted canary - in every one at work,
@@ -3704,7 +3651,8 @@ class AgentRunner(
             # write down what it returned before the run stops. A search is not waited
             # for: its process is ended (`Workspace.search`), and that is its result.
             stop.set()
-            hidden = self.given_spellings(ctx.run_id)  # (taken before the turn drops them)
+            # (taken before the turn drops them)
+            hidden = [*self.given_spellings(ctx.run_id), *brought_secrets()]
             try:
                 self._set_call(
                     cid,
@@ -3756,6 +3704,11 @@ class AgentRunner(
                 planned = plan_write(ws, name, args)
             except AlreadyApplied as exc:  # (by the agent it waited for, or in its copy)
                 return "succeeded", str(exc)
+        if copy is not None and copy.is_brought(planned.path):
+            done = self._write_brought(copy, planned)
+            if done[0] == "succeeded":
+                self._wrote(ctx, ws, planned.path, name, known)
+            return done
         # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
         # but an instruction file alone (`standing_asks`); one outside was judged as outside.
         if standing_asks(standing) and copy is None and ws.granted is None:  # (a CLI's: judged)

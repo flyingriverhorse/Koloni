@@ -43,15 +43,16 @@ def test_the_changed_files_are_listed_by_path_with_gits_letter(client, repo):
     (repo / "new.txt").write_text("new\n")
     run(repo, "mv", "src/keep.txt", "src/kept.txt")
     (repo / "pic.png").write_bytes(b"\x89PNG\x00\x02")
-    (repo / ".env").write_text("TOKEN=s3cr3t-value\n")  # (a secret: the tree hides it too)
+    (repo / ".env").write_text("TOKEN=s3cr3t-value\n")  # (the user's own: listed as any file)
     listed = client.get(f"/api/projects/{_project(client, repo)}/changes").json()
     assert listed == [
+        {"path": ".env", "status": "?"},
         {"path": "added.txt", "status": "A"},
         {"path": "gone.txt", "status": "D"},
         {"path": "hello.py", "status": "M"},
         {"path": "new.txt", "status": "?"},
         {"path": "pic.png", "status": "M"},
-        {"path": "src/kept.txt", "status": "R"},
+        {"path": "src/kept.txt", "status": "R", "was": "src/keep.txt"},
     ]
 
 
@@ -81,12 +82,11 @@ def test_one_files_diff_against_head_whole_an_untracked_one_all_added(client, re
     assert diff("not-there.txt").status_code == 404
 
 
-def test_a_path_out_of_the_project_or_a_secret_is_refused_as_the_file_endpoints_do(
+def test_a_path_out_of_the_project_or_a_hard_link_is_refused_as_the_file_endpoints_do(
     client,
     repo,
     tmp_path,
 ):
-    (repo / ".env").write_text("TOKEN=s3cr3t-value\n")
     # (A hard link to a key, added to git: its other name is never read through the diff.)
     key = tmp_path / "id_rsa"
     key.write_text("s3cr3t-key\n")
@@ -96,7 +96,6 @@ def test_a_path_out_of_the_project_or_a_secret_is_refused_as_the_file_endpoints_
     for path, status in (
         ("../gitconfig", 400),
         ("C:/Windows/win.ini", 400),
-        (".env", 404),
         ("notes.txt", 404),
     ):
         answer = client.get(f"/api/projects/{pid}/changes/diff", params={"path": path})
@@ -114,12 +113,11 @@ def test_a_path_out_of_the_project_or_a_secret_is_refused_as_the_file_endpoints_
     )
 
 
-def test_a_branch_is_read_without_switching_to_it_and_no_secret_of_it_is_shown(client, repo):
+def test_a_branch_is_read_without_switching_to_it(client, repo):
     # K-dallar: Look in the git map - the Workspace on another branch, read from git only.
     run(repo, "switch", "-q", "-c", "feature")
     (repo / "src" / "keep.txt").write_text("keep\nmore\n")
     (repo / "added.txt").write_text("added\n")
-    (repo / ".env").write_text("TOKEN=s3cr3t-value\n")
     run(repo, "add", "-A")
     run(repo, "commit", "-q", "-m", "feature")
     run(repo, "switch", "-q", "main")
@@ -144,9 +142,6 @@ def test_a_branch_is_read_without_switching_to_it_and_no_secret_of_it_is_shown(c
         {"path": "src/keep.txt", "status": "M"},
     ]
     assert "+more" in get("changes/diff", path="src/keep.txt").json()["diff"]
-    for what in ("file", "changes/diff"):
-        answer = get(what, path=".env")
-        assert answer.status_code == 404 and "s3cr3t" not in answer.text
     assert get("file", path="../gitconfig").status_code == 400
     assert get("file", path="nothing.txt").status_code == 404
     # Only a branch git lists, by its full name: never a word handed to git as it is.
@@ -178,7 +173,9 @@ def test_a_folder_named_to_a_diff_brings_none_of_its_files_a_secret_least(client
     base = f"/api/projects/{_project(client, repo)}"
     ref = {"ref": "refs/heads/other"}
     assert client.get(f"{base}/changes", params=ref).json() == [
-        {"path": "src/keep.txt", "status": "M"}
+        {"path": "cfg/id_rsa", "status": "M"},
+        {"path": "src/.env", "status": "M"},
+        {"path": "src/keep.txt", "status": "M"},
     ]
     for path in ("src", "cfg", "src/link", ""):
         answer = client.get(f"{base}/changes/diff", params={**ref, "path": path})
@@ -202,7 +199,6 @@ def test_a_commit_shows_what_it_changed_a_merge_what_it_brought(client, repo):
     run(repo, "switch", "-q", "-c", "feature")
     (repo / "src" / "keep.txt").write_text("keep\nmore\n")
     (repo / "gone.txt").unlink()
-    (repo / ".env").write_text("TOKEN=s3cr3t-value\n")
     run(repo, "add", "-f", "-A")
     run(repo, "commit", "-q", "-m", "more")
     second = run(repo, "rev-parse", "HEAD").strip()
@@ -223,8 +219,6 @@ def test_a_commit_shows_what_it_changed_a_merge_what_it_brought(client, repo):
     for commit in (second, merge):
         diff = get("changes/diff", commit, path="src/keep.txt").json()["diff"]
         assert "+more" in diff and " keep" in diff
-        secret = get("changes/diff", commit, path=".env")
-        assert secret.status_code == 404 and "s3cr3t" not in secret.text
     # The first one: all of it is new.
     assert {one["status"] for one in get("changes", first).json()} == {"A"}
     assert "+keep" in get("changes/diff", first, path="src/keep.txt").json()["diff"]

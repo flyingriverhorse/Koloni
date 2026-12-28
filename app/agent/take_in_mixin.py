@@ -22,17 +22,19 @@ import contextlib
 import os
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 
 from app import git
 from app.agent import branch_rows, card_closed, on_top, waiting
+from app.agent.bring_mixin import HELD_BROUGHT, brought_back
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
-from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
+from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, waiting_branch
 from app.agent.take_in_texts import (
     AT_WORK,
+    BRANCH_THEIRS,
     COMMIT_FIRST,
     CONFIG_UNSAID,
     CONFLICTED,
@@ -40,6 +42,7 @@ from app.agent.take_in_texts import (
     FROM_HEAD_FACT,
     HELD_BACK,
     HELD_CARD,
+    HELD_NAMED,
     HELD_THEIRS,
     KEPT_TITLE,
     LOOK_FIRST,
@@ -48,6 +51,7 @@ from app.agent.take_in_texts import (
     MERGED_NOTHING,
     MOVED_HOLDS,
     NAMED_CARD,
+    NAMES_EARLIER,
     NAMES_MORE,
     NO_FILE,
     NOT_ALONE,
@@ -136,7 +140,9 @@ class TakeInMixin(TakeInWaysMixin):
         """What the cards of `branch` in this project held back, by path and why
         (`state["held"]`), and how many secrets were given while its agents worked
         (`state["secrets"]`), since it was last merged or turned down there: a go-on withdraws a
-        card, never what it held or knew. Never another project's branch of that name."""
+        card, never what it held or knew - but a file of the project's own (`BRANCH_THEIRS`): git
+        may track it by now, and each look asks anew (`_commit_line`). Never another project's
+        branch of that name."""
         with self._factory() as session:
             rows = session.scalars(
                 select(Merge)
@@ -153,7 +159,8 @@ class TakeInMixin(TakeInWaysMixin):
             for merge in rows:
                 if merge.status in ("applied", "rejected"):
                     held, secrets = {}, 0
-                held.update((merge.branch or {}).get("held") or {})
+                was = (merge.branch or {}).get("held") or {}
+                held.update({path: why for path, why in was.items() if why != BRANCH_THEIRS})
                 secrets = max(secrets, int((merge.branch or {}).get("secrets") or 0))
             return held, secrets
 
@@ -319,6 +326,12 @@ class TakeInMixin(TakeInWaysMixin):
         waiting for the Orchestrator (with `why` where it is the user's alone); its facts.
         `branch`: a branch's files as its card shows them, and the card's branch (`_branch_waits`)
         - the commit it is at goes on its agent's record too, for a go-on (`_branch_again`)."""
+        if branch and copy.brought:
+            files, state = branch
+            state.update(brought=list(copy.brought), brought_sha=copy.brought_sha)
+            state.setdefault("held", {}).update(
+                {waiting.held_key(path): HELD_BROUGHT for path in files if copy.is_brought(path)}
+            )
         self._keep_live(owner.agent_id, copy, WAITS_KEPT, branch and branch[0])
         with self._factory() as session:
             merge = session.scalar(
@@ -433,7 +446,7 @@ class TakeInMixin(TakeInWaysMixin):
         held = {
             path: carried.get(waiting.held_key(path), why)
             for path, why in held.items()
-            if not held_name(path, named)
+            if copy.is_brought(path) or not held_name(path, named)
         }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:
@@ -461,6 +474,7 @@ class TakeInMixin(TakeInWaysMixin):
             # (What `_commit_line` held back, by path and why - never a secret's value: it stays
             # held at every later look of this card, whatever the branch holds then.)
             "held": {**carried, **{waiting.held_key(path): why for path, why in held.items()}},
+            "theirs": sorted(path for path, why in held.items() if why == BRANCH_THEIRS),
             "secrets": secrets,
             "named": named,
             **said_too,
@@ -543,7 +557,10 @@ class TakeInMixin(TakeInWaysMixin):
                 raise git.Refused(look["note"] or NOT_ALONE)
             look, lead, top = await self._looked_how(ctx, merge_id, copy, look, way, unasked)
             files = await asyncio.to_thread(_branch_files, copy, look, held)
-            back = _held_back(files, kept)
+            keeps = said.get("keep_branch")
+            brought = await asyncio.to_thread(brought_back, copy, look, way, keeps)
+            held_back = _held_back(files, kept)  # (always: it hides what the card held before too)
+            back = brought or held_back
             seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)
             state["named"] = _named_in(look["files"])
             merged, secret, blocked, noted, asks, said_too = await self._branch_stands(
@@ -853,7 +870,8 @@ class TakeInMixin(TakeInWaysMixin):
                 card = merge.branch or {}
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
                 merge.check, merge.decided_at = None, now()
-                where = session.get_one(Agent, earlier).copy or {}
+                where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
+                where |= {"brought": [*copy.brought]} if copy.brought else {}
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
                 # its card's, else its agent's record of them)
                 copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
@@ -1042,10 +1060,12 @@ class TakeInMixin(TakeInWaysMixin):
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:
         """The one card a take_in names, or none and the answer: by its handle ("Coder #3f2a91",
         whole); else by its agent's name where that name fits one takeable card of the chat and no
-        other agent of this turn's chain (`chain_of`) bears it - ALREADY IN where the chain's agent
-        of that name went in by take_in and has no newer work (`_told_done`; its newer card, where
-        only that one waits, is taken), a refusal that lists the handles where it fits more than
-        one, else nothing waits by that name. Names are compared casefolded, in Python."""
+        later agent of this turn's chain (`chain_of`) bears it (an earlier one may be itself, before
+        it went on in an answer a report woke) - ALREADY IN where the chain's agent of that name
+        went in by take_in and has no newer work (`_told_done`; its newer card, where only that one
+        waits, is taken), a refusal that lists the handles where it fits more than one or an earlier
+        namesake's alone, else nothing waits by that name. Names are compared casefolded, in
+        Python."""
         match = HANDLE.match(named)
         name, handle = (match.group(1), match.group(2)) if match else (named, None)
         key = name.casefold()
@@ -1067,6 +1087,8 @@ class TakeInMixin(TakeInWaysMixin):
                 if _is(a, key)
             ]
             others = [a for a in mine if a.id not in {card.agent_id for card, _a in cards}]
+            if len(cards) == 1:
+                others = [a for a in others if a.created_at > cards[0][1].created_at]
             if len(cards) == 1 and not others:
                 return cards[0][0].id, ""
             if (others or not cards) and (done := waiting.went_in(session, chain, key)):
@@ -1077,7 +1099,8 @@ class TakeInMixin(TakeInWaysMixin):
                     return cards[0][0].id, ""
             if cards:
                 listed = ", ".join(_handle_of(m, a) for m, a in cards)
-                return None, WAITS.format(why=NAMES_MORE.format(name=named, handles=listed))
+                why = NAMES_EARLIER if len(cards) == 1 else NAMES_MORE
+                return None, WAITS.format(why=why.format(name=named, handles=listed))
             return None, self._nothing_named(session, ctx, named, key, None, chain)
 
     def _told_done(
@@ -1275,32 +1298,6 @@ async def _landed[T](result: T) -> T:
     return result
 
 
-def waiting_branch(merge: Merge) -> dict | None:
-    """A waiting branch's record on its card (`_kept_for_lead`), as `_kept_branch` gives a kept
-    copy's - {"branch", "start", "snapshot", "tip"}. None for any other card, and for one whose
-    record is not of KOLONİ's own shape: no branch of `git.BRANCH_PREFIX`'s, no start."""
-    state, start = merge.branch or {}, (merge.branch or {}).get("start")
-    name, snapshot = state.get("name"), state.get("snapshot")
-    if (
-        not (merge.taken or {}).get("waits")
-        or not isinstance(name, str)
-        or not name.startswith(git.BRANCH_PREFIX)
-        or not isinstance(start, list)
-        or len(start) != 2
-        or not all(isinstance(one, str) for one in start)
-    ):
-        return None
-    return {
-        "branch": name,
-        "start": (start[0], start[1]),
-        "tip": state.get("tip"),
-        "snapshot": snapshot if isinstance(snapshot, str) else None,
-        "card": True,  # (its Discard deletes the branch only at the tip its card shows)
-        # (...or, moved since and its files not read again, at the tip its card said it moved to)
-        "shown": state.get("moved_shown") or state.get("tip"),
-    }
-
-
 def _pr_held(
     state: dict, pr: dict, look: dict, secret: list[str], step: str | None, unasked: bool
 ) -> str | None:
@@ -1365,7 +1362,9 @@ def own_branch(name: str, agent_id: str) -> str:
 def _users_why(state: dict) -> str | None:
     """Why a waiting branch's card is the user's alone, never take_in's (`_gone_said`)."""
     if held := state.get("held") or {}:
-        return HELD_THEIRS.format(n=len(held))
+        theirs = state.get("theirs")
+        named = HELD_NAMED.format(files=waiting.paths_said(theirs)) if theirs else ""
+        return HELD_THEIRS.format(n=len(held), files=named)
     return SECRET_THEIRS if state.get("secrets") else None
 
 

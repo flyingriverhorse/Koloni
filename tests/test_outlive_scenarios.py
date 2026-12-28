@@ -16,7 +16,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.agent import AgentRunner
+from app.agent import AgentRunner, secret_cards
 from app.agent.ctx import Ctx
 from app.agent.lead_questions import NO_ANSWER
 from app.agent.merge import recover_interrupted
@@ -710,7 +710,8 @@ def test_a_secret_given_while_only_a_living_coder_works_reaches_it(
             "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
             "Coder": [
                 step(call("ask_secret", {"name": "DEPLOY_KEY", "why": "to deploy"}, "q1")),
-                gate.step(text("A done")),
+                gate.step(step(call("list_dir", {}, "l1"))),
+                text("A done"),
             ],
         }
     )
@@ -724,13 +725,15 @@ def test_a_secret_given_while_only_a_living_coder_works_reaches_it(
         ],
     )
     (card,) = [t for t in snap["tool_calls"] if t["name"] == "ask_secret"]
+    gate.wait_partial()  # (it works on with its card open)
     runner = client.app.state.runner
     assert client.portal.call(_give, runner, card["id"], SECRET) is True
-    gate.wait_partial()
     assert SECRET in runner.given_spellings(run_id)
     assert runner.commands.secrets(run_id)["DEPLOY_KEY"] == SECRET
     gate.release()
-    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "completed" and s)
+    told = "\n".join(m["content"] or "" for m in snap["messages"])
+    assert secret_cards.GIVEN.format(name="DEPLOY_KEY") in told and SECRET not in told
     gone(client, run_id)
     assert runner.given_spellings(run_id) == []
 

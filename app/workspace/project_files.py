@@ -2,6 +2,9 @@
 It gives a folder one level at a time, a file's text, and a file a preview's frame asks for.
 Nothing outside the project, no link followed, no secret (`is_secret`) and no place KOLONİ never
 opens is listed or read - by its name, nor by a short name that leads to it (`ENV~1` for `.env`).
+The user's own page alone is shown their files named like a secret (`to_user`, never passed for a
+model; `hidden_from_user` stays hidden) - as are `find`, `diff_of` and what reads a branch, which
+serve that page alone.
 
 Plain functions: they read files, and run in the server's threads, off its loop."""
 
@@ -14,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app import git
+from app.config import REPO_ROOT
 from app.workspace import (
     INSTALLED,
     MAX_READ_BYTES,
@@ -24,6 +28,7 @@ from app.workspace import (
     _never_places,
     copies,
     has_other_names,
+    hidden_from_user,
     in_tree,
     is_kept_code,
     is_secret,
@@ -71,14 +76,18 @@ def _inside(root: Path) -> list:
     ]
 
 
-def _hidden(root: Path, path: Path, places: list | None = None) -> bool:
+def _hidden(root: Path, path: Path, places: list | None = None, to_user: bool = False) -> bool:
     """Whether a path is a secret, a link, or a place KOLONİ never opens that lies in the project.
     That place is its own record, say. Places around the project are not asked: the e2e project
-    lies in one. `places` is `_inside(root)`, where the caller asks of many paths of it."""
-    rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+    lies in one. `places` is `_inside(root)`, where the caller asks of many paths of it. `to_user`:
+    a secret by its name is one only where `hidden_from_user` says so, or it is KOLONİ's own (the
+    `.env` of its checkout) or really lies outside the project."""
+    inside = path.is_relative_to(root)
+    rel = path.relative_to(root).as_posix() if inside else str(path)
     cased = _cased(path)
+    theirs = to_user and inside and cased.parent != _cased(REPO_ROOT)
     return (
-        is_secret(rel)
+        (hidden_from_user(rel) if theirs else is_secret(rel))
         or _is_link(path)
         or any(
             cased.is_relative_to(place) for place in (_inside(root) if places is None else places)
@@ -86,12 +95,18 @@ def _hidden(root: Path, path: Path, places: list | None = None) -> bool:
     )
 
 
-def _where(root: Path, rel: str, places: list | None = None) -> Path:
+def _is_secret_by(path: Path, root: Path) -> bool:
+    """Whether a path in the project is named like a secret, as it is written here."""
+    return path.is_relative_to(root) and is_secret(path.relative_to(root).as_posix())
+
+
+def _where(root: Path, rel: str, places: list | None = None, to_user: bool = False) -> Path:
     """A path of the project by its relative name, every part looked at from the root down.
     Each part is judged as written (a link is refused before it is followed) and as it really is
     (a short name is its long one then). Refused (400) for a name that is no path in the project
-    (a drive, a way up, a backslash, a device name), and (404) for a part that is hidden.
-    `places` as for `_hidden`."""
+    (a drive, a way up, a backslash, a device name), and (404) for a part that is hidden - or,
+    `to_user`, that is a secret's by its real name alone: what is shown is marked by the name asked.
+    `places` and `to_user` as for `_hidden`."""
     if rel in ("", "."):
         return root
     try:
@@ -101,24 +116,28 @@ def _where(root: Path, rel: str, places: list | None = None) -> Path:
     at, places = root, _inside(root) if places is None else places
     for part in rel.split("/"):
         at = at / part
-        if _hidden(root, at, places) or _hidden(root, at.resolve(), places):
+        real = at.resolve()
+        if any(_hidden(root, one, places, to_user) for one in (at, real)):
+            raise Refused(404, "not shown")
+        if to_user and _is_secret_by(real, root) and not _is_secret_by(at, root):
             raise Refused(404, "not shown")
     return at
 
 
-def listing(root_path: str, rel: str) -> list[dict]:
-    """One folder of the project, one level: a list of {name, kind, size}, folders first.
-    The kind is "dir" or "file"; the size is None for a folder. At most `MOST_LISTED` entries are
+def listing(root_path: str, rel: str, to_user: bool = False) -> list[dict]:
+    """One folder of the project, one level: a list of {name, kind, size, secret}, folders first.
+    The kind is "dir" or "file"; the size is None for a folder; `secret`: named like one, listed
+    `to_user` alone. At most `MOST_LISTED` entries are
     looked at. A secret, a link, a place KOLONİ never opens, and KOLONİ's own worktrees and
     copies in `.koloni/` are left out. Refused (404) for no such folder, or one that cannot be
     read."""
     root = Path(root_path).resolve()
-    return _listed(root, rel, _inside(root))[0]
+    return _listed(root, rel, _inside(root), to_user)[0]
 
 
-def _listed(root: Path, rel: str, places: list) -> tuple[list[dict], bool]:
+def _listed(root: Path, rel: str, places: list, to_user: bool) -> tuple[list[dict], bool]:
     """`listing`, and whether the folder holds more entries than it looks at."""
-    folder = _where(root, rel, places)
+    folder = _where(root, rel, places, to_user)
     if not folder.is_dir():
         raise Refused(404, "no such folder")
     out, more = [], False
@@ -132,13 +151,16 @@ def _listed(root: Path, rel: str, places: list) -> tuple[list[dict], bool]:
                 child = Path(entry.path)
                 try:
                     # (nor KOLONİ's worktrees and copies in `.koloni/`: whole checkouts)
-                    if _hidden(root, child, places) or in_tree((*above, entry.name)):
+                    if _hidden(root, child, places, to_user) or in_tree((*above, entry.name)):
                         continue
+                    named = {
+                        "name": entry.name,
+                        "secret": is_secret("/".join((*above, entry.name))),
+                    }
                     if entry.is_dir():
-                        out.append({"name": entry.name, "kind": "dir", "size": None})
+                        out.append({**named, "kind": "dir", "size": None})
                     elif entry.is_file():
-                        size = entry.stat().st_size
-                        out.append({"name": entry.name, "kind": "file", "size": size})
+                        out.append({**named, "kind": "file", "size": entry.stat().st_size})
                 except OSError:
                     continue  # (one that cannot be looked at is left out, not the folder)
     except OSError:
@@ -157,7 +179,7 @@ def find(root_path: str, words: str) -> dict:
     while folders and len(paths) < MOST_FOUND and time.monotonic() < until:
         folder = folders.popleft()
         try:
-            entries, cut = _listed(root, folder, places)
+            entries, cut = _listed(root, folder, places, to_user=True)
         except Refused:
             continue  # (gone, or not to be read: the rest is still looked through)
         more = more or cut
@@ -170,13 +192,13 @@ def find(root_path: str, words: str) -> dict:
     return {"paths": paths[:MOST_FOUND], "more": more or bool(folders) or len(paths) > MOST_FOUND}
 
 
-def text_of(root_path: str, rel: str) -> dict:
+def text_of(root_path: str, rel: str, to_user: bool = False) -> dict:
     """A file's text as a dict {text, size, binary, too_large}, at most MAX_READ_BYTES.
     A larger or not-UTF-8 file says so instead (its text is None). Refused (404) for no such
     file, for one that has another name elsewhere (a hard link: that name may be a key anywhere),
-    and for one that cannot be read."""
+    and for one that cannot be read. `to_user` as for `_hidden`."""
     root = Path(root_path).resolve()
-    target = _where(root, rel)
+    target = _where(root, rel, to_user=to_user)
     if not rel or not target.is_file():
         raise Refused(404, "no such file")
     if has_other_names(target):  # a hard link: another name of it may be a key anywhere
@@ -208,7 +230,7 @@ def diff_of(root_path: str, rel: str, side: str = "head") -> dict:
     project shows no git. `side` is "head" (against HEAD, the default), "staged" (what is staged of
     it) or "worktree" (what is not yet staged): `git.SIDES`."""
     root = Path(root_path).resolve()
-    target = _where(root, rel)
+    target = _where(root, rel, to_user=True)
     if not rel or target.is_dir():
         raise Refused(404, "no such file")
     if target.is_file() and has_other_names(target):  # a hard link: another name may be a key
@@ -224,7 +246,7 @@ def diff_of(root_path: str, rel: str, side: str = "head") -> dict:
     if said is None and side == "staged":
         raise Refused(404, "nothing of it is staged")
     if said is None:
-        read = text_of(root_path, rel)
+        read = text_of(root_path, rel, to_user=True)
         if read["binary"]:
             raise Refused(415, "not text: there is no diff to show")
         if read["too_large"]:
@@ -253,17 +275,17 @@ def _diff_shown(said: str) -> dict:
 
 
 # A branch of the project, read from git without switching to it - nothing checked
-# out, nothing written - by the project's rules: no secret by any part of its path, no link.
+# out, nothing written - for the user's page, by its rules: nothing `hidden_from_user`, no link.
 def _in_branch(rel: str) -> str:
     """A path of a branch by its relative name ("" its top), vetted as `_where` vets one.
-    Refused (400) for no path in the project, (404) for a secret."""
+    Refused (400) for no path in the project, (404) for what is `hidden_from_user`."""
     if rel in ("", "."):
         return ""
     try:
         views._vetted(rel)  # no drive, no way up, no backslash, no device name
     except Refused:
         raise Refused(400, "not a path in the project") from None
-    if is_secret(rel):
+    if hidden_from_user(rel):
         raise Refused(404, "not shown")
     return rel
 
@@ -277,12 +299,13 @@ def _from_git(read, *args):
 
 
 def listing_at(root_path: str, ref: str, rel: str) -> list[dict]:
-    """One folder of a branch, read from git: as `listing` lists one, with no secret in it."""
+    """One folder of a branch, read from git: as `listing` lists one `to_user`."""
     rel = _in_branch(rel)
     found = _from_git(git.folder_at, Path(root_path), ref, rel)
     if found is None:
         raise Refused(404, "no such folder")
-    shown = [one for one in found if not is_secret(f"{rel}/{one['name']}".lstrip("/"))]
+    named = [(f"{rel}/{one['name']}".lstrip("/"), one) for one in found]
+    shown = [{**one, "secret": is_secret(at)} for at, one in named if not hidden_from_user(at)]
     return sorted(shown[:MOST_LISTED], key=lambda e: (e["kind"] != "dir", e["name"].lower()))
 
 

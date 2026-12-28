@@ -4,10 +4,12 @@ A file is sent one at a time as the request's body - never as JSON, and never mo
 as every other `/api` address is."""
 
 import asyncio
+import re
 from pathlib import Path, PurePath
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -20,7 +22,7 @@ from app.levels import FULL_ACCESS
 from app.shapes.schemas import AttachmentOut, AttachmentTextOut
 from app.shapes.serialize import attachment_out, conversation_out
 from app.toolbox import git_issues, web
-from app.workspace import attachments, project_files
+from app.workspace import attachments, is_secret, project_files
 from app.workspace.views import HEADERS, Refused
 
 router = APIRouter(prefix="/api", tags=["attachments"])
@@ -97,6 +99,45 @@ async def add_project_file(
     except Refused as refused:
         raise HTTPException(refused.status, str(refused)) from None
     return await _keep(session, request, conversation_id, shown, None, data)
+
+
+class QuoteIn(BaseModel):
+    """Lines the user picked to ask about, and the file they are of (None: of several). `was`: the
+    name it was renamed from. `part`: not whole lines - it may begin inside a value."""
+
+    path: str | None = Field(max_length=4000)
+    was: str | None = Field(default=None, max_length=4000)
+    part: bool
+    text: str
+
+
+# `NAME=value`, `NAME: value`, `export NAME=value`, up to the value. (One that begins with `=`, or
+# is empty, may be the end of a key's base64: that "name" is the key.)
+# shortcut: a line inside a value of several lines that looks so shows its "name".
+NAMED = re.compile(r"(\s*(?:export\s+)?[A-Za-z_][\w.-]*(?:\s*=|:(?=\s))\s*)[^\s=]", re.ASCII)
+
+
+def _names_alone(text: str, bare: bool) -> str:
+    """A secret file's lines as a model may see them: which names there are, never a value; `bare`:
+    not even those."""
+    out = []
+    for line in re.split(r"\r\n?|\n", text):
+        named = None if bare else NAMED.match(line)
+        out.append(f"{named[1]}***" if named else "***" if line.strip() else "")
+    return "\n".join(out)
+
+
+@router.post("/quote", dependencies=[Depends(require_own_origin)])
+def quoted(body: QuoteIn) -> dict[str, str]:
+    """ "Ask about these lines": the lines as they go into the message box. Of a file named like a
+    secret, now or before it was renamed, no value goes, of a `.env` the
+    names; any other's are as they are."""
+    names = [name for name in (body.path, body.was) if name]
+    if body.path and not any(map(is_secret, names)):
+        return {"text": body.text}
+    # (in free notes, `secrets.txt`, a password may stand where a name does: nothing of a line goes)
+    free = any(is_secret(name) and ".env" not in PurePath(name).name.lower() for name in names)
+    return {"text": _names_alone(body.text, body.part or free)}
 
 
 @router.post(

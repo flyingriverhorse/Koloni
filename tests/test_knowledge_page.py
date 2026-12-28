@@ -6,7 +6,9 @@ import json
 import time
 
 import pytest
+from sqlalchemy import update
 
+from app.db.models import ProjectKnowledge, now
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 
@@ -35,6 +37,21 @@ def expert(client, project_dir, body: dict, mode: str = "full") -> dict:
 
 def _pid(client, project_dir):
     return client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+
+
+def test_what_was_added_in_one_moment_stands_in_the_order_it_was_added(client, project_dir):
+    """K122: the ids are random, so the Databricks and MLflow cards stood now this way, now that."""
+    pid = _pid(client, project_dir)
+    topics = [f"Topic {at}" for at in range(6)]
+    for topic in topics:
+        body = {"topic": topic, "sources": ["docs/api.md"]}
+        assert client.post(f"/api/projects/{pid}/knowledge", json=body, headers=OWN).is_success
+    with client.app.state.session_factory() as session:
+        session.execute(update(ProjectKnowledge).values(created_at=now()))
+        session.commit()
+    listed = client.get(f"/api/projects/{pid}/knowledge").json()
+    # (Databricks and MLflow come with KOLONİ, before what is added here.)
+    assert [one["knowledge"]["topic"] for one in listed][-len(topics) :] == topics
 
 
 def test_knowledge_is_the_projects_and_many_roles_use_it(client, project_dir):

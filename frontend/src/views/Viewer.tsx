@@ -25,6 +25,8 @@ export interface ViewerProps {
   change: FileChange | undefined
   /** What git says of it (K-degisenler): changed since the last commit (a D is gone from disk). */
   inGit: GitChange['status'] | undefined
+  /** The name git says it was renamed from. */
+  was?: string | null
   /** When git was last asked - '' before its first answer: what changed is read again with it. */
   gitStamp: string
   /** The project shows its git: a file's lines can be ticked for a commit there. */
@@ -205,6 +207,7 @@ export function Viewer(props: ViewerProps) {
           view={view}
           projectId={projectId}
           script={{ live, always, declined, onRun: props.onRun, onDecline: setDeclined }}
+          onFailed={() => setMode('file')}
         />
       ) : (
         <Text viewer={props} mode={mode} text={text} going={going} split={sides && split} measure={measure} />
@@ -244,6 +247,7 @@ function Text({
       className="changes-body"
       // (Selected lines can be asked about, by the file's path and their numbers: slice 80.)
       data-ask={path}
+      data-ask-was={viewer.was}
       tabIndex={0}
       role="group"
       aria-label={mode === 'changes' ? `Changes in ${path}` : path}
@@ -251,7 +255,7 @@ function Text({
       {unsure && <p className="muted diff-note">It was written again since: what is new in it is not marked here.</p>}
       {lines?.length ? (
         <Lines path={path} lines={lines} whole={mode === 'file'} split={split} picked={range} onPick={pick} here={here}>
-          {range && <AskBar range={range} text={picked} path={path} onLeave={letGo} />}
+          {range && <AskBar range={range} text={picked} path={path} was={viewer.was} onLeave={letGo} />}
         </Lines>
       ) : mode === 'changes' ? (
         <NoChanges viewer={viewer} failed={diff.failed} empty={lines !== null} />
@@ -301,11 +305,13 @@ function AskBar({
   range: [from, to],
   text,
   path,
+  was,
   onLeave,
 }: {
   range: [number, number]
   text(): string
   path: string
+  was: ViewerProps['was']
   onLeave(): void
 }) {
   const [copied, setCopied] = useState('')
@@ -319,7 +325,7 @@ function AskBar({
           className="btn btn-small btn-primary"
           onClick={() => {
             onLeave()
-            void askAbout({ path, from, to, text: text() })
+            void askAbout({ path, was, from, to, text: text() })
           }}
         >
           <ChatCircleText size={14} aria-hidden />

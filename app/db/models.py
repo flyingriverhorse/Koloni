@@ -551,9 +551,10 @@ class Agent(Base):
     task: Mapped[str | None] = mapped_column(Text, default=None)  # None for the lead
     # The short name its opener gave the job, for the user (`job_name`); None: it gave none.
     job: Mapped[str | None] = mapped_column(String(60), default=None)
-    # The step of the Orchestrator's list it works on, by the step's number, as the Orchestrator
-    # said it when it opened or last messaged it; None: it said none.
+    # The number of the step it works on, as the Orchestrator said it last; None: it said none.
     step: Mapped[int | None] = mapped_column(Integer, default=None)
+    # The round of candidates it was opened in (`chat_candidates.joins`); None: it is none.
+    try_round: Mapped[int | None] = mapped_column(Integer, default=None)
     depth: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(12), default="running")
     report: Mapped[str | None] = mapped_column(Text, default=None)

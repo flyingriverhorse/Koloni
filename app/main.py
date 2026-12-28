@@ -44,6 +44,7 @@ from app import page_key as page_keys
 from app.agent import (
     AgentRunner,
     asks_open,
+    bring_mixin,
     lead_questions,
     recover_copies,
     recover_interrupted,
@@ -552,9 +553,10 @@ def create_app(
         lambda: [
             *known_secrets(factory, settings),
             *app.state.runner.given_spellings(),
+            *bring_mixin.known(),
             app.state.page_key,
         ],
-        lambda: loose_values(factory),
+        lambda: [*loose_values(factory), *bring_mixin.wordish()],
     )
     app.state.bus = EventBus(factory)
     # Set by the server's exit signal (`ClosingServer`) and by a new link (`new_link`, which puts

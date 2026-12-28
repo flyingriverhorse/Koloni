@@ -106,7 +106,7 @@ def _short(path: Path) -> str | None:
     return name if name and name.casefold() != path.name.casefold() else None
 
 
-def test_a_secret_by_its_short_name_is_neither_listed_read_nor_served(client, project_dir):
+def test_a_secret_by_its_short_name_is_read_for_no_model_nor_served(client, project_dir):
     (project_dir / ".env").write_text("TOKEN=s3cr3t-value", encoding="utf-8")
     (project_dir / ".ssh").mkdir()
     (project_dir / ".ssh" / "config").write_text("s3cr3t-value", encoding="utf-8")
@@ -115,15 +115,12 @@ def test_a_secret_by_its_short_name_is_neither_listed_read_nor_served(client, pr
     if None in short.values():
         pytest.skip("this volume makes no 8.3 short names")
     pid = _project(client, project_dir)
-    asked = [
-        ("file", short[".env"]),
-        ("file", f"{short['.ssh']}/config"),
-        ("files", short[".ssh"]),
-        ("file", short[".env.html"]),
-    ]
-    for how, path in asked:
-        answer = client.get(f"/api/projects/{pid}/{how}", params={"path": path})
-        assert answer.status_code == 404 and "s3cr3t" not in answer.text, (how, path)
+    for path in (short[".env"], f"{short['.ssh']}/config", short[".env.html"]):
+        for read in (project_files.text_of, lambda *of: project_files.bytes_of(*of, 1000)):
+            with pytest.raises(views.Refused):
+                read(str(project_dir), path)
+    with pytest.raises(views.Refused):
+        project_files.listing(str(project_dir), short[".ssh"])
     for path in (short[".env.html"], short[".env"], f"{short['.ssh']}/config"):
         answer = client.get(f"/api/projects/{pid}/raw/{path}")
         assert answer.status_code == 404 and "s3cr3t" not in answer.text, path
@@ -150,7 +147,10 @@ def test_a_file_is_found_by_its_name_in_any_folder_by_the_trees_own_rules(client
     def found(name):
         return client.get(f"/api/projects/{pid}/files/find", params={"name": name}).json()
 
-    assert found("cart") == {"paths": ["src/Cart.py", "src/deep/cart_test.py"], "more": False}
+    assert found("cart") == {
+        "paths": [".env.cart", ".ssh/cart", "src/Cart.py", "src/deep/cart_test.py"],
+        "more": False,
+    }
     assert found("deep\\CART")["paths"] == ["src/deep/cart_test.py"]
     assert found(" ") == found("no such name") == {"paths": [], "more": False}
 

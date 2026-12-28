@@ -89,6 +89,17 @@ export interface PlanRow {
   status: 'pending' | 'inProgress' | 'completed' | 'left_out'
   why?: string
   added?: boolean
+  id?: number
+  after?: number[]
+  who?: string
+}
+
+/** One thing that is true when the request is done, in the Orchestrator's words (`shown_points`, plan_list.py): `met` only
+ *  with what showed it. */
+export interface PlanPoint {
+  point: string
+  met: boolean
+  shown_by?: string
 }
 
 /** What an agent's CLI says while it works (89j): its context's fill, and Codex's plan. */

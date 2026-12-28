@@ -58,6 +58,42 @@ Two things can still reach your project directly:
   are your project's own ([Known limits](../reference/known-limits.md#clis)). Where one of them is a link to a folder that
   holds something else, such as your code, a Claude Code run **Native** is not let into it.
 
+### Running your app on a branch { #run-the-app }
+
+An agent can start your app in its own worktree and try what it changed. Several agents can do so at once: each is told a free
+port of its own ("Port 53124 is yours"). KOLONİ sets no variable for it, so your app must have a way to
+be given a port.
+
+A worktree holds nothing git ignores, so a `.env` or a local config is not there. The Orchestrator can have such files copied in
+as it opens the agent:
+
+- **A file named like a secret, or one that shows a key**, goes only where you allowed it. The Orchestrator asks you in the
+  chat, unless you have said so already: "you may use my .env to run it". At Full auto the judge reads your words, as it does
+  when an agent wants to read such a file. In a Full access chat, and where no judge can look, it goes unasked.
+- **Any other file git ignores** goes without a question.
+- **It is a copy.** What the agent changes in it stays out of your own file. The copy goes when
+  the worktree does. KOLONİ never commits it or takes it in. If the branch still includes it,
+  the card shows its name and blocks the merge. To open a pull request or keep the branch after
+  merging, the agent must remove it from every commit.
+- **Its secrets read `***`** to agents that work with KOLONİ's tools, in the chat and in every record. The app the agent starts
+  reads the real values. A CLI run **Native** reads the file with its own tools, so its text goes to that CLI's model provider.
+- **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project
+  go: no links, at most 20 files of 1 MB each.
+
+An agent opened by that agent works in the same worktree, so the file is there. KOLONİ's tools read it for that second agent
+unasked only if it was named for it too and still holds what KOLONİ copied or edited there.
+A CLI run **Native** reads it with its own tools.
+
+If your project has a `.worktreeinclude` file (Claude Code's: one pattern a line, as in `.gitignore`), the Orchestrator is told
+which of your files it names. Nothing is copied by the list alone.
+
+??? note "Which secrets are masked"
+
+    KOLONİ hides the values of names such as `API_KEY` or `DB_PASSWORD`, long random values under any name, and the lines of a
+    key file. Not hidden: a value under 8 characters (`PIN=4821`), a plain-looking one under a name that says nothing, and one
+    your last commit holds too, such as a development password in `compose.yml`. After a restart of KOLONİ, a reading of the
+    file is judged again.
+
 ### Where git can hold no branch { #no-git-branch-here }
 
 The agent then works in the project itself. Its changes are in your folder as it writes them, and nothing waits on a
@@ -188,6 +224,7 @@ the branch is and what the buttons do with it, is behind its ⓘ.
 |---|---|
 | "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
 | "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Merge**. |
+| "the project has its own file there, which git leaves out" | The agent made a file of that name too, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
 | The project is on another branch now | Switch back to the branch the card names, then **Merge**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Merge**. |
 | The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
@@ -418,6 +455,9 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 - **All files** is the project's folders. A file that changed says so: "changed", "new", "deleted", or "waits" when it waits
   for you. Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
   folder holds.
+- **Files named like a secret** (`.env`, a key) are listed with the word "secret", and open as any other file. They are yours to
+  see: agents are given no more of them than before ([the security model](../security/model.md#secrets)). KOLONİ's own keys and data
+  stay hidden.
 - **Changed** lists only what changed, in groups by what you have to do: **Waits for you**, **At work**, **Kept**,
   **In the project**, **Not by an agent**, **Needs a look** and **Closed**. **Show folders as a tree** puts the files in their
   folders. An agent's copy opens on what it holds, with **Take in…** or **Look**, which go to its card.
@@ -435,11 +475,14 @@ agents changed: your own edits are not listed. The same is shown when git does n
 ![A file in its tab: the lines that changed, three lines picked, and Ask about these lines](../images/workspace-file.png)
 
 - **Changes** shows the lines that changed, side by side or in **One column**. **File** shows all of it, with a mark where
-  lines were removed: press it to see them. A page, picture or document has **Preview**.
+  lines were removed: press it to see them. A page, picture or document has **Preview**, but not one
+  named like a secret.
 - **The two arrows** go to the change before and the next one.
 - **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
   message, with the file's name. In the box you can type a line, or lines such as `34-37`. When the lines you picked change
-  in the file, they are no longer picked.
+  in the file, they are no longer picked. Of a file named like a secret, or that was before it was
+  renamed, no value goes: of a `.env` the names do, `API_KEY=***`, and any other line is `***`. To give an agent such a file's
+  text, [attach the file](attachments.md).
 - A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
   agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
@@ -477,7 +520,7 @@ you trust it. Office opens a file made on this computer without Protected View, 
     scripts, programs and files with no suffix.
 
     Both work on the project's own files only: not a branch you look at, nor a file still in an agent's worktree or on a
-    card. Both refuse a secret, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
+    card. Both refuse KOLONİ's own keys and data, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
     in `.koloni/` (the agents' working copies, their browser's files), a path on a network share, and a path with a
     character your system could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason
     is shown over the file, or beside the button.

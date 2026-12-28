@@ -88,8 +88,9 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
   "take that back" to have it reverted. See [Branches and Take in](../use/workspace.md).
 
 **Tests**
-: KOLONİ runs no tests by itself. Each agent that changes code runs the tests of its own change. The Orchestrator runs the
-  project's tests where it judges them worth it, or where you ask, and says what ran and how it ended. See
+: KOLONİ runs no tests by itself. Each agent that changes code runs the tests of its own change and looks at
+  what it made. The Orchestrator runs the project's tests where it judges them worth it, or where you ask, and says what
+  ran and how it ended. See
   [The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools).
 
 ## What it remembers

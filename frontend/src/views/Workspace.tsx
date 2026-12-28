@@ -292,6 +292,7 @@ export function Workspace({
         path={named.get(chosen) ?? chosen}
         change={change}
         inGit={inGit.get(chosen)}
+        was={inGitNow.find(one => keyOf(one.path) === chosen)?.was}
         gitStamp={gitAt}
         hasGit={Boolean(gitList?.list)}
         view={view}

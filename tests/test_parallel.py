@@ -230,8 +230,10 @@ def test_call_numbers_stay_unique_and_the_agent_limit_holds(make_client, wait_ru
 
 def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_dir):
     # (0.2.1's k-yol-kartsiz: a file tool's write waits on no card - each sub-agent asks the user for
-    # a secret by its name instead, which still waits on its own card)
-    asks = lambda name: step(call("ask_secret", {"name": name, "why": "the tests"}, "k"))  # noqa: E731
+    # a secret by its name instead, and again, which waits on its card)
+    asks = lambda name: [  # noqa: E731
+        step(call("ask_secret", {"name": name, "why": "the tests"}, id)) for id in ("k", "again")
+    ]
     client, model = make_client(
         {
             "Lead": [
@@ -241,8 +243,8 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
                 ),
                 text("done"),
             ],
-            "Coder": [asks("A_KEY"), text("A done")],
-            "Coder 2": [asks("B_KEY"), text("B done")],
+            "Coder": [*asks("A_KEY"), text("A done")],
+            "Coder 2": [*asks("B_KEY"), text("B done")],
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
@@ -252,8 +254,8 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
             t for t in s["tool_calls"] if t["name"] == "ask_secret" and t["status"] == "pending"
         ]
 
-    snap = until(client, cid, lambda s: len(pending(s)) == 2)
-    assert snap["runs"][0]["status"] == "waiting_approval"
+    until(client, cid, lambda s: [a["status"] for a in s["agents"][1:]] == ["waiting"] * 2)
+    snap = until(client, cid, lambda s: s["runs"][0]["status"] == "waiting_approval")
     first, second = pending(snap)
     client.headers["Origin"] = "http://127.0.0.1:8790"  # the app's own page decides it
     assert (

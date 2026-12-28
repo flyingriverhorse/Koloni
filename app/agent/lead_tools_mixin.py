@@ -25,6 +25,7 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
+    AGENT_TERMINAL,
     PLAN_KEPT,
     PLAN_LISTED,
     PLAN_STEPS,
@@ -219,24 +220,44 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         It is shown in its window, as a CLI's own plan is (`_show_live`), till the
         turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown,
         brought together with the list as it stood (`plan_list.brought_up`): the chat's steps are
-        the request's last such call. Changes nothing else. The model gets `PLAN_SHOWN` (the step it
-        is on, and how many there are), and what KOLONİ kept of an approved plan's steps. ToolError
+        the request's last such call. Under a wholly new list, the agents of the old one's steps
+        are of none. Changes nothing else. The model gets `PLAN_SHOWN`, what KOLONİ kept
+        of an approved plan's steps and which steps went back to pending (`taken_back`). ToolError
         where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
         given = plan_list.shown_steps(args.get("steps"))
         if not given:
             raise ToolError("steps: the plan's steps, each {step, status}")
         with self._factory() as session:
-            before, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+            before, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
         steps, told = plan_list.brought_up(given, before, approved)
+        said, not_met = plan_list.shown_points(args.get("done_when"))
+        points = said or points  # (left unsaid, it stands)
         if any(not one["step"].strip() for one in steps):
             raise ToolError(BLANK_STEP)
-        kept = json.dumps({"steps": steps}, ensure_ascii=False)
-        self._set_call(ctx.cid, call_id, arguments=kept)
+        kept = {"steps": steps} | ({"done_when": points} if points else {})
+        self._set_call(ctx.cid, call_id, arguments=json.dumps(kept, ensure_ascii=False))
         self._show_steps(ctx, steps)
+        if plan_list.begun_anew(steps, before) and (names := self._off_the_old_steps(ctx)):
+            told += plan_list.LET_GO.format(names=", ".join(names))
         await self._document_marked(ctx, steps, approved)
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
-        return PLAN_SHOWN.format(k=min(done + 1, most), m=most) + told
+        told += plan_list.taken_back(steps, before)
+        return PLAN_SHOWN.format(k=done, m=most) + told + not_met
+
+    def _off_the_old_steps(self: "AgentRunner", ctx: Ctx) -> list[str]:
+        """The request's agents are of no step, those at work too, whose names it returns: their
+        numbers were the steps of a list that is gone. A message to one may name its step here."""
+        with self._factory() as session:
+            old = session.execute(
+                select(Agent.id, Agent.name, Agent.status).where(
+                    Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                    Agent.step.is_not(None),
+                )
+            ).all()
+        for agent_id, _name, _status in old:
+            self._set_agent(ctx.cid, agent_id, step=None)
+        return [name for _id, name, status in old if status not in AGENT_TERMINAL]
 
     async def _document_marked(
         self: "AgentRunner", ctx: Ctx, steps: list[dict], approved: dict[int, str]
@@ -262,10 +283,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         self._show_live(ctx, {"type": "live", "plan": steps})
 
     @staticmethod
-    def _list_so_far(session, answers: list[str]) -> tuple[list[dict], dict[int, str]]:
+    def _list_so_far(session, answers: list[str]) -> tuple[list[dict], list[dict], dict[int, str]]:
         """The steps those answers of a request showed last ([]: none did; none of an answer whose
-        plan is on its card), and the words of those KOLONİ listed from its approved plan, by
-        their number."""
+        plan is on its card), when it is done (`done_when`), and the words of those KOLONİ listed
+        from its approved plan, by their number."""
         runs = session.scalars(select(Run).where(Run.id.in_(answers)))
         rows = session.execute(
             select(ToolCall.arguments, ToolCall.provider_call_id)
@@ -280,8 +301,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         ).all()
         plan = next((said for said, made in rows if made.startswith(LISTED_CALL)), None)
         approved = json.loads(plan)["steps"] if plan else []
-        last = json.loads(rows[-1][0])["steps"] if rows else []
-        return last, {one["id"]: one["step"] for one in approved}
+        last = json.loads(rows[-1][0]) if rows else {"steps": []}
+        words = {one["id"]: one["step"] for one in approved}
+        return last["steps"], last.get("done_when") or [], words
 
     def _plan_listed(self: "AgentRunner", ctx: Ctx) -> None:
         """An approved plan's work begins: KOLONİ puts its steps on the request's list itself,
@@ -331,14 +353,16 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         """The steps an earlier answer of this request showed last, for one a report woke
         (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: the
         newest, and one step is no list), with all it said of them. The same at each step of the
-        answer. "" where none was shown, all are done or it has no update_plan."""
+        answer. "" where none was shown, all are done - and every point of `done_when` met - or it
+        has no update_plan."""
         if not self._at_work_open(ctx):
             return ""
         earlier = [one for one in chain_of(session, ctx.run_id) if one != ctx.run_id]
-        steps, _approved = self._list_so_far(session, earlier)
-        if len(steps) < 2 or all(one["status"] in plan_list.OVER for one in steps):
+        steps, points, _approved = self._list_so_far(session, earlier)
+        over = all(one["status"] in plan_list.OVER for one in steps)
+        if len(steps) < 2 or (over and all(one["met"] for one in points)):
             return ""
-        return STEPS_SO_FAR.format(steps=plan_list.told(steps))
+        return STEPS_SO_FAR.format(steps=plan_list.told(steps, points))
 
     # --- the turn's git, and the git tool's pr_comments --------------------------
 
@@ -581,7 +605,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if talks and not (ctx.depth or run.task_id):
             told.append(TALKS_PROMPT)
         if agreed and run.users_click:
-            _last, steps = self._list_so_far(session, [run.id])
+            _last, _points, steps = self._list_so_far(session, [run.id])
             listed = "\n".join(f"{at}. {step}" for at, step in steps.items())
             told.append(PLAN_LISTED.format(steps=listed) if steps else PLAN_STEPS)
         return "\n\n".join(told)

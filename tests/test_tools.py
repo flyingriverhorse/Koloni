@@ -1,7 +1,8 @@
 import pytest
 
+from app.toolbox.browser_tools import BROWSER_TOOLS
 from app.toolbox.computer_tools import COMPUTER_TOOLS
-from app.toolbox.tools import BROWSER_TOOLS, TOOL_SCHEMAS, ToolError, parse_arguments, run_read_tool
+from app.toolbox.tools import TOOL_SCHEMAS, ToolError, parse_arguments, run_read_tool
 from app.workspace import Workspace
 
 

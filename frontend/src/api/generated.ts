@@ -3152,7 +3152,7 @@ export interface paths {
         /**
          * Project File History
          * @description The last works KOLONİ has on record of one file, for the line over it in the
-         *     Workspace; the path is vetted as the file endpoints vet theirs (a secret: 404, nothing said).
+         *     Workspace; the path is vetted as the file endpoints vet theirs.
          */
         get: operations["project_file_history_api_projects__project_id__file_history_get"];
         put?: never;
@@ -4517,6 +4517,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quoted
+         * @description "Ask about these lines": the lines as they go into the message box. Of a file named like a
+         *     secret, now or before it was renamed, no value goes, of a `.env` the
+         *     names; any other's are as they are.
+         */
+        post: operations["quoted_api_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/record": {
         parameters: {
             query?: never;
@@ -5472,6 +5494,8 @@ export interface components {
             tool_call_id: string | null;
             /** Tools */
             tools: string[];
+            /** Try Round */
+            try_round?: number | null;
             waiting_for: components["schemas"]["WaitingForOut"] | null;
         };
         /** AgentSkills */
@@ -6021,6 +6045,8 @@ export interface components {
             questions: number;
             /** Role */
             role: string;
+            /** Secrets */
+            secrets: number;
             sign: components["schemas"]["SignOut"] | null;
             /** Status */
             status: ("proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted") | "waiting_approval";
@@ -7443,7 +7469,8 @@ export interface components {
         /**
          * GitChangeOut
          * @description A file changed in the working tree and not committed, for the Workspace's Changes tab: its
-         *     path from the project, and git's letter - M, A, D, R (by its new path), ? untracked.
+         *     path from the project, and git's letter - M, A, D, R (by its new path; `was`: the old one, left
+         *     out for any other), ? untracked.
          */
         GitChangeOut: {
             /** Path */
@@ -7453,6 +7480,8 @@ export interface components {
              * @enum {string}
              */
             status: "M" | "A" | "D" | "R" | "?";
+            /** Was */
+            was?: string | null;
         };
         /**
          * GitCommitIn
@@ -9249,7 +9278,8 @@ export interface components {
          *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
          *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
          *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-         *     of its discard, the folder it kept on disk - one holding what git does not.
+         *     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
+         *     of a candidate.
          */
         MergeTakenOut: {
             /** By */
@@ -9258,6 +9288,7 @@ export interface components {
             left?: string | null;
             /** Said */
             said?: string | null;
+            tried?: components["schemas"]["TriedOut"] | null;
             /**
              * Waits
              * @default false
@@ -10031,6 +10062,8 @@ export interface components {
             kind: "dir" | "file";
             /** Name */
             name: string;
+            /** Secret */
+            secret: boolean;
             /** Size */
             size: number | null;
         };
@@ -10522,6 +10555,21 @@ export interface components {
             most: number;
             /** Provider */
             provider: string;
+        };
+        /**
+         * QuoteIn
+         * @description Lines the user picked to ask about, and the file they are of (None: of several). `was`: the
+         *     name it was renamed from. `part`: not whole lines - it may begin inside a value.
+         */
+        QuoteIn: {
+            /** Part */
+            part: boolean;
+            /** Path */
+            path: string | null;
+            /** Text */
+            text: string;
+            /** Was */
+            was?: string | null;
         };
         /** RawLine */
         RawLine: {
@@ -11803,6 +11851,25 @@ export interface components {
             tasks: components["schemas"]["BacklogTaskIn"][];
             /** Title */
             title?: string | null;
+        };
+        /**
+         * TriedOut
+         * @description One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
+         *     command printed (None: none), and its round of how many there may be.
+         */
+        TriedOut: {
+            /**
+             * Round
+             * @default 1
+             */
+            round: number;
+            /**
+             * Rounds
+             * @default 1
+             */
+            rounds: number;
+            /** Score */
+            score?: number | null;
         };
         /**
          * TryIn
@@ -19657,6 +19724,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quoted_api_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */

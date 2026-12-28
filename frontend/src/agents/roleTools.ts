@@ -120,7 +120,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Browser',
     label: 'Screenshots',
     line: 'see the page; you too',
-    hint: 'take a picture of the page, shown to it and to you',
+    hint: 'take a picture of the page, in a wide or a narrow window, light or dark, shown to it and to you',
   },
   {
     name: 'browser_click',

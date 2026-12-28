@@ -1,4 +1,4 @@
-import { Check, Lock } from '@phosphor-icons/react'
+import { Check } from '@phosphor-icons/react'
 import { fileName } from '../views/views'
 import { Act } from './Act'
 import { staged, type Repo } from './repo'
@@ -30,7 +30,7 @@ export function FileRow({
   const small = [
     folderOf(one.path),
     one.was && `was ${one.was}`,
-    one.secret && 'a secret: never shown',
+    one.secret && 'secret',
     one.tick === 'mixed' && 'changed again since it was ticked',
   ].filter(Boolean)
   return (
@@ -59,10 +59,7 @@ export function FileRow({
         title={one.path}
         onClick={onOpen}
       >
-        <b>
-          {one.secret && <Lock size={13} aria-hidden />}
-          {fileName(one.path)}
-        </b>
+        <b>{fileName(one.path)}</b>
         {small.length > 0 && <small>{small.join(', ')}</small>}
       </button>
       <span className={`scm-word scm-word-${one.tone}`}>{one.word}</span>

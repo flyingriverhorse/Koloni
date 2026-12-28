@@ -72,13 +72,12 @@ def test_the_last_three_changes_of_a_file_newest_first_with_their_status(client,
     )
 
 
-def test_a_path_out_of_the_project_or_a_secret_is_refused_as_the_file_endpoints_do(
+def test_a_path_out_of_the_project_or_of_kolonis_own_is_refused_as_the_file_endpoints_do(
     client,
     project_dir,
 ):
-    (project_dir / ".env").write_text("TOKEN=s3cr3t-value\n")
     pid = _project(client, project_dir)
-    for path, status in (("../x.py", 400), (".env", 404), ("", 404)):
+    for path, status in (("../x.py", 400), (".koloni/.env", 404), ("", 404)):
         answer = client.get(f"/api/projects/{pid}/file-history", params={"path": path})
         assert answer.status_code == status, path
         assert "s3cr3t" not in answer.text and ".env" not in answer.text

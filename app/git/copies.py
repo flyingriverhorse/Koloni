@@ -91,6 +91,38 @@ def listed(project: Path) -> list[str] | None:
         return None
 
 
+def matching(project: Path, patterns: Path) -> list[str]:
+    """The files git does not track that the gitignore patterns in the file `patterns` name, ignored
+    by git or not; none where git does not answer in time. A look: read only."""
+    asks = ("ls-files", "-z", "--others", "--ignored", f"--exclude-from={patterns}")
+    try:
+        git, seconds = core._above(project, core.SHORT_SECONDS), core.SHORT_SECONDS
+        code, out, _said = core._in(
+            project, git, *core.UNASKED, *asks, seconds=seconds, **core.UNASKED_ENV
+        )
+        return [path for path in out.decode("utf-8").split("\0") if path] if code == 0 else []
+    except (core.Refused, UnicodeDecodeError):
+        return []
+
+
+def committed_already(project: Path, values: Iterable[str]) -> set[str]:
+    """Those of `values` that a text file of the project's last commit holds; none where git does
+    not say. They reach git on its stdin, never on a command line. A look: read only."""
+    asked = [one for one in values if one and not re.search(r"[\r\n\0]", one)]
+    if not asked:
+        return set()
+    asks = ("grep", "-I", "-h", "-o", "-F", "--no-color", "-f", "-", "HEAD")
+    try:
+        git, told = core._above(project, core.SHORT_SECONDS), "\n".join(asked).encode("utf-8")
+        code, out, _said = core._fed(
+            project, git, told, *core.UNASKED, *asks, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV
+        )
+    except core.Refused:
+        return set()
+    held = set(out.decode("utf-8", "replace").splitlines()) if code == 0 else set()
+    return {one for one in asked if any(one in line for line in held)}
+
+
 def within(names: Iterable[str], paths: Iterable[str]) -> list[str]:
     """Those of `names` that are one of `paths`, or in one that is a folder - in any case."""
     tops = [path.casefold().rstrip("/") for path in paths]
@@ -875,6 +907,14 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     if code != 0:
         raise core.Refused(f"git commit failed: {core._text(out, said)[-core.TAIL :]}")
     return True
+
+
+@core._chained
+def paths_since(project: Path, start: str, tip: str) -> list[str]:
+    """Paths touched in any commit, including deletions and merges against each parent."""
+    git, _folder = core.repository(project)
+    args = ("log", "--format=", "--name-only", "-z", "--no-renames", "--root", "-m")
+    return core._listed(core._said_or_refused(project, git, None, *args, f"{start}..{tip}", "--"))
 
 
 @core._chained

@@ -220,6 +220,7 @@ def registry():
 
     from app.teams.roles import ALL_TOOLS, LEARN, LOOKUP
     from app.toolbox import tools, tools_at_work
+    from app.toolbox.browser_tools import BROWSER_TOOLS
 
     found = {s["function"]["name"] for s in tools.TOOL_SCHEMAS}
     for group in (tools.BACKLOG_SCHEMAS, tools.WEB_SCHEMAS):
@@ -228,7 +229,7 @@ def registry():
         }
     found |= set(ALL_TOOLS) | set(tools_at_work.AT_WORK_TOOLS)
     # (Dispatched through constants, not by a literal name: `_tool_call_4`'s, the look-ups.)
-    found |= set(tools.SERVING_TOOLS) | set(tools.BROWSER_TOOLS) | {LEARN, LOOKUP}
+    found |= set(tools.SERVING_TOOLS) | set(BROWSER_TOOLS) | {LEARN, LOOKUP}
     for source in Path(candidates_plans.__file__).parent.glob("*.py"):
         code = source.read_text(encoding="utf-8")
         found |= set(re.findall(r'request\.name == "(\w+)"', code))

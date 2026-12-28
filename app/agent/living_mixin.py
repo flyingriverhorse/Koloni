@@ -21,7 +21,7 @@ from sqlalchemy import and_, exists, func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
-from app.agent import answers_out, candidates_plans, chat_candidates
+from app.agent import answers_out, candidates_plans, chat_candidates, secret_cards
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of, plan_waits, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
@@ -1123,6 +1123,7 @@ class LivingMixin:
         self._plans_left.pop(run_id, None)
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
+        self._included.pop(run_id, None)
         self._maps.pop(run_id, None)
         self._noted_said.pop(run_id, None)
         if (making := self._map_tasks.pop(run_id, None)) is not None:
@@ -1132,10 +1133,12 @@ class LivingMixin:
         if cid is not None:  # (a report of its chain that came as it closed still wakes one)
             with contextlib.suppress(Exception):
                 self._keep_chain_secrets(run_id, cid)
+        # (no card of it is answered any more)
+        secret_cards.dropped(
+            self, [c for c, one in self._secret_asks.items() if one.ctx.run_id == run_id]
+        )
         self._secrets_given.pop(run_id, None)
         self._canaries.pop(run_id, None)
-        for call_id in [c for c, (of, *_) in self._secret_asks.items() if of == run_id]:
-            del self._secret_asks[call_id]  # (no card of it is answered any more)
         self._saving.pop(run_id, None)
         self._todo_turns.discard(run_id)
         self._asked_again.pop(run_id, None)

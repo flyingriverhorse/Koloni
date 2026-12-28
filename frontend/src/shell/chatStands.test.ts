@@ -31,6 +31,7 @@ const agent = (name: string, status: BoardAgent['status'], branch?: string): Boa
   changes_to_approve: 0,
   questions: 0,
   own_questions: 0,
+  secrets: 0,
 })
 const ended = (status: 'completed' | 'failed' | 'interrupted' | 'cancelled') =>
   onBoard({ turn: boardTurn('r', status, '2026-11-26T10:00:00Z', { agents: 1, model_id: 'qwen3', tokens: 900 }) })

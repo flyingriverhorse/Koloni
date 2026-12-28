@@ -1,0 +1,129 @@
+import { Check, Circle, Robot, X } from '@phosphor-icons/react'
+import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
+import type { ReactNode } from 'react'
+import { useNow } from '../agents/useNow'
+import { useApp } from '../state/store'
+import { type GoalData, type StepData, type StepLook, type Try, points as scored } from './planMap'
+import { took } from './timeline'
+
+/** How a step stands, to who cannot see its frame. */
+const LOOKS: Record<StepLook, string> = {
+  wait: 'waits',
+  begun: 'not ticked',
+  run: 'at work',
+  asks: 'waits for you',
+  done: 'done',
+  out: 'left out',
+}
+
+/** Where a map's lines are held; they run by the layout's own corners. */
+const Doors = () => (
+  <>
+    <Handle type="target" position={Position.Top} isConnectable={false} className="found-handle" />
+    <Handle type="source" position={Position.Bottom} isConnectable={false} className="found-handle" />
+  </>
+)
+
+/** For how long its agent has worked, or did. */
+function Took({ since, until }: { since: string; until: string | null }) {
+  const now = useNow(1000)
+  return <span className="step-time">{took((until ? Date.parse(until) : now) - Date.parse(since))}</span>
+}
+
+function StepAgent({ agent }: { agent: NonNullable<StepData['agent']> }) {
+  return (
+    <span className="step-agent">
+      <Robot size={14} aria-hidden />
+      <b>{agent.name}</b>
+      <span className="step-model">{agent.model}</span>
+      {agent.since && <Took since={agent.since} until={agent.until} />}
+    </span>
+  )
+}
+
+/** One of the ways a step was tried: its score only where KOLONİ measured one. */
+const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
+  <span className={`step-try${over && !one.taken ? ' step-try-left' : ''}`}>
+    {one.taken ? <Check size={12} weight="bold" aria-hidden /> : <Robot size={12} aria-hidden />}
+    <span>{one.name}</span>
+    <span className="step-time">{one.score === null ? (one.atWork ? 'at work' : '') : scored(one.score)}</span>
+  </span>
+)
+
+function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
+  const icon: ReactNode =
+    look === 'done' ? <Check size={13} aria-hidden /> : look === 'out' ? <X size={13} aria-hidden /> : null
+  return (
+    <span className="step-n">
+      {icon ?? n}
+      <span className="visually-hidden">
+        {icon ? `Step ${n}` : ''}, {LOOKS[look]}:{' '}
+      </span>
+    </span>
+  )
+}
+
+/** A step of the request's list (0.2.4): its number and words, who is on it, and what it does or came to. With an agent, a
+ *  press opens that one's window. */
+export function StepNode({ data }: NodeProps<Node<StepData & Record<string, unknown>>>) {
+  const { n, name, look, agent, line, lost, tries, more, running } = data
+  const inside = (
+    <>
+      <span className="step-head">
+        <Mark n={n} look={look} />
+        <span className="step-name" title={name}>
+          {name}
+        </span>
+      </span>
+      {agent && !tries.length && <StepAgent agent={agent} />}
+      <span className={`step-said${running && !tries.length ? ' step-live' : ''}`} title={line}>
+        {line}
+      </span>
+      {tries.map(one => (
+        <TryRow key={one.name} one={one} over={look === 'done'} />
+      ))}
+      {more > 0 && <span className="step-said">and {more} more</span>}
+    </>
+  )
+  const frame = `plan-step plan-step-${look}${lost ? ' plan-step-lost' : ''}`
+  return (
+    <>
+      <Doors />
+      {agent ? (
+        <button
+          type="button"
+          className={frame}
+          title={`Open ${agent.name}'s window`}
+          onClick={() => useApp.getState().openAgentWindow(agent.id)}
+        >
+          {inside}
+        </button>
+      ) : (
+        <div className={frame}>{inside}</div>
+      )}
+    </>
+  )
+}
+
+/** When all of it is done, as the Orchestrator said it, and what it says showed each. */
+export function GoalNode({ data: { points, over } }: NodeProps<Node<GoalData & Record<string, unknown>>>) {
+  return (
+    <div className={`plan-goal${over ? '' : ' plan-goal-open'}`}>
+      <Doors />
+      <b>{over ? 'Done: what you asked for, and how it is known' : 'It is done when'}</b>
+      <ul>
+        {points.map(({ point, met, shown_by: shown }, i) => (
+          <li key={i} className={met ? 'plan-met' : over ? 'plan-unmet' : undefined}>
+            {met ? <Check size={13} aria-hidden /> : <Circle size={11} aria-hidden />}
+            <span>
+              <span className="visually-hidden">{met ? 'Met: ' : 'Not met: '}</span>
+              {point}
+              {(shown || (over && !met)) && <span className="plan-shown">{shown ?? 'Not shown'}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <small>In the Orchestrator’s words: KOLONİ did not measure it.</small>
+    </div>
+  )
+}

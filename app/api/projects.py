@@ -515,7 +515,7 @@ def project_files_of(
     return (
         _answer(project_files.listing_at, root, ref, path)
         if ref
-        else _answer(project_files.listing, root, path)
+        else _answer(project_files.listing, root, path, True)
     )
 
 
@@ -530,8 +530,15 @@ def project_files_found(project_id: str, name: str, session: Session = Depends(g
     return project_files.find(_root(session, project_id), name)
 
 
+def _not_kept(response: Response) -> None:
+    """No browser keeps the answer on disk: it may be a secret's text."""
+    response.headers["Cache-Control"] = "no-store"
+
+
 @router.get(
-    "/{project_id}/file", response_model=ProjectFileOut, dependencies=[Depends(require_origin)]
+    "/{project_id}/file",
+    response_model=ProjectFileOut,
+    dependencies=[Depends(require_origin), Depends(_not_kept)],
 )
 def project_file(
     project_id: str, path: str, ref: str | None = None, session: Session = Depends(get_session)
@@ -541,7 +548,7 @@ def project_file(
     return (
         _answer(project_files.text_at, root, ref, path)
         if ref
-        else _answer(project_files.text_of, root, path)
+        else _answer(project_files.text_of, root, path, True)
     )
 
 
@@ -549,6 +556,7 @@ def project_file(
 @router.get(
     "/{project_id}/changes",
     response_model=list[GitChangeOut] | None,
+    response_model_exclude_none=True,
     dependencies=[Depends(require_origin)],
 )
 def project_changes(
@@ -565,7 +573,7 @@ def project_changes(
 @router.get(
     "/{project_id}/changes/diff",
     response_model=FileChangeDiffOut,
-    dependencies=[Depends(require_origin)],
+    dependencies=[Depends(require_origin), Depends(_not_kept)],
 )
 def project_change_diff(
     project_id: str,
@@ -585,7 +593,7 @@ def project_change_diff(
 
 
 # The last works KOLONİ has on record of one file, for the line over it in the
-# Workspace; the path vetted as the file endpoints vet theirs (a secret: 404, nothing said).
+# Workspace; the path vetted as the file endpoints vet theirs.
 @router.get(
     "/{project_id}/file-history",
     response_model=list[FileHistoryOut] | None,
@@ -593,9 +601,9 @@ def project_change_diff(
 )
 def project_file_history(project_id: str, path: str, session: Session = Depends(get_session)):
     """The last works KOLONİ has on record of one file, for the line over it in the
-    Workspace; the path is vetted as the file endpoints vet theirs (a secret: 404, nothing said)."""
+    Workspace; the path is vetted as the file endpoints vet theirs."""
     root = Path(_root(session, project_id)).resolve()
-    if not path or _answer(project_files._where, root, path) == root:
+    if not path or _answer(project_files._where, root, path, None, True) == root:
         raise HTTPException(404, "no such file")
     return handoff.on_file(session, project_id, path)
 

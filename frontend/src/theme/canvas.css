@@ -1748,3 +1748,259 @@ button.shared-row:hover,
 .tl-mark-stop {
   color: var(--muted);
 }
+
+/* --- a request's steps as a map (0.2.4) -------------------------------------
+   Its boxes are as high as their words (canvas/planLayout.ts STEP_W, GOAL_W). */
+
+/* (Its lines come in where they have room, not at the dots.) */
+.canvas-flow[data-map] .react-flow__handle {
+  opacity: 0;
+}
+
+.plan-step,
+.plan-goal {
+  display: block;
+  padding: 9px 11px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-note);
+  line-height: 1.4;
+  text-align: left;
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+}
+
+.plan-step {
+  width: 230px;
+}
+
+button.plan-step {
+  cursor: pointer;
+}
+
+button.plan-step:hover {
+  background: var(--hover);
+}
+
+.step-head {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.step-n {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-strong);
+}
+
+/* (Two lines at most; the whole of it under the pointer, and in the Steps card.) */
+.step-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--text-body);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.step-agent,
+.step-try {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.step-try {
+  margin-top: 2px;
+}
+
+.step-agent > svg,
+.step-try > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.step-agent > b,
+.step-try > span:not(.step-time) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-model {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.step-try-left {
+  color: var(--muted);
+}
+
+.step-said {
+  display: -webkit-box;
+  margin-top: 3px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* (What an agent does now changes by the minute: with room for both lines from the start, nothing under it moves.) */
+.step-live {
+  min-height: 2lh;
+}
+
+.plan-step-wait {
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg);
+  box-shadow: none;
+}
+
+.plan-step-wait .step-name,
+.plan-goal-open li {
+  color: var(--muted);
+}
+
+.plan-step-begun {
+  border-color: var(--border-strong);
+}
+
+.plan-step-run {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.plan-step-run .step-n {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.plan-step-run .step-said {
+  color: var(--accent);
+}
+
+.plan-step-asks {
+  border-color: var(--warn);
+}
+
+.plan-step-asks .step-n {
+  color: var(--warn);
+}
+
+.plan-step-asks .step-said {
+  color: var(--warn);
+  font-weight: var(--weight-strong);
+}
+
+.plan-step-done .step-n,
+.plan-step-done .step-said,
+.plan-met > svg {
+  color: var(--ok);
+}
+
+.plan-step-lost .step-said {
+  color: var(--warn);
+}
+
+.plan-step-out {
+  border-color: var(--border);
+  background: var(--bg);
+  box-shadow: none;
+}
+
+.plan-step-out .step-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.plan-goal {
+  width: 482px;
+}
+
+.plan-goal-open {
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg);
+  box-shadow: none;
+}
+
+.plan-goal > b {
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+
+.plan-goal > ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* (On a phone the whole of it beside nothing.) */
+@media (max-width: 500px) {
+  .plan-goal {
+    width: 380px;
+  }
+
+  .plan-goal > ul {
+    grid-template-columns: 1fr;
+  }
+}
+
+.plan-goal li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+.plan-goal li > svg {
+  margin-top: 3px;
+}
+
+.plan-goal li.plan-met {
+  color: var(--text);
+}
+
+.plan-goal li.plan-unmet {
+  color: var(--warn);
+}
+
+.plan-shown {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.plan-goal > small {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}

@@ -290,9 +290,11 @@ def test_a_chat_is_at_work_until_only_the_user_is_waited_for():
     assert not measure.at_work(kept)
     assert waits(kept) == ["work to take in"] * 2
     secret = {"name": "ask_secret", "status": "pending", "started_at": "now", "agent_id": "a"}
-    asks = snapshot(runs=[run("waiting_approval")], agents=[lead], tool_calls=[secret])
+    waits_on = {**lead, "status": "waiting"}  # (with nothing left to do: its second call waits)
+    asks = snapshot(runs=[run("waiting_approval")], agents=[waits_on], tool_calls=[secret])
     assert not measure.at_work(asks)
     assert waits(asks) == ["a secret to type"]
+    assert measure.at_work({**asks, "agents": [lead]})  # (its card holds up nothing)
     assert measure.how_it_ended([done], True) == "finished"
     assert measure.how_it_ended([done, asks], True) == "held open for the user"
     assert measure.how_it_ended([asks], False) == "not finished"
