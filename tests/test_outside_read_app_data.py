@@ -537,7 +537,7 @@ def test_fine_reads_a_program_data_file_with_no_card_and_is_kept(
     seen = wait_run(client, cid, run_id)
     (made,) = seen["tool_calls"]
     assert made["status"] == "succeeded" and "dark" in made["result"]
-    assert made["outside_folder"] is None and "dark" in json.dumps(lead.calls)
+    assert made["outside_folder"] is None and "theme = 'dark'" in json.dumps(lead.calls)
     (prompt,) = asked_of(judge)
     assert outside_read.PLACES["app_data"] in prompt and same(read_in(prompt)["path"], target)
     (row,) = kept(client)
@@ -701,7 +701,9 @@ def test_what_was_a_card_is_judged_told_what_it_is_and_what_the_tools_never_read
             or place == "a folder right in a root, listed"
         )
     assert kept(client) == []
-    assert KEY not in json.dumps(lead.calls) and "dark" not in json.dumps(lead.calls)
+    # (the file's own line: the instructions speak of a page's dark theme)
+    sent = json.dumps(lead.calls)
+    assert KEY not in sent and "theme = 'dark'" not in sent
 
 
 @pytest.mark.parametrize(
