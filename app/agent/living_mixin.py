@@ -563,9 +563,9 @@ class LivingMixin:
             chain = chain_of(session, run_id)
             if not self._chain_goes_on(session, cid, chain):
                 return
-        kept = self._chain_secrets.setdefault(chain[0], {})
         for one in chain:
-            kept.update(self._secrets_given.get(one, {}))
+            if given := self._secrets_given.get(one):
+                self._chain_secrets.setdefault(chain[0], {}).update(given)
 
     def _chain_goes_on(self: "AgentRunner", session, cid: str, chain: list[str]) -> bool:
         """Whether something of a chain may still wake an answer: a waiting report, a watch or a
