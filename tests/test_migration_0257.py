@@ -1,4 +1,4 @@
-"""Migration 0256 (0.2.4, k-sonuca-bak): the Tester says that it uses an app too - only where the
+"""Migration 0257 (0.2.4, k-sonuca-bak): the Tester says that it uses an app too - only where the
 user left it as KOLONİ gave it, with its browser; and going back gives the old words again."""
 
 import importlib.util

@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Board } from '../api/types'
 import { requestOf } from '../canvas/thread.fixtures'
-import { agent, boardTurn, convState, question, run } from '../test-fixtures'
+import { agent, boardTurn, convState, question, run, toolCall } from '../test-fixtures'
 import { RunStatus } from './RunStatus'
 
 type Conv = ComponentProps<typeof RunStatus>['conv']
@@ -156,6 +156,14 @@ test('never Done while the server still counts a run nobody here knows of yet', 
   )
   render(bar(convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })))
   await waitFor(() => expect(said()).toBe('At work in another chat'))
+  expect(screen.getByRole('button', { name: 'Stop everything' })).toBeInTheDocument()
+})
+
+test('a secret’s card waits for you while its agent works on: the strip says so, and keeps its Stop', async () => {
+  const card = toolCall('s', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}', { started_at: '2026-12-22' })
+  render(bar(convState({ runs: [run('r', 'running')], agents: [agent('r', 'running')], toolCalls: [card] })))
+  await read()
+  expect(state()).toHaveClass('now-wait')
   expect(screen.getByRole('button', { name: 'Stop everything' })).toBeInTheDocument()
 })
 

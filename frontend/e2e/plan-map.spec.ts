@@ -1,0 +1,178 @@
+// 0.2.4: an approved plan is drawn on the Canvas as a map of its steps - what waits for what, who is at work, what
+// changed on the way, what a review sent back, and how it is known that all of it is done. At each stage, from a phone's
+// 390 px to 1440, no box lies on another, no line runs through one, and the page has no sideways scroll; every word reads
+// at 4.5.
+import { mkdtempSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { expect, test, type Page } from './fixtures'
+import { answerAsk, contrasts, messageBox, middleTabs, openFreshConversation, putAppBack, shot } from './helpers'
+import { letMapOn } from './plan-map.mjs'
+
+test.use({ viewport: { width: 1440, height: 900 } })
+test.afterAll(async ({ request }) => putAppBack(request))
+
+/** What lies on what: two boxes, or a line and a box that is at neither of its ends. */
+const tangles = (page: Page) =>
+  page.locator('.canvas-flow').evaluate(flow => {
+    const boxes = [...flow.querySelectorAll('.react-flow__node')].map(el => ({
+      id: el.getAttribute('data-id')!,
+      at: el.getBoundingClientRect(),
+    }))
+    const found: string[] = []
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1))
+        if (a.at.left < b.at.right && b.at.left < a.at.right && a.at.top < b.at.bottom && b.at.top < a.at.bottom)
+          found.push(`${a.id} on ${b.id}`)
+    for (const edge of flow.querySelectorAll('.react-flow__edge')) {
+      const line = edge.querySelector<SVGPathElement>('.react-flow__edge-path')!
+      const matrix = line.getScreenCTM()!
+      const long = line.getTotalLength()
+      for (let far = 4; far < long - 4; far += 4) {
+        const { x, y } = line.getPointAtLength(far).matrixTransform(matrix)
+        const hit = boxes.find(({ at }) => x > at.left + 2 && x < at.right - 2 && y > at.top + 2 && y < at.bottom - 2)
+        if (hit) {
+          found.push(`${edge.getAttribute('data-id')} through ${hit.id}`)
+          break
+        }
+      }
+    }
+    return found
+  })
+
+for (const theme of ['light', 'dark'] as const)
+  test(`in the ${theme} theme: an approved plan at work, changed, sent back and done`, async ({ page }) => {
+    test.setTimeout(150_000)
+    letMapOn(0)
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    await openFreshConversation(page, { root: mkdtempSync(path.join(os.tmpdir(), 'koloni-map-')) })
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const canvas = page.locator('.canvas-flow')
+    const step = (n: number) => canvas.locator(`.react-flow__node-step[data-id$=":${n}"]`)
+    const lead = canvas.locator('.react-flow__node-agent')
+    const goal = canvas.locator('.react-flow__node-goal')
+    /** It stands well, at each width. */
+    const stands = async (name: string) => {
+      for (const width of [390, 700, 960, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        // (This narrow the chat and the Canvas are a tab each, once the page has seen how narrow it is.)
+        if (width < 800) {
+          await expect(middleTabs(page).getByRole('tab', { name: 'Chat', exact: true })).toBeVisible()
+          await middleTabs(page).getByRole('tab', { name: 'Canvas', exact: true }).click()
+        }
+        await expect(canvas).toBeVisible()
+        await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+        // Where one step has room, your message stands over the Orchestrator, all of it on the page.
+        if (width === 390)
+          await expect
+            .poll(() =>
+              canvas.evaluate(flow => {
+                const [lane, you, lead] = [
+                  flow,
+                  ...flow.querySelectorAll('.react-flow__node-request, .react-flow__node-agent'),
+                ].map(el => el.getBoundingClientRect())
+                return you.left >= lane.left && you.right <= lane.right && you.bottom < lead.top
+              }),
+            )
+            .toBe(true)
+        // (It is never drawn too small to read by itself.)
+        const zoom = () =>
+          canvas.locator('.react-flow__viewport').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a)
+        await expect.poll(zoom).toBeGreaterThanOrEqual(0.549)
+        if (process.env.KOLONI_SHOTS) {
+          await page.waitForTimeout(500) // (the view is on its way)
+          await shot(page, `plan-map-${name}-${theme}-${width}`)
+        }
+      }
+      const pieces = (
+        await Promise.all((await canvas.locator('.plan-step, .plan-goal').all()).map(one => one.evaluate(contrasts)))
+      ).flat()
+      expect(pieces.length).toBeGreaterThan(10)
+      expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+    }
+
+    await messageBox(page).fill('Let customers keep a delivery address, but show me a plan first')
+    await messageBox(page).press('Enter')
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this plan?' })
+    await card.getByRole('button', { name: /^Approve/ }).click({ timeout: 20_000 })
+
+    // Approved: six steps, none begun, and no agent drawn for any.
+    await expect(step(5)).toContainText('For the Orchestrator, after 2, 3 and 4', { timeout: 20_000 })
+    await expect(canvas.locator('.react-flow__node-step')).toHaveCount(6)
+    await expect(lead).toHaveCount(1)
+    await expect(lead).toContainText('6 steps, none started')
+    await expect(step(1)).toContainText('For a Coder')
+    await expect(step(2)).toContainText('For a UI designer, after 1')
+    await expect(canvas.locator('.step-agent')).toHaveCount(0)
+    await expect(canvas.locator('.react-flow__node-plan')).toHaveCount(0)
+    await expect(goal).toContainText('It is done when')
+    await stands('approved')
+
+    // At work: one done, three agents on the three that waited for it.
+    letMapOn(1)
+    await expect(lead).toContainText('1 of 6 done, 3 at work', { timeout: 30_000 })
+    await expect(step(1)).toContainText('1 file, +142 −0')
+    const named = step(3).locator('.step-agent b')
+    await expect(named).toHaveText(/^Coder \d$/)
+    const coder = await named.innerText()
+    await expect(canvas.locator('.plan-step-run')).toHaveCount(3)
+    await stands('work')
+    // A press on a step opens its agent's window; a step nobody is on has nothing to press.
+    await expect(step(5).getByRole('button')).toHaveCount(0)
+    for (const still of [step(5), goal]) await still.click()
+    await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden()
+    await expect(page.locator('.agent-window')).toHaveCount(0)
+    await step(3).getByRole('button').click()
+    const agentWindow = page.locator('.agent-window')
+    await expect(agentWindow).toContainText(coder)
+    await agentWindow
+      .getByRole('button', { name: /^Close/ })
+      .first()
+      .click()
+
+    // Changed: a step left out, one added, one that asks.
+    letMapOn(3)
+    await expect(step(3)).toContainText('Asks: May a guest keep one?', { timeout: 30_000 })
+    await expect(step(2)).toContainText('Left out: My account has such a page')
+    await expect(step(7)).toContainText('For a Coder, after 3. Added on the way')
+    // What the agent of step 4 made stands under its box.
+    await expect(canvas.locator('.react-flow__node-shared')).toContainText('receipt.html', { timeout: 20_000 })
+    await expect(lead).toContainText('2 of 6 done, 1 waits for you')
+    await stands('changed')
+
+    // Sent back: the review found two things on a step that was done.
+    letMapOn(4)
+    await answerAsk(chat, 'Yes')
+    await expect(step(4)).toContainText('Second round: mends 2 findings', { timeout: 30_000 })
+    await expect(step(6)).toContainText('2 findings. Looks again after 4')
+    await expect(canvas.locator('.edge-arc')).toHaveText('2 findings')
+    await expect(canvas.locator('.react-flow__edge.edge-findings')).toHaveCount(1)
+    await stands('back')
+
+    // Turned to the right it is the same map, lying down; and the timeline still opens under it.
+    await page.getByRole('button', { name: 'Draw the work to the right' }).click()
+    await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
+    if (process.env.KOLONI_SHOTS) await shot(page, `plan-map-right-${theme}`)
+    await page.getByRole('button', { name: 'Draw the work down' }).click()
+    await page.getByRole('button', { name: 'Timeline' }).click()
+    await expect(page.locator('#timeline')).toBeVisible()
+    await page.getByRole('button', { name: 'Close timeline' }).click()
+
+    // Done: what showed each point, and the one nobody tried.
+    letMapOn(6)
+    await expect(lead).toContainText(/All 6 done, in /, { timeout: 30_000 })
+    await expect(step(4)).toContainText('second round')
+    await expect(step(6)).toContainText('Nothing left to change')
+    await expect(canvas.locator('.react-flow__edge.edge-findings')).toHaveCount(0)
+    await expect(goal).toContainText('Up to five are kept')
+    await expect(goal.locator('.plan-met .plan-shown').first()).toHaveText('5 tests')
+    await expect(goal.locator('.plan-unmet')).toContainText('It fits a phone')
+    await expect(goal.locator('.plan-unmet .plan-shown')).toHaveText('not tried on a phone')
+    await stands('done')
+    // All of it is on record: the same after a reload.
+    await page.reload()
+    await middleTabs(page).getByRole('tab', { name: 'Canvas' }).click()
+    await expect(lead).toContainText(/All 6 done, in /)
+    await expect(step(2)).toContainText('Left out')
+  })

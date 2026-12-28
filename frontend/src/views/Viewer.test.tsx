@@ -35,11 +35,12 @@ beforeEach(() => {
   asked = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
       asked.push(url)
       const at = new URL(url, 'http://app').pathname
       if (at.endsWith('/changes/diff')) return new Response(JSON.stringify(gitDiff.body), { status: gitDiff.status })
       if (/\/file-changes\/.*\/diff$/.test(at)) return new Response(JSON.stringify({ diff }), { status: 200 })
+      if (at.endsWith('/quote')) return new Response(String(init?.body), { status: 200 })
       if (at.endsWith('/file-history')) return new Response('null', { status: 200 })
       return new Response(JSON.stringify({ text: onDisk, size: 1, binary: false, too_large: false }), { status: 200 })
     }),
@@ -248,6 +249,20 @@ test('side by side, a line is across from the one that came in its place', async
   expect(row.children[1]).toHaveAttribute('data-line', '10')
   await userEvent.click(screen.getByRole('button', { name: 'One column' }))
   expect(document.querySelector('.diff-row')).toBeNull()
+})
+
+test('lines asked about are sent with the name the file had before it was renamed', async () => {
+  viewer({ inGit: 'R', was: '.env', lines: { from: 5, to: 6, n: 1 } })
+  await userEvent.click(await screen.findByRole('button', { name: 'Ask about these lines' }))
+  await waitFor(() => expect(asked).toContain('/api/quote'))
+  const [, sent] = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/quote')!
+  expect(JSON.parse(String(sent!.body))).toEqual({
+    path: 'src/a.py',
+    was: '.env',
+    part: false,
+    text: 'line 5\nline 6',
+  })
+  expect(document.querySelector('[data-ask]')).toHaveAttribute('data-ask-was', '.env')
 })
 
 test('lines picked are let go when what they say changes; written again with them as they were, they stay', async () => {

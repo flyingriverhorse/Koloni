@@ -515,7 +515,8 @@ _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
 _MOVED_JS = _tag("scrolly") + (  # (moved from %s, held a frame: on Linux it may land frames late)
     "(f => new Promise(r => { let n = 0, l = f; const k = () => scrollY != f && scrollY == l ? "
     "r(String(scrollY)) : n++ < 60 && (l = scrollY, requestAnimationFrame(k)); k(); setTimeout(() "
-    "=> r(scrollY + (n > 1 ? '' : ' (no frame came in 0.5 s: it may still move)')), 500) }))(%s)"
+    "=> r(scrollY + (n > 5 ? '' : ' (hardly a frame came in 0.5 s: it may still move)')), "
+    "500) }))(%s)"
 )
 # Whether the page is wider than its window (a pixel of rounding aside) - true too of one that
 # hides what runs over (`overflow-x: hidden`): there it is cut off, not scrolled to.

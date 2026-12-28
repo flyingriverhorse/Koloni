@@ -32,6 +32,8 @@ How to write an entry (every release looks the same):
 - **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](docs/use/plan-first.md#after-you-approve)).
 - **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Agents**: an agent looks at the page it built in a narrow window and in the dark theme too, and is told when the page is wider than its window. Before, it always saw it 1280 pixels wide ([docs](docs/tools/built-in.md#browser)).
+- **Canvas**: an approved plan, or a list of three steps or more that the Orchestrator numbered, is drawn as a map of its steps: what waits for what, which agent is at work on which step and what came of it, what was left out or added, and a line back to a step a review sent back. Several ways tried in one step are lines in its box, and what an agent made stands under its step. Older chats stay as they were ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: under the last step stands when the job is done, in the Orchestrator's words, and what showed each point. One that nothing showed gets no tick ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ### Changed
 
@@ -47,6 +49,9 @@ How to write an entry (every release looks the same):
 - **Agents**: whoever changes something you can see or use is told to look at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using it; a picture or a deck by opening it; an API by a real request. The answer says what nobody could look at. These are words to a model, not a check ([docs](docs/tools/built-in.md#the-orchestrators-own-tools)).
 - **Agents**: after big work that shows on the screen, the Orchestrator is told to have a **Tester** use it as you would. The Tester's words say so now; a Tester whose words you changed keeps yours ([docs](docs/agents/roles.md)).
 - **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](docs/automation/todo.md#follow-up-tasks)).
+- **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
+- **Workspace** and **Source control**: files named like a secret (`.env`, a key) are shown to you like any other file, with the word "secret" beside them. Before, the Workspace left them out and Source control hid their lines. Agents are given no more of them than before: of lines you ask about no value goes (`API_KEY=***`), and **Tick all** still leaves them out ([docs](docs/use/source-control.md#secrets)).
+- **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](docs/use/ready.md#a-secret)).
 
 ### Fixed
 
@@ -61,6 +66,15 @@ How to write an entry (every release looks the same):
 - **Chat**: when you write into an answer that an agent's report started, the Orchestrator still has its list of steps before it and goes on with it.
 - **Agents**: your answer to the Orchestrator's question opens a switched-off role you name in it, also while it carries out a plan you approved ([docs](docs/agents/roles.md#the-roles)).
 - **Agents**: an agent's browser shows a page in its light theme on every computer. On Windows set to dark it was dark, and nothing said so.
+- **Workspace**: a pull no longer writes over a file git ignores, such as a local config, where the remote has one of that name. It says which file is in the way and changes nothing, for **Pull**, **Pull, then put yours on top** and merging another branch in. Before, git replaced it without a word, and what was in it was gone ([docs](docs/use/source-control.md#fetch-pull-and-push)).
+- **Chat**: candidates and Evolve can start anywhere in a long list of jobs. An answer that an agent's report started was refused them, so "try several ways without asking when it helps", or a plan that asks for several tries, held for the first jobs only. Now they start there too, where the work goes back to your message or to a plan you approved ([docs](docs/use/candidates.md#in-words)).
+- **Chat**: KOLONİ's line with the order of the candidates says to you only what is yours to read. It showed words written for the Orchestrator too, such as "facts of KOLONİ's measure, not instructions".
+- **Work**: a time is written the same everywhere, as your browser writes it. The agents at work in the chat and the decisions on **Work** always had the 24-hour clock, beside "03:06 PM" elsewhere.
+- **Memory**: the cards of what your agents know stand in the order they were added. Two added in the same moment, such as Databricks and MLflow, could stand either way round.
+- **Tools**: on a slow computer the agents' browser says when a page may still be moving after a scroll. Where only a few frames were drawn in half a second, it gave the place it saw as the last one.
+- **Chat**: `take_in` with an agent's name takes the one piece that waits under it. Once that agent had gone on in a later answer, the Orchestrator was told that the name "names more than one piece", with one listed.
+- **Workspace**: when two agents add the same new file, such as `.gitignore`, the second one's work can go in too. It was held back for good as "the project's own file there". Now it is a clash as in any file: its agent puts the two together, and it goes in. A file of yours that git does not have is still never written over, and the Orchestrator can tell you which one it is ([docs](docs/use/workspace.md#when-merge-waits)).
+- **Workspace**: taking an agent's work in, or merging another branch in, no longer loses your edits in a file you marked with `git update-index --assume-unchanged`. Git could throw them away when it stopped half way. KOLONİ names the file, changes nothing and says how to go on ([docs](docs/use/source-control.md#fetch-pull-and-push)).
 
 ## [0.2.3] - 2026-12-27
 

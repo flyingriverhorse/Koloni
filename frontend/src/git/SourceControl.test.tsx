@@ -192,12 +192,21 @@ describe('the ticks', () => {
     })
   })
 
-  it('never show a secret’s lines, nor ask for them', async () => {
-    const { get } = shown()
+  it('show a secret’s lines as any file’s, with one word that it is named like one', async () => {
+    const { get } = shown(state(), 'changes')
     await box()
+    expect(tick('.env').closest('li')).toHaveTextContent(/^\.envsecretnew$/)
     await press('.env')
-    expect(screen.getByRole('region', { name: '.env' })).toHaveTextContent('KOLONİ never shows a secret')
-    expect(get.mock.calls.filter(([path]) => String(path).includes('/changes/diff'))).toEqual([])
+    const card = within(screen.getByRole('region', { name: '.env' }))
+    expect(card.getByRole('button', { name: 'Open file' })).toBeInTheDocument()
+    expect(get).toHaveBeenCalledWith('/projects/p1/changes/diff?path=.env&side=worktree')
+  })
+
+  it('give the lines of a renamed file the name it had, for what is asked about them', async () => {
+    shown(state({ staged: [entry('settings.txt', 'R', { was: '.env', secret: true })] }), 'changes')
+    await box()
+    await press('settings.txt')
+    expect(document.querySelector('[data-ask="settings.txt"]')).toHaveAttribute('data-ask-was', '.env')
   })
 
   it('are of each chat’s files on the page, under its name - and of none, said so', async () => {

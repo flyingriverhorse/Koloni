@@ -3,9 +3,9 @@ manager, selected - or, a document only, opened with the system's own program.
 
 The path is one of the project's, vetted as the Workspace window reads it (`project_files._where`:
 no drive, no way up, no backslash, no `:`, no part that ends in a dot or a space, no link, no
-secret, no place KOLONİ never opens), must be there, and in none of KOLONİ's or git's own folders
-(`.koloni`: the agents' working copies, before Take in). What is handed to the system is built
-here - a list, or on Windows Explorer's own one line - never through a shell, and only of
+secret of KOLONİ's, no place it never opens), must be there, and in none of KOLONİ's or git's own
+folders (`.koloni`: the agents' working copies, before Take in). What is handed to the system is
+built here - a list, or on Windows Explorer's own one line - never through a shell, and only of
 characters that no program reads as something else. Open runs nothing of the file but by its
 suffix's own program: only a document's suffix on `OPENED` - a file an agent wrote could be a
 program. Unknown is no."""
@@ -80,7 +80,7 @@ def located(root_path: str, rel: str) -> Path:
     root = Path(root_path).resolve()
     if not rel or not safe(rel.split("/")):
         raise Refused(400, CANNOT if rel else "no such file")
-    at = _where(root, rel)
+    at = _where(root, rel, to_user=True)
     try:
         real = at.resolve(strict=True)
     except (OSError, RuntimeError):

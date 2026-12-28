@@ -213,7 +213,7 @@ def test_what_the_engine_refuses_is_a_422_in_its_words(page, repo):
     assert state(client, at)["staged"] == []
 
 
-def test_a_diff_has_a_side_and_a_secret_s_is_not_shown(page, repo):
+def test_a_diff_has_a_side_and_a_secret_s_is_shown_as_any(page, repo):
     client, at = page
     changes = at.removesuffix("/git") + "/changes/diff"
     (repo / "a.txt").write_bytes(b"staged\n")
@@ -230,9 +230,9 @@ def test_a_diff_has_a_side_and_a_secret_s_is_not_shown(page, repo):
     assert client.get(changes, params={"path": "new.txt", "side": "staged"}).status_code == 404
     (repo / ".env").write_bytes(b"TOKEN=made-up\n")
     client.post(f"{at}/stage", json={"paths": [".env"], "secrets_too": True})
-    for side in ("staged", "worktree", "head"):
+    for side, said in (("staged", True), ("worktree", False), ("head", True)):
         answer = client.get(changes, params={"path": ".env", "side": side})
-        assert answer.status_code == 404 and "made-up" not in answer.text
+        assert ("+TOKEN=made-up" in answer.json()["diff"]) is said, side
     assert client.get(changes, params={"path": "a.txt", "side": "sideways"}).status_code == 422
 
 

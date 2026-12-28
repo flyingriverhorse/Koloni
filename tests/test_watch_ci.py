@@ -1233,10 +1233,9 @@ def test_after_a_restart_no_log_is_told_where_a_secret_was_given(  # noqa: F811
         app = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": steps}))
         return TestClient(app, base_url="http://127.0.0.1:8790")
 
-    ask = step(call("ask_secret", {"name": "DEPLOY_KEY", "why": "to deploy"}, "q1"))
-    with opened(
-        [*([ask] if given else []), step(call("watch_ci", {}, "w1")), text("on")]
-    ) as client:
+    asks = {"name": "DEPLOY_KEY", "why": "to deploy"}
+    ask = [step(call("ask_secret", asks, id)) for id in ("q1", "q2")]  # (the second waits)
+    with opened([*(ask if given else []), step(call("watch_ci", {}, "w1")), text("on")]) as client:
         make = lambda _steps: (client, None)  # noqa: E731
         client, _none, cid, run_id = setup(make, repo, {})
         if given:

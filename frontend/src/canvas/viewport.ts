@@ -7,7 +7,7 @@
  * of rectangles; the canvas measures them and moves.
  */
 import { getViewportForBounds } from '@xyflow/react'
-import { EDGE, FIT_MAX_ZOOM, LEAST_ZOOM } from './layout'
+import { EDGE, FIT_MAX_ZOOM, LEAST_ZOOM, READ_ZOOM } from './layout'
 
 /** A view of the canvas: a point of the turn at (x, y) is drawn at (x * zoom + view.x, y * zoom + view.y). */
 export interface View {
@@ -34,8 +34,7 @@ export interface Rect extends Size {
  */
 export const MIN_ZOOM = 0.3
 export const MAX_ZOOM = 1.6
-/** The least a box's words are read at: a request of several answers is not drawn smaller by itself (`newestEnd`). */
-export const READ_ZOOM = 0.7
+export { READ_ZOOM }
 /** As far out as the user goes, and Fit to all of a long request. */
 export const ALL_ZOOM = 0.04
 /** The room a fit leaves around the turn, as a share of it (React Flow's own). */

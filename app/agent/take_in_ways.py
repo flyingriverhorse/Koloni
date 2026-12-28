@@ -400,8 +400,7 @@ def _by_lead(
 def _measured(merge: Merge) -> dict:
     """KOLONİ's measure of a chat's candidate kept on its card (`chat_candidates._on_card`): it
     stays as the card's record is written again."""
-    measured = (merge.taken or {}).get("measured")
-    return {"measured": measured} if measured else {}
+    return {key: said for key, said in (merge.taken or {}).items() if key in ("measured", "tried")}
 
 
 def already(merge: Merge, name: str) -> str | None:

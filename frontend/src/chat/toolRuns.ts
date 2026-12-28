@@ -159,7 +159,7 @@ function endOf(call: ToolCall, commands: Command[]): End {
   if (ran?.status !== 'refused' || ran.judged?.verdict !== 'refuse') return call.status
   return ran.judged.model ? 'judged' : 'refused'
 }
-const MADE = new Set<FileChange['status']>(['applied', 'merged', 'in_copy'])
+export const MADE = new Set<FileChange['status']>(['applied', 'merged', 'in_copy'])
 
 /** Each kind's icon in the chat, by VS Code's meaning: a book reads, a pencil edits, a terminal runs. */
 const ICONS: Record<string, Icon> = {

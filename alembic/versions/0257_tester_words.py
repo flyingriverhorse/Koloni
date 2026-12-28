@@ -5,8 +5,8 @@ KOLONİ gave them and the role still has the browser: the user's own words, and 
 browser they took away, stay. It is found by its own name, also as "Tester (built-in)" (0174).
 Going back gives the old words where the new ones still stand.
 
-Revision ID: 0256
-Revises: 0255
+Revision ID: 0257
+Revises: 0256
 """
 
 import json
@@ -15,9 +15,8 @@ import re
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0256"
-# (Written on the k-sonuca-bak branch: re-chain after main's newest at its merge.)
-down_revision = "0255"
+revision = "0257"
+down_revision = "0256"
 branch_labels = None
 depends_on = None
 

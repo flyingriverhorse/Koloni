@@ -183,6 +183,8 @@ do not wait: the Orchestrator takes them in on its own judgement, and the card m
 
 - **Secret files** (`.env`, keys): at Full auto a file tool's step on one goes to the judge, told that it is a secret. A
   native CLI's own tool goes to its own check. At Full access both go. KOLONİ's search skips them.
+- **You see your own secret files** in the Workspace and in Source control, as any other file. That shows an agent nothing: it
+  gets lines of one there only when you pick them and press **Ask about these lines**, and then the names alone, each value `***`.
 - **Variables with secret names** are not passed to commands, nor to a CLI that runs commands of its own, unless you name
   them: [Project page](../use/project-page.md#commands) › **Secret variables commands may see**. Claude Code and Codex are
   given those of their own sign-in all the same (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). A Codex started only to search the
@@ -201,8 +203,8 @@ An agent that runs commands with KOLONİ's own tool can ask you for a key by its
 **Give a secret to its commands?** A CLI working with its own tools cannot.
 
 - **Where the value goes.** You type it in a hidden field. It is kept in memory only, for the work on that message, and
-  goes only into the environment of that work's commands. KOLONİ does not send it to the model or write it to the chat, and
-  shows it as `***` where a command prints it. **A command that has it can still send it, or print it in another form**,
+  goes only into the environment of the commands that work starts after you gave it. KOLONİ does not send it to the model or
+  write it to the chat, and shows it as `***` where a command prints it. **A command that has it can still send it, or print it in another form**,
   which the model then reads. When the work ends, KOLONİ's own copy is gone.
 - **It does not come into your project.** **Take in** refuses a file that holds it, or that has it in its name. The card
   names the file and shows none of it. Make that file yourself, or ask the agent to read the key from its variable.

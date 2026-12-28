@@ -86,9 +86,9 @@ export function foldAll(graph: Graph, open: boolean): Folds {
   return Object.fromEntries(groups.map(n => [n.id, open]))
 }
 
-/** The node a selection stands for: the node of that id. (A call, a command or a file is its agent's: `agentOf`.) */
+/** The node a selection stands for: the node of that id, or the step or Orchestrator that stands for it. (A call, a command or a file is its agent's: `agentOf`.) */
 export function nodeOf(graph: Graph, selected: string): GraphNode | undefined {
-  return graph.nodes.find(n => n.id === selected)
+  return graph.nodes.find(n => n.id === selected) ?? graph.nodes.find(n => n.holds?.includes(selected))
 }
 
 type Owned = { id: string; agent_id: string }[]

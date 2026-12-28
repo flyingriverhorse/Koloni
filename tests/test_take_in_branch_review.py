@@ -431,7 +431,7 @@ def test_after_a_restart_a_held_secret_is_never_take_ins_and_the_click_is_told_o
     client, model = make_client({"Lead": [take(said="merge", id="tg"), text("x")]})
     client.headers["Origin"] = ORIGIN
     again(client, cid, "merge it", wait_run)
-    assert result_of(model, "tg") == WAITS.format(why=HELD_THEIRS.format(n=1))
+    assert result_of(model, "tg") == WAITS.format(why=HELD_THEIRS.format(n=1, files=""))
     one = client.post(f"/api/merges/{merge['id']}/approve")
     assert one.status_code == 409 and HELD_CARD.format(n=1) in one.json()["detail"]
     two = client.post(f"/api/merges/{merge['id']}/approve")
@@ -561,7 +561,7 @@ def test_a_card_that_held_anything_back_is_never_take_ins_even_after_a_go_on(
         text("x"),
     ]
     again(client, cid, "one more file, then take it in", wait_run)
-    assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1))
+    assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1, files=""))
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
     (card,) = [m for m in snap_of(client, cid)["merges"] if m["status"] == "kept"]
     assert all(key.startswith("#") for key in card_state(client, card["id"])["held"])
@@ -754,7 +754,7 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     again(client, cid_a, "more", wait_run)
     model.by_agent["Lead"] += [take(said="take it in", id="tk"), text("x")]
     again(client, cid_a, "take it in", wait_run)
-    assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1))
+    assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1, files=""))
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
 
 

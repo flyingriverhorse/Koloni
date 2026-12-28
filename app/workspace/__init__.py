@@ -1203,6 +1203,23 @@ def is_secret(rel: str) -> bool:
     return parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
 
 
+# KOLONİ's own, another install's too: its database, its page's key, its CLIs' homes. Asked of a
+# path `is_secret` calls one.
+KOLONI_SECRETS = re.compile(
+    r"koloni\.db(-wal|-shm|-journal)?|.*koloni\.key|(cli|server)-homes|agy-home", re.DOTALL
+)
+
+
+def hidden_from_user(rel: str) -> bool:
+    """Whether a secret by its name (`is_secret`) stays off the user's own pages too: KOLONİ's own,
+    or one in `.koloni/` or git's folder. Any other is the user's file, shown to them there. Never
+    asked for what a model is given: that is `is_secret`."""
+    parts = {_name(part) for part in re.split(r"[\\/]", rel)}
+    return is_secret(rel) and (
+        not parts.isdisjoint((".koloni", ".git")) or any(map(KOLONI_SECRETS.fullmatch, parts))
+    )
+
+
 # In the project a file is a secret by its own name and the folder it is in, not by any part
 # of its path: these hold work there.
 SECRET_FOLDERS = frozenset({".ssh", ".aws", ".gnupg"})

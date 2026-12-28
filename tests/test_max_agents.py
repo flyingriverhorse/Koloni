@@ -17,6 +17,8 @@ from tests.test_take_in_scenarios import needs_git
 # (a card that waits for the user: since 0.2.1's k-yol-kartsiz KOLONİ's own write of a file that
 # steers agents is judged, no card - a secret asked for by its name still waits)
 ASKS = {"name": "API_KEY", "why": "to run the tests"}
+# It asks, and with nothing else to do asks again: that call waits for the user.
+ASKS_AND_WAITS = [step(call("ask_secret", ASKS, id)) for id in ("k", "again")]
 
 
 def queued(client, cid):
@@ -100,7 +102,7 @@ def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_ru
     client, model, pid = project(
         make_client,
         project_dir,
-        [step(call("ask_secret", ASKS, "k")), text("B done"), text("A done")],
+        [*ASKS_AND_WAITS, text("B done"), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
@@ -126,7 +128,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     client, model, pid = project(
         make_client,
         project_dir,
-        [step(call("ask_secret", ASKS, "k")), held.step(text("B done")), text("A done")],
+        [*ASKS_AND_WAITS, held.step(text("B done")), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
@@ -140,7 +142,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     assert given.status_code == 200, given.text
     snap = queued(client, a)
     assert snap["runs"][0]["status"] == "running"  # nothing is asked of the user
-    assert board(client, pid)["running"] == 1 and len(model.calls) == 2
+    assert board(client, pid)["running"] == 1 and len(model.calls) == 3
     held.release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
     assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"

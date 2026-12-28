@@ -725,11 +725,34 @@ async def test_a_window_that_moves_frames_after_the_wheel_is_read_where_it_came_
         await one._eval(
             "requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(0, 300)))"
         )
-        for _ in range(20):  # (a Mac runner drew no frame in the read's 0.5 s, and it said so)
-            at = await one._world(browser._MOVED_JS % 0, wait=True)
-            if "no frame came" not in at:
-                break
+        async with asyncio.timeout(scaled(10)):
+            at = "(not read yet)"  # (a Mac runner drew hardly a frame in 0.5 s, and it said so)
+            while "(" in at:
+                at = await one._world(browser._MOVED_JS % 0, wait=True)
         assert at == "300"
+    finally:
+        await one.close()
+
+
+@REAL
+@pytest.mark.anyio
+@pytest.mark.parametrize("frames", [0, 1, 4])
+async def test_a_read_that_saw_hardly_a_frame_says_the_page_may_still_move(tmp_path, frames):
+    # (macOS CI: one frame came in 0.5 s, and it said "0" as if the window had come to rest there.)
+    page = tmp_path / "proj" / "slow.html"
+    page.parent.mkdir()
+    page.write_text(
+        "<!doctype html><title>Slow</title><div style='height: 3000px'></div><script>"
+        f"let left = {frames}; const real = requestAnimationFrame;"
+        "window.requestAnimationFrame = f => left-- > 0 ? real(f) : 0</script>",
+        encoding="utf-8",
+    )
+    one = await _real(tmp_path)
+    try:
+        await one.open(page.resolve().as_uri())
+        # (in the page's own world, where its frames are as few as it says)
+        said = await one._eval(browser._MOVED_JS % 0, wait=True)
+        assert said == "0 (hardly a frame came in 0.5 s: it may still move)"
     finally:
         await one.close()
 
@@ -751,7 +774,7 @@ async def test_the_real_chrome_scrolls_a_page_that_replaced_its_frames_and_timer
         await one.open(page.resolve().as_uri())
         said = await asyncio.wait_for(one.scroll(300), scaled(5))
         # (A Mac runner drew no frame in the read's 0.5 s: the answer says so, and is right.)
-        assert said.split(" (no frame came")[0] == "scrolled +300; the page is at y=300"
+        assert said.split(" (hardly a frame came")[0] == "scrolled +300; the page is at y=300"
     finally:
         await one.close()
 

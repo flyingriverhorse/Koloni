@@ -5,6 +5,7 @@ Nothing of theirs goes in, or is thrown away, by itself."""
 
 from app.agent import chat_candidates
 from app.db.models import Agent, Merge, Message, Run
+from app.shapes.serialize import merge_out
 from tests.conftest import Gate, set_settings
 from tests.kept_helpers import MEASURE, SCRIPT
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
@@ -132,6 +133,14 @@ def three(make_client, wait_run, project_dir, last):
     return client, model, cid, run_id
 
 
+def rounds_of(client, cid):
+    """The round of candidates each agent was opened in, by its name."""
+    found = {}
+    for one in client.get(f"/api/conversations/{cid}").json()["agents"]:
+        found.setdefault(one["name"], []).append(one["try_round"])
+    return found
+
+
 def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wait_run, project_dir):
     client, model, cid, run_id = three(make_client, wait_run, project_dir, [text("all back")])
     found = cards(client, cid)
@@ -145,6 +154,9 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
         assert f"KOLONİ measured {name}'s work on its branch: score {size}" in "\n".join(lines), (
             lines
         )
+        assert merge_out(found[name])["taken"]["tried"] == {"score": size, "round": 1, "rounds": 1}
+    rounds = rounds_of(client, cid)
+    assert {*rounds.pop("Lead")} == {None} and rounds == dict.fromkeys(found, [1])
     # Nothing goes in by itself.
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"
     # The Orchestrator was told what the wish asks of it, with the user's words.
@@ -177,6 +189,7 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 20)
     measured = cards(client, cid)["Coder 2"].taken["measured"]
     assert measured.startswith("KOLONİ measured Coder 2's work on its branch: score 30"), measured
+    assert cards(client, cid)["Coder 2"].taken["tried"]["score"] == 30
     assert any(line.startswith("KOLONİ's order of the 3") for line in said(client, cid))
     assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
 
@@ -210,17 +223,33 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     lines = "\n".join(said(client, cid))
     # The round's facts, then the Orchestrator's word: it took Coder 2 in and ran another round.
     assert (
-        "Evolve round 1 of 2 (/evolve): best 12 (target 80) - under the target you were given. 1 "
-        "round left. Yours to decide: end the evolve"
+        "Evolve round 1 of 2 (/evolve): best 12 (target 80) - under the target. 1 round left. "
+        "The Orchestrator decides whether to run another."
     ) in lines, lines
     assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try." in (
         said(client, cid)
     )
     assert (
-        "Evolve round 2 of 2 (/evolve): best 40 (target 80) - under the target you were given. That "
-        "was its last round of the 2 Settings allows: no other round can be opened"
+        "Evolve round 2 of 2 (/evolve): best 40 (target 80) - under the target. That was its last "
+        "round of the 2 Settings allows: no other round can be opened. The evolve ends here."
     ) in lines, lines
+    assert "KOLONİ's order of the 2 candidates - by score, then the smaller change" in lines, lines
+    # (What is said to the model stays with the model.)
+    models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "you were given")
+    assert not [word for word in models if word in lines], lines
+    assert "Yours to decide: end the evolve" in str(model.calls_of["Lead"])
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
+    with client.app.state.session_factory() as session:
+        tried = [one.taken["tried"] for one in session.query(Merge)]
+    assert sorted((one["round"], one["score"], one["rounds"]) for one in tried) == [
+        (1, 5, 2),
+        (1, 12, 2),
+        (2, 20, 2),
+        (2, 40, 2),
+    ]
+    # ...and each agent's own record says the round, which the Canvas reads.
+    rounds = rounds_of(client, cid)
+    assert (rounds["Coder"], rounds["Coder 2"]) == ([1, 2], [1, 2]) and {*rounds["Lead"]} == {None}
     # spawn_agent takes round_why only while the evolve waits for its word.
     offered = [
         "round_why" in t["function"]["parameters"]["properties"]

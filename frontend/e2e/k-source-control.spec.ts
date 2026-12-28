@@ -174,7 +174,7 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   await expect(opener).toHaveAttribute('aria-pressed', 'true')
   const files = small.getByRole('region', { name: 'Changed files' })
   const rows = files.getByRole('listitem')
-  await expect(rows).toHaveText(['.enva secret: never shownnew', 'hello.pychanged', 'notes.mdnew'], READ)
+  await expect(rows).toHaveText(['.envsecretnew', 'hello.pychanged', 'notes.mdnew'], READ)
   await expect(small.getByRole('button', { name: 'main', exact: true })).toBeVisible()
   // Beside the chat, under the row, at the edge: over nothing.
   const box = async (query: string) => (await page.locator(query).boundingBox())!
@@ -595,13 +595,9 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
     return words
   })
   expect(said).toEqual(['One column', 'Side by side', 'One column'])
-  // A secret's lines are never shown, nor asked for.
-  const reads: string[] = []
-  page.on('request', request => reads.push(request.url()))
+  // A file named like a secret shows its lines as any other.
   await full.getByRole('button', { name: '.env', exact: true }).click()
-  await expect(file('.env')).toContainText('KOLONİ never shows a secret')
-  await expect(page.getByText('made-up-for-the-test')).toHaveCount(0)
-  expect(reads.filter(url => url.includes('.env'))).toEqual([])
+  await expect(file('.env')).toContainText('TOKEN=made-up-for-the-test')
 
   // Thrown away: asked first where it cannot be brought back; else kept, and brought back under Take back.
   await file('.env').getByRole('button', { name: 'Throw away .env' }).click()
