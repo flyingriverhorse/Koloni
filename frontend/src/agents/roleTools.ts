@@ -81,7 +81,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Run commands',
     line: 'tests, builds, git',
     // (0.2.1: no card - Full auto's judge looks at a command, KOLONİ's code limits refuse a few)
-    hint: 'run shell commands - Full auto’s judge looks at the risky ones, no card',
+    hint: 'run shell commands, no card - Full auto’s judge looks at the risky ones, on a CLI run Native its own check',
   },
   {
     name: 'web_search',
