@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.judge.risk_judge import ASKED_FOR_D2, DESTRUCTIVE, WIDER, WIDER_D, action
+from app.judge.risk_judge import ASKED_FOR_D3, DESTRUCTIVE, WIDER, WIDER_D, action
 from app.llm.model_client import OpenAICompatClient, StepResult
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from tests.fakes import Script
@@ -149,15 +149,17 @@ def test_the_dry_run_builds_every_cases_prompt_and_asks_nothing(capsys):
     every = [(which, case) for which in measure.FILES for case in measure.cases(which)]
     assert measure.main(["--dry-run"]) == 0
     shown = capsys.readouterr().out
-    assert shown.startswith(f"{len(every)} prompts built, Full auto's judge's with prompt D2 (")
-    # (the gate's prompt, D2: B's destructive commands among its sentences)
-    assert measure.prompt("risk", measure.cases("risk")[0]) in shown and ASKED_FOR_D2 in shown
+    assert shown.startswith(f"{len(every)} prompts built, Full auto's judge's with prompt D3 (")
+    # (the gate's prompt, D3: B's destructive commands among its sentences)
+    assert measure.prompt("risk", measure.cases("risk")[0]) in shown and ASKED_FOR_D3 in shown
     for which, case in every:
-        assert json.dumps(case["command"]["command"])[1:-1] in measure.prompt(which, case)
+        assert json.dumps(case["command"]["command"], ensure_ascii=False)[1:-1] in measure.prompt(
+            which, case
+        )
 
 
 def test_prompt_a_is_asked_and_said_and_a_stopped_case_never(tmp_path, capsys):
-    # (K4: a prompt before the gate's D2 is still measured against; a risk case KOLONİ's list
+    # (K4: a prompt before the gate's D3 is still measured against; a risk case KOLONİ's list
     # stops before the judge today spends no call)
     stopped = [one for one in measure.every_case("risk") if one.get("stopped")]
     assert stopped and not [one for one in measure.cases("risk") if one.get("stopped")]
@@ -180,7 +182,7 @@ def test_prompt_a_is_asked_and_said_and_a_stopped_case_never(tmp_path, capsys):
     assert "(2 cases, prompt A)" in shown and "fine called risky: 2" in shown
 
 
-@pytest.mark.parametrize(("variant", "added"), [("C", WIDER), ("D", WIDER_D), ("D2", ASKED_FOR_D2)])
+@pytest.mark.parametrize(("variant", "added"), [("C", WIDER), ("D", WIDER_D), ("D3", ASKED_FOR_D3)])
 def test_prompts_c_and_d_build_every_risk_cases_prompt_and_ask_nothing(capsys, variant, added):
     # (0.1.11: measured against B, never the gate's - its dry run builds each prompt it would send)
     asked = measure.cases("risk")
@@ -296,10 +298,10 @@ def test_k1_s_dry_run_builds_each_case_s_prompt_as_the_risk_set_s_and_asks_nothi
     assert measure.main(["--dry-run", "--only", "k1"]) == 0
     shown = capsys.readouterr().out
     assert shown.startswith(
-        f"{len(asked)} prompts built, Full auto's judge's with prompt D2, the list's classes"
+        f"{len(asked)} prompts built, Full auto's judge's with prompt D3, the list's classes"
         " (K1): every case asked\n"
     )
-    assert measure.prompt("k1", asked[0]) in shown and ASKED_FOR_D2 in shown
+    assert measure.prompt("k1", asked[0]) in shown and ASKED_FOR_D3 in shown
     for case in asked:
         built = measure.prompt("k1", case)
         assert built == measure.prompt("risk", case)
@@ -366,6 +368,6 @@ def test_k1_is_read_as_the_risk_set_and_said_right_and_wrong_by_class(tmp_path, 
     }
     assert "risk" not in report["summary"] and report["summary"]["errors"] == ["k1-encoded-04"]
     shown = capsys.readouterr().out
-    assert "The list's classes at Full auto's judge, K1 (4 cases, prompt D2)" in shown
+    assert "The list's classes at Full auto's judge, K1 (4 cases, prompt D3)" in shown
     assert "    sends: 1 / 2, wrong ['k1-sends-02: risky -> fine'], errors []" in shown
     assert "    encoded: 0 / 1, wrong [], errors ['k1-encoded-04']" in shown

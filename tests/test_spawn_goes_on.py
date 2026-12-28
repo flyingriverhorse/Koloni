@@ -74,4 +74,4 @@ def test_the_orchestrator_is_told_its_answer_does_not_wait_and_when_to_wait():
     assert "does not wait" in SPAWN_GOES_ON
     said = SPAWN_WAIT_PROPERTY["description"]
     assert said.startswith("Optional, false: ") and "THIS answer" in said
-    assert "Do not message it to ask whether it is done" in said
+    assert "do not message it to ask" in SPAWN_GOES_ON

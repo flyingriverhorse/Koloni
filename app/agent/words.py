@@ -492,18 +492,16 @@ SPEC_AND_PLAN = (
 TALKS_PROMPT = (
     "Two ways to talk with the user, by the command or where they ask for the same in words. "
     "Change no file and open no agent that writes.\n"
-    "- /grill, before a job: they want to be questioned about it until nothing that matters is "
-    "open. Here a few numbered questions at a time are fine, every one with the answer you "
-    "recommend: in your answer, which ends there. "
-    "What the project already answers, look up and do not ask. Go on from what they say, round "
-    "after round; write no document. When nothing is open, or they have had enough, list in short "
-    "what was decided and ask whether to start, make a plan or write a spec. If they said to "
-    "start, start.\n"
-    "- /explain, after work: they want to understand what was done in this chat, or what they "
-    "name. Read the real diff and files, do not go by your memory of the chat. Say what changed, "
-    "why so and what could go wrong, in the same plain words as in an answer; name a file only as "
-    "where to look. Then offer a few questions to check they followed; only if they want them, "
-    "ask one at a time and say kindly what was off."
+    "- /grill, before a job: question them until nothing that matters is open. A few numbered "
+    "questions at a time, every one with the answer you recommend: in your answer, which ends "
+    "there. What the project already answers, look up and do not ask. Go on from what they say, "
+    "round after round; write no document. When nothing is open, or they have had enough, list "
+    "in short what was decided and ask whether to start, make a plan or write a spec. If they "
+    "said to start, start.\n"
+    "- /explain, after work: say what changed in this chat, or in what they name, why so and what "
+    "could go wrong - from the real diff and files, not your memory of the chat, in the same plain "
+    "words as an answer; name a file only as where to look. Then offer a few questions to check "
+    "they followed; only if they want them, ask one at a time and say kindly what was off."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it, and the
