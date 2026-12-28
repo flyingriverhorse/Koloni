@@ -59,6 +59,8 @@ test('models.md is read and edited on the page, and a research shows its way, it
   await expect(page.getByText(`Reading about ${name}, 1 of 1. Codex pays.`)).toBeVisible()
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   await start.click()
+  // (its request is through: else it would write over what is found below)
+  await expect(page.getByText(`Reading about ${name}, 1 of 1. Codex pays.`)).toBeVisible()
   const found = { name, day: '2026-12-26', text: 'Good at small jobs.', version: null, yours: false }
   now = { ...told, says: [{ ...found, sources: ['https://a.example/1'] }], undo: true }
   await expect(page.getByText('Looked up on the web on 26 Dec.')).toBeVisible()
