@@ -5494,6 +5494,8 @@ export interface components {
             tool_call_id: string | null;
             /** Tools */
             tools: string[];
+            /** Try Round */
+            try_round?: number | null;
             waiting_for: components["schemas"]["WaitingForOut"] | null;
         };
         /** AgentSkills */
@@ -9276,7 +9278,8 @@ export interface components {
          *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
          *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
          *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-         *     of its discard, the folder it kept on disk - one holding what git does not.
+         *     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
+         *     of a candidate.
          */
         MergeTakenOut: {
             /** By */
@@ -9285,6 +9288,7 @@ export interface components {
             left?: string | null;
             /** Said */
             said?: string | null;
+            tried?: components["schemas"]["TriedOut"] | null;
             /**
              * Waits
              * @default false
@@ -11847,6 +11851,25 @@ export interface components {
             tasks: components["schemas"]["BacklogTaskIn"][];
             /** Title */
             title?: string | null;
+        };
+        /**
+         * TriedOut
+         * @description One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
+         *     command printed (None: none), and its round of how many there may be.
+         */
+        TriedOut: {
+            /**
+             * Round
+             * @default 1
+             */
+            round: number;
+            /**
+             * Rounds
+             * @default 1
+             */
+            rounds: number;
+            /** Score */
+            score?: number | null;
         };
         /**
          * TryIn

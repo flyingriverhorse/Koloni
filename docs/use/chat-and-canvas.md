@@ -162,6 +162,7 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - **In the answer** stands one quiet line you can open: "Steps · 2 of 4 done". It stays when the work is over: "4 of 4 steps
   done". A step the Orchestrator left open reads "not ticked", and the line "4 of 5 steps ticked": it may have
   been done all the same. KOLONİ never ticks one itself. "Stopped" stands before it if the answer failed or you stopped it.
+- **On the canvas** the same steps are [a map](#the-map-of-the-steps).
 - **Two requests at work**: the line above the message box is the newest one's.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
@@ -274,12 +275,41 @@ starts does not move the canvas away from what you look at.
 - **Timeline** shows the same request in time: each agent's start, length and waits, also of agents that work on after the
   answer. Its tokens and cost read as in **details**, once nothing of the request is at work.
 
+### The steps as a map { #the-map-of-the-steps }
+
+When you approve a plan, or the Orchestrator lists and numbers three steps or more, the canvas draws the steps in place of the agents.
+Your message is on top; the Orchestrator, beside it or on a narrow canvas under it, says how far it is ("1 of 6 done, 3 at work"), and each step is one box.
+
+![An approved plan on the canvas: the first step is done, three agents work side by side on the three that waited for it, two steps wait, and under them stands when all of it is done](../images/canvas-steps.png)
+
+- **What waits for what** gives each step its place. Steps that wait for nothing stand side by side; one that waits stands under
+  those it waits for. The line is solid once the work waited for is done, and dashed until then. Where the Orchestrator did not say what
+  waits for what, the steps stand one under the other.
+- **A box says at most three things**: the step; its agent, with its model and time; and what it does now, or what came of it.
+- **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it. An agent it
+  opened for no step stands beside the Orchestrator.
+- **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
+  "and 2 more". A score stands only beside one that was measured.
+- **What an agent made**, a page or a picture for example, stands on a card under its step. Click a file to open it.
+- **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
+  done again.
+- **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
+  asks you something, the box says that too.
+- **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
+- **It is done when** stands under the last step: two to four things that are true when the job is done, and what showed each. These are the
+  Orchestrator's own words; KOLONİ did not measure them. One it calls met without saying what showed it gets no tick.
+
+A step's name or line that is cut stands whole under the pointer. In a narrow window the canvas has a tab of its own, beside **Chat**.
+
+Click a step to open its agent's window; one with no agent has nothing to open. The map only shows: it holds no agent back. The
+arrow button, dragging and the **Timeline** work as for any request. A shorter list, one whose steps have no
+numbers (a CLI's own plan, a chat from before 0.2.4), and a request with none are drawn as agents.
+
 **No file changed** on an agent's report means that its role writes, but KOLONİ's record has no file from it. The
 Orchestrator is told the same, so that a claimed change is not passed on to you.
 
 ??? note "More on the canvas"
-    - A plan stands beside your message, and beside the Orchestrator in the answer that does its work
-      ([Plan first](plan-first.md#on-the-canvas)).
+    - A plan stands beside your message ([Plan first](plan-first.md#on-the-canvas)).
     - Files you attached stand beside your message, one under the other - or under it, where the work goes down and the canvas is
       narrow. Five or more are one box, "5 files".
     - A message you sent into an answer that a report started stands right above that answer, its files under it - where

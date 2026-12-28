@@ -37,6 +37,7 @@ from app import git
 from app.agent.ctx import TERMINAL
 from app.db.models import Agent, Conversation, Merge, Message, Project, Role, Run, project_of
 from app.db.settings_models import app_settings
+from app.shapes.serialize import merge_out
 from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
 from app.teams.roles import ALL_TOOLS, LEAD, WRITE, can_change_things, tools_off
@@ -439,6 +440,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     with runner._factory() as session:
         wish.keeps = "remember" in ctx.tools and "remember" not in tools_off(session)
     wish.opened.append(child.agent_id)
+    runner._set_agent(child.cid, child.agent_id, try_round=wish.round)
     wish.role = wish.role or child.role
     if wish.plans or not wish.keeps or "remember" not in child.tools:
         return child
@@ -533,7 +535,7 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     )
     runner._koloni_line(wish.cid, child.run_id, line)
     if finished:
-        _on_card(runner, child.agent_id, line)
+        _on_card(runner, wish, child.agent_id, line)
     told = f"\n\n{line}"
     # (However many the Orchestrator opened - no gate on the user's number -, two at least.)
     if not all(one in wish.done for one in wish.opened):
@@ -568,17 +570,21 @@ def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     return f"\n\n{said}"
 
 
-def _on_card(runner: "AgentRunner", agent: str, line: str) -> None:
+def _on_card(runner: "AgentRunner", wish: Wish, agent: str, line: str) -> None:
     """KOLONİ's measure kept on the candidate's card (`Merge.taken["measured"]`), beside its
-    take_in's record: there after a reload, as the chat's line is.
+    take_in's record: there after a reload, as the chat's line is. Its score and round apart
+    ("tried"): the canvas shows them in the step the candidate works on.
     shortcut: kept, not drawn on the card yet; draw it there if the chat's line is missed."""
+    score = (runner._scored.get(agent) or {}).get("score")
+    tried = {"score": score, "round": wish.round, "rounds": wish.rounds}
     with runner._factory() as session:
         merge = session.scalar(
             select(Merge).where(Merge.agent_id == agent).order_by(Merge.created_at.desc()).limit(1)
         )
         if merge is not None:
-            merge.taken = {**(merge.taken or {}), "measured": line}
+            merge.taken = {**(merge.taken or {}), "measured": line, "tried": tried}
             session.commit()
+            runner.bus.emit(wish.cid, merge.run_id, "merge.updated", merge_out(merge))
 
 
 def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:

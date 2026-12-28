@@ -1179,6 +1179,15 @@ class MergeChoices(BaseModel):
     way: FinishWay | None = None
 
 
+class TriedOut(BaseModel):
+    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
+    command printed (None: none), and its round of how many there may be."""
+
+    score: float | None = None
+    round: int = 1
+    rounds: int = 1
+
+
 class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
@@ -1186,12 +1195,14 @@ class MergeTakenOut(BaseModel):
     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-    of its discard, the folder it kept on disk - one holding what git does not."""
+    of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
+    of a candidate."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
     left: str | None = Field(None, exclude_if=lambda value: value is None)
+    tried: TriedOut | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeOut(Out):
@@ -1301,6 +1312,7 @@ class AgentOut(Out):
     task: str | None
     job: str | None = None  # the short name its opener gave the job
     step: int | None = None  # the number of the step it works on, as the Orchestrator said it
+    try_round: int | None = None  # the round of candidates it was opened in; null: it is none
     depth: int
     status: AgentStatus
     report: str | None

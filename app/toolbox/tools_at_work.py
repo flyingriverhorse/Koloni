@@ -133,10 +133,28 @@ UPDATE_PLAN_SCHEMA = _fn(
                 "required": ["step", "status"],
             },
         },
+        "done_when": {
+            "type": "array",
+            "description": "Two to four things that are true when all of it is done. Left out, "
+            "they stand as you sent them; else send all of them.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "point": {"type": "string", "description": "What is true, for the user."},
+                    "met": {"type": "boolean", "description": "Only with shown_by."},
+                    "shown_by": {
+                        "type": "string",
+                        "description": "What showed it (14 of 14 tests pass), or that it was not "
+                        "tried.",
+                    },
+                },
+                "required": ["point", "met"],
+            },
+        },
     },
     ["steps"],
 )
-PLAN_SHOWN = "Plan shown to the user: step {k} of {m}."
+PLAN_SHOWN = "Plan shown to the user: {k} of {m} completed."
 # spawn_agent's and message_agent's, for the one that has update_plan (`Agent.step`).
 STEP_PROPERTY = {"type": "integer", "description": "The id of your update_plan step this is for."}
 # The Orchestrator's rule beside the tool (`ContextMixin._history_system`, where it is offered):
@@ -146,9 +164,10 @@ STEP_PROPERTY = {"type": "integer", "description": "The id of your update_plan s
 STEPS_PROMPT = (
     "For a job of three steps or more, show the user your steps with update_plan before you begin: "
     "they watch it while you work. Mark each completed as soon as it is done, before you start the "
-    "next, and the last one too, before your closing words. When a check finds a fault in a "
-    "completed step, that step is inProgress again, with why - no new step - and a step that has "
-    "to check it again is pending. A small job or a question needs none."
+    "next, and the last one too, before your closing words. Say with the first list, in done_when, "
+    "how one will see that the job is done, and at its end what showed each point. When a check "
+    "finds a fault in a completed step, that step is inProgress again, with why - no new step - "
+    "and a step that has to check it again is pending. A small job or a question needs none."
 )
 
 # ...and in an answer a report woke, the request's list as it stood (`LeadToolsMixin._steps_told`).

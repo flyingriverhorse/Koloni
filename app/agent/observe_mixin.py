@@ -24,7 +24,7 @@ from app.agent.merge import (
     _as_dict,
     _file_now,
 )
-from app.agent.plan_list import marked, shown_steps
+from app.agent.plan_list import brought_up, marked, shown_steps
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISHED
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
@@ -532,11 +532,12 @@ class ObserveMixin:
         an approved plan's work that plan's steps are the request's: it only marks those it has in
         their words (`marked`), and shows as it is in its window alone."""
         with self._factory() as session:
-            last, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
-        if approved:
-            steps = marked(steps, last)
+            last, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        # (Codex numbers none: one that goes on with a numbered list keeps its numbers.)
+        steps = marked(steps, last) if approved else brought_up(steps, last, {})[0]
         if steps != last or not approved:
-            self._note(ctx, transcript, "update_plan", {"steps": steps}, "succeeded", None)
+            kept = {"steps": steps} | ({"done_when": points} if points else {})
+            self._note(ctx, transcript, "update_plan", kept, "succeeded", None)
             await self._document_marked(ctx, steps, approved)
 
     async def _observe(

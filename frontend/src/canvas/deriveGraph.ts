@@ -17,6 +17,7 @@ import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
+import type { GoalData, StepData } from './planMap'
 
 export type NodeKind =
   | 'request'
@@ -29,6 +30,9 @@ export type NodeKind =
   // A file the user attached to the turn's message (slice 85b), beside its request; past FOLD_FILES of them, a box of them.
   | 'attachment'
   | 'files'
+  // A step of the request's list, and when all of it is done (planMap.ts).
+  | 'step'
+  | 'goal'
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
 export const FOLD_FILES = 4
@@ -137,7 +141,13 @@ export interface GraphNode {
   parent?: string
   /** When a discussion began: laid out in that order (layout.ts). */
   at?: string
+  /** The nodes of the agents it stands for (planMap.ts): one of them selected, it is. */
+  holds?: string[]
+  /** How big it is drawn, where its words make that. */
+  size?: { width: number; height: number }
   data:
+    | StepData
+    | GoalData
     | RequestData
     | AgentData
     | DiscussionData
@@ -168,6 +178,8 @@ export interface GraphEdge {
   waits?: boolean
   /** From the agent whose report had findings to the one they were handed to: how many. */
   findings?: number
+  /** On a map of steps: whether what is waited for is done. */
+  step?: 'done' | 'waits'
   /** K-shared-bagli: an agent's line to its card, in its colour. */
   shared?: { colour: string; dotted?: boolean }
   /**
@@ -233,7 +245,7 @@ function wonders(agent: Agent, state: ConvState): boolean {
 }
 
 /** That question's first line: its box says it waits for your answer, and what it asks is under the pointer. */
-function askedLine(agent: Agent, state: ConvState): string | undefined {
+export function askedLine(agent: Agent, state: ConvState): string | undefined {
   const asked = state.questions.find(q => q.agent_id === agent.id && q.status === 'pending')
   return asked && firstLine(asked.question)
 }
@@ -262,7 +274,7 @@ function asks(agent: Agent, state: ConvState): boolean {
 const attentionOf = (agent: Agent, state: ConvState) => asks(agent, state) || wantsSecret(agent, state)
 
 /** The state an agent node shows. */
-function statusOf(agent: Agent, run: Run, state: ConvState): AgentData['status'] {
+export function statusOf(agent: Agent, run: Run, state: ConvState): AgentData['status'] {
   if (asks(agent, state)) return 'waiting_approval'
   if (agent.depth > 0) return agent.status
   if (run.status !== 'running' && run.status !== 'waiting_approval') return run.status
