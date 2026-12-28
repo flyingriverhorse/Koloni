@@ -38,7 +38,7 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     DASH.findings,
     'var(--warn)',
     1.5,
-    'Findings handed on: from the agent - or the step - that found them to the one given them',
+    'Findings handed on: from the agent - or the step - that found them to the one that mends them, and how many. It moves while they are being mended, and is gone once that agent, or a new one of its role, has looked again',
   ],
   [
     DASH.talkLine,

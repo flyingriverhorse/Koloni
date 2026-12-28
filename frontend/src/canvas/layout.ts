@@ -1,5 +1,5 @@
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
-import { draggedLine, isMap, mapSize, planLayout } from './planLayout'
+import { STEP_W, backRoom, draggedLine, isMap, mapSize, planLayout } from './planLayout'
 import type { SharedData } from './sharedColumn'
 
 /** How the lines that are not plain are dashed: on the canvas, and in its legend. */
@@ -551,10 +551,12 @@ export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, 
 /** How far left the lines beside the rows go. */
 export const leftmost = ({ ways, trunks }: Pick<Layout, 'ways' | 'trunks'>) =>
   Math.min(...Object.values(ways).map(way => way.x), ...Object.values(trunks).flatMap(line => line.map(p => p.x)))
-/** How far right of the boxes, and under them, a line that goes back to an earlier step runs, with what it says. */
-export const farthest = ({ trunks }: Pick<Layout, 'trunks'>): Point => {
+/** How far right of the boxes, and under them, a line that goes back to an earlier step runs, with what it says - and one
+ *  from an agent of a step to another. */
+export const farthest = (nodes: GraphNode[], { positions, trunks }: Pick<Layout, 'positions' | 'trunks'>): Point => {
   const corners = Object.values(trunks).flat()
-  return { x: Math.max(...corners.map(p => p.x)) + SAID / 2, y: Math.max(...corners.map(p => p.y)) }
+  const beside = nodes.flatMap(node => (backRoom(node) ? [positions[node.id].x + STEP_W + backRoom(node)] : []))
+  return { x: Math.max(...beside, ...corners.map(p => p.x + SAID / 2)), y: Math.max(...corners.map(p => p.y)) }
 }
 const SAID = 72
 
@@ -565,7 +567,7 @@ function reachOf(nodes: GraphNode[], { positions, sizes, ways, trunks }: Layout)
     .map(n => ({ ...positions[n.id], ...(sizes[n.id] ?? sizeOf(n, () => NODE)) }))
   const left = Math.min(...boxes.map(b => b.x), leftmost({ ways, trunks }) - EDGE)
   const top = Math.min(...boxes.map(b => b.y))
-  const far = isMap(nodes) ? farthest({ trunks }) : { x: -Infinity, y: -Infinity }
+  const far = isMap(nodes) ? farthest(nodes, { positions, trunks }) : { x: -Infinity, y: -Infinity }
   return {
     width: Math.max(far.x, ...boxes.map(b => b.x + b.width)) - left,
     height: Math.max(far.y, ...boxes.map(b => b.y + b.height)) - top,

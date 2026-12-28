@@ -136,21 +136,27 @@ export function LaneEdge({
   const spot = (sourcePosition === Position.Bottom && targetPosition === Position.Bottom
     ? flip(outerSpot(corners.map(flip)))
     : outerSpot(corners)) ?? { x, y }
-  // Where it meets a box's side (`points`).
-  const side = data?.map
-    ? undefined
-    : data?.points?.find((p, i, all) => (all[i + 1] ?? all[i - 1]).y === p.y && (i === 0 || i === all.length - 1))
+  const side = data?.map ? undefined : sideIn(data?.points)
   return (
     <>
       {/* (At work, on a trunk with others: not through its dashes.) */}
-      {side && animated && <path d={path} fill="none" stroke="var(--bg)" strokeWidth={4} />}
+      {animated && (side || data?.findings !== undefined) && (
+        // (Whole: React Flow dashes every path of a line at work.)
+        <path d={path} fill="none" stroke="var(--bg)" strokeWidth={4} style={{ strokeDasharray: 'none' }} />
+      )}
       <BaseEdge id={id} path={path} {...arrowOf(markerEnd, data)} style={style} />
       {side && !data?.messages && <circle cx={side.x} cy={side.y} r={3} fill={style?.stroke} />}
       {data?.messages && <TalkLabel id={id} data={data} x={spot.x} y={spot.y} points={corners} />}
-      {data?.findings !== undefined && <FindingsLabel data={data} x={x} y={y} />}
+      {data?.findings !== undefined && (
+        <FindingsLabel data={data} x={x} y={y} from={sourcePosition} to={targetPosition} />
+      )}
     </>
   )
 }
+
+/** Where a line of a group in rows meets a box's side. */
+const sideIn = (points?: Pt[]) =>
+  points?.find((p, i, all) => (all[i + 1] ?? all[i - 1]).y === p.y && (i === 0 || i === all.length - 1))
 
 const flip = <T extends Pt | null>(p: T) => (p && { x: p.y, y: p.x }) as T
 
@@ -171,6 +177,9 @@ const through = (points: Pt[]): string =>
 
 type Ends = Pick<EdgeProps<Line>, 'sourceX' | 'sourceY' | 'targetX' | 'targetY' | 'sourcePosition' | 'targetPosition'>
 
+/** How far from the middle of its box a line says how many findings it carries. */
+const FOUND_BY = 48
+
 /** A line's path past a row, and its label: how many findings on its leg out to the column, talk's count in the column. */
 function roundPath(
   { sourceX, sourceY, targetX, targetY }: Ends,
@@ -181,8 +190,10 @@ function roundPath(
   const turns = cornersOf({ x: sourceX + (way.beside ?? 0), y: sourceY }, { x: targetX, y: targetY }, way)
   const [, out, side, over] = turns
   const corners = way.beside ? [source, ...turns] : turns
+  // (By the box that found them: further on those of others beside it run along.)
+  const by = Math.max(-FOUND_BY, Math.min(FOUND_BY, (side.x - out.x) / 2))
   return findings && out.x !== side.x
-    ? [through(corners), (out.x + side.x) / 2, out.y]
+    ? [through(corners), out.x + by, out.y]
     : [through(corners), side.x, (side.y + over.y) / 2]
 }
 
@@ -201,6 +212,21 @@ function mapPath(points: Pt[]): [string, number, number] {
   return [through(points), (from.x + to.x) / 2, (from.y + to.y) / 2]
 }
 
+/** Findings back to an earlier step, and how many: on the part no other to that step runs on, before the lane outside the
+ *  boxes - or, right beside it, where it comes to that. */
+function backPath(points: Pt[]): [string, number, number] {
+  const out = points[0].y === points[1].y ? 'x' : 'y'
+  const lane = Math.max(...points.map(p => p[out]))
+  const at = points.findIndex(p => p[out] === lane)
+  if (at < 2) return [through(points), points[at].x, points[at].y]
+  // (On its longest level part: over an upright one the words lie on the box beside it.)
+  const [from, to] = points
+    .slice(1, at + 1)
+    .map((p, i) => [points[i], p])
+    .reduce((most, leg) => (Math.abs(leg[1].x - leg[0].x) > Math.abs(most[1].x - most[0].x) ? leg : most))
+  return [through(points), (from.x + to.x) / 2, (from.y + to.y) / 2]
+}
+
 /**
  * A lane's path, and where React Flow would label it. Out of one card's right and into another's right side - two one over
  * the other joined round their right (`lineOf`) -, with talk on it: a bracket ARC_HOOK out, its count clear of both
@@ -208,13 +234,13 @@ function mapPath(points: Pt[]): [string, number, number] {
  * row (`way`): round it.
  */
 export function lanePath(ends: Ends, data?: LineData): [string, number, number] {
-  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = ends
-  const from = sourcePosition === Position.Left ? Position.Right : sourcePosition
+  const { sourceX, sourceY, targetX, targetY, sourcePosition: from, targetPosition } = ends
   const across = from === Position.Right && targetPosition === Position.Left
   const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
   const bracket = from === targetPosition && !!data?.messages
+  if (data?.findings !== undefined) return foundPath(ends, data)
   if (data?.points) return trunkPath(data.points, data.map)
-  if (data?.way) return roundPath(ends, data.way, data.findings !== undefined)
+  if (data?.way) return roundPath(ends, data.way, false)
   const down = from === Position.Bottom && targetPosition === Position.Top && sourceX !== targetX
   const [path, x, y] = getSmoothStepPath({
     sourceX,
@@ -234,17 +260,31 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
   return [path, x, y]
 }
 
+/** Findings, where the layout found their way; else straight to the box beside; or, past others of a column, round its right:
+ *  on one line with those of the others, how many by the box that found them. */
+function foundPath(ends: Ends, { points, way }: LineData): [string, number, number] {
+  if (points) return backPath(points)
+  if (way) return roundPath(ends, way, true)
+  const round = ends.sourcePosition === ends.targetPosition
+  const [path, x, y] = getSmoothStepPath({ ...ends, borderRadius: 8, ...(round && { offset: ARC_HOOK }) })
+  return round && ends.sourcePosition === Position.Right ? [path, ends.sourceX + ARC_HOOK, ends.sourceY] : [path, x, y]
+}
+
 /** Where a line's arrow goes: at its end, or - drawn from the end it goes to (`turned`) - at its start. */
 const arrowOf = (marker: string | undefined, data: LineData | undefined) =>
   data?.turned ? { markerStart: marker } : { markerEnd: marker }
 
-/** How many findings a line carries, in its colour. */
-function FindingsLabel({ data, x, y }: { data: LineData; x: number; y: number }) {
+/** How many findings a line carries, in its colour: on it - beside it where it runs straight from one box to the next, so
+ *  that it is seen (slice 84d). */
+function FindingsLabel({ data, x, y, from, to }: { data: LineData; from: Position; to: Position } & Pt) {
+  const across = from === Position.Left || from === Position.Right
+  const beside = across ? '-50%, calc(-100% - 6px)' : '6px, -50%'
+  const by = data.points || data.way || from === to ? '-50%, -50%' : beside
   return (
     <EdgeLabelRenderer>
       <div
         className={`edge-arc nodrag nopan${data.faded ? ' edge-faded' : ''}`}
-        style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+        style={{ transform: `translate(${by}) translate(${x}px, ${y}px)` }}
       >
         {data.findings} finding{data.findings === 1 ? '' : 's'}
       </div>
