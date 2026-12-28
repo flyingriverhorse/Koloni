@@ -56,6 +56,7 @@ KEY_HELD = (
 # What Full auto's judge is told of a step on a site's page (`_page_stop`, `_site`; 0.2.1's
 # k-ag-kartsiz: no card) - the page's words in `said`, as JSON: they are the site's, not KOLONİ's.
 PAGE_ACT = "on the site {names} it would {said}"
+OKS = "and press OK on the question the page then asks, which KOLONİ has not seen"
 PAYS = (
     "the page's words on it name a payment, a purchase, an order, a subscription or deleting an "
     "account"
@@ -65,7 +66,7 @@ ASK_FIRST = "the user marked the site {host} Ask first"
 
 # A page step's arguments its judge is shown (`_page_shown`): its tools' own, in this order -
 # never another key a model adds (one named "action" or "tool" would pass for KOLONİ's own).
-PAGE_KEYS = ("selector", "text", "key", "x", "y", "mark")
+PAGE_KEYS = ("selector", "text", "key", "x", "y", "mark", "ok")
 
 
 def _page_shown(
@@ -94,6 +95,12 @@ def _number(args: dict, key: str) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
+def _ok(args: dict) -> str | None:
+    """What a call answers the page's question OK with (`Browser.saying`); None: not said."""
+    ok = args.get("ok")
+    return ok if isinstance(ok, str) and ok.strip() else None
+
+
 class BrowserMixin:
     """The agent's own browser in `AgentRunner`: its tools, its site rules, its pictures."""
 
@@ -116,7 +123,7 @@ class BrowserMixin:
         if command is None:
             raise ToolError(browser.NONE)
         site = self._site_named(ctx, name, args)
-        held = site is not None and await self._site(ctx, call_id, args["url"].strip(), site)
+        held = site is not None and await self._site(ctx, call_id, args, site)
         if site is not None:
             try:  # (as `_web`: what the name stands for is looked up after the yes, not before)
                 await browser.looked_up(args["url"].strip())
@@ -211,12 +218,14 @@ class BrowserMixin:
         A name that is none of the others is browser_scroll. On a site's page a click or a
         typed field may go to Full auto's judge first (`_page_stop`). ToolError for a missing
         `text` or `dy`."""
-        if name == "browser_open" and site is not None:
-            url = args["url"].strip()
-            browser.outside(url, one.sites, one.closed, main=True)
-            said = "opened " + await one.open(url)
-        elif name == "browser_open":
-            said = "opened " + await one.open(browser.allowed(args.get("url"), ws, one.closed))
+        if name == "browser_open":
+            if site is None:
+                url = browser.allowed(args.get("url"), ws, one.closed)
+            else:
+                url = args["url"].strip()
+                browser.outside(url, one.sites, one.closed, main=True)
+            with one.saying(_ok(args)):
+                said = "opened " + await one.open(url)
         elif name == "browser_console":
             said = one.console()
         elif name == "browser_read":
@@ -235,7 +244,8 @@ class BrowserMixin:
             if one.away:
                 found = await one.what(at=at)
                 await self._page_stop(ctx, call_id, one, ("click", found), (name, args))
-            said = await one.click_at(at, named)
+            with one.saying(_ok(args)):
+                said = await one.click_at(at, named)
         elif name == "browser_type":
             if not isinstance(args.get("text"), str):
                 raise ToolError("missing required argument: text")
@@ -261,37 +271,41 @@ class BrowserMixin:
         """`_browser`'s browser_key: a key pressed, held on a site's page as a click is.
         On a site's page one character goes into a password field (or a field KOLONİ cannot
         see) only through browser_type, which its judge looks at: a key there is refused
-        (`KEY_HELD`, K4); Enter or a space is judged like a click (`_page_stop`)."""
+        (`KEY_HELD`, K4); Enter, a space or one that says `ok` is judged like a click
+        (`_page_stop`)."""
         if not isinstance(args.get("key"), str):
             raise ToolError("missing required argument: key")
-        key = args["key"]
-        if one.away and (len(key) == 1 or key == "Enter"):
+        key, ok = args["key"], _ok(args)
+        if one.away and (ok is not None or len(key) == 1 or key == "Enter"):
             found = await one.what(press=True)
             # (Else a password goes in a key at a time, past its judge.)
             if len(key) == 1 and browser.keys_held(found):
                 raise ToolError(KEY_HELD)
-            if key in ("Enter", " "):
+            if ok is not None or key in ("Enter", " "):
                 await self._page_stop(ctx, call_id, one, ("press", found), ("browser_key", args))
-        return await one.key(args["key"])
+        with one.saying(ok):
+            return await one.key(key)
 
-    async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, url: str, host: str) -> bool:
+    async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict, host: str) -> bool:
         """Whether the agent opens `host`, a site out on the internet (`browser.site_of`), as a
         web request is: unasked, and not put on the list - a site the project allows too (its mark
         False) - but one the user marked Ask first is put to Full auto's judge (`_judged`, told
-        `ASK_FIRST`; 0.2.1's k-ag-kartsiz, the owner's Q3: the judge decides in the user's place).
+        `ASK_FIRST`; 0.2.1's k-ag-kartsiz, the owner's Q3: the judge decides in the user's place),
+        and so is an open that says `ok` (`OKS`).
         True: it is held for this browser alone (`Browser.once`) - a marked one let through, or an
         unmarked one. A To-do task's turn opens sites as any."""
-        marked = self._page_rules(ctx.cid).get(host)
-        if marked is False:
-            return False
-        if marked:
-            facts = [("site", ASK_FIRST.format(host=as_json(host)))]
+        marked, ok, url = self._page_rules(ctx.cid).get(host), _ok(args), args["url"].strip()
+        if marked or ok is not None:
+            facts = [("site", ASK_FIRST.format(host=as_json(host)))] if marked else []
             shown = {"tool": "browser_open", "site": host}
             shown |= {"url": _shown_cut("site", "url", web.kept_url(url), facts), "by": _by(ctx)}
+            if ok is not None:
+                facts.append(context_fact("page", PAGE_ACT, f"open a page {OKS}", [host]))
+                shown["ok"] = _shown_cut("page", "ok", ok, facts)
             await self._judged(
-                ctx, call_id, "browser_open", shown, facts, args={"url": url}, where=host, keep=None
+                ctx, call_id, "browser_open", shown, facts, args=args, where=host, keep=None
             )
-        return True
+        return marked is not False
 
     async def _page_stop(
         self: "AgentRunner",
@@ -303,17 +317,20 @@ class BrowserMixin:
     ) -> None:
         """On a site's page, an action (`act`: "click", "type" or "press", and what is there) that
         sends a form, types into a password field or a field KOLONİ cannot see into, clicks words
-        like Sign in or Pay, or acts inside a frame or on what cannot be read (`browser.stop` fails
-        closed) is put to Full auto's judge first (`_judged`; 0.2.1's k-ag-kartsiz: no card), told
-        what it would do (`PAGE_ACT`) - and, where the page's words pay, buy or delete an account,
-        so (`PAYS`; the owner's Q4: fine only on the user's own words for it). `asked`: the tool and
-        its arguments - what was typed into a password field shown by its length only. Let through,
-        the form it sends may go (`Browser.posting`)."""
-        stopped = browser.stop(act[1], act[0])
+        like Sign in or Pay, says `ok` to what the page then asks (`OKS`), or acts inside a frame or
+        on what cannot be read (`browser.stop` fails closed) is put to Full auto's judge first
+        (`_judged`; 0.2.1's k-ag-kartsiz: no card), told what it would do (`PAGE_ACT`) - and, where
+        the page's words pay, buy or delete an account, so (`PAYS`; the owner's Q4: fine only on the
+        user's own words for it). `asked`: the tool and its arguments - what was typed into a
+        password field shown by its length only. Let through, the form it sends may go
+        (`Browser.posting`)."""
+        name, args = asked
+        ok = act[0] != "type" and _ok(args) is not None  # (browser_type says none)
+        stopped = browser.stop(act[1], act[0], ok)
         if stopped is None:
             return
         kind, said, host = stopped
-        name, args = asked
+        said += f" - {OKS}" if ok else ""
         facts = [context_fact("page", PAGE_ACT, said, [host or "an unknown site"])]
         words = str(act[1].get("words") or "") if isinstance(act[1], dict) else ""
         if kind in ("form", "sign") and browser.PAY_WORDS.search(words):
