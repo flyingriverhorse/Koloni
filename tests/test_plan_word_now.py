@@ -12,7 +12,7 @@ from app.agent.chain import work_message
 from app.agent.plan_document import approved_steps
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.words import APPROVED, approved_text
-from app.db.models import Agent, Message, Question, Role, Run, Skill
+from app.db.models import Agent, Message, Question, Run, Skill
 from app.db.models import now as at_now
 from app.memory import preference_words
 from app.toolbox.tools_at_work import NOT_THEIRS, OWN_SENTENCE, OWN_WORDS, STEPS_SO_FAR
@@ -160,13 +160,11 @@ def test_their_answer_in_the_work_names_a_role_as_under_a_message_of_theirs(
     wait_run(client, cid, work)
     _translator_off(client)
     with client.app.state.session_factory() as session:
-        # (one an agent made in that work, switched off since: no answer in it opens that)
-        session.add(Role(name="Pusher", tools=[], created_by_agent=True, enabled=False))
         lead_id = session.query(Agent.id).filter_by(run_id=work, depth=0).scalar()
 
         def named(**row):
             about = {"run_id": work, "agent_id": lead_id, "status": "answered"}
-            asked = {"question": "The Translator?", "options": ["Use the Translator", "Pusher"]}
+            asked = {"question": "The Translator?", "options": ["Use the Translator", "No"]}
             one = Question(**about | asked | {"answered_at": at_now()} | row)
             session.add(one)
             session.flush()
@@ -177,7 +175,7 @@ def test_their_answer_in_the_work_names_a_role_as_under_a_message_of_theirs(
 
         assert named(answer="the Translator") == {"translator"}
         assert named(answer="Use the Translator") == {"translator"}  # (picked: as ever)
-        assert named(answer="Pusher") == named(answer="No") == frozenset()
+        assert named(answer="No") == frozenset()
         # (none of theirs: gone on unanswered, the Orchestrator's, KOLONİ's own card, a redo's)
         for row in (
             {"status": "went_on"},

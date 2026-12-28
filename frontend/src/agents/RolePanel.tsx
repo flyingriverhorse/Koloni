@@ -424,7 +424,7 @@ function knowledgeSaver(saves: Saves, actions: KnowledgeActions | undefined, onP
   }
 }
 
-/** What is to be known of it before its tabs: made by an agent, at work, off, or that it could not run now. */
+/** What is to be known of it before its tabs: at work, off, or that it could not run now. */
 function RoleNotes({
   role,
   runs,
@@ -435,7 +435,6 @@ function RoleNotes({
   const where = providers.find(one => one.name === runs?.provider_name)
   return (
     <>
-      {role.created_by_agent && <span className="tag tag-accent">Created by an agent</span>}
       {!!working && <p className="ag-note">{working} at work now.</p>}
       {!role.enabled && <p className="ag-note">Off: it opens only in a chat where you name it.</p>}
       {runs?.cannot_run && (

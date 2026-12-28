@@ -69,7 +69,6 @@ from app.teams.roles import (
     can_change_things,
     closed,
     list_roles,
-    role_tools,
     shown_name,
     title_of,
 )
@@ -93,7 +92,6 @@ SPENT = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_creation
 # project has somewhere to send it (`_lead_tools`), at its limits.
 COLLABORATION_TOOLS = (
     "spawn_agent",
-    "create_role",
     "add_skill",
     "ask_user",
     "message_agent",
@@ -175,7 +173,6 @@ class NativeMixin:
         queued, and as running once it has it.
         Each start of the CLI goes by the Tools page as it is now: an agent sent on after its report
         still has the tools it began with."""
-        ctx = self._bounded(ctx)
         still = self._now(ctx)
         ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool in still))
         if refused := self._native_refused(ctx):
@@ -295,9 +292,9 @@ class NativeMixin:
             named = self._named(session, ctx.run_id)
             lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             caps = self._caps(ctx)
-            for role in list_roles(session, ctx.cid):
+            for role in list_roles(session):
                 name = inside_name(role.name)
-                capped = role_tools(session, role, caps)
+                capped = [t for t in role.tools if t in caps]
                 if copilot:
                     tools, held = copilot_tools(capped, withheld)
                 else:

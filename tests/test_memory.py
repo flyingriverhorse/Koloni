@@ -30,7 +30,6 @@ from app.agent.words import (
     FAULTS_YOURS,
     OWN_TESTS,
     REVIEW_YOURS,
-    ROLE_TO_KEEP,
     TALK_PROMPT,
     TALKS_PROMPT,
     TESTS_YOURS,
@@ -47,6 +46,7 @@ from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN
 from app.toolbox.tools import (
     MESSAGE_FOR,
     OPENED_TOGETHER,
+    ROLES_BY_THE_USER,
     SAME_WORK,
     SERVING_TOOLS,
 )
@@ -129,7 +129,7 @@ def plain(value, root: str):
             value = value.replace(real, "<root>")
         # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
         # (k-hafiza); a sub-agent's question (B-182); its report's headings (K-devir-1); how much a
-        # sub-agent gets (K-brief-kalitesi) and when a role is made to be kept (0.2.4); "ran:"
+        # sub-agent gets (K-brief-kalitesi); "ran:"
         # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
         for later in (
             *("\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
@@ -139,8 +139,7 @@ def plain(value, root: str):
                 for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
             ),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
-            *(" " + RAN, "\n\n" + ROLE_TO_KEEP),
-            *(" " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
+            *(" " + RAN, " " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
             *("\n\n" + handoff.HEAD, " " + ASKED_IN_WORDS),
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
@@ -198,20 +197,6 @@ def without_memory(tools):
         # one more input each, no other word.)
         for later_input in ("background", "keep_running", "quiet_minutes"):
             tool["function"].get("parameters", {}).get("properties", {}).pop(later_input, None)
-        if tool["function"]["name"] == "create_role":
-            listed = tool["function"]["parameters"]["properties"]["tools"]
-            listed["description"] = (
-                listed["description"]
-                .replace(", remember, recall, learn, lookup", "")  # (the last two: k-uzman-kutucuk)
-                .replace(", web_search, http_request, read_page, notify", "")
-                .replace(", open_room", "")
-                .replace(", add_skill", "")
-                .replace(", ask_folder", "")
-                .replace(", read_backlog, add_task, change_task, assess_task", "")
-            )
-            # An expert's knowledge (K-uzman) and `checks` (0.2.4) came later: inputs, no other word.
-            for later_input in ("knows", "sources", "checks"):
-                tool["function"]["parameters"]["properties"].pop(later_input, None)
         # Later sentences: sub-agents opened together work beside each other (K-koordinasyon);
         # when a message to an agent is for (step 4's S3).
         for later in (f" {OPENED_TOGETHER}", f" {SAME_WORK}", f" {MESSAGE_FOR}"):
@@ -245,6 +230,8 @@ def without_memory(tools):
             tool["function"]["parameters"]["properties"].pop("effort", None)
             # And whose findings it carries (slice 84c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("findings_from", None)
+            # And who makes a role (0.2.4): the last line.
+            fn["description"] = fn["description"].removesuffix(f"\n{ROLES_BY_THE_USER}")
             name = "Security reviewer"
             tool["function"]["description"] = tool["function"]["description"].replace(
                 f"\n- {name} — {BUILTIN_ROLES[name].description}", ""

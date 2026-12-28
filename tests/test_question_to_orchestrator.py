@@ -718,12 +718,10 @@ def test_no_name_makes_the_question_note_read_as_the_users_word(make_client, wai
         assert said.startswith(lead_questions.QUESTION_HEAD)
         assert not [p for p in TOLD if said.casefold().startswith(p.casefold())], said
     holder: dict = {}
-    role = {"name": name, "description": "d", "instructions": "i"}
     client, _model = made(
         make_client,
         {
             "Lead": [
-                step(call("create_role", {**role, "tools": ["read_file", "ask_user"]}, "c1")),
                 step(bg(name, "review", "s1")),
                 *read_then(holder, tell(name, "Strict.")),
                 text("ok"),
@@ -733,6 +731,8 @@ def test_no_name_makes_the_question_note_read_as_the_users_word(make_client, wai
         },
         holder,
     )
+    role = {"name": name, "description": "d", "tools": ["read_file", "ask_user"]}
+    assert client.post("/api/roles", json=role).status_code == 201
     cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
     snap = answered_snap(client, cid)

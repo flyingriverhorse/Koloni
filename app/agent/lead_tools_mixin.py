@@ -16,7 +16,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import chat_roles, plan_document, plan_list
+from app.agent import plan_document, plan_list
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -26,11 +26,9 @@ from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
     AGENT_TERMINAL,
-    OWN_ROLES,
     PLAN_KEPT,
     PLAN_LISTED,
     PLAN_STEPS,
-    ROLE_TO_KEEP,
     SPEC_AND_PLAN,
     TALKS_PROMPT,
     approved_text,
@@ -55,7 +53,7 @@ from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
-from app.teams.roles import LEAD, closed, find_role, list_roles, title_of
+from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
@@ -96,7 +94,6 @@ from app.toolbox.tools_at_work import (
     STEP_PROPERTY,
     STEPS_SO_FAR,
     SUGGEST_PREFERENCE_SCHEMA,
-    SUGGEST_ROLE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
@@ -181,9 +178,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
         with self._factory() as session:
-            # (from the start where it may make one: a CLI's tools are listed once)
-            if "create_role" in ctx.tools or chat_roles.ready(session, ctx.cid):
-                schemas.append(SUGGEST_ROLE_SCHEMA)
             named = self._opens_agents(ctx) and self._said_in_chat(session, ctx.run_id)
             if named:  # (closed again too)
                 schemas.append(CLOSE_ROLE_SCHEMA)
@@ -212,13 +206,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return await self._ask_advisor(ctx, args)
         if name == "note_decision":
             return self._note_decision(ctx, call_id, args)
-        if name == "suggest_role":
-            with self._factory() as session:
-                note = chat_roles.suggest(session, ctx, args)
-                session.commit()
-                payload = message_out(note)
-            self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-            return "Proposed in the chat. The user decides whether to keep it."
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
         if name == "note_model":
@@ -678,19 +665,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         )
         return made
 
-    def _roles_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
-        """When to make a role to keep, and which open ones are the user's own, for their work."""
-        named = self._named(session, ctx.run_id)
-        own = [
-            f"- {title_of(role.name)}: {_line(role.description) or 'see its name'}"
-            for role in list_roles(session, ctx.cid)
-            if not (role.builtin or role.chat_id or role.came_with or closed(role, named))
-        ]
-        return "\n\n".join(
-            [ROLE_TO_KEEP] * ({"create_role", "suggest_role"} <= has)
-            + [OWN_ROLES.format(roles="\n".join(own))] * ("spawn_agent" in has and bool(own))
-        )
-
     def _opened_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
         """The roles that are off and open in this chat now, a line for each (`ROLE_OPEN_HERE`):
         a CLI may read close_role's description only once it reaches for the tool (seen live:
@@ -698,7 +672,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if "close_role" not in has:
             return ""
         names = self._named(session, ctx.run_id)
-        here = [role.name for role in list_roles(session, ctx.cid) if role.name.casefold() in names]
+        here = [role.name for role in list_roles(session) if role.name.casefold() in names]
         return "\n".join(ROLE_OPEN_HERE.format(role=title_of(name)) for name in here)
 
     # --- suggest_preference -------------------------------------------------

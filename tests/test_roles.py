@@ -29,7 +29,7 @@ def test_effective_tools_is_the_intersection_in_a_fixed_order():
 def test_can_change_things():
     assert can_change_things(["read_file", "edit_file"]) is True
     assert can_change_things(["run_command"]) is True
-    assert can_change_things(READ + ["spawn_agent", "create_role"]) is False
+    assert can_change_things(READ + ["spawn_agent", "add_skill"]) is False
 
 
 def test_built_in_roles_match_the_design():
@@ -91,7 +91,7 @@ def test_built_in_roles_exist_after_startup(client):
     listed = client.get("/api/roles").json()
     assert [r["name"] for r in listed] == [*BUILTIN_ROLES]
     assert len(BUILTIN_ROLES) == 6
-    assert all(r["builtin"] and not r["created_by_agent"] for r in listed)
+    assert all(r["builtin"] for r in listed)
     assert roles(client)["Reviewer"]["tools"] == [
         *READ,
         "run_command",

@@ -1,6 +1,5 @@
 """The agent's tools: schemas sent to the model and the code that runs them."""
 
-import copy
 import difflib
 import json
 import re
@@ -10,7 +9,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import DIAGRAM, INSTRUCTIONS_FOR, LEAD, WRITE, title_of
+from app.teams.roles import DIAGRAM, LEAD, WRITE, title_of
 from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.arguments import PICK_PROPERTIES
@@ -160,50 +159,6 @@ TOOL_SCHEMAS.append(
         ["path"],
     )
 )
-CREATE_ROLE_SCHEMA = _fn(
-    "create_role",
-    "Use a fitting role first. If none fits, make one for this chat only. Give it just what it "
-    "needs from your own tools, servers and skills, also to try what it reports. Also for somebody "
-    'the user wants for work that comes back ("every month"): make the role before the first '
-    "round, and have an agent in it do that round.",
-    {
-        "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
-        "description": {"type": "string", "description": "One line: what the role is for."},
-        "instructions": {"type": "string", "description": INSTRUCTIONS_FOR},
-        "tools": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Tool names from your role.",
-        },
-        "servers": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "MCP server names.",
-        },
-        "skills": {"type": "array", "items": {"type": "string"}, "description": "Skill names."},
-        "checks": {
-            "type": "boolean",
-            "description": "true for a role that looks for faults in work: its findings are asked "
-            "for and kept, as a Reviewer's, for findings_from.",
-        },
-        "model": {"type": "string", "description": "Model name as for spawn_agent."},
-        "knows": {
-            "type": "string",
-            "description": "Optional, for an expert (a role that carries a whole knowledge and "
-            "can be asked): what it knows, in a word or two (Stripe).",
-        },
-        "sources": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Optional, "
-            "for an expert: where it learns it - the documents' addresses (https://...), "
-            "files and folders of the project (docs/api.pdf) or a topic it searches the "
-            "web for (research: stripe webhooks), at most 10.",
-        },
-    },
-    ["name", "tools"],
-)
-
 ADD_SKILL_SCHEMA = _fn(
     "add_skill",
     "Add a skill to KOLONİ, and the roles to give it: a folder on this machine, or a public "
@@ -347,6 +302,7 @@ SAME_WORK = (
     "For new instructions to an agent you already opened, message it - do not open another for the "
     "same work."
 )
+ROLES_BY_THE_USER = "Only the user makes a role, on the Agents page: asked for one, say where."
 MESSAGE_FOR = (
     "For new instructions to an agent - also one still at work: it gets them at its next step. "
     "Never to ask whether it is done: its report comes to you by itself, and a message makes an "
@@ -374,7 +330,7 @@ def spawn_schema(roles, team=()) -> dict:
         "Hand a separate part of the work to a sub-agent in one of the roles below and get its "
         "report back. The sub-agent starts with a clean context: it sees only the task you write, "
         f"not this conversation. You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
-        f"Available roles:\n{listed}"
+        f"Available roles:\n{listed}\n{ROLES_BY_THE_USER}"
     )
     properties: dict[str, dict] = {
         "role": {"type": "string", "description": "Name of one of the available roles."},
@@ -835,13 +791,6 @@ WEB_SCHEMAS = {
 }
 
 
-def _creation(given) -> dict:
-    schema = copy.deepcopy(CREATE_ROLE_SCHEMA)
-    props = schema["function"]["parameters"]["properties"]
-    props["tools"]["description"] = "Choose from: " + ", ".join(given)
-    return schema
-
-
 def tool_schemas_for(
     agent_tools,
     roles,
@@ -851,7 +800,6 @@ def tool_schemas_for(
     others=(),
     earlier=(),
     show: bool = False,
-    give=(),
 ) -> list[dict]:
     """The schemas of the tools one agent may use, in their fixed order.
     message_agent is offered when somebody can be reached, or `always`: a CLI session is
@@ -868,7 +816,6 @@ def tool_schemas_for(
     schemas += [
         schema
         for name, schema in (
-            ("create_role", _creation(give) if give else CREATE_ROLE_SCHEMA),
             ("add_skill", ADD_SKILL_SCHEMA),
             ("ask_user", ASK_USER_SCHEMA),
             ("run_command", ASK_SECRET_SCHEMA),

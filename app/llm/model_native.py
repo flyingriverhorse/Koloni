@@ -124,7 +124,6 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
 - ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
-- create_role adds a role agents can be opened in;
 - add_skill, where you have it, adds a skill and gives it to roles;
 - watch_ci, where you have it, watches GitHub's checks after a push: call it rather than wait with
   gh yourself - it answers at once and their end reaches you as a note or a new answer;
@@ -2375,7 +2374,7 @@ words if they want it.
 
 The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
 discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
-other agent, the Orchestrator), create_role adds a role, add_skill, where you have it, a skill,
+other agent, the Orchestrator), add_skill, where you have it, adds a skill,
 post_note and read_notes write and read the turn's shared notebook. watch_ci, where you have it,
 watches GitHub's checks after a push: call it rather than wait with gh yourself - it answers at
 once and their end reaches you as a note or a new answer. Notes the others leave reach you only

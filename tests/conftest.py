@@ -355,7 +355,8 @@ def kept_roles(monkeypatch):
         there = {one.casefold() for one in session.scalars(select(Role.name))}
         for name, came in json.loads(OF_023.read_text("utf-8")).items():
             if name.casefold() not in there:
-                session.add(Role(name=name, came_with=True, **came))
+                tools = [one for one in came.pop("tools") if one != "create_role"]
+                session.add(Role(name=name, tools=tools, **came))
         session.commit()
 
     monkeypatch.setattr("app.main.seed_builtin_roles", seed)

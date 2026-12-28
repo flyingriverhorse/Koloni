@@ -835,19 +835,6 @@ function nextStep(all, tools = [], model = '') {
         : 'It says goodbye now. I do not know what it said before.',
     )
   }
-  // The Planner asks for a role of its own before it reports.
-  if (String(messages[0].content).includes('Planner sub-agent')) {
-    if (last.role === 'user') {
-      return toolCall('c7', 'create_role', {
-        name: 'Documenter',
-        description: 'Writes the docs.',
-        tools: ['read_file'],
-      })
-    }
-    return say(
-      String(last.content).startsWith('created role') ? 'Plan: hand the docs to the Documenter.' : 'Plan: no new role.',
-    )
-  }
   // Two Coders on one file (19a), opened together and waited for: the Orchestrator takes the first one's card in;
   // the second, told the first's change was not in the project yet, is sent on with message_agent - and its card is
   // taken in when it is back.
@@ -1112,9 +1099,6 @@ function nextStep(all, tools = [], model = '') {
     if (/which/i.test(last.content)) {
       return toolCall('c9', 'ask_user', { question: 'Which greeting should I use?', options: ['hello', 'hey'] })
     }
-    if (/plan/i.test(last.content)) {
-      return toolCall('c8', 'spawn_agent', { role: 'Planner', task: 'Plan the docs' })
-    }
     if (/discuss/i.test(last.content)) {
       return toolCall('c16', 'discuss', {
         topic: 'Should the greeting stay hi?',
@@ -1341,7 +1325,6 @@ function nextStep(all, tools = [], model = '') {
   if (result.startsWith('Coder finished'))
     return say(result.includes('goodbye') ? 'The coder changed it: it says goodbye.' : 'The coder added a farewell.')
   if (result.startsWith('The user answered: ')) return say('Going with ' + result.slice(19) + '.')
-  if (result.startsWith('Planner finished')) return say('The plan is ready.')
   if (
     result.startsWith('Reviewer finished') &&
     messages.some(m => m.role === 'user' && /twice/i.test(String(m.content)))

@@ -1,4 +1,4 @@
-"""Sub-agents: spawn_agent, create_role, the channel, limits and approval."""
+"""Sub-agents: spawn_agent, the channel, limits and approval."""
 
 import json
 import os
@@ -93,10 +93,6 @@ def depths(snap):
     return {a["name"]: (a["depth"], names.get(a["parent_agent_id"])) for a in snap["agents"]}
 
 
-def new_role(name, tools, id="r1", **more):
-    return step(call("create_role", {"name": name, "tools": tools, **more}, id))
-
-
 def begin(client, project_dir, mode="full_auto", content="please check my greeting", **settings):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -128,16 +124,6 @@ def reported(result: str) -> str:
 
 def names(tools):
     return [t["function"]["name"] for t in tools]
-
-
-def chat_role(client, cid, name):
-    from app.shapes.schemas import RoleOut
-    from app.teams.roles import find_role
-
-    with client.app.state.session_factory() as session:
-        role = find_role(session, name, cid)
-        assert role is not None and role.chat_id == cid
-        return RoleOut.model_validate(role).model_dump(mode="json")
 
 
 def role_id(client, name):
@@ -344,7 +330,6 @@ def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
     assert planner["tools"] == [
         *READ,
         "spawn_agent",
-        "create_role",
         "ask_user",
         "message_agent",
         "discuss",
@@ -738,96 +723,37 @@ def test_tokens_are_kept_per_agent(make_client, wait_run, project_dir):
     assert (run["input_tokens"], run["output_tokens"]) == (9, 3)
 
 
-# --- create_role --------------------------------------------------------------
+# --- a role of the user's own -------------------------------------------------
 
 
-def test_an_agent_creates_a_role_and_uses_it_in_the_same_turn(make_client, wait_run, project_dir):
-    """The role is made at once (its card went with Auto-edit, 0.2.1)."""
+def test_only_the_user_makes_a_role_and_it_is_opened_by_its_description(
+    make_client, wait_run, project_dir
+):
     client, model = make_client(
         [
-            new_role(
-                "  Documenter ",
-                ["write_file", "read_file"],
-                description="Writes the docs.",
-                instructions="Keep it short.",
-            ),
+            step(call("create_role", {"name": "Helper", "tools": ["read_file"]}, "r1")),
             spawn("Documenter", "document hello.py"),
             text("documented"),
             text("all done"),
         ]
     )
+    role = {"name": "Documenter", "description": "Writes the docs.", "tools": ["read_file"]}
+    made = client.post("/api/roles", json={**role, "instructions": "Keep it short."})
+    assert made.status_code == 201, made.text
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
 
-    assert "Documenter" not in [r["name"] for r in client.get("/api/roles").json()]
-    role = chat_role(client, cid, "Documenter")
-    assert role["created_by_agent"] is True and role["builtin"] is False
-    assert (role["description"], role["instructions"]) == ("Writes the docs.", "Keep it short.")
-    assert role["tools"] == ["read_file", "write_file"]
-    created = snap["tool_calls"][0]
-    assert created["status"] == "succeeded" and 'created role "Documenter"' in created["result"]
-
-    def roles_offered(tools):
-        return next(t for t in tools if t["function"]["name"] == "spawn_agent")["function"][
-            "description"
-        ]
-
-    assert "Reviewer — Reviews changes" in roles_offered(model.tool_args[0])
-    assert "Documenter" not in roles_offered(model.tool_args[0])
-    assert "Documenter — Writes the docs." in roles_offered(model.tool_args[1])
-    assert snap["agents"][1]["tools"] == ["read_file", "write_file"]
+    # (a CLI's kept thread may still know the tool: 0.2.3 had it)
+    asked = snap["tool_calls"][0]
+    assert asked["status"] == "failed" and "create_role" in asked["result"], asked
+    assert "Helper" not in [r["name"] for r in client.get("/api/roles").json()]
+    offered = {t["function"]["name"]: t["function"] for t in model.tool_args[0]}
+    assert not {"create_role", "suggest_role"} & offered.keys()
+    told = offered["spawn_agent"]["description"]
+    assert "Documenter — Writes the docs." in told
+    assert "Only the user makes a role, on the Agents page: asked for one, say where." in told
+    assert snap["agents"][1]["tools"] == ["read_file"]
     assert "Keep it short." in model.calls[2][0]["content"]
-
-
-def test_create_role_refuses_a_taken_name_and_unknown_tools(make_client, wait_run, project_dir):
-    client, _ = make_client(
-        [
-            step(
-                call("create_role", {"name": "reviewer", "tools": ["read_file"]}, "a"),
-                call("create_role", {"name": "Pilot", "tools": ["fly"]}, "b"),
-                call("create_role", {"name": "Idle", "tools": []}, "c"),
-                call("create_role", {"name": " ", "tools": ["read_file"]}, "d"),
-            ),
-            text("ok"),
-        ]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    taken, unknown, empty, nameless = wait_run(client, cid, run_id)["tool_calls"]
-    assert {taken["status"], unknown["status"], empty["status"], nameless["status"]} == {"failed"}
-    assert "already a role named Reviewer" in taken["result"]
-    assert "unknown tool: fly" in unknown["result"]
-    assert "at least one tool" in empty["result"]
-    assert "name" in nameless["result"]
-    assert len(client.get("/api/roles").json()) == BUILT_IN
-
-
-def test_a_role_without_create_role_cannot_create_roles(make_client, wait_run, project_dir):
-    client, _ = make_client(
-        [spawn("Coder"), new_role("Helper", ["read_file"]), text("c"), text("l")]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    refused = snap["tool_calls"][1]
-    assert refused["status"] == "failed"
-    assert "create_role is not available to the Coder role" in refused["result"]
-    assert len(client.get("/api/roles").json()) == BUILT_IN
-
-
-def test_a_created_role_cannot_grant_more_than_its_maker_has(make_client, wait_run, project_dir):
-    # (0.2.1, k-rol-2: an agent opened in a role is no longer capped by the Orchestrator's tiles -
-    # so a role a model makes is held to its maker's role's tiles as it is made.)
-    everything = [*READ, "write_file", "edit_file", "run_command", "spawn_agent", "create_role"]
-    client, _ = make_client([spawn("Reviewer"), new_role("Omni", everything), text("r"), text("l")])
-    client.patch(
-        f"/api/roles/{role_id(client, 'Reviewer')}",
-        json={"tools": [*READ, "spawn_agent", "create_role"]},
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    refused = next(t for t in snap["tool_calls"] if t["name"] == "create_role")
-    assert refused["status"] == "failed", refused
-    assert "has no write_file, edit_file, run_command" in refused["result"]
-    assert "Omni" not in [r["name"] for r in client.get("/api/roles").json()]
 
 
 # --- review fixes -------------------------------------------------------------

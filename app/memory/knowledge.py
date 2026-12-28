@@ -12,8 +12,8 @@ with `read_file`: each part names its source on its first line and is framed as 
 A site is read from the address given and only under its path, in this order: its own list
 (`llms-full.txt`, the documents in one file, then `llms.txt`), its `sitemap.xml`, else the links
 of its pages; `robots.txt` is obeyed. What is fetched goes through `web.fetch` (public addresses
-only, no redirect to another site); the user's source and their Learn - a click, the card of
-`create_role` they approved - is the leave for these plain GETs. A
+only, no redirect to another site); the user's source and their Learn - a click -
+is the leave for these plain GETs. A
 topic to research ("research: <topic>") is searched for as the agents' web_search does, and each
 page found is read as a site is from that page, under the same leave.
 This folder is written by KOLONİ here, for an expert, as `koloni.write` writes the folder's own
@@ -196,10 +196,9 @@ def repo_address(text: str) -> str:
 # A folder on this machine - "folder: <its full path>", its knowledge's only
 # source, learned as a repository is with the folder itself, read in place, for the clone: walked
 # in Python with no link followed and nothing run in it (its own `.git/config` is never read), and
-# counted before anything of it is read or kept (`_counted`). Only the user adds one, from the
-# Knowledge page (`checked`'s `by_user`); its expert does not learn it by itself (`learns_itself`).
+# counted before anything of it is read or kept (`_counted`). Its expert does not learn it by
+# itself (`learns_itself`).
 LOCAL = "folder:"
-NOT_BY_AGENT = "a folder on this machine is added by the user alone, on Memory's sources"
 
 
 def _is_local(source: str) -> bool:
@@ -356,15 +355,10 @@ def _checked_address_or_path(source: str) -> str:
     return source
 
 
-def checked(knowledge: dict, by_user: bool = False, root: str | None = None) -> dict:
+def checked(knowledge: dict, root: str | None = None) -> dict:
     """An expert's knowledge as it is kept: its topic names a folder, each source a public http(s)
     address, a project path or a `code:`, `koloni-guide:`, `repo:`, `folder:` or `research:` one;
-    ValueError says why not. `by_user`: sent from Memory's sources (an agent never adds a folder on
-    this machine - told so before the path is looked at, whatever it is). `root`: the project."""
-    if not by_user and any(
-        one.strip().casefold().startswith(LOCAL) for one in knowledge["sources"]
-    ):
-        raise ValueError(NOT_BY_AGENT)
+    ValueError says why not. `root`: the project."""
     if not file_name(knowledge["topic"]):
         raise ValueError("a topic needs a letter or a digit: it names its folder")
     try:

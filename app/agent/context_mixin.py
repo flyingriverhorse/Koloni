@@ -1383,7 +1383,6 @@ class ContextMixin:
                 f"{ctx.instructions}"
             )
         for told in (
-            self._roles_told(session, ctx, has),  # (one to keep, the user's own)
             self._spec_told(session, ctx),  # (Spec and plan on)
             self._waiting_told(session, ctx),  # (earlier turns' work for take_in)
             self._noted_told(session, ctx, has),  # (decisions of earlier answers, G101)
@@ -1396,7 +1395,7 @@ class ContextMixin:
         project_id = session.get_one(Conversation, cid).project_id
         # A knowledge its role uses as a map: where its guide is, as a sub-agent's role is told.
         if mapped := knows.map_of(
-            session, find_role(session, ctx.role, ctx.cid), project_id, ctx.root, has, ctx.tools
+            session, find_role(session, ctx.role), project_id, ctx.root, has, ctx.tools
         ):
             system += "\n\n" + mapped
         system += self._project_told(session.get(Project, project_id) if project_id else None)
@@ -1450,7 +1449,7 @@ class ContextMixin:
             + (" " + ASK_NOT_REPORT if "ask_user" in ctx.tools else "")
         )
         # Only at its task, whose report is read: not in a turn on a message or a speech.
-        kind_of = find_role(session, ctx.role, ctx.cid)
+        kind_of = find_role(session, ctx.role)
         here = session.get_one(Conversation, ctx.cid).project_id
         if (known := knows.known_here(session, kind_of, here)) is not None:
             # Its guide as it is now - learned again a step ago, it is this one.

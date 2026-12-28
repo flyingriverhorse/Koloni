@@ -105,7 +105,7 @@ def test_a_role_of_the_users_switched_off_and_named_in_the_message_still_opens(
     )
     # (the user's own role, made on the Agents page before the message, and off)
     with client.app.state.runner._factory() as session:
-        session.add(Role(name="parser", tools=["read_file"], created_by_agent=False, enabled=False))
+        session.add(Role(name="parser", tools=["read_file"], enabled=False))
         session.commit()
     cid = chat(client, project_dir)
     run_id = sent(client, cid, "write a parser for the logs")

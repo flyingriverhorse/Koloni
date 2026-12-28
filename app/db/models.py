@@ -1142,17 +1142,11 @@ class Role(Base):
     __tablename__ = "roles"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
-    chat_id: Mapped[str | None] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
-    maker_id: Mapped[str | None] = mapped_column(String(32))
-    proposal_id: Mapped[str | None] = mapped_column(String(32))
     description: Mapped[str] = mapped_column(Text, default="")
     # Added to the system prompt of an agent with this role.
     instructions: Mapped[str] = mapped_column(Text, default="")
     tools: Mapped[list] = mapped_column(JSON)
     builtin: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_by_agent: Mapped[bool] = mapped_column(Boolean, default=False)
-    # KOLONİ came with it before 0.2.4; kept as the user had changed it (0262): not of their making.
-    came_with: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # The model agents in this role use; None means the conversation's.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)

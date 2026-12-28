@@ -240,7 +240,7 @@ def test_an_agent_with_no_branch_is_no_candidate(make_client, wait_run, project_
         }
     )
     with client.app.state.runner._factory() as session:
-        session.add(Role(name="reader", tools=["read_file"], created_by_agent=False))
+        session.add(Role(name="reader", tools=["read_file"]))
         session.commit()
     cid = chat(client, project_dir)
     wait_run(client, cid, send(client, cid, most=2), 30)

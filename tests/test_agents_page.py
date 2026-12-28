@@ -83,21 +83,6 @@ def test_the_lead_is_never_off(team):  # noqa: F811
     )  # the user's, from the own page
 
 
-def test_a_role_the_lead_makes_is_opened_that_turn(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    from tests.test_spawn import new_role
-
-    client, _default, _fast = team(
-        [new_role("Forager", ["read_file"]), step(spawn("Forager")), text("scouted"), text("done")]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Forager"]
-
-
 # --- the door, after review --------------------------------------------------------------------
 
 

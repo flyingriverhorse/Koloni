@@ -237,13 +237,6 @@ export const ROLE_TOOLS: RoleTool[] = [
     hint: 'hand work to sub-agents',
   },
   {
-    name: 'create_role',
-    group: 'Team',
-    label: 'Roles for this chat',
-    line: 'make one',
-    hint: 'make roles for this chat only',
-  },
-  {
     name: 'add_skill',
     group: 'Team',
     label: 'New skills',

@@ -1,22 +1,25 @@
-"""Six ready roles; the other 25 go with the two ready experts, and the six know their work (0.2.4)
+"""Six ready roles, and only the user makes others (0.2.4)
 
 The Orchestrator, Coder, Tester, Reviewer, Security reviewer and Researcher stay. Each other built-in
 role, the MLflow expert and the Databricks expert is deleted where it is still all as KOLONİ gave it
 in some version, on or off - an expert with its knowledge, unless another role uses that; what it
 learned stays in each project's `.koloni/knowledge`. One the user changed stays as a role of their
-own, on or off as it was, and so does one that a chat's role was made by: that role's tiles are held
-to its maker's (`roles.grants`). `came_with` tells such a one from a role the user made, whatever
-its name: the Orchestrator is told to open those first for their work (`_roles_told`).
+own, on or off as it was.
 
 The Coder, Tester and Researcher get a sentence or two after their instructions, the Coder and the
 Researcher a new description, and the Coder the Show files tile - only where KOLONİ's own words, or
 the Coder's own tools, still stand. A role is found by its own name, also as "Coder (built-in)"
 (0174).
 
+No agent makes a role any more: `create_role` goes from every role's tools and from what is switched
+off, and so do the roles made for one chat (0258: in no release) with their three columns. Those
+agents made before are the user's own as any other: `created_by_agent` goes.
+
 Going back gives the two experts again, not learned, where their names and topics are free; the
-older KOLONİ adds its built-in roles that are missing itself, as it starts. One the user had changed
-is built in again, unless they gave it another name since. The old words and tools come
-back where the new ones still stand - also on a Coder whose user had ticked just that tile.
+older KOLONİ adds its built-in roles that are missing itself, as it starts - "Scout (built-in)"
+beside a Scout the user had changed, which stays their own. The old words and tools come back where
+the new ones still stand - also on a Coder whose user had ticked just that tile -, `create_role`
+only on the built-in Lead, and the four columns empty.
 
 Revision ID: 0262
 Revises: 0261
@@ -79,6 +82,8 @@ STAY = {
     "Tester": "dce3318ca8",
     "Researcher": "2c06ccef9e",
 }
+MAKES = "create_role"
+OF_A_CHAT = ("chat_id", "maker_id", "proposal_id")  # (0258's columns)
 # What a role comes without, whatever it is: a model, tier or limit of the user's...
 NONE = (
     *("provider_id", "model_id", "models", "tier", "tier_min", "tier_max", "pick_from"),
@@ -163,13 +168,11 @@ def _came(name: str, column: str, value: str) -> bool:
 
 
 def _plain(row: sa.RowMapping) -> bool:
-    """Whether the user gave the role no model, limit, server or skill, and no chat's role was made
-    by it."""
+    """Whether the user gave the role no model, limit, server or skill."""
     return (
         all(row[one] in (None, "null") for one in NONE)  # ("null": taken back by the user)
         and all(json.loads(row[one]) == [] for one in EMPTY)
         and not row["inside_cli"]
-        and _run("SELECT 1 FROM roles WHERE maker_id = :id", id=row["id"]).first() is None
     )
 
 
@@ -208,13 +211,15 @@ def _set(row: sa.RowMapping, column: str, value) -> None:
     _run(f"UPDATE roles SET {column} = :value WHERE id = :id", value=value, id=row["id"])
 
 
-def _keep(row: sa.RowMapping) -> None:
-    _set(row, "builtin", False)
-    _set(row, "came_with", True)
+def _none_makes() -> None:
+    for row in _run("SELECT id, tools FROM roles").mappings().all():
+        if MAKES in (tools := json.loads(row["tools"])):
+            _set(row, "tools", json.dumps([one for one in tools if one != MAKES]))
+    _run("DELETE FROM flags WHERE name = :name", name=f"tool_off:{MAKES}")
 
 
 def upgrade() -> None:
-    op.add_column("roles", sa.Column("came_with", sa.Boolean(), nullable=True))
+    _run("DELETE FROM roles WHERE chat_id IS NOT NULL")
     for name, row in _roles():
         if name in GONE:
             parts = ("description", "instructions", "tools", "kind")
@@ -225,7 +230,7 @@ def upgrade() -> None:
             ):
                 _run("DELETE FROM roles WHERE id = :id", id=row["id"])
             else:
-                _keep(row)
+                _set(row, "builtin", False)
             continue
         was, now = SAYS.get(name, ("", ""))
         if was and row["description"] == was:
@@ -239,23 +244,33 @@ def upgrade() -> None:
     for name in EXPERTS:
         found = _run("SELECT * FROM roles WHERE name = :name AND NOT builtin", name=name)
         row = found.mappings().first()
-        if row is None:
-            continue
-        if (known := _known(name, row)) is None:
-            _keep(row)
+        if row is None or (known := _known(name, row)) is None:
             continue
         _run("DELETE FROM roles WHERE id = :id", id=row["id"])
         others = _run("SELECT knows FROM roles").scalars().all()
         if not any(one["knowledge_id"] == known for held in others for one in json.loads(held)):
             _run("DELETE FROM knowledge WHERE id = :id", id=known)
+    _none_makes()  # (last: the marks above know a role's tools as they came)
+    with op.batch_alter_table("roles") as batch:
+        batch.drop_constraint("fk_roles_chat", type_="foreignkey")
+        for column in (*OF_A_CHAT, "created_by_agent"):
+            batch.drop_column(column)
 
 
 def downgrade() -> None:
-    for row in _run("SELECT id, name FROM roles WHERE came_with").mappings().all():
-        if _named(row) in GONE:
-            _set(row, "builtin", True)
-    op.drop_column("roles", "came_with")
+    with op.batch_alter_table("roles") as batch:
+        for column in OF_A_CHAT:
+            batch.add_column(sa.Column(column, sa.String(32)))
+        batch.create_foreign_key(
+            "fk_roles_chat", "conversations", ["chat_id"], ["id"], ondelete="CASCADE"
+        )
+        batch.add_column(
+            sa.Column("created_by_agent", sa.Boolean(), nullable=False, server_default=sa.false())
+        )
     for name, row in _roles():
+        if name == "Lead" and "spawn_agent" in (tools := json.loads(row["tools"])):
+            at = tools.index("spawn_agent") + 1
+            _set(row, "tools", json.dumps([*tools[:at], MAKES, *tools[at:]]))
         was, now = SAYS.get(name, ("", ""))
         if was and row["description"] == now:
             _set(row, "description", was)
@@ -281,8 +296,8 @@ def downgrade() -> None:
         )
         _run(
             "INSERT INTO roles (id, name, description, instructions, tools, builtin, "
-            "created_by_agent, kind, enabled, mcp, skills, knows, created_at, updated_at) VALUES "
-            "(:id, :name, :says, :does, :tools, 0, 0, 'plan', 1, '[]', '[]', :knows, "
+            "kind, enabled, mcp, skills, knows, created_at, updated_at) VALUES "
+            "(:id, :name, :says, :does, :tools, 0, 'plan', 1, '[]', '[]', :knows, "
             "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             id=role,
             name=name,

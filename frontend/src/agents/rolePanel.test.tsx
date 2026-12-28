@@ -556,12 +556,11 @@ test('what stands in a role’s way where it runs is said before any run, with t
   expect(onOpenModels).toHaveBeenCalledWith('p9')
 })
 
-test('a role an agent made says so; one at work, how many; one off, when it still opens', async () => {
-  show([role({ id: 'r3', name: 'Forager', builtin: false, created_by_agent: true, enabled: false })], {
+test('a role at work says how many; one off, when it still opens', async () => {
+  show([role({ id: 'r3', name: 'Forager', builtin: false, enabled: false })], {
     onActivity: vi.fn().mockResolvedValue({ last: {}, running: { Forager: 2 } }),
   })
   const read = await open('Forager')
-  expect(within(read).getByText('Created by an agent')).toBeInTheDocument()
   expect(await within(read).findByText('2 at work now.')).toBeInTheDocument()
   expect(within(read).getByText('Off: it opens only in a chat where you name it.')).toBeInTheDocument()
 })

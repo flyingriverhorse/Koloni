@@ -363,7 +363,6 @@ interface PanelProps {
   onSetup?: (providerId: string) => void
   /** Open a provider's window there, by its id. */
   onModels?: (providerId: string) => void
-  onRole?: (id: string) => void
 }
 
 /** Show Notes, Talk or the conversation. */

@@ -41,8 +41,8 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # Orchestrator's at its own work in a project: 0.1.9 (run_checks went in 0.2.1); and stop_agent, agents_at_work,
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih; and read_page, a page read by a CLI: 0.2.0;
-    # and take_in, the Orchestrator's: 0.2.0; and note_model: 0.2.3)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 49
+    # and take_in, the Orchestrator's: 0.2.0; and note_model: 0.2.3; less the two that made roles: 0.2.4)
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 47
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
@@ -129,7 +129,6 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         AS_UNDERSTOOD,
         FAULTS_YOURS,
         REVIEW_YOURS,
-        ROLE_TO_KEEP,
         TALK_PROMPT,
         TALKS_PROMPT,
         TESTS_YOURS,
@@ -178,7 +177,6 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 TALK_PROMPT,
                 REMEMBER_PROMPT,
                 BRIEF_PROMPT,
-                ROLE_TO_KEEP,
                 REPORT_ONCE,
                 SETTLED_PROMPT,
                 DATA_PROMPT,

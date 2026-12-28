@@ -402,27 +402,6 @@ BRIEF_PROMPT = (
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
     "a look of their own."
 )
-# After its role's words, to an Orchestrator that may make a role and propose it. Asked for
-# "somebody to check our meal plan every month from now on", haiku did the round itself and forgot
-# the role it was to make after it (17 of 24, 28 Dec 2026). So the role comes first, as the agent
-# the user asks for does (`BRIEF_PROMPT`), and is tried by its first round.
-ROLE_TO_KEEP = (
-    'Where the user wants somebody for work that comes back ("I need somebody who checks this '
-    'every month", not a one-time job), they mean a role, not you. Where none fits, your first '
-    "step is create_role, before you read the files (they go in the task). Write in its words what "
-    "one who knows this trade looks for, also what no file says. Then open an agent in it with "
-    "spawn_agent for this round, and propose the role with suggest_role: its card asks the user, "
-    "so you need not. Give the user all the agent brought: what you leave out, say, and why. "
-    "Promise no later round: nothing here runs by itself."
-)
-# ...and one with roles of the user's own, kept ones too. (haiku did such work by itself, 8 of 8,
-# with this said in other words here or in spawn_agent's description, 28 Dec 2026.)
-OWN_ROLES = (
-    "These roles are the user's own:\n{roles}\n"
-    "Work one of them is there for is that role's, not yours, also where the user does not name "
-    "it: your first step is spawn_agent with that role, before you read the files, however small "
-    "the work is. Give the user all it brought: what you leave out, say, and why."
-)
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
 REVIEW_TESTS_WHERE = (

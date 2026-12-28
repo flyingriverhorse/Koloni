@@ -12,8 +12,7 @@ from alembic import command
 from sqlalchemy import create_engine, insert
 from sqlalchemy.orm import Session
 
-from app.db.models import Role
-from tests.test_migration_0002 import _config
+from tests.test_migration_0002 import ROLES_THEN, _config
 
 # Read off the migration itself: it is renumbered when the slices are merged.
 MIGRATION = next(Path(__file__).parents[1].glob("alembic/versions/*_role_words.py"))
@@ -60,7 +59,7 @@ def before(tmp_path):
             **more,
         }
         with Session(engine) as session:
-            session.execute(insert(Role).values(name=name, builtin=builtin, **row))
+            session.execute(insert(ROLES_THEN).values(name=name, builtin=builtin, **row))
             session.commit()
 
     with sqlite3.connect(db) as conn:

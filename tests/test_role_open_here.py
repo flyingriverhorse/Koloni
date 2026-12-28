@@ -338,7 +338,7 @@ def test_a_role_open_before_the_answer_or_none_that_opens_agents_is_told_nothing
     cid, run_id = begin(client, project_dir, content=SAID)
     wait_run(client, cid, run_id)
     runner = client.app.state.runner
-    lead = SimpleNamespace(depth=0, cid="c", tools=("spawn_agent",))
+    lead = SimpleNamespace(depth=0, tools=("spawn_agent",))
     with client.app.state.session_factory() as session:
         said = {"conversation_id": cid, "role": "user", "content": SAID, "typed": SAID}
         word = Message(run_id=run_id, pasted=[], **said)

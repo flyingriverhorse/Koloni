@@ -12,10 +12,9 @@ from time import monotonic
 from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import func, literal_column, select, update
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
-from app.agent import chat_roles
 from app.agent.model_gate import for_agent
 from app.api import knowledge_page
 from app.api.deps import Seen, check_seen, get_session, require_own_origin
@@ -25,7 +24,6 @@ from app.db.models import (
     Category,
     Conversation,
     McpServer,
-    Message,
     Project,
     ProjectKnowledge,
     Provider,
@@ -62,7 +60,6 @@ from app.shapes.schemas import (
     RunOn,
     Tier,
 )
-from app.shapes.serialize import message_out
 from app.teams import roles, team
 from app.teams.roles import BUILTIN_ROLES, shown_name
 from app.teams.team import (
@@ -98,7 +95,7 @@ find_by_name = roles.name_taken
 def _role(session: Session, role_id: str) -> Role:
     """The role row, or 404."""
     role = session.get(Role, role_id)
-    if role is None or role.chat_id is not None:
+    if role is None:
         raise HTTPException(404, "role not found")
     return role
 
@@ -210,7 +207,7 @@ def activity(session: Session = Depends(get_session)):
     """What the Agents page draws from the record, by role name: the provider, model and tier
     of each role's latest agent that was opened (`last`; not one proposed or turned down) and how
     many of its agents are at work now (`running`)."""
-    ran = Agent.status.not_in(NEVER_RAN) & roles.lasting_job()
+    ran = Agent.status.not_in(NEVER_RAN)
     latest = (
         select(
             Agent.role_name,
@@ -237,7 +234,7 @@ def activity(session: Session = Depends(get_session)):
         role: count
         for role, count in session.execute(
             select(Agent.role_name, func.count())
-            .where(Agent.status == "running", roles.lasting_job())
+            .where(Agent.status == "running")
             .group_by(Agent.role_name)
         )
     }
@@ -270,7 +267,7 @@ def history(days: int = Query(DAYS, ge=1, le=DAYS), session: Session = Depends(g
     """The Agents page's History, read from the record as it is: no new table, nothing guessed."""
     since = now() - timedelta(days=days)
     # One clock for both halves: the turn's start (a job is of the turn it was opened in).
-    ran = [roles.lasting_job(), Agent.status.not_in(NEVER_RAN), Run.created_at >= since]
+    ran = [Agent.status.not_in(NEVER_RAN), Run.created_at >= since]
     by_role: dict[str, HistoryCount] = {}
     for role_name, status, count in session.execute(
         select(Agent.role_name, Agent.status, func.count())
@@ -512,39 +509,6 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
     return told, clients
 
 
-@router.post("/{role_id}/keep", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
-async def keep_role(role_id: str, request: Request, session: Session = Depends(get_session)):
-    """The user's word on a role made for one chat: it is every chat's from now on, with no more
-    than its proposal showed and its maker still has. Its line then says what was kept."""
-    # A write first, that changes nothing: what its maker has cannot change until this commits.
-    session.execute(update(Role).where(Role.id == role_id).values(name=Role.name))
-    role = session.get(Role, role_id)
-    if role is None:
-        raise HTTPException(404, "role not found")
-    if role.chat_id is not None:
-        if not role.proposal_id:
-            raise HTTPException(409, "this role has not been proposed")
-        note = session.get_one(Message, role.proposal_id)
-        shown = note.chat_role or {}
-        role.tools, role.mcp, role.skills = (
-            [one for one in now if one in shown[key]]
-            for now, key in zip(
-                chat_roles.may_keep(session, role), ("tools", "servers", "skills"), strict=True
-            )
-        )
-        if role.provider_id:
-            provider = session.get(Provider, role.provider_id)
-            if provider is None or team.closed_to_agents(provider, role.model_id):
-                role.provider_id = role.model_id = None
-        role.chat_id = role.maker_id = None
-        note.blocks = {"chat_role": {**chat_roles.shown(session, role, shown["why"]), "kept": True}}
-        session.commit()
-        request.app.state.bus.emit(
-            note.conversation_id, note.run_id, "message.completed", message_out(note)
-        )
-    return role
-
-
 @router.post(
     "", response_model=RoleOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
@@ -578,7 +542,7 @@ def new_role(session: Session, request: Request, body: RoleIn) -> Role:
     if existing:
         raise HTTPException(409, f"there is already a role named {existing.name}")
     role = Role(
-        name=roles.free_name(session, name),
+        name=name,
         description=body.description.strip(),
         instructions=body.instructions.strip(),
         tools=clean_tools(body.tools),
@@ -652,7 +616,7 @@ def patch_role(
         other = find_by_name(session, name)
         if other and other.id != role.id:
             raise HTTPException(409, f"there is already a role named {other.name}")
-        role.name = roles.free_name(session, name, role.id)
+        role.name = name
     if body.description is not None:
         role.description = body.description.strip()
     if body.instructions is not None:

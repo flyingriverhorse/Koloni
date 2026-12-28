@@ -70,30 +70,6 @@ def test_a_role_renamed_to_another_case_of_its_own_name_is_no_twin(client):
     all_apart(client)
 
 
-def test_an_agents_create_role_of_a_twin_is_refused_and_makes_nothing(
-    make_client, wait_run, project_dir
-):
-    made = [
-        step(call("create_role", {"name": twin, "tools": TOOLS}, f"made{n}"))
-        for n, (_there, twin) in enumerate(TWINS)
-    ]
-    client, _model = make_client({"Lead": [*made, text("done")]})
-    for there in sorted({there for there, _twin in TWINS} - BUILT_IN):
-        assert client.post("/api/roles", json=role_body(there)).status_code == 201
-    with client.app.state.runner._factory() as session:
-        before = set(session.scalars(select(Role.name)))
-    cid = chat(client, project_dir)
-    snap = wait_run(client, cid, sent(client, cid, "make the roles"), timeout=60)
-    said = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "create_role"}
-    for n, (there, _twin) in enumerate(TWINS):
-        one = said[f"made{n}"]
-        assert one["status"] == "failed", one
-        assert f"there is already a role named {there}" in one["result"], one["result"]
-    with client.app.state.runner._factory() as session:
-        assert set(session.scalars(select(Role.name))) == before
-        held_apart(session)
-
-
 def test_a_role_is_found_by_its_casefold_and_by_nothing_coarser(client):
     for name in ("Özetçi", "Çevirmen"):
         assert client.post("/api/roles", json=role_body(name)).status_code == 201
@@ -124,9 +100,6 @@ def step_roles(client, run_id) -> list[str]:
         )
 
 
-TWIN_MADE = step(call("create_role", {"name": "Docſ writer", "tools": TOOLS}, "made"))
-
-
 def plain(role, id):
     return call("spawn_agent", {"role": role, "task": "write a.py"}, id)
 
@@ -137,7 +110,7 @@ def test_a_twin_spelled_in_a_plain_turn_opens_the_role_it_reads_as(
     # (Till 0.2.1 a team's lead spelled it at its recipe's step.)
     client, _model = make_client(
         {
-            "Lead": [TWIN_MADE, step(plain("Docſ writer", "twin")), *[text("done")] * 4],
+            "Lead": [step(plain("Docſ writer", "twin")), *[text("done")] * 4],
             "Docs writer": [step(write("a.py", "x" * 5, id="d0")), text("written")],
         }
     )

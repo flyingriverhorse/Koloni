@@ -1,5 +1,5 @@
 """Migration 0262 (0.2.4): six ready roles. The other 25 and the two ready experts go, each only where
-it is still as KOLONİ gave it; the six know what those knew."""
+it is still as KOLONİ gave it; the six know what those knew. No agent makes a role any more."""
 
 import importlib.util
 import json
@@ -24,6 +24,7 @@ _spec.loader.exec_module(M)
 # The 31 as 0.2.3 gave them, whose newest migration was 0254.
 OF_023 = json.loads(READY_023.read_text("utf-8"))
 MINE = "As I like it."
+GONE_TOO = {*M.OF_A_CHAT, "created_by_agent"}
 
 
 def _add(conn, name: str, builtin: int = 1, **more) -> None:
@@ -43,6 +44,11 @@ def _held(db, table: str = "roles", key: str = "name") -> dict[str, dict]:
     with sqlite3.connect(db) as conn:
         conn.row_factory = sqlite3.Row
         return {row[key]: dict(row) for row in conn.execute(f"SELECT * FROM {table}")}
+
+
+def _now(row: dict, **more) -> dict:
+    """A role's row as the migration leaves one it does not change."""
+    return {key: one for key, one in row.items() if key not in GONE_TOO} | more
 
 
 def _of_023(db):
@@ -137,34 +143,53 @@ def test_a_role_the_user_changed_stays_as_their_own(tmp_path):
         plain = {**scout, "id": "a", "name": "Scout (built-in)", "models": "null"}
         _add(conn, **{**plain, "pick_from": "null"})
         _add(conn, **{**scout, "id": "b", "name": "Mine", "builtin": 0})
-        # (a chat's role is held to the tiles of the one that made it)
-        _add(
-            conn, **{**scout, "id": "c", "name": "For a chat", "builtin": 0, "maker_id": "Planner"}
-        )
         coder = _held(db)["Coder"]
         theirs = {"instructions": MINE, "tools": '["search"]'}
         _add(conn, **{**coder, "id": "d", "name": "Coder (built-in)", **theirs})
     before = _held(db)
     command.upgrade(cfg, M.revision)
     after = _held(db)
-    kept = {name for name in before if name.startswith("Scout (built-in ")} | {"Planner"}
-    assert len(kept) == len(changed) + 1
+    kept = {name for name in before if name.startswith("Scout (built-in ")}
+    assert len(kept) == len(changed)
+    assert after.keys() - kept == {*BUILTIN_ROLES, "Coder (built-in)", "Mine"}
     assert {name: after[name] for name in kept} == {
-        name: {**before[name], "builtin": 0, "came_with": 1} for name in kept
+        name: _now(before[name], builtin=0) for name in kept
     }
-    assert after.keys() - kept == {*BUILTIN_ROLES, "Coder (built-in)", "Mine", "For a chat"}
-    for name in ("Mine", "For a chat"):
-        assert after[name] == {**before[name], "came_with": None}
-    mine = {**before["Coder (built-in)"], "description": after["Coder"]["description"]}
-    assert after["Coder (built-in)"] == {**mine, "came_with": None}
-    # Back: built in again, with the user's changes - but for one they gave another name since.
+    assert after["Mine"] == _now(before["Mine"])
+    says = after["Coder"]["description"]
+    assert after["Coder (built-in)"] == _now(before["Coder (built-in)"], description=says)
+    command.downgrade(cfg, M.down_revision)  # (they stay the user's own)
+    back = _held(db)
+    assert {name: back[name] for name in kept} == {
+        name: {**before[name], "builtin": 0} for name in kept
+    }
+
+
+def test_no_role_makes_another_and_a_chats_own_go(tmp_path):
+    db = tmp_path / "old.db"
+    cfg = _of_023(db)
     with sqlite3.connect(db) as conn:
-        conn.execute("UPDATE roles SET name = 'Lookout' WHERE id = 'Planner'")
+        role = {"description": "", "instructions": "", "builtin": 0}
+        makes = ["read_file", "create_role", "recall"]
+        _add(conn, "Made by an agent", **role, tools=makes)
+        conn.execute("UPDATE roles SET created_by_agent = 1 WHERE name = 'Made by an agent'")
+        _add(conn, "Of a chat", **role, tools=["search"], chat_id="c", maker_id="Lead")
+        conn.execute(
+            "INSERT INTO flags (name, value) VALUES ('tool_off:create_role', '1'), "
+            "('tool_off:recall', '1')"
+        )
+    command.upgrade(cfg, M.revision)
+    after = _held(db)
+    assert after.keys() == BUILTIN_ROLES.keys() | {"Made by an agent"}
+    assert json.loads(after["Made by an agent"]["tools"]) == ["read_file", "recall"]
+    off = {name for name in _held(db, "flags") if name.startswith("tool_off:")}
+    assert off == {"tool_off:recall"}
+    with sqlite3.connect(db) as conn, pytest.raises(sqlite3.IntegrityError):  # (still unique)
+        conn.execute("UPDATE roles SET name = 'Coder' WHERE name = 'Tester'")
     command.downgrade(cfg, M.down_revision)
     back = _held(db)
-    kept -= {"Planner"}
-    assert {name: back[name] for name in kept} == {name: before[name] for name in kept}
-    assert back["Lookout"] == {**before["Planner"], "name": "Lookout", "builtin": 0}
+    assert back["Made by an agent"].items() >= dict.fromkeys(M.OF_A_CHAT, None).items()
+    assert back["Made by an agent"]["created_by_agent"] == 0
 
 
 @pytest.mark.parametrize(
@@ -186,7 +211,7 @@ def test_an_expert_the_user_changed_stays_with_what_it_knows(tmp_path, change):
         conn.execute(change)
     before, known = _held(db), _held(db, "knowledge", "topic")
     command.upgrade(cfg, M.revision)
-    assert _held(db) == {"MLflow expert": {**before["MLflow expert"], "came_with": 1}}
+    assert _held(db) == {"MLflow expert": _now(before["MLflow expert"])}
     assert _held(db, "knowledge", "topic") == {"MLflow": known["MLflow"]}
 
 

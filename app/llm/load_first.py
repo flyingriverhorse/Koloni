@@ -9,9 +9,7 @@ import os
 
 # (To compare without them: LOADED_FIRST = frozenset().)
 LOADED_FIRST = frozenset(
-    # (create_role: haiku, asked for "somebody to check this every month", did the round and
-    # forgot the role it would have had to search for, 28 Dec 2026)
-    {"spawn_agent", "create_role", "try_ways", "agree_first", "ask_user", "take_in", "remember"}
+    {"spawn_agent", "try_ways", "agree_first", "ask_user", "take_in", "remember"}
 )
 MARK = {"_meta": {"anthropic/alwaysLoad": True}}
 # Claude Code cuts an MCP tool's description at 4096 characters: spawn_agent's, which names each
