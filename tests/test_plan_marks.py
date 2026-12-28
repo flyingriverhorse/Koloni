@@ -218,6 +218,25 @@ def test_a_designs_document_is_marked_too(make_client, wait_run, tmp_path):
     assert name.startswith("specs/") and "- [x] 1." in kept_there and kept_there.count("[x]") == 1
 
 
+def test_a_list_in_other_words_and_with_no_ids_is_refused(make_client, wait_run, project_dir):
+    """(Seen live, 28 Dec 2026: haiku sent the approved six so, twice, past the words beside each
+    result: twelve steps, "6 of 12 done", and no box of the document ticked.)"""
+    own = [{"step": "Do A", "status": "completed"}, {"step": "Do B", "status": "completed"}]
+    ids = [row(1, "completed", step="A"), row(2, "completed", step="B")]
+    client, model = make_client(
+        [text("1. A\n2. B"), update("u", *own), update("v", *ids), text("Done.")]
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    snap = wait_run(client, cid, work := approve(client, run_id))
+    refused = tool_result(model.calls[-1], "u")
+    assert "your steps have no ids" in refused and "\n1. A (pending)\n2. B (pending)\n" in refused
+    assert [one["status"] for one in snap["tool_calls"] if one["name"] == "update_plan"] == [
+        *("succeeded", "failed", "succeeded")
+    ]
+    assert lists(snap, work)[-1] == {"steps": ids}
+    assert kept(project_dir) == "- [x] 1. A\n- [x] 2. B\n"
+
+
 def test_a_document_that_is_gone_fails_no_call_and_is_not_made_again(
     make_client, wait_run, project_dir, caplog
 ):

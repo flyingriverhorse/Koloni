@@ -235,12 +235,15 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         the request's last such call. Under a wholly new list, the agents of the old one's steps
         are of none. Changes nothing else. The model gets `PLAN_SHOWN`, what KOLONİ kept
         of an approved plan's steps and which steps went back to pending (`taken_back`). ToolError
-        where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
+        where `steps` holds no step, or one with no words (seen of agy: three calls in a row), or
+        nobody can tell which of the approved plan's they are (`plan_list.nobodys`)."""
         given = plan_list.shown_steps(args.get("steps"))
         if not given:
             raise ToolError("steps: the plan's steps, each {step, status}")
         with self._factory() as session:
             before, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        if plan_list.nobodys(given, before, approved):
+            raise ToolError(plan_list.NO_IDS.format(steps=plan_list.told(before)))
         steps, told = plan_list.brought_up(given, before, approved)
         said, not_met = plan_list.shown_points(args.get("done_when"))
         points = said or points  # (left unsaid, it stands)

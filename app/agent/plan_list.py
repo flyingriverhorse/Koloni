@@ -14,13 +14,15 @@ LEFT_OUT = "left_out"
 OVER = ("completed", LEFT_OUT)  # nothing more is done in such a step
 # What update_plan's result says besides, where the approved plan's steps were not kept as they are.
 NO_WHY = " Left out with no reason given: {ids}. Send why, or their status if they are still to do."
-AS_THEY_WERE = (
-    " Your list has no ids, so these steps of the approved plan stand as they were: {ids}. Send "
-    "each step with its id."
-)
 NOT_SENT = (
     " Your list misses these steps of the approved plan, which stand as they were: {ids}. Send "
     "each with its status: left_out, with why, only where it is not needed any more."
+)
+# A list refused (`nobodys`): said beside a list that was taken, haiku read past it twice.
+NO_IDS = (
+    "Not shown: your steps have no ids, so nobody can tell which steps of the approved plan they "
+    "are. The list as it stands:\n{steps}\nSend it again, each step with its id from this list; "
+    "work the plan does not have is a step with a new id."
 )
 WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
@@ -106,7 +108,8 @@ def _numbered(
     whatever number it was sent under (models number a list anew): of several with the same words
     the one of its number, else the first left. Another keeps the number it gave, where that is
     free, else takes the next - as other work does under the number of a done step (`closed`), which
-    has its agent and its result. Its `after` says the numbers of this call, and goes with them."""
+    has its agent and its result. Its `after` says the numbers of this call, and goes with them: in
+    a call with no numbers at all, the places of its steps."""
     ids: list[int | None] = [None] * len(steps)
     for by_number in (True, False):
         for at, one in enumerate(steps):
@@ -126,12 +129,12 @@ def _numbered(
         if ids[at] is None and one.get("id") not in ids and not other:
             ids[at] = one.get("id")
     last = max([0, *was, *(own for own in ids if own)])
-    found, now = {}, {}
-    for own, one in zip(ids, steps, strict=True):
+    found, now, bare = {}, {}, not any("id" in one for one in steps)
+    for place, (own, one) in enumerate(zip(ids, steps, strict=True), 1):
         last += own is None
         found[own or last] = one
-        if "id" in one:
-            now.setdefault(one["id"], own or last)
+        if "id" in one or bare:
+            now.setdefault(one.get("id", place), own or last)
     return {
         own: one | ({"after": [now.get(on, on) for on in one["after"]]} if "after" in one else {})
         for own, one in found.items()
@@ -167,6 +170,23 @@ def begun_anew(steps: list[dict], before: list[dict]) -> bool:
     its steps, or none at all."""
     old = {_same(one["step"]) for one in before} | {""}
     return bool(before) and not any(_same(one["step"]) in old for one in steps)
+
+
+def nobodys(given: list[dict], before: list[dict], approved: dict[int, str]) -> bool:
+    """Whether nobody can tell which steps these are: none has an id, one has words the list does
+    not have, and a step of the approved plan that is still to do is not among them. (Seen live:
+    haiku sent the six in its own words: the map showed twelve, the approved ones never done.)"""
+    known = {_same(one["step"]) for one in before}
+    sent = {_same(one["step"]) for one in given}
+    return (
+        not any("id" in one for one in given)
+        and not sent <= known
+        and any(
+            one["status"] not in OVER and _same(one["step"]) not in sent
+            for one in before
+            if one.get("id") in approved
+        )
+    )
 
 
 def taken_back(steps: list[dict], before: list[dict]) -> str:
@@ -231,7 +251,7 @@ def brought_up(
         steps.insert(at, one)
     steps, not_fit = _fitted(steps, approved)
     _ordered(steps)
-    told = (AS_THEY_WERE if unsaid else NOT_SENT).format(ids=_listed(dropped)) if dropped else ""
+    told = NOT_SENT.format(ids=_listed(dropped)) if dropped else ""
     if moved := [
         f"“{one['step']}” is {own}" for own, one in numbered.items() if one.get("id", own) != own
     ]:

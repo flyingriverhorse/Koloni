@@ -437,13 +437,35 @@ def test_past_thirty_steps_an_approved_one_is_never_the_one_that_goes():
     assert steps == plain[:30] and told == plan_list.NOT_FIT.format(which="")
 
 
-def test_with_no_ids_at_all_nobody_can_tell_what_was_dropped():
-    before = [row(n, after=[1] if n == 2 else []) for n in APPROVED]
-    given = [{"step": "Part 1", "status": "completed"}, {"step": "The rest", "status": "pending"}]
-    steps, told = plan_list.brought_up(given, before, APPROVED)
-    assert steps[:6] == [row(1, "completed", after=[]), *before[1:]]
-    assert steps[6] == {"id": 7, "step": "The rest", "status": "pending", "added": True}
-    assert told == plan_list.AS_THEY_WERE.format(ids="2, 3, 4, 5, 6")
+def bare(*words, status="pending", **more):
+    return [{"step": one, "status": status, **more} for one in words]
+
+
+def test_with_no_ids_at_all_its_words_say_which_step_it_is_or_nobody_can_tell():
+    before = [row(n) for n in APPROVED]
+    known, nobodys = [*APPROVED.values()], plan_list.nobodys
+    # In the plan's own words each is its step; what it leaves out stands, as with ids.
+    assert not nobodys(bare(*known), before, APPROVED)
+    assert not nobodys(bare("part 1."), before, APPROVED)
+    steps, told = plan_list.brought_up(bare("Part 1", status="completed"), before, APPROVED)
+    assert steps == [row(1, "completed"), *before[1:]]
+    assert told == plan_list.NOT_SENT.format(ids="2, 3, 4, 5, 6")
+    # One more beside all of the plan's is work the plan does not have.
+    assert not nobodys(bare(*known, "A button"), before, APPROVED)
+    # Other words, and the plan's are not all there: which of them is it?
+    assert nobodys(bare("Do the first one"), before, APPROVED)
+    assert nobodys(bare("Part 1", "The rest"), before, APPROVED)
+    # With an id it says so itself; nothing is left to do; no approved plan.
+    assert not nobodys([row(1, step="Do the first one")], before, APPROVED)
+    assert not nobodys(bare("Write docs"), [row(n, "completed") for n in APPROVED], APPROVED)
+    assert not nobodys(bare("Write docs"), before, {})
+
+
+def test_with_no_ids_at_all_after_says_the_places_of_the_call():
+    given = [*bare("Read"), *bare("Mend", after=[1]), *bare("Try", after=[1, 2])]
+    before = [row(1, "completed"), row(2, "completed")]
+    steps, _told = plan_list.brought_up(given, before, {})
+    assert [(one["id"], one.get("after")) for one in steps] == [(3, None), (4, [3]), (5, [3, 4])]
 
 
 def test_an_answer_that_goes_on_reads_all_that_was_said():

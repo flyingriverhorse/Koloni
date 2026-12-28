@@ -82,8 +82,8 @@ runs as it does for any message:
   It includes your added lines. Otherwise, and with agy before 1.4.9, the Orchestrator [lists the work itself](chat-and-canvas.md#the-steps-of-a-job).
 - **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
   says is not needed stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One
-  it only forgot to list stays as it was. One your plan did
-  not have says "Added on the way". If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
+  it only forgot to list stays as it was. One your plan did not have says "Added on the way". Steps it sends in other words and
+  without their numbers are not taken: KOLONİ shows it the numbered list and asks again. If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
   its answer.
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.

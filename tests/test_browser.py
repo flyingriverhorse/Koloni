@@ -1318,6 +1318,39 @@ def _saver(make_client, project_dir):
 shown: list[str] = []
 
 
+def test_a_name_in_kolonis_own_folder_is_the_pictures(
+    fake, served, make_client, wait_run, project_dir
+):
+    # (seen live, 28 Dec 2026: haiku named two there, got other names back, and showed the user the
+    # names it had given: dead links)
+    named = ".koloni/browser/shots/before-phone.png"
+    whole = str(project_dir / ".koloni" / "browser" / "shots" / "after.png")
+    client, _model = make_client(
+        [
+            step(call("browser_open", {"url": served}, "b1")),
+            step(call("browser_screenshot", {"path": named}, "s0")),
+            step(call("browser_screenshot", {"path": named}, "s1")),
+            step(call("browser_screenshot", {"path": whole}, "s2")),
+            text("done"),
+        ]
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id, timeout=15)
+    first, again, last = [
+        (t["status"], t["result"])
+        for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+        if t["name"] == "browser_screenshot"
+    ]
+    assert first[0] == "succeeded" and first[1].startswith(f"screenshot saved: {named} ")
+    assert "not saved at" not in first[1] + last[1]
+    assert (project_dir / named).read_bytes().startswith(b"\x89PNG")
+    # Another answer may show that one: it is never written over, and the call fails.
+    assert again[0] == "failed" and f"{named} is already there - name another" in again[1]
+    assert last[1].startswith("screenshot saved: .koloni/browser/shots/after.png ")
+    shown = [v["path"] for v in client.get(f"/api/conversations/{cid}/views").json()]
+    assert sorted(shown) == [".koloni/browser/shots/after.png", named]
+
+
 def test_a_screenshots_path_is_new_its_folders_made_and_never_over_a_file(make_client, project_dir):
     # (the second fix round's C1 / C4: a file already there - the user's bytes - is never written
     # over; a folder not there yet is made, inside the same checks)
