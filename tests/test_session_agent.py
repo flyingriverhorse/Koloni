@@ -158,11 +158,11 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "update_plan",  # (0.2.3: the steps of its answer, shown to the user)
         "agree_first",  # (0.2.3: a plan first, or a talk, where the user asked for it)
         "try_ways",  # (0.2.3: candidates, where the user asked for them)
+        "suggest_role",  # (0.2.4: a role of this chat, for the user to keep)
         "ask_advisor",  # (0.1.11: a second model's advice)
         "note_decision",  # (0.1.11: a row of Decided for you)
         "suggest_preference",  # (the user's words, a line for their preferences)
         "note_model",  # (0.2.3: the user's words on a model, its note)
-        "suggest_role",  # (0.2.4: a role of this chat, for the user to keep)
         "take_in",  # (0.2.0: an agent's work goes into the project by the Orchestrator's word)
         "recall_output",
         "command_output",  # (0.1.8: a session is given its tools once, before it serves any)
@@ -229,7 +229,7 @@ def test_a_tool_outside_the_role_is_neither_listed_nor_run(session_app, wait_run
     seen = session_app.record()
     # (show and recall_output: every agent's at its own work; the rest: the Orchestrator's own)
     own = ["stop_agent", "agents_at_work", "update_plan", "agree_first", "ask_advisor"]
-    own += ["note_decision", "suggest_preference", "note_model", "suggest_role"]
+    own += ["note_decision", "suggest_preference", "note_model"]
     assert seen["tools"] == ["read_file", "show", *own, "recall_output"]
     # a tool that was not offered is refused at the door: nothing is recorded or run
     assert (
