@@ -266,8 +266,8 @@ class NativeMixin:
         agent's own run was started without them; nor, on Claude Code, one with web tools that run
         was started without; nor, where this agent's own writes are withheld
         (it has no write tool), one that would change things (its Bash would write in that agent's
-        folder, past any diff); nor one given no model here where this agent's own model is closed
-        to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
+        folder, past any diff); nor one whose model there - its own, else this agent's - is closed
+        to agents (`closed_to_agents`): each is opened as an agent of KOLONİ's. Each is put on
         `watch` with its tools as `approve` is asked of them, and `_approve` holds it to those.
         An empty dict where spawn_agent is not among the tools offered, or could not go a level
         deeper.
@@ -282,7 +282,6 @@ class NativeMixin:
             if ctx.depth + 1 > app_settings(session).spawn_max_depth:
                 return {}
             named = self._named(session, ctx.run_id)
-            closed_here = self._closed_here(ctx)
             lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             caps = self._caps(ctx)
             for role in list_roles(session, ctx.cid):
@@ -322,8 +321,8 @@ class NativeMixin:
                     and not_listed(lead, role.model_id) is None
                     else None
                 )
-                if model is None and closed_here:
-                    continue  # (it would run on its opener's model, closed to agents)
+                if lead is not None and closed_to_agents(lead, model or ctx.model_name):
+                    continue
                 given[name] = {
                     "description": role.description or shown_name(role.name),
                     "prompt": role.instructions or role.description or role.name,
