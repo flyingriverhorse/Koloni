@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, true
 
 from app import git
-from app.agent import asks_open, waiting
+from app.agent import asks_open, secret_cards, waiting
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.take_in_texts import COMMITTED_NOT_YOURS, COMMITTED_UNSEEN
@@ -121,7 +121,7 @@ class RecordMixin:
             # (the run's: never what an agent that outlives its answer asked - `_outlives`)
             spared = [] if agent_id else [a for a in self._ctxs if self._lives_on(a)]
             open_calls = [c for c in open_calls if c.agent_id not in spared]
-            asked = [c for c in open_calls if c.name in asks_open.QUESTIONS]
+            asked = [c for c in open_calls if asks_open.a_question(c)]
             answered = asks_open.heard(session, asked)  # (before their records change)
             for call in open_calls:
                 unanswered = call in asked and call.id not in answered
@@ -137,6 +137,7 @@ class RecordMixin:
             self._koloni_line(cid, run_id, line)
         cut_short = [call.id for call in open_calls]
         asks_open.let_go(cut_short)  # (a question's wait its CLI let go of ends with its call)
+        secret_cards.dropped(self, cut_short)
         if only is None or cut_short:
             self._interrupt_hanging(
                 run_id, cid, agent_id, cut_short, None if only is None else cut_short, spared

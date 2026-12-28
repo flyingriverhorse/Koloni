@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { CompactNow } from '../agents/AgentDetails'
 import { AT_WORK, titleOf } from '../agents/agentStatus'
 import type { Agent, Board, Hold, Run } from '../api/types'
-import type { ConvState } from '../state/applyEvent'
+import { activeRun, type ConvState } from '../state/applyEvent'
 import { Cell, type CellFill, type CellTone } from './Cell'
 import { HELD_NOW, HoldPanel, useHold } from './HoldStatus'
 import { goesOn, type Look, type Now, nowIn, nowOf, shownRun } from './now'
@@ -206,10 +206,7 @@ function saidOf(conv: ConvState | null, now: Now, lost: boolean) {
 
 /** Whether the strip has a Stop (or Resume) of its own: while something runs, or everything is held. */
 const stopsNow = (hold: Hold, now: Now, conv: ConvState | null) =>
-  hold.held ||
-  hold.running > 0 ||
-  now.look === 'run' ||
-  (now.look === 'wait' && !!conv?.runs.some(run => run.status === 'waiting_approval'))
+  hold.held || hold.running > 0 || now.look === 'run' || (now.look === 'wait' && !!conv && activeRun(conv) !== null)
 
 type Panel = ReturnType<typeof usePanel<HTMLDivElement>>
 type Holding = Omit<ReturnType<typeof useHold>, 'fresh' | 'read' | 'failed'>

@@ -396,8 +396,9 @@ def waiting_in_project(memory: dict, tasks: list[dict]) -> list[tuple[str, str]]
 
 def at_work(snapshot: dict) -> bool:
     """Whether anything of the chat goes on without the user: an answer, an agent (not one whose
-    own question or card is what waits), a command (not a server left running)."""
-    asking = {one.get("agent_id") for _what, one in waiting(snapshot)}
+    own question or card is what waits; a secret's card holds up nothing), a command (not a server
+    left running)."""
+    asking = {one.get("agent_id") for what, one in waiting(snapshot) if what != "a secret to type"}
     return (
         any(run["status"] in ("queued", "running") for run in snapshot["runs"])
         or any(

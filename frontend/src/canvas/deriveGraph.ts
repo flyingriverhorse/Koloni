@@ -238,21 +238,28 @@ function askedLine(agent: Agent, state: ConvState): string | undefined {
   return asked && firstLine(asked.question)
 }
 
-/** Whether it waits for the user to type a secret (`SecretWanted`). */
+/** Whether its card for a secret is open (`SecretWanted`): it works on meanwhile. */
 const wantsSecret = (agent: Agent, state: ConvState) =>
   state.toolCalls.some(call => call.agent_id === agent.id && asksSecret(call))
 
-/** Whether something this agent asked for is waiting for the user's decision. */
+/** Whether it waits for that secret, with nothing else left to do: its second ask_secret is at work. */
+const heldBySecret = (agent: Agent, state: ConvState) =>
+  state.toolCalls.some(t => t.agent_id === agent.id && t.name === 'ask_secret' && t.status === 'running')
+
+/** Whether this agent waits for the user's decision on something it asked for. */
 function asks(agent: Agent, state: ConvState): boolean {
   return (
     state.fileChanges.some(f => f.agent_id === agent.id && f.status === 'proposed') ||
     // What it changed in its working copy waits to be taken into the project.
     pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||
-    wantsSecret(agent, state) ||
+    heldBySecret(agent, state) ||
     wonders(agent, state)
   )
 }
+
+/** Whether something of it is the user's to answer, whether or not it waits for that. */
+const attentionOf = (agent: Agent, state: ConvState) => asks(agent, state) || wantsSecret(agent, state)
 
 /** The state an agent node shows. */
 function statusOf(agent: Agent, run: Run, state: ConvState): AgentData['status'] {
@@ -288,7 +295,7 @@ function toolNow(agent: Agent, state: ConvState): string | null {
 /** What an agent that waits for the user waits for. */
 function waitsForYou(agent: Agent, state: ConvState): string {
   if (wonders(agent, state)) return 'Waits for your answer'
-  return wantsSecret(agent, state) ? 'Waits for a secret from you' : 'Waits for your approval'
+  return heldBySecret(agent, state) ? 'Waits for a secret from you' : 'Waits for your approval'
 }
 
 /** An Orchestrator's answer that is over while agents it opened work on, in words; null for any other. (Waiting for you, the box says that.) */
@@ -307,7 +314,8 @@ export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   // For a file another agent holds, until that one's work is done.
   if (status === 'blocked') return waitLine(agent, state.conversation.id) ?? 'waits for a file'
   if (status === 'waiting') return waitingFor(agent, run, state)
-  if (status === 'running') return workingOn(agent, state)
+  if (status === 'running')
+    return `${wantsSecret(agent, state) ? 'A secret waits for you · ' : ''}${workingOn(agent, state)}`
   return endedAs(agent, status)
 }
 
@@ -633,7 +641,7 @@ function agentNodes(
     inside: 0,
     job: agent.job,
     summary: summaryOf(shown.length, commands.length, changes.length, subs.length),
-    attention: asks(agent, state),
+    attention: attentionOf(agent, state),
     finished: status in ENDED,
     open: true,
   }

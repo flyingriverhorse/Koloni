@@ -242,6 +242,14 @@ test('a comparison’s two sides are one turn: one row, one “You”, the two L
   expect(currentTurn(turnRows(later), turnOf(later, 's2'))).toBe('s1')
 })
 
+test('a turn with a secret’s card open waits for you, its agent at work', () => {
+  const card = toolCall('s', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}', { started_at: '2026-12-22' })
+  const [one] = turnRows(
+    convState({ runs: [run('r', 'running')], messages: [userMessage('r', 'x')], toolCalls: [card] }),
+  )
+  expect(one).toMatchObject({ waits: true, ended: 'working' })
+})
+
 // --- what the canvas has in front (slice 107) ---------------------------------------------------
 
 const row = (runId: string, over: Partial<TurnRow> = {}): TurnRow => ({

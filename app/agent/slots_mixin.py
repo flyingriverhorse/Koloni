@@ -343,14 +343,14 @@ class SlotsMixin:
                 self._set_agent(ctx.cid, agent_id, status="running")
             return True
 
-    async def _users_word(
+    async def _users_word[T](
         self: "AgentRunner",
         ctx: Ctx,
-        asked: asyncio.Future[str],
-        heard: Callable[[str, bool], None] | None = None,
+        asked: asyncio.Future[T],
+        heard: Callable[[T, bool], None] | None = None,
         back: bool = True,
         tell: bool = True,
-    ) -> str:
+    ) -> T:
         """Wait for the user's word on what an agent asked for: a decision, an answer.
         Meanwhile the agent holds no place among the agents at work, as one that waits
         for a file holds none: the place is another's until the word is there.

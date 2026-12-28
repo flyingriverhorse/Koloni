@@ -16,7 +16,7 @@ from app.agent.take_in_texts import CARD_CHANGED, DISCARDED, USERS_CARD, USERS_T
 from app.agent.waiting import CUT_OFF_FACT
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
-from tests.test_hidden_secret_scenarios import ask, asked, give
+from tests.test_hidden_secret_scenarios import asked, give, waits
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, step
 from tests.test_take_in_branch import branches, line, snap_of, worktrees
@@ -334,7 +334,7 @@ def test_a_known_secret_in_it_is_held_as_on_a_stop(cut_off, project_dir, wait_ru
 
 def test_where_a_secret_was_given_on_a_card_it_stays_the_users(cut_off, project_dir, wait_run):
     """Its value went with the process: nothing can look for it, so nothing is committed."""
-    client, cid = cut_off(ask(), step(TWO), wait=False)
+    client, cid = cut_off(*waits(), step(TWO), wait=False)
     give(client, asked(client, cid)["id"])
     until(client, cid, lambda s: any(c["status"] == "in_copy" for c in s["file_changes"]))
     tip = git(project_dir, "rev-parse", branches(project_dir).strip("+ "))
@@ -350,7 +350,7 @@ def test_where_a_secret_was_given_on_a_card_it_stays_the_users(cut_off, project_
 
 
 def test_with_its_projects_folder_away_koloni_starts_and_the_card_stays(cut_off, project_dir):
-    client, cid = cut_off(ask(), step(TWO), wait=False)  # (a kept card, the user's)
+    client, cid = cut_off(*waits(), step(TWO), wait=False)  # (a kept card, the user's)
     give(client, asked(client, cid)["id"])
     until(client, cid, lambda s: any(c["status"] == "in_copy" for c in s["file_changes"]))
     client, _model = cut_off.starts(client, "killed")
