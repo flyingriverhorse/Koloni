@@ -241,8 +241,8 @@ def without_memory(tools):
                 .replace(", ask_folder", "")
                 .replace(", read_backlog, add_task, change_task, assess_task", "")
             )
-            # An expert's knowledge came later (K-uzman): two more inputs, no other word.
-            for later_input in ("knows", "sources"):
+            # An expert's knowledge (K-uzman) and `checks` (0.2.4) came later: inputs, no other word.
+            for later_input in ("knows", "sources", "checks"):
                 tool["function"]["parameters"]["properties"].pop(later_input, None)
         # Later sentences: sub-agents opened together work beside each other (K-koordinasyon);
         # when a message to an agent is for (step 4's S3).

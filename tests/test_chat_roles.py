@@ -324,6 +324,73 @@ def test_offer_after_completion_once_and_only_the_page_keeps_it(make_client, wai
     assert "Checker" in [r["name"] for r in client.get("/api/roles").json()]
 
 
+@pytest.mark.parametrize("checks", [True, False])
+def test_one_made_to_check_is_asked_for_findings_that_are_kept_and_handed_on(
+    make_client, wait_run, project_dir, checks
+):
+    # (Until 0.2.4 every role an agent made was in Build: 4 of 4 checkers made live lost theirs.)
+    client, model = make_client(
+        {
+            "Lead": [
+                new_role(**CHECK, **({"checks": True} if checks else {})),
+                spawn("Checker", "Look at the list"),
+                step(
+                    call(
+                        "spawn_agent",
+                        {"role": "Coder", "task": "Mend them", "findings_from": "Checker"},
+                        "s2",
+                    )
+                ),
+                text("done"),
+            ],
+            "Checker": [text("## Findings\n- row 3 is added up wrong | kind: data | role: Coder")],
+            "Coder": [text("mended")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    asked = "| kind:" in model.calls_of["Checker"][0][0]["content"]
+    found = next(a for a in snap["agents"] if a["role_name"] == "Checker")["findings"]
+    told = snap["tool_calls"][0]["result"]
+    assert asked == checks == ("ends its report with findings" in told)
+    if checks:
+        assert [one["what"] for one in found] == ["row 3 is added up wrong"]
+        assert "row 3 is added up wrong" in model.calls_of["Coder"][0][1]["content"]
+    else:
+        assert found is None and "Coder" not in model.calls_of  # (nothing to hand on: refused)
+
+
+@pytest.mark.anyio
+async def test_one_made_to_check_stands_in_check_also_once_kept(app, lead):
+    runner = app.state.runner
+    with pytest.raises(ToolError, match="checks must be true or false"):
+        runner._create_role(lead, {**CHECK, "checks": "yes"})
+    runner._create_role(lead, {**CHECK, "checks": True, "sources": ["hello.py"]})
+    with app.state.session_factory() as session:
+        session.add(
+            Agent(run_id="turn", role_name="Checker", tools=[], depth=1, status="completed")
+        )
+        session.commit()
+        chat_roles.suggest(session, lead, PROPOSE)
+        session.commit()
+        role = find_role(session, "Checker", lead.cid)
+        assert (await keep_role(role.id, asked_on(app), session)).kind == "check"
+
+
+def test_a_server_that_is_not_there_is_refused_with_those_that_are(app, lead):
+    # (Live: "your role has no enabled servers named koloni" and the role was given up.)
+    runner = app.state.runner
+    wrong = {**CHECK, "servers": ["koloni"]}
+    with pytest.raises(ToolError, match="named koloni. It has none: leave servers out"):
+        runner._create_role(lead, wrong)
+    with app.state.session_factory() as session:
+        session.add_all([McpServer(name=one, command=["unused"]) for one in ("docs", "db")])
+        find_role(session, "Lead").mcp = ["docs", "db"]
+        session.commit()
+    with pytest.raises(ToolError, match="named koloni. It has db, docs"):
+        runner._create_role(replace(lead, mcp=("docs", "db")), wrong)
+
+
 @pytest.mark.parametrize("project", [True, False])
 def test_deleting_a_chat_or_project_removes_its_expert(project, make_client, wait_run, project_dir):
     client, _ = make_client([new_role(**CHECK, knows="Gaps", sources=["hello.py"]), text("ok")])

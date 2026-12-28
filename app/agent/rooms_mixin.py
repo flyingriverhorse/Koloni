@@ -41,6 +41,7 @@ from app.shapes.serialize import (
     message_out,
 )
 from app.teams.roles import (
+    LANDING_KIND,
     LOOKUP,
     check_name,
     check_tools,
@@ -347,6 +348,9 @@ class RoomsMixin:
         description, instructions = args.get("description", ""), args.get("instructions", "")
         if not isinstance(description, str) or not isinstance(instructions, str):
             raise ToolError("description and instructions must be strings")
+        checks = args.get("checks") or False
+        if not isinstance(checks, bool):
+            raise ToolError("checks must be true or false")
         name, tools, known = self._create_role_args(args)
         with self._factory() as session:
             chat = session.get_one(Conversation, ctx.cid)
@@ -365,7 +369,10 @@ class RoomsMixin:
                 instructions=instructions.strip(),
                 tools=tools,
                 created_by_agent=True,
-                kind=landing_kind(session, "plan") if known else landing_kind(session),
+                # ("check": its findings are asked for and kept, `_tells_findings`)
+                kind=landing_kind(
+                    session, "check" if checks else "plan" if known else LANDING_KIND
+                ),
             )
             chat_roles.give(session, ctx, role, args, known)
             if args.get("model") is not None:
@@ -384,6 +391,7 @@ class RoomsMixin:
         return "succeeded", (
             f'created role "{name}" with tools: {", ".join(tools)}. '
             + ("It is an expert. " if known else "")
+            + ("It ends its report with findings. " if checks else "")
             + "Open a sub-agent in it with spawn_agent. Only this chat has it: once it did its "
             "job well and would help in other chats, or the user wants to keep it, propose it "
             "with suggest_role."

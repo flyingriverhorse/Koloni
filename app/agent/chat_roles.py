@@ -23,7 +23,10 @@ def _names(args: dict, key: str, available: set[str]) -> list[str]:
     if not isinstance(names, list) or not all(isinstance(one, str) for one in names):
         raise ToolError(f"{key} must be a list of names")
     if missing := [name for name in names if name not in available]:
-        raise ToolError(f"your role has no enabled {key} named {', '.join(missing)}")
+        there = ", ".join(sorted(available)) or f"none: leave {key} out"
+        raise ToolError(
+            f"your role has no enabled {key} named {', '.join(missing)}. It has {there}"
+        )
     return list(dict.fromkeys(names))
 
 

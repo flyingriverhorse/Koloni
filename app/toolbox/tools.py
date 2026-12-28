@@ -179,6 +179,11 @@ CREATE_ROLE_SCHEMA = _fn(
             "description": "MCP server names.",
         },
         "skills": {"type": "array", "items": {"type": "string"}, "description": "Skill names."},
+        "checks": {
+            "type": "boolean",
+            "description": "true for a role that only looks and reports: its findings are asked "
+            "for and kept, as a Reviewer's, for findings_from.",
+        },
         "model": {"type": "string", "description": "Model name as for spawn_agent."},
         "knows": {
             "type": "string",
