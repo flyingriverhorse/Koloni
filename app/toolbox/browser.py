@@ -96,6 +96,7 @@ REDRAWN = 0.4
 MAX_READ = 20_000
 MAX_CONSOLE = 100
 LOAD_WAIT = 10.0
+PDF_WAIT, PDF_PAUSE = 5.0, 0.2  # (measured: a page drawn 0.2-0.4 s after its viewer's load)
 PROFILE_PAUSES = (0.1, 0.2, 0.4, 0.8, *[1.0] * 9, 0)  # after each try; none after the last
 # A ceiling, not a pace: a cold start on a busy machine (a CI runner) went past 10 s.
 START_WAIT = 30.0
@@ -1063,7 +1064,22 @@ class Browser:
             raise BrowserError(f"{url}: {gone['errorText']}")
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(self._loaded.wait(), LOAD_WAIT)
-        return await self.where()
+        where = await self.where()
+        with contextlib.suppress(TimeoutError, BrowserError):
+            if await self._eval("document.contentType") == "application/pdf":
+                await asyncio.wait_for(self._pdf_drawn(), PDF_WAIT)
+        return where
+
+    async def _pdf_drawn(self) -> None:
+        """A PDF counts as loaded while its viewer still stands empty (an agent took that picture,
+        28 Dec 2026): until the picture has changed since, and then stays as it is."""
+        empty = last = (await self.screenshot())[0]
+        while True:
+            await asyncio.sleep(PDF_PAUSE)
+            now = (await self.screenshot())[0]
+            if now == last != empty:
+                return
+            last = now
 
     async def where(self) -> str:
         """Where the page is, and its title: "http://127.0.0.1:5173/ - Vite App"."""

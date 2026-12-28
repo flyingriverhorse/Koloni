@@ -873,8 +873,9 @@ async def test_the_real_chrome_shows_a_pdf_and_no_page_reads_the_files_its_viewe
     one = await _real(tmp_path)
     try:
         await one.open((project / "list.pdf").resolve().as_uri())
-        await asyncio.sleep(scaled(1.0))  # (its viewer's own files)
-        assert one.refused() == ""
+        first, _ = await one.screenshot()  # (at once, as an agent takes it: the page is drawn)
+        await asyncio.sleep(scaled(1.0))
+        assert (await one.screenshot())[0] == first and one.refused() == ""
         await one.open((project / "page.html").resolve().as_uri())
         reads = "fetch('chrome://resources/js/load_time_data.js').then(r => r.text(), () => 'no')"
         assert await one._eval(reads, wait=True) == "no"
