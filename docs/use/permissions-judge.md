@@ -53,8 +53,8 @@ The judge is told to allow an edit you asked for, also when a command writes the
 is risky unless you asked for that too. Also fine: build output and caches a build makes again
 (`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), and what only
 shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agent made on the way, such as a page to look
-at: where the line names a file that was not there before your message and is as the agent wrote it, KOLONİ tells the
-judge so. A file you asked for is not one of these.
+at. KOLONİ tells the judge that a file is such a one only where its record is sure: agents made it with KOLONİ's own file
+tools since your last message, and nobody else wrote into it. A file you asked for is not one of these.
 
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the
 risky ones risky, in 2.6 seconds at the median. It still let a file of yours be emptied now and then, and refused some

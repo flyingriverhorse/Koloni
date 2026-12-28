@@ -1,98 +1,183 @@
-"""What KOLONİ's record knows of a file a line that harms names - an agent of this chat wrote it, in
-this same work - told to Full auto's judge as a fact (`app.agent.made_here`): it refused an agent
-three times the deletion of a page that agent had written only to look at (28 Dec 2026)."""
+"""What KOLONİ's record knows of a file a line deletes - an agent of this chat wrote it, in this
+same work, and nobody else since - told to Full auto's judge as a fact (`app.agent.made_here`): it
+refused an agent three times the deletion of a page that agent had written only to look at. Told
+only where there is no doubt: a wrong one lets the user's work go (the review of 28 Dec 2026)."""
 
-import json
+import time
+from types import SimpleNamespace
 
 import pytest
 
-from app.agent.made_here import named_in
+from app.agent import made_here
+from app.agent.risk_judge_mixin import CHANGED
+from app.db.models import FileChange
 from app.judge import risk_judge
+from app.workspace import sha256_text
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import write
+from tests.test_agent_writes import edit, write
 from tests.test_candidates_chat import sent
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
-RECORD = "KOLONİ's record: these files were not there before the user's last message"
+RECORD = "KOLONİ's record: an agent of this chat wrote these files whole"
 PAGE = "<p>a look</p>\n"
 
 
-@pytest.fixture
-def made(tmp_path):
-    (tmp_path / "public").mkdir()
-    (tmp_path / "public" / "look.html").write_bytes(PAGE.replace("\n", "\r\n").encode())
-    return {"public/look.html": PAGE, "public/gone.html": PAGE}
-
-
 @pytest.mark.parametrize(
-    ("line", "cwd"),
+    ("line", "cwd", "files"),
     [
-        ("rm public/look.html", "."),
-        ("Remove-Item -LiteralPath 'public\\look.html'; git status", "."),
-        ("npm test\nrm ./public/look.html", "."),
-        ("rm look.html", "public"),
+        ("rm public/look.html", ".", ["public/look.html"]),
+        ("rm -f ./look.html", "public", ["public/look.html"]),
+        ("npm test\nrm look.html\ngit status --short", ".", ["look.html"]),
+        (
+            "Remove-Item -LiteralPath 'public\\look.html' -Force -ErrorAction SilentlyContinue",
+            ".",
+            ["public/look.html"],
+        ),
+        ("Remove-Item a.html, b.html; git add -A a.html", ".", ["a.html", "b.html"]),
+        ("rm 'my page.html'", ".", ["my page.html"]),
     ],
 )
-def test_a_file_the_line_names_as_the_agent_left_it_is_known(made, tmp_path, line, cwd):
-    assert named_in(line, made, tmp_path, cwd) == ["public/look.html"]
+def test_the_files_a_plain_delete_names(line, cwd, files):
+    assert made_here.deleted(line, cwd) == files
 
 
 @pytest.mark.parametrize(
     "line",
     [
-        "rm -r public",  # (the folder, which holds more)
-        "rm public/gone.html",  # (not there)
-        "rm public/look.html.bak",
-        "rm other/public/look.html ../public/look.html /srv/public/look.html",
-        "cd other && rm public/look.html",
-        "git -C other rm public/look.html",
+        "npm test",
         "rm public/*",
+        "rm ${prefix}look.html",
+        'rm "look.html"".old"',
+        "Remove-Item 'look[1].html'",  # (a wildcard to PowerShell: look1.html)
+        "rm 'public\\look.html'",  # (a name with a backslash in it, but to PowerShell)
+        "git -C other rm look.html",
+        "cd other && rm look.html",
+        ". ./env.sh; rm look.html",
+        "rm ../look.html",
+        "rm /srv/look.html",
+        "rm look.html > notes.md",
+        "rm look\u20281.html",
+        "mv notes.md look.html && rm look.html",
+        "rm look.html; rm -r src/*",
     ],
 )
-def test_another_place_or_name_is_not(made, tmp_path, line):
-    assert named_in(line, made, tmp_path, ".") == []
+def test_any_other_delete_is_not_read(line):
+    assert made_here.deleted(line, ".") == []
 
 
-def test_one_changed_since_is_not(made, tmp_path):
-    (tmp_path / "public" / "look.html").write_text("mine now", encoding="utf-8")
-    assert named_in("rm public/look.html", made, tmp_path, ".") == []
+def test_a_long_line_that_fits_nothing_is_read_at_once():
+    began = time.perf_counter()
+    for word in ("-a ", "a ", "a, ", "'", " "):
+        assert made_here.deleted(f"rm {word * 5000}!", ".") == []
+    assert time.perf_counter() - began < 2  # (0.01 s; tried in every way, it does not end)
 
 
-def asked_of(judging, wait_run, project_dir, script, *, more=None):
-    """The judge's last question, after the turn(s) of `script` in one chat."""
+def test_a_file_stands_only_as_the_agent_left_it(tmp_path):
+    made, file = {"look.html": sha256_text(PAGE)}, tmp_path / "look.html"
+    assert not made_here.stand(tmp_path, made)
+    file.write_bytes(PAGE.encode())
+    assert made_here.stand(tmp_path, made)
+    file.write_bytes(PAGE.replace("\n", "\r\n").encode())  # (as git may write it)
+    assert made_here.stand(tmp_path, made)
+    file.write_bytes(PAGE.encode() + b"my notes\n")
+    assert not made_here.stand(tmp_path, made)
+    file.unlink()
+    file.mkdir()
+    assert not made_here.stand(tmp_path, made)
+
+
+def asked_of(judging, wait_run, project_dir, script, *, more=None, answers=None):
+    """The judge's last question, after the turn(s) of `script` in one chat; the chat, its client."""
     client, _lead, judge, _executor = judging(
-        script, [said("risky", "x")] * 4, [Script([]) for _ in range(4)]
+        script, answers or [said("risky", "x")] * 4, [Script([]) for _ in range(4)]
     )
     _, cid, run_id = go(client, project_dir, "show the old price beside the new one")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
     if more:
-        wait_run(client, cid, sent(client, cid, more))
-    return judge.calls[-1][0]["content"]
+        snap = wait_run(client, cid, sent(client, cid, more))
+    return judge.calls[-1][0]["content"], snap, client
+
+
+GONE = [cmd("rm look.html", id="k1"), text("done")]
 
 
 def test_the_judge_is_told_of_the_page_an_agent_wrote_and_now_deletes(
-    judging,
-    wait_run,
-    project_dir,
+    judging, wait_run, project_dir
 ):
-    steps = [write("look.html", PAGE), cmd("rm look.html", id="k1"), text("done")]
-    prompt = asked_of(judging, wait_run, project_dir, steps)
-    assert RECORD in prompt and json.dumps(["look.html"]) in prompt
+    steps = [write("look.html", PAGE), edit("look.html", "a look", "another"), *GONE]
+    prompt, *_ = asked_of(judging, wait_run, project_dir, steps)
+    assert RECORD in prompt and '["look.html"]' in prompt
     assert risk_judge.GUIDANCE["made"] in prompt
 
 
-def test_it_is_told_nothing_of_a_file_that_was_there_or_came_before_the_users_last_message(
+def test_not_where_the_user_wrote_into_it_before_the_agents_next_change(
     judging, wait_run, project_dir
 ):
+    async def edited(_on_delta):
+        with (project_dir / "look.html").open("a", encoding="utf-8") as file:
+            file.write("my notes\n")
+        return edit("look.html", "a look", "another")
+
+    steps = [write("look.html", PAGE), edited, *GONE]
+    prompt, snap, _ = asked_of(judging, wait_run, project_dir, steps)
+    assert "my notes" in (project_dir / "look.html").read_text(encoding="utf-8")
+    assert [one["status"] for one in snap["file_changes"]] == ["applied"] * 2
+    assert RECORD not in prompt
+
+
+def test_one_written_to_while_the_judge_looks_is_not_deleted(judging, wait_run, project_dir):
+    async def meanwhile(_on_delta):
+        (project_dir / "look.html").write_text("my own page\n", encoding="utf-8")
+        return said("fine")
+
+    steps = [write("look.html", PAGE), *GONE]
+    prompt, snap, _ = asked_of(judging, wait_run, project_dir, steps, answers=[meanwhile])
+    (row,) = snap["commands"]
+    assert RECORD in prompt and (row["status"], row["judged"]["why"]) == ("refused", CHANGED)
+
+
+def test_only_what_was_written_there_counts(judging, wait_run, project_dir):
+    """A copy's file is none of the project's, nor one that was not written or was taken back; a
+    file a command or a CLI's own tool made may hold what was the user's."""
+    *_, snap, client = asked_of(judging, wait_run, project_dir, [write("look.html", PAGE), *GONE])
+    (change,) = snap["file_changes"]
+    ctx = SimpleNamespace(cid=snap["conversation"]["id"], agent_id=change["agent_id"])
+
+    def known(in_copy=False, by=ctx, **now):
+        with client.app.state.session_factory() as session:
+            for key, value in now.items():
+                setattr(session.get_one(FileChange, change["id"]), key, value)
+            session.flush()
+            return list(made_here.on_record(session, by, ["look.html"], in_copy))
+
+    assert known() == known(status="merged") == ["look.html"]
+    for status in (
+        "in_copy",
+        "proposed",
+        "conflict",
+        "failed",
+        "rejected",
+        "reverted",
+        "discarded",
+    ):
+        assert known(status=status) == [], status
+    assert known(status="in_copy", in_copy=True) == ["look.html"] and known(in_copy=True) == []
+    other = SimpleNamespace(cid=ctx.cid, agent_id="another")
+    assert known(status="in_copy", in_copy=True, by=other) == []
+    assert known(origin="cli") == known(tool_call_id=None) == known(kind="modify") == []
+
+
+def test_not_of_a_file_that_was_there(judging, wait_run, project_dir):
     (project_dir / "look.html").write_text("the user's\n", encoding="utf-8")
-    steps = [write("look.html", PAGE), cmd("rm look.html", id="k1"), text("done")]
-    assert RECORD not in asked_of(judging, wait_run, project_dir, steps)
+    assert (
+        RECORD not in asked_of(judging, wait_run, project_dir, [write("look.html", PAGE), *GONE])[0]
+    )
 
 
 def test_nor_of_one_an_earlier_message_asked_for(judging, wait_run, project_dir):
-    steps = [write("report.html", PAGE), text("done"), cmd("rm report.html", id="k1"), text("ok")]
-    assert RECORD not in asked_of(judging, wait_run, project_dir, steps, more="tidy up")
+    steps = [write("look.html", PAGE), text("done"), *GONE]
+    assert RECORD not in asked_of(judging, wait_run, project_dir, steps, more="tidy up")[0]
