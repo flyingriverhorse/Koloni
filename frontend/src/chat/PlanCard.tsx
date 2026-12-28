@@ -8,7 +8,7 @@ import { focusShown } from '../views/rowEnd'
 import { cardKey, carry, useCardDraft } from './cardDrafts'
 import { Asked, PlanText } from './PlanWords'
 import { PlanAdd, PlanSteps, usePlanSteps } from './PlanSteps'
-import { askedIn, isShort, planSteps, planParts, plannedBy, unlisted } from './planText'
+import { askedIn, isShort, planSteps, planParts, plannedBy, stalePlan, unlisted } from './planText'
 
 interface Props {
   /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
@@ -118,7 +118,7 @@ export function PlanCard({ run, stale = false, alone = false, chat, openChat, on
 }
 
 function whatNext(stale: boolean, what: string): string {
-  if (stale) return `A later message has started since this ${what}: reject it, or ask again.`
+  if (stale) return stalePlan(what)
   if (what === 'design') return 'Approve here, or write what you want changed: the design is made anew.'
   return 'Approve here. A new message leaves this plan behind.'
 }
@@ -156,7 +156,7 @@ function Proposed({ plan, stale = false, alone, chat, openChat, run, onDecide }:
   const steps = usePlanSteps(plan.text, `${card}add`)
   // (Each is there again where it was left half written, its box with it.)
   const edit = useCardDraft(`${card}edit`, steps.text ?? plan.text)
-  const [editing, setEditing] = useState(!!useApp.getState().drafts[`${card}edit`])
+  const [editing, setEditing] = useState(edit.changed)
   // Why it is turned down: asked once Reject is pressed.
   const why = useCardDraft(`${card}why`)
   const [asked, setAsked] = useState(!!why.value)

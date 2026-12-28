@@ -198,6 +198,26 @@ test('Open wide reads the plan as Markdown, follows boxes and edits, and makes n
   expect(asked).toEqual([])
 })
 
+test('a cleared edit stays empty on the card and in its tab when I come back', async () => {
+  const plan = proposal()
+  opened({ runs: [plan] })
+  const card = <PlanCard run={plan} onDecide={vi.fn()} />
+  const { rerender } = render(card)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  await userEvent.clear(screen.getByRole('textbox', { name: 'Plan' }))
+  rerender(null)
+  rerender(
+    <>
+      {card}
+      <WorkArea />
+    </>,
+  )
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue('')
+  expect(screen.getByRole('button', { name: 'Approve edited plan' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Open wide' }))
+  expect(screen.getByRole('group', { name: 'Plan' })).not.toHaveTextContent('Read it')
+})
+
 test('a stale card can still be read without a project, and Escape goes back', async () => {
   const plan = proposal()
   const conv = convState({ runs: [plan, run('next')] })
@@ -211,6 +231,8 @@ test('a stale card can still be read without a project, and Escape goes back', a
   await userEvent.click(screen.getByRole('button', { name: 'Open wide' }))
   const wide = screen.getByRole('group', { name: 'Plan' })
   expect(wide).toHaveTextContent('Read it')
+  expect(within(wide).getByRole('status')).toHaveTextContent('reject it, or ask again')
+  expect(wide).not.toHaveTextContent('Approve or change')
   wide.focus()
   await userEvent.keyboard('{Escape}')
   expect(wide).not.toBeInTheDocument()

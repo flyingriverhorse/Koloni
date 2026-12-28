@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
+import { appendDraft } from '../chat/askAbout'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
@@ -70,6 +71,15 @@ function openVoice() {
 }
 const box = () => screen.getByLabelText<HTMLTextAreaElement>('Message')
 const dictate = () => screen.getByRole('button', { name: 'Dictate' })
+
+test('dictation keeps a request appended between transcriptions', async () => {
+  page()
+  await userEvent.click(dictate())
+  await speak({ state: 'hearing', partial: 'please' })
+  act(() => appendDraft('Check this too.', 'c'))
+  await speak(saying('Please explain.'))
+  expect(box().value).toBe('Please explain.\n\nCheck this too.')
+})
 
 test('what is said into the mic is written into the message box where the cursor is, as it is heard, and nothing is sent', async () => {
   page()

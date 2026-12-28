@@ -111,6 +111,28 @@ test('with a trigger’s turn on screen the message still goes on with the user�
   expect(sent).toEqual([{ content: 'with examples', topic_id: 'tb' }])
 })
 
+test('Ask another model follows the topic the box writes to, even after a trigger answers last', async () => {
+  const conv = {
+    ...state,
+    runs: state.runs.slice(0, 2),
+    messages: [
+      state.messages[0],
+      assistantMessage('reply', 'a1', 'Hello'),
+      state.messages[1],
+      assistantMessage('night', 'n1', 'All clear'),
+    ],
+  }
+  useApp.setState({ conv, projectId: 'p', turnId: 'n1' })
+  render(<ChatPanel />)
+  const ask = () => screen.getByRole('button', { name: 'Ask another model' }).closest('article')
+  expect(ask()).toHaveAttribute('data-run', 'a1')
+  await userEvent.click(toggle())
+  expect(screen.queryByRole('button', { name: 'Ask another model' })).toBeNull()
+  await userEvent.click(toggle())
+  await userEvent.click(screen.getByRole('button', { name: 'Write into Nightly look instead' }))
+  expect(ask()).toHaveAttribute('data-run', 'n1')
+})
+
 test('only after "Write into … instead" does the message go into the trigger’s topic; the choice is over once it is sent', async () => {
   useApp.setState({ conv: state, projectId: 'p', turnId: 'n1' })
   render(<ChatPanel />)

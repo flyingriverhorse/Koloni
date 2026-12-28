@@ -8,8 +8,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
-- **Open wide** on a plan's or design's card: a long draft is read in a wide tab beside the chat, and it follows what you change on the card. No file is written before you approve ([docs](use/plan-first.md)).
-- **Ask another model** under an answer: a request goes into the message box to have a model from another company check that answer for what is wrong or missing. Nothing is sent until you press Send ([docs](use/chat-and-canvas.md#the-chat)).
+- **Open wide** shows a plan or design beside the chat. The tab follows edits and hides unchecked steps with their explanations. It shows what you can still do on the card. No file is written before you approve ([docs](use/plan-first.md)).
+- **Ask another model** appears under the last answer in the topic you are writing to. It adds a request for a model from another company to check that answer. You can keep dictating and edit the request before you send it ([docs](use/chat-and-canvas.md#the-chat)).
 - **Chat** lets you keep a role made for one chat on the Agents page when the Orchestrator recommends it ([docs](agents/roles.md#a-role-for-one-chat)).
 - **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](tools/built-in.md)).
 - **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](use/workspace.md#a-file)).
@@ -30,10 +30,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
-- **Chat** saves attachments such as `AGENTS.md` without asking again when you tick **Save these to the project too**. Each saved file still has **Revert** ([docs](use/attachments.md)).
+- **Chat** saves attachments such as `AGENTS.md` without asking again when you tick **Save these to the project too**. It skips links into folders such as `.github/workflows/`. Removing a queued message cancels the save. Saved copies keep **Revert** after a restart ([docs](use/attachments.md)).
 - **Models**: the window where you pick a chat's model says that this model leads the work, so a strong one is worth it ([docs](models/providers.md)).
 - **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](use/workspace.md#the-workspace)).
-- **Workspace**: the list says "changed", "new", "deleted" or "waits" in words instead of M, A and D. In a git project it marks your own edits too.
+- **Workspace** lists files as "changed", "new" or "deleted". In a git project it marks your own edits too. At startup KOLONİ checks old file proposals against the files on disk and closes those still waiting.
 - **Workspace**: a file that changed opens on its **Changes**, and **File** shows all of it. **Revert** there is now **Put it back as it was**: under **More**, or over the lines in a folder without git.
 - **Source control**: a file in the small window opens in its tab.
 - **Workspace** and **Source control**: files named like a secret (`.env`, a key) are shown to you like any other file, with the word "secret" beside them. Before, the Workspace left them out and Source control hid their lines. Agents are given no more of them than before: of lines you ask about no value goes (`API_KEY=***`), and **Tick all** still leaves them out ([docs](use/source-control.md#secrets)).

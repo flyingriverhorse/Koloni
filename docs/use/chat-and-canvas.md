@@ -118,9 +118,9 @@ switched on in Settings › When you're asked.
   Orchestrator kept a sentence for later as it wrote it.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
   table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
-- **Ask another model** under a finished answer puts a request after what you have typed. It asks the Orchestrator
-  to have a model from another company check the files and facts for mistakes and omissions. For an older answer,
-  the request quotes its first words. You can edit the request before you send it.
+- **Ask another model** appears under the last finished answer in the topic your next message goes to.
+  It adds a request after your words, even while you dictate. It asks the Orchestrator to have a model from
+  another company check the files and facts for mistakes and omissions. You can edit the request before you send it.
 - **Under the last answer of a request**, where agents' reports started more answers, the line begins "your request:
   3 answers in 12m 04s". Its **details** have a second column for the whole ([usage](../money/usage.md#a-whole-request)).
 - **The Orchestrator's question** waits just above the message box: numbered options, your own answer and **Submit**. Keys

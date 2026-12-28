@@ -3,6 +3,7 @@ import { useApp } from '../state/store'
 import { cardKey } from './cardDrafts'
 import { Markdown } from './Markdown'
 import { usePlanSteps } from './PlanSteps'
+import { stalePlan } from './planText'
 
 const line = {
   proposed: 'A draft. Approve or change it on its card in the chat.',
@@ -19,7 +20,7 @@ export function PlanDraft({ run, plan, stale }: { run: Run; plan: NonNullable<Ru
     <div className="view-body" tabIndex={0} role="group" aria-label={plan.design ? 'Design' : 'Plan'}>
       <div className="view-md markdown">
         <p className="muted" role="status">
-          {line[plan.status]}
+          {stale && plan.status === 'proposed' ? stalePlan(plan.design ? 'design' : 'plan') : line[plan.status]}
         </p>
         <Markdown written>{text}</Markdown>
       </div>

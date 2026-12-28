@@ -459,7 +459,7 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
   see: agents are given no more of them than before ([the security model](../security/model.md#secrets)). KOLONİ's own keys and data
   stay hidden.
 - **Changed** groups files under **At work**, **Kept**, **In the project**, **Not by an agent**, **Needs a look**
-  and **Closed**. **Waits for you** lists working copies you can take in. Older chats can also show **Proposed** files.
+  and **Closed**. **Waits for you** lists working copies you can take in.
   **Show folders as a tree** puts the files in their folders. **Take in…** or **Look** opens the working copy's card.
 
 With no file open, **What changed** lists the files one under another beside the list.
@@ -489,8 +489,7 @@ agents changed: your own edits are not listed. The same is shown when git does n
 
 **What an agent shows you** opens in a tab. An agent can show you text files such as `.js` and `.json` up to 256 KB,
 unless their names mark them as secrets. The tab comes to the front while you look at the Canvas or the Workspace. While you
-read a file it waits in its tab, with a mark. A change that waits for you only gets a marked tab: its card in the chat asks
-you already.
+read a file it waits in its tab, with a mark.
 
 **Files also open** from their name in an answer, a link or in backticks (`src/shop.py:12` opens at line 12), from the small window of
 [Source control](source-control.md), and with **Open file** on its full page. Click `shop.js:12` to open line 12 when

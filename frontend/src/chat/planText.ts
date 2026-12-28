@@ -1,5 +1,7 @@
 import type { Run } from '../api/types'
 
+export const stalePlan = (what: string) => `A later message has started since this ${what}: reject it, or ask again.`
+
 /** Who wrote a plan (slice 49), as the card, the canvas and the inspector say it. */
 export function plannedBy(plan: NonNullable<Run['plan']>): string {
   return `Planned by ${plan.model_id ?? 'a model not on record'} · ${plan.strongest ? 'the Strongest tier’s model' : 'this conversation’s model'}`
@@ -183,7 +185,13 @@ export function readingPlan(text: string, gone: string[], more: string[]) {
   const { plain, details } = planParts(text)
   const lines = plain.split('\n')
   const code = inCode(lines)
-  const kept = lines.filter((line, i) => code[i] || !gone.includes(line.trimEnd())).join('\n')
+  let omit = false
+  const kept = lines
+    .filter((line, i) => {
+      if (!code[i] && (NUMBERED.test(line) || /^#{1,6} /.test(line))) omit = gone.includes(line.trimEnd())
+      return !omit
+    })
+    .join('\n')
   return chosenPlan(kept, [], more) + (details ? `\n\n${DETAILS}\n\n${details}` : '')
 }
 

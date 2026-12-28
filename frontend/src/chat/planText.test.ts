@@ -10,6 +10,14 @@ test('the wide plan omits only unchecked steps, keeping examples, additions and 
   )
 })
 
+test('unchecking a step removes its paragraphs and code up to the next step or heading', () => {
+  const first = '### Step 1: Delete the table'
+  const second = '### Step 2: Check the result'
+  const text = `${first}\n\nDrop it.\n\n~~~\n## Example\n~~~\n${second}\nLook here.\n## Notes\nKeep this.`
+  expect(readingPlan(text, [first], [])).toBe(`${second}\nLook here.\n## Notes\nKeep this.`)
+  expect(readingPlan(text, [second], [])).toBe(text.replace(`${second}\nLook here.\n`, ''))
+})
+
 test('a block fenced with four backticks holds shorter fences: nothing in it is a step or the details line', () => {
   const block = '````md\n```\n1. not a step\n```\n## Details\n````'
   const text = `${block}\n1. Read it\n2. Write it`

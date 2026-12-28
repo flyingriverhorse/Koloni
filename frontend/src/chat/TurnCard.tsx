@@ -24,6 +24,7 @@ interface Props {
   waits: boolean
   /** The chat's newest turn: its Copy and Read aloud are always in sight. */
   latest?: boolean
+  canAsk?: boolean
   /** It goes on its request's talk (`goesOnFrom`): the line of what woke it, in place of who answered. */
   goesOn?: ReactNode
   /** It ends with its answer's words: hidden, its foot of only those stands over their end, taking no room. */
@@ -132,6 +133,7 @@ export function TurnCard({
   summary,
   waits,
   latest = false,
+  canAsk = false,
   wordsEnd = false,
   goesOn,
 }: Props) {
@@ -156,7 +158,7 @@ export function TurnCard({
         <footer className="turn-foot">
           {answer && (
             <AnswerActions message={answer} said={said} over={over}>
-              {run.status === 'completed' && <AskAnother state={state} lead={lead} answer={answer} latest={latest} />}
+              {canAsk && run.status === 'completed' && <AskAnother state={state} lead={lead} answer={answer} />}
             </AnswerActions>
           )}
           {summary}
@@ -218,18 +220,7 @@ export function AnswerActions({
 const CHECK =
   'Have an agent on a model from another company check your last answer: what is wrong in it, and what is missing? It should look at the files and the facts itself, not take your word. Tell me what it found, in the language we speak here.'
 
-function checkWords(answer: string, latest: boolean) {
-  if (latest) return CHECK
-  const first = Array.from(answer.trim().replace(/\s+/g, ' ')).slice(0, 80).join('').trimEnd()
-  return CHECK.replace('last answer', () => `answer that begins "${first}"`)
-}
-
-function AskAnother({
-  state,
-  lead,
-  answer,
-  latest,
-}: Pick<Props, 'state' | 'lead'> & { answer: Message; latest: boolean }) {
+function AskAnother({ state, lead, answer }: Pick<Props, 'state' | 'lead'> & { answer: Message }) {
   const { id, archived_at } = state.conversation
   const open = useApp(s => s.conv?.conversation.id === id && (!s.chatOpening || s.chatOpening === id))
   if (!open || archived_at || lead?.role_name !== 'Lead' || lead.depth !== 0 || answer.agent_id !== lead.id) return null
@@ -239,7 +230,7 @@ function AskAnother({
       className="icon-btn"
       aria-label="Ask another model"
       title="Ask another model"
-      onClick={() => appendDraft(checkWords(answer.content, latest), id, true)}
+      onClick={() => appendDraft(CHECK, id, true)}
     >
       <Eyeglasses size={14} />
     </button>

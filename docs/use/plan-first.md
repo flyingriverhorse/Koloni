@@ -32,9 +32,11 @@ To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-an
 **What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. With Spec and plan that is so once the
 design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
 
-**Open wide** on a plan or design card opens a tab beside the chat. It follows your edits and leaves out steps you
-uncheck. On a phone, press **Chat** to return to the card. Approve, edit or reject there. Opening the tab writes
-no file. Once you decide, the tab shows your decision and the text on record.
+**Open wide** on a plan or design card opens a tab beside the chat. Uncheck a step to hide it and its explanation.
+Clear an edit and both the card and the tab stay empty until you type again. You cannot approve an empty edit.
+On a phone, press **Chat** to return to the card. Approve, edit or reject there. After a later message starts,
+you can only reject the old draft or ask again. Opening the tab writes no file. Once you decide, the tab shows
+your decision and the text on record.
 
 ## Plan first { #plan-first }
 

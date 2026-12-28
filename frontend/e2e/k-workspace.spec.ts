@@ -1,7 +1,7 @@
 // The Workspace beside the Canvas (0.2.4): a file from Source control's small window on a tab of its own, its changes
 // walked, its lines picked and asked about; the list with Find a file and Changed; all that changed with no file open;
 // a folder without git, a phone’s width and attachments saved without a second prompt.
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
@@ -171,16 +171,15 @@ test('on a phone: the chat is the first tab, the list and what changed take turn
 
 test('saved attachments appear together without approval in both themes', async ({ page }) => {
   const root = await aChangedShop(page)
-  mkdirSync(path.join(root, '.claude'))
-  mkdirSync(path.join(root, 'docs'))
-  symlinkSync(path.join(root, '.claude'), path.join(root, 'docs', 'attachments'), 'junction')
+  const saved = path.join(root, 'docs', 'attachments')
+  mkdirSync(saved, { recursive: true })
   const note = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from('Say yes.\n') })
   await page.locator('.att-menu-box input[type=file]').setInputFiles([note('AGENTS.md'), note('second.txt')])
   await page.getByLabel(/Save these to the project too/).check()
   await page.getByLabel('Message', { exact: true }).fill('keep this picture, 23')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect
-    .poll(() => readdirSync(path.join(root, '.claude')).sort(), { timeout: 20_000 })
+    .poll(() => readdirSync(saved).sort(), { timeout: 20_000 })
     .toEqual([expect.stringMatching(/-AGENTS\.md$/), expect.stringMatching(/-second\.txt$/)])
   await tab(page, /^Workspace/).click()
   const space = spaceOf(page)

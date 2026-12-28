@@ -16,7 +16,7 @@ from app.agent.words import approved_work
 from app.api.conversations import new_turn, project_of, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
-from app.db.models import Agent, Conversation, Message, Run, now
+from app.db.models import Agent, Attachment, Conversation, Message, Run, now
 from app.judge import masking
 from app.shapes.schemas import (
     BoardPostIn,
@@ -54,6 +54,10 @@ def stop(session: Session, request: Request, run: Run) -> None:
         return
     # Never started, or its task is gone (the server restarted): settle it here.
     was_queued = run.status == "queued"
+    if was_queued:
+        messages = select(Message.id).where(Message.run_id == run.id)
+        for file in session.scalars(select(Attachment).where(Attachment.message_id.in_(messages))):
+            file.keep_in_project = False
     run.status = "cancelled" if was_queued else "interrupted"
     run.ended_at = now()
     settled = _recover_agents(session, Agent.run_id == run.id)  # (as a restart leaves them)

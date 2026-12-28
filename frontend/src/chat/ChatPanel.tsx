@@ -367,7 +367,7 @@ interface PanelProps {
 }
 
 /** The tab's own content: Notes, Talk, or the chat's messages with every card in them. */
-function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | null; tab: ChatTab } & PanelProps) {
+function ChatPane({ conv, tab, ...panel }: { conv: ConvState | null; tab: ChatTab; replyTopic?: string } & PanelProps) {
   const usage = useApp(s => s.usage)
   const turnUsage = useCallback((runId: string, whole?: boolean) => usage(null, null, runId, whole), [usage])
   const providers = useApp(s => s.providers)
@@ -394,9 +394,7 @@ function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | 
         onDecideCompare={app.decideCompare}
         onShowTurn={app.showTurn}
         onShowGit={app.showGit}
-        onSetup={onSetup}
-        onModels={onModels}
-        onRole={onRole}
+        {...panel}
       />
     </>
   )
@@ -436,7 +434,7 @@ function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[
   )
 }
 
-export function ChatPanel({ onSetup, onModels, onRole }: PanelProps) {
+export function ChatPanel(panel: PanelProps) {
   const conv = useApp(s => s.conv)
   // Another chat chosen, still read: the box is its own already (K67). (Before the first chat it is the project's, and
   // who makes the chat carries its words: `firstChat`.)
@@ -453,6 +451,7 @@ export function ChatPanel({ onSetup, onModels, onRole }: PanelProps) {
     [conv, turnId],
   )
   const { topicOf, goesTo, other, setInto } = useNextTopic(conv, shown)
+  const fresh = useApp(s => s.freshIn === conv?.conversation.id)
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   // (0.1.11: Full auto's judge is the app's, every project's)
   const appSettings = useSettings(s => s.settings)
@@ -482,7 +481,7 @@ export function ChatPanel({ onSetup, onModels, onRole }: PanelProps) {
         {/* The tab's own content scrolls in what the tabs and the message box leave (base.css .chat-pane). */}
         {/* (B-142: its tabs' panel, by name, for a screen reader) */}
         <div className="chat-pane" role="tabpanel" id="chat-tabpanel" aria-labelledby={tabId(tab)}>
-          <ChatPane conv={conv} tab={tab} onSetup={onSetup} onModels={onModels} onRole={onRole} />
+          <ChatPane conv={conv} tab={tab} replyTopic={topicOf(fresh).topic_id} {...panel} />
         </div>
       </div>
       {/* The steps of the work under way (0.2.3): in view however far the chat is scrolled, their list over the chat. */}

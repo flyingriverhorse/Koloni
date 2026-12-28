@@ -17,14 +17,10 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   const changes = page.getByRole('region', { name: 'Workspace' })
   await expect(page.getByText('Updated the greeting in hello.py.')).toBeVisible()
   await expect(page.locator('[data-run="completed"]')).toBeVisible()
-  // An answer over folds its steps into one line ("Completed 2 steps in <1s") - with the fake model often before any
-  // look at them: opened, they show it read the file.
-  const steps = page.locator('details.turn-steps')
-  await steps.locator('summary').click()
-  await expect(
-    steps.getByText('read_file hello.py').first(),
-    `the answer's steps, opened: ${await steps.evaluateAll(all => all.map(one => [(one as HTMLDetailsElement).open, one.textContent]))}`,
-  ).toBeVisible()
+  // Its two calls in a row are one line that counts them: opened, it shows the file was read.
+  const steps = page.locator('article').filter({ hasText: 'Updated the greeting in hello.py.' })
+  await steps.getByRole('button', { name: /^Read 1 file, edited 1 file/ }).click()
+  await expect(steps.getByText('read_file hello.py').first()).toBeVisible()
   // (In the state's panel: beside the state only while no other chat is at work or waits.)
   await page.locator('.topbar .now').click()
   await expect(page.getByRole('dialog', { name: 'What is going on' })).toContainText('120 in, 54 out')

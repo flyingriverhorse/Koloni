@@ -38,7 +38,14 @@ from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import web
 from app.toolbox.tools import MAX_LINE_CHARS, ToolError
-from app.workspace import Workspace, WorkspaceError, attachments, views
+from app.workspace import (
+    Workspace,
+    WorkspaceError,
+    attachments,
+    standing_asks,
+    stands_over_later_turns,
+    views,
+)
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -501,7 +508,7 @@ class AttachmentsMixin:
     def _save_attached(self: "AgentRunner", ctx: Ctx) -> None:
         """Save the user's selected attachments before the Orchestrator's first step.
         Each gets a new, vetted name in docs/attachments/ and an ordinary change record
-        for Revert. Skip programs and files named like secrets."""
+        for Revert. Skip programs, secret names and folders that control later turns."""
         with self._factory() as session:
             wanted = [one for one in self._files_of(session, ctx) if one.keep_in_project]
             session.expunge_all()
@@ -516,7 +523,7 @@ class AttachmentsMixin:
                 if source is None or one.kind == "executable" or attachments.secret_name(one.name)
                 else _free_name(ws, one.name, taken)
             )
-            if rel is None or source is None:
+            if rel is None or source is None or standing_asks(stands_over_later_turns(ws, rel)):
                 continue
             taken.add(rel)
             data = source.read_bytes()

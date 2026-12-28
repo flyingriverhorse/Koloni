@@ -443,6 +443,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
    * started is drawn. A turn of theirs that starts takes the canvas back to itself.
    */
   turnId: string | null
+  freshIn: string | null
   showTurn(runId: string | null): void
   /** Draw one turn of a conversation, opening that conversation first when it is another. */
   openTurn(conversationId: string, runId: string): Promise<void>
@@ -1719,6 +1720,7 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     turnId: null,
+    freshIn: null,
 
     showTurn(runId) {
       set({ turnId: runId })

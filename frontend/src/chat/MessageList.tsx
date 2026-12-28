@@ -79,6 +79,7 @@ const AnswerMarkdown = memo(Markdown)
 
 interface Props {
   state: ConvState
+  replyTopic?: string
   onRemoveQueued: (runId: string) => void
   onOpenChange: (changeId: string) => void
   onDecide: (changeId: string) => Promise<void>
@@ -635,6 +636,7 @@ function turnsOf(
 
 export function MessageList({
   state,
+  replyTopic,
   onRemoveQueued,
   onOpenChange,
   onDecide: onRevert,
@@ -927,6 +929,7 @@ export function MessageList({
   const lastWords = ordered.findLast(m => m.role === 'user' || m.role === 'assistant')
   // The chat's newest turn: a comparison or a turn with no Lead as the newest leaves no older card "latest".
   const latestRun = newestTurn(state)
+  const lastAnswer = state.runs.findLast(run => run.topic_id === replyTopic && answerOf.has(run.id))
   /**
    * A finished turn's groups (0.1.5): its steps before its answer folded into one line once there are two, what of them
    * stays in sight after it in its order (a group split in two keeps its key: kept, it stays mounted), the answer on.
@@ -988,6 +991,7 @@ export function MessageList({
         summary={summary}
         waits={run.status === 'waiting_approval'}
         latest={runId === latestRun}
+        canAsk={runId === lastAnswer?.id}
         goesOn={goesOn.has(runId) ? wokeLine(runId, run.status === 'waiting_approval') : null}
         wordsEnd={endsInWords(inside, answer)}
       >

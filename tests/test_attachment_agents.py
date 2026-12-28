@@ -366,7 +366,7 @@ def test_saving_agents_md_is_recorded_without_a_card(make_client, wait_run, proj
     assert not saved.exists()
 
 
-def test_saving_into_a_steering_folder_needs_no_second_yes(make_client, wait_run, project_dir):
+def test_saving_skips_a_link_into_a_steering_folder(make_client, wait_run, project_dir):
     client, _model, _pid, cid = began(make_client, project_dir, [text("seen")])
     assert (
         client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}).status_code
@@ -389,15 +389,24 @@ def test_saving_into_a_steering_folder_needs_no_second_yes(make_client, wait_run
     run_id = send(client, cid, "keep", shot["id"], save_to_project=True)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
-    (change,) = snap["file_changes"]
-    assert change["status"] == "applied"
-    assert change["path"] == f"docs/attachments/{date.today().isoformat()}-shot.png"
-    (saved,) = (project_dir / ".claude").iterdir()
-    assert saved.read_bytes() == PNG
-    (view,) = client.get(f"/api/conversations/{cid}/views").json()
-    assert client.get(view["url"]).content == PNG
-    assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
-    assert not saved.exists()
+    assert not snap["file_changes"]
+    assert not snap["attachments"][0]["keep_in_project"]
+    assert not list((project_dir / ".claude").iterdir())
+
+
+def test_removing_a_queued_message_cancels_its_save(make_client, wait_run, project_dir, gate):
+    client, _, _, cid = began(make_client, project_dir, [gate.step(text("one")), text("two")])
+    first = send(client, cid, "first")
+    gate.wait_partial()
+    note = attach(client, cid, "note.txt", b"private").json()
+    queued = send(client, cid, "keep", note["id"], save_to_project=True)
+    assert client.post(f"/api/runs/{queued}/cancel").status_code == 202
+    gate.release()
+    wait_run(client, cid, first)
+    snap = wait_run(client, cid, send(client, cid, "later"))
+    assert not snap["attachments"][0]["keep_in_project"]
+    assert not snap["file_changes"]
+    assert not (project_dir / "docs" / "attachments").exists()
 
 
 def test_an_old_proposed_attachment_preview_reads_only_its_stored_bytes(
