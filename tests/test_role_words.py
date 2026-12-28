@@ -142,6 +142,18 @@ def test_the_orchestrator_is_told_to_look_and_what_it_has_no_tool_for_is_not_sai
     assert [one for one in (REVIEW_YOURS, FAULTS_YOURS) if one not in told] == [word] * bool(word)
 
 
+@pytest.mark.parametrize("runs", ["session_app", "native_app", "claude_app"])
+def test_an_orchestrator_on_a_cli_is_told_it_too(request, wait_run, project_dir, runs):
+    app = request.getfixturevalue(runs)
+    client, provider, _ = app([{"say": "ok"}])
+    cid, run_id = start_on(client, project_dir, provider)
+    wait_run(client, cid, run_id, WAIT)
+    sent = app.record()["stdin"]
+    document, _end = json.JSONDecoder().raw_decode(sent[sent.index('{"instructions"') :])
+    told = document["instructions"]
+    assert all(one in told for one in (LOOK_AT_IT, REVIEW_YOURS, FAULTS_YOURS))
+
+
 def _made(client, **more) -> None:
     tools = more.pop("tools", ["read_file"])
     body = {"name": "Namer", "description": "Picks short names.", "instructions": "", **more}

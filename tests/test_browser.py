@@ -609,7 +609,7 @@ async def test_the_real_chrome_marks_what_is_in_view_and_a_mark_clicks_where_its
 @REAL
 @pytest.mark.anyio
 async def test_the_real_chrome_narrows_and_darkens_the_page_in_place_and_clicks_what_is_there(
-    tmp_path,
+    served, tmp_path
 ):
     """The window changes under an open page - no load, what was opened stays open - and holds over
     the next one; a click, a mark and the wheel go where the picture shows, also on a page wider
@@ -655,6 +655,22 @@ async def test_the_real_chrome_narrows_and_darkens_the_page_in_place_and_clicks_
             await asyncio.sleep(0.05)
         assert await one._eval("scrollY") == 300
         await one.open(page.resolve().as_uri())
+        assert await one._eval(stands) == [375, 1, True]
+        # (a page whose window stands still and a box in it scrolls: the wheel is turned over it)
+        page.write_text(
+            "<!doctype html><style>body { margin: 0; overflow: hidden }"
+            " #box { height: 100vh; overflow: auto }</style>"
+            "<div id='box'><div style='height: 3000px'></div></div>",
+            encoding="utf-8",
+        )
+        await one.open(page.resolve().as_uri())
+        await one.scroll(300)
+        end = time.monotonic() + scaled(5)
+        scrolled = "document.getElementById('box').scrollTop"
+        while await one._eval(scrolled) != 300 and time.monotonic() < end:
+            await asyncio.sleep(0.05)
+        assert await one._eval(scrolled) == 300
+        await one.open(served)  # (another site: another process of Chrome's)
         assert await one._eval(stands) == [375, 1, True]
         await one.window(None, "light")
         assert await one._eval(stands) == [375, 1, False]
