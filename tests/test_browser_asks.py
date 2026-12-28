@@ -2,6 +2,9 @@
 Cancel, and OK where the call that brings it up says so (`ok`) - on the real Chrome or Edge of this
 machine; on a site, Full auto's judge looks at that OK first (the stand-in browser)."""
 
+import http.server
+import threading
+
 import pytest
 
 from app.toolbox import browser
@@ -20,6 +23,7 @@ PAGE = """<!doctype html><meta charset="utf-8"><title>Bookings</title>
 <button id="none">Nothing</button>
 <button id="told" onclick="alert('Saved')">Told</button>
 <button id="late" onclick="setTimeout(() => { document.title = confirm('Late?') }, 600)">Late</button>
+<button id="both" onclick="alert('Careful'); document.getElementById('late').click()">Both</button>
 <input id="note" oninput="window.addEventListener('beforeunload', e => e.preventDefault())">"""
 HOW = ": Cancel was pressed. For OK, give ok in the call that brings the question up"
 
@@ -34,7 +38,7 @@ def test_the_real_chrome_answers_ok_only_where_the_call_says_so(make_client, wai
         ("browser_click", {"selector": "#del", "ok": "yes"}),
         ("browser_click", {"selector": "#del"}),  # (the word held for its own call)
         ("browser_key", {"key": "Enter"}),  # (on the button clicked last)
-        ("browser_key", {"key": "Enter", "ok": "yes"}),
+        ("browser_key", {"key": "Enter", "ok": True}),  # (a switch, as models send one)
         ("browser_click", {"selector": "#twice", "ok": "yes"}),
         ("browser_click", {"selector": "#name", "ok": "Zoë"}),
         ("browser_click", {"selector": "#name", "ok": ""}),  # (filled in by reflex: not said)
@@ -79,17 +83,90 @@ async def test_the_real_chrome_waits_for_the_question_and_cancels_a_later_one(
             await one.click_at(*await one.point("#late", None, None, None))
         assert one.refused() == "\nthe page asked 'Late?': OK was pressed"
         assert await one._eval("document.title") == "true"
-        with one.saying("yes"):  # (an alert asks nothing, and its OK is not kept for later)
-            await one.click_at(*await one.point("#told", None, None, None))
-        assert one.refused() == "\nthe page showed a dialog: Saved; it was dismissed"
-        # A timer's, once the call is over.
+        with one.saying("yes"):  # (an alert asks nothing: the question after it is waited for)
+            await one.click_at(*await one.point("#both", None, None, None))
+        alert = "\nthe page showed a dialog: {!r}; it was dismissed"
+        assert one.refused() == f"{alert.format('Careful')}\nthe page asked 'Late?': OK was pressed"
+        monkeypatch.setattr(browser, "ASK_WAIT", 0.1)
+        nothing = "\nthe page asked nothing: OK was not pressed"
+        for selector, line in (("#none", nothing), ("#told", alert.format("Saved") + nothing)):
+            with one.saying("yes"):
+                await one.click_at(*await one.point(selector, None, None, None))
+            assert one.refused() == line
+        # A timer's, once the call is over - also one that failed.
+        with pytest.raises(browser.BrowserError), one.saying("yes"):
+            await one.type("#nowhere", "x")
         later = "new Promise(done => setTimeout(() => done(confirm('Later?')), 50))"
         assert await one._eval(later, wait=True) is False
         assert one.refused() == f"\nthe page asked 'Later?'{HOW}"
-        monkeypatch.setattr(browser, "ASK_WAIT", 0.1)
-        with one.saying("yes"):
-            await one.click_at(*await one.point("#none", None, None, None))
-        assert one.refused() == "\nthe page asked nothing: OK was not pressed"
+    finally:
+        await one.close()
+
+
+@pytest.fixture
+def two_hosts():
+    """One server under two names: a page on 127.0.0.1 with a frame of localhost's, which Chrome
+    gives a process of its own, and a page of localhost's that asks as it opens."""
+    frame = """<button style="width: 300px; height: 150px" onclick="confirm('Frame?')">f</button>"""
+    main = """<title>Main</title><button id="go" onclick="location = 'http://localhost:%d/asks'">
+Go</button><button id="pop" onclick="window.open('about:blank').confirm('Window?');
+document.title = confirm('Page?')">Pop</button><iframe id="f" src="http://localhost:%d/frame"
+width="400" height="200"></iframe>
+<input id="note" oninput="window.addEventListener('beforeunload', e => e.preventDefault())">"""
+
+    class Two(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            port = self.server.server_address[1]
+            asks = "<title>Asks</title><script>document.title = confirm('Other?')</script>"
+            page = {"/frame": frame, "/asks": asks}.get(self.path, main % (port, port))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(page.encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Two)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+
+
+@REAL
+@pytest.mark.anyio
+async def test_the_real_chrome_keeps_an_ok_for_the_host_it_was_judged_for(tmp_path, two_hosts):
+    (tmp_path / "proj").mkdir()
+    one = await _real(tmp_path)
+
+    async def said(selector, host):
+        await one.open(two_hosts)
+        at = await one.point(selector, None, None, None)
+        with one.saying("yes", host):
+            await one.click_at(*at)
+        return one.refused()
+
+    try:
+        other = "the page on localhost asked 'Other?'"
+        judged_for = "Cancel was pressed, as the OK was for a page on 127.0.0.1"
+        assert await said("#go", "127.0.0.1") == f"\n{other}: {judged_for}"
+        assert await one._eval("document.title") == "false"
+        # (the user's own pages, which nobody judged: any)
+        assert await said("#go", None) == f"\n{other}: OK was pressed"
+        # (nothing of whether Chrome lets a frame of another host ask at all)
+        assert "'Frame?': OK" not in await said("#f", "127.0.0.1")
+        # An open leaves a page of another host than the one it was judged for.
+        await one.open(two_hosts)
+        await one.click_at(*await one.point("#note", None, None, None))
+        await one.type(None, "x")
+        with one.saying("yes", "localhost"):
+            await one.open(two_hosts.replace("127.0.0.1", "localhost") + "asks")
+        leave = "the page on 127.0.0.1 asked whether to leave it unsaved: OK was pressed"
+        assert one.refused() == f"\n{leave}\n{other}{HOW}"
+        # A window the page opens: its question does not use up the page's OK.
+        popped = await said("#pop", "127.0.0.1")
+        assert "\nthe page on 127.0.0.1 asked 'Page?': OK was pressed" in popped
+        assert "'Window?': OK" not in popped
     finally:
         await one.close()
 
@@ -103,6 +180,10 @@ def test_on_a_site_an_ok_is_judged_first_whatever_the_button_says(
     monkeypatch,
 ):
     monkeypatch.setattr(browser, "ASK_WAIT", 0.1)
+    says, spoken = browser.Browser.saying, []
+    monkeypatch.setattr(
+        browser.Browser, "saying", lambda one, *ok: spoken.append(ok) or says(one, *ok)
+    )
     port, _asked = site
     make, held = judged(
         judging, [said("fine", "Asked for."), said("risky", "Not asked."), said("fine", "Asked.")]
@@ -113,7 +194,7 @@ def test_on_a_site_an_ok_is_judged_first_whatever_the_button_says(
         call("browser_click", {"text": "Start"}, "b2"),
         call("browser_key", {"key": "Tab"}, "b3"),
         call("browser_click", {"text": "Start", "ok": "yes"}, "b4"),
-        call("browser_key", {"key": "Delete", "ok": "yes"}, "b5"),
+        call("browser_key", {"key": "Delete", "ok": True}, "b5"),
         call("browser_open", {**address, "ok": "yes"}, "b6"),
     ]
     client, _pid, cid = _setup(make, project_dir, [*map(step, steps), text("done")], "full_auto")
@@ -125,5 +206,10 @@ def test_on_a_site_an_ok_is_judged_first_whatever_the_button_says(
     ]
     click, key, again = (one[0]["content"] for one in held["judge"].calls)
     for shown in (click, key, again):
-        assert "and press OK on the question the page then asks" in shown and '"ok": "yes"' in shown
+        assert '"ok": "yes"' in shown
+    for shown in (click, key):
+        assert "and press OK on the question the page then asks" in shown
+    assert "a question it asks as it opens, or on whether to leave the page open now" in again
+    # (an OK goes with the site its judge was told)
+    assert [one for one in spoken if one[0]] == [("yes", "site.test")] * 2
     assert "'Start'" in click and "'Start'" not in key

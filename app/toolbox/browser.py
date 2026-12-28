@@ -681,6 +681,7 @@ class Browser:
         self.gone = False
         self.crashed = False  # (the page's tab, till a page is loaded again: `CRASHED`)
         self._ok: str | None = None  # (`saying`)
+        self._ok_for: str | None = None
         self._asked = asyncio.Event()
 
     async def start(
@@ -869,7 +870,7 @@ class Browser:
         elif message.get("method") == "Target.attachedToTarget":
             await self._attached(message)
         elif message.get("method") == "Page.javascriptDialogOpening":
-            answer = self._answer(message.get("params", {}))
+            answer = self._answer(message)
             await self._tell("Page.handleJavaScriptDialog", answer, message.get("sessionId"))
         elif message.get("method") == "Page.frameStartedLoading":
             self._loading.set()
@@ -884,36 +885,50 @@ class Browser:
             self._console.append(line)
 
     @contextlib.contextmanager
-    def saying(self, ok: str | None) -> Generator[None]:
+    def saying(self, ok: str | None, host: str | None = None) -> Generator[None]:
         """What is done in here is a call that said `ok`: the first question the page asks meanwhile
         is answered OK, with `ok` for the text a prompt asks for. None: Cancel, as any later one.
+        `host`: the site Full auto's judge let that OK through for - on a question of another's,
+        such as a page the call led to, Cancel. None: the user's own pages, which nobody judged.
         shortcut: one a page's timer asks just then is taken for the call's; and of two in a row the
         second is cancelled - a list of answers if a page that asks twice is seen."""
-        self._ok = ok
+        self._ok, self._ok_for = ok, host
         self._asked.clear()
         try:
             yield
         finally:
             self._ok = None
 
-    def _answer(self, asked: dict) -> dict:
+    def _answer(self, message: dict) -> dict:
         """A dialog's answer (`saying`), given at once: open, it would hold every later call till
         its 30 s are up. What was asked and answered ends the tool's result."""
-        self._asked.set()
+        asked = message.get("params", {})
         kind = asked.get("type")
         said = " ".join(str(asked.get("message", "")).split())[:MAX_DIALOG]
         if kind == "alert":  # (it has one button, and asks nothing)
-            self._note(f"the page showed a dialog: {said}; it was dismissed")
+            self._note(f"the page showed a dialog: {said!r}; it was dismissed")
             return {"accept": False}
-        question = f"the page asked {said!r}"
+        if message.get("sessionId") != self._session:  # (its OK is left for the page's own)
+            self._note(f"a window the page opened asked {said!r}: Cancel was pressed")
+            return {"accept": False}
+        self._asked.set()
+        # (Whose it is by the browser's own word: a frame's, or a page the call led to.)
+        host = urlsplit(str(asked.get("url", ""))).hostname
+        page = f"the page on {host}" if host else "the page"
+        question = f"{page} asked {said!r}"
         if kind == "beforeunload":  # (Chrome gives no words of the page's own for it)
-            question = "the page asked whether to leave it unsaved"
+            question = f"{page} asked whether to leave it unsaved"
         elif kind == "prompt":  # (that a text is wanted, or "yes" would be written into it)
             offered = str(asked.get("defaultPrompt", ""))[:MAX_DIALOG]
             question += f" and for a text (it offers {offered!r})"
         ok, self._ok = self._ok, None
         if ok is None:
             self._note(f"{question}: {CANCELLED}")
+            return {"accept": False}
+        # (Leaving sends nothing - and an open leaves a page of another host than its own.)
+        if self._ok_for is not None and self._ok_for != host and kind != "beforeunload":
+            whose = f"a page on {self._ok_for}" if self._ok_for else "another page"
+            self._refused.append(f"{question}: Cancel was pressed, as the OK was for {whose}")
             return {"accept": False}
         with_text = f", with {ok!r}" if kind == "prompt" else ""
         # (Not `_note`d: said whatever else the page was refused.)
@@ -1242,7 +1257,7 @@ class Browser:
         self,
         selector: str | None,
         text: str,
-        judge: Callable[[object], Awaitable[None]] | None = None,
+        judge: Callable[[object], Awaitable[object]] | None = None,
     ) -> str:
         """`judge` (on a site): given what has the focus once it is focused - looked at in
         KOLONİ's own world (`what`), so a page that names another field, or turns this one

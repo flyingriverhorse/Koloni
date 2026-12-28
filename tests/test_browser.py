@@ -1240,7 +1240,7 @@ def test_a_dialog_is_dismissed_and_said(fake, make_client, wait_run, project_dir
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id, timeout=15)
     said = _calls(client, cid)["browser_open"]["result"]
-    assert said.endswith("\nthe page showed a dialog: Saved to disk; it was dismissed"), said
+    assert said.endswith("\nthe page showed a dialog: 'Saved to disk'; it was dismissed"), said
 
 
 @REAL
@@ -1261,7 +1261,7 @@ async def test_the_real_chrome_dismisses_a_dialog_and_answers_at_once(tmp_path):
         # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s, but its scaled
         # wait - 50 s on Windows CI - stays under what a held click takes)
         assert asyncio.get_running_loop().time() - started < min(scaled(5), browser.LOAD_WAIT / 2)
-        assert "the page showed a dialog: clicked it; it was dismissed" in one.refused()
+        assert "the page showed a dialog: 'clicked it'; it was dismissed" in one.refused()
     finally:
         await one.close()
 

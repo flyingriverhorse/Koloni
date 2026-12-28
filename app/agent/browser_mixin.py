@@ -57,6 +57,10 @@ KEY_HELD = (
 # k-ag-kartsiz: no card) - the page's words in `said`, as JSON: they are the site's, not KOLONİ's.
 PAGE_ACT = "on the site {names} it would {said}"
 OKS = "and press OK on the question the page then asks, which KOLONİ has not seen"
+OPENS = (
+    "open a page and press OK on a question it asks as it opens, or on whether to leave the page "
+    "open now unsaved; KOLONİ has not seen the question"
+)
 PAYS = (
     "the page's words on it name a payment, a purchase, an order, a subscription or deleting an "
     "account"
@@ -119,6 +123,8 @@ class BrowserMixin:
         or where the agent's browser has ended because its fence no longer held (any tool but
         browser_open; an open starts a new one); a browser error comes back as a ToolError with
         what was refused appended."""
+        if args.get("ok") is True:  # (a switch, as models send one)
+            args = {**args, "ok": "yes"}
         command = browser.find_browser()
         if command is None:
             raise ToolError(browser.NONE)
@@ -224,7 +230,7 @@ class BrowserMixin:
             else:
                 url = args["url"].strip()
                 browser.outside(url, one.sites, one.closed, main=True)
-            with one.saying(_ok(args)):
+            with one.saying(_ok(args), site):
                 said = "opened " + await one.open(url)
         elif name == "browser_console":
             said = one.console()
@@ -241,10 +247,11 @@ class BrowserMixin:
                 _number(args, "y"),
                 _number(args, "mark"),
             )
+            host = None
             if one.away:
                 found = await one.what(at=at)
-                await self._page_stop(ctx, call_id, one, ("click", found), (name, args))
-            with one.saying(_ok(args)):
+                host = await self._page_stop(ctx, call_id, one, ("click", found), (name, args))
+            with one.saying(_ok(args), host):
                 said = await one.click_at(at, named)
         elif name == "browser_type":
             if not isinstance(args.get("text"), str):
@@ -275,15 +282,16 @@ class BrowserMixin:
         (`_page_stop`)."""
         if not isinstance(args.get("key"), str):
             raise ToolError("missing required argument: key")
-        key, ok = args["key"], _ok(args)
+        key, ok, host = args["key"], _ok(args), None
         if one.away and (ok is not None or len(key) == 1 or key == "Enter"):
             found = await one.what(press=True)
             # (Else a password goes in a key at a time, past its judge.)
             if len(key) == 1 and browser.keys_held(found):
                 raise ToolError(KEY_HELD)
             if ok is not None or key in ("Enter", " "):
-                await self._page_stop(ctx, call_id, one, ("press", found), ("browser_key", args))
-        with one.saying(ok):
+                act = ("press", found)
+                host = await self._page_stop(ctx, call_id, one, act, ("browser_key", args))
+        with one.saying(ok, host):
             return await one.key(key)
 
     async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict, host: str) -> bool:
@@ -291,7 +299,7 @@ class BrowserMixin:
         web request is: unasked, and not put on the list - a site the project allows too (its mark
         False) - but one the user marked Ask first is put to Full auto's judge (`_judged`, told
         `ASK_FIRST`; 0.2.1's k-ag-kartsiz, the owner's Q3: the judge decides in the user's place),
-        and so is an open that says `ok` (`OKS`).
+        and so is an open that says `ok` (`OPENS`).
         True: it is held for this browser alone (`Browser.once`) - a marked one let through, or an
         unmarked one. A To-do task's turn opens sites as any."""
         marked, ok, url = self._page_rules(ctx.cid).get(host), _ok(args), args["url"].strip()
@@ -300,7 +308,7 @@ class BrowserMixin:
             shown = {"tool": "browser_open", "site": host}
             shown |= {"url": _shown_cut("site", "url", web.kept_url(url), facts), "by": _by(ctx)}
             if ok is not None:
-                facts.append(context_fact("page", PAGE_ACT, f"open a page {OKS}", [host]))
+                facts.append(context_fact("page", PAGE_ACT, OPENS, [host]))
                 shown["ok"] = _shown_cut("page", "ok", ok, facts)
             await self._judged(
                 ctx, call_id, "browser_open", shown, facts, args=args, where=host, keep=None
@@ -314,7 +322,7 @@ class BrowserMixin:
         one: "browser.Browser",
         act: tuple[str, object],
         asked: tuple[str, dict],
-    ) -> None:
+    ) -> str:
         """On a site's page, an action (`act`: "click", "type" or "press", and what is there) that
         sends a form, types into a password field or a field KOLONİ cannot see into, clicks words
         like Sign in or Pay, says `ok` to what the page then asks (`OKS`), or acts inside a frame or
@@ -323,12 +331,13 @@ class BrowserMixin:
         the page's words pay, buy or delete an account, so (`PAYS`; the owner's Q4: fine only on the
         user's own words for it). `asked`: the tool and its arguments - what was typed into a
         password field shown by its length only. Let through, the form it sends may go
-        (`Browser.posting`)."""
+        (`Browser.posting`), and an OK of its own to a question of the host given back - the one
+        the judge was told, "" where KOLONİ could not tell or nobody was asked."""
         name, args = asked
         ok = act[0] != "type" and _ok(args) is not None  # (browser_type says none)
         stopped = browser.stop(act[1], act[0], ok)
         if stopped is None:
-            return
+            return ""
         kind, said, host = stopped
         said += f" - {OKS}" if ok else ""
         facts = [context_fact("page", PAGE_ACT, said, [host or "an unknown site"])]
@@ -345,6 +354,7 @@ class BrowserMixin:
         )
         if kind in ("form", "sign"):
             one.posting = time.monotonic() + browser.LOAD_WAIT
+        return host
 
     def _page_rules(self: "AgentRunner", cid: str) -> dict[str, bool]:
         """The sites the project's agents open, each with its Ask first mark, as they stand
