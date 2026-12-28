@@ -71,6 +71,17 @@ describe('screenshots in an answer', () => {
     expect(useApp.getState().middles.p.at).toBe(path)
   })
 
+  test.each(['before-phone', 'önce-telefon'])('a picture its call named is shown by that name (%s)', name => {
+    const own = `.koloni/browser/shots/${name}.png`
+    const named = { ...before, arguments: JSON.stringify({ path: own }), result: `screenshot saved: ${own} (the user` }
+    useApp.setState({ conv: convState({ toolCalls: [named] }) })
+    render(<Markdown>{`![Before](${own})`}</Markdown>)
+    expect(screen.getByRole('button', { name: 'Before' }).querySelector('img')).toHaveAttribute(
+      'src',
+      `/api/conversations/c/views/${before.id}/${encodeURIComponent(name)}.png`,
+    )
+  })
+
   test.each(['\n', '  \n', '\n\n'])('adjacent pictures share a row with captions (%j)', separator => {
     useApp.setState({ conv: convState({ toolCalls: [before, after] }) })
     const { container } = render(

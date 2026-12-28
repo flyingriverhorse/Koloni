@@ -24,6 +24,20 @@ test('the screenshot is named from its ids and only of a screenshot that was tak
   expect(shotOf(shotCall('succeeded', 'read_file'))).toBeNull()
 })
 
+test('a name the call gave in that folder is the picture’s, where it was saved so', () => {
+  // (seen live, 28 Dec 2026: haiku named its two pictures, and the answer showed two links)
+  const named = '.koloni/browser/shots/önce-phone.png'
+  const taken = (path: string, saved: string) =>
+    shotOf({ ...shotCall('succeeded'), arguments: JSON.stringify({ path }), result: `screenshot saved: ${saved} (…` })
+  const its = '.koloni/browser/shots/ab12cd34-ef56ab78.png'
+  expect(taken(named, named)).toBe(named)
+  expect(taken('C:\\shop\\.koloni\\browser\\shots\\önce-phone.png', named)).toBe(named)
+  expect(taken('docs/page.png', its)).toBe(its)
+  // One of an older KOLONİ was saved under its own name alone; what a page says names none.
+  expect(taken(named, its)).toBe(its)
+  expect(taken('.koloni/browser/shots/a.png', '.koloni/browser/shots/evil.png')).toBe(its)
+})
+
 test('the step shows the picture small and a click puts it beside the chat', async () => {
   const conv = convState()
   conv.conversation = { ...conv.conversation, id: 'c51' }

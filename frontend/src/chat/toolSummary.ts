@@ -26,19 +26,29 @@ export function webNote(call: Pick<ToolCall, 'name' | 'result' | 'status'>): str
   return null
 }
 
+/** A picture's path in KOLONİ's own folder (`browser.SHOT`, app/toolbox/browser.py). */
+export const IN_SHOTS = /\.koloni\/browser\/shots\/[\p{L}\p{N}_.-]+\.png/u
+
 /**
- * Slice 51: where a screenshot of the agent's browser was saved - named by KOLONİ from its agent's and its call's
- * ids, as app/agent.py `_shot` names it; never read from the result, whose lines a page can put words in. The
+ * Slice 51: where a screenshot of the agent's browser was saved - by the name its call gave in that folder, where the
+ * result says it was saved so, else named by KOLONİ from its agent's and its call's ids (`_shot`,
+ * app/agent/browser_mixin.py); no name is read from the result, whose lines a page can put words in. The
  * view beside the chat serves it under the call's own id. 28e: so is the copy of an image view_image looked at
  * (`_view_image`), read from the end of the result KOLONİ wrote and only in its call's own folder (B-346: by the
  * image's own name; `<name>.<type>` before it). Null for any other call.
  */
 export function shotOf(
-  call: Pick<ToolCall, 'name' | 'status' | 'id' | 'agent_id' | 'result'> & { origin?: ToolCall['origin'] },
+  call: Pick<ToolCall, 'name' | 'status' | 'id' | 'agent_id' | 'arguments' | 'result'> & {
+    origin?: ToolCall['origin']
+  },
 ): string | null {
   if (call.status !== 'succeeded') return null
   const name = `${call.agent_id.slice(0, 8)}-${call.id.slice(0, 8)}`
-  if (call.name === 'browser_screenshot') return `.koloni/browser/shots/${name}.png`
+  if (call.name === 'browser_screenshot') {
+    const asked = String(argsOf(call.arguments)?.path ?? '').replaceAll('\\', '/')
+    const own = IN_SHOTS.exec(asked)?.[0]
+    return own && call.result?.includes(`screenshot saved: ${own} `) ? own : `.koloni/browser/shots/${name}.png`
+  }
   // (B-347: or a CLI's own look at one; a computer_* step brings the picture of what it led to)
   if (call.name !== 'view_image' && !call.name.startsWith('computer_') && call.origin !== 'cli') return null
   const copy = /\(the user sees it under the step: (\.koloni\/images\/[^/]+(?:\/[^/]+)?\.(?:png|jpg|gif|webp))\)$/.exec(
