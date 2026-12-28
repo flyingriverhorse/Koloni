@@ -933,13 +933,12 @@ test('the note stays past its seconds while its link has the focus, and goes whe
 
 // --- 0.1.5: the "Kovan konsolu" ---------------------------------------------------------------------------------------
 
-test('one box: status line, message, one row - Attach, level, Auto-read, Talk, Dictate, Send; under it Workspace first, New topic, New chat, what waits elsewhere - no settings (0.1.11)', () => {
+test('one box: status line, message, one row - Attach, level, Auto-read, Talk, Dictate, Send; under it New topic, New chat, what waits elsewhere - no settings (0.1.11)', () => {
   const { container } = render(
     <Composer
       {...props}
       onPlanFirst={vi.fn()}
       topic={{ title: 'Fix the greeting' }}
-      workspace={<button type="button">Workspace 2 waiting</button>}
       waits={{ count: 2, onOpen: vi.fn() }}
     />,
   )
@@ -962,7 +961,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Talk, D
     within(below)
       .getAllByRole('button')
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual(['Workspace 2 waiting', 'New topic', 'New chat', 'Open Work: 2 more wait elsewhere'])
+  ).toEqual(['New topic', 'New chat', 'Open Work: 2 more wait elsewhere'])
   // The tab order is the box's: the status line, the message, the row, then under it.
   expect(
     screen.getByLabelText('Message').compareDocumentPosition(within(bar).getByRole('button', { name: 'Send' })) &

@@ -84,7 +84,7 @@ async def add_project_file(
     path: str = Query(max_length=4000),
     session: Session = Depends(get_session),
 ):
-    """ "A file of the project…": one of the chat's project, by the Files window's rules -
+    """ "A file of the project…": one of the chat's project, by the Workspace's rules -
     never a secret, a link or a place KOLONİ never opens."""
     shown = _room_for(session, conversation_id, path, None)
     project = project_of(session, session.get_one(Conversation, conversation_id))

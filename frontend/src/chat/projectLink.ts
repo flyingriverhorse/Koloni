@@ -6,10 +6,12 @@
  * project's folder (`C:\work\p\x.md`, `/home/me/p/x.md`, `file:///C:/work/p/x.md`). One whose `..` climbs out of where
  * it starts, on another machine (`file://host/…`, `\\host\…`) or outside the project is another path.
  */
-export type LinkTo = { project: string } | { local: string } | null
+export type LinkTo = { project: string; lines?: { from: number; to: number } } | { local: string } | null
 
 const DRIVE = /^\/?[a-z]:[\\/]/i
 const SCHEME = /^[a-z][a-z\d+.-]*:/i
+// `shop.py:12`: a file by its ending, and a line of it - no scheme, though it reads as one.
+const FILE_AT = /^[^:/\\]+\.\w+:\d+(?::\d+|-L?\d+)?$/
 
 /** Its parts with `.` and empty ones dropped and each `..` taking the one before; null where a `..` has none. */
 function folded(path: string): string[] | null {
@@ -55,17 +57,24 @@ function asPath(href: string): string | null {
   // (decoded first: the renderer hands a `\` or a space on percent-encoded)
   const text = decoded(href.split(/[?#]/)[0])
   if (!text || text.startsWith('//')) return null
-  return SCHEME.test(text) && !DRIVE.test(text) && !/^file:/i.test(text) ? null : text
+  return SCHEME.test(text) && !DRIVE.test(text) && !/^file:/i.test(text) && !FILE_AT.test(text) ? null : text
 }
 
 /** A path from the project's folder, `..` never climbing out of it; null with no project or out of it. */
 const relative = (path: string, root: string | null) => (root === null ? null : folded(path)?.join('/') || null)
 
+// The lines a link names after a file: `#L12`, `#L12-L18`, `:12`, `:12-18`; `:12:5`, its column let be.
+export const LINES = /(?:#L|:)(\d+)(?:-L?(\d+)|:\d+)?$/
+
 export function linkTo(href: string, root: string | null): LinkTo {
-  const text = asPath(href)
-  if (text === null) return null
+  const whole = asPath(href)
+  if (whole === null) return null
+  const [named, from, to] = LINES.exec(decoded(href)) ?? []
+  // (`#L12` is off it already)
+  const text = named?.startsWith(':') ? whole.slice(0, -named.length) : whole
   const path = onThisMachine(text)
   if (path === null || path.startsWith('\\\\')) return { local: text }
   const inProject = /^[\\/]/.test(path) || DRIVE.test(path) ? under(path, root) : relative(path, root)
-  return inProject ? { project: inProject } : { local: text }
+  if (!inProject) return { local: text }
+  return named ? { project: inProject, lines: { from: Number(from), to: Number(to ?? from) } } : { project: inProject }
 }

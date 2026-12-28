@@ -3,7 +3,7 @@
 // beside the chat - its script runs, in its own origin. Stop ends it with what it started; a
 // server that refuses a frame is offered in the browser instead. A page an agent shows is previewed in Workspace.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot } from './helpers'
+import { OWN, contrasts, middleTabs, openFreshConversation, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -43,7 +43,6 @@ test('a dev server is asked for, keeps running after the turn, is shown live und
     await expect(page.getByRole('button', { name: /^Preview/ })).toHaveCount(0)
     const view = viewOf(page)
     await expect(view).toBeVisible({ timeout: 15_000 })
-    await expect(view.getByRole('tree', { name: 'Files' }).getByRole('treeitem').first()).toHaveText('Previews')
     const frame = view.locator('iframe')
     await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms')
     const address = (await frame.getAttribute('src')) ?? ''
@@ -55,6 +54,14 @@ test('a dev server is asked for, keeps running after the turn, is shown live und
     await expect(open).toHaveAttribute('href', address)
     await expect(open).toHaveAttribute('rel', 'noopener noreferrer')
     if (process.env.KOLONI_SHOTS) await shot(page, '42b-preview')
+    // (in the Workspace's list, first)
+    await middleTabs(page)
+      .getByRole('tab', { name: /^Workspace/ })
+      .click()
+    const tree = view.getByRole('tree', { name: 'Files' })
+    await expect(tree.getByRole('treeitem').first()).toHaveText('Previews')
+    await tree.getByRole('treeitem', { name: /^127\.0\.0\.1/ }).click()
+    await expect(page.frameLocator('.view-panel iframe').getByText('Served live')).toBeVisible()
     await view.getByRole('button', { name: 'Reload' }).click()
     await expect(page.frameLocator('.view-panel iframe').getByText('Served live')).toBeVisible()
 
@@ -102,10 +109,11 @@ for (const theme of ['light', 'dark'] as const)
       const view = viewOf(page)
       await expect(view.getByText('This server does not allow being shown here.')).toBeVisible({ timeout: 15_000 })
       await check(view.locator('.view-where'), 3)
-      await check(view.getByRole('tree', { name: 'Files' }), 2)
       await check(view.locator('.view-body'), 2)
       // (the chat's: a file, with a number only when something waits)
-      await check(page.getByRole('button', { name: /^Workspace/ }), 0)
+      await check(page.getByRole('tab', { name: /^Workspace/ }), 0)
+      await page.getByRole('tab', { name: /^Workspace/ }).click()
+      await check(view.getByRole('tree', { name: 'Files' }), 2)
       if (process.env.KOLONI_SHOTS) await shot(page, `42b-preview-${theme}`)
     } finally {
       await stopServing(page, id)
@@ -119,10 +127,9 @@ test('a page an agent shows is previewed in Workspace, by its sandbox and Run on
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   // (opened by itself on it, its folder opened)
   const view = viewOf(page)
-  await expect(view.getByRole('tab', { name: 'index.html' })).toHaveAttribute('aria-selected', 'true', {
+  await expect(middleTabs(page).getByRole('tab', { name: 'index.html' })).toHaveAttribute('aria-selected', 'true', {
     timeout: 20_000,
   })
-  await expect(view.getByRole('treeitem', { name: 'game42' })).toHaveAttribute('aria-expanded', 'true')
   await expect(view.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
   await expect(view.locator('iframe')).toHaveAttribute('sandbox', '')
   await view.getByRole('button', { name: 'Run once' }).click()
@@ -139,7 +146,7 @@ test('K-39-betik: a page’s script is asked about - Run once, Always run in thi
   await page.getByLabel('Message', { exact: true }).fill('show the game')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const view = viewOf(page)
-  await expect(view.getByRole('tab', { name: 'index.html' })).toHaveAttribute('aria-selected', 'true', {
+  await expect(middleTabs(page).getByRole('tab', { name: 'index.html' })).toHaveAttribute('aria-selected', 'true', {
     timeout: 20_000,
   })
   const ask = view.getByRole('group', { name: 'Run its script?' })
@@ -158,7 +165,7 @@ test('K-39-betik: a page’s script is asked about - Run once, Always run in thi
   )
   await page.reload()
   await page
-    .getByRole('button', { name: /^Workspace/ })
+    .getByRole('tab', { name: /^Workspace/ })
     .first()
     .click()
   await view.getByRole('treeitem', { name: /^index\.html/ }).click()

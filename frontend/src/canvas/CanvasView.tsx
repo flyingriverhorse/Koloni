@@ -55,6 +55,7 @@ import { type Actions, NodeActions, ToggleGroup } from './toggleGroup'
 import { talkColours } from '../agents/teamRun'
 import { titleOf } from '../agents/agentStatus'
 import { MOVED } from '../shell/move'
+import { onPhone } from '../shell/phone'
 import { usePanel } from '../shell/usePanel'
 import { Legend } from './Legend'
 import { TimelineStrip } from './TimelineStrip'
@@ -172,13 +173,12 @@ const CENTRE_ZOOM = 0.8
 
 /**
  * What lies over the stage (`.stage`, which the canvas fills) without narrowing it: the chat,
- * which floats over its corner or wherever it was moved, the view window, and an agent's window -
- * where each really is (slice 38e) -, and in a narrow window the inspector. (Not the two buttons beside the small chat: a
- * strip at the very foot, they would leave no part of the stage whole beside the chat.)
+ * which floats over its corner, and an agent's window -
+ * where each really is (slice 38e) -, and in a narrow window the inspector.
  */
-const OVER = '.chat, .view-panel:not(.view-panel-wide), .agent-window, .inspector'
-/** What the turn is drawn clear of: the chat, the view window (slice 39) - not one expanded over all of it - and the canvas's buttons. */
-const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
+const OVER = '.chat, .agent-window, .inspector'
+/** What the turn is drawn clear of: the chat and the canvas's buttons. */
+const CHAT = '.chat, .react-flow__controls'
 
 /** Half of a talk's count, which sits on its line, and a little room. */
 const COUNT = 26
@@ -204,8 +204,11 @@ function lastOf(state: ConvState, runId: string): string | null {
 function lyingOver(flow: HTMLElement | null, over = OVER): Rect[] {
   if (!flow) return []
   const corner = flow.getBoundingClientRect()
+  // (On a phone the chat has a tab of its own: it never lies over the canvas that is shown.)
+  const chat = onPhone() ? flow.closest('.stage')?.querySelector('.chat') : null
   // (The inspector stands beside the stage, or over it.)
   return Array.from(flow.closest('.stage')?.parentElement?.querySelectorAll(over) ?? [])
+    .filter(element => element !== chat)
     .map(element => {
       const box = element.getBoundingClientRect()
       return { x: box.left - corner.left, y: box.top - corner.top, width: box.width, height: box.height }
@@ -813,9 +816,10 @@ export function CanvasView({
       else if (!userMoved.current) fit()
     })
     observer.observe(el)
-    // The chat over the stage, opened, closed or made taller - or the view panel beside it: what they cover changed.
+    // The chat over the stage, opened, closed or made taller; what it covers changed.
     const stage = el.closest('.stage')
-    for (const over of Array.from(stage?.querySelectorAll('.chat, .view-panel') ?? [])) observer.observe(over)
+    const chat = stage?.querySelector('.chat')
+    if (chat) observer.observe(chat)
     // Moved, a window is no bigger: it says so itself (shell/move.ts), and what it covers changed.
     const onMoved = () => (sent.current ? goTo(sent.current) : settle())
     stage?.addEventListener(MOVED, onMoved)
@@ -1265,7 +1269,7 @@ export function CanvasView({
               <Background variant={BackgroundVariant.Dots} gap={20} color="var(--canvas-dot)" />
               {/* The zoom buttons move the view as a pan does: the canvas no longer follows the agents at work. At the
                   bottom right (slice 66): the open chat, at the left, covered them at the top left. The turn is drawn clear
-                  of them (CHAT); the Workspace window ends left of them (base.css). */}
+                  of them (CHAT). */}
               <Controls
                 showInteractive={false}
                 showFitView={false}

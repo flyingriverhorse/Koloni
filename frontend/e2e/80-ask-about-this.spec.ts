@@ -27,7 +27,7 @@ const selectLines = (page: Page) =>
 
 test('selected lines of a file are asked about: path, lines and text in the message box', async ({ page }) => {
   await openFreshConversation(page)
-  await page.getByRole('button', { name: /^Workspace/ }).click()
+  await page.getByRole('tab', { name: /^Workspace/ }).click()
   const files = page.getByRole('region', { name: 'Workspace' })
   await files.getByRole('tree', { name: 'Files' }).getByRole('treeitem', { name: 'ask80.py' }).click()
   await expect(files.locator('.changes-body .diff-text').nth(3)).toContainText('return total')

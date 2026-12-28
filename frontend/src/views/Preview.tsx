@@ -1,7 +1,6 @@
 /**
  * A server an agent's command keeps running, live (slice 42b): its header - where it serves, who
- * started it, how it stands; Reload, Open in browser, Stop - and its page. On its own, for any
- * window that shows one (the view window today, the Workspace window of 42c).
+ * started it, how it stands; Reload, Open in browser, Stop - and its page.
  */
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'

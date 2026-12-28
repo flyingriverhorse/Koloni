@@ -550,9 +550,15 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   const small = await openSmall(page)
   const { full, composer } = places(page)
 
-  // From a file's name: the page over the canvas, on that file - the small window not beside it, the focus in the page.
+  // From a file's name: its tab beside the canvas, on what changed in it - the small window still beside it.
   await small.getByRole('textbox', { name: 'Commit message' }).fill('Add halve(x)')
   await small.getByRole('button', { name: 'calc.py', exact: true }).click(READ)
+  const viewer = page.getByRole('region', { name: 'Workspace' })
+  await expect(viewer.locator('.diff-add').first()).toContainText('return x / 2', READ)
+  await expect(small).toBeVisible()
+  // From there, its lines to tick: the page over the canvas, on that file, the focus in the page.
+  await viewer.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: /^Tick its lines for a commit/ }).click()
   await expect(full.getByRole('heading', { name: 'Source control' })).toBeFocused()
   await expect(small).toHaveCount(0)
   await expect(composer).toBeHidden()
@@ -691,14 +697,14 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  // Back to the chat: as it was left - the small window with the same words, the focus on the file the page came from.
+  // Back to the chat: as it was left - the small window with the same words, the focus on the menu the page came from.
   await tab('Changes').click()
   await message.fill('Add halve(x), and its test')
   await full.getByRole('button', { name: 'Back to the chat' }).click()
   await expect(full).toHaveCount(0)
   await expect(composer).toBeVisible()
   await expect(small.getByRole('textbox', { name: 'Commit message' })).toHaveValue('Add halve(x), and its test')
-  await expect(small.getByRole('button', { name: 'calc.py', exact: true })).toBeFocused()
+  await expect(viewer.getByRole('button', { name: 'More' })).toBeFocused()
   for (const width of [390, 700, 1024, 1280, 2540]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(small).toBeVisible()

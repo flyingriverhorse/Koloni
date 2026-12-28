@@ -42,6 +42,8 @@ import { RunStatus } from './shell/RunStatus'
 import { NotificationBell } from './shell/NotificationBell'
 import { TopBar } from './shell/TopBar'
 import { ScmButton, SourceControl } from './git/SourceControl'
+import { endsRow } from './views/rowEnd'
+import { WorkArea } from './views/WorkArea'
 import { OPEN_CANVAS, leavePage, useScm } from './git/scm'
 import { BranchButton, GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
@@ -644,7 +646,13 @@ export function App() {
     )
   /** The canvas's own row: its last messages at its left (drawn in the stage, beside the chat), Source Control at its right. */
   const canvasRow = () =>
-    onCanvas && <div className="canvas-row">{project && <ScmButton projectId={project.id} />}</div>
+    onCanvas && (
+      <div className="canvas-row">
+        <span ref={endsRow} className="canvas-row-right">
+          {project && <ScmButton projectId={project.id} />}
+        </span>
+      </div>
+    )
 
   /** What two chats of the folder both want, over the canvas. */
   const conflicts = () =>
@@ -1014,8 +1022,10 @@ export function App() {
         onPointerDownCapture={event => frontOf(event.target)}
         onFocusCapture={event => frontOf(event.target)}
       >
-        <span ref={setTurnsIn} className="canvas-row-left" />
         <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
+        <WorkArea>
+          <span ref={setTurnsIn} />
+        </WorkArea>
         {stepsCard()}
         <CanvasView
           key={conv?.conversation.id ?? 'none'}

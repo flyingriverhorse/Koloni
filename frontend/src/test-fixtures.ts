@@ -20,6 +20,7 @@ import type {
   ToolCall,
   Topic,
   WebRequest,
+  View,
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
 
@@ -516,5 +517,20 @@ export const gitTop = (over: Partial<GitStatus> = {}): GitStatus => ({
   current: null,
   switch_blocked: null,
   reports: [],
+  ...over,
+})
+
+/** A file an agent wrote or showed, as the Workspace lists it. */
+export const view = (id: string, path: string, over: Partial<View> = {}): View => ({
+  id,
+  path,
+  kind: 'html',
+  agent_id: 'r1',
+  status: 'proposed',
+  sha: `sha-${id}`,
+  note: null,
+  too_large: false,
+  url: `/api/conversations/c1/views/${id}/${path.split('/').at(-1)}`,
+  at: '2026-10-15T10:00:00Z',
   ...over,
 })

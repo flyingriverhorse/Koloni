@@ -695,9 +695,11 @@ export async function discard(card: Locator) {
   await card.getByRole('button', { name: 'Discard it' }).click()
 }
 
+/** The tabs over the middle: Canvas, Workspace, then a file each. */
+export const middleTabs = (page: Page) => page.getByRole('tablist', { name: 'Canvas, Workspace and open files' })
+
 /** Opens Workspace at the change of the open chat's last answer, as a user does once it is over: the answer's
- * "details ▸", then "View changes" - which opens Workspace at that file (never closes it, as its button would if it had
- * just opened by itself). (0.2.1's k-yol-kartsiz: an agent's write runs at once - its turn holds nothing to wait on.) */
+ * "details ▸", then "View changes" - which opens that file on its tab. (0.2.1's k-yol-kartsiz: an agent's write runs at once - its turn holds nothing to wait on.) */
 export async function viewChanges(page: Page) {
   const chat = page.getByRole('region', { name: 'Chat' })
   await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 20_000 })

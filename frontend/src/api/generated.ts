@@ -1083,7 +1083,7 @@ export interface paths {
         put?: never;
         /**
          * Add Project File
-         * @description "A file of the project…": one of the chat's project, by the Files window's rules -
+         * @description "A file of the project…": one of the chat's project, by the Workspace's rules -
          *     never a secret, a link or a place KOLONİ never opens.
          */
         post: operations["add_project_file_api_conversations__conversation_id__attachments_project_post"];
@@ -3172,10 +3172,31 @@ export interface paths {
         };
         /**
          * Project Files Of
-         * @description One level of the project's tree for the Files window; with `ref`, a branch's full name
+         * @description One level of the project's tree for the Workspace; with `ref`, a branch's full name
          *     from the git map, that branch is read from git instead - without switching to it.
          */
         get: operations["project_files_of_api_projects__project_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/files/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Files Found
+         * @description The project's files whose path holds `name`, for the Workspace's Find a file: by the
+         *     rules of its tree, so what that does not list is not found.
+         */
+        get: operations["project_files_found_api_projects__project_id__files_find_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10002,7 +10023,7 @@ export interface components {
         };
         /**
          * ProjectEntryOut
-         * @description One file or folder of a project's tree, in the Files window.
+         * @description One file or folder of a project's tree, in the Workspace.
          */
         ProjectEntryOut: {
             /**
@@ -10028,6 +10049,16 @@ export interface components {
             text: string | null;
             /** Too Large */
             too_large: boolean;
+        };
+        /**
+         * ProjectFoundOut
+         * @description The project's files whose path holds the words looked for.
+         */
+        ProjectFoundOut: {
+            /** More */
+            more: boolean;
+            /** Paths */
+            paths: string[];
         };
         /**
          * ProjectIn
@@ -17420,6 +17451,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectEntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_files_found_api_projects__project_id__files_find_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFoundOut"];
                 };
             };
             /** @description Validation Error */

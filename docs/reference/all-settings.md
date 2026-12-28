@@ -54,7 +54,7 @@ and **Delete project…**.
 |---|---|
 | Over the box | The model button: **Provider**, **Model name**, **Thinking**, and **Routing** on Copilot's `fusion` |
 | Under the message | **Attach**, the permission level (its menu holds **Full auto's judge** and **Before the work starts**), **Auto-read**, **Talk**, **Dictate**, **Send** |
-| Under the box | **Workspace**, **New topic**, **New chat** |
+| Under the box | **New topic**, **New chat** |
 | Over a web page's preview in the Workspace | **Run once**, **Always run in this chat**, **Don’t run**, and **Ask each time** or **Turn off Always** |
 
 In a chat with no folder, its tab over the canvas has **Runs without asking in this chat**. See

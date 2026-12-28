@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { agentFold, branchOf, discard, openFreshConversation, rail, repoProject, shot } from './helpers'
+import { agentFold, branchOf, discard, middleTabs, openFreshConversation, rail, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -21,8 +21,8 @@ test('two agents work on branches of their own: nothing is in the project until 
   const agents = page.locator('.react-flow__node-agent')
   const box = (name: RegExp) => agents.filter({ has: page.locator('.node-title', { hasText: name }) })
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
-  // The Workspace window (slice 42c): the project's tree, and what this conversation changed in it.
-  const counter = page.getByRole('button', { name: /^Workspace/ })
+  // The Workspace (slice 42c): the project's tree, and what this conversation changed in it.
+  const counter = page.getByRole('tab', { name: /^Workspace/ })
   const files = page.getByRole('region', { name: 'Workspace' })
   const tree = files.getByRole('tree', { name: 'Files' })
   await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
@@ -55,7 +55,7 @@ test('two agents work on branches of their own: nothing is in the project until 
   await counter.click()
   await expect(tree.getByRole('treeitem', { name: /^hello\.py/ })).toBeVisible()
   await expect(tree.getByRole('treeitem', { name: /^(alpha|beta)\.txt/ })).toHaveCount(0)
-  await files.getByRole('button', { name: 'Close workspace' }).click()
+  await middleTabs(page).getByRole('tab', { name: 'Canvas' }).click()
 
   // The inspector shows the same card with the agent it is of: the file, with its diff.
   await box(/^Coder 2$/)
@@ -82,7 +82,7 @@ test('two agents work on branches of their own: nothing is in the project until 
   await counter.click()
   await expect(tree.getByRole('treeitem', { name: /^beta\.txt/ })).toBeVisible()
   await expect(tree.getByRole('treeitem', { name: /^alpha\.txt/ })).toHaveCount(0)
-  await files.getByRole('button', { name: 'Close workspace' }).click()
+  await middleTabs(page).getByRole('tab', { name: 'Canvas' }).click()
   // (its Changes are open from the start, on its card)
   await expect(agentFold(inspector, 'Changes').locator('.chat-change', { hasText: 'beta.txt' })).toContainText('Merged')
   expect(existsSync(ALPHA)).toBe(false)
