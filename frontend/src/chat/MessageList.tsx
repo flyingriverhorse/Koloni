@@ -36,7 +36,7 @@ import { TodoTurnCards } from './TodoCards'
 import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
 import { linksIn } from './attachments'
-import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
+import { ChangeActions } from '../changes/ChangeActions'
 import { hasCard, pendingMerge } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
@@ -81,7 +81,7 @@ interface Props {
   state: ConvState
   onRemoveQueued: (runId: string) => void
   onOpenChange: (changeId: string) => void
-  onDecide: (changeId: string, action: ChangeAction) => Promise<void>
+  onDecide: (changeId: string) => Promise<void>
   onSelectAgent?: (agentId: string) => void
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: CardDecision, text?: string, overBudget?: boolean) => Promise<void>
@@ -213,7 +213,7 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
 interface ChangeLineProps {
   change: FileChange
   onOpen: () => void
-  onDecide: (action: ChangeAction) => Promise<void>
+  onRevert: () => Promise<void>
 }
 
 /**
@@ -234,19 +234,16 @@ const ownLine = (call: ToolCall) => call.name === 'ask_user' && (call.status ===
 
 type CallParts = Record<'asked' | 'waits', unknown>
 
-/** Something of a call waits for your word now: a card, a row that waits for you, a change you decide. */
-function waitsOnYou(call: ToolCall, change: FileChange | undefined, { waits }: CallParts) {
-  const decides = change?.status === 'proposed' || change?.status === 'approved'
-  return Boolean(waits || decides || asksSecret(call))
+function waitsOnYou(call: ToolCall, { waits }: CallParts) {
+  return Boolean(waits || asksSecret(call))
 }
 
-/** A call that is more than a row: something of it asks or waits for you, or you decide its change - or a line of its own. */
-const standsAlone = (call: ToolCall, change: FileChange | undefined, parts: CallParts) =>
-  Boolean(parts.asked) || ownLine(call) || waitsOnYou(call, change, parts)
+const standsAlone = (call: ToolCall, parts: CallParts) =>
+  Boolean(parts.asked) || ownLine(call) || waitsOnYou(call, parts)
 
-function ChangeLine({ change, onOpen, onDecide }: ChangeLineProps) {
+function ChangeLine({ change, onOpen, onRevert }: ChangeLineProps) {
   return (
-    <div className={`chat-change${change.status === 'proposed' ? ' chat-change-waiting' : ''}`}>
+    <div className="chat-change">
       <span className="mono chat-change-path">{change.path}</span>
       <span className="mono" style={{ color: 'var(--ok)' }}>
         +{change.additions}
@@ -257,30 +254,12 @@ function ChangeLine({ change, onOpen, onDecide }: ChangeLineProps) {
       <button type="button" className="btn btn-small" onClick={onOpen}>
         View diff
       </button>
-      <ChangeActions change={change} onDecide={onDecide} />
+      <ChangeActions change={change} onRevert={onRevert} />
     </div>
   )
 }
 
-type Handlers = Required<
-  Omit<
-    Props,
-    | 'state'
-    | 'onRemoveQueued'
-    | 'onOpenDiscussion'
-    | 'onDecidePlan'
-    | 'providers'
-    | 'onUsage'
-    | 'prices'
-    | 'onLoadCompare'
-    | 'onDecideCompare'
-    | 'onShowTurn'
-    | 'onShowGit'
-    | 'onSetup'
-    | 'onModels'
-    | 'onRole'
-  >
->
+type Handlers = Required<Pick<Props, 'onSelectAgent' | 'onDecideMerge' | 'onAnswer'>>
 /** A call as the chat shows it (`callView`). */
 type View = { node: ReactNode; stands: boolean; folds: boolean }
 /** What `SubtreeRequests` needs to put a card before you and take your word on it. */
@@ -330,18 +309,6 @@ export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvS
           <Fragment key={t.id}>
             {asks(t.agent_id)}
             <SecretWanted call={t} who={inside.get(t.agent_id)?.name || 'Agent'} />
-          </Fragment>
-        ))}
-      {state.fileChanges
-        .filter(f => f.status === 'proposed' && inside.has(f.agent_id))
-        .map(f => (
-          <Fragment key={f.id}>
-            {asks(f.agent_id)}
-            <ChangeLine
-              change={f}
-              onOpen={() => on.onOpenChange(f.id)}
-              onDecide={action => on.onDecide(f.id, action)}
-            />
           </Fragment>
         ))}
       {/* What a sub-agent changed in its working copy: asked about once, for all of it. */}
@@ -407,14 +374,6 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
           question={row.item}
           chat={state.conversation.id}
           onAnswer={answer => on.onAnswer(row.item.id, answer)}
-        />
-      )
-    case 'change':
-      return (
-        <ChangeLine
-          change={row.item}
-          onOpen={() => on.onOpenChange(row.item.id)}
-          onDecide={action => on.onDecide(row.item.id, action)}
         />
       )
     case 'secret':
@@ -687,7 +646,7 @@ export function MessageList({
   state,
   onRemoveQueued,
   onOpenChange,
-  onDecide,
+  onDecide: onRevert,
   onSelectAgent = () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
@@ -706,8 +665,6 @@ export function MessageList({
 }: Props) {
   const backlog = useTodo()
   const on: Handlers = {
-    onOpenChange,
-    onDecide,
     onSelectAgent,
     onDecideMerge,
     onAnswer,
@@ -888,8 +845,8 @@ export function MessageList({
     const parts = { asked, waits }
     const Kind = stepIcon(call, state)
     return {
-      stands: standsAlone(call, change, parts),
-      folds: !waitsOnYou(call, change, parts),
+      stands: standsAlone(call, parts),
+      folds: !waitsOnYou(call, parts),
       node: (
         <Fragment key={call.id}>
           {/* (Nothing of it runs before the user's yes: it waits, it does not run.) */}
@@ -897,11 +854,7 @@ export function MessageList({
           {question}
           {asksSecret(call) && <SecretWanted call={call} who={nameOf(call.agent_id)} />}
           {change && (
-            <ChangeLine
-              change={change}
-              onOpen={() => onOpenChange(change.id)}
-              onDecide={action => onDecide(change.id, action)}
-            />
+            <ChangeLine change={change} onOpen={() => onOpenChange(change.id)} onRevert={() => onRevert(change.id)} />
           )}
         </Fragment>
       ),

@@ -26,7 +26,7 @@ How to write an entry (every release looks the same):
 - **Chat** lets you keep a role made for one chat on the Agents page when the Orchestrator recommends it ([docs](docs/agents/roles.md#a-role-for-one-chat)).
 - **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](docs/tools/built-in.md)).
 - **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](docs/use/workspace.md#a-file)).
-- **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. What waits for you comes first, with **Approve** and **Reject**. Where nothing changed it shows the project's README ([docs](docs/use/workspace.md#the-workspace)).
+- **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. Where nothing changed it shows the project's README ([docs](docs/use/workspace.md#the-workspace)).
 - **Workspace**: go through a file's changes with two arrows, and see in the whole file where lines were removed. A press on the mark shows them.
 - **Workspace**: click a line's number, or drag over several, and press **Ask about these lines** to put them into your message. A box goes to a line by its number.
 - **Workspace**: **Find a file** by its name in the whole project.
@@ -43,6 +43,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Chat** saves attachments such as `AGENTS.md` without asking again when you tick **Save these to the project too**. Each saved file still has **Revert** ([docs](docs/use/attachments.md)).
 - **Models**: the window where you pick a chat's model says that this model leads the work, so a strong one is worth it ([docs](docs/models/providers.md)).
 - **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](docs/use/workspace.md#the-workspace)).
 - **Workspace**: the list says "changed", "new", "deleted" or "waits" in words instead of M, A and D. In a git project it marks your own edits too.

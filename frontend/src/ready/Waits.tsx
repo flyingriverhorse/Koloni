@@ -1,7 +1,6 @@
 import {
   Certificate,
   CheckCircle,
-  FileText,
   GitMerge,
   type Icon,
   Key,
@@ -41,11 +40,10 @@ export interface Told {
 
 /**
  * A chat's cards' words, as the chat's own take them. Another chat sends no events here: once one of its cards is
- * answered, it is read again (`loadReadyChats`); a diff of it opens in its chat.
+ * answered, it is read again (`loadReadyChats`).
  */
 function handlersOf(
   { state, row, key }: ReadyItem,
-  openChat: OpenChat,
   told: Told,
 ): RequestHandlers & { onDecidePlan: ReturnType<typeof useApp.getState>['decidePlan'] } {
   const s = useApp.getState()
@@ -66,12 +64,6 @@ function handlersOf(
     }
   const leave = row.what === 'question' && row.item.leave
   return {
-    onOpenChange: changeId => void openChat(id).then(() => useApp.getState().openChange(changeId)),
-    onDecide: then(
-      s.decide,
-      (_, decision) =>
-        `${decision === 'reject' ? 'Rejected' : 'Approved'}: ${row.what === 'change' ? row.item.path : ''}`,
-    ),
     onSelectAgent: agentId => s.select(`agent:${agentId}`),
     onDecideMerge: then(s.decideMerge, () => 'Your word on it went through.'),
     onAnswer: then(s.answerQuestion, (_, answer) => `Answered: ${shownOption(answer, leave)}`),
@@ -86,7 +78,7 @@ const readAgain = (chat: string) => {
 }
 
 /** A chat's card, with its chat's words. */
-export function ChatCard({ item, openChat, told }: { item: ReadyItem; openChat: OpenChat; told: Told }) {
+export function ChatCard({ item, told }: { item: ReadyItem; told: Told }) {
   const { state, row, key } = item
   if (row.what === 'secret')
     return (
@@ -99,7 +91,7 @@ export function ChatCard({ item, openChat, told }: { item: ReadyItem; openChat: 
         }}
       />
     )
-  const on = handlersOf(item, openChat, told)
+  const on = handlersOf(item, told)
   return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} />
 }
 
@@ -125,14 +117,12 @@ function titleOfItem(item: ReadyItem, taskOf: (item: ReadyItem) => string | null
   const { row } = item
   if (row.what === 'question') return questionTitle(row.item, null).title
   if (row.what === 'merge') return taskOf(item) ?? 'Finished work'
-  if (row.what === 'change') return row.item.path
   if (row.what === 'secret') return 'A secret for its commands'
   return row.item.plan?.design ? 'A design to approve' : 'A plan to approve'
 }
 
 const ICON: Record<ReadyItem['row']['what'], Icon> = {
   question: QuestionMark,
-  change: FileText,
   secret: Key,
   plan: ListChecks,
   merge: GitMerge,
@@ -525,12 +515,11 @@ function Card(props: {
         }
       />
       {task && <h4>{task}</h4>}
-      {row.what === 'change' && <h4>Change this file?</h4>}
       {row.what === 'merge' && project_id && shown && (
         <Report projectId={project_id} agentId={row.item.agent_id} lead={agentOf(item)?.depth === 0} />
       )}
       <div data-guarded>
-        <ChatCard item={item} openChat={openChat} told={told} />
+        <ChatCard item={item} told={told} />
       </div>
       {row.what === 'merge' && <p className="muted">The Orchestrator may take it in too.</p>}
     </li>

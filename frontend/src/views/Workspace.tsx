@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import type { Agent, FileChange, View } from '../api/types'
-import type { ChangeAction } from '../changes/ChangeActions'
 import { madeBy } from '../changes/copies'
 import { type PickedLines, useApp } from '../state/store'
 import { CopyChanges, CopyFile } from './CopyChanges'
@@ -37,7 +36,7 @@ interface Props {
   files: FilesAt
   /** These views were opened: no longer new. */
   onSeen(ids: string[]): void
-  onDecide(changeId: string, action: ChangeAction): Promise<void>
+  onRevert(changeId: string): Promise<void>
 }
 
 // shortcut: remembered per browser, not per project (the folders are per project); key it by the project if users miss that.
@@ -112,7 +111,7 @@ export function Workspace({
   asked,
   files: listAt,
   onSeen,
-  onDecide,
+  onRevert,
 }: Props) {
   // (a branch looked at has nothing of this conversation's)
   const [changes, views, working] = branch ? [NONE, NONE, NONE] : [ours, shown, agents]
@@ -215,12 +214,6 @@ export function Workspace({
       .join('\n')
   useFolders(of, want(), setRead)
 
-  // The files whose change waits for you, by path: "Next waiting" goes through them.
-  const waiting = [...latest]
-    .filter(([, c]) => c.status === 'proposed')
-    .map(([key]) => key)
-    .sort((a, b) => a.localeCompare(b))
-  const next = () => show(waiting[(waiting.indexOf(chosen ?? '') + 1) % waiting.length])
   // A folder asked for (K-shared-bagli: the shared folder, from the canvas's column): it and the folders over it, open - the
   // project's own too - and it in view (B-163).
   const parts = foldersTo(asked.key)
@@ -260,10 +253,10 @@ export function Workspace({
     const change = record.get(key)
     return change && PLACE[change.status as keyof typeof PLACE][0] !== CLOSED ? change : undefined
   }
-  /** All that changed: what waits for you first, then as git lists it, then what this chat's agents made that it does not. */
+  /** Git’s list followed by the changes recorded only in this chat. */
   const changed = (): Changed[] => {
     const made = [...record].filter(([, c]) => LIVE.includes(c.status)).map(([k]) => k)
-    return [...new Set([...waiting, ...inGit.keys(), ...made])].map(key => {
+    return [...new Set([...inGit.keys(), ...made])].map(key => {
       const stands = standing(key)
       const change = stands && (LIVE.includes(stands.status) || !inGit.has(key)) ? stands : undefined
       return {
@@ -281,8 +274,7 @@ export function Workspace({
     const change = standing(chosen)
     const previewing = onPreview(asked.key, chosen)
     const lines = linesOn(asked, chosen)
-    // B-187: the page the chat last put before the user opens as it was shown, not on what changed - but a change of it
-    // that waits for you opens on that. So does an output asked for from the canvas (K-belge-ciktilari).
+    // Open the last page shown and outputs requested from the canvas in preview.
     const isLast = lastShown !== null && keyOf(lastShown) === chosen
     const itsOwn = view !== undefined
     return (
@@ -296,7 +288,7 @@ export function Workspace({
         gitStamp={gitAt}
         hasGit={Boolean(gitList?.list)}
         view={view}
-        shown={(isLast || previewing) && change?.status !== 'proposed'}
+        shown={isLast || previewing}
         projectId={project.id}
         branch={branch}
         who={byWhom(change, view)}
@@ -304,9 +296,7 @@ export function Workspace({
         live={running.has(chosen) || (always && itsOwn)}
         always={always && itsOwn}
         onRun={on => setRunning(new Set(on ? [...running, chosen] : [...running].filter(key => key !== chosen)))}
-        onDecide={action => (change ? onDecide(change.id, action) : Promise.resolve())}
-        waiting={waiting.length}
-        onNext={next}
+        onRevert={() => (change ? onRevert(change.id) : Promise.resolve())}
         lines={lines}
       />
     )
@@ -340,7 +330,6 @@ export function Workspace({
         empty={top?.length === 0}
         folds={folds}
         onFolds={setFolds}
-        onDecide={onDecide}
       />
     )
   }
@@ -377,8 +366,6 @@ export function Workspace({
             git={gitList}
             asking={gitList?.at !== stamp}
             branch={branch}
-            waiting={waiting.length}
-            onNext={next}
           />
         }
         rowTools={rowTools}

@@ -1,7 +1,7 @@
 import { ChatCircleText, Copy, X } from '@phosphor-icons/react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileChange, GitChange, View } from '../api/types'
-import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
+import { ChangeActions } from '../changes/ChangeActions'
 import { BESIDE, isBeside } from '../changes/copies'
 import type { DiffLine } from '../changes/parseDiff'
 import { type LineRange, numberIn, placesOf } from '../changes/pieces'
@@ -42,10 +42,7 @@ export interface ViewerProps {
   live: boolean
   always: boolean
   onRun(on: boolean): void
-  onDecide(action: ChangeAction): Promise<void>
-  /** How many files wait for you, and the way to the next. */
-  waiting: number
-  onNext(): void
+  onRevert(): Promise<void>
   /** Lines asked for with the file, and how many times. */
   lines: { from: number; to: number; n: number } | null
 }
@@ -364,36 +361,18 @@ function AskBar({
 }
 
 function DecisionSaid({ change, who }: { change: FileChange; who: string }) {
-  if (change.status === 'proposed')
-    return (
-      <span className="view-say-words">
-        <b>{who} wants to change this file.</b> It is not written yet.
-      </span>
-    )
   if (change.status !== 'applied') return null
   const said = isBeside(change) ? `${BESIDE}.` : `${who} changed this in the project itself.`
   return <span className="view-say-words">{said}</span>
 }
 
-/** Its change waits for you, or was made in the project itself: what there is to decide. */
-function Decision({
-  viewer: { change, who, waiting, onNext, onDecide },
-  inGit,
-}: {
-  viewer: ViewerProps
-  inGit: boolean
-}) {
+function Decision({ viewer: { change, who, onRevert }, inGit }: { viewer: ViewerProps; inGit: boolean }) {
   // (in git, what an agent wrote is taken back from More: git has it among the rest that changed)
   if (!change || (inGit && change.status === 'applied')) return null
   return (
-    <div className="view-say" role="group" aria-label={change.status === 'proposed' ? 'Waits for you' : 'Its change'}>
+    <div className="view-say" role="group" aria-label="Its change">
       <DecisionSaid change={change} who={who ?? 'An agent'} />
-      <ChangeActions change={change} onDecide={onDecide} back="Put it back as it was" />
-      {change.status === 'proposed' && waiting > 1 && (
-        <button type="button" className="btn btn-small" onClick={onNext}>
-          Next waiting, {waiting} in all
-        </button>
-      )}
+      <ChangeActions change={change} onRevert={onRevert} back="Put it back as it was" />
     </div>
   )
 }

@@ -267,7 +267,6 @@ const heldBySecret = (agent: Agent, state: ConvState) =>
 /** Whether this agent waits for the user's decision on something it asked for. */
 function asks(agent: Agent, state: ConvState): boolean {
   return (
-    state.fileChanges.some(f => f.agent_id === agent.id && f.status === 'proposed') ||
     // What it changed in its working copy waits to be taken into the project.
     pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||

@@ -23,8 +23,8 @@ KOLONİ looks at each file's content, not only its name:
 
 KOLONİ never fetches a link in your message by itself.
 
-**Save these to the project too** also puts them into the project's `docs/attachments/`, without asking. **Revert** on a
-file's row takes it back. A program and a file named like a secret are not saved. A file whose name steers agents
-(`AGENTS.md`) waits for your **Approve** on a card.
+Tick **Save these to the project too** to save a dated copy of each file in `docs/attachments/` before the Orchestrator
+starts. This includes files named `AGENTS.md` or `CLAUDE.md`. KOLONİ records each change without asking again.
+**Revert** on the file's row removes the saved copy. Programs and files named like secrets are skipped.
 
 Agents read attachments with the **Read attached files** tool. You can switch it off on the Tools page.

@@ -36,7 +36,6 @@ export const readyItems = (chats: ConvState[]): ReadyItem[] =>
 /** What a card asks, in a word or two, by what it is of. */
 const CARD_WORD: Record<Waiting['what'], string> = {
   question: 'Question',
-  change: 'File change',
   secret: 'Secret',
   plan: 'Plan',
   merge: 'Take in',

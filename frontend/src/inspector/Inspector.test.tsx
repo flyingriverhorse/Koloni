@@ -67,7 +67,7 @@ test('a card of many commands lists the agent’s, each with its output on click
   expect(screen.getByText(/clean/)).toBeInTheDocument()
 })
 
-test('a card of many files lists the agent’s that wait for nobody, each opened on its own', async () => {
+test('a card of many files includes old proposals by this agent, each opened on its own', async () => {
   const onSelect = vi.fn()
   const many = convState({
     runs: [run('r')],
@@ -80,8 +80,8 @@ test('a card of many files lists the agent’s that wait for nobody, each opened
     ],
   })
   render(<Inspector state={many} selectedId="changes:r" onClose={() => {}} onSelect={onSelect} />)
-  expect(screen.getByText('2 files')).toBeInTheDocument()
-  expect(screen.queryByText('src/c.py')).not.toBeInTheDocument()
+  expect(screen.getByText('3 files')).toBeInTheDocument()
+  expect(screen.getByText('src/c.py')).toBeInTheDocument()
   expect(screen.queryByText('src/d.py')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Open src/b.py' }))
   expect(onSelect).toHaveBeenCalledWith('file:f2')

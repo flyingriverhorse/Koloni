@@ -452,18 +452,18 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 
 - **Find a file** looks through the names of all files of the project, not through their text. It cannot search a branch you
   look at.
-- **All files** is the project's folders. A file that changed says so: "changed", "new", "deleted", or "waits" when it waits
-  for you. Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
+- **All files** shows the project's folders. A changed file is marked "changed", "new" or "deleted".
+  Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
   folder holds.
 - **Files named like a secret** (`.env`, a key) are listed with the word "secret", and open as any other file. They are yours to
   see: agents are given no more of them than before ([the security model](../security/model.md#secrets)). KOLONİ's own keys and data
   stay hidden.
-- **Changed** lists only what changed, in groups by what you have to do: **Waits for you**, **At work**, **Kept**,
-  **In the project**, **Not by an agent**, **Needs a look** and **Closed**. **Show folders as a tree** puts the files in their
-  folders. An agent's copy opens on what it holds, with **Take in…** or **Look**, which go to its card.
+- **Changed** groups files under **At work**, **Kept**, **In the project**, **Not by an agent**, **Needs a look**
+  and **Closed**. **Waits for you** lists working copies you can take in. Older chats can also show **Proposed** files.
+  **Show folders as a tree** puts the files in their folders. **Take in…** or **Look** opens the working copy's card.
 
-**What changed** stands beside the list while no file is open: all changes, one file under another. What waits for you comes
-first, with **Approve** and **Reject**. The first eight files are open, with at most 60 lines each. A file's name opens it in a
+With no file open, **What changed** lists the files one under another beside the list.
+The first eight files are open, with at most 60 lines each. A file's name opens it in a
 tab, and a line's number opens it at that line. Where nothing changed, you see the project's README.
 
 With git, this is what changed since the last commit, your own edits too. What this chat's agents changed that git does not
@@ -484,7 +484,6 @@ agents changed: your own edits are not listed. The same is shown when git does n
   in the file, they are no longer picked. Of a file named like a secret, or that was before it was
   renamed, no value goes: of a `.env` the names do, `API_KEY=***`, and any other line is `***`. To give an agent such a file's
   text, [attach the file](attachments.md).
-- A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
   agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
 

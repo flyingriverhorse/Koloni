@@ -397,10 +397,8 @@ function commandsPanel({ state, kind, agent, subAgent, subAgents, onClose }: Sho
 /** A card of many changed files. */
 function changesPanel({ state, kind, agent, subAgent, subAgents, onClose, onSelect }: Shown): ReactNode {
   if (!(kind === 'changes' && (agent || subAgent))) return null
-  // A card of many changed files, as the card holds them: one that waits for the user has a card of its own.
   const changes = state.fileChanges.filter(
     f =>
-      f.status !== 'proposed' &&
       f.agent_id === (agent?.id ?? subAgent?.agent_id) &&
       homeOf(
         state.toolCalls.find(t => t.id === f.tool_call_id),

@@ -2,7 +2,7 @@
 // bottom left corner closed; open, a column at its left edge as tall as it, as wide as it was dragged
 // (0.1.4) - and the canvas keeps the nodes at work clear of it, and of the inspector that slides in beside it.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, freeOfChat, level, openFreshConversation, settled, shot, turnDown, answerAsk } from './helpers'
+import { contrasts, freeOfChat, level, openFreshConversation, settled, shot, answerAsk } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -87,29 +87,24 @@ test('open, the chat is a column at the canvas’s left edge, as tall as it, wid
   await expect(chat.getByRole('tab', { name: 'Chat' })).toBeHidden()
 })
 
-test('a card that waits for the user is said on the closed chat’s line, in honey', async ({ page, request }) => {
-  const id = await openFreshConversation(page)
+test('a card that waits for the user is said on the closed chat’s line, in honey', async ({ page }) => {
+  await openFreshConversation(page)
   const chat = chatOf(page)
-  try {
-    // (the Orchestrator's question before it changes .github/AGENTS.md: 0.2.1's k-yol-kartsiz, a file tool waits on
-    // no card)
-    await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 38b')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 20_000 })
-    await chat.getByRole('button', { name: 'Hide chat' }).click()
-    const waits = chat.getByRole('button', { name: /^Chat/ }).getByText('1 waits for you')
-    await expect(waits).toBeVisible()
-    // the accent of the light theme: what waits is said in honey
-    await expect(waits).toHaveCSS('color', 'rgb(146, 90, 13)')
-    await chat.getByRole('button', { name: /^Chat/ }).click()
-    await answerAsk(chat)
-    await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
-    await chat.getByRole('button', { name: 'Hide chat' }).click()
-    await expect(chat.getByText(/waits? for you$/)).toHaveCount(0)
-  } finally {
-    // Left as it was found: a change still waiting is turned down.
-    if (id) await turnDown(request, id)
-  }
+  // (the Orchestrator's question before it changes .github/AGENTS.md: 0.2.1's k-yol-kartsiz, a file tool waits on
+  // no card)
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 38b')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 20_000 })
+  await chat.getByRole('button', { name: 'Hide chat' }).click()
+  const waits = chat.getByRole('button', { name: /^Chat/ }).getByText('1 waits for you')
+  await expect(waits).toBeVisible()
+  // the accent of the light theme: what waits is said in honey
+  await expect(waits).toHaveCSS('color', 'rgb(146, 90, 13)')
+  await chat.getByRole('button', { name: /^Chat/ }).click()
+  await answerAsk(chat)
+  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
+  await chat.getByRole('button', { name: 'Hide chat' }).click()
+  await expect(chat.getByText(/waits? for you$/)).toHaveCount(0)
 })
 
 /** Whether `inner` lies wholly inside `outer`. */

@@ -1,6 +1,6 @@
 import { AT_WORK } from '../agents/agentStatus'
 import { isReadyCard } from '../agents/teamRun'
-import type { Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
+import type { Command, Merge, Question, Run, ToolCall } from '../api/types'
 import { keptToTake } from '../changes/copies'
 import { type ConvState, TERMINAL } from '../state/applyEvent'
 import { asksSecret } from './toolSummary'
@@ -12,7 +12,6 @@ export type WaitingKind = 'question' | 'decision' | 'ready'
  *  for work to take in while its chat is at work. */
 export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; current: boolean } & (
   | { what: 'question'; item: Question }
-  | { what: 'change'; item: FileChange }
   | { what: 'secret'; item: ToolCall }
   | { what: 'plan'; item: Run }
   | { what: 'merge'; item: Merge }
@@ -64,9 +63,6 @@ export function waitingOf(conv: ConvState): Waiting[] {
         what: 'question' as const,
         item: q,
       })),
-    ...conv.fileChanges
-      .filter(f => f.status === 'proposed')
-      .map(f => ({ ...decision, key: f.id, agentId: f.agent_id, what: 'change' as const, item: f })),
     ...conv.toolCalls
       .filter(asksSecret)
       .map(t => ({ ...decision, key: t.id, agentId: t.agent_id, what: 'secret' as const, item: t })),
@@ -106,7 +102,6 @@ export const unaskedCommands = (conv: ConvState): Command[] =>
 
 // What a row of the list is, in the canvas's one line: one, and more than one.
 const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
-  change: ['change', 'changes'],
   secret: ['secret', 'secrets'],
   plan: ['plan', 'plans'],
   merge: ['card to copy from or discard', 'cards to copy from or discard'],

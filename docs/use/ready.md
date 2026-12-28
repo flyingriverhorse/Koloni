@@ -11,8 +11,8 @@ on **Agents’ work**.
 At the top is one sentence on what happened **since you last looked**: how much work went into the project, how many decisions were
 made, how many agents are at work now. Under it are four parts:
 
-- **Waits for you now.** One card at a time, large: a question, a plan or design to approve, a secret an agent needs, a file change,
-  work that waits on its branch. The small cells at its top are all that wait, one each; click one to see its card. Work on a branch
+- **Waits for you now.** Each card shows a question, a plan or design to approve, a secret an agent needs, or work
+  that waits on its branch. Click a small cell at the top to see its card. Work on a branch
   comes here once its chat is at rest: while an answer or an agent works there, the Orchestrator may take it in itself.
 - **At work now.** Each agent at work, and [GitHub’s checks](source-control.md#after-a-push) KOLONİ watches. Click one to open it;
   **Stop** is on what can be stopped (an agent a CLI opened by itself has none). GitHub’s checks fill by how many are done. An agent
@@ -77,7 +77,6 @@ In a chat, a card with a honey edge asks you something. A card with a grey edge 
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on. Its steps are checkboxes; what else it says stands over them, a long text under **Read the whole plan**, a question in it always open ([Plan first](plan-first.md)) |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name ([below](#a-secret)) |
 | **Suggested by the Orchestrator** | **This project**, **Every project**, **Not now** | The Orchestrator heard a wish for later work ([below](#a-suggestion)) |
-| A file's name and its changed lines | **View diff**, **Approve**, **Reject**; then **Revert** | A file you attached with **Save these to the project too** has a name that steers agents, such as `AGENTS.md` |
 | **Decided for you** | **OK**, and **Change** on some | Nothing waits: something was decided for you ([Decisions](decisions.md)) |
 
 To-do and Memory have their own, on their own pages:

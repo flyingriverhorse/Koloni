@@ -6,19 +6,6 @@ import { APP_URL, PAGE_KEY } from './paths.mjs'
 
 export * from '@playwright/test'
 
-/** Every change still waiting in a chat touched since `since` (ms), turned down from the app's own page. */
-async function turnDownSince(request: APIRequestContext, since: number) {
-  const listed = await request.get('/api/conversations')
-  if (!listed.ok()) return
-  for (const chat of (await listed.json()) as { id: string; updated_at: string }[]) {
-    if (Date.parse(chat.updated_at) < since) continue
-    const conv = await (await request.get(`/api/conversations/${chat.id}`)).json()
-    for (const change of conv.file_changes ?? [])
-      if (change.status === 'proposed')
-        await request.post(`/api/file-changes/${change.id}/reject`, { headers: { Origin: APP_URL } })
-  }
-}
-
 /** The Lead's write tiles, as it comes (`helpers.leadWritesTiles`). */
 const WRITES = ['write_file', 'edit_file', 'diagram_image']
 
@@ -33,7 +20,7 @@ async function leadWritesBack(request: APIRequestContext) {
   await request.patch(`/api/roles/${lead.id}`, { data: { tools }, headers: { Origin: APP_URL } })
 }
 
-export const test = base.extend<{ request: APIRequestContext; leftWaiting: void; leadWrites: void }>({
+export const test = base.extend<{ request: APIRequestContext; leadWrites: void }>({
   // (`give`, not `use`: the linter takes that name for a React hook.)
   request: async ({ playwright }, give) => {
     const api = await playwright.request.newContext({
@@ -48,17 +35,6 @@ export const test = base.extend<{ request: APIRequestContext; leftWaiting: void;
     Object.defineProperty(page, 'request', { value: request })
     await give(page)
   },
-  // A spec that fails with a change still waiting - a file that steers agents (AGENTS.md) on its card - would hold
-  // that file from every spec after it: one race in 17d once failed seven specs of its shard (14 Dec). After a
-  // failed test, what waits in the chats it touched is turned down; a test that passes is left as it ends.
-  leftWaiting: [
-    async ({ request }, give, testInfo) => {
-      const since = Date.now() - 2_000 // (the server's clock is this machine's: a little room)
-      await give()
-      if (testInfo.status !== testInfo.expectedStatus) await turnDownSince(request, since)
-    },
-    { auto: true },
-  ],
   leadWrites: [
     async ({ request }, give) => {
       await give()

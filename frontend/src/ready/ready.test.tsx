@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { Decision, DecisionLog, Merge, Work, WorkDone } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
-import { agent, conversation, convState, question, run, waitingChange } from '../test-fixtures'
+import { agent, conversation, convState, question, run } from '../test-fixtures'
 import { readDecisions } from './decisionLog'
 import { DECIDED, WORK_HEAD, readyItems } from './ready'
 import { ReadyPage } from './ReadyViews'
@@ -15,9 +15,13 @@ import { sinceSentence } from './work'
 /** The Work page's Agents' work (0.2.4): what waits for you, what happened since, who is at work, what finished. (One card at
  *  a time, a press on a card that changed, a typed answer kept: waits.test.tsx.) */
 
-/** The open chat "c", asking a question; another chat "x" of the folder whose agent asks to run a long command. */
-const LONG =
-  'npm run build -- --mode production && node scripts/check-every-file-of-the-project.mjs --strict --report reports/today.json && echo done'
+/** Two chats of the same folder asking different questions. */
+const ask = (id: string) =>
+  question(id, 'rx', {
+    question: 'Which build?',
+    options: ['Production', 'Debug'],
+    created_at: '2026-10-05T09:00:00Z',
+  })
 const here = convState({
   runs: [run('r', 'waiting_approval')],
   questions: [question('q', 'r', { question: 'Which greeting?', created_at: '2026-10-05T10:05:00Z' })],
@@ -25,8 +29,7 @@ const here = convState({
 const other = convState({
   conversation: { ...conversation, id: 'x', title: 'Fix the login' },
   runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
-  // (0.2.1: a command, a web request, a skill never wait on a card - the decision here is a CLI's change)
-  fileChanges: [waitingChange('cmd', 'rx', { path: LONG, created_at: '2026-10-05T09:00:00Z' })],
+  questions: [ask('cmd')],
 })
 
 const merge = (over: Partial<Merge> = {}): Merge => ({
@@ -140,9 +143,9 @@ test('the page: Work, two tabs; what waits for you, the oldest shown, a question
   expect(screen.getByText('2 wait for you')).toBeInTheDocument()
   const waits = screen.getByRole('region', { name: 'Waits for you now' })
   expect(within(waits).getAllByRole('group', { name: / · “/ })).toHaveLength(1)
-  expect(within(waits).getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).toBeVisible()
+  expect(within(waits).getByRole('group', { name: 'Question: The agent asks · “Fix the login”' })).toBeVisible()
   await userEvent.click(within(waits).getByRole('button', { name: 'Question: Which greeting?' }))
-  await userEvent.type(within(waits).getByLabelText('Your answer'), 'hello{Enter}')
+  await userEvent.type(within(waits).getByRole('textbox', { name: 'Your answer' }), 'hello{Enter}')
   expect(answerQuestion).toHaveBeenCalledWith('q', 'hello')
 })
 
@@ -159,7 +162,7 @@ test('nothing waits, nobody works: each part says so in plain words', async () =
 test('a chat’s row says who asks as the screen calls them: the Orchestrator, not its record’s Lead', () => {
   useApp.setState({ readyChats: { x: { ...other, agents: [agent('rx', 'waiting')] } } })
   render(<Shown />)
-  expect(screen.getByRole('group', { name: 'File change: Orchestrator asks · “Fix the login”' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Question: Orchestrator asks · “Fix the login”' })).toBeInTheDocument()
 })
 
 test('KOLONİ’s own card about an agent is for it: the agent asks nothing', () => {
@@ -169,7 +172,7 @@ test('KOLONİ’s own card about an agent is for it: the agent asks nothing', ()
     options: ['Continue (+25 steps)', 'Stop here'],
   })
   useApp.setState({
-    readyChats: { x: { ...other, fileChanges: [], agents: [agent('rx', 'waiting')], questions: [card] } },
+    readyChats: { x: { ...other, agents: [agent('rx', 'waiting')], questions: [card] } },
   })
   render(<Shown />)
   expect(
@@ -184,7 +187,7 @@ test('N11: the Orchestrator’s kept copy says “Orchestrator” on its card as
     readyChats: {
       x: {
         ...other,
-        fileChanges: [],
+        questions: [],
         runs: [run('rx', 'completed')],
         agents: [agent('rx', 'completed')],
         merges: [kept],
@@ -207,7 +210,7 @@ test('work on its branch that waits: one card, above, with its task and its repo
   const chat = {
     ...other,
     runs: [run('rx', 'completed')],
-    fileChanges: [],
+    questions: [],
     agents: [agent('rx', 'completed'), coder],
     merges: [merge()],
   }
@@ -451,7 +454,7 @@ test('a last look that lies ahead - the clock was set back - is none', async () 
 
 test('while its chat is at work, work on its branch does not stop you: only under Finished, closed, its card in it', async () => {
   const coder = agent('rx', 'completed', { id: 'coder', role_name: 'Coder', name: 'Coder 2', parent_agent_id: 'rx' })
-  const chat = { ...other, fileChanges: [], agents: [agent('rx', 'running'), coder], merges: [merge()] }
+  const chat = { ...other, questions: [], agents: [agent('rx', 'running'), coder], merges: [merge()] }
   useApp.setState({
     conv: null,
     readyChats: { x: { ...chat, runs: [run('rx', 'running', { conversation_id: 'x' })] } },
@@ -549,7 +552,7 @@ test('the same decision everywhere: answered on Work, another chat’s card is r
                   runs: other.runs,
                   tool_calls: [],
                   file_changes: [],
-                  commands: [{ ...other.commands[0], status: 'approved' }],
+                  commands: [],
                   agents: [],
                   channel_messages: [],
                   questions: [],
@@ -578,19 +581,19 @@ test('the same decision everywhere: answered on Work, another chat’s card is r
   })
   render(<Shown />)
   await userEvent.click(
-    within(screen.getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).getByRole('button', {
-      name: 'Approve',
+    within(screen.getByRole('group', { name: 'Question: The agent asks · “Fix the login”' })).getByRole('button', {
+      name: 'Production',
     }),
   )
   expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
     expect.arrayContaining([
-      expect.stringContaining('/api/file-changes/cmd/approve'),
+      expect.stringContaining('/api/questions/cmd/answer'),
       // (its newest turn, not the whole chat: every older turn that still waits comes with it)
       expect.stringContaining('/api/conversations/x?turns=1'),
     ]),
   )
   await vi.waitFor(() =>
-    expect(screen.queryByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).toBeNull(),
+    expect(screen.queryByRole('group', { name: 'Question: The agent asks · “Fix the login”' })).toBeNull(),
   )
   // The open chat's question, answered there (its event): gone from Work too.
   expect(screen.getByText('Which greeting?')).toBeVisible()
@@ -612,7 +615,7 @@ test('Open chat: a card’s row opens its chat', async () => {
   const openChat = vi.fn(async () => {})
   render(<Shown openChat={openChat} />)
   await userEvent.click(
-    within(screen.getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).getByRole('button', {
+    within(screen.getByRole('group', { name: 'Question: The agent asks · “Fix the login”' })).getByRole('button', {
       name: 'Open chat',
     }),
   )
@@ -620,18 +623,18 @@ test('Open chat: a card’s row opens its chat', async () => {
 })
 
 test('a chat answered here that asks again with the same Board row is read again: the badge says 1, not 0', async () => {
-  let asking = waitingChange('cmd', 'rx')
+  let asking = ask('cmd')
   const snapshot = () => ({
     conversation: other.conversation,
     messages: [],
     runs: other.runs,
     tool_calls: [],
-    file_changes: [asking],
+    file_changes: [],
     commands: [],
     web_requests: [],
     agents: [],
     channel_messages: [],
-    questions: [],
+    questions: [asking],
     discussions: [],
     discussion_posts: [],
     board_posts: [],
@@ -640,7 +643,7 @@ test('a chat answered here that asks again with the same Board row is read again
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      if (url.includes('/approve')) asking = { ...asking, status: 'approved' }
+      if (url.includes('/answer')) asking = { ...asking, status: 'answered' }
       return new Response(
         JSON.stringify(url.endsWith('/conversations/x?turns=1') ? snapshot() : url.includes('/work') ? NOTHING : {}),
         { status: 200 },
@@ -654,7 +657,7 @@ test('a chat answered here that asks again with the same Board row is read again
     merges_pending: 0,
     turn: null,
     project_id: 'p',
-    agents: [{ id: 'a', status: 'waiting_approval', changes_to_approve: 0, questions: 0 }],
+    agents: [{ id: 'a', status: 'waiting_approval', questions: 1 }],
   }
   useApp.setState({
     conv: null,
@@ -670,10 +673,10 @@ test('a chat answered here that asks again with the same Board row is read again
   )
   const ready = screen.getByRole('button', { name: 'Work' })
   expect(ready).toHaveAccessibleDescription('1 waiting')
-  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Production' }))
   await vi.waitFor(() => expect(ready).not.toHaveAccessibleDescription())
   // It asks again; the next reading of the Board finds the same row.
-  asking = waitingChange('cmd2', 'rx')
+  asking = ask('cmd2')
   await act(() => useApp.getState().loadReadyChats())
   expect(ready).toHaveAccessibleDescription('1 waiting')
 })
@@ -689,12 +692,12 @@ test('6 waiting chats: no chat is read while no page shows its cards - the badge
       run(`new-${id}`, 'completed', { conversation_id: id }),
     ],
     tool_calls: [],
-    file_changes: [waitingChange(`cmd-${id}`, `old-${id}`)],
+    file_changes: [],
     commands: [],
     web_requests: [],
     agents: [],
     channel_messages: [],
-    questions: [],
+    questions: [question(`q-${id}`, `old-${id}`)],
     discussions: [],
     discussion_posts: [],
     board_posts: [],
@@ -732,7 +735,6 @@ test('6 waiting chats: no chat is read while no page shows its cards - the badge
   await act(() => useApp.getState().loadReadyChats())
   expect(asked.sort()).toEqual(ids.map(id => `/api/conversations/${id}?turns=1`))
   render(<Badge />)
-  // (each chat's change to answer)
   expect(screen.getByRole('button', { name: 'Work' })).toHaveAccessibleDescription('6 waiting')
   // The page left: their cards are let go, and the count stays.
   act(() => useApp.setState({ cardsShown: false }))
@@ -775,7 +777,7 @@ test('Work and the rail show the open project’s; All projects picked on Chats,
   expect(screen.queryByText(/Used tabs/)).toBeNull()
   const work = screen.getByRole('button', { name: 'Work' })
   expect(work).toHaveAccessibleDescription('2 waiting')
-  expect(screen.getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Question: The agent asks · “Fix the login”' })).toBeInTheDocument()
   expect(screen.queryByText('Which branch?')).toBeNull()
   act(() => useApp.setState({ everyProject: true }))
   expect(work).toHaveAccessibleDescription('3 waiting')

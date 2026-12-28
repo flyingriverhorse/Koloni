@@ -30,15 +30,7 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
     title: [path, ...said, isBeside(change) ? by : `by ${by}`, clock(change.created_at)].join(' · '),
     meta: [did, ...said].join(', '),
     changed: live,
-    mark: gone ? (
-      'gone'
-    ) : change.status === 'proposed' ? (
-      <Word tone="waits">waits</Word>
-    ) : live ? (
-      <Word tone={did}>{did}</Word>
-    ) : (
-      CHANGE_LABEL[change.status][0]
-    ),
+    mark: gone ? 'gone' : live ? <Word tone={did}>{did}</Word> : CHANGE_LABEL[change.status][0],
   }
 }
 

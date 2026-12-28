@@ -382,6 +382,8 @@ function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | 
       <MessageList
         state={conv}
         onRemoveQueued={runId => void useApp.getState().cancelRun(runId)}
+        onOpenChange={app.openChange}
+        onDecide={app.revertChange}
         {...handlersOf()}
         onDecidePlan={app.decidePlan}
         onOpenDiscussion={id => useApp.getState().openDiscussion(id)}
@@ -404,8 +406,6 @@ function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | 
 function handlersOf(): RequestHandlers {
   const app = useApp.getState()
   return {
-    onOpenChange: app.openChange,
-    onDecide: app.decide,
     onSelectAgent: agentId => useApp.getState().select(`agent:${agentId}`),
     onDecideMerge: app.decideMerge,
     onAnswer: app.answerQuestion,

@@ -1,7 +1,4 @@
-"""Routes for a file change an agent made or proposed: its whole diff, and the user's
-approve, reject and revert, which are taken only from the app's own page."""
-
-import asyncio
+"""Read the whole diff of a recorded file change or revert an applied change."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -19,7 +16,6 @@ router = APIRouter(
     prefix="/api/file-changes", tags=["file changes"], dependencies=[Depends(require_origin)]
 )
 
-DECISION_TIMEOUT = 5.0
 # The most of a file, before and after together, that is sent whole to be read in the window.
 WHOLE_BYTES = 200_000
 
@@ -30,22 +26,6 @@ def _change(session: Session, change_id: str) -> FileChange:
     if change is None:
         raise HTTPException(404, "file change not found")
     return change
-
-
-async def _decide(change_id: str, decision: str, request: Request, session: Session) -> dict:
-    """Pass the user's decision on a proposed change to the runner and answer once the agent
-    task has applied it (5 s at most); 409 if it is no longer waiting."""
-    change = _change(session, change_id)
-    # (decided once, by the record: one closed on record takes no later word, whoever waits)
-    if change.status != "proposed" or not request.app.state.runner.decide(change_id, decision):
-        raise HTTPException(409, "this change is no longer waiting for a decision")
-    # The agent task applies the decision; answer once it has.
-    deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
-    while True:
-        await asyncio.sleep(0.01)
-        session.refresh(change)
-        if change.status != "proposed" or asyncio.get_running_loop().time() > deadline:
-            return file_change_out(change)
 
 
 @router.get("/{change_id}/diff", response_model=FileChangeDiffOut)
@@ -59,22 +39,6 @@ def whole_diff(change_id: str, session: Session = Depends(get_session)):
         raise HTTPException(413, "the file is too large to show whole")
     lines = max(len(before.splitlines()), len(after.splitlines()))
     return {"diff": unified_diff(before, after, change.path, context=lines)[0]}
-
-
-@router.post(
-    "/{change_id}/approve", response_model=FileChangeOut, dependencies=[Depends(require_own_origin)]
-)
-async def approve(change_id: str, request: Request, session: Session = Depends(get_session)):
-    """Approve a proposed file change; 409 if it is no longer waiting."""
-    return await _decide(change_id, "approve", request, session)
-
-
-@router.post(
-    "/{change_id}/reject", response_model=FileChangeOut, dependencies=[Depends(require_own_origin)]
-)
-async def reject(change_id: str, request: Request, session: Session = Depends(get_session)):
-    """Reject a proposed file change; 409 if it is no longer waiting."""
-    return await _decide(change_id, "reject", request, session)
 
 
 def held_by_another(request: Request, root: str, change: FileChange) -> str | None:

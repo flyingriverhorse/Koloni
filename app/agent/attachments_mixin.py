@@ -2,8 +2,6 @@
 where they are saved, and the files handed between agents; and, beside them, recall's output and
 the shared notes an agent reads - `AttachmentsMixin`."""
 
-import asyncio
-import contextlib
 import hashlib
 import os
 import re
@@ -27,7 +25,6 @@ from app.db.models import (
     Provider,
     Run,
     ToolCall,
-    now,
 )
 from app.judge import injection
 from app.llm import catalog, models_dev
@@ -41,8 +38,7 @@ from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import web
 from app.toolbox.tools import MAX_LINE_CHARS, ToolError
-from app.workspace import Workspace, WorkspaceError, attachments, stands_over_later_turns, views
-from app.workspace.changes import apply_change
+from app.workspace import Workspace, WorkspaceError, attachments, views
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -502,12 +498,10 @@ class AttachmentsMixin:
             )
         return call, command
 
-    async def _save_attached(self: "AgentRunner", ctx: Ctx) -> None:
-        """The user's "Save these to the project too", done by KOLONİ before the Orchestrator's
-        first step: each file a new one in docs/attachments/, as an ordinary change - no card,
-        the tick was the user's word (but one at every level for a name later turns would obey),
-        on the change record (its row's Revert takes it back). Under a name no file there has,
-        vetted as any written name is; a program and a secret file (by its name) are not saved."""
+    def _save_attached(self: "AgentRunner", ctx: Ctx) -> None:
+        """Save the user's selected attachments before the Orchestrator's first step.
+        Each gets a new, vetted name in docs/attachments/ and an ordinary change record
+        for Revert. Skip programs and files named like secrets."""
         with self._factory() as session:
             wanted = [one for one in self._files_of(session, ctx) if one.keep_in_project]
             session.expunge_all()
@@ -548,31 +542,11 @@ class AttachmentsMixin:
                 session.commit()
                 change_id, payload = change.id, file_change_out(change)
             self.bus.emit(ctx.cid, ctx.run_id, "file_change.created", payload)
-            decision = "approve"
-            if stands_over_later_turns(ws, rel):
-                future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-                self._decisions[change_id] = future
-                self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-                try:
-                    decision = await self._users_word(
-                        ctx, future, self._change_heard(ctx, change_id)
-                    )
-                finally:
-                    self._decisions.pop(change_id, None)
-                    self._update_run(ctx.run_id, ctx.cid, status="running")
-            with self._factory() as session:
-                change = session.get_one(FileChange, change_id)
-                if decision == "reject":
-                    change.status, change.decided_at = "rejected", change.decided_at or now()
-                    session.commit()
-                else:
-                    with contextlib.suppress(WorkspaceError):  # (on its record as failed)
-                        apply_change(session, ws, change, self.settings.runtime_root)
-                payload = file_change_out(change)
+            _, _, payload = self._apply_write(change_id, ws, None)
             self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", payload)
 
     def _kept_in_project(self: "AgentRunner", files: list[Attachment]) -> None:
-        """Asked about once: not offered to save again."""
+        """Consume the request once, even if a file cannot be saved."""
         with self._factory() as session:
             for one in files:
                 session.get_one(Attachment, one.id).keep_in_project = False

@@ -58,7 +58,6 @@ function Shown(more: Partial<Props>) {
       empty={false}
       folds={folds}
       onFolds={setFolds}
-      onDecide={async () => {}}
       {...more}
     />
   )
@@ -92,15 +91,13 @@ test('a file shows sixty lines at most and says how many more; its name opens it
   expect(useApp.getState().filesAt.lines).toBeUndefined()
 })
 
-test('a change that waits is decided there; who made each is said, and what no agent made', async () => {
-  const onDecide = vi.fn(async () => {})
+test('an old proposed change has an author and a diff but no decision', async () => {
   const change = fileChange('f1', 'r1', { path: 'a.py', status: 'proposed', diff: '@@ -1 +1 @@\n-a\n+asks\n' })
-  render(<Shown files={[git('a.py', { change, who: 'Coder' }), git('b.py')]} onDecide={onDecide} />)
-  expect(file('a.py')).toHaveTextContent(/a\.pyCoder, .*waits for you, \+1 −1/)
+  render(<Shown files={[git('a.py', { change, who: 'Coder' }), git('b.py')]} />)
+  expect(file('a.py')).toHaveTextContent(/a\.pyCoder, .*changed, \+1 −1/)
   expect(await within(file('b.py')).findByText('Not by an agent')).toBeInTheDocument()
   expect(within(file('b.py')).queryByRole('button', { name: 'Approve' })).toBeNull()
-  await userEvent.click(within(file('a.py')).getByRole('button', { name: 'Approve' }))
-  expect(onDecide).toHaveBeenCalledWith('f1', 'approve')
+  expect(within(file('a.py')).queryByRole('button', { name: 'Approve' })).toBeNull()
 })
 
 test('with no git it is what this chat’s agents changed, and says so; no other branch to look at', async () => {

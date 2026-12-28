@@ -410,9 +410,6 @@ class LimitsMixin:
                     select(Question.id).where(
                         Question.agent_id == agent_id, Question.status == "pending"
                     ),
-                    select(FileChange.id).where(
-                        FileChange.agent_id == agent_id, FileChange.status == "proposed"
-                    ),
                     select(WebRequest.id).where(
                         WebRequest.agent_id == agent_id, WebRequest.status == "proposed"
                     ),
@@ -429,24 +426,19 @@ class LimitsMixin:
         work.cancel()
 
     def _waits_for_user(self: "AgentRunner", session, run_id: str) -> bool:
-        """Whether a turn waits for the user's word: a card, a command or a change asked about."""
+        """Whether a turn waits for the user to answer a card."""
         run = session.get(Run, run_id)
         if run is None:
             return False
         return (
             run.status == "waiting_approval"
             or self._asking.get(run_id, 0) > 0
-            or any(
-                session.scalar(query.limit(1)) is not None
-                for query in (
-                    select(Command.id).where(
-                        Command.run_id == run_id, Command.status == "proposed"
-                    ),
-                    select(FileChange.id).where(
-                        FileChange.run_id == run_id, FileChange.status == "proposed"
-                    ),
-                )
+            or session.scalar(
+                select(Command.id)
+                .where(Command.run_id == run_id, Command.status == "proposed")
+                .limit(1)
             )
+            is not None
         )
 
     def _progress(self: "AgentRunner", run_id: str, arm: bool = False) -> None:
@@ -657,7 +649,7 @@ class LimitsMixin:
                 ),
                 select(FileChange.id).where(
                     FileChange.agent_id == agent_id,
-                    (FileChange.status == "proposed") | (FileChange.created_at >= since),
+                    FileChange.created_at >= since,
                 ),
                 select(Agent.id).where(
                     Agent.parent_agent_id == agent_id, Agent.status.not_in(AGENT_TERMINAL)

@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from app.agent import AgentRunner
-from app.db.models import FileChange, Merge
+from app.db.models import Merge
 from tests.conftest import Gate
 from tests.test_background_spawn import ORIGIN, bg
 from tests.test_branches import repo  # noqa: F401  (a fixture)
@@ -113,22 +113,3 @@ def test_c_what_agents_at_work_lists_can_be_messaged(make_client, wait_run, proj
     until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
     assert any("also do B" in str(m["content"]) for m in model.calls_of["Coder"][-1])
     gone(client, run_id)
-
-
-def test_d_a_file_change_closed_on_record_is_decided_once(make_client, wait_run, project_dir):
-    # (0.2.1's k-yol-kartsiz: KOLONİ's own write of a file that steers agents waits on no card - one
-    # closed on record, as an old chat's or a CLI's may be, takes no later yes)
-    from tests.test_agent_writes import STANDING, edit, read, standing
-    from tests.test_chat_flow import start
-
-    standing(project_dir)
-    client, _model = make_client([edit(STANDING), text("done")])
-    cid, run_id = start(client, project_dir, "say hello instead")
-    (change,) = wait_run(client, cid, run_id)["file_changes"]
-    with client.app.state.session_factory() as session:  # (closed on record)
-        row = session.get_one(FileChange, change["id"])
-        row.status = "rejected"
-        session.commit()
-    late = client.post(f"/api/file-changes/{change['id']}/approve", headers=ORIGIN)
-    assert late.status_code == 409, late.text
-    assert "'hello'" in read(project_dir, STANDING)  # (as written: nothing written again)

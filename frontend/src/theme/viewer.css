@@ -359,12 +359,6 @@
   color: var(--del);
 }
 
-.tree-word-waits,
-.what-word-waits {
-  color: var(--warn);
-  font-weight: var(--weight-strong);
-}
-
 /* Beside it: all that changed, one file under another (views/WhatChanged.tsx). */
 .what {
   flex: 1;
@@ -397,10 +391,6 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-}
-
-.what-waits {
-  border-color: var(--warn);
 }
 
 .what-file > header {

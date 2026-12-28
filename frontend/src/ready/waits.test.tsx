@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Board, Merge, Question, Run, WorkAgent } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
-import { agent, conversation, convState, question, run, toolCall, waitingChange } from '../test-fixtures'
+import { agent, conversation, convState, question, run, toolCall } from '../test-fixtures'
 import { AtWorkNow } from './AtWork'
 import { ReadyPage } from './ReadyViews'
 import { useReady } from './useReady'
@@ -104,16 +104,13 @@ test('the card replaced between the press and the release: nothing is done, howe
 })
 
 test('the same card with other words on it is another card: its press does nothing', async () => {
-  const change = waitingChange('f', 'r', { path: 'a.txt', created_at: at(1) })
-  const decide = vi.fn(async () => {})
-  useApp.setState({ conv: asking([], { fileChanges: [change] }), decide })
   render(<Page />)
-  const approve = within(card()).getByRole('button', { name: 'Approve' })
-  fireEvent.pointerDown(approve)
-  act(() => useApp.setState({ conv: asking([], { fileChanges: [{ ...change, path: 'b.txt' }] }) }))
-  fireEvent.click(approve)
+  const button = within(card()).getByRole('button', { name: 'hello' })
+  fireEvent.pointerDown(button)
+  act(() => useApp.setState({ conv: asking([{ ...Q1, question: 'Another greeting?' }, Q2, Q3]) }))
+  fireEvent.click(button)
   expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED)
-  expect(decide).not.toHaveBeenCalled()
+  expect(answerQuestion).not.toHaveBeenCalled()
 })
 
 test('a refresh with the same words is no change: the press goes through', async () => {
@@ -492,7 +489,6 @@ test('every kind of card that waited on the page before waits here, by turns, wi
       [Q1, question('leave', 'r', { question: 'May Coder use a tool?', options: ['Allow', 'Deny'], leave: true })],
       {
         toolCalls: [toolCall('t', 'r', 'ask_secret', 'pending', '{"name":"SHOP_TOKEN"}', { started_at: at(6) })],
-        fileChanges: [waitingChange('f', 'r', { path: 'notes.txt', created_at: at(7) })],
       },
     ),
     readyChats: {
@@ -530,7 +526,6 @@ test('every kind of card that waited on the page before waits here, by turns, wi
     [/^Question: Which greeting/, ['hello', 'hi']],
     [/^Question: Allow this/, ['Allow', 'Reject']],
     [/^Secret/, ['Reject']],
-    [/^File change: notes/, ['Approve', 'Reject']],
     [/^Plan/, ['Approve', 'Edit', 'Reject']],
     [/^Ready to take in/, ['Merge', 'Open pull request', 'Discard']],
     [/^Ready to take in/, ['Take in', 'Discard'], 1],
@@ -641,7 +636,7 @@ test('an agent that waits has its Stop on its card, the same the page had: not o
 test('an agent that waits in a chat not read here has its Stop on that chat’s line', async () => {
   const asked = vi.fn(async (_url: string) => new Response('{}', { status: 200 }))
   vi.stubGlobal('fetch', asked)
-  const waiting = (id: string) => ({ id, status: 'waiting_approval', changes_to_approve: 0, questions: 1 })
+  const waiting = (id: string) => ({ id, status: 'waiting_approval', questions: 1 })
   const row = { conversation_id: 'far', project_id: null, title: 'Far', turn: null, merges_pending: 0 }
   useApp.setState({
     conv: null,

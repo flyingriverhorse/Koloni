@@ -11,7 +11,7 @@ export const waitingRows = (chats: Board['conversations'], open: string | undefi
         JSON.stringify([
           c.merges_pending,
           [c.turn?.id, c.turn?.status, c.turn?.plan_waits],
-          c.agents.map(a => [a.id, a.status, a.changes_to_approve, a.questions]),
+          c.agents.map(a => [a.id, a.status, a.questions]),
         ]),
       ]),
   )

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { OPEN_WORK } from '../ready/ready'
 import { useApp } from '../state/store'
-import { agent, command, convState, fileChange, question, run, toolCall, waitingChange } from '../test-fixtures'
+import { agent, command, convState, fileChange, question, run, toolCall } from '../test-fixtures'
 import { atWorkLine, waitsFor } from './atWork'
 import { AtWorkLine } from './AtWorkLine'
 
@@ -29,7 +29,7 @@ const busy = (over = {}) =>
     runs: [run('r', 'running')],
     agents: [agent('r', 'running'), child('coder'), child('tester', 'waiting'), child('scout', 'queued')],
     toolCalls: ['coder', 'tester', 'scout'].map(id => toolCall(`call-${id}`, 'r', 'spawn_agent', 'running')),
-    fileChanges: [waitingChange('w1', 'r')],
+    questions: [question('w1', 'r')],
     ...over,
   })
 
@@ -43,7 +43,7 @@ test('Coder at work with no answer running: its answer ended, it works on - the 
   const after = busy({
     runs: [run('r', 'completed')],
     agents: [agent('r', 'completed'), child('coder'), child('old', 'completed')],
-    fileChanges: [],
+    questions: [],
   })
   expect(atWorkLine(after, { spent: 0.4, currency: 'USD', at_least: false })).toBe('1 agent at work · ≈ 0.40 USD')
   useApp.setState({ conv: after })
@@ -57,7 +57,7 @@ test('Coder at work with no answer running: its answer ended, it works on - the 
 test('no price, no money; nothing at work, no line', () => {
   const one = busy({ agents: [agent('r', 'running'), child('coder'), child('old', 'completed')] })
   expect(atWorkLine(one, { spent: null, currency: null, at_least: false })).toBe('1 agent at work · 1 waits for you')
-  expect(atWorkLine(busy({ agents: [agent('r', 'running')], fileChanges: [] }), null)).toBeNull()
+  expect(atWorkLine(busy({ agents: [agent('r', 'running')], questions: [] }), null)).toBeNull()
   expect(atWorkLine(busy({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] }), null)).toBeNull()
   // (a turn waiting for your answer on a card still has its agents at work: the line stays)
   expect(atWorkLine(busy({ runs: [run('r', 'waiting_approval')] }), null)).toBe('3 agents at work · 1 waits for you')
@@ -109,7 +109,7 @@ test('explain_wait: what each agent waits for, from the records alone - null whe
       one({ fileChanges: [fileChange('f', 'r', { agent_id: 'coder', status: 'proposed', path: 'a.py' })] }),
       coder,
     ),
-  ).toBe('your yes on its change to “a.py”')
+  ).toBeNull()
   const asked = question('q', 'r', { agent_id: 'coder', status: 'pending', question: 'Which greeting?' })
   expect(waitsFor(one({ questions: [asked] }), coder)).toBe('an answer to its question “Which greeting?”')
   expect(waitsFor(one({ questions: [{ ...asked, leave: true }] }), coder)).toBe(

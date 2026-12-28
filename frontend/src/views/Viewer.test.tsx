@@ -61,9 +61,7 @@ const propsOf = (more: Partial<ViewerProps> = {}): ViewerProps => ({
   live: false,
   always: false,
   onRun: () => {},
-  onDecide: async () => {},
-  waiting: 0,
-  onNext: () => {},
+  onRevert: async () => {},
   lines: null,
   ...more,
 })
@@ -203,15 +201,11 @@ test('opened at lines asked for, it is the whole file, they picked', async () =>
   expect(screen.getByRole('button', { name: 'File' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('a change that waits: what it wants, Approve and Reject, and the way to the next; the file is as it will be', async () => {
-  const onNext = vi.fn()
+test('an old proposed change shows its diff without a decision', async () => {
   const change = fileChange('f1', 'r1', { path: 'src/a.py', kind: 'modify', status: 'proposed', diff })
-  viewer({ change, waiting: 2, onNext })
-  const waits = screen.getByRole('group', { name: 'Waits for you' })
-  expect(waits).toHaveTextContent('Coder wants to change this file. It is not written yet.')
-  expect(within(waits).getByRole('button', { name: 'Reject' })).toBeInTheDocument()
-  await userEvent.click(within(waits).getByRole('button', { name: 'Next waiting, 2 in all' }))
-  expect(onNext).toHaveBeenCalled()
+  viewer({ change })
+  expect(screen.getByText('Proposed')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^(Approve|Reject)$/ })).toBeNull()
   await file()
   await waitFor(() => expect(line(10)).toHaveTextContent('line ten'))
   // (the project's own text is not this yet)
@@ -220,8 +214,8 @@ test('a change that waits: what it wants, Approve and Reject, and the way to the
 
 test('with no git, what is on record of it is marked; written again since, it says so and marks nothing', async () => {
   const change = fileChange('f1', 'r1', { path: 'src/a.py', kind: 'modify', status: 'applied', diff })
-  const onDecide = vi.fn(async () => {})
-  const { unmount } = viewer({ change, inGit: undefined, hasGit: false, onDecide })
+  const onRevert = vi.fn(async () => {})
+  const { unmount } = viewer({ change, inGit: undefined, hasGit: false, onRevert })
   const made = screen.getByRole('group', { name: 'Its change' })
   expect(made).toHaveTextContent('Coder changed this in the project itself.')
   await userEvent.click(within(made).getByRole('button', { name: 'Put it back as it was' }))
@@ -237,13 +231,13 @@ test('with no git, what is on record of it is marked; written again since, it sa
 })
 
 test('in git, an agent’s change is put back from More, its lines ticked in Source control; what the server refuses is said', async () => {
-  const onDecide = vi.fn().mockRejectedValue(new Error('changed since'))
-  viewer({ change: fileChange('f1', 'r1', { path: 'src/a.py', status: 'applied', diff }), onDecide })
+  const onRevert = vi.fn().mockRejectedValue(new Error('changed since'))
+  viewer({ change: fileChange('f1', 'r1', { path: 'src/a.py', status: 'applied', diff }), onRevert })
   expect(screen.queryByRole('group', { name: 'Its change' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'More' }))
   expect(screen.getByRole('menuitem', { name: /^Tick its lines for a commit/ })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('menuitem', { name: /^Put it back as it was/ }))
-  expect(onDecide).toHaveBeenCalledWith('revert')
+  expect(onRevert).toHaveBeenCalledOnce()
   expect(await screen.findByRole('alert')).toHaveTextContent('changed since')
 })
 

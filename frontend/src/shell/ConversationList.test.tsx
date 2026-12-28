@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Board, ListedConversation, Project, Run } from '../api/types'
 import { readyItems } from '../ready/ready'
 import { resetStoreForTests, scopeOf, useApp } from '../state/store'
-import { boardTurn, conversation, convState, question, run, waitingChange } from '../test-fixtures'
+import { boardTurn, conversation, convState, question, run } from '../test-fixtures'
 import { ConversationList } from './ConversationList'
 
 type BoardConversation = Board['conversations'][number]
@@ -30,7 +30,6 @@ const asking = {
   sign: null,
   last_event_at: null,
   in_tool: false,
-  changes_to_approve: 0,
   questions: 0,
   own_questions: 0,
   secrets: 0,
@@ -769,14 +768,16 @@ test('the open chat is the current one, and each row’s button says Archive or 
   expect(screen.getByRole('button', { name: 'Archive Fix the greeting' })).toHaveTextContent(/^Archive$/)
 })
 
-/** Chat "x", whose agent asks to run a command and asks a question: two cards of the Work page, as the rail's badge counts them. */
+/** Two cards of one chat, as the rail's badge counts them. */
 const asks = () =>
   readyItems([
     convState({
       conversation: { ...conversation, id: 'x', title: 'Fix the login' },
       runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
-      fileChanges: [waitingChange('cmd', 'rx', { created_at: '2026-10-05T09:00:00Z' })],
-      questions: [question('q', 'rx', { created_at: '2026-10-05T09:05:00Z' })],
+      questions: [
+        question('cmd', 'rx', { created_at: '2026-10-05T09:00:00Z' }),
+        question('q', 'rx', { created_at: '2026-10-05T09:05:00Z' }),
+      ],
     }),
   ])
 
@@ -807,8 +808,8 @@ test('a chat’s cell says what waits in it, as the Work page has it, once for a
   )
   expect(comb()).toHaveTextContent('1 chat waits for you.')
   const cell = within(comb()).getByRole('button', { name: /^Fix the login/ })
-  expect(cell).toHaveAccessibleName('Fix the login. 2 wait for your word · File change, Question, A folder')
-  expect(cell).toHaveTextContent('Fix the loginFile change, Question')
+  expect(cell).toHaveAccessibleName('Fix the login. 2 wait for your word · Question, A folder')
+  expect(cell).toHaveTextContent('Fix the loginQuestion')
   // The open chat is marked, in words too.
   expect(cell).toHaveAttribute('aria-current', 'true')
   expect(cell).toHaveTextContent('open now')

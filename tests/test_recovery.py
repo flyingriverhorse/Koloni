@@ -117,8 +117,6 @@ def test_app_startup_recovers_and_the_conversation_is_usable_again(tmp_path):
         assert [r["status"] for r in snap["runs"]] == ["interrupted", "interrupted", "completed"]
         assert snap["file_changes"][0]["status"] == "rejected"
         assert model.calls == []  # nothing was re-run
-        approve = client.post("/api/file-changes/f/approve")
-        assert approve.status_code == 409
     assert not (tmp_path / "f.txt").exists()
 
 

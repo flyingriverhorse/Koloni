@@ -601,11 +601,9 @@ class FileChangeOut(BaseModel):
     path: str
     kind: Literal["create", "modify", "delete"]
     # "in_copy": made in the agent's working copy; not in the project (yet).
-    # "discarded": it never reached the project and nobody said no - its copy was thrown away
-    # without anybody deciding (Stop, or a turn nobody watched), or the user said yes and the turn
-    # ended before it was made (Stop, a restart); "rejected" is the user's own no.
-    # "approved": the user's yes is there and its agent waits for a place among the agents at work
-    # before it is made.
+    # "proposed" is the initial record before the write. A CLI can be "approved" before
+    # its own write is seen. Neither status asks for input. Older chats retain both and
+    # "rejected". A copy thrown away or an approved write never made is "discarded".
     # "merged": made in the agent's working copy to a file the project changed too - what the
     # project got of it is the one change that joins the two (a record of its own, which can be
     # reverted).
@@ -1482,9 +1480,6 @@ class BoardAgent(BaseModel):
     sign: SignOut | None
     last_event_at: datetime | None
     in_tool: bool
-    # Of what it asks now, by kind: changes it waits for a yes on, and its questions. What
-    # else it may ask (a command, a sub-agent, a folder) is in neither.
-    changes_to_approve: int
     questions: int
     # Of its questions, its own: not KOLONİ's card about it (`Question.leave`). Only
     # these are said as the agent asking.

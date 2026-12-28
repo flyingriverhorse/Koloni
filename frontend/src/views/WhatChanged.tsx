@@ -1,7 +1,6 @@
 import { CaretRight, GitBranch } from '@phosphor-icons/react'
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useState } from 'react'
 import type { FileChange, GitChange } from '../api/types'
-import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { glanceAt } from '../changes/pieces'
 import type { DiffLine } from '../changes/parseDiff'
 import { useColours } from '../changes/useColours'
@@ -43,12 +42,11 @@ interface Props {
   /** The files the user folded or opened, by their key. */
   folds: Record<string, boolean>
   onFolds(folds: Record<string, boolean>): void
-  onDecide(changeId: string, action: ChangeAction): Promise<void>
 }
 
 /** Beside the list of files: all that changed, one file under another; with nothing changed, the project's README. */
 export function WhatChanged(props: Props) {
-  const { branch, git, folds, onFolds, projectId, stamp, onDecide, onAgain } = props
+  const { branch, git, folds, onFolds, projectId, stamp, onAgain } = props
   const [counts, setCounts] = useState<Record<string, Count>>({})
   const onCount = useCallback((key: string, count: Count) => setCounts(was => ({ ...was, [key]: count })), [])
   const beyond = git && !branch ? props.files.filter(notListed) : []
@@ -65,7 +63,6 @@ export function WhatChanged(props: Props) {
       open={open}
       onFold={open => onFolds({ ...folds, [one.key]: open })}
       onCount={onCount}
-      onDecide={onDecide}
     />
   )
   return (
@@ -89,7 +86,7 @@ export function WhatChanged(props: Props) {
 }
 
 /** An agent's change git does not list. (It may be long committed: under the rest, folded, not told as changed since.) */
-const notListed = ({ inGit, change }: Changed) => !inGit && change?.status !== 'proposed'
+const notListed = ({ inGit }: Changed) => !inGit
 
 const Beyond = ({ children }: { children: ReactNode }) => (
   <>
@@ -187,11 +184,10 @@ interface FileProps {
   open: boolean
   onFold(open: boolean): void
   onCount(key: string, count: Count): void
-  onDecide: Props['onDecide']
 }
 
 /** One file's changes, to read in passing. */
-function FileChanged({ file, projectId, branch, stamp, open, onFold, onCount, onDecide }: FileProps) {
+function FileChanged({ file, projectId, branch, stamp, open, onFold, onCount }: FileProps) {
   const { key, path, change, inGit } = file
   const [near, box] = useNear()
   // (asked once it is open and in view: of two hundred opened at once, those looked at alone)
@@ -203,7 +199,7 @@ function FileChanged({ file, projectId, branch, stamp, open, onFold, onCount, on
     if (count) onCount(key, count)
   }, [key, count, onCount])
   return (
-    <section ref={box} className={`what-file${change?.status === 'proposed' ? ' what-waits' : ''}`} aria-label={path}>
+    <section ref={box} className="what-file" aria-label={path}>
       <header>
         <button
           type="button"
@@ -214,21 +210,18 @@ function FileChanged({ file, projectId, branch, stamp, open, onFold, onCount, on
         >
           <CaretRight size={14} />
         </button>
-        <Said file={file} branch={branch} count={count} onDecide={onDecide} />
+        <Said file={file} branch={branch} count={count} />
       </header>
       {open && <Glance path={path} lines={diff.lines} failed={change ? undefined : diff.failed} />}
     </section>
   )
 }
 
-/** Its name, which opens it; what became of it, by whom - and what there is to decide. */
 function Said({
   file: { path, change, inGit, who },
   branch,
   count,
-  onDecide,
-}: Pick<FileProps, 'file' | 'branch' | 'onDecide'> & { count: Count | null }) {
-  const waits = change?.status === 'proposed'
+}: Pick<FileProps, 'file' | 'branch'> & { count: Count | null }) {
   const recorded = change && didOf(change, inGit)
   const did = inGit !== undefined && !ahead(change) ? GIT_SAYS[inGit] : recorded
   return (
@@ -242,10 +235,7 @@ function Said({
         <b>{path}</b>
         {!branch && <small>{change ? `${who}, ${clock(change.created_at)}` : 'Not by an agent'}</small>}
       </button>
-      <small className={waits ? 'what-word-waits' : 'muted'}>
-        {[waits ? 'waits for you' : did, count && `+${count[0]} −${count[1]}`].filter(Boolean).join(', ')}
-      </small>
-      {waits && <ChangeActions change={change} onDecide={action => onDecide(change.id, action)} />}
+      <small className="muted">{[did, count && `+${count[0]} −${count[1]}`].filter(Boolean).join(', ')}</small>
     </>
   )
 }

@@ -24,7 +24,7 @@ const props = (more: Partial<Props> = {}): Props => ({
   asked: { key: null, n: 0 },
   files: 'beside',
   onSeen: none,
-  onDecide: async () => {},
+  onRevert: async () => {},
   ...more,
 })
 /** As the page has it (WorkArea): the tabs, and what the one shown holds; `asked` as a button or "View diff" asks. */
@@ -267,7 +267,7 @@ test('a change that comes reads the open folders again, and keeps their rows - a
   expect(within(treeOf()).getByRole('treeitem', { name: 'hello.py' })).toHaveFocus()
 })
 
-test('three changes to one file are one row, and only the latest is shown; each says in a word what became of it, or that it waits; its folders dotted and open', async () => {
+test('three changes to one file are one row, and only the latest is shown; each says in a word what became of it; its folders dotted and open', async () => {
   const changes = [
     fileChange('f1', 'r1', {
       path: 'src/a.py',
@@ -292,30 +292,26 @@ test('three changes to one file are one row, and only the latest is shown; each 
   ]
   disk[''].push(entry('new.txt'))
   panel({ changes }, 'src/a.py')
-  await waitFor(() => expect(treeItems()).toContain('a.py changed, Waits for you'))
+  await waitFor(() => expect(treeItems()).toContain('a.py changed, Proposed'))
   expect(treeItems()).toEqual([
     'koloni changed',
     'node_modules',
     'src changed',
-    'a.py changed, Waits for you',
+    'a.py changed, Proposed',
     'hello.py',
     'new.txt new, Applied',
-    'old.txt deleted, Waits for you',
+    'old.txt deleted, Proposed',
     'README.md',
   ])
   const row = within(treeOf()).getByRole('treeitem', { name: /^a\.py/ })
-  expect(row).toHaveTextContent(/^a\.pywaits$/)
+  expect(row).toHaveTextContent(/^a\.pychanged$/)
   expect(within(treeOf()).getByRole('treeitem', { name: /^new\.txt/ })).toHaveTextContent(/^new\.txtnew$/)
-  // the latest change's diff only, with its decisions
+  // Only the latest diff is shown.
   expect(screen.getByText('four')).toBeInTheDocument()
   expect(screen.queryByText('two')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   expect(tabs()).toEqual(['a.py'])
-  // what waits, above the tree: the next one is the deleted file
-  expect(screen.getByText('2 files wait')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Next waiting, 2 in all' }))
-  expect(tabs()).toEqual(['a.py', 'old.txt'])
-  expect(screen.getByText('gone')).toBeInTheDocument()
+  expect(screen.queryByText('2 files wait')).toBeNull()
 })
 
 test('a change the server says is gone from disk says so; a file the listing leaves out does not (B-55)', async () => {
@@ -335,25 +331,9 @@ test('a change the server says is gone from disk says so; a file the listing lea
 test('on Windows a file is one row whatever case its path is written in, named as it is on disk', async () => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
   panel({ changes: [fileChange('f1', 'r1', { path: 'Hello.PY', status: 'proposed' })] }, 'hello.py')
-  expect(await within(treeOf()).findByRole('treeitem', { name: 'hello.py changed, Waits for you' })).toBeInTheDocument()
+  expect(await within(treeOf()).findByRole('treeitem', { name: 'hello.py changed, Proposed' })).toBeInTheDocument()
   expect(within(treeOf()).getAllByRole('treeitem', { name: /^hello\.py/i })).toHaveLength(1)
   expect(tabs()).toEqual(['hello.py'])
-})
-
-test('a decision goes to the latest change of the file shown', async () => {
-  const onDecide = vi.fn(async () => {})
-  panel(
-    {
-      changes: [
-        fileChange('f1', 'r1', { status: 'applied' }),
-        fileChange('f2', 'r1', { status: 'proposed', created_at: '2026-10-05T10:00:09Z' }),
-      ],
-      onDecide,
-    },
-    'src/a.py',
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
-  expect(onDecide).toHaveBeenCalledWith('f2', 'approve')
 })
 
 // --- the file on the right (slice 42c §3) -------------------------------------------------------------
@@ -428,7 +408,7 @@ test('a page an agent wrote is previewed from its view (the text not on disk yet
   expect(document.querySelector('iframe')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
   expect(document.querySelector('iframe')).not.toBeNull()
-  expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
 })
 
 test('K-39-betik: a page’s script is asked about - Run once, Always run in this chat, Don’t run - and always runs, until Ask each time', async () => {
@@ -567,7 +547,7 @@ test('tabs: a file picked in the tree comes on a tab; a dot marks one new till i
   const onSeen = vi.fn()
   panel({ views: [view('v1', 'a.html'), view('v2', 'b.svg', { kind: 'svg' })], fresh: ['v2'], onSeen }, 'a.html')
   expect(onSeen).not.toHaveBeenCalled() // (a.html was not new)
-  const b = within(treeOf()).getByRole('treeitem', { name: 'b.svg new Waits for you' })
+  const b = within(treeOf()).getByRole('treeitem', { name: 'b.svg new Proposed' })
   await userEvent.click(b)
   expect(tabs()).toEqual(['a.html', 'b.svg'])
   expect(screen.getByRole('tab', { name: 'b.svg' })).toHaveAttribute('aria-selected', 'true')
@@ -688,7 +668,7 @@ test('B-165: two tabs of one name say the folder', async () => {
   expect(tabs()).toEqual(['game/index.html', 'index.html'])
 })
 
-test('B-187: the page the chat last showed opens on its preview, though changed - on its diff while that change waits', () => {
+test('the last page shown opens on its preview regardless of its change status', () => {
   const shown = toolCall('t1', 'r1', 'show', 'succeeded', JSON.stringify({ path: 'game/index.html' }), {
     result: 'shown: game/index.html is in the view beside the chat',
   })
@@ -706,7 +686,7 @@ test('B-187: the page the chat last showed opens on its preview, though changed 
   expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute('aria-pressed', 'false')
   unmount()
   at('proposed')
-  expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('K-belge-ciktilari: an output asked for from the canvas opens on its preview, though changed; a pdf is the browser’s own viewer, in no sandbox, only once asked', async () => {
@@ -848,12 +828,12 @@ test('K-degisenler, sample A: with no git, Changed is this chat’s own record a
   expect(screen.getByRole('status')).toHaveTextContent(
     'No git here, or it did not answer in time: this is what this chat’s agents changed. Your own edits are not listed.',
   )
-  expect(changeItems()).toEqual(['Waits for you · 1', 'T · Orchestrator', 'a.py in src changed', 'Closed · 1'])
+  expect(changeItems()).toEqual(['Proposed · 1', 'T · Orchestrator', 'a.py in src changed', 'Closed · 1'])
   const closed = within(screen.getByRole('tree', { name: 'Changed' })).getByRole('treeitem', { name: 'Closed · 1' })
   expect(closed).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(closed)
   expect(changeItems()).toEqual([
-    'Waits for you · 1',
+    'Proposed · 1',
     'T · Orchestrator',
     'a.py in src changed',
     'Closed · 1',
@@ -861,9 +841,8 @@ test('K-degisenler, sample A: with no git, Changed is this chat’s own record a
     'old.txt changed, you said no',
   ])
   expect(JSON.parse(localStorage.getItem('koloni-changes-open') ?? '')).toEqual({ '/Closed': true })
-  // (what waits for you opens on its diff, with its decision there)
   await userEvent.click(within(screen.getByRole('tree', { name: 'Changed' })).getByRole('treeitem', { name: /^a\.py/ }))
-  expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   rerender(<Shown {...props({ changes: [] })} />)
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nothing changed.'))
   expect(listTabs()[1]).toHaveTextContent(/^Changed$/)
@@ -1054,7 +1033,7 @@ test('K-degisenler, sample A: the lines of a group go by when your message came 
   })
   await waitFor(() =>
     expect(changeItems()).toEqual([
-      'Waits for you · 2',
+      'Proposed · 2',
       'T · Orchestrator · “early”',
       'e.py changed',
       'T · Orchestrator · “late”',
@@ -1256,7 +1235,7 @@ test('Find a file asks for its name and lists what is found, each opened on its 
   expect(listTabs()[1]).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('with no file open the Workspace shows all that changed, what waits for you first; git’s own in folders not opened yet are dotted', async () => {
+test('with no file open the Workspace shows all that changed, git first; git’s own in folders not opened yet are dotted', async () => {
   gitChanges = [
     { path: 'src/deep/a.py', status: 'M' },
     { path: 'old.txt', status: 'M' },
@@ -1264,7 +1243,6 @@ test('with no file open the Workspace shows all that changed, what waits for you
   panel({ changes: [fileChange('f1', 'r1', { path: 'zz.py', status: 'proposed' })] })
   await waitFor(() =>
     expect(screen.getAllByRole('button', { name: /^Fold .*\./ }).map(one => one.getAttribute('aria-label'))).toEqual([
-      'Fold zz.py',
       'Fold src/deep/a.py',
       'Fold old.txt',
     ]),

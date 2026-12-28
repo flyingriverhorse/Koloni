@@ -17,7 +17,7 @@ A chat has a cell while it needs you or you have not seen how it ended. What nee
 
 | Cell | The chat | Its cell goes when |
 |---|---|---|
-| Honey rim | waits for you: a question, a file change, a plan, finished work… | you answer |
+| Honey rim | waits for you: a question, a plan, finished work… | you answer |
 | Honey, full | is at work, with who works | its answer ends |
 | Red-orange rim | is stuck, and its last answer ended since you last opened it: the answer failed or was interrupted, or the chat's To-do task is blocked | you open it |
 | Green rim | finished and you have not opened it since | you open it |

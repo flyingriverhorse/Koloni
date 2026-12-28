@@ -361,7 +361,7 @@ test('on a phone the Canvas is a tab of its own between the chat and the Workspa
   expect(last()).toBeVisible()
 })
 
-test('a change that waits for you, new on the list, does not open Workspace a second time: its run’s stop brings it up once', async () => {
+test('a proposed change alone does not open Workspace', async () => {
   const conv = opened()
   render(<Page />)
   await waitFor(() => expect(asked).toContain('/api/conversations/c/views'), { timeout: 3000 })
@@ -374,16 +374,7 @@ test('a change that waits for you, new on the list, does not open Workspace a se
   expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
 })
 
-test('a file whose change waits for you says so on its tab, till it is the one shown', async () => {
-  opened({ fileChanges: [fileChange('f1', 'r1', { path: 'a.py', status: 'proposed' })] })
-  render(<Page />)
-  act(() => useApp.getState().bringFile('a.py', false))
-  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
-  await userEvent.click(within(row()).getByRole('tab', { name: 'a.py waits for you' }))
-  expect(within(row()).getByRole('tab', { name: 'a.py' })).toHaveAttribute('aria-selected', 'true')
-})
-
-test('"View diff" and a change that waits open Workspace at that file', async () => {
+test('"View diff" opens Workspace at the file', async () => {
   opened({
     fileChanges: [fileChange('f1', 'r1', { path: 'src\\a.py', status: 'applied', diff: '@@ -1 +1 @@\n-x\n+y\n' })],
   })
@@ -447,22 +438,16 @@ test('the project’s branch first read as the page loads keeps the file picked 
   expect(within(treeOf()).getByRole('treeitem', { name: 'hello.py' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('on a branch looked at, the tab of a file whose change waits, or of a server, leaves the branch: it is the project’s', async () => {
-  const waits = fileChange('f1', 'r1', { status: 'proposed', path: 'src/a.py' })
-  opened({ fileChanges: [waits], commands: [server('k1')] })
+test('a server tab leaves the branch, a file stays on it', async () => {
+  opened({ commands: [server('k1')] })
   render(<Page />)
   const tab = (name: RegExp) => within(row()).getByRole('tab', { name })
-  act(() => useApp.getState().bringFile('src/a.py', false))
   act(() => useApp.getState().bringFile('preview:k1', false))
   act(() => useApp.getState().bringFile('README.md', false))
   act(() => useApp.getState().lookAt('refs/heads/other'))
   // (a file with nothing of the kind is looked at on the branch)
   await userEvent.click(tab(/^README\.md/))
   expect(screen.getByRole('button', { name: 'Back to the project' })).toBeInTheDocument()
-  await userEvent.click(tab(/^a\.py/))
-  expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Back to the project' })).toBeNull()
-  act(() => useApp.getState().lookAt('refs/heads/other'))
   await userEvent.click(tab(/^localhost:5173/))
   expect(screen.queryByRole('button', { name: 'Back to the project' })).toBeNull()
   // (nor does a tab that closes leave the branch's words over a server's page)

@@ -219,7 +219,6 @@ from app.agent.words import (
     AGENT_TERMINAL,
     CANARY_REFUSED,
     CANARY_STOPPED,
-    CHANGE_REJECTED,
     NO_TRIGGER_ALLOWS,
     NOT_IN_A_COPY,
     NOT_ON_BRANCH_AGAIN,
@@ -775,9 +774,6 @@ class AgentRunner(
         # while it works (`_keep_fill` after). And the agents whose latest is about to go out.
         self._cli_live: dict[str, tuple[str, dict]] = {}
         self._live_due: dict[str, asyncio.TimerHandle] = {}
-        # file change id -> future resolved with "approve" or "reject"; and the id of a
-        # web search or request that was asked about -> "once", "always" or "reject"
-        self._decisions: dict[str, asyncio.Future[str]] = {}
         # What is shown on the user's desktop in a minute - one at a time (`_tell_done`).
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
@@ -3737,7 +3733,7 @@ class AgentRunner(
 
         # No await between writing the file and recording the outcome: the change
         # is either recorded as decided or was never started.
-        outcome, failure, payload = self._write_decided(change_id, "approve", ws, copy)
+        outcome, failure, payload = self._apply_write(change_id, ws, copy)
         self.bus.emit(cid, run_id, "file_change.updated", payload)
         if outcome == "applied":
             self._wrote(ctx, ws, planned.path, name, known)
@@ -3768,28 +3764,21 @@ class AgentRunner(
             raise ToolError(SHARED_WITH_PROJECT.format(path=planned.path))
         return ws
 
-    def _write_decided(
-        self, change_id: str, decision: str, ws: Workspace, copy: copies.Copy | None
+    def _apply_write(
+        self, change_id: str, ws: Workspace, copy: copies.Copy | None
     ) -> tuple[str, str, dict]:
-        """A change (`_write`) written, or on record as turned down: what came of it, why it
-        failed, and its record's event."""
+        """Apply the recorded change and return the outcome, any failure and the event."""
         failure = ""
         with self._factory() as session:
-            change = session.get(FileChange, change_id)
-            if decision == "reject":
-                # (Already on record where its agent had to stand in line first.)
-                change.status, change.decided_at = "rejected", change.decided_at or now()
+            change = session.get_one(FileChange, change_id)
+            try:
+                outcome = apply_change(session, ws, change, self.settings.runtime_root)
+            except WorkspaceError as exc:
+                outcome, failure = "failed", str(exc)
+            if outcome == "applied" and copy is not None:
+                # Written, in the copy: the project does not have it yet.
+                change.status, change.decided_at = "in_copy", None
                 session.commit()
-                outcome = "rejected"
-            else:
-                try:
-                    outcome = apply_change(session, ws, change, self.settings.runtime_root)
-                except WorkspaceError as exc:
-                    outcome, failure = "failed", str(exc)
-                if outcome == "applied" and copy is not None:
-                    # Written, in the copy: the project does not have it yet.
-                    change.status, change.decided_at = "in_copy", None
-                    session.commit()
             payload = file_change_out(change)
         return outcome, failure, payload
 
@@ -3810,8 +3799,6 @@ class AgentRunner(
             if copy is not None and owner:
                 done += self._told_of_copy(ctx, owner)
             return "succeeded", done
-        if outcome == "rejected":
-            return "denied", CHANGE_REJECTED.format(path=path)
         if outcome == "failed":
             return "failed", f"error: {failure}"
         return (

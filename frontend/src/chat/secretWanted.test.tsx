@@ -60,7 +60,7 @@ test('a change outside the project says so', () => {
   render(
     <ChangeActions
       change={fileChange('f', 'r', { path: 'C:\\work\\api\\app.py', status: 'applied' })}
-      onDecide={vi.fn()}
+      onRevert={vi.fn()}
     />,
   )
   expect(screen.getByText('outside the project')).toBeInTheDocument()

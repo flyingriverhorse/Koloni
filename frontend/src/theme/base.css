@@ -838,10 +838,6 @@ p.hive-empty {
   background: var(--accent-fill);
 }
 
-.view-dot-waits {
-  background: var(--warn);
-}
-
 /* Over the canvas, all of it beside the open chat's column: the Workspace, or the file on the tab shown. (Left of the
    inspector where that lies over the stage: B-157, canvas.css.) */
 .view-panel {

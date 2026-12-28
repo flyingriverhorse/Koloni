@@ -11,16 +11,13 @@ export const toTakeIn = (row: Row) =>
   row.agents.length > 0 || (row.turn && !TERMINAL.has(row.turn.status)) ? 0 : row.merges_pending
 
 /**
- * How many things of a conversation wait for the user, as its chat's cards do: each change to
- * approve, question and secret (its agent works on) an agent asks for, an agent that asks something else (a
- * command), each set of changes to take in or discard (`toTakeIn`), and a plan that waits for a yes.
- * shortcut: what an agent asks that the Board has no kind for (a command, a folder) counts once, and not
- * at all beside a change or a question of its; give it a kind on the server (app/api/board.py) if missed.
+ * Count questions and secrets, at least one for each waiting agent, plus each set of changes
+ * to take in or discard (`toTakeIn`) and a plan that waits for a yes.
  */
 export function waitCount(conversation: Row): number {
   // (`?? 0`: a server older than the page counts no kind)
   const asking = conversation.agents.reduce((sum, agent) => {
-    const known = (agent.changes_to_approve ?? 0) + (agent.questions ?? 0) + (agent.secrets ?? 0)
+    const known = (agent.questions ?? 0) + (agent.secrets ?? 0)
     return sum + (agent.status === 'waiting_approval' ? Math.max(known, 1) : known)
   }, 0)
   return toTakeIn(conversation) + asking + (conversation.turn?.plan_waits ? 1 : 0)

@@ -159,7 +159,6 @@ def test_a_long_line_of_new_item_without_a_value_is_judged_at_once():
         agent.NO_COMMANDS,
         agent.NO_CHANGES,
         agent.ONLY_READS,
-        agent.CHANGE_REJECTED,
         agent.READ_ONLY_WRITE,
     ],
 )

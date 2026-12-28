@@ -1,6 +1,6 @@
 """Slice 85b §2-§3: what the Lead and the roles are told of the files the user attached, what
 their models are sent as it is, a refusal sent again without it and learned, a file read and
-handed on by its name, and the save into the project asked as a write is. Slice 85c: how
+handed on by its name, and the user's request to save it in the project. Slice 85c: how
 Claude Code and Codex are given a picture, and a file's record of whose model was shown it."""
 
 import base64
@@ -8,7 +8,6 @@ import contextlib
 import json
 import os
 import sys
-import time
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -349,9 +348,25 @@ def test_saving_into_the_project_is_koloni_s_own_change_unasked_at_full_auto_and
     assert sorted(p.name for p in saved.iterdir()) == [f"{day}-shot.png"]
 
 
-def test_saving_where_later_turns_obey_is_still_asked_at_every_level(
-    make_client, wait_run, project_dir
-):
+def test_saving_agents_md_is_recorded_without_a_card(make_client, wait_run, project_dir):
+    client, model, _pid, cid = began(make_client, project_dir, [text("seen")])
+    data = b"# Rules\r\n"
+    note = attach(client, cid, "AGENTS.md", data).json()
+    run_id = send(client, cid, "keep", note["id"], save_to_project=True)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed" and model.calls
+    events = client.get(f"/api/conversations/{cid}/events?after=0&once=1")
+    assert events.status_code == 200 and "waiting_approval" not in events.text
+    (change,) = snap["file_changes"]
+    assert change["attachment_id"] == note["id"] and change["status"] == "applied"
+    assert change["path"] == f"docs/attachments/{date.today().isoformat()}-AGENTS.md"
+    saved = project_dir / change["path"]
+    assert saved.read_bytes() == data
+    assert client.post(f"/api/file-changes/{change['id']}/revert").json()["status"] == "reverted"
+    assert not saved.exists()
+
+
+def test_saving_into_a_steering_folder_needs_no_second_yes(make_client, wait_run, project_dir):
     client, _model, _pid, cid = began(make_client, project_dir, [text("seen")])
     assert (
         client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}).status_code
@@ -372,30 +387,37 @@ def test_saving_where_later_turns_obey_is_still_asked_at_every_level(
         )
     shot = attach(client, cid, "shot.png", PNG).json()
     run_id = send(client, cid, "keep", shot["id"], save_to_project=True)
-    waiting = []
-    for _ in range(200):
-        snap = client.get(f"/api/conversations/{cid}").json()
-        waiting = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-        if waiting:
-            break
-        time.sleep(0.02)
-    assert [c["path"] for c in waiting] == [f"docs/attachments/{date.today().isoformat()}-shot.png"]
-    # K-belge-ciktilari: while it waits, its preview is the picture, not the line its text is.
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"
+    (change,) = snap["file_changes"]
+    assert change["status"] == "applied"
+    assert change["path"] == f"docs/attachments/{date.today().isoformat()}-shot.png"
+    (saved,) = (project_dir / ".claude").iterdir()
+    assert saved.read_bytes() == PNG
     (view,) = client.get(f"/api/conversations/{cid}/views").json()
     assert client.get(view["url"]).content == PNG
-    # ...found again by its id in KOLONİ's store: a record that names another file is not read.
-    (project_dir / "elsewhere.png").write_bytes(b"not the attachment")
+    assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
+    assert not saved.exists()
+
+
+def test_an_old_proposed_attachment_preview_reads_only_its_stored_bytes(
+    make_client, wait_run, project_dir
+):
+    client, _model, _pid, cid = began(make_client, project_dir, [text("seen")])
+    shot = attach(client, cid, "shot.png", PNG).json()
+    run_id = send(client, cid, "keep", shot["id"], save_to_project=True)
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
     with client.app.state.session_factory() as session:
-        row = session.get_one(FileChange, waiting[0]["id"])
-        kept, row.after_from = row.after_from, str(project_dir / "elsewhere.png")
+        session.get_one(FileChange, change["id"]).status = "proposed"
+        session.commit()
+    (view,) = client.get(f"/api/conversations/{cid}/views").json()
+    assert client.get(view["url"]).content == PNG
+    elsewhere = project_dir / "elsewhere.png"
+    elsewhere.write_bytes(b"not the attachment")
+    with client.app.state.session_factory() as session:
+        session.get_one(FileChange, change["id"]).after_from = str(elsewhere)
         session.commit()
     assert client.get(view["url"]).status_code == 404
-    with client.app.state.session_factory() as session:
-        session.get_one(FileChange, waiting[0]["id"]).after_from = kept
-        session.commit()
-    assert client.post(f"/api/file-changes/{waiting[0]['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    assert list((project_dir / ".claude").iterdir()) == []
 
 
 def test_saving_at_full_auto_asks_nothing_and_writes_over_nothing(

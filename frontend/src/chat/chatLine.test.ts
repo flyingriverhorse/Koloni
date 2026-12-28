@@ -137,7 +137,7 @@ test('every card that waits for the user is counted, of every kind, and nothing 
           fileChange('h', 'r', { status: 'in_copy' }),
         ],
       },
-      1,
+      0,
     ],
     // (work to take in waits once its chat is at rest)
     [{ merges: records<ConvState['merges'][number]>('pending') }, 0],
@@ -184,7 +184,7 @@ test('every card that waits for the user is counted, of every kind, and nothing 
   for (const [over, count] of each) expect(waitingCards({ ...none, ...over }), Object.keys(over)[0]).toBe(count)
   // (Together, a later case's key takes an earlier one's place: the questions are those that wait for nothing, and an
   // answer is at work.)
-  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(2)
+  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(1)
 })
 
 test('a width kept out of range starts at 420', () => {

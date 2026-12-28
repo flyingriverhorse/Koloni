@@ -32,13 +32,6 @@ function namesOf(tabs: string[], conv: ConvState | null): string[] {
   )
 }
 
-/** Why a file's tab is marked: its change waits for you, or an agent put it there and you have not opened it. */
-function markOf(tab: string, fresh: string[], conv: ConvState | null): string | null {
-  const key = keyOf(tab)
-  if (conv?.fileChanges.some(c => c.status === 'proposed' && keyOf(c.path) === key)) return 'waits for you'
-  return fresh.includes(key) ? 'new' : null
-}
-
 /** The Workspace tab's name, with what waits for you and whether something is new. */
 const spaceLabel = (waiting: number, fresher: boolean) =>
   ['Workspace', waiting > 0 && `${waiting} waiting`, fresher && 'new'].filter(Boolean).join(' ')
@@ -179,11 +172,11 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
         {/* A tab's × is for the mouse; from the keyboard Delete closes it (a tablist holds tabs only). */}
         <div className="view-tabs-files" role="presentation">
           {drawn.map((id, n) => {
-            const mark = id === at ? null : markOf(id, fresh, conv)
+            const mark = id !== at && fresh.includes(keyOf(id))
             return tab(
               id,
               <>
-                {mark && <span className={mark === 'new' ? 'view-dot' : 'view-dot view-dot-waits'} aria-hidden />}
+                {mark && <span className="view-dot" aria-hidden />}
                 <span className="view-tab-name">{names[n]}</span>
                 <span
                   className="view-tab-close"
@@ -197,7 +190,7 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
                   <X size={11} />
                 </span>
               </>,
-              { name: mark ? `${names[n]} ${mark}` : undefined, title: id, className: ' view-tab-file' },
+              { name: mark ? `${names[n]} new` : undefined, title: id, className: ' view-tab-file' },
             )
           })}
         </div>

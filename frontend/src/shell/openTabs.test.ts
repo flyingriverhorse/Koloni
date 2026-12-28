@@ -109,8 +109,7 @@ test("a tab says how its project's chats stand: one waits, else one works, else 
   const conversations = [listed('a', 'p'), listed('b', 'p'), listed('c', null), listed('d', 'q')]
   const asking = {
     status: 'waiting_approval',
-    changes_to_approve: 1,
-    questions: 0,
+    questions: 1,
   } as BoardConversation['agents'][number]
   const board = {
     conversations: [

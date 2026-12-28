@@ -304,7 +304,7 @@ test('a server the turn left running is said on the line (slice 42b); once stopp
   expect(screen.queryByRole('region', { name: WORK })).toBeNull()
 })
 
-test('what is left open is said in its order - changes to approve, then a server running - on the line and in the details', async () => {
+test('a server stays open while a proposed file asks nothing, on the line and in the details', async () => {
   const serving = command('k', 'r', {
     command: 'npm run dev',
     keep_running: true,
@@ -321,7 +321,7 @@ test('what is left open is said in its order - changes to approve, then a server
   })
   render(<MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} />)
   const line = screen.getByRole('region', { name: WORK })
-  expect(line.querySelector('.turn-summary-line > span')).toHaveTextContent(/changes to approve, a server running$/)
+  expect(line.querySelector('.turn-summary-line > span')).toHaveTextContent(/a server running$/)
   expect(line.querySelector('table')).toBeNull()
   await userEvent.click(within(line).getByRole('button', { name: /^details/ }))
   expect(within(line).getByRole('button', { name: /^details/ })).toHaveAttribute('aria-expanded', 'true')
@@ -330,7 +330,7 @@ test('what is left open is said in its order - changes to approve, then a server
       .getAllByRole('rowheader')
       .map(one => one.textContent!.trim()),
   ).toEqual(['Left open'])
-  expect(within(line).getByRole('row', { name: 'Left open changes to approve, a server running' })).toBeInTheDocument()
+  expect(within(line).getByRole('row', { name: 'Left open a server running' })).toBeInTheDocument()
 })
 
 const listOf = (state: Parameters<typeof MessageList>[0]['state'], onUsage = vi.fn().mockResolvedValue(usage([]))) => (

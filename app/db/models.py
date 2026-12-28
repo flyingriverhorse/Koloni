@@ -356,7 +356,7 @@ class Attachment(Base):
     # for its card ("shown to sonnet on Claude Code", "not shown to ...: why").
     shown_to: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # The user's "Save these to the project too": the Lead saves it into
-    # docs/attachments/, without a card (but for a name later turns obey).
+    # docs/attachments/, without a card.
     keep_in_project: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
 

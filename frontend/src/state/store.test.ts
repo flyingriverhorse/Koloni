@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { agent, appSettings, conversation, fileChange, run, userMessage } from '../test-fixtures'
+import { appSettings, conversation, run, userMessage } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
@@ -382,7 +382,7 @@ test('a failed first load is reported instead of leaving a blank page', async ()
   expect(useApp.getState().loadError).toContain('Failed to fetch')
 })
 
-test('a file change a run stops to ask about comes on a tab, never in front; a direct edit does not', async () => {
+test('file events never bring up a tab, even while the run waits on another card', async () => {
   await useApp.getState().openConversation('a')
   const source = FakeEventSource.open()[0]
   const change = {
@@ -413,46 +413,10 @@ test('a file change a run stops to ask about comes on a tab, never in front; a d
   expect(onTabs()).toEqual([])
   source.emit('file_change.updated', { ...change, id: 'd1', status: 'applied' }, '6b')
 
-  // A run that waits on a proposed change brings that change up - as the run's event for it comes, after the change.
   source.emit('file_change.created', { ...change, id: 'f2', status: 'proposed' }, '7')
   expect(onTabs()).toEqual([])
   source.emit('run.updated', waiting, '8')
-  expect(onTabs()).toEqual(['a.py'])
-
-  // Once: closed by you, a later event of the same wait does not bring it up again (CI: it came back after ✕).
-  useApp.getState().closeFile('a.py')
-  source.emit('run.updated', { ...waiting, input_tokens: 5 }, '9')
   expect(onTabs()).toEqual([])
-  // The next change it stops to ask about is brought up, the run's event first this time.
-  source.emit('run.updated', { ...waiting, status: 'running' }, '10')
-  source.emit('file_change.created', { ...change, id: 'f3', path: 'b.py', status: 'proposed' }, '11')
-  expect(onTabs()).toEqual([])
-  source.emit('run.updated', waiting, '12')
-  expect(onTabs()).toEqual(['b.py'])
-  expect(shownTab()).toBe('')
-})
-
-test('a background agent that outlived its answer and stops to ask about a change puts it on a tab; its direct edits do not', async () => {
-  // (review: its run is over - the backend keeps an over run's status, so no run.updated says it waits - and the
-  // Workspace never showed the change; the card still asked in the chat)
-  await useApp.getState().openConversation('a')
-  const source = FakeEventSource.open()[0]
-  source.emit('run.updated', { id: 'r', conversation_id: 'a', status: 'completed' }, '4')
-  const coder = agent('r', 'running', { id: 'coder', depth: 1 })
-  source.emit('agent.created', coder, '5')
-  // (a direct edit in its copy: proposed as it comes, applied at once)
-  source.emit('file_change.created', fileChange('f1', 'r', { agent_id: 'coder', status: 'proposed' }), '6')
-  source.emit('file_change.updated', fileChange('f1', 'r', { agent_id: 'coder', status: 'applied' }), '7')
-  expect(onTabs()).toEqual([])
-  // (one it asks about: it waits on it)
-  source.emit(
-    'file_change.created',
-    fileChange('f2', 'r', { agent_id: 'coder', status: 'proposed', path: 'b.py' }),
-    '8',
-  )
-  expect(onTabs()).toEqual([])
-  source.emit('agent.updated', { ...coder, status: 'waiting' }, '9')
-  expect(onTabs()).toEqual(['b.py'])
   expect(shownTab()).toBe('')
 })
 

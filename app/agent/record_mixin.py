@@ -164,9 +164,7 @@ class RecordMixin:
             return or_(model.agent_id.is_(None), model.agent_id.not_in(spared))
 
         self._close_commands(run_id, cid, agent_id, calls, spared)
-        # A change still waiting for a decision dies with its run. One the user had said
-        # yes to, whose agent never got its place, is not "rejected" - that is the user's
-        # own no: it was never made ("discarded"), and when the yes was said stays.
+        # A CLI may still have an approved write outstanding when its call is interrupted.
         with self._factory() as session:
             waiting = session.scalars(
                 select(FileChange)
@@ -174,7 +172,6 @@ class RecordMixin:
                 .where(of(FileChange))
             ).all()
             for change in waiting:
-                self._decided_closed(change.id)
                 change.status, change.decided_at = (
                     ("discarded", change.decided_at)
                     if change.status == "approved"
@@ -184,7 +181,6 @@ class RecordMixin:
             payloads = [file_change_out(change) for change in waiting]
         for payload in payloads:
             self.bus.emit(cid, run_id, "file_change.updated", payload)
-        # So does a question nobody answered.
         with self._factory() as session:
             unanswered = session.scalars(
                 select(Question)
@@ -216,12 +212,6 @@ class RecordMixin:
             mine = set(session.scalars(select(Agent.id).where(Agent.run_id == run_id)))
         for one in mine - set(spared):
             self.commands.close_open(run_id, cid, one)
-
-    def _decided_closed(self: "AgentRunner", card_id: str) -> None:
-        """A card closed on record is decided once: its waiter hears no, and no later yes reaches
-        it (`decide`)."""
-        if (waits := self._decisions.get(card_id)) is not None and not waits.done():
-            waits.set_result("reject")
 
     def _interrupt_talks(
         self: "AgentRunner",

@@ -81,7 +81,7 @@ import { startsNewTurn } from '../canvas/turns'
 import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
-import { FOLDER, keyOf } from '../views/views'
+import { FOLDER } from '../views/views'
 import { onPhone } from '../shell/phone'
 import {
   CANVAS,
@@ -99,7 +99,6 @@ import {
 } from '../views/tabs'
 import { inScope } from '../ready/ready'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
-import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { forgetProviderSaves, providerActions, type ProviderActions } from './providerActions'
@@ -472,8 +471,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   showGit(): void
   /** Open a change's file on its tab: its latest change is what it shows. */
   openChange(changeId: string): void
-  /** Approve, reject or revert a file change. Throws ApiError with the server's reason. */
-  decide(changeId: string, action: 'approve' | 'reject' | 'revert'): Promise<void>
+  /** Revert a file change. Throws ApiError with the server's reason. */
+  revertChange(changeId: string): Promise<void>
 }
 
 let closeEvents: (() => void) | null = null
@@ -523,12 +522,8 @@ const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
   filesAt: { key, n: s.filesAt.n + 1, lines },
 })
 
-/** Whether the tab `at` leaves a branch looked at: what is of the chat or of the project alone - a change that waits - is on no branch. */
-const leaves = (s: AppStore, at: string) =>
-  at === CANVAS ||
-  at === MAP ||
-  ofChat(at) ||
-  Boolean(s.conv?.fileChanges.some(change => change.status === 'proposed' && keyOf(change.path) === keyOf(at)))
+/** Chat and canvas tabs leave the branch being viewed. */
+const leaves = (at: string) => at === CANVAS || at === MAP || ofChat(at)
 
 /** Put the store and its connection back to the initial state (tests only). */
 export function resetStoreForTests(): void {
@@ -539,7 +534,6 @@ export function resetStoreForTests(): void {
   latestStartup = ++conversationsAsked
   clearBoardBatch()
   boardFloor = everywhereFloor = ++boardAsked
-  forgetBroughtUp()
   readyRows.clear()
   forgetLine()
   forgetProviderSaves()
@@ -1466,18 +1460,6 @@ export const useApp = create<AppStore>()((set, get) => {
               )
                 return { conv, turnId: null }
             }
-            // When a run stops to ask about a file change, that change is the thing to
-            // look at: put on a tab, once (`toBringUp`). Edits the agent may write directly never
-            // pause the run, so they stay out of the way.
-            if (conv !== s.conv) {
-              const waiting = toBringUp(conv, type, payload)
-              if (waiting)
-                return {
-                  conv,
-                  // (on its tab, marked: the card in the chat is what asks)
-                  ...middled(s, one => cameTo(one, waiting.path, false)),
-                }
-            }
             return { conv }
           })
         },
@@ -1766,7 +1748,7 @@ export const useApp = create<AppStore>()((set, get) => {
       // (A folder or lines asked for are brought into view once, not each time the tab is back.)
       set(s => ({
         ...middled(s, one => onTab(one, at, beside)),
-        ...(beside === undefined && leaves(s, at) && { filesRef: null }),
+        ...(beside === undefined && leaves(at) && { filesRef: null }),
         ...((s.filesAt.lines || s.filesAt.key?.startsWith(FOLDER)) && { filesAt: { key: null, n: s.filesAt.n } }),
       }))
     },
@@ -1783,7 +1765,7 @@ export const useApp = create<AppStore>()((set, get) => {
             : offTab(one, tab, tabsIn(one.tabs, s.conv)),
         )
         const at = closed.middles[s.projectId ?? ''].at
-        return { ...closed, ...(leaves(s, at) && { filesRef: null }) }
+        return { ...closed, ...(leaves(at) && { filesRef: null }) }
       })
     },
 
@@ -1806,9 +1788,9 @@ export const useApp = create<AppStore>()((set, get) => {
       get().openFiles(change?.path)
     },
 
-    async decide(changeId, action) {
-      const change = await api.post<FileChange>(`/file-changes/${changeId}/${action}`)
-      // The same record also arrives as an event; applying it twice is harmless. (Not into the open chat one of another's, from the Work page.)
+    async revertChange(changeId) {
+      const change = await api.post<FileChange>(`/file-changes/${changeId}/revert`)
+      // The same record also arrives as an event. Applying it twice is harmless.
       set(s =>
         s.conv?.fileChanges.some(f => f.id === change.id)
           ? { conv: applyEvent(s.conv, null, 'file_change.updated', change) }

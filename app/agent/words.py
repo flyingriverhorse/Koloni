@@ -202,12 +202,6 @@ CANARY_REFUSED = (
     "task needs - the turn is stopped"
 )
 
-# KOLONİ's edit a user declined: a no to that action, not to the task.
-CHANGE_REJECTED = (
-    "rejected: the user declined this change to {path}. This is their decision, "
-    "not a tool error: do not make this change again, with any tool. " + CARRY_ON
-)
-
 NOT_IN_THE_PART = (
     '{path} is not in this copy: it holds only "{part}" and the project root\'s own files. Read '
     "the rest in the project by its full path, under {project}; nothing there is changed from "

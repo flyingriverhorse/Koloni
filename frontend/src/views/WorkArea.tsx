@@ -34,8 +34,6 @@ const tabOf = (view: Item) => (view.kind === 'server' ? `preview:${view.id}` : v
 /** Whether an agent put it before the user: a server once its address is known, a file by `show` - not one it only wrote. */
 function isShown(view: Item, conv: ConvState | null): boolean {
   if (view.kind === 'server') return Boolean(view.command.preview_url)
-  // (a change that waits for you comes as its run stops to ask, once: the store's `toBringUp`)
-  if (view.status === 'proposed') return false
   return view.status === 'shown' || shownIn(conv).some(path => keyOf(path) === keyOf(view.path))
 }
 
@@ -193,7 +191,7 @@ function Panel({
         asked={asked}
         files={rest.files}
         onSeen={rest.onSeen}
-        onDecide={useApp.getState().decide}
+        onRevert={useApp.getState().revertChange}
       />
     </section>
   )

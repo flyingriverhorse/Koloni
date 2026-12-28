@@ -439,7 +439,6 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
         sign: null,
         last_event_at: null,
         in_tool: false,
-        changes_to_approve: 0,
         questions: 0,
       },
     ],
@@ -487,9 +486,7 @@ test('in a project’s chat the rail counts that project’s waiting chats, and 
     merges_pending: 0,
     turn: null,
     project_id: projectId,
-    agents: [
-      { id: `l-${id}`, name: 'Lead', status: 'waiting_approval', holds: [], changes_to_approve: 0, questions: 1 },
-    ],
+    agents: [{ id: `l-${id}`, name: 'Lead', status: 'waiting_approval', holds: [], questions: 1 }],
   })
   const read = (id: string, projectId: string) => ({
     ...snapshot,

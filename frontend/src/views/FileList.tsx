@@ -48,13 +48,10 @@ interface Props {
   /** What git says is being asked. */
   asking: boolean
   branch: string | null
-  /** How many files have a change that waits for you, and the way to the next of them. */
-  waiting: number
-  onNext(): void
 }
 
 /** Over the list: Find a file, All files or Changed, and what is listed. */
-export function FileList({ list, onList, words, onWords, found, rows, git, waiting, onNext, ...rest }: Props) {
+export function FileList({ list, onList, words, onWords, found, rows, git, ...rest }: Props) {
   // (no count till git answered the first time: what it lists is not known yet)
   const count = git ? changesCount(rows, git.list) : 0
   const finding = onWords !== null && words.trim() !== ''
@@ -93,14 +90,6 @@ export function FileList({ list, onList, words, onWords, found, rows, git, waiti
         </p>
       ) : (
         list === 'changes' && <ChangedSaid {...rest} rows={rows} git={git} />
-      )}
-      {waiting > 0 && (
-        <p className="files-said">
-          <span>{waiting === 1 ? '1 file waits' : `${waiting} files wait`}</span>
-          <button type="button" className="link-btn" onClick={onNext}>
-            Next waiting
-          </button>
-        </p>
       )}
     </div>
   )
