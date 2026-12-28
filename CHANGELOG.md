@@ -46,7 +46,7 @@ How to write an entry (every release looks the same):
 - **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Agents**: whoever changes something you can see or use is told to look at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using it; a picture or a deck by opening it; an API by a real request. The answer says what nobody could look at. These are words to a model, not a check ([docs](docs/tools/built-in.md#the-orchestrators-own-tools)).
 - **Agents**: after big work that shows on the screen, the Orchestrator is told to have a **Tester** use it as you would. The Tester's words say so now; a Tester whose words you changed keeps yours ([docs](docs/agents/roles.md)).
-- **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put a bigger one on To-do, and tell you which it did ([docs](docs/automation/todo.md#follow-up-tasks)).
+- **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](docs/automation/todo.md#follow-up-tasks)).
 
 ### Fixed
 

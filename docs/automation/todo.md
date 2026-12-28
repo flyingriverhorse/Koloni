@@ -72,7 +72,7 @@ When work is left over at the end of an answer, the Orchestrator adds it to To-d
 and change tasks too. None of them asks you first, and none of it starts work.
 
 A fault that turns up beside the job is not lost: an agent names it in its report and leaves it. The Orchestrator is told to
-mend a small one near the work, to put a bigger one on To-do, and to tell you which it did.
+mend a small one near the work, to put any it leaves on To-do, and to tell you which it did.
 
 - Each task added and each change is a row of [Decided for you](../use/decisions.md), with **The task** to find it here. A
   changed title's row says what it was.
