@@ -248,9 +248,10 @@ def test_the_table_without_a_conversation_says_what_a_new_one_would_use(team):  
     reviewer = role_id(client, "Reviewer")
     client.patch(f"/api/roles/{reviewer}", json={"provider_id": fast})
     rows = table(client)
-    assert [row["role"] for row in client.get("/api/roles/models").json()][:5] == [
+    assert [row["role"] for row in client.get("/api/roles/models").json()][:6] == [
         "Lead",
         "Coder",
+        "Worker",
         "Tester",
         "Reviewer",
         "Researcher",

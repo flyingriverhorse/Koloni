@@ -37,4 +37,4 @@ def test_a_role_of_the_users_own_with_a_built_in_name_is_left_as_it_is(tmp_path)
         roles.seed_builtin_roles(session)
         mine = session.scalars(select(Role).where(Role.name.ilike("tester"))).all()
         assert [(r.name, r.builtin, r.description) for r in mine] == [("tester", False, "mine")]
-        assert len(session.scalars(select(Role).where(Role.builtin)).all()) == 5
+        assert len(session.scalars(select(Role).where(Role.builtin)).all()) == 6
