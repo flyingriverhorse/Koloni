@@ -41,6 +41,8 @@ from app.shapes.serialize import (
     message_out,
 )
 from app.teams.roles import (
+    LEAD,
+    LEARN,
     LOOKUP,
     check_name,
     check_tools,
@@ -423,17 +425,45 @@ class RoomsMixin:
             raise ToolError("tools: give it at least one to work with, read_file for one")
         return name, tools, known
 
-    def _mapped(self: "AgentRunner", ctx: Ctx) -> list[dict]:
-        """The knowledge its role uses as a map (`knows.MAP_MODE`) where it works, as dicts."""
+    def _knowledge_told(self: "AgentRunner", session: Session, ctx: Ctx, has: set[str]) -> str:
+        """What an agent's instructions say of the project's knowledge: a sub-agent's own guide
+        where its role is an expert here (`knowledge.brief`, as it is now: learned again a step ago,
+        it is this one), and where every other is (`knows.map_of`). "" where nothing is learned."""
+        role = find_role(session, ctx.role, ctx.cid)
+        here, read_at = session.get_one(Conversation, ctx.cid).project_id, self._read_at(ctx)
+        known = knows.known_here(session, role, here, read_at) if ctx.depth else None
+        brief = known and knowledge.brief(ctx.root, known, LEARN in ctx.tools, ctx.tools)
+        opens = [
+            one for one in self._roles_open(session, ctx) if one is not role and one.name != LEAD
+        ]
+        others = knows.map_of(
+            session,
+            role,
+            here,
+            ctx.root,
+            has,
+            ctx.tools,
+            read_at,
+            known,
+            opens if "spawn_agent" in has else None,
+        )
+        return "".join(f"\n\n{told}" for told in (brief, others) if told)
+
+    def _read_at(self: "AgentRunner", ctx: Ctx) -> str | None:
+        """The project's path, by which an agent in a working copy is told of a knowledge: nothing
+        of it is put into the copy, and there it is read, never written - by KOLONİ's read tools
+        (`Copy.left_out`) and a CLI's own (`_in_open_koloni`). None for one in the project."""
+        return ctx.root if self._copy_of(ctx) is not None else None
+
+    def _used(self: "AgentRunner", ctx: Ctx, mode: str | None = None) -> list[dict]:
+        """The knowledge its role uses in `mode` (None: either) where it works, as dicts."""
         with self._factory() as session:
+            role = find_role(session, ctx.role, ctx.cid)
+            here = session.get_one(Conversation, ctx.cid).project_id
+            read_at = self._read_at(ctx)
             return [
-                knows.knowledge_of(row)
-                for row in knows.used_here(
-                    session,
-                    find_role(session, ctx.role, ctx.cid),
-                    session.get_one(Conversation, ctx.cid).project_id,
-                    knows.MAP_MODE,
-                )
+                knows.knowledge_of(row, read_at)
+                for row in knows.used_here(session, role, here, mode)
             ]
 
     async def _lookup(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
@@ -454,16 +484,7 @@ class RoomsMixin:
             raise ToolError("question: say what you want to know")
         if topic is not None and not isinstance(topic, str):
             raise ToolError("topic: a knowledge's topic, as text")
-        with self._factory() as session:
-            known = [
-                knows.knowledge_of(row)
-                for row in knows.used_here(
-                    session,
-                    find_role(session, ctx.role, ctx.cid),
-                    session.get_one(Conversation, ctx.cid).project_id,
-                )
-            ]
-        if not known:
+        if not (known := self._used(ctx)):
             raise ToolError(f"the {title_of(ctx.role)} role uses no knowledge here any more")
         # (In a thread: it reads every page each knowledge kept.)
         return await asyncio.to_thread(knows.looked_up, ctx.folder, known, question, topic)

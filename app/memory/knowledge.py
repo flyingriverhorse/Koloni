@@ -407,6 +407,13 @@ def folder_of(knowledge: dict) -> str:
     return f"{FOLDER}/code" if is_code(knowledge) else f"{FOLDER}/{file_name(knowledge['topic'])}"
 
 
+def told_at(knowledge: dict) -> str:
+    """Its folder as an agent is told it: from the project's root, or by its full path for one in a
+    working copy (`read_at`: the project), which may not hold it, or an older one."""
+    at = f"{koloni.FOLDER}/{folder_of(knowledge)}"
+    return f"{Path(read_at).as_posix()}/{at}" if (read_at := knowledge.get("read_at")) else at
+
+
 def learned(root: str, knowledge: dict) -> dict | None:
     """What its last learning read and wrote (`learned.json`); None where none can be read."""
     text, _why = koloni._text(root, f"{koloni.FOLDER}/{folder_of(knowledge)}/{LEARNED}")
@@ -1145,7 +1152,7 @@ def kept_file(knowledge: dict, at: str) -> str:
     project, line for line, to be read with read_file."""
     path, _colon, line = at.rpartition(":")
     path, line = (path, f":{line}") if path and line.isdigit() else (at, "")
-    return f"{koloni.FOLDER}/{folder_of(knowledge)}/{KEPT}/{FILES}/{path}.md{line}"
+    return f"{told_at(knowledge)}/{KEPT}/{FILES}/{path}.md{line}"
 
 
 def _said_by(said: bytes, code: int) -> str:
@@ -1394,9 +1401,8 @@ def _read_repo(
         for rel, why in unkept[:MAX_LOG]
     ]
     cap = knowledge.get("max_code_files", CODE_FILES)
-    ranked = (
-        [one for one in code_map.central(found) if within is None or one in within] if (cap) else []
-    )
+    central = code_map.central(found) if cap else []
+    ranked = [one for one in central if within is None or one in within]
     had = set((before.get("code") or {}).get("in_guide") or [])
     stopped, new = None, 0
     for path in [one for one in ranked if one in had] + [one for one in ranked if one not in had]:
@@ -1415,17 +1421,13 @@ def _read_repo(
         new += path not in had
         read.append((path, text[:MAX_PAGE]))
         log.append(_read(path, text[:MAX_PAGE], code=True))
-    return (
-        read,
-        log,
-        unread,
-        {
-            "ranked": len(ranked),
-            "scanned": scanned["scanned"],
-            "symbols": scanned["symbols"],
-            "stopped": stopped,
-        },
-    )
+    came = {
+        "ranked": len(ranked),
+        "scanned": scanned["scanned"],
+        "symbols": scanned["symbols"],
+        "stopped": stopped,
+    }
+    return read, log, unread, came
 
 
 def _keep(
@@ -2602,7 +2604,7 @@ def brief(
     `can_learn`: at its own work (`learn` is offered) - a guide learned weekly is learned first.
     `tools`: those it holds, where they are known - it searches the web only with web_search,
     and asks for a search only with ask_user."""
-    where = f"{koloni.FOLDER}/{folder_of(knowledge)}"
+    where = told_at(knowledge)
     has = {"recall", "lookup"} if tools is None else set(tools)
     one = min(has & {"lookup", "search"}, default="read_file")  # (no lookup tile: what it holds)
     look = "recall" if {"recall", "lookup"} <= has else one
@@ -2803,11 +2805,8 @@ def said_of(record: dict) -> str:
     """What a learning is said to have done, in a line."""
     from app.api.usage import money  # (the API's: imported where it is used)
 
-    read, cost, more = (
-        sum(1 for one in record["pages"] if one["read"]),
-        record["cost"],
-        (record["unread"]),
-    )
+    read = sum(1 for one in record["pages"] if one["read"])
+    cost, more = record["cost"], record["unread"]
     return (
         f"learned: {read} read, {len(record['pages']) - read} skipped"
         + (f", {more} more not read (its limits)" if more else "")

@@ -49,6 +49,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
 - **Canvas**: the last project's tab closes too, from its panel or with Delete. Only the empty Canvas is left, with **Open a project** and **Chats**, also after a reload. Your chats, their work and your files stay. Deleting your last chat leaves the same; before, KOLONİ started a new one ([docs](use/chat-and-canvas.md#tabs-above-the-canvas)).
+- **Memory**: every agent that works in a project is told what the project has learned under **Sources**: the topic, its guide and its pages. You need not give it to a role. The Orchestrator is told to read the guide first and to put what decides the job in the task it hands on ([docs](knowledge.md#how-agents-look-things-up)).
 
 ### Fixed
 
@@ -111,6 +112,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: what a CLI's own tools did is said in words, “Read 2 files, searched 1 time”, not “claude__Read ×2, claude__Glob ×1”. A job's name with letters written as codes (“Men\u00fc”) is shown as “Menü”.
 - **CLIs**: git works for an agent also where your computer hands git its settings by number (`GIT_CONFIG_COUNT`). KOLONİ took one of them for a secret and left it out, and every git command failed.
 - **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](tools/built-in.md#browser)).
+- **Memory**: an agent that works in its own copy of the project can read a guide and its pages. It was told a path its copy does not hold, and read “does not exist” ([docs](knowledge.md#how-agents-look-things-up)).
 
 ### Security
 

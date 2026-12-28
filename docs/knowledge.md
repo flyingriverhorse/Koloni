@@ -1,7 +1,8 @@
 # Sources to look things up in
 
 A knowledge is a source that KOLONİ reads once and turns into a short guide: a documentation site, a repository, a
-folder, a topic. Agents then look things up in it. **A role uses a knowledge only if you give it to the role.**
+folder, a topic. **Every agent that works in the project is told what is there** and reads it when its work touches it.
+You need not give it to a role.
 
 Open **Memory** on the left rail and press its last tab, **Sources**. What the project itself
 remembers is on the first tab ([Memory](memory.md)).
@@ -11,7 +12,7 @@ remembers is on the first tab ([Memory](memory.md)).
 1. Press **+ Add knowledge** and pick what it is.
 2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
 3. Press **Add and learn**, or **Add without learning** to learn later.
-4. Under **Used by:**, choose a role in **+ Role…** and press **Give** ([below](#giving-knowledge-to-a-role)).
+4. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
 
 | Kind | What it reads |
 |---|---|
@@ -77,13 +78,18 @@ take it away. For **Full**, open the role's **Knowledge** tab on the Agents page
 
 | Choice | What the role gets |
 |---|---|
-| **Map** | It is told of the guide, and reads it when its work touches it |
+| **Map** | It is told of this guide first, and **Look up** or **Recall** searches its pages for it |
 | **Full** | The guide itself at each step, **up to 12,000 characters**. The rest it looks up. Each step costs more |
 
 A role is **Full** in one knowledge of a project; choosing another turns the first to **Map**. Both ticks **Look up** on the
 role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
 
 ## How agents look things up
+
+An agent is told the topic, where the guide is, and that the pages it was written from lie beside it. It opens them as it opens
+any file, also from a working copy of its own; it cannot change them from there. An agent that may open others is told to read
+the guide first and to put what decides the job in their task. With more than ten knowledges, ten are named and the rest
+counted.
 
 With **Recall** an agent searches the project's memory, earlier messages and the pages of its role's knowledge. It gets the parts that
 hold most of the question's words, each with its page and line, marked as data. A role with **Look up** and no

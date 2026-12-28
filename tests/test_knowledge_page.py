@@ -770,7 +770,7 @@ def test_a_role_with_knowledge_asks_recall_and_it_reads_only_its_pages(
     first = model.calls.index(model.calls_of["Coder"][0])
     coder = {schema["function"]["name"]: schema for schema in model.tool_args[first]}
     assert "lookup" not in coder and coder["recall"] == knows.RECALL_BOTH
-    assert knows.ASK.format(tool="recall") in model.calls_of["Coder"][0][0]["content"]
+    assert knows.ASK.format(topics="Pay", tool="recall") in model.calls_of["Coder"][0][0]["content"]
     lead = {schema["function"]["name"] for schema in model.tool_args[0]}  # (its first step)
     assert "lookup" not in _offered(model, "Tester") and "spawn_agent" in lead
     assert "lookup" not in lead

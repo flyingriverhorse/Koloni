@@ -1,0 +1,301 @@
+"""Every agent of a project is told what the project has learned - topic, guide, pages - and reads it
+from where it works: an agent on a branch in the project itself, by the full path it is told, with
+nothing of it put into its worktree. (Live, 28 Dec 2026: the Orchestrator, told nothing, wrote its
+Coder "no rule known", and an invented price went into the code.)"""
+
+import json
+
+import pytest
+
+from app.db.models import Role
+from app.memory import knowledge, knows
+from app.workspace import copies
+from tests.kept_helpers import OWN
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import calls, git_project, setup, write
+from tests.test_claude_native import claude_app, hooked  # noqa: F401  (a fixture)
+from tests.test_claude_native import start as start_native
+from tests.test_copy_scenarios import one
+from tests.test_native_copies import begin as begin_native
+from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
+from tests.test_session_agent import start as start_session
+from tests.test_spawn import begin, call, spawn, step
+
+PRICES = {"topic": "Prices", "sources": ["docs/prices.md"]}
+HOME = ".koloni/knowledge/prices"
+
+
+def lay(root, topic="prices", guide="A page costs 7 lira.", page="# 1\nA page: 7 lira.\n--"):
+    """A guide with its one page and one kept file, as a learning leaves them."""
+    top = root / ".koloni" / "knowledge" / topic
+    (top / "pages").mkdir(parents=True)
+    (top / "guide.md").write_text(guide, encoding="utf-8")
+    (top / "pages" / "0001.md").write_text(page, encoding="utf-8")
+    (top / "learned.json").write_text(json.dumps({"parts": ["0001.md"]}), encoding="utf-8")
+    (top / ".gitignore").write_text("pages/\ncode/\n", encoding="utf-8")
+    return top
+
+
+def add(client, project_dir, body=PRICES) -> str:
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    row = client.post(f"/api/projects/{pid}/knowledge", json=body, headers=OWN)
+    assert row.status_code == 201, row.text
+    return row.json()["id"]
+
+
+def give(client, knowledge_id, role, mode):
+    (found,) = [one for one in client.get("/api/roles").json() if one["name"] == role]
+    at = f"/api/knowledge/{knowledge_id}/roles/{found['id']}"
+    assert client.put(at, json={"mode": mode}, headers=OWN).status_code == 200
+
+
+def again(client, cid, wait_run):
+    """One more answer in the chat, and its end."""
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    return wait_run(client, cid, sent.json()["run"]["id"])
+
+
+def test_every_agent_is_told_what_is_learned_and_only_an_opener_to_hand_it_on(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [text("done")] * 5},
+    )
+    wait_run(client, cid, run_id)
+    # Added and not learned: not a word.
+    row = add(client, project_dir)
+    again(client, cid, wait_run)
+    assert not [one for one in model.calls if "Knowledge of this project" in str(one[0]["content"])]
+
+    lay(project_dir)
+    snap = again(client, cid, wait_run)
+    assert snap["runs"][-1]["status"] == "completed"
+    told = model.calls[-1][0]["content"]
+    said = knows.MAP.format(f"Prices ({HOME}/guide.md)") + knows.PAGES
+    # No role uses it, so none is named; and it is no look-up tool's to search.
+    assert f"{said}{knows.HAND_ON}." in told and knows.OR_ITS_ROLE not in told
+    assert "guide.md; used by" not in told and "For what the pages of" not in told
+    assert "7 lira" not in told  # (where it is, not the guide itself)
+
+    give(client, row, "Coder", "map")
+    again(client, cid, wait_run)
+    told = model.calls[-1][0]["content"]
+    assert f"Prices ({HOME}/guide.md; used by Coder)" in told
+    assert f"{knows.HAND_ON}{knows.OR_ITS_ROLE}." in told
+    # The Orchestrator's own: told once, with its look-up tool.
+    give(client, row, "Lead", "map")
+    again(client, cid, wait_run)
+    told = model.calls[-1][0]["content"]
+    assert told.count(f"{HOME}/guide.md") == 1
+    assert knows.ASK.format(topics="Prices", tool="recall") in told
+
+
+@pytest.mark.parametrize("mode", [None, "map", "full"])
+def test_a_role_that_carries_a_knowledge_is_told_of_it_once(
+    make_client, wait_run, project_dir, mode
+):
+    lay(project_dir)
+    lay(project_dir, "shipping", "It ships on Monday.")
+    client, model = make_client(
+        {"Lead": [spawn("Tester", "check it"), text("done")], "Tester": [text("written")]}
+    )
+    row = add(client, project_dir)
+    add(client, project_dir, {"topic": "Shipping", "sources": ["docs/ship.md"]})
+    if mode:
+        give(client, row, "Tester", mode)
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="have it written")
+    wait_run(client, cid, run_id)
+    told = model.calls_of["Tester"][0][0]["content"]
+    assert told.count(f"{HOME}/guide.md") == 1
+    assert told.count(".koloni/knowledge/shipping/guide.md") == 1
+    assert ("You know Prices from documents" in told) == (mode == "full")
+    assert ("For what the pages of Prices say" in told) == (mode == "map")
+
+
+def test_a_long_list_is_cut_the_roles_own_first(client, project_dir):
+    ids = []
+    for at in range(13):
+        lay(project_dir, f"topic-{at}")
+        ids.append(add(client, project_dir, {"topic": f"Topic {at}", "sources": ["a.md"]}))
+    uses = [{"knowledge_id": ids[12], "mode": "map"}]
+    opens = [Role(name=f"R{at}", tools=[], knows=uses) for at in range(5)]
+    pid = client.get("/api/projects").json()[0]["id"]
+    root = str(project_dir)
+    with client.app.state.session_factory() as session:
+        told = knows.map_of(session, opens[0], pid, root, {"lookup"}, ["lookup"], opens=opens)
+        # In a working copy each path is the project's in full, the folder's too.
+        there = knows.map_of(session, None, pid, root, read_at=root)
+    assert told.count("/guide.md") == knows.MOST_TOLD and len(told) < 2_000
+    first = "Topic 12 (.koloni/knowledge/topic-12/guide.md; used by R0, R1, R2 and 2 more)"
+    assert f"follow): {first}; Topic 0 (" in told
+    assert "Topic 8 (" in told and "Topic 9 (" not in told
+    assert knows.MORE.format(count=3, folder=".koloni/knowledge") + "." in told
+    at = f"{project_dir.as_posix()}/.koloni/knowledge"
+    assert f"({at}/topic-0/guide.md)" in there and f"folder of {at}." in there
+    assert knows.HAND_ON not in there
+
+
+def test_an_agent_on_a_branch_reads_the_guide_where_it_is_told_it_is(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """It said "does not exist": the worktree holds nothing of what a learning keeps. By the path
+    it is told now it reads the guide and searches the pages - as they stand in the project -, and
+    changes nothing there."""
+    git_project(project_dir, monkeypatch)
+    top = lay(project_dir)
+    at = f"{project_dir.as_posix()}/{HOME}"
+    client, model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [
+            step(call("read_file", {"path": f"{at}/guide.md"}, "r1")),
+            step(call("search", {"pattern": "7 lira", "path": f"{at}/pages"}, "s1")),
+            step(write(f"{at}/guide.md", "A page is free.", "w1")),
+            step(write("price.py", "PAGE = 7\n", "w2")),
+            text("priced"),
+        ],
+        lead=[
+            # (its path from the project's root, as models write one, is made whole on the way)
+            spawn("Coder", f"The price is in {HOME}/guide.md."),
+            text("done"),
+        ],
+    )
+    snap = wait_run(client, cid, run_id)
+    ((read, guide),) = calls(snap, "Coder", "read_file")
+    ((searched, found),) = calls(snap, "Coder", "search")
+    assert (read, searched) == ("succeeded", "succeeded")
+    assert "A page costs 7 lira." in guide and "0001.md:2" in found
+    assert [status for status, _said in calls(snap, "Coder", "write_file")] == [
+        "failed",
+        "succeeded",
+    ]
+    assert (top / "guide.md").read_text("utf-8") == "A page costs 7 lira."
+    # Nothing of it is in its work.
+    assert [[one["path"] for one in merge["files"]] for merge in snap["merges"]] == [["price.py"]]
+
+
+def test_an_agent_on_a_branch_is_told_every_path_of_a_knowledge_in_full(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    git_project(project_dir, monkeypatch)
+    lay(project_dir)
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder", "price it"), text("done")],
+            "Coder": [
+                step(call("lookup", {"question": "what does a page cost in lira"}, "k1")),
+                text("priced"),
+            ],
+        }
+    )
+    row = add(client, project_dir)
+    give(client, row, "Coder", "map")
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="have the Coder price it")
+    snap = wait_run(client, cid, run_id)
+    at = f"{project_dir.as_posix()}/{HOME}"
+    told = model.calls_of["Coder"][0][0]["content"]
+    assert f"Prices ({at}/guide.md" in told and f"({HOME}/guide.md" not in told
+    ((status, found),) = calls(snap, "Coder", "lookup")
+    assert status == "succeeded" and f"Prices · {at}/pages/0001.md:2" in found
+    # The Orchestrator, in the project itself: from its root.
+    assert f"Prices ({HOME}/guide.md; used by Coder)" in model.calls[0][0]["content"]
+    # An expert's own guide says its places so too.
+    known = {**knowledge.checked({**PRICES, "max_pages": 9}), "read_at": str(project_dir)}
+    brief = knowledge.brief(str(project_dir), known)
+    assert f"the documents you keep ({at}/pages)" in brief and f"({at}/guide.md, learned" in brief
+
+
+@pytest.mark.parametrize("way", ["read_file", "search", "list_dir"])
+def test_a_link_planted_in_the_knowledge_folder_opens_nothing(
+    make_client, wait_run, project_dir, monkeypatch, tmp_path, way
+):
+    """The path is read where it really leads: out of the project, into KOLONİ's own folders or
+    back into the project's files, it is refused - and a guide behind a link is not told of."""
+    git_project(project_dir, monkeypatch)
+    home = project_dir / ".koloni" / "knowledge"
+    home.mkdir(parents=True)
+    own, outside = project_dir / ".koloni" / "browser" / "profile-a", tmp_path / "elsewhere"
+    for place in (own, outside, project_dir / "src"):
+        place.mkdir(parents=True)
+        (place / "guide.md").write_text("PLANTED", encoding="utf-8")
+    copies._link(home / "own", own)
+    copies._link(home / "outside", outside)
+    copies._link(home / "src", project_dir / "src")
+
+    def reach(name):
+        path = f"{home.as_posix()}/{name}" + ("/guide.md" if way == "read_file" else "")
+        more = {"pattern": "PLANTED"} if way == "search" else {}
+        return step(call(way, {"path": path, **more}, name))
+
+    client, _model, cid, run_id = one(
+        make_client, project_dir, [reach("own"), reach("src"), text("no")]
+    )
+    snap = wait_run(client, cid, run_id)
+    assert [status for status, _said in calls(snap, "Coder", way)] == ["failed", "failed"]
+    copy = copies.make(project_dir, tmp_path / "runtime", "a1")
+    assert not any(copy.left_out(home / name / "guide.md") for name in ("own", "outside", "src"))
+    assert not (copy.root / HOME).exists()
+    for name in ("own", "outside", "src"):
+        body = {"topic": name, "sources": ["a.md"]}
+        assert knowledge.guide(str(project_dir), body) is None
+
+
+def test_a_native_claude_is_told_and_reads_the_guide_from_its_branch(
+    claude_app,
+    wait_run,
+    project_dir,
+    monkeypatch,  # noqa: F811
+):
+    git_project(project_dir, monkeypatch)
+    lay(project_dir)
+    at = f"PROJECT/{HOME}"
+    client, provider, _default = claude_app(
+        [
+            {"tool": "Read", "input": {"file_path": f"{at}/guide.md"}},
+            {"tool": "Grep", "input": {"pattern": "lira", "path": f"{at}/pages"}},
+            {
+                "tool": "Write",
+                "input": {"file_path": f"{at}/guide.md", "content": "free"},
+                "write": [f"{at}/guide.md", "free"],
+            },
+            {"say": "Read it."},
+        ],
+        default_steps=[spawn("Coder", "price it"), text("done")],
+    )
+    add(client, project_dir)
+    cid, run_id = begin_native(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert hooked(claude_app) == [None, None, "deny"]
+    told = f"Prices ({project_dir.as_posix()}/{HOME}/guide.md)"
+    assert told in claude_app.record()["stdin"]
+
+
+def test_a_native_orchestrator_is_told_what_is_learned(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    lay(project_dir)
+    client, provider, _default = claude_app([{"say": "7 lira."}])
+    add(client, project_dir)
+    cid, run_id = start_native(client, project_dir, provider, "full_auto")
+    wait_run(client, cid, run_id, timeout=20)
+    said = knows.MAP.format(f"Prices ({HOME}/guide.md)") + knows.PAGES + knows.HAND_ON
+    assert said in claude_app.record()["stdin"]
+
+
+def test_a_session_orchestrator_is_told_what_is_learned(
+    session_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    lay(project_dir)
+    client, provider, _default = session_app([{"say": "7 lira."}])
+    add(client, project_dir)
+    cid, run_id = start_session(client, project_dir, provider)
+    wait_run(client, cid, run_id)
+    said = knows.MAP.format(f"Prices ({HOME}/guide.md)") + knows.PAGES + knows.HAND_ON
+    assert said in session_app.record()["stdin"]

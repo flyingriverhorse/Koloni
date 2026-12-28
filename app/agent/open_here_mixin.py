@@ -159,5 +159,9 @@ class OpenHereMixin:
     def _open_roles(self: "AgentRunner", session, ctx: Ctx) -> list[str]:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those
         that are on, and those the user's message names (`_named`)."""
+        return [title_of(role.name) for role in self._roles_open(session, ctx)]
+
+    def _roles_open(self: "AgentRunner", session, ctx: Ctx) -> list[Role]:
+        """`_open_roles`' roles."""
         named = self._named(session, ctx.run_id)
-        return [title_of(r.name) for r in list_roles(session, ctx.cid) if not closed(r, named)]
+        return [role for role in list_roles(session, ctx.cid) if not closed(role, named)]

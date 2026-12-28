@@ -885,7 +885,7 @@ class LoopMixin:
             # is back by then (`_run_from_cli`), not "started".
             about = (
                 await asyncio.to_thread(knows.about, ctx.folder, known, ctx.task or "")
-                if (known := self._mapped(ctx))
+                if (known := self._used(ctx, knows.MAP_MODE))
                 else ""
             )
             # Pages read from the web: looked at once, as a lookup's are - the user is
