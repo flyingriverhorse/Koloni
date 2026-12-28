@@ -1,7 +1,7 @@
 // Slices 86d and 86e: the tabs over the canvas, one per project - opened by opening one of its chats, gone back to by
 // their tab (its chat opened last), closed (no chat goes), brought back with "+", remembered across a reload, marked
 // while one of its chats waits for you; a chat of one project stays in it as another is opened; a plain chat with no turn
-// yet is given a folder; and a narrow window keeps to its width.
+// yet is given a folder; the last tab closed leaves the canvas alone; and a narrow window keeps to its width.
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
@@ -122,6 +122,73 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })
 }
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+])
+  test(`the last tab closed leaves the empty canvas with the ways back, kept across a reload; "+", Chats and Back open a chat again (${width} px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    const id = await openFreshConversation(page)
+    const name = `closed last ${width} ${Date.now()}`
+    expect((await page.request.patch(`/api/conversations/${id}`, { data: { title: name }, headers: OWN })).ok()).toBe(
+      true,
+    )
+    await expect(title(page)).toHaveText(name)
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const none = page.getByText('Open a project, or go back to a chat.')
+    const add = page.getByRole('button', { name: 'Open a project' }).first()
+    const nothingOpen = async () => {
+      await expect(none).toBeVisible()
+      await expect(page.getByRole('tab')).toHaveCount(0)
+      await expect(chat).toHaveCount(0)
+      await expect(page.locator('.canvas-row')).toHaveCount(0)
+      await expect(add).toBeVisible()
+    }
+
+    await (await projectPanel(page)).getByRole('button', { name: 'Close this tab' }).click()
+    await nothingOpen()
+    await expect(add).toBeFocused()
+    expect((await page.request.get(`/api/conversations/${id}`)).ok()).toBe(true)
+    // The canvas has the whole width, its line stands in the middle of it, and the page is no wider than the window.
+    const [canvas, line] = [(await page.locator('.canvas').boundingBox())!, (await none.boundingBox())!]
+    expect(canvas.x + canvas.width).toBe(width)
+    expect(Math.abs(line.x + line.width / 2 - (canvas.x + canvas.width / 2))).toBeLessThan(2)
+    expect(line.x).toBeGreaterThan(canvas.x)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect((await none.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `86d-nothing-open-${width}`)
+
+    // A reload opens none, and neither does a page opened anew.
+    await page.reload()
+    await nothingOpen()
+    await page.goto('about:blank')
+    await page.goto(LINK)
+    await nothingOpen()
+
+    // The project by its button, which opens what "+" does: its chat opened last. (Delete closes the last tab too.)
+    await none.getByRole('button', { name: 'Open a project' }).click()
+    const offered = page.getByRole('dialog', { name: 'Open a project' })
+    await shot(page, `86d-nothing-open-add-${width}`)
+    await offered.getByRole('button', { name: /^project/ }).click()
+    await expect(title(page)).toHaveText(name)
+    await expect(chat).toBeVisible()
+    await tab(page, 'project').press('Delete')
+    await nothingOpen()
+    // The browser's Back, and a chat of the list.
+    await page.goBack()
+    await expect(title(page)).toHaveText(name)
+    await tab(page, 'project').press('Delete')
+    await none.getByRole('button', { name: 'Chats' }).click()
+    await page
+      .locator('.conv-page')
+      .getByRole('button', { name: new RegExp(`^${name}`) })
+      .click()
+    await expect(title(page)).toHaveText(name)
+    await expect(none).toHaveCount(0)
+  })
 
 test('another project opened by "+" gets its own tab and a new chat, the first chat left in its own; a plain chat with no turn yet is given a folder, its tab with it', async ({
   page,

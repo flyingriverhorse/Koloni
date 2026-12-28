@@ -31,8 +31,19 @@ export function refreshBoardOnEvent(read: () => void) {
   }, 100)
 }
 
-/** Only a reload resumes this browser history entry. A fresh visit opens the newest active chat. */
-export function initialChat(conversations: ListedConversation[]) {
+/** What is picked or open in a chat: nothing, as another chat opens or none is left open. */
+export const UNPICKED = {
+  selectedNodeId: null,
+  turnId: null,
+  agentWindowId: null,
+  agentWindowRaw: false,
+  discussionWindowId: null,
+  filesRef: null,
+}
+
+/** Only a reload resumes this browser history entry. A fresh visit opens the newest active chat - none where the last tab
+ *  was closed (`noneOpen`). */
+export function initialChat(conversations: ListedConversation[], noneOpen: boolean) {
   const navigation = globalThis.performance?.getEntriesByType?.('navigation')[0] as
     PerformanceNavigationTiming | undefined
   if (navigation?.type === 'reload') {
@@ -40,5 +51,5 @@ export function initialChat(conversations: ListedConversation[]) {
     const saved = conversations.find(c => c.id === id && !c.archived_at)
     if (saved) return saved
   }
-  return conversations.find(c => !c.archived_at)
+  return noneOpen ? undefined : conversations.find(c => !c.archived_at)
 }

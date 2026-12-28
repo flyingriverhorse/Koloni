@@ -88,9 +88,11 @@ export function usePanel<P extends HTMLElement = HTMLDivElement>(mayClose?: () =
 }
 
 /** The open project's tab, pressed from elsewhere - on the Canvas, where the tabs are: its panel opens, where a chat with no
- *  folder is given one. */
+ *  folder is given one. With no tab open, the "+" that opens a project. */
 export function openFolderPanel() {
   window.dispatchEvent(new Event(OPEN_CANVAS))
   // (Drawn by the next frame, where another page was shown.)
-  requestAnimationFrame(() => document.querySelector<HTMLElement>('.open-chat-open [role="tab"]')?.click())
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>('.open-chat-open [role="tab"], .open-chats-add')?.click(),
+  )
 }
