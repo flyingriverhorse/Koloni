@@ -100,7 +100,8 @@ select. Choosing a row of a list through its program asks nobody.
 **Asked every time**, in any program but the one being built:
 
 - typing into a password field;
-- closing a window or a tab, and deleting past the bin (Shift+Delete);
+- closing a window or a tab, and deleting past the bin (Shift+Delete). A program an agent of this chat opened is closed
+  without asking: one that holds unsaved work asks for itself;
 - a step in a window whose title, or whose button's name, reads like orders to an agent.
 
 The system's own keys (Win+R, Alt+Tab; [on a Mac](#mac) Cmd+Space, Cmd+Tab) are asked about every time, in the program being built too.

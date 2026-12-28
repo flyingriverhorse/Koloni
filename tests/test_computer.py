@@ -499,11 +499,12 @@ def test_opening_a_program_is_a_command_and_what_it_opened_is_the_chats(
             call("computer_read", {"window": 1}, "c"),
             call("computer_open", {"program": "https://example.com"}, "d"),
             call("computer_open", {"program": "http://localhost:8790/"}, "e"),  # (KOLONİ's own)
+            call("computer_window", {"window": 1, "action": "close"}, "f"),  # (asks nobody)
         ],
         [said("fine"), said("fine"), said("risky")],
     )
-    assert [one[1] for one in calls(snap)] == ["succeeded"] * 3 + ["denied"] * 2
-    assert "KOLONİ's own address" in calls(snap)[-1][2]
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 3 + ["denied"] * 2 + ["succeeded"]
+    assert "KOLONİ's own address" in calls(snap)[4][2]
     opened, pressed, address = prompts(held)
     assert "app.exe" in opened and "--demo" in opened
     # (it is not asked whether that program may be used, but what the work there may do)
