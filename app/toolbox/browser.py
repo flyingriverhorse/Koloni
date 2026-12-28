@@ -502,8 +502,9 @@ delete globalThis.RTCDataChannel;
   Object.defineProperty(Socket.prototype, 'constructor', { value: globalThis.WebSocket });
 })();
 """
-# What reaches nothing and is never paused for a judge (Chrome's own extensions' scripts too).
-LOCAL = ("data:", "blob:", "about:", "chrome-extension:")
+# What reaches nothing and is never paused for a judge (Chrome's own extensions' scripts too, and
+# the files of its own that its PDF viewer is made of: without them a PDF stood empty).
+LOCAL = ("data:", "blob:", "about:", "chrome-extension:", "chrome://resources/")
 MAX_REFUSED = 8
 # The largest message from Chrome the driver reads (a screenshot, a page's text); a larger one
 # (a page logging 70 MB) ends the browser.
