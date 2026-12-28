@@ -65,7 +65,10 @@ you left them as they came, switched on or off.
 - Old chats keep what those agents did. The Orchestrator cannot go on with such an agent; it opens another.
 - What an expert learned stays in the project's `.koloni/knowledge/` folder.
 - A slash command of your own that opens one of them: give it another role.
-- For any other role, ask for one in a chat or press **New role** on **Agents**.
+- For any other role, press **New role** on **Agents**.
+
+**The Orchestrator no longer makes roles.** You make them, on **Agents** ([a new role](../agents/roles.md#a-new-role)).
+Roles an agent made before stay and are your own. The page no longer marks them.
 
 ??? note "The roles that are gone"
 
@@ -79,6 +82,8 @@ you left them as they came, switched on or off.
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
     are gone. **Revert** remains.
 
+    **Roles**: `created_by_agent` is gone from the answers, and `create_role` is no tool to give a role.
+
 #### Migrations { #024-migrations }
 
 | Migration | What it does to your data |
@@ -86,11 +91,11 @@ you left them as they came, switched on or off.
 | 0255 | Keeps which step each agent works on. Earlier agents have no step on record. |
 | 0256 | Keeps which round of candidates each agent belonged to. Earlier rounds are left as they were. |
 | 0257 | Tells the built-in Tester to try the app as you would. Keeps any wording you changed and leaves a Tester without its browser alone. |
-| 0258 | Adds roles for one chat. Your existing roles stay available in every chat. |
+| 0258 | Prepares something that did not come. 0262 takes it away again. |
 | 0259 | Tells the built-in checking roles to look again at what they found, and the Tester to try the app from start to end. Keeps any wording you changed. |
 | 0260 | Gives the built-in Orchestrator, Planner, Coder, Reviewer, Security reviewer and Docs writer new wording: how each tries what it says, and what it hands back. Keeps any wording you changed. |
 | 0261 | Gives the built-in Coder, Debugger and the other roles that write and run commands the web tiles, as an empty web tile now holds on a CLI run Native too. Keeps the tools of a role you changed. |
-| 0262 | Deletes 25 ready roles, and the MLflow and Databricks experts with their knowledge, each only where you left it as it came. One you changed becomes a role of your own. Gives the built-in Coder, Tester and Researcher what those knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. |
+| 0262 | Deletes 25 ready roles, and the MLflow and Databricks experts with their knowledge, each only where you left it as it came. One you changed becomes a role of your own. Gives the built-in Coder, Tester and Researcher what those knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. Takes the tool that made roles from every role. |
 
 ### 0.2.3
 

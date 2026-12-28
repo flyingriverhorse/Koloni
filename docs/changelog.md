@@ -11,7 +11,6 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat** can show a page before and after a change side by side. Press either picture to open it in a wide tab. For code changes with nothing to show on screen, the Orchestrator is asked to explain each changed file in one sentence ([docs](use/chat-and-canvas.md#the-chat)).
 - **Open wide** shows a plan or design beside the chat. The tab follows edits and hides unchecked steps with their explanations. It shows what you can still do on the card. No file is written before you approve ([docs](use/plan-first.md)).
 - **Ask another model** appears under the last answer in the topic you are writing to. It adds a request for a model from another company to check that answer. You can keep dictating and edit the request before you send it ([docs](use/chat-and-canvas.md#the-chat)).
-- **Chat** lets you keep a role made for one chat on the Agents page when the Orchestrator recommends it ([docs](agents/roles.md#a-role-for-one-chat)).
 - **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](tools/built-in.md)).
 - **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](use/workspace.md#a-file)).
 - **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. Where nothing changed it shows the project's README ([docs](use/workspace.md#the-workspace)).
@@ -49,9 +48,6 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: the **Coder**, **Tester** and **Researcher** know what the narrower roles knew that are gone now. The **Coder** takes any piece of work from start to end, also documents, translations, decks, data and CI, and has the **Show files** tile; it measures before and after when asked for speed, and names a step that deletes data. The **Tester** can check accessibility and models, and the **Researcher** lays out options with what each costs. An installation you have gets this where you did not change the role's words or tools ([docs](agents/roles.md#the-roles)).
 - **Agents**: a category of KOLONİ's with no role in it, such as **Data**, is not shown. An empty one you made is.
 - **To-do**: with **Plan it in a chat** the Orchestrator breaks your note into tasks itself ([docs](automation/todo.md#adding-tasks)).
-- **Agents**: an agent that makes a role is told to say how the role tries what it reports, to give it the tools for that, and to leave today's files to the task ([docs](agents/roles.md#what-to-write-as-instructions)).
-- **Agents**: ask for somebody for work that comes back, such as "check our price list every month", and where no role fits the Orchestrator is told to make the role first, have an agent in it do this round, and ask whether to keep it. Before, it did the work and at times promised to go on by itself, which it cannot ([docs](agents/roles.md#a-role-for-one-chat)).
-- **Agents**: a role of your own, kept or made on **Agents**, is opened for the work it is for, also in a new chat where you do not name it. Before, the Orchestrator did such work itself ([docs](agents/roles.md#a-role-for-one-chat)).
 - **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](automation/todo.md#follow-up-tasks)).
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
@@ -90,9 +86,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: added lines in Windows files no longer show an extra `\r` at the end ([docs](use/workspace.md#a-file)).
 - **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](use/source-control.md#fetch-pull-and-push)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
-- **Agents**: a role an agent makes for a chat can be a checker. Its findings are asked for, kept and handed on, as a Tester's. Before, every such role reported in its own words, and nobody was handed what it found ([docs](agents/roles.md#a-role-for-one-chat)).
 - **Agents**: the Orchestrator is not offered its own role for a helper any more, and is told that what a check found for the Orchestrator is for itself, to mend or to hand on. Before, it sometimes opened a second Orchestrator for it.
-- **Agents**: an agent that names an MCP server or a skill its role does not have, as it makes a role, is told which there are. Before, it heard only that there was none of that name.
 - **Agents**: the Orchestrator is told to have what a Tester or Reviewer finds in work you asked for mended and looked at again, until nothing is wrong any more. It is told not to end with a list of work it could have done ([docs](agents/roles.md)).
 - **Agents**: an answer is to name what was installed on your computer.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](automation/todo.md#working-through-to-do)).
@@ -138,7 +132,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Removed
 
-- **Agents**: **Breaking:** KOLONİ comes with six roles, no longer 31: Orchestrator, Coder, Tester, Reviewer, Security reviewer and Researcher. They did the same jobs as well when we tried both. The other 25, such as the **Planner**, **Debugger** and **Translator**, and the **MLflow** and **Databricks** experts are deleted where you left them as they came. One you changed stays, as a role of your own. For any other role, ask for one in a chat or press **New role** on **Agents** ([upgrade notes](reference/upgrade-notes.md#024)).
+- **Agents**: **Breaking:** KOLONİ comes with six roles, no longer 31: Orchestrator, Coder, Tester, Reviewer, Security reviewer and Researcher. They did the same jobs as well when we tried both. The other 25, such as the **Planner**, **Debugger** and **Translator**, and the **MLflow** and **Databricks** experts are deleted where you left them as they came. One you changed stays, as a role of your own. For any other role, press **New role** on **Agents** ([upgrade notes](reference/upgrade-notes.md#024)).
+- **Agents**: **Breaking:** the Orchestrator no longer makes roles. You do: press **New role** on **Agents**, and say under **What it does** when it is to be used, as the Orchestrator goes by that. In our tries a job took minutes longer through a role it had made, and came out the same. Roles an agent made before are your own now ([docs](agents/roles.md#a-new-role)).
 - **Breaking:** The **API** no longer lets you approve or reject file changes. **Revert** remains ([upgrade notes](reference/upgrade-notes.md#024)).
 
 ## [0.2.3] - 2026-12-27

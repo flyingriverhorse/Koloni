@@ -35,7 +35,7 @@ KOLONİ comes with six roles. As they come, those marked ✎ can change files, a
 | **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
 
 You need no role for each kind of work: a Coder also translates, draws a deck or reads your data. For a role of your own,
-such as a translator that knows your words, ask the Orchestrator for one or press [**New role**](#a-new-role).
+such as a translator that knows your words, press [**New role**](#a-new-role). The Orchestrator makes none.
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
 start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
@@ -235,41 +235,16 @@ The most tokens one agent of the role may use ([What stops an agent](step-limits
 1. On the **Roles** tab, press **New role**, or the one in a category's frame.
 2. Start from **Blank**, **An expert** (it carries a [knowledge](../knowledge.md#experts) and can be asked) or **A
    copy** of a role, with its tools, model, servers, skills and knowledge.
-3. Give it a name, and under **It may** press the sides it needs, or **Pick tools one by one**. A new role has only the
-   tools you give it here.
-4. **This role will** sums it up. Press **Create role**: there is no role before that. Until it has a name and a tool,
+3. Give it a name. Under **What it does** say when it is to be used, such as "Checks subtitles against the script,
+   before we send them out". The Orchestrator picks a role by this line. **Instructions** are for the role itself
+   ([what to write](#what-to-write-as-instructions)).
+4. Under **It may** press the sides it needs, or **Pick tools one by one**. A new role has only the tools you give it
+   here.
+5. **This role will** sums it up. Press **Create role**: there is no role before that. Until it has a name and a tool,
    the button is off, and what is missing stands beside it.
 
 **Close** leaves what you filled in for later: **New role** shows it again, also after another page. **Cancel** throws it
 away.
-
-### A role for one chat
-
-When no role fits, an agent can make one just for this chat. It is told to use a fitting role first, and to write the new
-one as [above](#what-to-write-as-instructions). Open **Made a role for this chat** to see its tools,
-MCP servers, skills and model. It can only use tools, servers and skills its maker still has and you have switched on.
-Its model must be open to agents. An expert may have **Ask questions**, **Learn** and **Look up** beside that, and its maker
-needs the web tools its sources call for.
-
-A role that only looks and reports can be made as a checker. KOLONİ then asks it for findings as it asks a **Tester**,
-keeps them with the agent, and the Orchestrator can hand them to the one who mends them. A test run of its own that
-failed counts as a finding too. Whether to make it one is the maker's judgement. Once you keep it, it stands in **Check**.
-
-If the role would help in other chats, the Orchestrator asks whether to keep it. Ask for somebody for work that comes back,
-and where no role fits it is told to make the role first, have an agent in it do this round, and ask. For example:
-*I need somebody to check our price list every month.* So the role has done the work once before you decide. A new chat
-does not know what the Orchestrator promised in this one; a role you keep is there. Nothing runs by itself: next month,
-open a chat and ask for the work.
-
-The Orchestrator is told which roles are your own, kept or made on **Agents**, and to open one for the work it is for,
-also where you do not name it. That takes longer than doing it itself. For it not to be used, switch the role off.
-
-The question says why. Open **What it is told, and all it may use** to read the role's instructions, tools and sources first.
-**Keep this role** adds it to **Agents** for every chat, with no more than what is shown there. If its maker has lost a
-tool since, or its model is closed to agents now, the role goes without it. If you do nothing, the role goes when the
-chat is deleted. What an expert learned stays on the project's **Knowledge** page.
-
-If a name is taken only in another chat, the new role gets a number, including when you create it on **Agents**.
 
 ## History
 
