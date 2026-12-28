@@ -91,7 +91,12 @@ export async function askAbout(picked: Picked) {
   const now = picked.commit ? null : picked.path
   const quote = quoteOf({ ...picked, text: await given(picked) }, now ? await writerOf(now) : null, now ? branch : null)
   const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
-  const was = useApp.getState().drafts[key] ?? '' // (read now: more may be typed since the press)
+  appendDraft(quote, key)
+}
+
+export function appendDraft(quote: string, key: string) {
+  const state = useApp.getState()
+  const was = state.drafts[key] ?? '' // (read now: more may be typed since the press)
   state.setDraft(key, `${was}${was && !was.endsWith('\n\n') ? (was.endsWith('\n') ? '\n' : '\n\n') : ''}${quote}`)
   state.showChatTab('Chat', true)
   requestAnimationFrame(() => {

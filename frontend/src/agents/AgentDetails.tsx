@@ -160,7 +160,7 @@ export function LeftOut({ agent }: { agent: Agent }) {
 const paidLine = (agent: Agent) => (agent.paid ? ` · ${agent.paid}` : '')
 
 /** Who chose its model, and why. */
-function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {
+export function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {
   const opener = state.agents.find(a => a.id === agent.parent_agent_id)
   return (
     <>

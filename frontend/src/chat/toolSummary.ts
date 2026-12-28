@@ -96,7 +96,7 @@ const ownOrNotAsked = (call: Summed, args: Args): string | null =>
   kolonisLook(call, args) ?? aside(call) ?? notAsked(call, args)
 
 /** A call's arguments; null where they are not an object. */
-function argsOf(given: string): Args | null {
+export function argsOf(given: string): Args | null {
   try {
     const parsed: unknown = JSON.parse(given || '{}')
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null

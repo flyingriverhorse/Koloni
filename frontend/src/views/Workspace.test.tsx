@@ -59,6 +59,22 @@ function Shown({ asked, ...rest }: Props) {
 const panel = (more: Partial<Props> = {}, key: string | null = null) =>
   render(<Shown {...props({ asked: { key, n: 1 }, ...more })} />)
 
+test('the same path in two tries opens the requested agent’s recorded diff', async () => {
+  const agents = ['a', 'b'].map(id => agent('r1', 'completed', { id, name: `Coder ${id}` }))
+  const fileChanges = agents.map(({ id }) =>
+    fileChange(id, 'r1', {
+      agent_id: id,
+      path: 'src/a.py',
+      status: 'discarded',
+      diff: `@@ -1 +1 @@\n-old\n+try_${id}\n`,
+    }),
+  )
+  useApp.setState({ conv: convState({ agents, fileChanges }) })
+  panel({ agents }, 'copy:b/src/a.py')
+  expect(await screen.findByRole('region', { name: 'src/a.py' })).toHaveTextContent('try_b')
+  expect(screen.queryByText('try_a')).toBeNull()
+})
+
 const entry = (name: string, kind: ProjectEntry['kind'] = 'file'): ProjectEntry => ({
   name,
   kind,

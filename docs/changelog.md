@@ -23,6 +23,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent looks at the page it built in a narrow window and in the dark theme too, and is told when the page is wider than its window. Before, it always saw it 1280 pixels wide ([docs](tools/built-in.md#browser)).
 - **Canvas**: an approved plan, or a list of three steps or more that the Orchestrator numbered, is drawn as a map of its steps: what waits for what, which agent is at work on which step and what came of it, what was left out or added, and a line back to a step a review sent back. Several ways tried in one step are lines in its box, and what an agent made stands under its step. Older chats stay as they were ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas**: under the last step stands when the job is done, in the Orchestrator's words, and what showed each point. One that nothing showed gets no tick ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: open a step on the map or from Steps in chat to answer questions, see agents, files, findings and tries, or draft a change to the plan ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ### Changed
 

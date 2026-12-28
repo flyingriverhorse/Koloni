@@ -3,6 +3,32 @@ import { SIDE_BY_SIDE } from '../changes/split'
 import { useWorkingCopy } from '../changes/WorkingCopy'
 import { useApp } from '../state/store'
 import { useWidth } from './TwoPane'
+import { keyOf } from './views'
+
+// A finished try may have lost its folder. Its recorded diff still belongs to that try.
+export function CopyFile({ agentId, path }: { agentId: string; path: string }) {
+  const state = useApp(s => s.conv)
+  const body = useWidth()
+  const same = (file: { path: string }) => keyOf(file.path) === keyOf(path)
+  const file = state?.merges
+    .filter(card => card.agent_id === agentId)
+    .flatMap(card => card.files)
+    .findLast(same)
+  const change = state?.fileChanges.findLast(one => one.agent_id === agentId && same(one))
+  const diff = file?.diff ?? change?.diff
+  return (
+    <div ref={body.measure} className="changes-body">
+      <section aria-label={path} className="copy-file" data-ask={path}>
+        <p className="mono view-where">{path}</p>
+        {diff != null ? (
+          <DiffView diff={diff} path={path} split={(body.width ?? 0) >= SIDE_BY_SIDE} />
+        ) : (
+          <p className="muted">No diff on record.</p>
+        )}
+      </section>
+    </div>
+  )
+}
 
 /** The way to a copy's card from Changes, by the group it is in: the card takes it in or throws it away. */
 const TO_ITS_CARD: Record<string, string> = { 'Waits for you': 'Take in…', Kept: 'Look' }

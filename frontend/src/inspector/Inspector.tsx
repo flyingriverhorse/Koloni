@@ -581,7 +581,7 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
   const opener = useRef<Element | null>(null)
   const windowed = useApp(s => s.agentWindowId)
   const aside = useRef<HTMLElement>(null)
-  const open = selectedId !== null
+  const open = selectedId !== null && !selectedId.startsWith('step:')
   useEffect(() => {
     opener.current = open ? document.activeElement : null
   }, [open])
@@ -600,23 +600,7 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
     })
     document.querySelector<HTMLElement>('.agent-window')?.focus()
   }
-  // Esc closes it wherever the focus is - on the node that opened it, say - but for a layer
-  // with an Esc of its own: the chat, the turn list, a window, a panel, a field.
-  const shut = useRef(onClose)
-  useEffect(() => {
-    shut.current = onClose
-  })
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      const at = event.target instanceof Element ? event.target : null
-      if (at && !aside.current?.contains(at) && at.closest(OWN_ESC)) return
-      shut.current()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  if (!open) return null
   // (Each agent called as its node calls it: the Lead the Orchestrator.)
   const roleOf = (agentId: string) => titleOf(state?.agents.find(a => a.id === agentId)?.name || 'unknown')
   // The approved plan over a work turn's Lead (`planned:<plan's turn>`) opens as the plan turn's own node does.
@@ -665,8 +649,30 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
   // Hidden until something is selected, so the canvas keeps the room.
   if (!content) return null
   return (
-    <aside ref={aside} className="inspector" aria-label="Inspector">
+    <InspectorFrame aside={aside} onClose={onClose} aria-label="Inspector">
       {content}
-    </aside>
+    </InspectorFrame>
   )
+}
+
+export function InspectorFrame({
+  aside,
+  onClose,
+  className = '',
+  ...props
+}: React.ComponentProps<'aside'> & {
+  aside: React.RefObject<HTMLElement | null>
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const at = event.target instanceof Element ? event.target : null
+      if (at && !aside.current?.contains(at) && at.closest(OWN_ESC)) return
+      onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [aside, onClose])
+  return <aside {...props} ref={aside} className={`inspector ${className}`} />
 }

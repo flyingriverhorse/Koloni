@@ -1,7 +1,7 @@
 import { CaretDown, CaretRight, Check, Question as QuestionIcon } from '@phosphor-icons/react'
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
-import { GoesOn } from '../agents/QuestionCard'
+import { GoesOn, QuestionCard } from '../agents/QuestionCard'
 import { PARKED_ENDED, WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
@@ -9,7 +9,7 @@ import { when } from '../canvas/turns'
 import type { ConvState } from '../state/applyEvent'
 import type { ChatTab } from '../state/store'
 import { cardKey, carry, keepOver, useCardDraft } from './cardDrafts'
-import { ASK_CARD_ID, firstLine, leadQuestions } from './chatLine'
+import { ASK_CARD_ID, firstLine, isLeadAsk, leadQuestions } from './chatLine'
 
 interface Props {
   conv: ConvState | null
@@ -145,10 +145,38 @@ function AskedBy({ conv, question }: { conv: ConvState; question: Question }) {
   )
 }
 
+export function PanelQuestion({
+  conv,
+  question,
+  onAnswer,
+}: {
+  conv: ConvState
+  question: Question
+  onAnswer: Props['onAnswer']
+}) {
+  const [chosen, choose] = useState<string>()
+  const answer = (words: string) => onAnswer(question.id, words)
+  if (!isLeadAsk(conv, question)) return <QuestionCard question={question} onAnswer={answer} />
+  return (
+    <div className="ask-card" role="form" aria-label="Orchestrator asks">
+      <div className="ask-head">
+        <AskedBy conv={conv} question={question} />
+      </div>
+      <AskForm
+        question={question}
+        box={cardKey(conv.conversation.id, question.id)}
+        chosen={chosen}
+        onChoose={choose}
+        onAnswer={answer}
+      />
+    </div>
+  )
+}
+
 /** The card's form: the question, its options and your own answer, and Submit. */
 function AskForm(p: {
   question: Question
-  focus: { wanted: string | null; done: () => void }
+  focus?: { wanted: string | null; done: () => void }
   /** Where your own words for it are kept. */
   box: string
   chosen: string | undefined
@@ -157,11 +185,11 @@ function AskForm(p: {
 }) {
   const { question, onAnswer } = p
   const first = useRef<HTMLInputElement>(null)
-  const { wanted, done } = p.focus
+  const { wanted, done } = p.focus ?? {}
   useEffect(() => {
     if (wanted !== question.id) return
     first.current?.focus()
-    done()
+    done?.()
   }, [wanted, question.id, done])
   const { value: own, on } = useCardDraft(p.box)
   const choice = p.chosen ?? (own ? OWN : null)

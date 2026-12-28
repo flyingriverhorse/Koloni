@@ -3,18 +3,13 @@ import { Panel, type PanelPosition } from '@xyflow/react'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import type { ChannelMessage } from '../api/types'
 import { useMove } from '../shell/move'
+import { findingsOf } from './deriveGraph'
 
 /** What the box of who said what shows (K-canvas-dili): talk and findings, the last so many, each cut this short till "more". */
 export const SAID: ReadonlySet<string> = new Set(['message', 'reply', 'findings'])
 export const SAID_LINES = 30
 const SAID_CHARS = 200
 
-/** Findings, as what each is ("- what | kind: … | role: …" on record). */
-const findingsOf = (content: string) =>
-  content
-    .split('\n')
-    .filter(line => line.startsWith('- '))
-    .map(line => line.slice(2).split(' | ')[0])
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
 interface Props {

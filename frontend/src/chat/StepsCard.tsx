@@ -4,6 +4,8 @@ import { titleOf } from '../agents/agentStatus'
 import { useNow } from '../agents/useNow'
 import type { Agent } from '../api/types'
 import { took } from '../canvas/timeline'
+import { drawn, stepId } from '../canvas/planMap'
+import { useApp } from '../state/store'
 import type { ConvState, PlanRow as Step } from '../state/applyEvent'
 import { type StepList, doneOf, pinnedSteps, standing, workersOf } from './stepList'
 
@@ -35,14 +37,36 @@ function noteOf({ status, why, added }: Step): string | null {
   return null
 }
 
-function Steps({ list: { steps, turns, look } }: { list: StepList }) {
+function Steps({ list, picked }: { list: StepList; picked?: () => void }) {
+  const { steps, turns, look, runIds } = list
+  const map = useApp(s => s.conv && drawn(s.conv, list))
+  const selected = useApp(s => s.selectedNodeId)
+  function words(step: Step) {
+    if (!map || step.id === undefined) return <span>{step.step}</span>
+    const id = stepId(runIds[0], step.id)
+    return (
+      <button
+        type="button"
+        className="step-link"
+        aria-pressed={id === selected}
+        onClick={() => {
+          picked?.()
+          const app = useApp.getState()
+          app.select(id)
+          app.showTurn(runIds[0])
+        }}
+      >
+        {step.step}
+      </button>
+    )
+  }
   return (
     <ol className={turns ? 'steps-turn' : undefined}>
       {steps.map((step, index) => (
         <li key={index} className={`step-${step.status}`}>
           <Mark status={step.status} turns={turns} />
           <span>
-            <span>{step.step}</span>
+            {words(step)}
             {noteOf(step) && <small>{noteOf(step)}</small>}
           </span>
           <Said status={step.status} turns={turns} over={look !== 'working'} />
@@ -153,7 +177,7 @@ function Line({ list, workers, open, onOpen }: LineProps) {
       {open && (
         // (it scrolls: a keyboard's user has to reach it)
         <section id={id} className="steps-line-list" aria-label="Steps" tabIndex={0}>
-          <Steps list={list} />
+          <Steps list={list} picked={() => onOpen(false)} />
         </section>
       )}
     </div>

@@ -158,6 +158,12 @@ export interface GraphNode {
     | GroupData
 }
 
+export const findingsOf = (content: string) =>
+  content
+    .split('\n')
+    .filter(line => line.startsWith('- '))
+    .map(line => line.slice(2).split(' | ')[0])
+
 export interface GraphEdge {
   id: string
   source: string

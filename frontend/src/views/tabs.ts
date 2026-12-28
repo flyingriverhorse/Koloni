@@ -23,6 +23,12 @@ const KEY = 'koloni-tabs'
 /** A tab of one chat - an agent's copy, a running server -: not kept over a reload, nor shown in another chat. */
 export const ofChat = (tab: string) => /^(copy|preview):/.test(tab)
 
+// Different tries can change the same path. A file in a copy stays on that agent's tab.
+export function copyOf(tab: string) {
+  const [agentId, path] = tab.slice(5).split(/\/(.*)/s)
+  return { agentId, path }
+}
+
 const isMiddle = (read: unknown): read is Middle => {
   const one = read as Partial<Middle> | null
   return Array.isArray(one?.tabs) && one.tabs.every(tab => typeof tab === 'string') && typeof one.at === 'string'
@@ -49,7 +55,9 @@ export const tabsIn = (tabs: string[], conv: ConvState | null) =>
     tab =>
       !ofChat(tab) ||
       (conv !== null &&
-        (conv.agents.some(a => tab === `copy:${a.id}`) || servedOf(conv).some(s => tab === `preview:${s.id}`))),
+        (tab.startsWith('copy:')
+          ? conv.agents.some(a => copyOf(tab).agentId === a.id)
+          : servedOf(conv).some(s => tab === `preview:${s.id}`))),
   )
 
 /** The tab shown in this chat: the Canvas where the one chosen is another chat's. */
