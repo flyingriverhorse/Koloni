@@ -41,7 +41,7 @@ const will = () =>
 test('a new role: its words, what it may do by side or tool by tool, its model; the summary says what it will be, and Create makes it', async () => {
   const { onCreate } = show([coder], {
     categories,
-    providers: [provider('p1', 'Local'), provider('p2', 'Claude Code')],
+    providers: [provider('p1', 'Local'), provider('p2', 'Claude Code', { kind: 'claude_cli', mode: 'native' })],
   })
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
   expect(form()).toHaveFocus()
@@ -67,6 +67,10 @@ test('a new role: its words, what it may do by side or tool by tool, its model; 
   await userEvent.type(inForm.getByLabelText('Model name'), 'opus')
   await userEvent.tab()
   expect(will()[1]).toBe('run on Local · opus')
+  await userEvent.selectOptions(inForm.getByLabelText('Provider'), 'p2')
+  expect(will()[3]).toBe(
+    'use its tools with no card: Claude Code’s own check looks at its own tools, Full auto’s judge at KOLONİ’s',
+  )
   await mode('One tier')
   await mode('Fast')
   await userEvent.type(inForm.getByLabelText('At most this many tokens'), '40000{Enter}')

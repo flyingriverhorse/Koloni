@@ -150,7 +150,10 @@ test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one;
   const { unmount } = await openTab(writer)
   const full = within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })
   expect(full).toBeEnabled()
-  expect(full).toHaveAttribute('title', 'An expert in it: its guide at each step, up to 12,000 characters')
+  expect(full).toHaveAttribute(
+    'title',
+    'An expert in it: its guide at each step (a CLI: once, as it starts), up to 12,000 characters',
+  )
   unmount()
   const builtin = role({
     id: 'r3',

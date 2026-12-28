@@ -71,6 +71,7 @@ export function NewRole({
   const set = (change: Partial<RoleValues>) => onDraft((was = start) => ({ ...was, ...change }))
   const onTools: MoveTools = (moved, on) =>
     onDraft((was = start) => ({ ...was, tools: withTools(was.tools, moved, on) }))
+  const on = providers.find(one => one.id === values.provider_id)
   const missing = [!values.name.trim() && 'a name', !values.tools.length && 'at least one tool'].filter(Boolean)
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -143,7 +144,12 @@ export function NewRole({
             run on <b>{runsOn(values, providers)}</b>
           </li>
           <li>{mayText(values.tools, here)}</li>
-          <li>use its tools with no card: Full auto’s judge looks at what leaves the ordinary</li>
+          <li>
+            use its tools with no card:{' '}
+            {on?.mode === 'native'
+              ? `${on.name}’s own check looks at its own tools, Full auto’s judge at KOLONİ’s`
+              : 'Full auto’s judge looks at what leaves the ordinary'}
+          </li>
           {values.max_tokens && <li>stop one agent at {values.max_tokens.toLocaleString('en-US')} tokens</li>}
         </ul>
       </section>
