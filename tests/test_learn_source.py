@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import AgentRunner, learn_mixin, recover_interrupted
+from app.agent.living_mixin import reports_waiting
 from app.agent.words import CANARY_STOPPED
 from app.db.models import Message, Project, ProjectKnowledge
 from app.memory import knowledge, learning
@@ -383,6 +384,8 @@ def test_the_next_answer_reads_that_a_learning_was_cut_off(make_client, wait_run
     cid, run_id = begin(client, docs, content="learn it")
     wait_run(client, cid, run_id)
     recover_interrupted(client.app.state.session_factory)
+    with client.app.state.session_factory() as session:
+        assert reports_waiting(session, [cid]) == {}  # (no report: the chat's own line says it)
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "so?"}, headers=OWN)
     wait_run(client, cid, second.json()["run"]["id"])
     assert "docs was not learned: KOLONİ closed" in str(model.calls[-1])
