@@ -63,7 +63,7 @@ def test_numbers_only_hidden_collisions_and_leaves_existing_agents_alone(app, le
         assert named_role(session, "Checker 3", other.cid) == saved
 
 
-def test_scoped_lookup_proposal_and_keep(app, lead):
+async def test_scoped_lookup_proposal_and_keep(app, lead):
     runner = app.state.runner
     runner._create_role(lead, CHECK)
     with pytest.raises(ToolError, match="already"):
@@ -75,7 +75,7 @@ def test_scoped_lookup_proposal_and_keep(app, lead):
         assert find_role(session, "Checker") is None
         assert not chat_roles.ready(session, "here")
         with pytest.raises(HTTPException) as exc:
-            keep_role(role.id, asked_on(app), session)
+            await keep_role(role.id, asked_on(app), session)
         assert exc.value.status_code == 409
         agent = Agent(run_id="turn", role_name="Checker", tools=role.tools, depth=1)
         session.add(agent)
@@ -101,11 +101,11 @@ def test_scoped_lookup_proposal_and_keep(app, lead):
         maker = find_role(session, "Lead")
         maker.tools = ["create_role"]
         session.commit()
-        keep_role(role.id, asked_on(app), session)
+        await keep_role(role.id, asked_on(app), session)
         assert not role.tools and not runner._bounded(child).tools
         # (its line says what was kept, not what was shown before)
         assert note.chat_role["tools"] == [] and note.chat_role["why"] == PROPOSE["why"]
-        assert keep_role(role.id, asked_on(app), session) == role
+        assert await keep_role(role.id, asked_on(app), session) == role
         assert note.chat_role["kept"] and find_role(session, "Checker", "away") == role
         _delete_for_good(session, ["here"])
         session.commit()
@@ -197,7 +197,7 @@ def test_only_enabled_grants_and_models_and_no_inherited_access_after_revocation
         assert not find_role(session, "Checker", lead.cid)
 
 
-def test_the_page_shows_all_that_is_kept_and_no_web_the_maker_lost(app, lead):
+async def test_the_page_shows_all_that_is_kept_and_no_web_the_maker_lost(app, lead):
     with app.state.session_factory() as session:
         does = {"description": "Reads the API.", "instructions": "Say what changed."}
         source = "https://example.com/api"
@@ -215,7 +215,7 @@ def test_the_page_shows_all_that_is_kept_and_no_web_the_maker_lost(app, lead):
         maker.tools = [one for one in maker.tools if one != "http_request"]
         session.commit()
     with app.state.session_factory() as session:
-        kept = keep_role(role_id, asked_on(app), session)
+        kept = await keep_role(role_id, asked_on(app), session)
         assert "learn" not in kept.tools and {"lookup", "read_file"} <= set(kept.tools)
 
 
