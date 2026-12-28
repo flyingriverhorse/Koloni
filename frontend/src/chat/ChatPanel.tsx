@@ -24,7 +24,7 @@ import { NotesPanel } from '../notes/NotesPanel'
 import { notebookRun } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
-import { NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
+import { NARROWEST, WIDEST, WIDTH_KEY, heldCards, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
 import { drawn } from './checked'
 import { openWork } from '../ready/ready'
 import { useReady } from '../ready/useReady'
@@ -34,7 +34,7 @@ import { candidatesArgs } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
 import { type Start, startOf, whoLooks } from './levels'
 import { Earlier } from './Earlier'
-import { MessageList, type RequestHandlers } from './MessageList'
+import { WaitingCard, MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
 import { AtWorkLine } from './AtWorkLine'
 import { StepsLine } from './StepsCard'
@@ -366,8 +366,12 @@ interface PanelProps {
   onRole?: (id: string) => void
 }
 
-/** The tab's own content: Notes, Talk, or the chat's messages with every card in them. */
-function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | null; tab: ChatTab } & PanelProps) {
+/** Show Notes, Talk or the conversation. */
+function ChatPane({
+  conv,
+  tab,
+  ...panel
+}: { conv: ConvState | null; tab: ChatTab; held: ReturnType<typeof heldCards>; replyTopic?: string } & PanelProps) {
   const usage = useApp(s => s.usage)
   const turnUsage = useCallback((runId: string, whole?: boolean) => usage(null, null, runId, whole), [usage])
   const providers = useApp(s => s.providers)
@@ -382,6 +386,8 @@ function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | 
       <MessageList
         state={conv}
         onRemoveQueued={runId => void useApp.getState().cancelRun(runId)}
+        onOpenChange={app.openChange}
+        onDecide={app.revertChange}
         {...handlersOf()}
         onDecidePlan={app.decidePlan}
         onOpenDiscussion={id => useApp.getState().openDiscussion(id)}
@@ -392,9 +398,7 @@ function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | 
         onDecideCompare={app.decideCompare}
         onShowTurn={app.showTurn}
         onShowGit={app.showGit}
-        onSetup={onSetup}
-        onModels={onModels}
-        onRole={onRole}
+        {...panel}
       />
     </>
   )
@@ -404,8 +408,6 @@ function ChatPane({ conv, tab, onSetup, onModels, onRole }: { conv: ConvState | 
 function handlersOf(): RequestHandlers {
   const app = useApp.getState()
   return {
-    onOpenChange: app.openChange,
-    onDecide: app.decide,
     onSelectAgent: agentId => useApp.getState().select(`agent:${agentId}`),
     onDecideMerge: app.decideMerge,
     onAnswer: app.answerQuestion,
@@ -436,7 +438,7 @@ function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[
   )
 }
 
-export function ChatPanel({ onSetup, onModels, onRole }: PanelProps) {
+export function ChatPanel(panel: PanelProps) {
   const conv = useApp(s => s.conv)
   // Another chat chosen, still read: the box is its own already (K67). (Before the first chat it is the project's, and
   // who makes the chat carries its words: `firstChat`.)
@@ -453,6 +455,7 @@ export function ChatPanel({ onSetup, onModels, onRole }: PanelProps) {
     [conv, turnId],
   )
   const { topicOf, goesTo, other, setInto } = useNextTopic(conv, shown)
+  const fresh = useApp(s => s.freshIn === conv?.conversation.id)
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   // (0.1.11: Full auto's judge is the app's, every project's)
   const appSettings = useSettings(s => s.settings)
@@ -460,6 +463,7 @@ export function ChatPanel({ onSetup, onModels, onRole }: PanelProps) {
   // Its level, Plan first and model; before the first chat, what Settings say a new one starts with (slice 4).
   const start = startOf(conv?.conversation, appSettings, providers)
   const { chosen } = chosenOf(providers, start)
+  const held = heldCards(conv)
   const waits = conv ? waitingCards(conv) : 0
   // What waits for you in the project's other chats.
   const ready = useReady()
@@ -482,13 +486,14 @@ export function ChatPanel({ onSetup, onModels, onRole }: PanelProps) {
         {/* The tab's own content scrolls in what the tabs and the message box leave (base.css .chat-pane). */}
         {/* (B-142: its tabs' panel, by name, for a screen reader) */}
         <div className="chat-pane" role="tabpanel" id="chat-tabpanel" aria-labelledby={tabId(tab)}>
-          <ChatPane conv={conv} tab={tab} onSetup={onSetup} onModels={onModels} onRole={onRole} />
+          <ChatPane conv={conv} held={held} tab={tab} replyTopic={topicOf(fresh).topic_id} {...panel} />
         </div>
       </div>
       {/* The steps of the work under way (0.2.3): in view however far the chat is scrolled, their list over the chat. */}
       <StepsLine conv={open ? conv : null} />
-      {/* The Orchestrator's question, just over the message box (0.1.5). */}
-      <AskCard conv={conv} open={open} tab={tab} onAnswer={app.answerQuestion} />
+      <AskCard conv={conv} cards={held} open={open} tab={tab} onAnswer={app.answerQuestion}>
+        {row => conv && <WaitingCard state={conv} row={row} on={handlersOf()} onDecidePlan={app.decidePlan} />}
+      </AskCard>
       {/* suggest_preference: a line for your preferences from your own words, yours to Add. */}
       <PreferenceAsk conv={conv} open={open} />
       {/* Open, under the chat; closed, the small box's one line - the same box, the same draft. */}

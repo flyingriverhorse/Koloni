@@ -112,7 +112,19 @@
   padding: 2px 0;
 }
 
-.step-panel ol li {
+.step-panel .step-said {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.step-panel .step-said > li {
+  padding: 6px 10px;
+}
+
+.step-panel ol:not(.step-said) > li {
   display: flex;
   gap: 8px;
 }

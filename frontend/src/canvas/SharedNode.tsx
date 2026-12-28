@@ -6,14 +6,13 @@ import { PREVIEW_OF } from '../views/views'
 import type { SharedData, SharedRow } from './sharedColumn'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
-/**
- * What one agent (or everyone) noted and remembered in the turn, a card by its box: its notes - in full on hover, the
- * Notes tab at it on a click -, and the memory it was given, looked up and wrote to - the Memory page on a click. Its name
- * lights its agent. No fold, no close.
- */
-export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<string, unknown>>>) {
-  const { light, openMemory } = useContext(NodeActions)
-  const toggle = useContext(ToggleGroup)
+interface RowsProps {
+  data: SharedData
+  onMemory?(): void
+  onMore(): void
+}
+/** A card's rows, each opening what it names: a note, a file made, the memory. */
+export function SharedRows({ data, onMemory, onMore }: RowsProps) {
   const row = (one: SharedRow, at: number) => {
     const kind = <span className={`shared-kind shared-kind-${one.kind}`}>{one.kind}</span>
     if (one.kind === 'notebook' && one.note) {
@@ -51,7 +50,7 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
     }
     if (one.kind === 'more' && data.all)
       return (
-        <button key={at} type="button" className="shared-row nodrag shared-more" onClick={() => toggle(id)}>
+        <button key={at} type="button" className="shared-row nodrag shared-more" onClick={onMore}>
           {one.text}
         </button>
       )
@@ -63,7 +62,7 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
           className="shared-row nodrag"
           title={one.title}
           aria-label={`Memory: ${one.text} - open the Memory page`}
-          onClick={() => openMemory?.()}
+          onClick={onMemory}
         >
           {kind}
           <span className="shared-said">{one.text}</span>
@@ -75,6 +74,17 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
       </div>
     )
   }
+  return data.rows.map(row)
+}
+
+/**
+ * What one agent (or everyone) noted and remembered in the turn, a card by its box: its notes - in full on hover, the
+ * Notes tab at it on a click -, and the memory it was given, looked up and wrote to - the Memory page on a click. Its name
+ * lights its agent. No fold, no close.
+ */
+export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<string, unknown>>>) {
+  const { light, openMemory } = useContext(NodeActions)
+  const toggle = useContext(ToggleGroup)
   return (
     <section
       className="shared-block"
@@ -93,7 +103,7 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
           {data.who}
         </button>
       )}
-      {data.rows.map(row)}
+      <SharedRows data={data} onMemory={openMemory} onMore={() => toggle(id)} />
       {/* (Where its line ends, for React Flow: the line itself runs where the layout put it.) */}
       <Handle type="target" position={Position.Left} isConnectable={false} className="shared-handle" />
     </section>

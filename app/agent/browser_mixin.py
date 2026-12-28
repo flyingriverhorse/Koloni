@@ -11,11 +11,13 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from sqlalchemy import select
+
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.outside_mixin import TOOL_ORDERS, _by, _shown_cut
 from app.agent.words import IMAGE_EXT, IMAGE_HERE, IMAGE_MIME, IMAGE_SHOWN
-from app.db.models import AllowedWeb, Conversation, ShownFile
+from app.db.models import AllowedWeb, Conversation, Message, ShownFile
 from app.judge import as_json, injection
 from app.shell.command_facts import context_fact
 from app.shell.commands import web_rules_here
@@ -131,7 +133,9 @@ class BrowserMixin:
         try:
             if one is None:
                 folder = self._own_folder(ctx)  # (made here, not as the agent opens)
-                browser.sweep(folder, keep=set(self._browsers))
+                browser.sweep(
+                    folder, keep=set(self._browsers), pictures=lambda: self._answer_shots(ctx.cid)
+                )
                 one = browser.Browser(folder, ctx.agent_id)
                 # (In the list while it starts: another agent's sweep keeps its profile then.)
                 self._browsers[ctx.agent_id] = one
@@ -165,6 +169,33 @@ class BrowserMixin:
             return browser.site_of(args.get("url")) if name == "browser_open" else None
         except browser.BrowserError as exc:
             raise ToolError(str(exc)) from None
+
+    def _answer_shots(self: "AgentRunner", cid: str) -> set[str]:
+        """All chats in the project share the folder. Each can keep its own pictures."""
+        with self._factory() as session:
+            project = session.get_one(Conversation, cid).project_id
+            chats = select(Conversation.id).where(Conversation.project_id == project)
+            shown = set(
+                session.execute(
+                    select(ShownFile.conversation_id, ShownFile.path).where(
+                        ShownFile.conversation_id.in_(chats),
+                        ShownFile.path.startswith(".koloni/browser/shots/"),
+                    )
+                )
+            )
+            answers = session.execute(
+                select(Message.conversation_id, Message.content).where(
+                    Message.conversation_id.in_(chats),
+                    Message.role == "assistant",
+                    Message.content.contains(".koloni/browser/shots/"),
+                )
+            )
+            return {
+                PurePosixPath(path).name
+                for chat, text in answers
+                for path in browser.SHOT.findall(text)
+                if (chat, path) in shown
+            }
 
     async def _browser_does(
         self: "AgentRunner",

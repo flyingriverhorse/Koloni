@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Board, Command, Project, ProjectEntry, View } from '../api/types'
 import { ChatPanel } from '../chat/ChatPanel'
+import { PlanCard } from '../chat/PlanCard'
 import { useScm } from '../git/scm'
 import { applyEvent, type ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
@@ -158,6 +159,112 @@ function opened(more: Parameters<typeof convState>[0] = {}) {
   return conv
 }
 
+const proposal = (design = false) =>
+  run('r1', 'completed', {
+    plan_turn: true,
+    plan: { design, text: '# Aim\n\n1. Read it\n2. Write it', status: 'proposed', model_id: 'm', strongest: false },
+  })
+
+test('Open wide reads the plan as Markdown, follows boxes and edits, and makes no request', async () => {
+  const plan = proposal()
+  opened({ runs: [plan] })
+  render(
+    <>
+      <PlanCard run={plan} onDecide={vi.fn()} />
+      <WorkArea />
+    </>,
+  )
+  await waitFor(() => expect(asked.some(url => url.endsWith('/views'))).toBe(true))
+  asked = []
+  await userEvent.click(screen.getByRole('button', { name: 'Open wide' }))
+  const tab = within(row()).getByRole('tab', { name: 'Plan' })
+  expect(tab).toHaveAttribute('aria-selected', 'true')
+  await waitFor(() => expect(tab).toHaveFocus())
+  const wide = within(screen.getByRole('region', { name: 'Workspace' }))
+  expect(wide.getByText('A draft. Approve or change it on its card in the chat.')).toBeVisible()
+  expect(wide.getByRole('heading', { name: 'Aim' })).toBeVisible()
+  expect(wide.getByText('Read it')).toBeVisible()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Read it' }))
+  expect(wide.queryByText(/Read it/)).toBeNull()
+  expect(wide.getByText('Write it')).toBeVisible()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Add to the plan' }), 'Check it')
+  expect(wide.getByText('Check it')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const edit = screen.getByRole('textbox', { name: 'Plan' })
+  await userEvent.clear(edit)
+  expect(wide.queryByText('Write it')).toBeNull()
+  await userEvent.type(edit, '# Revised')
+  expect(wide.getByRole('heading', { name: 'Revised' })).toBeVisible()
+  expect(asked).toEqual([])
+})
+
+test('a cleared edit stays empty on the card and in its tab when I come back', async () => {
+  const plan = proposal()
+  opened({ runs: [plan] })
+  const card = <PlanCard run={plan} onDecide={vi.fn()} />
+  const { rerender } = render(card)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  await userEvent.clear(screen.getByRole('textbox', { name: 'Plan' }))
+  rerender(null)
+  rerender(
+    <>
+      {card}
+      <WorkArea />
+    </>,
+  )
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue('')
+  expect(screen.getByRole('button', { name: 'Approve edited plan' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Open wide' }))
+  expect(screen.getByRole('group', { name: 'Plan' })).not.toHaveTextContent('Read it')
+})
+
+test('a stale card can still be read without a project, and Escape goes back', async () => {
+  const plan = proposal()
+  const conv = convState({ runs: [plan, run('next')] })
+  useApp.setState({ conv: { ...conv, conversation: { ...conv.conversation, project_id: null } }, projectId: null })
+  render(
+    <>
+      <PlanCard run={plan} stale onDecide={vi.fn()} />
+      <WorkArea />
+    </>,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Open wide' }))
+  const wide = screen.getByRole('group', { name: 'Plan' })
+  expect(wide).toHaveTextContent('Read it')
+  expect(within(wide).getByRole('status')).toHaveTextContent(
+    'You can approve it once the answer being written now is over',
+  )
+  expect(wide).not.toHaveTextContent('Approve or change')
+  wide.focus()
+  await userEvent.keyboard('{Escape}')
+  expect(wide).not.toBeInTheDocument()
+  await waitFor(() => expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveFocus())
+})
+
+test.each([
+  ['approved', 'Approved.'],
+  ['rejected', 'Turned down.'],
+] as const)('a design stays readable when %s and disappears with its chat', async (status, line) => {
+  const design = proposal(true)
+  const conv = opened({ runs: [design] })
+  render(
+    <>
+      <PlanCard run={design} onDecide={vi.fn()} />
+      <WorkArea />
+    </>,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Open wide' }))
+  expect(tabs()).toEqual(['Design'])
+  const decided = { ...design, plan: { ...design.plan!, status, text: '# On record' } }
+  act(() => useApp.setState({ conv: { ...conv, runs: [decided] } }))
+  expect(screen.getByText(line)).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'On record' })).toBeVisible()
+  act(() => useApp.setState({ conv: convState({ conversation: { ...conv.conversation, id: 'other' } }) }))
+  expect(tabs()).toEqual([])
+  expect(screen.queryByText('On record')).toBeNull()
+  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('Workspace is a tab beside the Canvas - in the chat no button for it -: with the number that waits for you as the Board counts it, glowing while something waits and the Canvas is shown; a plain chat has none', async () => {
   opened()
   render(<Page />)
@@ -294,7 +401,14 @@ test('a file that was there before comes on its tab as an agent shows it, and ag
   await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
   await userEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
   expect(tab).toHaveAttribute('aria-selected', 'false')
+  // F999, F1000: the Canvas they went to stays for this answer, one an agent's report woke too; in the next what is
+  // shown comes in front again
+  conv.runs = [...conv.runs, run('woke', 'running', { woken: true })]
   calls('t1', 't2')
+  await waitFor(() => expect(tab).toHaveAccessibleName('notes.md new'), { timeout: 3000 })
+  expect(tab).toHaveAttribute('aria-selected', 'false')
+  conv.runs = [...conv.runs, run('next')]
+  calls('t1', 't2', 't3')
   await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
 }, 15_000)
 
@@ -361,7 +475,7 @@ test('on a phone the Canvas is a tab of its own between the chat and the Workspa
   expect(last()).toBeVisible()
 })
 
-test('a change that waits for you, new on the list, does not open Workspace a second time: its run’s stop brings it up once', async () => {
+test('a proposed change alone does not open Workspace', async () => {
   const conv = opened()
   render(<Page />)
   await waitFor(() => expect(asked).toContain('/api/conversations/c/views'), { timeout: 3000 })
@@ -374,16 +488,7 @@ test('a change that waits for you, new on the list, does not open Workspace a se
   expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
 })
 
-test('a file whose change waits for you says so on its tab, till it is the one shown', async () => {
-  opened({ fileChanges: [fileChange('f1', 'r1', { path: 'a.py', status: 'proposed' })] })
-  render(<Page />)
-  act(() => useApp.getState().bringFile('a.py', false))
-  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
-  await userEvent.click(within(row()).getByRole('tab', { name: 'a.py waits for you' }))
-  expect(within(row()).getByRole('tab', { name: 'a.py' })).toHaveAttribute('aria-selected', 'true')
-})
-
-test('"View diff" and a change that waits open Workspace at that file', async () => {
+test('"View diff" opens Workspace at the file', async () => {
   opened({
     fileChanges: [fileChange('f1', 'r1', { path: 'src\\a.py', status: 'applied', diff: '@@ -1 +1 @@\n-x\n+y\n' })],
   })
@@ -447,22 +552,16 @@ test('the project’s branch first read as the page loads keeps the file picked 
   expect(within(treeOf()).getByRole('treeitem', { name: 'hello.py' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('on a branch looked at, the tab of a file whose change waits, or of a server, leaves the branch: it is the project’s', async () => {
-  const waits = fileChange('f1', 'r1', { status: 'proposed', path: 'src/a.py' })
-  opened({ fileChanges: [waits], commands: [server('k1')] })
+test('a server tab leaves the branch, a file stays on it', async () => {
+  opened({ commands: [server('k1')] })
   render(<Page />)
   const tab = (name: RegExp) => within(row()).getByRole('tab', { name })
-  act(() => useApp.getState().bringFile('src/a.py', false))
   act(() => useApp.getState().bringFile('preview:k1', false))
   act(() => useApp.getState().bringFile('README.md', false))
   act(() => useApp.getState().lookAt('refs/heads/other'))
   // (a file with nothing of the kind is looked at on the branch)
   await userEvent.click(tab(/^README\.md/))
   expect(screen.getByRole('button', { name: 'Back to the project' })).toBeInTheDocument()
-  await userEvent.click(tab(/^a\.py/))
-  expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Back to the project' })).toBeNull()
-  act(() => useApp.getState().lookAt('refs/heads/other'))
   await userEvent.click(tab(/^localhost:5173/))
   expect(screen.queryByRole('button', { name: 'Back to the project' })).toBeNull()
   // (nor does a tab that closes leave the branch's words over a server's page)

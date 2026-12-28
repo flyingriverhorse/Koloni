@@ -338,12 +338,15 @@
   font-weight: var(--weight-strong);
   letter-spacing: 0.02em;
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
 }
 
 /* (Its colour: a mark, never text to read.) */
 .shared-who::before {
   content: '';
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1774,7 +1777,7 @@ button.shared-row:hover,
 }
 
 .plan-step {
-  width: 230px;
+  width: 270px;
 }
 
 button.plan-step {
@@ -1804,38 +1807,37 @@ button.plan-step:hover {
   font-weight: var(--weight-strong);
 }
 
-/* (Two lines at most; the whole of it under the pointer, and in the Steps card.) */
+/* (Four lines at most; the whole of it under the pointer, and in the Steps card.) */
 .step-name {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   font-size: var(--text-body);
   font-weight: 500;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
 
-.step-agent,
+.step-agent-head,
 .step-try {
   display: flex;
   gap: 6px;
   align-items: center;
   min-width: 0;
-  margin-top: 4px;
 }
 
 .step-try {
   margin-top: 2px;
 }
 
-.step-agent > svg,
+.step-agent-head > svg,
 .step-try > svg {
   flex: none;
   color: var(--accent);
 }
 
-.step-agent > b,
+.step-agent-head > b,
 .step-try > span:not(.step-time) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1871,9 +1873,79 @@ button.plan-step:hover {
   overflow-wrap: anywhere;
 }
 
-/* (What an agent does now changes by the minute: with room for both lines from the start, nothing under it moves.) */
-.step-live {
-  min-height: 2lh;
+/* A step's agents, each a box under it on a line from it (planLayout.ts `crewOf`: 50 high, 8 between): what one does now
+   changes by the minute, and moves nothing. */
+.step-crew {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  box-sizing: border-box;
+  width: 270px;
+  padding: 8px 0 0 28px;
+}
+
+.step-agent {
+  position: relative;
+  height: 50px;
+  padding: 5px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-note);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step-agent:hover {
+  background: var(--hover);
+}
+
+.step-agent::before {
+  position: absolute;
+  top: -10px;
+  left: -17px;
+  width: 15px;
+  height: 34px;
+  border: solid var(--border-strong);
+  border-width: 0 0 1.5px 1.5px;
+  border-bottom-left-radius: 8px;
+  content: '';
+  pointer-events: none;
+}
+
+.step-agent + .step-agent::before {
+  top: -36px;
+  height: 60px;
+}
+
+.step-agent .step-said {
+  -webkit-line-clamp: 1;
+  margin-top: 1px;
+  overflow-wrap: anywhere;
+}
+
+.step-agent-run {
+  border-color: var(--accent);
+}
+
+.step-agent-run::before {
+  border-color: var(--accent);
+}
+
+.step-agent-run .step-said {
+  color: var(--accent);
+}
+
+.step-agent-asks {
+  border-color: var(--warn);
+}
+
+.step-agent-asks .step-said,
+.step-agent-lost .step-said {
+  color: var(--warn);
 }
 
 .plan-step-wait {

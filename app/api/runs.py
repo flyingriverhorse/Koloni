@@ -16,7 +16,7 @@ from app.agent.words import approved_work
 from app.api.conversations import new_turn, project_of, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
-from app.db.models import Agent, Conversation, Message, Run, now
+from app.db.models import Agent, Attachment, Conversation, Message, Run, now
 from app.judge import masking
 from app.shapes.schemas import (
     BoardPostIn,
@@ -54,6 +54,10 @@ def stop(session: Session, request: Request, run: Run) -> None:
         return
     # Never started, or its task is gone (the server restarted): settle it here.
     was_queued = run.status == "queued"
+    if was_queued:
+        messages = select(Message.id).where(Message.run_id == run.id)
+        for file in session.scalars(select(Attachment).where(Attachment.message_id.in_(messages))):
+            file.keep_in_project = False
     run.status = "cancelled" if was_queued else "interrupted"
     run.ended_at = now()
     settled = _recover_agents(session, Agent.run_id == run.id)  # (as a restart leaves them)
@@ -177,14 +181,15 @@ def start_work(session: Session, run: Run, plan: str, document: str | None) -> t
     new turn of the same topic that carries it, with its `document`'s full path - running, or
     queued behind a turn not over. Not committed."""
     proposed = run.plan or {}
+    wrote = proposed.get("of") or run.id  # (the turn that wrote it: `_plan_goes_on`)
     run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
     # (the user's click: it takes work in as a plain chat's turn - never their word, `by_user`)
     told = approved_work(plan, bool(proposed.get("design")), document)
     work, message = new_turn(session, run.conversation_id, run.topic_id, told, users_click=True)
-    message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
+    message.typed = typed_of(session, wrote)  # (the plan is the agent's; the request, the user's)
     asked = session.scalar(
         select(Message)
-        .where(Message.run_id == run.id, Message.role == "user")
+        .where(Message.run_id == wrote, Message.role == "user")
         .order_by(Message.created_at, literal_column("messages.rowid"))
         .limit(1)
     )  # (what of the request they pasted, as the page marked it, is never their word: `push_words`)
@@ -235,7 +240,8 @@ async def approve_plan(
     project = project_of(session, conversation)
     path, line, root = None, None, project.root_path if project else ""
     if root:
-        name, design = proposed.get("name") or typed_of(session, run_id), proposed.get("design")
+        name, design = proposed.get("name"), proposed.get("design")
+        name = name or typed_of(session, proposed.get("of") or run_id)
         session.rollback()  # (nothing read is held while the file is written)
         path, line = await asyncio.to_thread(
             plan_document.written, root, plan, name, bool(design), runner.given_spellings()

@@ -676,18 +676,14 @@ const asking = convState({
   fileChanges: [fileChange('f1', 'r', { agent_id: 'coder', status: 'proposed', path: 'src/deep.py' })],
 })
 
-test('what sub-agents ask for is answered in the chat, each request naming who asks', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  render(<MessageList {...handlers} state={asking} onDecide={onDecide} />)
+test('old sub-agent records do not ask for approval in chat', () => {
+  render(<MessageList {...handlers} state={asking} />)
   // (the Tester it opened asks nothing - 0.2.1: no card before an agent opens)
   expect(screen.queryByText('Planner asks')).toBeNull()
-  // (its file change - 0.2.1: its command waits on no card)
-  expect(screen.getAllByText('Coder asks')).toHaveLength(1)
+  expect(screen.queryByText('Coder asks')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Run once' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Open agent' })).toBeNull()
-  expect(screen.getByText('src/deep.py')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
-  expect(onDecide).toHaveBeenCalledWith('f1', 'approve')
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
 })
 
 test('requests that were answered leave the chat', () => {

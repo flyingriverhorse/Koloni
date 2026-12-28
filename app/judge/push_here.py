@@ -12,6 +12,32 @@ from app.llm import raw
 from app.workspace import standing_names
 
 
+def only_branch(root: Path, branch: str) -> bool:
+    try:
+        exe, _ = git.repository(root)
+        code, out, warning = git._in(
+            root,
+            exe,
+            *git.UNASKED,
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/heads/",
+            "refs/remotes/origin/",
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+        )
+    except (git.Refused, OSError):
+        return False
+    if code or warning:
+        return False
+    local, origin = "refs/heads/", "refs/remotes/origin/"
+    refs = set(out.decode("utf-8", "replace").rstrip("\n").split("\n"))
+    others = refs - {local + branch, origin + branch, origin + "HEAD"}
+    return local + branch in refs and all(
+        ref.startswith((local + git.BRANCH_PREFIX, origin + git.BRANCH_PREFIX)) for ref in others
+    )
+
+
 def _not_on(remote: str | None) -> tuple[str, ...]:
     """What leaves the commits `remote` holds, by this repository's refs of it, out of a listing;
     None: a remote that said itself it holds no branch - nothing is left out, whatever refs of an

@@ -173,7 +173,7 @@ export function App() {
   const select = useApp(s => s.select)
   const turnId = useApp(s => s.turnId)
   const openChange = useApp(s => s.openChange)
-  const decide = useApp(s => s.decide)
+  const revertChange = useApp(s => s.revertChange)
   const memory = useApp(s => s.memory)
   const memoryError = useApp(s => s.memoryError)
   const knowledge = useApp(s => s.knowledge)
@@ -1084,7 +1084,7 @@ export function App() {
         {...agentAsks}
         renderChange={change => (
           <>
-            <ChangeActions key={change.id} change={change} onDecide={action => decide(change.id, action)} />
+            <ChangeActions key={change.id} change={change} onRevert={() => revertChange(change.id)} />
             <div className="insp-diff">
               <DiffView diff={change.diff} />
             </div>

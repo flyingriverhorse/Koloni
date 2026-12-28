@@ -5,8 +5,9 @@ import { useApp } from '../state/store'
 import { useWidth } from './TwoPane'
 import { keyOf } from './views'
 
-// A finished try may have lost its folder. Its recorded diff still belongs to that try.
-export function CopyFile({ agentId, path }: { agentId: string; path: string }) {
+// All the copy changed in the file: its card's diff, or before one its working copy's. A finished try may have lost
+// its folder; its last recorded diff still belongs to that try.
+export function CopyFile({ agentId, path, stamp }: { agentId: string; path: string; stamp: string }) {
   const state = useApp(s => s.conv)
   const body = useWidth()
   const same = (file: { path: string }) => keyOf(file.path) === keyOf(path)
@@ -14,8 +15,10 @@ export function CopyFile({ agentId, path }: { agentId: string; path: string }) {
     .filter(card => card.agent_id === agentId)
     .flatMap(card => card.files)
     .findLast(same)
+  const copy = useWorkingCopy(file ? null : agentId, stamp)
   const change = state?.fileChanges.findLast(one => one.agent_id === agentId && same(one))
-  const diff = file?.diff ?? change?.diff
+  if (copy === undefined) return null
+  const diff = (file ?? copy?.files.find(same) ?? change)?.diff
   return (
     <div ref={body.measure} className="changes-body">
       <section aria-label={path} className="copy-file" data-ask={path}>

@@ -27,7 +27,6 @@ const worker = (over: Partial<BoardAgent> = {}): BoardAgent => ({
   sign: null,
   last_event_at: null,
   in_tool: false,
-  changes_to_approve: 0,
   questions: 0,
   own_questions: 0,
   secrets: 0,
@@ -98,11 +97,7 @@ test('the evening note counts what waits the same way: the cases of `waiting_in`
     waitCount(talk('d', 'Plan', { merges_pending: 1, turn: boardTurn('r', 'completed', 't', { plan_waits: true }) })),
   ).toBe(2)
   // an agent that asks two questions at once, and a change, is three things (K-38f2)
-  expect(
-    waitCount(
-      talk('e', 'Asks', { agents: [worker({ status: 'waiting_approval', questions: 2, changes_to_approve: 1 })] }),
-    ),
-  ).toBe(3)
+  expect(waitCount(talk('e', 'Asks', { agents: [worker({ status: 'waiting_approval', questions: 3 })] }))).toBe(3)
 })
 
 test('a plan that begins to wait is told as a plan, not as changes', () => {

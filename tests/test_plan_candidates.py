@@ -192,10 +192,11 @@ def test_candidates_opened_one_reply_at_a_time_are_all_candidates(
 
 def test_the_next_plan_turn_has_the_candidates_reports(make_client, wait_run, project_dir):
     """ "Use the first one": the chat's next message plans again, its Orchestrator going on from the
-    one that read the candidates' reports."""
+    one that read the candidates' reports. (No steps, but its details: a plan all the same.)"""
+    TAKEN = "PLAN A, written out.\n\n## Details\n\nshop.py"
     client, model = make_client(
         {
-            "Lead": [opens_two(), text(PLAN), text("PLAN A, written out")],
+            "Lead": [opens_two(), text(PLAN), text(TAKEN)],
             "Coder": [text("PLAN A")],
             "Coder 2": [text("PLAN B")],
         }
@@ -204,9 +205,7 @@ def test_the_next_plan_turn_has_the_candidates_reports(make_client, wait_run, pr
     wait_run(client, cid, asked(client, cid), 60)
     later = sent(client, cid, "use the first one")
     snap = wait_run(client, cid, later, 60)
-    assert next(one for one in snap["runs"] if one["id"] == later)["plan"]["text"] == (
-        "PLAN A, written out"
-    )
+    assert next(one for one in snap["runs"] if one["id"] == later)["plan"]["text"] == TAKEN
     lead = [m for m in model.calls if "Your name here is" not in str(m[0]["content"])]
     saw = "\n".join(str(one.get("content")) for one in lead[-1])
     assert "PLAN A" in saw and "PLAN B" in saw and "use the first one" in saw, saw

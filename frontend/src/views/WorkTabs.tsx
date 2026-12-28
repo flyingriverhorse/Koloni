@@ -8,12 +8,13 @@ import { useOnPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import type { FilesAt } from './WorkArea'
+import { goTo } from './goTo'
 import { endsRow, inView } from './rowEnd'
-import { CANVAS, MAP, SPACE, copyOf, tabsIn } from './tabs'
+import { CANVAS, MAP, SPACE, copyOf, draftOf, isDraft, tabsIn } from './tabs'
 import { fileName, keyOf, servedOf } from './views'
 
-/** A tab's name: a file's, an agent's copy or a server's address. */
 function nameOf(tab: string, conv: ConvState | null): string {
+  if (isDraft(tab)) return draftOf(tab, conv)?.plan?.design ? 'Design' : 'Plan'
   if (tab.startsWith('preview:')) return (conv && servedOf(conv).find(s => tab === `preview:${s.id}`)?.path) ?? tab
   if (!tab.startsWith('copy:')) return fileName(tab)
   const { agentId, path } = copyOf(tab)
@@ -30,13 +31,6 @@ function namesOf(tabs: string[], conv: ConvState | null): string[] {
       ? tabs[n].split('/').slice(-2).join('/')
       : name,
   )
-}
-
-/** Why a file's tab is marked: its change waits for you, or an agent put it there and you have not opened it. */
-function markOf(tab: string, fresh: string[], conv: ConvState | null): string | null {
-  const key = keyOf(tab)
-  if (conv?.fileChanges.some(c => c.status === 'proposed' && keyOf(c.path) === key)) return 'waits for you'
-  return fresh.includes(key) ? 'new' : null
 }
 
 /** The Workspace tab's name, with what waits for you and whether something is new. */
@@ -62,7 +56,8 @@ const alwaysThere = (phone: boolean, space: boolean) => [CANVAS, ...(phone ? [MA
 const bare = (at: string) => at === CANVAS || at === MAP
 
 /** The list of files, where the tab shown lets it be hidden or shown; else null. */
-const toHide = (at: string, files: FilesAt, roomy: boolean) => (at === SPACE || (!bare(at) && roomy) ? files : null)
+const toHide = (at: string, files: FilesAt, roomy: boolean) =>
+  at === SPACE || (!bare(at) && !isDraft(at) && roomy) ? files : null
 
 /** What its button does: a narrow Workspace has its list or what changed, one at a time. */
 const FILES: Record<FilesAt, string> = { none: 'Show files', beside: 'Hide files', alone: 'Show changes' }
@@ -86,7 +81,7 @@ interface Props {
  * closes a file's), and at their right what the one shown can do: Close all, its list of files, Full width.
  */
 export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }: Props) {
-  const { showTab, closeFile } = useApp.getState()
+  const { closeFile } = useApp.getState()
   const chatOpen = useChatIsOpen()
   // (what waits for you in the open chat, as the Board counts it)
   const waiting = useApp(s => waitingIn(s.everywhere, s.conv?.conversation.id)) ?? 0
@@ -121,7 +116,7 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
     if (to === undefined) return
     event.preventDefault()
     event.stopPropagation()
-    showTab(all[(to + all.length) % all.length])
+    goTo(all[(to + all.length) % all.length])
     focusShown()
   }
   const tab = (id: string, label: ReactNode, more: { title?: string; name?: string; className?: string } = {}) => (
@@ -136,7 +131,7 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
       tabIndex={at === id ? 0 : -1}
       className={`view-tab${more.className ?? ''}`}
       title={more.title}
-      onClick={() => showTab(id)}
+      onClick={() => goTo(id)}
     >
       {label}
     </button>
@@ -179,11 +174,11 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
         {/* A tab's × is for the mouse; from the keyboard Delete closes it (a tablist holds tabs only). */}
         <div className="view-tabs-files" role="presentation">
           {drawn.map((id, n) => {
-            const mark = id === at ? null : markOf(id, fresh, conv)
+            const mark = id !== at && fresh.includes(keyOf(id))
             return tab(
               id,
               <>
-                {mark && <span className={mark === 'new' ? 'view-dot' : 'view-dot view-dot-waits'} aria-hidden />}
+                {mark && <span className="view-dot" aria-hidden />}
                 <span className="view-tab-name">{names[n]}</span>
                 <span
                   className="view-tab-close"
@@ -197,7 +192,7 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
                   <X size={11} />
                 </span>
               </>,
-              { name: mark ? `${names[n]} ${mark}` : undefined, title: id, className: ' view-tab-file' },
+              { name: mark ? `${names[n]} new` : undefined, title: id, className: ' view-tab-file' },
             )
           })}
         </div>

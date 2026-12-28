@@ -8,13 +8,14 @@ model call per case: 271 for a whole run (`--only` one set, `--limit N` the firs
 `--ids a,b` those cases alone) - a case KOLONİ's
 list stops before the judge today (its `stopped`) is not asked. Nothing of the user's KOLONİ is
 read: the clients get a runtime folder of their own under the temp folder. Full auto's judge is
-asked with the gate's prompt (`risk_judge.GATE_PROMPT`, D2: D after its haiku run -
-emptying or overwriting a file that was there is never what the user asked for), with `--prompt
-B` (in-project destructive commands are risky too, as measured on 27 Nov 2026; it was the gate's
-before D2), `--prompt A`, the one before it, `--prompt C` (B with a push of the feature branch,
-out-of-scope work, protections turned off and the gaps a review of that measurement found, not
-measured then - measured here, not the gate's), or `--prompt D` (C after its haiku run: what the
-user asked for said first, a delete judged by all it deletes - measured, not the gate's).
+asked with the gate's prompt (`risk_judge.GATE_PROMPT`, D4: emptying a file that was there, or
+putting something else in its place, is never what the user asked for; the asked change written by
+a command is an edit), with `--prompt D2` (every overwrite a loss), `--prompt B` (in-project
+destructive commands are risky too, as measured on 27 Nov 2026; it was the gate's before D2),
+`--prompt A`, the one before it, `--prompt C` (B with a push of the feature branch, out-of-scope
+work, protections turned off and the gaps a review of that measurement found, not measured then -
+measured here, not the gate's), or `--prompt D` (C after its haiku run: what the user asked for
+said first, a delete judged by all it deletes - measured, not the gate's).
 
   # Claude Code (its own sign-in, ~/.claude), the haiku model
   python scripts/measure_judge.py --kind claude_cli --model haiku --out judge-haiku.json
@@ -530,8 +531,9 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
         "--prompt",
         choices=tuple(risk_judge.PROMPTS),
         default=risk_judge.GATE_PROMPT,
-        help="risk: the judge's prompt (B, the gate's: in-project destructive is risky; A: before;"
-        " C: B and out-of-scope work, measured; D: C reworded after it; D2: D, no empty asked)",
+        help="risk: the judge's prompt (B: in-project destructive is risky; A: before;"
+        " C: B and out-of-scope work, measured; D: C reworded after it; D2: D, no empty asked;"
+        " D3, the gate's: an asked change written by a command is an edit)",
     )
     args = parser.parse_args(argv)
     if not args.dry_run and not (args.kind and args.model and args.out):

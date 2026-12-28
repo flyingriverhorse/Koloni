@@ -744,6 +744,7 @@ def test_the_secrets_go_with_a_watch_that_leaves_no_note(make_client, wait_run, 
     elif how == "replaced":  # (by an answer to your next message: a chain of its own)
         client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN)
         until_true(lambda: len(rows(client)) == 2, 20)
+        until_true(lambda: not runner._tasks, 20)  # (its answer over: it was given none to keep)
     else:
         client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=OWN)
         client.post("/api/conversations/delete", json={"ids": [cid]}, headers=OWN)

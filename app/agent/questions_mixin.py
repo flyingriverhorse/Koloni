@@ -1,7 +1,6 @@
 """Questions for the user (ask_user) and who answers them.
 `QuestionsMixin` holds an agent's question - the Orchestrator's to the user, a sub-agent's to the
-Orchestrator (`lead_questions`) -, the user's words told to an agent at work, and the user's yes or
-no on a file change (`decide`).
+Orchestrator (`lead_questions`) - and the user's words told to an agent at work.
 """
 
 import asyncio
@@ -470,18 +469,6 @@ class QuestionsMixin:
         name = title_of(ctx.name or ctx.role)
         self._koloni_line(ctx.cid, ctx.run_id, said.format(name=name, words=quoted(words)))
 
-    def _change_heard(self: "AgentRunner", ctx: Ctx, change_id: str) -> Callable[[str, bool], None]:
-        """What goes on a change's record the moment the user has spoken, where its
-        agent has to stand in line for a place before it can go on: a no at once - it
-        needs no place - and a yes as "approved": made when the agent has its place,
-        and not the user's to decide a second time."""
-
-        def heard(word: str, waits: bool) -> None:
-            if waits:
-                self._mark_change(ctx, change_id, "rejected" if word == "reject" else "approved")
-
-        return heard
-
     def _mark_change(self: "AgentRunner", ctx: Ctx, change_id: str, status: str) -> None:
         """Put a file change's new `status` on record and tell the page; nothing where it has
         that status already."""
@@ -493,11 +480,3 @@ class QuestionsMixin:
             session.commit()
             payload = file_change_out(change)
         self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", payload)
-
-    def decide(self: "AgentRunner", change_id: str, decision: str) -> bool:
-        """Deliver the user's approve/reject to the waiting run; False if nothing waits."""
-        future = self._decisions.get(change_id)
-        if future is None or future.done():
-            return False
-        future.set_result(decision)
-        return True

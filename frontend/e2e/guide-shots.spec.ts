@@ -1067,7 +1067,7 @@ test('an approved plan’s steps on the canvas: three at work, then one sent bac
       .getByRole('button', { name: /^Approve/ })
       .click()
     const canvas = page.locator('.canvas-flow')
-    await expect(canvas.locator('.plan-step-run .step-agent', { hasText: MODEL_NAME })).toHaveCount(3, {
+    await expect(canvas.locator('.step-agent-run', { hasText: MODEL_NAME })).toHaveCount(3, {
       timeout: 30_000,
     })
     await settled(page)
@@ -1076,7 +1076,6 @@ test('an approved plan’s steps on the canvas: three at work, then one sent bac
     await answerAsk(chatOf(page), 'Yes')
     await expect(canvas.locator('.edge-arc')).toHaveText('2 findings', { timeout: 30_000 })
     await expect(canvas.locator('.plan-step-run')).toHaveCount(1) // (the one that asked is back)
-    await expect(canvas.locator('.plan-step-run .step-agent', { hasText: MODEL_NAME })).toHaveCount(1)
     await settled(page)
     await cropped(page, 'canvas-steps-back', await canvas.locator('.react-flow__node, .edge-arc').all())
     letMapOn(6)
@@ -1110,7 +1109,7 @@ test('the candidates of one round, with KOLONİ’s order', async ({ page }) => 
     expect((await page.request.patch(`/api/projects/${own.id}`, { headers: OWN, data: measured })).ok()).toBe(true)
     const id = await openFreshConversation(page, { root: own.root })
     await setProject(page, { spawn_max_parallel: 3 }, own.root)
-    await page.setViewportSize({ width: 1280, height: 1700 })
+    await page.setViewportSize({ width: 1280, height: 1000 })
     const box = page.getByLabel('Message', { exact: true })
     await box.fill('/candidates 3 make the search faster')
     await box.press('Enter')
@@ -1119,7 +1118,9 @@ test('the candidates of one round, with KOLONİ’s order', async ({ page }) => 
     await expect(mergeCards(page)).toHaveCount(2)
     await settled(page)
     const order = chatOf(page).getByText(/^KOLONİ.s order of the 3 candidates/)
-    await cropped(page, 'candidates-order', [mergeCards(page).first(), mergeCards(page).last(), order], 5)
+    await expect(order).toBeVisible()
+    // (One card at a time stands over the message box, "1 of 2".)
+    await cropped(page, 'candidates-order', [chatOf(page)], 0)
   } finally {
     await own.drop()
   }

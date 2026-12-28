@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { StepsCard } from '../chat/StepsCard'
 import { stepLists } from '../chat/stepList'
 import { Inspector } from '../inspector/Inspector'
+import type { ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { assistantMessage, fileChange, question, toolCall } from '../test-fixtures'
@@ -223,4 +224,29 @@ test('an old list without numbers has no map or step links', () => {
   expect(screen.getByText('Step 1')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Step 1' })).toBeNull()
   expect(box(1)).toBeNull()
+})
+
+test('the panel shows what its agents and the Orchestrator said, and no one else’s talk', () => {
+  const said = (from: string, to: string, content: string) =>
+    ({
+      id: content,
+      run_id: 'w',
+      from_agent_id: from,
+      to_agent_id: to,
+      kind: 'message',
+      content,
+      created_at: at(1),
+    }) as ChannelMessage
+  show(
+    planWork([shows([row(1, 'inProgress'), row(2, 'inProgress')])], [worker('Coder', 1, 1), worker('Tester', 2, 1)], {
+      channelMessages: [
+        said('lead', 'Coder', 'Use the shop’s prices'),
+        { ...said('Coder', 'lead', 'The list is in'), kind: 'report' },
+        said('Tester', 'lead', 'Two pages fail'),
+      ],
+    }),
+  )
+  open(1)
+  expect(panel()).toHaveTextContent(/What was said.*→ Coder.*Use the shop’s prices.*report.*The list is in/)
+  expect(panel()).not.toHaveTextContent('Two pages fail')
 })

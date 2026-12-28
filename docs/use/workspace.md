@@ -70,9 +70,9 @@ when the agent's work ends. One agent has at most three at once.
 A worktree holds nothing git ignores, so a `.env` or a local config is not there. The Orchestrator can have such files copied in
 as it opens the agent:
 
-- **A file named like a secret, or one that shows a key**, goes only where you allowed it. The Orchestrator asks you in the
-  chat, unless you have said so already: "you may use my .env to run it". At Full auto the judge reads your words, as it does
-  when an agent wants to read such a file. In a Full access chat, and where no judge can look, it goes unasked.
+- **A file named like a secret, or one that shows a key** goes to Full auto's judge when it can look. It checks whether
+  you allowed the copy in the chat, as in "you may use my .env to run it". At Full access or where no judge can look,
+  the file goes unasked.
 - **Any other file git ignores** goes without a question.
 - **It is a copy.** What the agent changes in it stays out of your own file. The copy goes when
   the worktree does. KOLONİ never commits it or takes it in. If the branch still includes it,
@@ -80,7 +80,7 @@ as it opens the agent:
   merging, the agent must remove it from every commit.
 - **A `.env` the agent wrote itself** to try the app stays in its worktree too, where git ignores it. Your own is not touched, and
   the rest of the work goes in without it.
-- **Its secrets read `***`** to agents that work with KOLONİ's tools, in the chat and in every record. The app the agent starts
+- **Secrets KOLONİ knows** show as `***` to agents using its tools, in the chat and in the record. The app the agent starts
   reads the real values. A CLI run **Native** reads the file with its own tools, so its text goes to that CLI's model provider.
 - **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project
   go: no links, at most 20 files of 1 MB each.
@@ -455,20 +455,20 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 
 **The list** at the left:
 
-- **Find a file** looks through the names of all files of the project, not through their text. It cannot search a branch you
-  look at.
-- **All files** is the project's folders. A file that changed says so: "changed", "new", "deleted", or "waits" when it waits
-  for you. Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
+- **Find a file** searches the project's file names, up to 200 matches or three seconds. If there may be more, type more
+  of the name. It cannot search a branch you are looking at.
+- **All files** shows the project's folders. A changed file is marked "changed", "new" or "deleted".
+  Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
   folder holds.
 - **Files named like a secret** (`.env`, a key) are listed with the word "secret", and open as any other file. They are yours to
   see: agents are given no more of them than before ([the security model](../security/model.md#secrets)). KOLONİ's own keys and data
   stay hidden.
-- **Changed** lists only what changed, in groups by what you have to do: **Waits for you**, **At work**, **Kept**,
-  **In the project**, **Not by an agent**, **Needs a look** and **Closed**. **Show folders as a tree** puts the files in their
-  folders. An agent's copy opens on what it holds, with **Take in…** or **Look**, which go to its card.
+- **Changed** groups files under **At work**, **Kept**, **In the project**, **Not by an agent**, **Needs a look**
+  and **Closed**. **Waits for you** lists working copies you can take in.
+  **Show folders as a tree** puts the files in their folders. **Take in…** or **Look** opens the working copy's card.
 
-**What changed** stands beside the list while no file is open: all changes, one file under another. What waits for you comes
-first, with **Approve** and **Reject**. The first eight files are open, with at most 60 lines each. A file's name opens it in a
+With no file open, **What changed** lists the files one under another beside the list.
+The first eight files are open, with at most 60 lines each. A file's name opens it in a
 tab, and a line's number opens it at that line. Where nothing changed, you see the project's README.
 
 With git, this is what changed since the last commit, your own edits too. What this chat's agents changed that git does not
@@ -489,14 +489,12 @@ agents changed: your own edits are not listed. The same is shown when git does n
   in the file, they are no longer picked. Of a file named like a secret, or that was before it was
   renamed, no value goes: of a `.env` the names do, `API_KEY=***`, and any other line is `***`. To give an agent such a file's
   text, [attach the file](attachments.md).
-- A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
   agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
 
 **What an agent shows you** opens in a tab. An agent can show you text files such as `.js` and `.json` up to 256 KB,
 unless their names mark them as secrets. The tab comes to the front while you look at the Canvas or the Workspace. While you
-read a file it waits in its tab, with a mark. A change that waits for you only gets a marked tab: its card in the chat asks
-you already.
+read a file it waits in its tab, with a mark. So it does when you go to the Canvas yourself while an answer is being written.
 
 **Files also open** from their name in an answer, a link or in backticks (`src/shop.py:12` opens at line 12), from the small window of
 [Source control](source-control.md), and with **Open file** on its full page. Click `shop.js:12` to open line 12 when

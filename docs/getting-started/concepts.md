@@ -49,8 +49,8 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 **Role**
 : What an agent is for: its instructions, its tools and, if you like, its own model. Coder, Reviewer, Tester and Planner
-  are roles; you can add your own. The Orchestrator opens the ones it judges fit. A role you switch off opens only when
-  your message names it. See [Roles](../agents/roles.md).
+  are roles, and you can add your own. The Orchestrator opens the ones it judges fit. A role you switched off opens in
+  a chat where you name it in a message or in your answer to the Orchestrator's question. See [Roles](../agents/roles.md).
 
 **Tier**
 : How strong you say a model is: **fast**, **balanced** or **strongest**. A role or a job can ask for a tier instead of

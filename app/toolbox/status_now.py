@@ -18,7 +18,6 @@ from app.db.models import (
     BacklogTask,
     Command,
     Conversation,
-    FileChange,
     Merge,
     Project,
     Question,
@@ -82,7 +81,6 @@ def _cards(session: Session, project_id: str) -> list[str]:
     """The cards that wait for the user's word in the project's chats, newest first."""
     kinds = (
         (Command, "proposed", Command.command, "run"),
-        (FileChange, "proposed", FileChange.path, "change"),
         (WebRequest, "proposed", WebRequest.target, "reach"),
         (Question, "pending", Question.question, "answer"),
     )

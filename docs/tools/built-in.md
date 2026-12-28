@@ -67,6 +67,10 @@ A browser of the agents' own, not yours.
 | **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment |
 | **Read the page**, **Console** | Its text, and what it logged |
 
+An answer can show a page before and after a change. Press either picture to see it in a wide tab.
+Only screenshots KOLONİ took in this chat can appear in the answer. Other image addresses stay as text or links.
+KOLONİ keeps screenshots named in answers. If the file is gone, you see the caption and “picture no longer kept”.
+
 ### Computer
 
 **Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on
@@ -261,7 +265,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
-| **update_plan** | Shows you the steps of a longer job above the message box and in its answer, and marks each as it is done, or left out with the reason |
+| **update_plan** | Shows the steps of a job and tells the Orchestrator how many are done and which went back to waiting |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **try_ways** * | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |

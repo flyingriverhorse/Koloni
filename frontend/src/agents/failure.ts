@@ -65,9 +65,12 @@ export function nextStep(
     case 'empty_output':
       return 'Send the message again.'
   }
-  // shortcut: two errors known by their words (llm/model_client.py, app/api/health.py); upgrade when the server says what kind an error is.
+  // shortcut: three errors known by their words (llm/model_client.py, app/api/health.py, agy's own); upgrade when the server says what kind an error is.
   if (agent.error?.startsWith('model server unreachable'))
     return 'Check that the model server is running, or pick another model.'
   if (agent.error === 'no model provider is set up') return 'Add one on the Models page.'
+  // (28 Dec 2026: agy updated itself, and the models KOLONİ had listed were gone)
+  if (agent.error?.includes('invalid model selection'))
+    return 'This model is gone from the CLI. Pick another; if the list still shows it, press Check beside it on the Models page.'
   return null
 }

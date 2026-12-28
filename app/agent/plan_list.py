@@ -33,11 +33,20 @@ READ_MOST = 100  # steps of a call read at all
 POINTS = 10  # of `done_when`, most
 
 
+# Told to the opener of an agent it gave a step.
+ON_STEP = "It is on step {id} of your list: “{words}”."
+
+
 def number(said: object) -> int | None:
     """A step's number as a model may write it (3, "3"); None for anything else."""
     if isinstance(said, str) and said.strip().isdecimal() and len(said.strip()) < 4:
         said = int(said)
     return said if type(said) is int and 0 < said < 1000 else None
+
+
+def is_for(step: dict, role: str) -> bool:
+    """Whether a step's `who` is this role: "a Security reviewer", "Coder"."""
+    return _same(step.get("who", "")).removeprefix("a ").removeprefix("the ") == _same(role)
 
 
 def _words(said: object) -> str:
@@ -176,9 +185,10 @@ def brought_up(
 
     A list nobody numbered stays as it was sent. In a numbered one a step keeps its number
     (`_numbered`), and what a call leaves unsaid of it (`after`, `who`; `why` while its status is
-    the same) stands, unless its words are others now. A step of an approved plan is never lost: it
-    keeps its words, and one the call dropped is left out; where the call gave no ids at all, it
-    stands as it was, as nobody can tell which are dropped. One the plan did not have is `added`.
+    the same) stands; where its words are others now, only what it waits for. A step of an approved
+    plan is never lost: it keeps its words, and one the call dropped is left out; where the call
+    gave no ids at all, it stands as it was, as nobody can tell which are dropped. One the plan did
+    not have is `added`.
     Any step that was done stays, done, where a call with ids drops it (models send what is left) -
     but where none of the call's steps has the words of one from before: that is a new list."""
     if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
@@ -195,7 +205,7 @@ def brought_up(
         old = was.get(own, {})
         stands = ("after", "who", "why") if old.get("status") == one["status"] else ("after", "who")
         if own not in approved and one["step"] and _same(one["step"]) != _same(old.get("step", "")):
-            stands = ()
+            stands = ("after",) if one.get("id") == own and not anew else ()
         words = approved.get(own) or one["step"] or old.get("step", "")
         if own in approved and one["step"] and _same(one["step"]) != _same(words):
             reworded.append(own)

@@ -1,23 +1,27 @@
-import { Check, PencilSimple, X } from '@phosphor-icons/react'
+import { ArrowsOutSimple, Check, PencilSimple, X } from '@phosphor-icons/react'
 import { type ReactNode, type Ref, useRef, useState } from 'react'
 import { errorText, overWhat } from '../api/client'
 import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
 import { useApp } from '../state/store'
+import { focusShown } from '../views/rowEnd'
 import { cardKey, carry, useCardDraft } from './cardDrafts'
 import { Asked, PlanText } from './PlanWords'
 import { PlanAdd, PlanSteps, usePlanSteps } from './PlanSteps'
-import { askedIn, isShort, planSteps, planParts, plannedBy, unlisted } from './planText'
+import { askedIn, isShort, meanwhilePlan, planSteps, planParts, plannedBy, stalePlan, unlisted } from './planText'
 
 interface Props {
   /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
   run: Run
   /** A later turn has started since: it can only be turned down (the server says the same). */
   stale?: boolean
+  /** An answer after it is being written: the plan may go on waiting under that one. */
+  meanwhile?: boolean
   /** It stands without its answer (Work): the card holds the plan's text itself, in a part that scrolls. */
   alone?: boolean
   /** The chat it is of; none: the open one. */
   chat?: string
+  openChat?: (chat: string) => Promise<void>
   /** Approve (`text`: the plan as edited) or reject (`text`: why). `overBudget`: the user's word to start the work over the month's budget. */
   onDecide: (decision: 'approve' | 'reject', text?: string, overBudget?: boolean) => Promise<void>
 }
@@ -77,11 +81,17 @@ const decided = (plan: Plan, children: ReactNode) => (
   </div>
 )
 
+/** Not to be chosen from while an answer writes: its messages come under the card and make it anew. The line there then. */
+function whileWriting(run: Run, plan: NonNullable<Run['plan']>, meanwhile: boolean) {
+  if (!run.plan_turn && !TERMINAL.has(run.status)) return `The ${nameOf(plan)} waits for you once this answer ends.`
+  return meanwhile && meanwhilePlan(nameOf(plan))
+}
+
 /**
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
  * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
-export function PlanCard({ run, stale = false, alone = false, chat, onDecide }: Props) {
+export function PlanCard({ run, stale = false, meanwhile = false, alone = false, chat, openChat, onDecide }: Props) {
   const plan = run.plan
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
@@ -95,11 +105,11 @@ export function PlanCard({ run, stale = false, alone = false, chat, onDecide }: 
   // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
   const own = !run.plan_turn
   if (plan.status !== 'proposed') return decided(plan, own && whole(plan))
-  // (Not to be chosen from while the answer still writes: its messages come under the card and make it anew.)
-  if (own && !TERMINAL.has(run.status))
+  const waits = whileWriting(run, plan, meanwhile)
+  if (waits)
     return (
       <div role="note" className="msg-status mono">
-        The {nameOf(plan)} waits for you once this answer ends.
+        {waits}
       </div>
     )
   const above = stale ? plan.text : unlisted(plan.text)
@@ -110,15 +120,15 @@ export function PlanCard({ run, stale = false, alone = false, chat, onDecide }: 
           <PlanText waits>{above}</PlanText>
         </div>
       )}
-      <Proposed plan={plan} stale={stale} alone={alone} chat={chat} run={run.id} onDecide={onDecide} />
+      <Proposed plan={plan} run={run.id} {...{ stale, alone, chat, openChat, onDecide }} />
     </>
   )
 }
 
 function whatNext(stale: boolean, what: string): string {
-  if (stale) return `A later message has started since this ${what}: reject it, or ask again.`
+  if (stale) return stalePlan(what)
   if (what === 'design') return 'Approve here, or write what you want changed: the design is made anew.'
-  return 'Approve here. A new message leaves this plan behind.'
+  return 'Approve here. You can still write: this plan waits until a new one or other work takes its place.'
 }
 
 /** The user's word on a plan, on its way: `over` - the server held the work back over the month's budget: the user is asked. */
@@ -145,16 +155,16 @@ function useDecide(card: string, onDecide: Props['onDecide']) {
   return { busy, error, over, setOver, decide }
 }
 
-type ProposedProps = Pick<Props, 'stale' | 'alone' | 'chat' | 'onDecide'> & { plan: Plan; run: string }
+type ProposedProps = Omit<Props, 'run'> & { plan: Plan; run: string }
 
-function Proposed({ plan, stale = false, alone, chat, run, onDecide }: ProposedProps) {
+function Proposed({ plan, stale = false, alone, chat, openChat, run, onDecide }: ProposedProps) {
   const open = useApp(s => s.conv?.conversation.id ?? '')
   const card = cardKey(chat ?? open, run)
   const what = nameOf(plan)
   const steps = usePlanSteps(plan.text, `${card}add`)
   // (Each is there again where it was left half written, its box with it.)
   const edit = useCardDraft(`${card}edit`, steps.text ?? plan.text)
-  const [editing, setEditing] = useState(!!useApp.getState().drafts[`${card}edit`])
+  const [editing, setEditing] = useState(edit.changed)
   // Why it is turned down: asked once Reject is pressed.
   const why = useCardDraft(`${card}why`)
   const [asked, setAsked] = useState(!!why.value)
@@ -200,6 +210,13 @@ function Proposed({ plan, stale = false, alone, chat, run, onDecide }: ProposedP
       )}
       <Words
         {...{ what, stale, editing, asked, busy, approval }}
+        onWide={async () => {
+          if (chat && openChat) await openChat(chat)
+          const app = useApp.getState()
+          if (app.conv?.conversation.id !== (chat ?? open)) return
+          app.showTab(`draft:${run}`)
+          focusShown()
+        }}
         at={approveButton}
         onApprove={() => void decide('approve', approval.text)}
         onEdit={() => setEditing(true)}
@@ -238,6 +255,7 @@ function Words({
   at: Ref<HTMLButtonElement>
   onApprove: () => void
   onEdit: () => void
+  onWide: () => void
   onReject: () => void
 }) {
   return (
@@ -263,6 +281,10 @@ function Words({
       <button type="button" className="btn btn-small" disabled={p.busy} onClick={p.onReject}>
         <X size={13} />
         {p.asked ? `Reject ${p.what}` : 'Reject'}
+      </button>
+      <button type="button" className="btn btn-small" onClick={p.onWide}>
+        <ArrowsOutSimple size={13} />
+        Open wide
       </button>
     </div>
   )

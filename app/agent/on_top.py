@@ -223,11 +223,38 @@ class OnTopMixin:
         self._telling.add(task := asyncio.create_task(later()))
         task.add_done_callback(self._telling.discard)
 
-    async def _card_look(self: "AgentRunner", merge_id: str) -> None:
+    def others_looked_at(self: "AgentRunner", merge_id: str, project_id: str, root: Path) -> None:
+        """A card's work went into the project: the other cards waiting there, as git has them now -
+        it may be in their way, and the user would learn it only on pressing Merge."""
+        with self._factory() as session:
+            others = session.scalars(
+                select(Merge.id)
+                .join(Run, Run.id == Merge.run_id)
+                .join(Conversation, Conversation.id == Run.conversation_id)
+                .where(
+                    Conversation.project_id == project_id,
+                    Merge.id != merge_id,
+                    Merge.status == "interrupted",
+                    Merge.kept_in.is_not(None),
+                )
+            ).all()
+
+        async def looks() -> None:
+            for one in others:
+                async with self._way_in(root):  # (this one's own way in is over)
+                    pass
+                await self._card_look(one, clear=True)
+
+        if others:
+            self._telling.add(task := asyncio.create_task(looks()))
+            task.add_done_callback(self._telling.discard)
+
+    async def _card_look(self: "AgentRunner", merge_id: str, clear: bool = False) -> None:
         """A waiting card that something was in the way of, as git has it now: a commit of the
         user's own by hand tells KOLONİ nothing (K60). Nothing is merged. The card stays as it is
         where its branch is no longer as it shows it, or git does not say: its Merge says that. Nor
-        is it looked at while a merge of its project runs."""
+        is it looked at while a merge of its project runs. `clear`: one nothing was in the way of
+        too."""
         from app.agent import BRANCH_ON_YOURS  # (it imports this)
 
         with self._factory() as session:
@@ -235,7 +262,7 @@ class OnTopMixin:
             state, kept_in, waits = dict(merge.branch or {}), merge.kept_in, merge.taken
             if merge.status != "interrupted" or not kept_in or not (waits or {}).get("waits"):
                 return
-            if not (state.get("dirty") or state.get("conflicts")):
+            if not (clear or state.get("dirty") or state.get("conflicts")):
                 return
             run = session.get_one(Run, merge.run_id)
             project = session.get_one(

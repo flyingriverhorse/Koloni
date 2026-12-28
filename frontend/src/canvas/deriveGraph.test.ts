@@ -12,7 +12,6 @@ import {
   run,
   toolCall,
   userMessage,
-  waitingChange,
 } from '../test-fixtures'
 import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
 
@@ -348,21 +347,20 @@ test('a waiting agent calls the Lead the Orchestrator, and an old chat’s team 
 test('the agent that asked is the one that shows the approval', () => {
   const g = tree('running', {
     runs: [run('r', 'waiting_approval')],
-    fileChanges: [fileChange('f1', 'r', { status: 'proposed', agent_id: 'kid' })],
+    commands: [command('k', 'r', { status: 'proposed', agent_id: 'kid' })],
   })
   expect(activityOf(g, 'agent:kid')).toBe('Waits for your approval')
   expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
 })
 
 test('G40: an Orchestrator whose card waits waits for you, not for a sub-agent', () => {
-  // (0.2.1's k-ag-kartsiz: a web request no longer waits on a card - a CLI's change still does)
-  const asked = waitingChange('w1', 'r', { agent_id: 'lead' })
+  const asked = command('w1', 'r', { agent_id: 'lead', status: 'proposed' })
   const g = deriveGraph(
     convState({
       runs: [run('r', 'waiting_approval')],
       messages: [userMessage('r', 'x')],
       agents: [agent('r', 'waiting', { id: 'lead' })],
-      fileChanges: [asked],
+      commands: [asked],
     }),
   )
   expect(activityOf(g, 'agent:lead')).toBe('Waits for your approval')
@@ -370,7 +368,7 @@ test('G40: an Orchestrator whose card waits waits for you, not for a sub-agent',
     runs: [run('r', 'running')],
     messages: [userMessage('r', 'x')],
     agents: [agent('r', 'waiting', { id: 'lead' })],
-    fileChanges: [{ ...asked, status: 'rejected' }],
+    commands: [{ ...asked, status: 'rejected' }],
   })
   expect(activityOf(deriveGraph(answered), 'agent:lead')).toBe('Waiting for a sub-agent')
 })

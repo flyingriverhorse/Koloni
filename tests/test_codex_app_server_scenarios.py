@@ -4,7 +4,6 @@ is started, and its own review: `test_codex_own_check.py`."""
 
 import asyncio
 import json
-import time
 from functools import partial
 from pathlib import Path
 
@@ -21,7 +20,6 @@ from app.llm.model_native import (
     _heredoc_patch,
     _unwrapped,
 )
-from tests.conftest import scaled
 from tests.test_attachment_agents import FAKE_CODEX, answered, plan, record
 from tests.test_chat_flow import text
 from tests.test_claude_native import nothing_was_asked
@@ -54,18 +52,6 @@ def watched(client):
 
 def hello(project_dir):
     return (project_dir / "hello.py").read_text(encoding="utf-8")
-
-
-def proposed(client, cid, path):
-    """The change to `path` waiting for the user, once it is shown."""
-    until = time.monotonic() + scaled(10)  # (10 s fell short on CI's macOS, 27 Nov)
-    while time.monotonic() < until:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        waiting = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-        if [c["path"] for c in waiting] == [path]:
-            return waiting[0]
-        time.sleep(0.02)
-    raise AssertionError(f"no change to {path} was shown")
 
 
 # --- 5. Any other request is declined -------------------------------------------------------

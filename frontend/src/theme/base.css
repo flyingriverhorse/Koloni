@@ -689,12 +689,15 @@ p.hive-empty {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* (as the canvas's row beside it: one line under both) */
+  min-height: 40px;
   padding-right: 8px;
   border-bottom: 1px solid var(--border);
 }
 
 .chat-top .tabs {
   flex: 1;
+  align-self: stretch;
   border-bottom: 0;
 }
 
@@ -836,10 +839,6 @@ p.hive-empty {
   height: 7px;
   border-radius: 50%;
   background: var(--accent-fill);
-}
-
-.view-dot-waits {
-  background: var(--warn);
 }
 
 /* Over the canvas, all of it beside the open chat's column: the Workspace, or the file on the tab shown. (Left of the
@@ -1765,6 +1764,51 @@ button.turn-name:hover {
   overflow-wrap: anywhere;
 }
 
+.md-shots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block: 6px;
+}
+
+.md-shots > * {
+  flex: 1 1 max(130px, calc(50% - 5px));
+  min-width: 0;
+}
+
+.md-shot {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-note);
+  text-align: left;
+  cursor: pointer;
+}
+
+.md-shots > span {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+/* Whole, a phone's tall one too: what changed may stand at its foot. */
+.md-shot img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  margin-bottom: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.md-shot:hover img {
+  border-color: var(--accent);
+}
+
 .markdown > :first-child {
   margin-top: 0;
 }
@@ -2056,6 +2100,50 @@ button.turn-name:hover {
   overflow: auto;
 }
 
+/* Only the body scrolls. Leave room for the action row when tabbing through a long plan. */
+.chat > .ask-card {
+  min-width: 0;
+  max-height: 45%;
+  overflow: hidden;
+  border-left: 3px solid var(--accent-fill);
+  margin-bottom: 8px;
+}
+
+.chat > .ask-card .ask-head {
+  flex: none;
+}
+
+.ask-page {
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scroll-padding-bottom: 5rem;
+}
+
+.ask-page > .cmd-approval {
+  border: none;
+}
+
+.ask-page .plan-long {
+  max-height: none;
+  overflow: visible;
+}
+
+.ask-page > .cmd-approval > .change-actions,
+.ask-page .ask-foot {
+  position: sticky;
+  bottom: 0;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  padding-block: 6px;
+}
+
+.ask-page:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .ask-card[hidden] {
   display: none;
 }
@@ -2212,6 +2300,7 @@ button.turn-name:hover {
 }
 
 .ask-line-waits {
+  flex: none;
   color: var(--warn);
 }
 

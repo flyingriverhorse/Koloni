@@ -29,11 +29,17 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.getByLabel('Message', { exact: true }).fill('give the stripe key, 91')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    const card = chat.locator('.cmd-approval').filter({ hasText: 'asks for STRIPE_API_KEY' })
+    const card = chat.locator('#ask-card .cmd-approval').filter({ hasText: 'asks for STRIPE_API_KEY' })
     await expect(card).toContainText('“to charge the test card”')
     const pieces = await card.evaluate(contrasts)
     expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
     await card.getByLabel('Value of STRIPE_API_KEY').fill(VALUE)
+    await chat.getByRole('button', { name: 'Fold the card' }).click()
+    await chat
+      .getByRole('tabpanel')
+      .getByRole('button', { name: /Give a secret/ })
+      .press('Enter')
+    await expect(card.getByLabel('Value of STRIPE_API_KEY')).toHaveValue(VALUE)
     await shot(card, `91-secret-card-${theme}`)
     await card.getByRole('button', { name: 'Give' }).click()
 

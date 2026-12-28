@@ -42,8 +42,6 @@ from tests.conftest import TERMINAL, Gate
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN, TestClient
 from tests.test_agent_commands import cmd
-from tests.test_attachment_agents import send
-from tests.test_attachments import attach
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, write
@@ -51,7 +49,6 @@ from tests.test_claude_native import (  # noqa: F401  (`claude_app`: a fixture)
     STANDING_WRITE,
     claude_app,
 )
-from tests.test_codex_resume import link
 from tests.test_discussion import TWO, discuss
 from tests.test_max_agents import cancel, queued
 from tests.test_migration_0002 import _config
@@ -63,8 +60,7 @@ from tests.turn_helpers import until as until_true
 
 TRACED = {"X-Trace": "1"}  # (a request with a header: its card waits at Full auto)
 AGENT_OVER = {"completed", "failed", "cancelled", "rejected", "interrupted"}
-# (0.2.1's k-yol-kartsiz: a write of KOLONİ's own waits on no card - `.github/` is the judge's, and
-# with no judge model here it runs; a change waiting while the project is full is a CLI's alone)
+# Include a steering path. Without a judge model here its write goes through immediately.
 FILES = ("a.txt", ".github/AGENTS.md", "docs/c.md")
 # (each a search of the whole folder while it holds a secret: a card at Full auto offering a rule)
 COMMANDS = ("rg TODO", "rg FIXME", "grep -rn TODO .", "rg -n XXX", "grep -r FIXME .")
@@ -275,12 +271,9 @@ def test_sub_agents_opened_in_one_step_all_get_a_place_under_a_limit_of_one(
 # --- many small turns ----------------------------------------------------------------------
 
 
-def _decide(client, runner, dice, first: dict[str, list], picks, met: list):
+def _decide(client, runner, dice, picks, met: list):
     """Say something, by the dice, to whatever waits for the user right now - or leave
     it for the next look. (Read from the runner: faster than three snapshots a look.)
-    `first`: what the first cards of a kind are told, in turn, before the dice - each answer
-    the test asserts on is given at least once, whatever the dice throw (under load "Always
-    run" was never thrown once). One answered too late (409) is given to the next card.
     A question with options (KOLONİ's own card) is told one of them, by `picks` - dice of its
     own, so the others throw as before -, and kept in `met` with what it said and got."""
 
@@ -290,19 +283,10 @@ def _decide(client, runner, dice, first: dict[str, list], picks, met: list):
         except RuntimeError:  # it changed while it was read from this thread
             return []
 
-    def told(kind: str, one: str, thrown):
-        forced = bool(first[kind])
-        word = first[kind].pop(0) if forced else thrown()
-        verb, body = word if isinstance(word, tuple) else (word, None)
-        answer = client.post(f"/api/{kind}/{one}/{verb}", json=body)
-        if forced and answer.status_code == 409:
-            first[kind].insert(0, word)
-        return answer
-
-    yes = lambda: "approve" if dice.random() < 0.7 else "reject"  # noqa: E731
-    # (0.2.1: no command and no sub-agent waits on the user - each runs or is refused as it is met)
-    sent = [told("file-changes", one, yes) for one in some(runner._decisions)]
-    sent += [told("merges", one, yes) for one in some(runner._merge_decisions)]
+    sent = [
+        client.post(f"/api/merges/{one}/{'approve' if dice.random() < 0.7 else 'reject'}")
+        for one in some(runner._merge_decisions)
+    ]
 
     for one in some(runner._answers):
         with client.app.state.session_factory() as session:
@@ -426,10 +410,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     stops = random.Random(seed * limit)
     stop_in = dict.fromkeys(cids, 0)  # (0: not stopped)
     picks, met = random.Random(seed + 7 * limit), []  # (a card's option, by dice of its own)
-    first: dict[str, list] = {
-        "file-changes": ["approve", "reject"],
-        "merges": [],
-    }
     # Stuck, not slow: a busy machine takes longer for all of them (55-65 s alone, past a
     # total of 150 s in a full run), but a line that moves ends a turn every so often.
     moved_on = time.monotonic()
@@ -458,7 +438,7 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
             )
             assert client.patch(where, json=new).status_code == 200
             moved += 1
-        _decide(client, runner, dice, first, picks, met)
+        _decide(client, runner, dice, picks, met)
         time.sleep(0.002)
 
     assert too_many == []  # nobody let in beyond a limit
@@ -921,81 +901,6 @@ def _a_full_project(make_client, project_dir, first_step, executor=None):
     run_b = go(client, b)
     held.wait_partial()
     return client, held, snap, (a, run_a), (b, run_b)
-
-
-def _a_full_project_saving(make_client, project_dir):
-    """A's lead waits on the one change card there is: a file the user attached, saved where later
-    turns obey it. B's lead has the one place."""
-    held = Gate()
-    client, _model = make_client({"Lead": [held.step(text("B done")), text("A done")]})
-    client.headers["Origin"] = ORIGIN
-    pid = limited(client, project_dir, 1)
-    a, b = talk(client, pid), talk(client, pid)
-    for folder in (".claude", "docs"):
-        (project_dir / folder).mkdir()
-    link(project_dir / "docs" / "attachments", project_dir / ".claude")
-    note = attach(client, a, "note.txt", b"hello\n").json()
-    run_a = send(client, a, "keep it", note["id"], save_to_project=True)
-    snap = until(client, a, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
-    run_b = go(client, b)
-    held.wait_partial()
-    return client, held, snap, (a, run_a), (b, run_b)
-
-
-def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
-    make_client, wait_run, project_dir
-):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_saving(make_client, project_dir)
-    change = snap["file_changes"][0]["id"]
-    assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
-    # A second click, and a reload: decided, not to be decided again, and not made yet.
-    assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    assert client.post(f"/api/file-changes/{change}/reject").status_code == 409
-    snap = queued(client, a)
-    assert [c["status"] for c in snap["file_changes"]] == ["approved"]
-    assert not list((project_dir / ".claude").iterdir())
-    held.release()
-    wait_run(client, b, run_b)
-    snap = wait_run(client, a, run_a)
-    assert [c["status"] for c in snap["file_changes"]] == ["applied"]
-    (kept,) = (project_dir / ".claude").iterdir()
-    assert kept.read_bytes() == b"hello\n"
-
-
-def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
-    make_client, wait_run, project_dir
-):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_saving(make_client, project_dir)
-    change = snap["file_changes"][0]["id"]
-    assert _at_once(client, f"/api/file-changes/{change}/reject")["status"] == "rejected"
-    assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    held.release()
-    wait_run(client, b, run_b)
-    snap = wait_run(client, a, run_a)
-    assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert snap["runs"][0]["status"] == "completed"
-    assert not list((project_dir / ".claude").iterdir())
-
-
-def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
-    make_client, wait_run, project_dir
-):
-    """...nor called "rejected", which is the user's own no: it was never made, and when
-    the yes was said stays on its record."""
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_saving(make_client, project_dir)
-    change = snap["file_changes"][0]["id"]
-    said = _at_once(client, f"/api/file-changes/{change}/approve")
-    assert said["status"] == "approved" and said["decided_at"]
-    queued(client, a)
-    cancel(client, run_a)
-    snap = wait_run(client, a, run_a)
-    assert snap["runs"][0]["status"] == "cancelled"
-    assert [(c["status"], c["decided_at"]) for c in snap["file_changes"]] == [
-        ("discarded", said["decided_at"])
-    ]
-    assert not list((project_dir / ".claude").iterdir())
-    held.release()
-    wait_run(client, b, run_b)
 
 
 def _at_once(client, path, **body):

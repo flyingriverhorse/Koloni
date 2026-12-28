@@ -1299,18 +1299,22 @@ class Browser:
         return await self.where()
 
 
-def sweep(folder: Path, keep: set[str]) -> None:
+def sweep(folder: Path, keep: set[str], pictures: Callable[[], set[str]] = set) -> None:
     """Profiles a browser left when KOLONİ was killed (`profile-<agent>`): taken away, but
     not one of a browser at work now (`keep`, by agent); and screenshots older than
-    SHOTS_KEPT (a site's page may show what is the user's own)."""
+    SHOTS_KEPT unless an answer still names them."""
     for profile in folder.glob("profile-*"):
         if profile.name.removeprefix("profile-") not in keep:
             shutil.rmtree(profile, ignore_errors=True)
     old = time.time() - SHOTS_KEPT
+    named = None
     for shot in folder.glob("shots/*.png"):
         with contextlib.suppress(OSError):
             if shot.stat().st_mtime < old:
-                shot.unlink()
+                if named is None:
+                    named = pictures()
+                if shot.name not in named:
+                    shot.unlink()
 
 
 def sweep_images(folder: Path) -> None:

@@ -48,8 +48,8 @@ FROM_PROJECT = {
 # project - added or changed - and a chat's model (`CHAT_OWN`, by its fields: `patch`).
 OWN_ONLY = {
     "POST": re.compile(
-        r"(?:https?://[^/]+)?/api/(?:(?:commands|agents|tool-calls|file-changes)"
-        r"/[^/]+/(?:approve|reject|revert)|discussions/[^/]+/posts"
+        r"(?:https?://[^/]+)?/api/(?:(?:commands|agents|tool-calls)/[^/]+/(?:approve|reject|revert)"
+        r"|file-changes/[^/]+/revert|discussions/[^/]+/posts"
         r"|providers|providers/[^/]+/default|roles|roles/[^/]+/reset|projects"
         r"|conversations/[^/]+/(?:messages|attachments(?:/project)?))"
     ),

@@ -26,7 +26,7 @@ To make sure that other agents do the changes, take the tools for it from the Or
 **Tools** tab, untick **Write files**, **Edit files** and **Diagram pictures**. A command can change files too: untick
 **Run commands** as well if nothing may slip through ([What a role may do](roles.md#what-a-role-may-do)).
 
-A role you never want opened: switch it off on the Agents page ([Roles](roles.md#the-roles)).
+Switch a role off on [**Agents**](roles.md#the-roles) to keep the Orchestrator from choosing it unless you name it.
 
 ## Examples
 

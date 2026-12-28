@@ -1,3 +1,5 @@
+import hashlib
+
 import pytest
 
 from app.agent import recover_interrupted
@@ -106,6 +108,49 @@ def test_restart_marks_open_work_interrupted_and_runs_nothing(tmp_path):
     assert not (tmp_path / "f.txt").exists()
 
 
+def test_restart_recognises_a_saved_attachment_by_its_bytes(tmp_path):
+    db = tmp_path / "r.db"
+    upgrade_db(db)
+    factory = make_session_factory(make_engine(db))
+    seed(factory, tmp_path)
+    data = b"\x89PNG\r\n\x1a\n"
+    (tmp_path / "shot.png").write_bytes(data)
+    with factory() as s:
+        change = s.get_one(FileChange, "f")
+        change.path, change.after_from = "shot.png", "attachment"
+        change.after_sha = hashlib.sha256(data).hexdigest()
+        s.commit()
+    recover_interrupted(factory)
+    with factory() as s:
+        assert s.get_one(FileChange, "f").status == "applied"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "written"),
+    [
+        ("proposed", "rejected", False),
+        ("approved", "discarded", False),
+        ("proposed", "applied", True),
+    ],
+)
+def test_restart_settles_file_changes_even_when_all_runs_ended(tmp_path, before, after, written):
+    db = tmp_path / "r.db"
+    upgrade_db(db)
+    factory = make_session_factory(make_engine(db))
+    seed(factory, tmp_path)
+    with factory() as s:
+        for run in s.query(Run):
+            run.status = "completed"
+        change = s.get_one(FileChange, "f")
+        change.status, change.after_sha = before, hashlib.sha256(b"x").hexdigest()
+        s.commit()
+    if written:
+        (tmp_path / "f.txt").write_bytes(b"x")
+    assert recover_interrupted(factory) == 0
+    with factory() as s:
+        assert s.get_one(FileChange, "f").status == after
+
+
 def test_app_startup_recovers_and_the_conversation_is_usable_again(tmp_path):
     settings = load_settings({"KOLONI_RUNTIME_ROOT": str(tmp_path / "rt")})
     upgrade_db(settings.db_path)
@@ -117,8 +162,6 @@ def test_app_startup_recovers_and_the_conversation_is_usable_again(tmp_path):
         assert [r["status"] for r in snap["runs"]] == ["interrupted", "interrupted", "completed"]
         assert snap["file_changes"][0]["status"] == "rejected"
         assert model.calls == []  # nothing was re-run
-        approve = client.post("/api/file-changes/f/approve")
-        assert approve.status_code == 409
     assert not (tmp_path / "f.txt").exists()
 
 

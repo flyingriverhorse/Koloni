@@ -189,8 +189,12 @@ def put(path: Path, text: str) -> None:
                 time.sleep(0.01)
 
 
+saving = threading.Lock()
+
+
 def save() -> None:
-    put(Path(plan["record"]), json.dumps(record))
+    with saving:  # (what one thread read of the record is not written over what the other added)
+        put(Path(plan["record"]), json.dumps(record))
 
 
 def emit(event: dict) -> None:

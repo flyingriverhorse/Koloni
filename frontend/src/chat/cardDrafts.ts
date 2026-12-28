@@ -1,4 +1,4 @@
-import { type ChangeEvent, useRef, useState } from 'react'
+import { type ChangeEvent, useRef } from 'react'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { sentRanges, typedInput } from './pastedMarks'
@@ -20,7 +20,8 @@ export async function carry(boxes: string[], send: () => Promise<void>): Promise
   const sent = useApp.getState().drafts
   try {
     await send()
-    for (const box of boxes) if (useApp.getState().drafts[box] === sent[box]) useApp.getState().setDraft(box, '')
+    for (const box of boxes)
+      if (sent[box] && useApp.getState().drafts[box] === sent[box]) useApp.getState().setDraft(box, '')
   } finally {
     for (const box of boxes) onWay.delete(box)
     // (Its card may have gone first: a refused answer's words have none to stay on.)
@@ -95,27 +96,23 @@ function append(chat: string, from: string) {
  * the draft before.
  */
 export function useCardDraft(key: string, base = '', whole = (value: string, _was: string) => value) {
-  const draft = useApp(s => s.drafts[key] ?? '')
+  const draft = useApp(s => s.drafts[key])
   const setDraft = useApp(s => s.setDraft)
-  const [changed, setChanged] = useState(!!draft)
   // (A paste's text arrives as the change after it, sometimes as typing.)
   const pasting = useRef(false)
   return {
     // (Typed in the same card open elsewhere, it is there: one draft.)
-    value: changed || draft ? draft : base,
-    set: (text: string) => {
-      setChanged(true)
-      setDraft(key, text, true)
-    },
+    value: draft ?? base,
+    changed: draft !== undefined,
+    set: (text: string) => setDraft(key, text, true),
     on: {
       onPaste: () => void (pasting.current = true),
       onKeyDown: () => void (pasting.current = false),
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const typed = !pasting.current && typedInput((event.nativeEvent as InputEvent).inputType)
         pasting.current = false
-        if (!changed && !draft) setDraft(key, base)
-        setChanged(true)
-        setDraft(key, whole(event.target.value, draft), typed)
+        if (draft === undefined) setDraft(key, base)
+        setDraft(key, whole(event.target.value, draft ?? ''), typed)
       },
     },
   }

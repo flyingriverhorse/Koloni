@@ -104,7 +104,7 @@ export function ViewerHead(p: HeadProps) {
 
 /** Under More: what else can be done with the file. */
 function moreOf({ viewer, inGit, onHistory }: HeadProps, onRefused: (why: string | null) => void): Entry[] {
-  const { projectId, path, branch, change, who, hasGit, onDecide } = viewer
+  const { projectId, path, branch, change, who, hasGit, onRevert } = viewer
   const mine = !branch && !outside(path)
   const ask = (what: 'reveal' | 'open-file') => () => {
     onRefused(null)
@@ -124,7 +124,7 @@ function moreOf({ viewer, inGit, onHistory }: HeadProps, onRefused: (why: string
         name: 'Put it back as it was',
         act: () => {
           onRefused(null)
-          onDecide('revert').catch(error => onRefused(errorText(error)))
+          onRevert().catch(error => onRefused(errorText(error)))
         },
         rule: `Before ${who ?? 'an agent'} changed it`,
       },

@@ -21,10 +21,8 @@ const ownTime = (run: Run) =>
   took(run.started_at && run.ended_at ? Date.parse(run.ended_at) - Date.parse(run.started_at) : null)
 
 /** What of the turn is left for you, in words ('': nothing). */
-const leftOpen = (merges: number, proposed: boolean, serving: boolean) =>
-  [merges > 0 && 'changes to take in or discard', proposed && 'changes to approve', serving && 'a server running']
-    .filter(Boolean)
-    .join(', ')
+const leftOpen = (merges: number, serving: boolean) =>
+  [merges > 0 && 'changes to take in or discard', serving && 'a server running'].filter(Boolean).join(', ')
 
 /**
  * The questions the turn's agents put to you ('': none). Not KOLONİ's own cards (leave for a tool),
@@ -145,10 +143,9 @@ function DetailsTable({
 /** What of these answers is left for you, in words ('': nothing). */
 function leftIn(state: ConvState, ids: string[]): string {
   const merges = state.merges.filter(m => ids.includes(m.run_id) && (m.status === 'pending' || isKept(m))).length
-  const proposed = state.fileChanges.some(f => ids.includes(f.run_id) && f.status === 'proposed')
   // (a server it started keeps running after it: slice 42b)
   const serving = state.commands.some(c => ids.includes(c.run_id) && c.keep_running && c.status === 'running')
-  return leftOpen(merges, proposed, serving)
+  return leftOpen(merges, serving)
 }
 
 /**

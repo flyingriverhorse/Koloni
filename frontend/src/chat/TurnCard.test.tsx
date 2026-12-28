@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { when } from '../canvas/turns'
@@ -14,7 +14,55 @@ const answer = assistantMessage('m', 'r', 'It is **done**: see `a.py`.')
 beforeEach(() => useVoice.setState({ ...DEFAULTS, speaking: null, stops: 0, fromStart: {} }))
 afterEach(() => useVoice.setState({ speaking: null }))
 
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), replyTopic: 't' }
+
+const ask = { name: 'Ask another model' }
+const check =
+  'Have an agent on a model from another company check your last answer: what is wrong in it, and what is missing? It should look at the files and the facts itself, not take your word. Tell me what it found, in the language we speak here.'
+
+test('only the last answer offers to ask another model, appending once and focusing the box', async () => {
+  const old = assistantMessage('old', 'o', 'First answer')
+  const state = convState({
+    runs: [run('o', 'completed', { topic_id: 't' }), run('r', 'completed', { topic_id: 't' })],
+    agents: [agent('o', 'completed'), agent('r', 'completed')],
+    messages: [userMessage('o', 'one'), old, userMessage('r', 'two'), answer],
+  })
+  useApp.setState({ conv: state, drafts: { c: 'Keep me' } })
+  render(
+    <>
+      <MessageList {...handlers} state={state} />
+      <textarea className="composer-input" />
+    </>,
+  )
+  const last = screen.getByRole('button', ask)
+  expect(last.closest('article')).toHaveAttribute('data-run', 'r')
+  expect(last).toHaveAttribute('title', ask.name)
+  await userEvent.click(last)
+  await userEvent.click(last)
+  expect(useApp.getState().drafts.c).toBe(`Keep me\n\n${check}`)
+  await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
+})
+
+test('only a finished answer in the open writable chat offers another model', () => {
+  const state = convState({
+    runs: [run('r', 'completed', { topic_id: 't' })],
+    agents: [agent('r', 'completed')],
+    messages: [userMessage('r', 'go'), answer],
+  })
+  useApp.setState({ conv: state })
+  const { rerender } = render(<MessageList {...handlers} state={state} />)
+  expect(screen.getByRole('button', ask)).toBeVisible()
+  rerender(<MessageList {...handlers} state={{ ...state, runs: [run('r', 'running', { topic_id: 't' })] }} />)
+  expect(screen.queryByRole('button', ask)).toBeNull()
+  rerender(
+    <MessageList {...handlers} state={{ ...state, agents: [agent('r', 'completed', { role_name: 'Writer' })] }} />,
+  )
+  expect(screen.queryByRole('button', ask)).toBeNull()
+  rerender(<MessageList {...handlers} state={{ ...state, conversation: { ...state.conversation, archived_at: AT } }} />)
+  expect(screen.queryByRole('button', ask)).toBeNull()
+  rerender(<MessageList {...handlers} state={{ ...state, conversation: { ...state.conversation, id: 'other' } }} />)
+  expect(screen.queryByRole('button', ask)).toBeNull()
+})
 
 test('the card names who answered, its model and the time of its last message; a card that waits says so in the time’s place', () => {
   const state = convState({

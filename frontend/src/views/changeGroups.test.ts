@@ -30,6 +30,7 @@ test('the groups go by what you have to do, top to bottom', () => {
   expect(GROUPS).toEqual([
     'Waits for you',
     'At work',
+    'Proposed',
     'Kept',
     'In the project',
     'Not by an agent',
@@ -44,7 +45,7 @@ test('each state of a change lands in the group of what you have to do about it,
     changes: statuses.map((status, n) => fileChange(`f${n}`, 'r', { path: `${status}.txt`, status, diff: '+b' })),
   })
   expect(got.map(r => [r.path, r.group, r.words])).toEqual([
-    ['proposed.txt', 'Waits for you', 'changed'],
+    ['proposed.txt', 'Proposed', 'changed'],
     ['approved.txt', 'In the project', 'changed, yes given, not made yet'],
     ['applied.txt', 'In the project', 'changed'],
     ['merged.txt', 'In the project', 'changed, put together with yours'],
@@ -151,10 +152,10 @@ test('the tree: each group a folder with its count, its lines in it, the files b
   })
   const flat = changeTree(got, false)
   expect(flat.map(f => [f.path, f.folder ?? false, f.meta, f.where])).toEqual([
-    ['Waits for you', true, '1', undefined],
+    ['Proposed', true, '1', undefined],
     ['Not by an agent', true, '1', undefined],
-    [expect.stringMatching(/^Waits for you\/[^/]+ · Lead$/), true, '', undefined],
-    [expect.stringMatching(/^Waits for you\/[^/]+ · Lead\/a\.py$/), false, 'changed', 'src'],
+    [expect.stringMatching(/^Proposed\/[^/]+ · Lead$/), true, '', undefined],
+    [expect.stringMatching(/^Proposed\/[^/]+ · Lead\/a\.py$/), false, 'changed', 'src'],
     ['Not by an agent/y.md', false, 'changed', 'docs/x'],
   ])
   expect(

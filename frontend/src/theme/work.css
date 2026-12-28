@@ -347,8 +347,7 @@
 }
 
 /* The chat's own card, on the frame's ground: no box in the box. */
-.wk-card .cmd-approval,
-.wk-card .chat-change {
+.wk-card .cmd-approval {
   gap: 12px;
   padding: 0;
   border: 0;
@@ -439,14 +438,6 @@
 /* (On the card's honey a changed line's number is too faint.) */
 .wk-card .diff-no {
   color: var(--text);
-}
-
-.wk-card .chat-change {
-  justify-content: center;
-}
-
-.wk-card .chat-change-path {
-  margin-right: 0;
 }
 
 .wk-card .cmd-approval-where {

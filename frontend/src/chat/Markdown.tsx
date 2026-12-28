@@ -1,4 +1,4 @@
-import type { Element } from 'hast'
+import type { Element, Root, RootContent } from 'hast'
 import {
   type ComponentProps,
   type ReactNode,
@@ -19,6 +19,7 @@ import { LONGEST_COLOURED, MOST_COLOURED, canColour, colour } from '../changes/h
 import { type PickedLines, useApp } from '../state/store'
 import { codeKind, fileNamed } from './codeKind'
 import { decoded, linkTo } from './projectLink'
+import { shotOf, shotUrl } from './toolSummary'
 
 /** The words being rendered, and whether they are written to their end: a mermaid block reads them to see whether its fence has closed yet. */
 const Source = createContext({ text: '', written: false })
@@ -146,15 +147,100 @@ function Code({ node, className, ...props }: ComponentProps<'code'> & ExtraProps
   return <code {...props} className={kind ? `md-${kind}` : className} />
 }
 
-/**
- * No image in a model's or an agent's words is drawn: drawing it would fetch its address
- * unasked - a way out for what the words carry, around every approval. A remote one stands
- * as its alt text and its address, which the user opens with a click of their own, in a
- * tab of its own; one with no address left (a `data:` image, or one the renderer will not
- * link to) as its alt text alone.
- */
-const components: Components = {
-  img: ({ src, alt }) => (
+const SHOT = /^\.koloni\/browser\/shots\/[a-f0-9]{8}-[a-f0-9]{8}\.png$/
+const gap = (node: RootContent) =>
+  (node.type === 'text' && !node.value.trim()) || (node.type === 'element' && node.tagName === 'br')
+
+type Parts = Element['children']
+const span = (children: Parts, className: string[] = []): Element => ({
+  type: 'element',
+  tagName: 'span',
+  properties: { className },
+  children,
+})
+const isShot = (node: RootContent) =>
+  node.type === 'element' && node.tagName === 'img' && SHOT.test(String(node.properties.src))
+const wordsOf = (node: RootContent): string =>
+  node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(wordsOf).join('') : ''
+/** "After (phone, dark):", a line that only names the picture under it. */
+const names = (parts: Parts) => !parts.some(isShot) && /^[^\n]{1,80}:$/.test(parts.map(wordsOf).join('').trim())
+
+// Keep consecutive pictures together across soft breaks, hard breaks, blank lines and the lines that name them.
+const groupShots = () => (root: Root) => {
+  let row: Element | undefined
+  /** The paragraph just before, where it only names what comes next. */
+  let named: Element | undefined
+  const grouped = (block: Element): Parts => {
+    const out: Parts = []
+    let said: Parts = []
+    const say = () => {
+      if (said.every(gap)) return
+      row = undefined
+      out.push(...said)
+    }
+    for (const child of block.children) {
+      if (!isShot(child)) {
+        said.push(child)
+        continue
+      }
+      const above = named && said.every(gap) ? named.children : names(said) ? said : []
+      if (above.length && above === named?.children) named.children = []
+      else if (!above.length) say()
+      if (!row) out.push((row = span([], ['md-shots'])))
+      row.children.push(above.length ? span([...above.filter(one => !gap(one)), child]) : child)
+      said = []
+      named = undefined
+    }
+    say()
+    return out
+  }
+  for (const block of root.children) {
+    if (gap(block)) continue
+    if (block.type !== 'element' || block.tagName !== 'p') row = named = undefined
+    else if (names(block.children)) named = block
+    else {
+      block.children = grouped(block)
+      named = undefined
+    }
+  }
+  root.children = root.children.filter(
+    block => block.type !== 'element' || block.tagName !== 'p' || block.children.length > 0,
+  )
+}
+
+function Screenshot({ path, caption }: { path: string; caption: string }) {
+  const cid = useApp(s => s.conv?.conversation.id)
+  const calls = useApp(s => s.conv?.toolCalls)
+  const call = useMemo(
+    () => calls?.find(c => c.origin === 'koloni' && c.name === 'browser_screenshot' && shotOf(c) === path),
+    [calls, path],
+  )
+  const [missing, setMissing] = useState<string>()
+  const url = cid && call && shotUrl(cid, call, path)
+  if (!url || missing === url) return <span className="md-image">[{caption}] picture no longer kept</span>
+  return (
+    <button type="button" className="md-shot" onClick={() => useApp.getState().openFiles(path)}>
+      <img src={url} alt="" onError={() => setMissing(url)} />
+      {caption}
+    </button>
+  )
+}
+
+// Fetching a model's address would let it send data without approval. Only a recorded call supplies a URL.
+function Image({ src, alt, node }: ComponentProps<'img'> & ExtraProps) {
+  const { text } = useContext(Source)
+  const linked = useContext(InLink)
+  const at = node?.position
+  // Markdown decodes escapes and entities, so check the spelling in the answer too.
+  if (
+    !linked &&
+    typeof src === 'string' &&
+    SHOT.test(src) &&
+    at &&
+    text.slice(at.start.offset, at.end.offset).endsWith(`](${src})`)
+  )
+    return <Screenshot path={src} caption={alt || 'image'} />
+  return (
     <span className="md-image">
       [{alt || 'image'}]
       {typeof src === 'string' && src && (
@@ -166,7 +252,11 @@ const components: Components = {
         </>
       )}
     </span>
-  ),
+  )
+}
+
+const components: Components = {
+  img: Image,
   a: Link,
   code: Code,
   pre: function Pre({ node, ...props }) {
@@ -327,7 +417,12 @@ export function Markdown({ children, written = false }: { children: string | nul
   const source = useMemo(() => ({ text: children ?? '', written }), [children, written])
   return (
     <Source.Provider value={source}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} urlTransform={urlTransform}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={children?.includes('.koloni/browser/shots/') ? [groupShots] : []}
+        components={components}
+        urlTransform={urlTransform}
+      >
         {children}
       </ReactMarkdown>
     </Source.Provider>

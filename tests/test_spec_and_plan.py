@@ -98,7 +98,8 @@ def test_slash_plan_with_a_job_plans_that_job_alone(make_client, wait_run, proje
     assert snap["conversation"]["plan_first"] == "off"
     for words in ("hello", "/planning is hard"):
         run = wait_run(client, cid, say(client, cid, words))["runs"][-1]
-        assert (run["plan_turn"], run["plan"]) == (False, None)
+        # (not a plan turn: the plan only goes on waiting under it)
+        assert (run["plan_turn"], run["plan"]["text"]) == (False, "1. Add it")
     assert "This turn is for a plan only" not in model.calls[-1][0]["content"]
 
 

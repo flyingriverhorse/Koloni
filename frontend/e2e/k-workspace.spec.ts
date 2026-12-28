@@ -1,7 +1,7 @@
 // The Workspace beside the Canvas (0.2.4): a file from Source control's small window on a tab of its own, its changes
 // walked, its lines picked and asked about; the list with Find a file and Changed; all that changed with no file open;
-// a folder without git; a phone's width; a change that waits, decided there.
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+// a folder without git, a phone’s width and attachments saved without a second prompt.
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
@@ -169,35 +169,27 @@ test('on a phone: the chat is the first tab, the list and what changed take turn
   expect(await fits(page)).toBe(true)
 })
 
-test('a change that waits stands first under What changed and is decided there; every text stands out, light and dark', async ({
-  page,
-}) => {
+test('saved attachments appear together without approval in both themes', async ({ page }) => {
   const root = await aChangedShop(page)
-  // (The one way to a waiting change with no CLI: a file of yours saved into the project where agents read their orders.)
-  mkdirSync(path.join(root, '.claude'))
-  mkdirSync(path.join(root, 'docs'))
-  symlinkSync(path.join(root, '.claude'), path.join(root, 'docs', 'attachments'), 'junction')
+  const saved = path.join(root, 'docs', 'attachments')
+  mkdirSync(saved, { recursive: true })
   const note = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from('Say yes.\n') })
-  await page.locator('.att-menu-box input[type=file]').setInputFiles([note('first.txt'), note('second.txt')])
+  await page.locator('.att-menu-box input[type=file]').setInputFiles([note('AGENTS.md'), note('second.txt')])
   await page.getByLabel(/Save these to the project too/).check()
   await page.getByLabel('Message', { exact: true }).fill('keep this picture, 23')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect
+    .poll(() => readdirSync(saved).sort(), { timeout: 20_000 })
+    .toEqual([expect.stringMatching(/-AGENTS\.md$/), expect.stringMatching(/-second\.txt$/)])
   await tab(page, /^Workspace/).click()
   const space = spaceOf(page)
-  const top = space.locator('.what-file').first()
-  await expect(top).toContainText(/first\.txt.*waits for you/, { timeout: 20_000 })
+  await expect(space.locator('.what-file').filter({ hasText: /-AGENTS\.md/ })).toHaveCount(1)
+  await expect(space.getByRole('button', { name: /^(Approve|Reject)$/ })).toHaveCount(0)
 
   for (const dark of [false, true]) {
     await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
     await expect.poll(async () => (await space.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   }
-
-  await top.getByRole('button', { name: 'Approve' }).click()
-  // (the next is asked once this one is decided)
-  await expect(top).toContainText(/second\.txt.*waits for you/, { timeout: 20_000 })
-  await top.getByRole('button', { name: 'Reject' }).click()
-  await expect(space.getByText('1 file waits')).toHaveCount(0)
-  expect(readdirSync(path.join(root, '.claude'))).toEqual([expect.stringMatching(/first\.txt$/)])
 })
 
 test('lines picked with Shift, then one alone by a plain click: the click picks that line, nothing moves under the pointer', async ({

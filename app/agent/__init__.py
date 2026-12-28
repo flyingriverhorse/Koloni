@@ -172,7 +172,7 @@ from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.planning_mixin import SWITCHED_OFF
+from app.agent.planning_mixin import PLAN_TURN, SWITCHED_OFF
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
@@ -220,7 +220,6 @@ from app.agent.words import (
     AGENT_TERMINAL,
     CANARY_REFUSED,
     CANARY_STOPPED,
-    CHANGE_REJECTED,
     NO_TRIGGER_ALLOWS,
     NOT_IN_A_COPY,
     NOT_ON_BRANCH_AGAIN,
@@ -333,7 +332,7 @@ from app.toolbox.tools import (
     run_read_tool,
 )
 from app.toolbox.tools import who_line as who_line
-from app.toolbox.tools_at_work import AT_WORK_TOOLS, DETAILS, PLAN_SHAPE
+from app.toolbox.tools_at_work import AT_WORK_TOOLS
 from app.workspace import (
     Workspace,
     WorkspaceError,
@@ -477,16 +476,7 @@ PART_GONE = (
     "gone or is a link now; it works in the whole project from this turn. Tell the "
     "user so in your answer."
 )
-PLAN_TURN = (
-    "This turn is for a plan only. Read and search the project as much as you need, but "
-    "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
-    f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
-    f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
-    "which role does which part, cases, checks, risks. The page folds that part away. The work "
-    "itself starts in a later turn, once the user has approved the plan."
-)
-# A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
-# and no turn of the app's makes one (`_old_trigger_turn`).
+# Triggers are gone since 0.1.10: a run one started (`runs.unattended`) never runs again.
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
 # Nor a side of a comparison (`runs.compare_id`): none is made since 0.1.12 (`_old_side_turn`).
 OLD_SIDE_TURN = (
@@ -776,9 +766,6 @@ class AgentRunner(
         # while it works (`_keep_fill` after). And the agents whose latest is about to go out.
         self._cli_live: dict[str, tuple[str, dict]] = {}
         self._live_due: dict[str, asyncio.TimerHandle] = {}
-        # file change id -> future resolved with "approve" or "reject"; and the id of a
-        # web search or request that was asked about -> "once", "always" or "reject"
-        self._decisions: dict[str, asyncio.Future[str]] = {}
         # What is shown on the user's desktop in a minute - one at a time (`_tell_done`).
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
@@ -1398,10 +1385,10 @@ class AgentRunner(
         taken in. The status and error as they stand after."""
         self._answered.add(run_id)
         if status == "completed":
-            # Before the turn is on record: what is found of it later is the written answer.
-            self._take_say(run_id, ctx)
+            self._take_say(run_id, ctx)  # (first: what is found of it later is the written answer)
             if t.planning:
                 self._take_plan(run_id, ctx, bool(t.strongest))
+        self._plan_goes_on(run_id)
         return status, error
 
     async def _lead_after(
@@ -3744,7 +3731,7 @@ class AgentRunner(
 
         # No await between writing the file and recording the outcome: the change
         # is either recorded as decided or was never started.
-        outcome, failure, payload = self._write_decided(change_id, "approve", ws, copy)
+        outcome, failure, payload = self._apply_write(change_id, ws, copy)
         self.bus.emit(cid, run_id, "file_change.updated", payload)
         if outcome == "applied":
             self._wrote(ctx, ws, planned.path, name, known)
@@ -3775,28 +3762,21 @@ class AgentRunner(
             raise ToolError(SHARED_WITH_PROJECT.format(path=planned.path))
         return ws
 
-    def _write_decided(
-        self, change_id: str, decision: str, ws: Workspace, copy: copies.Copy | None
+    def _apply_write(
+        self, change_id: str, ws: Workspace, copy: copies.Copy | None
     ) -> tuple[str, str, dict]:
-        """A change (`_write`) written, or on record as turned down: what came of it, why it
-        failed, and its record's event."""
+        """Apply the recorded change and return the outcome, any failure and the event."""
         failure = ""
         with self._factory() as session:
-            change = session.get(FileChange, change_id)
-            if decision == "reject":
-                # (Already on record where its agent had to stand in line first.)
-                change.status, change.decided_at = "rejected", change.decided_at or now()
+            change = session.get_one(FileChange, change_id)
+            try:
+                outcome = apply_change(session, ws, change, self.settings.runtime_root)
+            except WorkspaceError as exc:
+                outcome, failure = "failed", str(exc)
+            if outcome == "applied" and copy is not None:
+                # Written, in the copy: the project does not have it yet.
+                change.status, change.decided_at = "in_copy", None
                 session.commit()
-                outcome = "rejected"
-            else:
-                try:
-                    outcome = apply_change(session, ws, change, self.settings.runtime_root)
-                except WorkspaceError as exc:
-                    outcome, failure = "failed", str(exc)
-                if outcome == "applied" and copy is not None:
-                    # Written, in the copy: the project does not have it yet.
-                    change.status, change.decided_at = "in_copy", None
-                    session.commit()
             payload = file_change_out(change)
         return outcome, failure, payload
 
@@ -3817,8 +3797,6 @@ class AgentRunner(
             if copy is not None and owner:
                 done += self._told_of_copy(ctx, owner)
             return "succeeded", done
-        if outcome == "rejected":
-            return "denied", CHANGE_REJECTED.format(path=path)
         if outcome == "failed":
             return "failed", f"error: {failure}"
         return (

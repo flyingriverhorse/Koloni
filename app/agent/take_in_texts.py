@@ -12,63 +12,44 @@ from app.toolbox.tools_at_work import PR_WORDS
 TAKE_IN_SCHEMA = _fn(
     "take_in",
     "Decide work that waits: take it into the project, send it as a pull request, or discard it. "
-    "The user's uncommitted work in the same file is no reason to discard: way uncommitted puts "
-    "the agent's changes in beside it, with no commit. "
-    "An agent's finished work does not go in by itself: it "
-    "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
-    "still waiting, and whether it waits for the user. way merge (the default) brings its branch "
-    "into the project's branch here as one commit. way uncommitted writes only where each file it "
-    "changed is still what its agent began from. way pull_request pushes its branch to origin "
-    "on GitHub as one commit and opens a pull request into the project's branch; nothing is "
-    "merged here, the branch stays here unless its commits hold a secret KOLONİ knows, and the "
-    "push goes only where the user's words in this chat ask for a pull request or a push of "
-    "this work. way "
-    "discard leaves the work out of the project: its branch stays in git with all its commits, "
-    "and only its worktree folder is removed, with what git ignores there - a folder that holds "
-    "files not committed, or a project with no git, keeps its folder on disk. "
-    "Take it in when you judge it ready - never "
-    "where its facts say it waits for the user, nor where the user said they want to look at it "
-    "first or that it should not go in yet. KOLONİ runs no test before it goes in: its agent's "
-    "report says which tests it ran and how they went; you run the project's tests on this work "
-    "once it is in. Where the user wanted it in only "
-    "if the tests pass: if its agent's report says they failed or did not run, leave it - send it "
-    "back to its agent or tell the user; else take it in, run the project's tests, and if they "
-    "fail take it out again with the git tool's revert of the MERGED commit, and say so. Left "
-    "alone, it "
-    "waits for the user on its card. KOLONİ does the work and records that you decided, which "
-    "way, and on which words. This tool's result, for you and not for the user, begins with "
-    "MERGED (with its commit, where one was made), PUT IN (with no commit), PULL REQUEST (with "
-    "its address), PUSHED (sent, no pull "
-    "request opened yet), DISCARDED (with where the work is now), ALREADY IN, ALREADY DONE or "
-    "DECIDED (on its card meanwhile), or WAITS: <why> - then "
+    "An agent's finished work does not go in by itself: its facts stand under its report (WAITS: "
+    "...) or in the list of work still waiting. Take it in when you judge it ready - never where "
+    "its facts say it waits for the user, nor where the user said they want to look at it first or "
+    "that it should not go in yet. KOLONİ runs no test: its agent's report says which ran; you run "
+    "the project's tests once it is in. Where the user wanted it in only if the tests pass: if the "
+    "report says they failed or did not run, leave it - send it back to its agent or tell the "
+    "user; else take it in, run them, and if they fail take it out again with the git tool's "
+    "revert of the MERGED commit, and say so.\n"
+    "merge (the default): one commit on the project's branch. uncommitted: its changes with no "
+    "commit, also beside the user's own uncommitted work in the same file, which is no reason to "
+    "discard. pull_request: its branch pushed to origin as one commit, and a pull request opened; "
+    "only where the user's words in this chat ask for that or for a push of this work. discard: "
+    "left out of the project; its branch stays in git, its folder goes with what git ignores "
+    "there.\n"
+    "The result, for you and not for the user, begins with MERGED, PUT IN, PULL REQUEST, PUSHED "
+    "(no pull request yet), DISCARDED, ALREADY IN, ALREADY DONE, DECIDED, or WAITS: <why> - then "
     "nothing was done with it: tell the user so.",
     {
         "agent": {
             "type": "string",
-            "description": "Whose work: the agent's name as spawn_agent's answer gives it "
-            '("Coder 2"), or a piece\'s name as the list of work still waiting gives it '
-            '("Coder 2 #3f2a91").',
+            "description": "Whose work: the agent's name (\"Coder 2\"), or a piece's name "
+            'in the list of work still waiting ("Coder 2 #3f2a91").',
         },
         "said": {
             "type": "string",
             "description": "Optional: the user's words in this chat that you rely on, copied "
-            "exactly from what they wrote, in their language. Recorded beside the take-in only "
-            "where they stand there. Leave it out where you decide on your own.",
+            "exactly. Leave it out where you decide on your own.",
         },
         "way": {
             "type": "string",
             "enum": ["merge", "uncommitted", "pull_request", "discard"],
-            "description": "Optional: merge (the default), uncommitted, pull_request or discard.",
+            "description": "merge if left out.",
         },
         "message": {
             "type": "string",
-            "description": "Optional: the words it goes in with, which you write - for merge the "
-            "merge commit's message, for pull_request the pull request's title (its first line) "
-            "and body (the rest), which KOLONİ puts under the agent, its branch and the files "
-            "changed. Where the user gave a message, theirs - but for invisible signs and a "
-            "secret KOLONİ masks; else one line that says what the work does. Left out, KOLONİ "
-            "writes one from the task. Not read for uncommitted or discard, which make neither. "
-            + PR_WORDS,
+            "description": "Optional: the merge commit's message, or the pull request's title "
+            "(first line) and body (the rest). The user's where they gave one, else one line that "
+            "says what the work does. " + PR_WORDS,
         },
     },
     ["agent"],

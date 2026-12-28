@@ -1,22 +1,20 @@
-import { ArrowCounterClockwise, Check, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { errorText } from '../api/client'
 import type { FileChange } from '../api/types'
-import { MADE_WITH_A_PLACE, NEVER_MADE, TAKEN_TOGETHER } from './changeLabel'
-
-export type ChangeAction = 'approve' | 'reject' | 'revert'
+import { CHANGE_LABEL, NEVER_MADE, TAKEN_TOGETHER } from './changeLabel'
 
 interface Props {
   change: FileChange
-  onDecide: (action: ChangeAction) => Promise<void>
+  onRevert: () => Promise<void>
   /** What Revert is called here. */
   back?: string
 }
 
 const SETTLED: Partial<Record<FileChange['status'], [text: string, tag: string]>> = {
-  // Decided, and not to be decided again: nothing to press until the agent has made it.
-  approved: [`Approved — ${MADE_WITH_A_PLACE}`, 'tag'],
-  rejected: ['Rejected', 'tag'],
+  proposed: CHANGE_LABEL.proposed,
+  approved: CHANGE_LABEL.approved,
+  rejected: CHANGE_LABEL.rejected,
   discarded: [NEVER_MADE, 'tag'],
   reverted: ['Reverted', 'tag'],
   conflict: ['Conflict — file changed on disk', 'tag tag-del'],
@@ -24,16 +22,15 @@ const SETTLED: Partial<Record<FileChange['status'], [text: string, tag: string]>
   merged: [TAKEN_TOGETHER, 'tag'],
 }
 
-/** The decisions a change still allows: approve/reject while proposed, revert once applied. */
-export function ChangeActions({ change, onDecide, back = 'Revert' }: Props) {
+export function ChangeActions({ change, onRevert, back = 'Revert' }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function decide(action: ChangeAction) {
+  async function revert() {
     setBusy(true)
     setError(null)
     try {
-      await onDecide(action)
+      await onRevert()
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -44,20 +41,8 @@ export function ChangeActions({ change, onDecide, back = 'Revert' }: Props) {
   const settled = SETTLED[change.status]
   return (
     <div className="change-actions">
-      {change.status === 'proposed' && (
-        <>
-          <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('approve')}>
-            <Check size={13} />
-            Approve
-          </button>
-          <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>
-            <X size={13} />
-            Reject
-          </button>
-        </>
-      )}
       {change.status === 'applied' && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('revert')}>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={revert}>
           <ArrowCounterClockwise size={13} />
           {back}
         </button>

@@ -2,6 +2,7 @@
 
 Give agents a file with your message: press the attach button and choose **Files from this computer…**, **A screenshot
 from the clipboard** (Ctrl+V) or **A file of the project…**. You can also drop files on the message box.
+To attach a `.env` or a key file, choose **Files from this computer…**. **A file of the project…** leaves those files out.
 
 ## Limits
 
@@ -23,8 +24,9 @@ KOLONİ looks at each file's content, not only its name:
 
 KOLONİ never fetches a link in your message by itself.
 
-**Save these to the project too** also puts them into the project's `docs/attachments/`, without asking. **Revert** on a
-file's row takes it back. A program and a file named like a secret are not saved. A file whose name steers agents
-(`AGENTS.md`) waits for your **Approve** on a card.
+Tick **Save these to the project too** to save a dated copy of each file in `docs/attachments/` before the Orchestrator
+starts. This includes files named `AGENTS.md` or `CLAUDE.md`. KOLONİ records each change without asking again.
+**Revert** on the file's row removes the saved copy. Removing a queued message cancels its save request.
+KOLONİ skips programs, files named like secrets and copies that a link would put in a folder such as `.github/workflows/`.
 
 Agents read attachments with the **Read attached files** tool. You can switch it off on the Tools page.

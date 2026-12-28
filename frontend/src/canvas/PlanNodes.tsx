@@ -1,9 +1,10 @@
 import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
-import { type GoalData, type StepData, type StepLook, type Try, points as scored } from './planMap'
+import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
 import { took } from './timeline'
+import { NodeActions } from './toggleGroup'
 
 /** How a step stands, to who cannot see its frame. */
 const LOOKS: Record<StepLook, string> = {
@@ -29,14 +30,29 @@ export function Took({ since, until }: { since: string; until: string | null }) 
   return <span className="step-time">{took((until ? Date.parse(until) : now) - Date.parse(since))}</span>
 }
 
-function StepAgent({ agent }: { agent: NonNullable<StepData['agent']> }) {
+/** An agent of a step, hanging under it: pressed, its window. */
+function StepAgent({ agent }: { agent: Worker }) {
+  const { openAgent } = useContext(NodeActions)
   return (
-    <span className="step-agent">
-      <Robot size={14} aria-hidden />
-      <b>{agent.name}</b>
-      <span className="step-model">{agent.model}</span>
-      {agent.since && <Took since={agent.since} until={agent.until} />}
-    </span>
+    <button
+      type="button"
+      className={`step-agent step-agent-${agent.look}`}
+      onClick={event => {
+        event.stopPropagation() // (not a press on the step)
+        openAgent?.(agent.id)
+      }}
+      onDoubleClick={event => event.stopPropagation()}
+    >
+      <span className="step-agent-head">
+        <Robot size={14} aria-hidden />
+        <b>{agent.name}</b>
+        <span className="step-model">{agent.model}</span>
+        {agent.since && <Took since={agent.since} until={agent.until} />}
+      </span>
+      <span className="step-said" title={agent.line}>
+        {agent.line}
+      </span>
+    </button>
   )
 }
 
@@ -63,38 +79,40 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
 }
 
 export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData & Record<string, unknown>>>) {
-  const { n, name, look, agent, line, lost, tries, more, running } = data
-  const inside = (
-    <>
-      <span className="step-head">
-        <Mark n={n} look={look} />
-        <span className="step-name" title={name}>
-          {name}
-        </span>
-      </span>
-      {agent && !tries.length && <StepAgent agent={agent} />}
-      <span className={`step-said${running && !tries.length ? ' step-live' : ''}`} title={line}>
-        {line}
-      </span>
-      {tries.map(one => (
-        <TryRow key={one.name} one={one} over={look === 'done'} />
-      ))}
-      {more > 0 && <span className="step-said">and {more} more</span>}
-    </>
-  )
-  const frame = `plan-step plan-step-${look}${lost ? ' plan-step-lost' : ''}`
+  const { n, name, look, team, said, line, lost, tries, more } = data
   return (
     <>
       <Doors />
       <button
         type="button"
         id={id}
-        className={frame}
+        className={`plan-step plan-step-${look}${lost ? ' plan-step-lost' : ''}`}
         aria-expanded={open}
         aria-controls={open ? 'step-panel' : undefined}
       >
-        {inside}
+        <span className="step-head">
+          <Mark n={n} look={look} />
+          <span className="step-name" title={name}>
+            {name}
+          </span>
+        </span>
+        {said && (
+          <span className="step-said" title={line}>
+            {said}
+          </span>
+        )}
+        {tries.map(one => (
+          <TryRow key={one.name} one={one} over={look === 'done'} />
+        ))}
+        {more > 0 && <span className="step-said">and {more} more</span>}
       </button>
+      {team.length > 0 && (
+        <div className="step-crew">
+          {team.map(one => (
+            <StepAgent key={one.id} agent={one} />
+          ))}
+        </div>
+      )}
     </>
   )
 }

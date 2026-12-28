@@ -105,7 +105,7 @@ test('a turn in which something waits for the user is marked', () => {
     )[0].waits
   expect(waits({})).toBe(false)
   expect(waits({ commands: [command('k1', 'a', { status: 'proposed' })] })).toBe(true)
-  expect(waits({ fileChanges: [fileChange('f1', 'a', { status: 'proposed' })] })).toBe(true)
+  expect(waits({ fileChanges: [fileChange('f1', 'a', { status: 'proposed' })] })).toBe(false)
   expect(waits({ questions: [question('q1', 'a')] })).toBe(true)
   // (0.2.1: an agent about to open waits for its place, not for you)
   expect(waits({ agents: [agent('a'), agent('a', 'queued', { id: 'kid', parent_agent_id: 'a', depth: 1 })] })).toBe(

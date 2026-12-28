@@ -83,6 +83,13 @@ def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
     return lines, plain, out, [at for at in _under(lines, ADDED) if at in plain]
 
 
+def is_plan(text: str) -> bool:
+    """Whether a plan turn's answer is its plan, by the shape it is asked for (`PLAN_TURN`): steps,
+    or the line `DETAILS`, which a plan of one sentence has too. Without either it only says
+    something beside a plan."""
+    return bool(approved_steps(text)) or DETAILS in map(str.rstrip, text.splitlines())
+
+
 def approved_steps(text: str) -> dict[int, str]:
     """The steps of an approved plan, as its card had them as boxes (`planSteps` there, held to it
     by tests/data/plan_steps.json): the words of each by the plan's own number, none the user left

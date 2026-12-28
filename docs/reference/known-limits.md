@@ -305,7 +305,8 @@ Nothing is stricter because nobody watches. The limits in code and the judge hol
 
 - **With the judge off, or where it cannot look**, everything above runs with nobody there: an install, a script that sends,
   an edit of `AGENTS.md`, a delete.
-- **A card holds the agent that asked**, however long. A woken answer that waits on a card waits until you come.
+- **An agent that asks for a secret** goes on with what it can do without it. It waits only when it needs the answer.
+  A woken answer that waits on a card waits until you come.
 - **A CLI's own shell** goes to that CLI's check, not to KOLONİ's judge.
 - **Your own MCP servers** (**Use my own Claude Code setup**) are used unasked, each call on the record. Nothing looks for
   secrets in what they are handed. How a server of yours named `koloni` is treated by Claude Code is not measured.

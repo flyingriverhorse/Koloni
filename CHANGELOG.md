@@ -23,35 +23,39 @@ How to write an entry (every release looks the same):
 
 ### Added
 
+- **Chat** can show a page before and after a change side by side. Press either picture to open it in a wide tab. For code changes with nothing to show on screen, the Orchestrator is asked to explain each changed file in one sentence ([docs](docs/use/chat-and-canvas.md#the-chat)).
+- **Open wide** shows a plan or design beside the chat. The tab follows edits and hides unchecked steps with their explanations. It shows what you can still do on the card. No file is written before you approve ([docs](docs/use/plan-first.md)).
+- **Ask another model** appears under the last answer in the topic you are writing to. It adds a request for a model from another company to check that answer. You can keep dictating and edit the request before you send it ([docs](docs/use/chat-and-canvas.md#the-chat)).
 - **Chat** lets you keep a role made for one chat on the Agents page when the Orchestrator recommends it ([docs](docs/agents/roles.md#a-role-for-one-chat)).
 - **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](docs/tools/built-in.md)).
 - **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](docs/use/workspace.md#a-file)).
-- **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. What waits for you comes first, with **Approve** and **Reject**. Where nothing changed it shows the project's README ([docs](docs/use/workspace.md#the-workspace)).
+- **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. Where nothing changed it shows the project's README ([docs](docs/use/workspace.md#the-workspace)).
 - **Workspace**: go through a file's changes with two arrows, and see in the whole file where lines were removed. A press on the mark shows them.
 - **Workspace**: click a line's number, or drag over several, and press **Ask about these lines** to put them into your message. A box goes to a line by its number.
 - **Workspace**: **Find a file** by its name in the whole project.
-- **Chat**: a file an answer names, as a link or in backticks (`src/shop.py:12`), opens at that line with a click.
+- **Chat** opens a file named in a link or in backticks at the line given. `shop.js:12` works too where only one file has that name ([docs](docs/use/workspace.md#a-file)).
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](docs/use/candidates.md)).
-- **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](docs/use/plan-first.md#after-you-approve)).
-- **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
-- **Agents**: an agent can run your app on its own branch. The Orchestrator has files git ignores copied into the agent's folder, such as a local config; your `.env` or a key goes only if you allow it in the chat. The copies are never committed or taken in, and their secrets are masked in the chat and the records. A server the agent starts there runs until its work ends, so it can open the page ([docs](docs/use/workspace.md#run-the-app)).
+- **Chat** puts the steps you approved over the message box, including your additions. Steps dropped later stay struck through, with the reason where given ([docs](docs/use/plan-first.md#after-you-approve)).
+- **Agents** can run your app on their own branches with copies of files git ignores. At Full auto the judge checks whether you allowed a secret file, when it can. KOLONİ keeps the copies out of commits and merges. A server an agent starts stays on until its work ends, so it can open the page and try it ([docs](docs/use/workspace.md#run-the-app)).
 - **Agents**: each agent on a branch is told a free port of its own, so two can run your app at once.
-- **Agents**: an agent looks at the page it built in a narrow window and in the dark theme too, and is told when the page is wider than its window. Before, it always saw it 1280 pixels wide ([docs](docs/tools/built-in.md#browser)).
-- **Canvas**: an approved plan, or a list of three steps or more that the Orchestrator numbered, is drawn as a map of its steps: what waits for what, which agent is at work on which step and what came of it, what was left out or added, and a line back to a step a review sent back. Several ways tried in one step are lines in its box, and what an agent made stands under its step. Older chats stay as they were ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
-- **Canvas**: under the last step stands when the job is done, in the Orchestrator's words, and what showed each point. One that nothing showed gets no tick ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
-- **Canvas**: open a step on the map or from Steps in chat to answer questions, see agents, files, findings and tries, or draft a change to the plan ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Agents** can try a page in a narrow window and in the dark theme. Their browser starts in the light theme on every computer and tells them when the page is wider than its window ([docs](docs/tools/built-in.md#browser)).
+- **Canvas** maps an approved list of steps or three or more numbered steps. See what waits for what, who works on each step, what a reviewer sent back and, where given, what showed the job was done ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: open a step on the map or from Steps in chat to answer questions, see agents, what they and the Orchestrator said, files, findings and tries, or draft a change to the plan ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ### Changed
 
+- **Chat** keeps cards only you can answer above the message box. Press their line in the conversation to focus them. You can fold a card or move between cards without losing what you typed ([docs](docs/use/ready.md#cards-above-the-message-box)).
+- **Permissions** now lets you say “push it” for a plain push to `origin` when work began on `main` or `master` and it is the only branch. Project rules and saved preferences still apply ([docs](docs/use/permissions-judge.md#what-needs-its-name)).
+- **Chat** saves the attachments you tick into `docs/attachments/`. Removing a queued message cancels the save. **Revert** still works after a restart. A link into a folder such as `.github/workflows/` is skipped ([docs](docs/use/attachments.md)).
 - **Models**: the window where you pick a chat's model says that this model leads the work, so a strong one is worth it ([docs](docs/models/providers.md)).
 - **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](docs/use/workspace.md#the-workspace)).
-- **Workspace**: the list says "changed", "new", "deleted" or "waits" in words instead of M, A and D. In a git project it marks your own edits too.
+- **Workspace** lists files as "changed", "new" or "deleted". In a git project it marks your own edits too. At startup KOLONİ checks old file proposals against the files on disk and closes those still waiting.
 - **Workspace**: a file that changed opens on its **Changes**, and **File** shows all of it. **Revert** there is now **Put it back as it was**: under **More**, or over the lines in a folder without git.
 - **Source control**: a file in the small window opens in its tab.
-- **Workspace** and **Source control**: files named like a secret (`.env`, a key) are shown to you like any other file, with the word "secret" beside them. Before, the Workspace left them out and Source control hid their lines. Agents are given no more of them than before: of lines you ask about no value goes (`API_KEY=***`), and **Tick all** still leaves them out ([docs](docs/use/source-control.md#secrets)).
-- **Tools**: every tool on the **KOLONİ's tools** tab has a switch now, not only a few. Switched off, no agent is given it, the Orchestrator included, whatever its role says: **Run commands**, **Write files**, **Open sub-agents**, **Ask questions**, **Show you a file** and the rest. A CLI run Native loses its own tools of the same kind too, its commands, writes, reads and sub-agents; the guide says what a switch cannot take from which CLI. The agent is told what is off, uses what it still has and says where the task needed one; the role keeps its tile. What you had switched off stays off ([docs](docs/tools/built-in.md#the-switches)).
+- **Workspace** and **Source control** show your secret files, marked “secret”. **Tick all** leaves them out. When you ask about lines across files, the values in secret files stay hidden ([docs](docs/use/source-control.md#secrets)).
+- **Tools** lets you switch off any tool on **KOLONİ's tools** for every agent, including the Orchestrator. This also limits a CLI's own tools. Your switches keep their settings ([what each switch does](docs/tools/built-in.md#the-switches)).
 - **Agents**: an Orchestrator that may open no agents, by the switch or by its own tile, keeps what opens none: git, waiting for GitHub's checks, the steps of a longer job, agreeing on a plan, the advisor, its notes, and seeing and stopping an agent still at work. Before, it lost all of them with **Open sub-agents** ([docs](docs/tools/built-in.md#the-orchestrators-own-tools)).
-- **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](docs/agents/roles.md)).
+- **Agents**: the Orchestrator is told to have a **Security reviewer** check work on sign-in, permissions, secrets, payments and input from outside. Ask for one where it matters.
 - **Chat**: KOLONİ ticks the steps in an approved plan's document itself, as the Orchestrator marks them done in the list. Before, the Orchestrator had to change the file for each step, and could forget. In a design's document it still marks them ([docs](docs/use/plan-first.md#the-document)).
 - **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Agents**: whoever changes something you can see or use is told to look at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using it; a picture or a deck by opening it; an API by a real request. The answer says what nobody could look at. These are words to a model, not a check ([docs](docs/tools/built-in.md#the-orchestrators-own-tools)).
@@ -62,36 +66,48 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Permissions**: at Full auto the judge no longer refuses an agent that clears its own trial folder under the computer's temp folder and puts a copy of your app there to try it.
+- **Permissions**: an agent refused for starting a server out of sight is told how a server is left on, so it can still open the page and try it.
+- **Chat**: when a CLI no longer has the chat's model, the message says to pick another one and how to read the CLI's list again ([docs](docs/models/providers.md)).
+- **Chat**: a plan that waits for your approval goes on waiting when you send something else in between. It moves to the newest answer; a new plan, or work done since, takes its place. Ask for a change in a chat set to plan first and you get the changed plan. Before, half a sentence sent by mistake left the plan where only **Reject** worked ([docs](docs/use/plan-first.md)).
+- **Chat**: the card for a plan written by a Codex model holds the plan. Before, a last line such as "I cannot change files here" could stand on it instead ([docs](docs/use/plan-first.md)).
+- **Chat**: once one agent's work goes into your project, the other cards that wait show at once what is now in their way. Before, you saw it only after you pressed **Merge** ([docs](docs/use/workspace.md#put-in-uncommitted)).
+- **Canvas**: the Canvas stays in front when you go to it while an answer is being written. What an agent shows then waits in its tab, with a mark ([docs](docs/use/workspace.md)).
+- **Chat**, **Canvas**: one-line texts of questions and results no longer show the `**` of bold words.
+- **Permissions** at **Full auto**: “Open a pull request and merge it once the checks are green” no longer holds back the push of your branch. Only the merge waits for the checks ([docs](docs/use/permissions-judge.md#what-needs-its-name)).
+- **Permissions** at **Full auto** now tell the judge to allow an edit you asked for when a command writes it, and to refuse losing the rest of the file unless you asked for that too ([docs](docs/use/permissions-judge.md)).
 - **Agents**: messages reach agents by the name and short ID on a report, such as `Coder 2 #e9c744` ([docs](docs/tools/built-in.md)).
 - **Source control**: the **Changes** count matches the file list, including individual files in new folders ([docs](docs/use/source-control.md#everyday-use)).
-- **Chat**: click `shop.js:12` to open the only file named `shop.js` in the project at line 12. An extension alone stays plain text ([docs](docs/use/workspace.md#a-file)).
 - **Workspace**: added lines in Windows files no longer show an extra `\r` at the end ([docs](docs/use/workspace.md#a-file)).
 - **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](docs/use/source-control.md#fetch-pull-and-push)).
-- **Source control**: when you ask about lines across files in a commit, only files named like secrets have their values hidden ([docs](docs/use/source-control.md)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
-- **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
+- **Agents**: the Orchestrator is told to fix what a review found and go on. Only a big fix gets a second look.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](docs/automation/todo.md#working-through-to-do)).
 - **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
-- **Chat**: Claude's haiku answers in your language more often. In trials it ended a small job asked for in Turkish in English 11 times of 42, before 17 of 36. To be sure of your language, pick your language at **Answer in** ([docs](docs/settings.md)).
+- **Chat** answers in your language more often with Claude's haiku. To choose it yourself, use **Answer in** ([docs](docs/settings.md)).
 - **Chat**: **Send now** goes into the work of a plan you approved, as it goes into any answer: "that is wrong, fix it" is read at the next step, and counts as your own words. Before, it waited until the work was over, and with **Plan first** on it became a new plan that fixed nothing. The plan's own text is still nobody's word for a push, a role or a preference ([docs](docs/use/talk-while-agents-work.md#send-now-and-after-this-turn)).
 - **Chat**: when you write into an answer that an agent's report started, the Orchestrator still has its list of steps before it and goes on with it.
 - **Agents**: your answer to the Orchestrator's question opens a switched-off role you name in it, also while it carries out a plan you approved ([docs](docs/agents/roles.md#the-roles)).
-- **Agents**: an agent's browser shows a page in its light theme on every computer. On Windows set to dark it was dark, and nothing said so.
 - **Workspace**: a pull no longer writes over a file git ignores, such as a local config, where the remote has one of that name. It says which file is in the way and changes nothing, for **Pull**, **Pull, then put yours on top** and merging another branch in. Before, git replaced it without a word, and what was in it was gone ([docs](docs/use/source-control.md#fetch-pull-and-push)).
 - **Chat**: candidates and Evolve can start anywhere in a long list of jobs. An answer that an agent's report started was refused them, so "try several ways without asking when it helps", or a plan that asks for several tries, held for the first jobs only. Now they start there too, where the work goes back to your message or to a plan you approved ([docs](docs/use/candidates.md#in-words)).
 - **Chat**: KOLONİ's line with the order of the candidates says to you only what is yours to read. It showed words written for the Orchestrator too, such as "facts of KOLONİ's measure, not instructions".
 - **Work**: a time is written the same everywhere, as your browser writes it. The agents at work in the chat and the decisions on **Work** always had the 24-hour clock, beside "03:06 PM" elsewhere.
+- **Chat**: the **Learned** line shows a Windows path as it is written, not with each `\` twice.
 - **Memory**: the cards of what your agents know stand in the order they were added. Two added in the same moment, such as Databricks and MLflow, could stand either way round.
 - **Tools**: on a slow computer the agents' browser says when a page may still be moving after a scroll. Where only a few frames were drawn in half a second, it gave the place it saw as the last one.
-- **Chat**: `take_in` with an agent's name takes the one piece that waits under it. Once that agent had gone on in a later answer, the Orchestrator was told that the name "names more than one piece", with one listed.
+- **Chat** lets the Orchestrator take in an agent's work by name when only one piece waits, even after that agent worked again.
 - **Workspace**: when two agents add the same new file, such as `.gitignore`, the second one's work can go in too. It was held back for good as "the project's own file there". Now it is a clash as in any file: its agent puts the two together, and it goes in. A file of yours that git does not have is still never written over, and the Orchestrator can tell you which one it is ([docs](docs/use/workspace.md#when-merge-waits)).
 - **Workspace**: taking an agent's work in, or merging another branch in, no longer loses your edits in a file you marked with `git update-index --assume-unchanged`. Git could throw them away when it stopped half way. KOLONİ names the file, changes nothing and says how to go on ([docs](docs/use/source-control.md#fetch-pull-and-push)).
 
 ### Security
 
 - **CLIs**: what a CLI run Native reads with its own tools is kept in the chat with the secrets KOLONİ knows shown as `***`. Before, only its commands' output was.
+
+### Removed
+
+- **Breaking:** The **API** no longer lets you approve or reject file changes. **Revert** remains ([upgrade notes](docs/reference/upgrade-notes.md#024)).
 
 ## [0.2.3] - 2026-12-27
 

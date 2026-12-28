@@ -1,4 +1,16 @@
 import type { Run } from '../api/types'
+import { TERMINAL } from '../state/applyEvent'
+
+/** A plan with answers after its own: it goes on waiting under the one being written where that brings no other. */
+export const isMeanwhile = (runs: Run[], plan: Run) => {
+  const after = runs.slice(runs.findIndex(run => run.id === plan.id) + 1)
+  return after.length > 0 && after.every(run => !TERMINAL.has(run.status))
+}
+
+export const meanwhilePlan = (what: string) =>
+  `The ${what} waits. You can approve it once the answer being written now is over, unless that brings a new one.`
+
+export const stalePlan = (what: string) => `A later message has started since this ${what}: reject it, or ask again.`
 
 /** Who wrote a plan (slice 49), as the card, the canvas and the inspector say it. */
 export function plannedBy(plan: NonNullable<Run['plan']>): string {
@@ -175,6 +187,22 @@ export function askedIn(text: string, steps: PlanStep[] = []): string[] {
     .split(PARAGRAPH)
     .filter(said => /[?？؟]/.test(said.replace(ADDRESS, '')))
     .map(said => said.trim())
+}
+
+// Approval names the omitted steps explicitly. A reader only needs the steps still chosen.
+export function readingPlan(text: string, gone: string[], more: string[]) {
+  if (!gone.length) return more.length ? chosenPlan(text, [], more) : text
+  const { plain, details } = planParts(text)
+  const lines = plain.split('\n')
+  const code = inCode(lines)
+  let omit = false
+  const kept = lines
+    .filter((line, i) => {
+      if (!code[i] && (NUMBERED.test(line) || /^#{1,6} /.test(line))) omit = gone.includes(line.trimEnd())
+      return !omit
+    })
+    .join('\n')
+  return chosenPlan(kept, [], more) + (details ? `\n\n${DETAILS}\n\n${details}` : '')
 }
 
 /** The plan as the user leaves it: as it stands, then the steps they took out and what they typed themselves - before its

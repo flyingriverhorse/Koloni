@@ -53,7 +53,10 @@ test('Delete project: counted, exported first if wished, deleted once its name i
   await dialog.getByRole('textbox').fill(name)
 
   const missing: string[] = []
-  page.on('response', r => void (r.status() === 404 && missing.push(r.url())))
+  // (Asked from here on: the Project page's slow look at the folder may still be on its way as the project goes.)
+  const asked = new Set<unknown>()
+  page.on('request', r => void asked.add(r))
+  page.on('response', r => void (r.status() === 404 && asked.has(r.request()) && missing.push(r.url())))
   await remove.click()
   // (Another chat opens, maybe of another project: the window closes with its project, the chat under it.)
   await expect(page.getByRole('dialog', { name: `Project · ${name}` })).toHaveCount(0)

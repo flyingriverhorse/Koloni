@@ -354,11 +354,37 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         self._set_call(ctx.cid, call_id, status="succeeded", started_at=now(), ended_at=now())
         self._show_steps(ctx, steps)
 
-    def _on_step(self: "AgentRunner", ctx: Ctx, agent: Ctx, args: dict) -> None:
+    def _on_step(
+        self: "AgentRunner", ctx: Ctx, agent: Ctx, args: dict, opened: bool = False
+    ) -> None:
         """spawn_agent's and message_agent's `step`, on the agent's record: which step of its list
-        the Orchestrator says it works on - as it was said, never guessed: none said, none set."""
-        if ctx.depth == 0 and (step := plan_list.number(args.get("step"))):
+        the Orchestrator says it works on. None said for one it opens now: the one step left that
+        is meant for its role, or the one step in progress, if there is just one - seen live, three
+        of a step's agents stood beside the map, and the step read "By the Orchestrator". It is
+        told which (`_step_said`)."""
+        if ctx.depth:
+            return
+        step = plan_list.number(args.get("step"))
+        if step is None and opened:
+            with self._factory() as session:
+                steps, _points, _approved = self._list_so_far(
+                    session, chain_of(session, ctx.run_id)
+                )
+            left = [one for one in steps if one["status"] not in plan_list.OVER]
+            meant = [one for one in left if plan_list.is_for(one, title_of(agent.role))]
+            going = [one for one in left if one["status"] == "inProgress"]
+            step = next((own[0].get("id") for own in (meant, going) if len(own) == 1), None)
+        if step:
             self._set_agent(agent.cid, agent.agent_id, step=step)
+
+    def _step_said(self: "AgentRunner", session, agent: Ctx) -> str:
+        """The step an agent was opened for, back to its opener in the list's own words: seen live,
+        haiku gave two of step 3 the number 4, and the map showed them at a later step."""
+        if (step := session.get_one(Agent, agent.agent_id).step) is None:
+            return ""
+        steps, _points, _approved = self._list_so_far(session, chain_of(session, agent.run_id))
+        words = next((one["step"] for one in steps if one.get("id") == step), None)
+        return plan_list.ON_STEP.format(id=step, words=words) if words else ""
 
     def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """The steps an earlier answer of this request showed last, for one a report woke

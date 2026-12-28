@@ -167,12 +167,10 @@ test('waits: each from its own record’s time to its decision; one still undeci
   const [lead, bee, pea] = timeline(state, 'r', ms(90))!.lanes
   expect(lead.waits.map(w => [w.what, w.who, (w.from! - ms(0)) / 1000, (w.to! - ms(0)) / 1000])).toEqual([
     ['question', 'you', 10, 20],
-    ['src/a.py', 'you', 20, 30],
     ['pytest -q', 'you', 30, 33],
     ['web request', 'you', 50, 51],
     // An approval with no record of its own: from its message.
     ['C:/elsewhere', 'you', 60, 90],
-    ['b.py', 'you', 80, 90],
   ])
   // A file another agent holds: whose, and since when is not on record.
   expect(bee.waits).toEqual([

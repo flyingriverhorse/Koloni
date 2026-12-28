@@ -32,6 +32,12 @@ To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-an
 **What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. With Spec and plan that is so once the
 design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
 
+**Open wide** on a plan or design card opens a tab beside the chat. Uncheck a step to hide it and its explanation.
+Clear an edit and both the card and the tab stay empty until you type again. You cannot approve an empty edit.
+On a phone, press **Chat** to return to the card. Approve, edit or reject there. After a later message starts,
+you can only reject the old draft or ask again. Opening the tab writes no file. Once you decide, the tab shows
+your decision and the text on record.
+
 ## Plan first { #plan-first }
 
 1. **Send your message.** The Orchestrator writes a plan for you to decide on, not for a programmer: one sentence on what you
@@ -57,8 +63,9 @@ design is on its card. To ask first, and to put it there, is what the Orchestrat
 
 KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
-If a later message started meanwhile, the card says "This plan was not decided": reject it, or ask again. What you had typed on it
-is then in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
+You can still write while the card waits. An answer that brings no new plan and changes nothing leaves it as it is: the card moves
+under that answer, and you approve it there. A new plan, or work done since, takes its place: the old card says "This plan was not
+decided", and what you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
 
 Which changes the Orchestrator makes itself, and which go to a sub-agent, is set by its own
 [Tools tiles](../agents/roles.md#a-roles-panel).
@@ -69,9 +76,8 @@ Your message in the chat says "Approved the plan", or "Approved the plan: 3 of 4
 runs as it does for any message:
 
 - KOLONİ keeps what you approved as [a document in your project](#the-document).
-- **Its steps are your list from the first moment.** KOLONİ puts them over the message box itself, in your plan's words:
-  without those you left out, with the lines you added. The Orchestrator marks each as it goes
-  ([The steps of a job](chat-and-canvas.md#the-steps-of-a-job)). The canvas draws them as [a map](#on-the-canvas).
+- **With 2 to 30 steps left in one numbered list**, KOLONİ puts them over the message box as soon as you approve.
+  It includes your added lines. Otherwise the Orchestrator [lists the work itself](chat-and-canvas.md#the-steps-of-a-job).
 - **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
   drops stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did
   not have says "Added on the way". If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
@@ -111,8 +117,9 @@ change. If it cannot be written, because `.koloni` is a link, say, the chat says
 A small **Plan** node beside your message says how the plan stands: "being written", "proposed", "approved" or "rejected". Click it to
 read the plan in the Inspector.
 
-Once you approve, its steps are drawn as [a map](chat-and-canvas.md#the-map-of-the-steps): what waits for what, who is at work on
-which step, what was left out or added, and at the bottom how it is known that all of it is done. A step that a review sent back has a line to it:
+Once you approve, the [map](chat-and-canvas.md#the-map-of-the-steps) shows what waits for what, who works on each step
+and what was left out or added. Where the Orchestrator said what would show the job was done, that stands under the last step.
+A step that a review sent back has a line to it:
 
 ![The same plan later: one step left out, one added, and a line from the Reviewer's step back to the one that mends its two findings](../images/canvas-steps-back.png)
 
@@ -148,8 +155,8 @@ command is kept, and the chat says "Reports wait: a plan waits for your word."
 
 - **Approve** the plan, and they go into its work.
 - **Reject** it, and an answer reads them at once.
-- **Write a new message instead**, and they go into its answer. With Plan first on, that answer is a plan again, and they wait for
-  your word on that one.
+- **Write a new message instead**, and they go into its answer. With Plan first on, they wait for
+  your word on the plan.
 
 An `/evolve` round that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
 opened before the plan work on; one that asks the Orchestrator something meanwhile is told to go on without an answer.

@@ -1,5 +1,5 @@
 """explain_wait: what an agent at work waits for, as agents_at_work says it.
-It is read only from records KOLONİ keeps: the agent's card (a command, a change, one of
+It is read only from records KOLONİ keeps: the agent's card (a command, one of
 KOLONİ's), its question, its command running, the agent that holds a file it wants, a place at
 its provider or among the turn's agents, the agents it opened. None where they say nothing:
 never a reason made up. The page reads the same records (`frontend/src/chat/atWork.ts`,
@@ -10,7 +10,7 @@ from datetime import UTC
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Agent, Command, FileChange, Question
+from app.db.models import Agent, Command, Question
 from app.judge import injection
 from app.shell.commands import OutputMask
 from app.teams.team import quoted
@@ -29,7 +29,7 @@ def _data(text: str) -> str:
 
 def waits_for(session: Session, agent: Agent) -> str | None:
     """What `agent` waits for now, in words, by what its records say first: a card of its for the
-    user (a command, a change, KOLONİ's own), its question, its command running, another agent
+    user (a command, KOLONİ's own), its question, its command running, another agent
     (a file it holds; its own agents at work), a place (queued). None: the records say nothing."""
     command = session.scalar(
         select(Command)
@@ -39,13 +39,6 @@ def waits_for(session: Session, agent: Agent) -> str | None:
     )
     if command is not None and command.status == "proposed":
         return f"the user's yes on its command {_data(command.command)} (a card)"
-    change = session.scalar(
-        select(FileChange.path)
-        .where(FileChange.agent_id == agent.id, FileChange.status == "proposed")
-        .limit(1)
-    )
-    if change is not None:
-        return f"the user's yes on its change to {_data(change)} (a card)"
     question = session.scalar(
         select(Question)
         .where(Question.agent_id == agent.id, Question.status == "pending")

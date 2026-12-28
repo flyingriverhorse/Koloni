@@ -107,10 +107,10 @@ def unseen(talk: Conversation, turn: dict | None) -> bool:
 def waiting_in(conversation: dict) -> int:
     """What of a board's conversation waits for the user: the twin of the page's
     `waitCount` (frontend/src/board/waiting.ts), for what is said without the page."""
-    # Each change, question and secret of an agent; one for what else an agent that waits asks.
+    # Each question and secret, or one for anything else the agent waits on.
     asking = sum(
         max(
-            sum(agent.get(kind, 0) for kind in ("changes_to_approve", "questions", "secrets")),
+            agent.get("questions", 0) + agent.get("secrets", 0),
             agent["status"] == "waiting_approval",
         )
         for agent in conversation["agents"]
@@ -152,24 +152,19 @@ def board_of(
             )
         )
     }
-    # What the agents that ask now put before the user, by kind: a change to approve, a
-    # question - and of those, its own, not KOLONİ's card about it (`Question.leave`). (Asked
-    # only of them: a record left by a turn that ended asks nothing.)
+    # Pending questions and the subset asked by the agent itself (excluding KOLONİ's cards).
     asking = [agent.id for agent, _cid in at_work if runner.asking(agent.id)]
-    changes, questions, own = (
-        {
-            agent_id: n
-            for agent_id, n in session.execute(
-                select(table.agent_id, func.count(table.id))
-                .where(table.agent_id.in_(asking), table.status == status, *also)
-                .group_by(table.agent_id)
+    questions, own = (
+        dict(
+            session.execute(
+                select(Question.agent_id, func.count(Question.id))
+                .where(Question.agent_id.in_(asking), Question.status == "pending", *also)
+                .group_by(Question.agent_id)
             )
-        }
-        for table, status, also in (
-            (FileChange, "proposed", ()),
-            (Question, "pending", ()),
-            (Question, "pending", (Question.leave.is_(False),)),
+            .tuples()
+            .all()
         )
+        for also in ((), (Question.leave.is_(False),))
     )
     # Their cards for a secret, which hold up nothing (the page's `asksSecret`).
     secrets: dict[str, int] = dict(
@@ -309,7 +304,6 @@ def board_of(
                 "sign": agent.sign,
                 "last_event_at": agent.last_event_at,
                 "in_tool": agent.id in in_tool,
-                "changes_to_approve": changes.get(agent.id, 0),
                 "questions": questions.get(agent.id, 0),
                 "own_questions": own.get(agent.id, 0),
                 "secrets": secrets.get(agent.id, 0),

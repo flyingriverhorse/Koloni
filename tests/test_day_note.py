@@ -111,15 +111,15 @@ def test_what_waits_is_counted_as_the_page_counts_it():
     )
     # a plan that waits for a yes is one thing more (K-60b-kalan)
     assert waiting_in({"merges_pending": 1, "agents": [], "turn": {"plan_waits": True}}) == 2
-    # an agent that asks two questions at once, and a change, is three things (K-38f2)
+    # Each pending question counts separately.
     assert (
         waiting_in(
             {
                 "merges_pending": 0,
-                "agents": [{"status": "waiting_approval", "questions": 2, "changes_to_approve": 1}],
+                "agents": [{"status": "waiting_approval", "questions": 2}],
             }
         )
-        == 3
+        == 2
     )
 
 

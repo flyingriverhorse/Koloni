@@ -1,15 +1,8 @@
 // Slice 65: in a narrow window "Recent" (in the canvas's row since 0.2.3) and the turn's state in the top bar are both whole on the screen, and a long title is cut short.
 import { expect, test, type Locator } from './fixtures'
-import { openFreshConversation, turnDown, answerAsk } from './helpers'
+import { openFreshConversation, answerAsk } from './helpers'
 
 const box = async (target: Locator) => (await target.boundingBox())!
-
-// The chat of the test: a change a failure leaves waiting is turned down after it - it holds hello.py from the specs after.
-let sent: string | null = null
-test.afterEach(async ({ request }) => {
-  if (sent) await turnDown(request, sent)
-  sent = null
-})
 
 for (const [width, title] of [
   [700, null],
@@ -19,7 +12,7 @@ for (const [width, title] of [
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
-    sent = await openFreshConversation(page)
+    await openFreshConversation(page)
     // (The first message is the conversation's title.)
     // (0.2.1's k-yol-kartsiz: the fake Orchestrator asks before it changes .github/AGENTS.md; the turn waits for
     // you.)

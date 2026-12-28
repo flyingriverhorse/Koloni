@@ -15,7 +15,6 @@ import {
   toolCall,
   topic,
   userMessage,
-  waitingChange,
 } from '../test-fixtures'
 import { ChatPanel } from './ChatPanel'
 
@@ -110,6 +109,28 @@ test('with a trigger’s turn on screen the message still goes on with the user�
   expect(screen.getByRole('button', { name: 'Write into Nightly look instead' })).toBeInTheDocument()
   await write('with examples')
   expect(sent).toEqual([{ content: 'with examples', topic_id: 'tb' }])
+})
+
+test('Ask another model follows the topic the box writes to, even after a trigger answers last', async () => {
+  const conv = {
+    ...state,
+    runs: state.runs.slice(0, 2),
+    messages: [
+      state.messages[0],
+      assistantMessage('reply', 'a1', 'Hello'),
+      state.messages[1],
+      assistantMessage('night', 'n1', 'All clear'),
+    ],
+  }
+  useApp.setState({ conv, projectId: 'p', turnId: 'n1' })
+  render(<ChatPanel />)
+  const ask = () => screen.getByRole('button', { name: 'Ask another model' }).closest('article')
+  expect(ask()).toHaveAttribute('data-run', 'a1')
+  await userEvent.click(toggle())
+  expect(screen.queryByRole('button', { name: 'Ask another model' })).toBeNull()
+  await userEvent.click(toggle())
+  await userEvent.click(screen.getByRole('button', { name: 'Write into Nightly look instead' }))
+  expect(ask()).toHaveAttribute('data-run', 'n1')
 })
 
 test('only after "Write into … instead" does the message go into the trigger’s topic; the choice is over once it is sent', async () => {
@@ -345,8 +366,7 @@ test('closed, the line says in honey how many cards wait for you', () => {
     runs: [run('r', 'waiting_approval')],
     messages: [userMessage('r', 'Fix it')],
     agents: [agent('r', 'waiting')],
-    questions: [question('q', 'r')],
-    fileChanges: [waitingChange('k', 'r')],
+    questions: [question('q', 'r'), question('q2', 'r')],
   })
   useApp.setState({ conv: asking, projectId: 'p' })
   const { unmount } = render(<ChatPanel />)
@@ -354,7 +374,7 @@ test('closed, the line says in honey how many cards wait for you', () => {
   expect(opener()).toContainElement(waits)
   expect(waits).toHaveClass('chat-waits')
   unmount()
-  useApp.setState({ conv: { ...asking, fileChanges: [] } })
+  useApp.setState({ conv: { ...asking, questions: asking.questions.slice(1) } })
   render(<ChatPanel />)
   expect(opener()).toHaveTextContent('1 waits for you')
 })
@@ -798,4 +818,138 @@ test('Escape closes the open list of steps before the chat; the line gone with t
   act(() => useApp.setState({ conv: { ...working, runs: [run('r', 'completed')] } }))
   expect(line).not.toBeInTheDocument()
   expect(screen.getByLabelText('Message')).toHaveFocus()
+})
+
+test('a timed question stays in the conversation with its countdown', () => {
+  const goes_on_at = new Date(Date.now() + 5 * 60_000).toISOString()
+  useApp.setState({ conv: { ...asking, questions: [question('q', 'r', { goes_on_at })] } })
+  render(<ChatPanel />)
+  const talk = within(screen.getByRole('tabpanel'))
+  expect(talk.getByText('It goes on by itself in 5 min')).toBeVisible()
+  expect(screen.getAllByLabelText('Your answer')).toHaveLength(1)
+  expect(document.getElementById('ask-card')).toBeNull()
+})
+
+test.each(['plan', 'design'])('a %s appears once and keeps edits across folding and new messages', async what => {
+  const plan = {
+    text: 'Read the guide',
+    model_id: 'm',
+    strongest: false,
+    status: 'proposed' as const,
+    design: what === 'design',
+  }
+  const conv = convState({
+    runs: [run('r', 'completed', { plan_turn: true, plan })],
+    agents: [agent('r', 'completed')],
+    messages: [userMessage('r', 'Help'), assistantMessage('m', 'r', plan.text)],
+  })
+  useApp.setState({ conv })
+  render(<ChatPanel />)
+  const talk = within(screen.getByRole('tabpanel'))
+  const line = talk.getByRole('button', { name: new RegExp('Approve this ' + what) })
+  expect(talk.queryByRole('button', { name: 'Edit' })).toBeNull()
+  expect(screen.getAllByText(plan.text)).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const edit = screen.getByRole('textbox', { name: /^(Plan|Design)$/ })
+  await userEvent.type(edit, ' again')
+  act(() => useApp.setState({ conv: { ...conv, messages: [...conv.messages, assistantMessage('more', 'r', 'More')] } }))
+  expect(edit).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Fold the card' }))
+  expect(edit).not.toBeVisible()
+  line.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(edit).toBeVisible()
+  expect(edit).toHaveValue('Read the guide again')
+  expect(document.getElementById('ask-card')).toContainElement(document.activeElement as HTMLElement)
+  act(() =>
+    useApp.setState({
+      conv: { ...conv, runs: [run('r', 'completed', { plan_turn: true, plan: { ...plan, status: 'rejected' } })] },
+    }),
+  )
+  expect(document.getElementById('ask-card')).toBeNull()
+  expect(talk.getByText(plan.text)).toBeVisible()
+})
+
+test('oldest first across kinds, a new card unfolds the stack without taking focus or losing a secret', async () => {
+  const call = toolCall('2', 'r', 'ask_secret', 'pending', '{"name":"SHOP_TOKEN"}', {
+    message_id: 'm',
+    started_at: '2026-10-05T10:00:01Z',
+  })
+  const conv = { ...asking, toolCalls: [...asking.toolCalls, call] }
+  useApp.setState({ conv })
+  const { container } = render(<ChatPanel />)
+  expect(screen.getByText('1 of 2')).toBeVisible()
+  const secret = screen.getByLabelText('Value of SHOP_TOKEN')
+  expect(screen.getByRole('tabpanel')).not.toContainElement(secret)
+  await userEvent.type(secret, 'example')
+  await userEvent.click(screen.getByRole('button', { name: 'Next card' }))
+  expect(screen.getByLabelText('Your answer')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Fold the card' }))
+  const box = screen.getByLabelText('Message')
+  await userEvent.type(box, 'draft')
+  act(() =>
+    useApp.setState({ conv: { ...conv, questions: [...conv.questions, question('new', 'r', { tool_call_id: '3' })] } }),
+  )
+  expect(box).toHaveFocus()
+  expect(screen.getByText('2 of 3')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Fold the card' })).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: /Give a secret/ }))
+  expect(secret).toHaveFocus()
+  expect(secret).toHaveValue('example')
+  expect(container.innerHTML).not.toContain('value="example"')
+})
+
+test.each([true, false])('a merge or copy moves above the box only after work ends (branch %s)', async branch => {
+  const conv = convState({
+    runs: [run('r', 'running')],
+    messages: [userMessage('r', 'Help'), assistantMessage('m', 'r', '')],
+    agents: [
+      agent('r', 'running'),
+      agent('r', 'completed', { id: 'kid', parent_agent_id: 'r', depth: 1, name: 'Coder', tool_call_id: '1' }),
+    ],
+    toolCalls: [toolCall('1', 'r', 'spawn_agent', 'succeeded', '{}', { message_id: 'm' })],
+    merges: [
+      {
+        id: 'copy',
+        run_id: 'r',
+        agent_id: 'kid',
+        status: 'pending',
+        files: [
+          {
+            path: 'a.txt',
+            kind: 'new',
+            state: 'ready',
+            whole: false,
+            diff: '',
+            additions: 1,
+            deletions: 0,
+            note: null,
+          },
+        ],
+        kept_in: null,
+        check: null,
+        commit: null,
+        created_at: '2026-10-05T10:00:00Z',
+        decided_at: null,
+        branch: branch
+          ? { name: 'koloni/coder', into: 'main', conflicts: [], dirty: [], note: null, pr_offered: true }
+          : null,
+      },
+    ],
+  })
+  useApp.setState({ conv })
+  render(<ChatPanel />)
+  const talk = within(screen.getByRole('tabpanel'))
+  expect(document.getElementById('ask-card')).toBeNull()
+  expect(talk.getByRole('button', { name: 'Discard' })).toBeVisible()
+  act(() =>
+    useApp.setState({
+      conv: { ...conv, runs: [run('r', 'completed')], agents: [agent('r', 'completed'), conv.agents[1]] },
+    }),
+  )
+  expect(talk.queryByRole('button', { name: 'Discard' })).toBeNull()
+  const card = document.getElementById('ask-card')!
+  expect(card).toContainElement(screen.getByRole('button', { name: 'Discard' }))
+  await userEvent.click(talk.getByRole('button', { name: branch ? /Merge koloni/ : /Take in this work/ }))
+  expect(card).toContainElement(document.activeElement as HTMLElement)
 })

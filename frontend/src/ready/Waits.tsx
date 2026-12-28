@@ -1,7 +1,6 @@
 import {
   Certificate,
   CheckCircle,
-  FileText,
   GitMerge,
   type Icon,
   Key,
@@ -24,6 +23,7 @@ import { Cell } from '../shell/Cell'
 import { type ConvState, fromSnapshot } from '../state/applyEvent'
 import { scopeOf, useApp } from '../state/store'
 import { asks, stopOf } from './AtWork'
+import { useCurrent } from './useCurrent'
 import { CELL } from './cells'
 import { Report } from './Report'
 import { type ReadyItem, WORK_HEAD, inScope, kindWord, readyId } from './ready'
@@ -41,11 +41,10 @@ export interface Told {
 
 /**
  * A chat's cards' words, as the chat's own take them. Another chat sends no events here: once one of its cards is
- * answered, it is read again (`loadReadyChats`); a diff of it opens in its chat.
+ * answered, it is read again (`loadReadyChats`).
  */
 function handlersOf(
   { state, row, key }: ReadyItem,
-  openChat: OpenChat,
   told: Told,
 ): RequestHandlers & { onDecidePlan: ReturnType<typeof useApp.getState>['decidePlan'] } {
   const s = useApp.getState()
@@ -66,12 +65,6 @@ function handlersOf(
     }
   const leave = row.what === 'question' && row.item.leave
   return {
-    onOpenChange: changeId => void openChat(id).then(() => useApp.getState().openChange(changeId)),
-    onDecide: then(
-      s.decide,
-      (_, decision) =>
-        `${decision === 'reject' ? 'Rejected' : 'Approved'}: ${row.what === 'change' ? row.item.path : ''}`,
-    ),
     onSelectAgent: agentId => s.select(`agent:${agentId}`),
     onDecideMerge: then(s.decideMerge, () => 'Your word on it went through.'),
     onAnswer: then(s.answerQuestion, (_, answer) => `Answered: ${shownOption(answer, leave)}`),
@@ -99,8 +92,8 @@ export function ChatCard({ item, openChat, told }: { item: ReadyItem; openChat: 
         }}
       />
     )
-  const on = handlersOf(item, openChat, told)
-  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} />
+  const on = handlersOf(item, told)
+  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} openChat={openChat} />
 }
 
 /** The agent a card is of; a plan's: the Orchestrator of the turn that wrote it. */
@@ -125,14 +118,12 @@ function titleOfItem(item: ReadyItem, taskOf: (item: ReadyItem) => string | null
   const { row } = item
   if (row.what === 'question') return questionTitle(row.item, null).title
   if (row.what === 'merge') return taskOf(item) ?? 'Finished work'
-  if (row.what === 'change') return row.item.path
   if (row.what === 'secret') return 'A secret for its commands'
   return row.item.plan?.design ? 'A design to approve' : 'A plan to approve'
 }
 
 const ICON: Record<ReadyItem['row']['what'], Icon> = {
   question: QuestionMark,
-  change: FileText,
   secret: Key,
   plan: ListChecks,
   merge: GitMerge,
@@ -146,29 +137,6 @@ function Sign({ of: Of, small }: { of: Icon; small?: boolean }) {
       <Of size={small ? 13 : 26} />
     </span>
   )
-}
-
-/**
- * Which card is shown: the one picked or, answered or gone, the one after it. One that arrives never takes its place.
- * `picks`: how often the user chose.
- */
-function useCurrent(items: ReadyItem[], asked?: string | null) {
-  const keys = items.map(item => item.key)
-  const [at, setAt] = useState<{ key: string | null; order: string[]; picks: number }>({
-    key: null,
-    order: [],
-    picks: 0,
-  })
-  const wanted = keys.find(key => readyId(key) === asked)
-  let next = at
-  if (wanted && wanted !== at.key) next = { key: wanted, order: keys, picks: at.picks + 1 }
-  else if (!at.key || !keys.includes(at.key)) {
-    const later = at.order.slice(at.order.indexOf(at.key ?? '') + 1)
-    next = { ...at, key: later.find(key => keys.includes(key)) ?? keys[0] ?? null, order: keys }
-  } else if (at.order.join() !== keys.join()) next = { ...at, order: keys }
-  if (next !== at && (next.key !== at.key || next.order.join() !== at.order.join())) setAt(next)
-  const pick = (key: string) => setAt(was => ({ ...was, key, picks: was.picks + 1 }))
-  return { key: next.key, picks: next.picks, pick }
 }
 
 /** Bring an element of the page into view, with the focus; false: it is not there. */
@@ -525,7 +493,6 @@ function Card(props: {
         }
       />
       {task && <h4>{task}</h4>}
-      {row.what === 'change' && <h4>Change this file?</h4>}
       {row.what === 'merge' && project_id && shown && (
         <Report projectId={project_id} agentId={row.item.agent_id} lead={agentOf(item)?.depth === 0} />
       )}

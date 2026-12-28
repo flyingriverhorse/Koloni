@@ -6,7 +6,7 @@ import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
-import { approvedPlan, unlisted } from './planText'
+import { approvedPlan, isMeanwhile, unlisted } from './planText'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -36,7 +36,7 @@ import { TodoTurnCards } from './TodoCards'
 import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
 import { linksIn } from './attachments'
-import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
+import { ChangeActions } from '../changes/ChangeActions'
 import { hasCard, pendingMerge } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
@@ -62,7 +62,7 @@ import { TurnCard, WokeLine } from './TurnCard'
 import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { answerLast, isLeadAsk } from './chatLine'
-import { AskedRow, AskLine } from './AskCard'
+import { AskedRow, AskLine, HeldLine, PanelQuestion } from './AskCard'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
 import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
@@ -78,10 +78,12 @@ import { when } from '../canvas/turns'
 const AnswerMarkdown = memo(Markdown)
 
 interface Props {
+  held?: Waiting[]
   state: ConvState
+  replyTopic?: string
   onRemoveQueued: (runId: string) => void
   onOpenChange: (changeId: string) => void
-  onDecide: (changeId: string, action: ChangeAction) => Promise<void>
+  onDecide: (changeId: string) => Promise<void>
   onSelectAgent?: (agentId: string) => void
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: CardDecision, text?: string, overBudget?: boolean) => Promise<void>
@@ -213,7 +215,7 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
 interface ChangeLineProps {
   change: FileChange
   onOpen: () => void
-  onDecide: (action: ChangeAction) => Promise<void>
+  onRevert: () => Promise<void>
 }
 
 /**
@@ -234,19 +236,16 @@ const ownLine = (call: ToolCall) => call.name === 'ask_user' && (call.status ===
 
 type CallParts = Record<'asked' | 'waits', unknown>
 
-/** Something of a call waits for your word now: a card, a row that waits for you, a change you decide. */
-function waitsOnYou(call: ToolCall, change: FileChange | undefined, { waits }: CallParts) {
-  const decides = change?.status === 'proposed' || change?.status === 'approved'
-  return Boolean(waits || decides || asksSecret(call))
+function waitsOnYou(call: ToolCall, { waits }: CallParts) {
+  return Boolean(waits || asksSecret(call))
 }
 
-/** A call that is more than a row: something of it asks or waits for you, or you decide its change - or a line of its own. */
-const standsAlone = (call: ToolCall, change: FileChange | undefined, parts: CallParts) =>
-  Boolean(parts.asked) || ownLine(call) || waitsOnYou(call, change, parts)
+const standsAlone = (call: ToolCall, parts: CallParts) =>
+  Boolean(parts.asked) || ownLine(call) || waitsOnYou(call, parts)
 
-function ChangeLine({ change, onOpen, onDecide }: ChangeLineProps) {
+function ChangeLine({ change, onOpen, onRevert }: ChangeLineProps) {
   return (
-    <div className={`chat-change${change.status === 'proposed' ? ' chat-change-waiting' : ''}`}>
+    <div className="chat-change">
       <span className="mono chat-change-path">{change.path}</span>
       <span className="mono" style={{ color: 'var(--ok)' }}>
         +{change.additions}
@@ -257,32 +256,19 @@ function ChangeLine({ change, onOpen, onDecide }: ChangeLineProps) {
       <button type="button" className="btn btn-small" onClick={onOpen}>
         View diff
       </button>
-      <ChangeActions change={change} onDecide={onDecide} />
+      <ChangeActions change={change} onRevert={onRevert} />
     </div>
   )
 }
 
-type Handlers = Required<
-  Omit<
-    Props,
-    | 'state'
-    | 'onRemoveQueued'
-    | 'onOpenDiscussion'
-    | 'onDecidePlan'
-    | 'providers'
-    | 'onUsage'
-    | 'prices'
-    | 'onLoadCompare'
-    | 'onDecideCompare'
-    | 'onShowTurn'
-    | 'onShowGit'
-    | 'onSetup'
-    | 'onModels'
-    | 'onRole'
-  >
->
+type Handlers = Required<Pick<Props, 'onSelectAgent' | 'onDecideMerge' | 'onAnswer'>>
 /** A call as the chat shows it (`callView`). */
 type View = { node: ReactNode; stands: boolean; folds: boolean }
+function heldLine(cards: Waiting[] | undefined, id: string) {
+  const row = cards?.find(row => row.key === id)
+  return row && <HeldLine key={id} row={row} />
+}
+
 /** What `SubtreeRequests` needs to put a card before you and take your word on it. */
 export type RequestHandlers = Handlers
 const NONE: never[] = []
@@ -294,7 +280,17 @@ const stood = new Set<string>()
  * conversation is not in the chat, so their questions are brought here, each one
  * saying who asks - a question's card says it itself.
  */
-export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvState; on: Handlers }) {
+export function SubtreeRequests({
+  root,
+  state,
+  on,
+  held,
+}: {
+  held?: Waiting[]
+  root: Agent
+  state: ConvState
+  on: Handlers
+}) {
   const inside = new Map<string, Agent>([[root.id, root]])
   // Agents are stored parents first, so one pass collects the whole sub-tree.
   for (const agent of state.agents) {
@@ -326,36 +322,30 @@ export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvS
         ))}
       {state.toolCalls
         .filter(t => asksSecret(t) && inside.has(t.agent_id))
-        .map(t => (
-          <Fragment key={t.id}>
-            {asks(t.agent_id)}
-            <SecretWanted call={t} who={inside.get(t.agent_id)?.name || 'Agent'} />
-          </Fragment>
-        ))}
-      {state.fileChanges
-        .filter(f => f.status === 'proposed' && inside.has(f.agent_id))
-        .map(f => (
-          <Fragment key={f.id}>
-            {asks(f.agent_id)}
-            <ChangeLine
-              change={f}
-              onOpen={() => on.onOpenChange(f.id)}
-              onDecide={action => on.onDecide(f.id, action)}
-            />
-          </Fragment>
-        ))}
+        .map(
+          t =>
+            heldLine(held, t.id) ?? (
+              <Fragment key={t.id}>
+                {asks(t.agent_id)}
+                <SecretWanted call={t} who={inside.get(t.agent_id)?.name || 'Agent'} />
+              </Fragment>
+            ),
+        )}
       {/* What a sub-agent changed in its working copy: asked about once, for all of it. */}
       {state.merges
         .filter(m => hasCard(m) && inside.has(m.agent_id))
-        .map(m => (
-          <MergeCard
-            key={m.id}
-            merge={m}
-            name={inside.get(m.agent_id)?.name || 'Agent'}
-            unfinished={inside.get(m.agent_id)?.status === 'failed'}
-            onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
-          />
-        ))}
+        .map(
+          m =>
+            heldLine(held, m.id) ?? (
+              <MergeCard
+                key={m.id}
+                merge={m}
+                name={inside.get(m.agent_id)?.name || 'Agent'}
+                unfinished={inside.get(m.agent_id)?.status === 'failed'}
+                onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
+              />
+            ),
+        )}
       {/* Settled, and not all of it reached the project: said here, in a turn nobody watched too. */}
       {state.merges
         .filter(m => inside.has(m.agent_id) && !takenInLater(m, state.merges))
@@ -395,10 +385,15 @@ function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: 
   return { name: agent?.name || agent?.role_name || 'Agent', unfinished: agent?.status === 'failed' }
 }
 
-type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan'] }
+type WaitingProps = {
+  state: ConvState
+  on: Handlers
+  onDecidePlan: Required<Props>['onDecidePlan']
+  openChat?: (chat: string) => Promise<void>
+}
 
-/** One thing that waits for you, as its own card: on the Work page (tek-ev §1). */
-export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { row: Waiting }): ReactNode {
+/** Chat and Work share the same waiting cards. */
+export function WaitingCard({ state, row, on, onDecidePlan, openChat }: WaitingProps & { row: Waiting }): ReactNode {
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
@@ -409,37 +404,15 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
           onAnswer={answer => on.onAnswer(row.item.id, answer)}
         />
       )
-    case 'change':
-      return (
-        <ChangeLine
-          change={row.item}
-          onOpen={() => on.onOpenChange(row.item.id)}
-          onDecide={action => on.onDecide(row.item.id, action)}
-        />
-      )
     case 'secret':
       return <SecretWanted call={row.item} who={nameOf(row.item.agent_id)} />
-    default:
-      return turnCard(state, row, on, onDecidePlan)
-  }
-}
-
-type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' }>
-
-/** What waits for you that no agent asked leave for: the turn's plan and its work to take in. */
-function turnCard(
-  state: ConvState,
-  row: TurnWaiting,
-  on: Handlers,
-  onDecidePlan: WaitingProps['onDecidePlan'],
-): ReactNode {
-  switch (row.what) {
     case 'plan':
       return (
         <PlanCard
           alone
           run={row.item}
           chat={state.conversation.id}
+          openChat={openChat}
           onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)}
         />
       )
@@ -684,10 +657,12 @@ function turnsOf(
 }
 
 export function MessageList({
+  held,
   state,
+  replyTopic,
   onRemoveQueued,
   onOpenChange,
-  onDecide,
+  onDecide: onRevert,
   onSelectAgent = () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
@@ -706,8 +681,6 @@ export function MessageList({
 }: Props) {
   const backlog = useTodo()
   const on: Handlers = {
-    onOpenChange,
-    onDecide,
     onSelectAgent,
     onDecideMerge,
     onAnswer,
@@ -810,6 +783,8 @@ export function MessageList({
   const askRow = (q: Question) => {
     if (!isLeadAsk(state, q))
       return <ChatQuestion key={q.id} question={q} onAnswer={answer => onAnswer(q.id, answer)} />
+    if (q.status === 'pending' && q.goes_on_at)
+      return <PanelQuestion key={q.id} conv={state} question={q} onAnswer={on.onAnswer} />
     return q.status === 'pending' ? (
       <AskLine key={q.id} question={q} who={nameOf(q.agent_id)} />
     ) : (
@@ -823,13 +798,14 @@ export function MessageList({
     return (
       <Fragment key={call.id}>
         {asks.map(askRow)}
-        {clash && (
-          <MergeCard
-            merge={clash}
-            {...mergeSaid(state, clash)}
-            onDecide={(...said) => onDecideMerge(clash.id, ...said)}
-          />
-        )}
+        {clash &&
+          (heldLine(held, clash.id) ?? (
+            <MergeCard
+              merge={clash}
+              {...mergeSaid(state, clash)}
+              onDecide={(...said) => onDecideMerge(clash.id, ...said)}
+            />
+          ))}
       </Fragment>
     )
   }
@@ -840,7 +816,7 @@ export function MessageList({
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
         {question}
-        <SubtreeRequests root={child} state={state} on={on} />
+        <SubtreeRequests held={held} root={child} state={state} on={on} />
       </Fragment>
     )
   }
@@ -888,20 +864,16 @@ export function MessageList({
     const parts = { asked, waits }
     const Kind = stepIcon(call, state)
     return {
-      stands: standsAlone(call, change, parts),
-      folds: !waitsOnYou(call, change, parts),
+      stands: standsAlone(call, parts),
+      folds: !waitsOnYou(call, parts),
       node: (
         <Fragment key={call.id}>
           {/* (Nothing of it runs before the user's yes: it waits, it does not run.) */}
           <ToolRow call={call} waits={waits} icon={<Kind size={13} />} />
           {question}
-          {asksSecret(call) && <SecretWanted call={call} who={nameOf(call.agent_id)} />}
+          {asksSecret(call) && (heldLine(held, call.id) ?? <SecretWanted call={call} who={nameOf(call.agent_id)} />)}
           {change && (
-            <ChangeLine
-              change={change}
-              onOpen={() => onOpenChange(change.id)}
-              onDecide={action => onDecide(change.id, action)}
-            />
+            <ChangeLine change={change} onOpen={() => onOpenChange(change.id)} onRevert={() => onRevert(change.id)} />
           )}
         </Fragment>
       ),
@@ -983,6 +955,7 @@ export function MessageList({
   const lastWords = ordered.findLast(m => m.role === 'user' || m.role === 'assistant')
   // The chat's newest turn: a comparison or a turn with no Lead as the newest leaves no older card "latest".
   const latestRun = newestTurn(state)
+  const lastAnswer = state.runs.findLast(run => run.topic_id === replyTopic && answerOf.has(run.id))
   /**
    * A finished turn's groups (0.1.5): its steps before its answer folded into one line once there are two, what of them
    * stays in sight after it in its order (a group split in two keeps its key: kept, it stays mounted), the answer on.
@@ -1044,6 +1017,7 @@ export function MessageList({
         summary={summary}
         waits={run.status === 'waiting_approval'}
         latest={runId === latestRun}
+        canAsk={runId === lastAnswer?.id}
         goesOn={goesOn.has(runId) ? wokeLine(runId, run.status === 'waiting_approval') : null}
         wordsEnd={endsInWords(inside, answer)}
       >
@@ -1087,7 +1061,8 @@ export function MessageList({
   const planWords = (message: Message, run: Run) => {
     const text = answerText(message, run)
     const listed = run.plan?.status === 'proposed' && run.plan.text.trim() === text.trim()
-    return listed && state.runs.at(-1)?.id === run.id ? unlisted(text) : text
+    if (!listed || state.runs.at(-1)?.id !== run.id) return text
+    return held?.some(row => row.key === run.id) ? '' : unlisted(text)
   }
 
   /** The Lead's words - a quiet line where they only wait for the rest of the user's. */
@@ -1251,7 +1226,7 @@ export function MessageList({
       // answered or closed, it says nothing more (its model spoke; a Stop has KOLONİ's line).
       ...of(
         state.questions.filter(q => q.tool_call_id === null && q.status === 'pending'),
-        q => <ChatQuestion question={q} onAnswer={answer => onAnswer(q.id, answer)} />,
+        askRow,
       ),
       // Text from outside that read like orders to one of the turn's agents (93-A4): the Lead's is not named.
       ...of(state.warnings, w => (
@@ -1262,12 +1237,15 @@ export function MessageList({
       // (A later turn has started: as the server holds, it can only be turned down.)
       cards.push([
         'plan',
-        <PlanCard
-          key="plan"
-          run={run}
-          stale={state.runs.at(-1)?.id !== run.id}
-          onDecide={(...decision) => onDecidePlan(run.id, ...decision)}
-        />,
+        heldLine(held, run.id) ?? (
+          <PlanCard
+            key="plan"
+            run={run}
+            stale={state.runs.at(-1)?.id !== run.id}
+            meanwhile={isMeanwhile(state.runs, run)}
+            onDecide={(...decision) => onDecidePlan(run.id, ...decision)}
+          />
+        ),
       ])
     }
     if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />])

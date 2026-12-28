@@ -148,6 +148,14 @@ def test_a_step_keeps_its_number_and_what_a_later_call_leaves_unsaid():
     ]
 
 
+def test_a_step_whose_words_change_keeps_what_it_waits_for():
+    """Seen live (28 Dec 2026): "Tester looks again" became "4 faults found", sent under its own
+    number with no `after`, and the map drew it beside the first step."""
+    before = [row(1, "completed"), row(2, after=[1], who="Tester", why="asked for")]
+    (_, two), _told = plan_list.brought_up([row(1), {**row(2), "step": "4 faults"}], before, {})
+    assert two == {**row(2, after=[1]), "step": "4 faults"}
+
+
 def test_an_approved_step_is_never_lost():
     before = [row(1, "completed"), row(2, why="big"), *(row(n) for n in range(3, 7))]
     given = [
@@ -389,6 +397,8 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, pro
     )
     # (The one still at work is named to the Orchestrator; before, nobody was let go.)
     sent = model.calls_of["Lead"][-1]
+    # (Said back: haiku gave two agents of step 3 the number 4, and the map showed them there.)
+    assert plan_list.ON_STEP.format(id=2, words=row(2)["step"]) in tool_result(sent, "b")
     assert tool_result(sent, "p2") == PLAN_SHOWN.format(k=1, m=2)
     assert tool_result(sent, "p3") == PLAN_SHOWN.format(k=0, m=2) + plan_list.LET_GO.format(
         names="Scout"
@@ -877,3 +887,34 @@ def test_only_who_has_a_list_is_offered_the_step(make_client, wait_run, project_
         names = {t["function"]["name"]: t["function"]["parameters"]["properties"] for t in tools}
         for name in {"spawn_agent", "message_agent"} & names.keys():
             assert ("step" in names[name]) is ("update_plan" in names)
+
+
+@pytest.mark.parametrize(
+    "going, who, step_of",
+    [
+        (["inProgress", "pending"], None, 1),
+        (["inProgress"] * 2, None, None),
+        (["inProgress"] * 2, "a coder", 2),
+        (["completed", "pending"], "Coder", 2),
+        (["inProgress", "pending"], "Reviewer", 1),
+    ],
+)
+def test_an_agent_opened_for_no_step_is_on_the_one_it_can_only_be_for(
+    make_client, wait_run, project_dir, going, who, step_of
+):
+    """Seen live (28 Dec 2026): luna opened three agents in step 1 and named the step of none."""
+    steps = [row(n, status) for n, status in enumerate(going, 1)]
+    steps[1] |= {"who": who} if who else {}
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": steps}, "p")),
+                step(call("spawn_agent", {"role": "Coder", "task": "a"}, "a")),
+                text("ok"),
+            ],
+            "Coder": [text("A done")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert {one["name"]: one["step"] for one in snap["agents"]} == {"Lead": None, "Coder": step_of}

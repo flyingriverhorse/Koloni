@@ -5,13 +5,14 @@
 import { titleOf } from '../agents/agentStatus'
 import { isReadyCard } from '../agents/teamRun'
 import type { Message, Question } from '../api/types'
-import { activeRun, type ConvState } from '../state/applyEvent'
+import { readyItems } from '../ready/ready'
+import { activeRun, TERMINAL, type ConvState } from '../state/applyEvent'
 import { drawn } from './checked'
 import { shortWords } from './planText'
 import { questionLine } from './questionNote'
 import { answersOf } from './splitTurn'
 import { callsByMessage } from './toolRuns'
-import { waitingOf } from './waiting'
+import { type Waiting, waitingOf } from './waiting'
 
 export const WIDTH_KEY = 'koloni-chat-width'
 /** How wide the open column is, in px: at first, at least, at most (base.css also holds it to 60% of the stage). */
@@ -36,11 +37,16 @@ export const waitingCards = (conv: ConvState): number => waitingOf(conv).filter(
 export const unreadOf = (inChat: Message[], seen: ReadonlySet<string>): number =>
   inChat.filter(m => (m.role === 'assistant' || m.role === 'agent') && !seen.has(m.id)).length
 
+/** Shown as plain text: without the marks of a heading or of bold words. */
 export const firstLine = (text: string) =>
-  text
-    .split('\n')
-    .map(part => part.trim())
-    .find(Boolean) ?? ''
+  (
+    text
+      .split('\n')
+      .map(part => part.trim())
+      .find(Boolean) ?? ''
+  )
+    .replace(/^#{1,6} +/, '')
+    .replace(/\*\*(\S|\S.*?\S)\*\*/g, '$1')
 
 /** The card over the message box that holds the Orchestrator's question (AskCard): its line in the turn takes the focus there. */
 export const ASK_CARD_ID = 'ask-card'
@@ -49,7 +55,19 @@ export const ASK_CARD_ID = 'ask-card'
 export const isLeadAsk = (conv: ConvState, q: Question): boolean =>
   !q.leave && !isReadyCard(q) && conv.agents.some(a => a.id === q.agent_id && a.depth === 0)
 
-/** The Orchestrator's questions that wait for your answer, in the order asked (0.1.5: on the card over the message box). */
+/** Only the cards that need the user's answer, in the same order as on Work. */
+export function heldCards(conv: ConvState | null): Waiting[] {
+  if (!conv) return []
+  return readyItems([conv])
+    .map(item => item.row)
+    .filter(row => {
+      if (row.what === 'question') return isLeadAsk(conv, row.item) && !row.item.goes_on_at
+      if (row.what === 'plan') return row.item.plan_turn || TERMINAL.has(row.item.status)
+      return true
+    })
+}
+
+/** The Orchestrator's open questions in the order asked. */
 export const leadQuestions = (conv: ConvState): Question[] =>
   conv.questions.filter(q => q.status === 'pending' && isLeadAsk(conv, q))
 

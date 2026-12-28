@@ -202,12 +202,6 @@ CANARY_REFUSED = (
     "task needs - the turn is stopped"
 )
 
-# KOLONİ's edit a user declined: a no to that action, not to the task.
-CHANGE_REJECTED = (
-    "rejected: the user declined this change to {path}. This is their decision, "
-    "not a tool error: do not make this change again, with any tool. " + CARRY_ON
-)
-
 NOT_IN_THE_PART = (
     '{path} is not in this copy: it holds only "{part}" and the project root\'s own files. Read '
     "the rest in the project by its full path, under {project}; nothing there is changed from "
@@ -319,17 +313,22 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 # Its tools by name: a native Claude Code shows them only when searched for, and haiku, told just to
 # look, opened no page in 4 chats of 4 (28 Dec 2026).
 LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
+    "Before changing an existing page, take a browser_screenshot. "
     "A page, for a small change too: open it with browser_open (its url: an address, or a file of "
     "the project), press what you changed, read browser_console, and take browser_screenshot with "
     "width 1280 and again with 375, light and, where the page has one, its dark theme. Find what "
     "you changed in each picture: missing or cut off there, it is not done. "
+    "In the final answer put ![Before](.koloni/browser/shots/<name>.png) and "
+    "![After](.koloni/browser/shots/<name>.png) on consecutive lines using the saved paths "
+    "(new page: After only). As a sub-agent, report the paths to the Orchestrator. "
 )
 LOOK_AT_IT = (
     "Where what you changed can be seen or used, look at it yourself before you say it is done: "
     "reading the code is not looking. "
     + LOOK_AT_PAGE
     + "A program: use it. A picture, deck or PDF: open it. An API or command: send a real "
-    "request. Say what you could not look at."
+    "request. Say what you could not look at. For code with nothing to see and several files "
+    "changed, give one sentence per file in the answer, with its path in backticks."
 )
 
 
@@ -498,18 +497,16 @@ SPEC_AND_PLAN = (
 TALKS_PROMPT = (
     "Two ways to talk with the user, by the command or where they ask for the same in words. "
     "Change no file and open no agent that writes.\n"
-    "- /grill, before a job: they want to be questioned about it until nothing that matters is "
-    "open. Here a few numbered questions at a time are fine, every one with the answer you "
-    "recommend: in your answer, which ends there. "
-    "What the project already answers, look up and do not ask. Go on from what they say, round "
-    "after round; write no document. When nothing is open, or they have had enough, list in short "
-    "what was decided and ask whether to start, make a plan or write a spec. If they said to "
-    "start, start.\n"
-    "- /explain, after work: they want to understand what was done in this chat, or what they "
-    "name. Read the real diff and files, do not go by your memory of the chat. Say what changed, "
-    "why so and what could go wrong, in the same plain words as in an answer; name a file only as "
-    "where to look. Then offer a few questions to check they followed; only if they want them, "
-    "ask one at a time and say kindly what was off."
+    "- /grill, before a job: question them until nothing that matters is open. A few numbered "
+    "questions at a time, every one with the answer you recommend: in your answer, which ends "
+    "there. What the project already answers, look up and do not ask. Go on from what they say, "
+    "round after round; write no document. When nothing is open, or they have had enough, list "
+    "in short what was decided and ask whether to start, make a plan or write a spec. If they "
+    "said to start, start.\n"
+    "- /explain, after work: say what changed in this chat, or in what they name, why so and what "
+    "could go wrong - from the real diff and files, not your memory of the chat, in the same plain "
+    "words as an answer; name a file only as where to look. Then offer a few questions to check "
+    "they followed; only if they want them, ask one at a time and say kindly what was off."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it, and the

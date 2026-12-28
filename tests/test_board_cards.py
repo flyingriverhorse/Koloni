@@ -86,8 +86,7 @@ def test_a_card_says_a_question_and_a_judged_write_waits_on_nothing(
         lead["status"],
         lead["questions"],
         lead["own_questions"],
-        lead["changes_to_approve"],
-    ) == ("waiting_approval", 1, 1, 0)
+    ) == ("waiting_approval", 1, 1)
     answered = client.post(
         f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"}
     )

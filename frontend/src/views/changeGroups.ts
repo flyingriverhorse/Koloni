@@ -11,6 +11,7 @@ import { fileName, keyOf } from './views'
 export const GROUPS = [
   'Waits for you',
   'At work',
+  'Proposed',
   'Kept',
   'In the project',
   'Not by an agent',
@@ -23,7 +24,7 @@ export const CLOSED = 'Closed'
 type Status = Exclude<FileChange['status'], 'in_copy'>
 /** Where a change of this chat's record lands, and how it stands in a few words (none where its group says it all). */
 export const PLACE: Record<Status, [group: string, words: string]> = {
-  proposed: ['Waits for you', ''],
+  proposed: ['Proposed', ''],
   approved: ['In the project', 'yes given, not made yet'],
   applied: ['In the project', ''],
   merged: ['In the project', 'put together with yours'],

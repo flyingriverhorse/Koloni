@@ -37,12 +37,35 @@ test('a line another one leads to already is not drawn; a circle and a number no
   expect(odd.boxes.map(box => box.row)).toEqual([1, 2, 0])
 })
 
-test('with no word of what waits for what the steps stand one under the other, no wait made up', () => {
+test('with no word of what waits for what the steps stand one under the other, in the list’s order', () => {
   const { boxes, lines } = mapOf(
     planWork([shows([row(1, 'completed'), row(2), row(3)], [{ point: 'It runs', met: false }])]),
   )
   expect(boxes.map(box => box.row)).toEqual([0, 1, 2])
-  expect(lines).toEqual(['W>1', '3..G'])
+  expect(lines).toEqual(['W>1', '1>2', '2..3', '3..G'])
+})
+
+test('a step added on the way that says no wait stands under all before it; those begun side by side stay so', () => {
+  const at = (id: string, step: number, from: number, to?: number) => worker(id, step, from, to)
+  const list = [
+    row(1, 'completed'),
+    row(2, 'completed'),
+    row(3, 'completed', { after: [1, 2] }),
+    row(4, 'completed', { after: [3] }),
+    row(5, 'inProgress', { added: true }),
+    row(6, 'pending', { added: true }),
+  ]
+  const { boxes, lines } = mapOf(planWork([shows(list)], [at('A', 1, 1, 5), at('B', 2, 2, 6), at('T', 5, 20)]))
+  expect(boxes.map(box => box.row)).toEqual([0, 0, 1, 2, 3, 4])
+  expect(lines).toContain('4>5')
+  // Nobody said what waits for what: who worked when does.
+  const bare = [row(1, 'completed'), row(2, 'completed'), row(3)]
+  const together = mapOf(planWork([shows(bare)], [at('A', 1, 1, 5), at('B', 2, 2, 6)]))
+  expect(together.boxes.map(box => box.row)).toEqual([0, 0, 1])
+  // (The list's first, one begun when the other was over.)
+  const late = [row(1, 'completed'), row(2, 'completed'), row(3, 'pending', { after: [2] })]
+  const apart = mapOf(planWork([shows(late)], [at('A', 1, 1, 5), at('B', 2, 6, 9)]))
+  expect(apart.boxes.map(box => box.row)).toEqual([0, 1, 2])
 })
 
 test('a list of three steps is drawn without a plan; one of two, one of a comparison, none and one of an old chat are not', () => {
@@ -100,9 +123,21 @@ test('at work comes from an agent alone: its live line, whatever the list says o
   expect(said(3)[0]).toBe('run')
   // The list says it is under way, and nobody is on it: no agent is drawn, nor said to work.
   expect(said(2)).toEqual(['begun', 'Begun, the Orchestrator says'])
-  expect(box(2).agent).toBeNull()
-  expect(box(1).agent).toMatchObject({ id: 'Coder', name: 'Coder', model: 'qwen', since: at(1), until: null })
-  // (Those steps' agents have no box of their own.)
+  expect(box(2).team).toEqual([])
+  expect(box(1).team).toMatchObject([
+    {
+      id: 'Coder',
+      name: 'Coder',
+      model: 'qwen',
+      since: at(1),
+      until: null,
+      look: 'run',
+      line: 'Waiting for the model…',
+    },
+  ])
+  // (What its agent's box says is not said twice.)
+  expect([box(1).said, box(2).said]).toEqual(['', 'Begun, the Orchestrator says'])
+  // (Those steps' agents hang under them, in the same node.)
   expect(nodes.filter(node => node.kind === 'agent').map(node => node.id)).toEqual(['agent:w'])
   expect(jobOf(state)).toBe('1 of 3 done, 2 at work')
 })
@@ -256,21 +291,18 @@ test('a step of a wholly new list is not a further round of the old one that had
   expect(line(['Look at it', 'Write', 'Tell'])).toContain('Second round')
 })
 
-test('a file an agent made stands by its step, or by the agent no step has', () => {
+test('a file an agent made is in its step’s panel, or stands by the agent no step has', () => {
   const state = planWork(
     [shows([row(1, 'inProgress'), row(2), row(3)])],
     [worker('Coder', 1, 1), worker('Scout', null, 1)],
   )
   const made = (id: string) =>
     ({ id: `v${id}`, agent_id: id, run_id: 'w', path: `out/${id}.html`, kind: 'page', note: null }) as unknown as View
-  const { nodes, edges } = mapOf(state, ['Coder', 'Scout', 'w'].map(made))
+  const { nodes, edges, box } = mapOf(state, ['Coder', 'Scout', 'w'].map(made))
   const by = edges.filter(e => e.shared).map(e => [e.source, e.target])
-  expect(by.sort()).toEqual([
-    ['agent:Scout', 'output:w:Scout'],
-    ['agent:w', 'output:w:w'],
-    ['step:w:1', 'output:w:Coder'],
-  ])
-  expect(nodes.filter(node => node.kind === 'shared')).toHaveLength(3)
+  expect(by).toEqual([['agent:Scout', 'output:w:Scout']])
+  expect(nodes.filter(node => node.kind === 'shared')).toHaveLength(1)
+  expect(box(1).shared.flatMap(card => card.rows.map(one => one.path))).toEqual(['out/Coder.html'])
 })
 
 test('left out: it stays, with why or that no reason was given, and what waited for it waits for what it did', () => {
@@ -286,7 +318,7 @@ test('left out: it stays, with why or that no reason was given, and what waited 
   )
   expect(said(2)).toEqual(['out', 'Left out: there is such a page'])
   expect(said(4)).toEqual(['out', 'Left out: no reason given'])
-  expect(lines).toEqual(['W>1', '1..2', '1>3', 'W..4'])
+  expect(lines).toEqual(['W>1', '1..2', '1>3', '3..4'])
   expect(nodes).toHaveLength(6)
 })
 
@@ -314,7 +346,9 @@ test('sent back: the step is in its second round, the line of its findings goes 
   })
   const { said, box, edges } = mapOf(state)
   expect(said(4)).toEqual(['run', 'Second round: mends 2 findings'])
-  expect(box(4).agent?.id).toBe('Coder 3')
+  // (Round after round: who made it, then who mends it.)
+  expect(box(4).team.map(one => one.id)).toEqual(['Coder 2', 'Coder 3'])
+  expect([box(4).said, box(6).said]).toEqual(['Second round: mends 2 findings', 'Looks again after 4'])
   expect(said(6)).toEqual(['wait', '2 findings. Looks again after 4'])
   const back = (all: typeof edges) => all.filter(e => e.findings).map(e => [e.source, e.target, e.findings])
   expect(back(edges)).toEqual([['step:w:6', 'step:w:4', 2]])
@@ -373,15 +407,35 @@ test('an agent that names no step, or one the list has not, stands beside the Or
   expect([found('agent:Helper'), found('agent:Under')]).toEqual(['step:w:1', 'agent:Scout'])
 })
 
-test('two agents on one step: the one at work is named; over, its agent back and not ticked, it says so', () => {
+test('two agents on one step: both are named, and the one at work says how it stands; over, its agent back and not ticked, it says so', () => {
   const two = [worker('Coder', 1, 1, 3), worker('Coder 2', 1, 2)]
   expect(mapOf(planWork([shows([row(1, 'inProgress'), row(2)])], two)).box(1)).toMatchObject({
     look: 'run',
-    agent: { id: 'Coder 2' },
+    team: [{ look: 'done' }, { id: 'Coder 2', look: 'run' }],
     tries: [],
   })
   const back = planWork([shows([row(1, 'inProgress'), row(2)])], [worker('Coder', 1, 1, 3, { report: 'It is in' })])
   expect(mapOf(back).said(1)).toEqual(['begun', 'It is in. Not ticked'])
+})
+
+test('agents side by side on one step: each is named with its own line, and each is counted', () => {
+  const list = shows([row(1, 'inProgress'), row(2), row(3)])
+  const works = planWork([list], [worker('Coder', 1, 1), worker('Coder 2', 1, 2)])
+  expect(
+    mapOf(works)
+      .box(1)
+      .team.map(one => one.name),
+  ).toEqual(['Coder', 'Coder 2'])
+  expect(jobOf(works)).toBe('0 of 3 done, 2 at work')
+  const over = [worker('Coder', 1, 1, 3, { report: 'Search is in' }), worker('Coder 2', 1, 2)]
+  const { team } = mapOf(planWork([list], over)).box(1)
+  expect(team.map(one => [one.name, one.line === 'Search is in'])).toEqual([
+    ['Coder', true],
+    ['Coder 2', false],
+  ])
+  const many = Array.from({ length: 6 }, (_, i) => worker(`Coder ${i}`, 1, 1))
+  const box = mapOf(planWork([list], many)).box(1)
+  expect([box.team.length, box.more]).toEqual([4, 2])
 })
 
 test('the answers a report woke are one Orchestrator, the list the last of them showed', () => {

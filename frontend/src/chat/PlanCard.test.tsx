@@ -5,7 +5,7 @@ import { ApiError } from '../api/client'
 import { resetStoreForTests, useApp } from '../state/store'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
-import { askedIn, planParts, planSteps, unlisted } from './planText'
+import { askedIn, isMeanwhile, planParts, planSteps, unlisted } from './planText'
 
 const proposed = (strongest = true) =>
   run('p', 'completed', {
@@ -75,7 +75,11 @@ test('over the budget the work waits for the user’s word: Cancel goes back to 
 test('the card says it is approved here, and what a new message does', () => {
   render(<PlanCard run={proposed()} onDecide={vi.fn()} />)
   expect(screen.getByText('Approve this plan?')).toBeInTheDocument()
-  expect(screen.getByText('Approve here. A new message leaves this plan behind.')).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'Approve here. You can still write: this plan waits until a new one or other work takes its place.',
+    ),
+  ).toBeInTheDocument()
 })
 
 test('Spec and plan’s design is asked on the same card, by its own name', async () => {
@@ -469,7 +473,11 @@ test('a plan put on the card in an ordinary answer: its text with it, to choose 
   expect(screen.queryByRole('button')).toBeNull()
   rerender(<PlanCard run={own('completed')} onDecide={vi.fn()} />)
   expect(screen.getByText('Files: settings.css. Risks: none.')).toBeVisible()
-  expect(screen.getByText('Approve here. A new message leaves this plan behind.')).toBeVisible()
+  expect(
+    screen.getByText(
+      'Approve here. You can still write: this plan waits until a new one or other work takes its place.',
+    ),
+  ).toBeVisible()
   expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
   rerender(<PlanCard run={own('completed', 'rejected')} onDecide={vi.fn()} />)
   expect(screen.getByRole('note')).toHaveTextContent('Plan rejected.')
@@ -506,4 +514,14 @@ test('a plan on the card in an ordinary answer says its steps once: as boxes; de
   rerender(<PlanCard run={own} stale onDecide={vi.fn()} />)
   expect(screen.queryByRole('checkbox')).toBeNull()
   expect(screen.getByText('Add the colours')).toBeVisible()
+})
+
+test('a plan says it waits while a later answer is written, and is no card to decide on then', () => {
+  const later = run('later', 'running')
+  expect(isMeanwhile([four, later], four)).toBe(true)
+  expect(isMeanwhile([four, { ...later, status: 'completed' }], four)).toBe(false)
+  expect(isMeanwhile([four], four)).toBe(false)
+  render(<PlanCard run={four} stale meanwhile onDecide={vi.fn()} />)
+  expect(screen.getByRole('note')).toHaveTextContent('The plan waits. You can approve it once')
+  expect(screen.queryByRole('button')).toBeNull()
 })

@@ -203,6 +203,7 @@ export function Composer({
   // Read aloud while the user dictated (`Dictate`): from then on, what is dictated counts as pasted.
   // shortcut: else dictation counts as typed whatever sound the microphone heard (another voice in the room too).
   const heard = useRef(false)
+  const dictated = useRef('')
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     // A screenshot, or files copied (slice 85b): added to the message. (Cells copied from a sheet bring a
@@ -318,6 +319,7 @@ export function Composer({
       key={key} // (another chat ends it)
       // Written where the cursor is: what is said takes the place of what was selected.
       onStart={() => {
+        dictated.current = draft
         heard.current = useVoice.getState().speaking !== null
         const at = input.current
         return {
@@ -328,7 +330,11 @@ export function Composer({
       // (what the microphone took while KOLONİ read aloud may be its own voice: pasted, not typed)
       onText={(said, over) => {
         heard.current ||= over || useVoice.getState().speaking !== null
-        setDraft(head + said, !heard.current)
+        // A request appended since the mic started stays after the words it replaces.
+        const appended = useApp.getState().drafts[key]?.slice(dictated.current.length) ?? ''
+        dictated.current = head + said
+        const gap = appended && !appended.startsWith('\n') ? '\n\n' : ''
+        setDraft(dictated.current + gap + appended, !heard.current)
       }}
       onError={setError}
     />
@@ -492,7 +498,8 @@ function useDraft(scope: string) {
 
 /** "New topic", chosen for the next message of one conversation (`freshIn`; null while not chosen): what the line says is what is sent - a new topic by choice, or for want of one to go on with. */
 function useFresh(topic: ComposerTopic | 'new' | null, scope: string) {
-  const [freshIn, setFreshIn] = useState<string | null>(null)
+  const freshIn = useApp(s => s.freshIn)
+  const setFreshIn = (id: string | null) => useApp.setState({ freshIn: id })
   return { fresh: topic === 'new' || (topic !== null && freshIn === scope), setFreshIn }
 }
 

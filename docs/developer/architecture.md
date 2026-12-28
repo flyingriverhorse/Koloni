@@ -29,12 +29,13 @@ The tests are in `tests/` (Python), beside each file in `frontend/src/` (`*.test
 2. The server records it and starts a run, the Orchestrator's answer, as an asyncio task.
 3. The Orchestrator (the role `Lead` in the code) works with its tools and may open sub-agents, each on a git branch of
    its own. Its answer can end while they work.
-4. A step out of the ordinary goes to Full auto's judge. What needs you becomes a card, and the agent that asked waits.
+4. A step out of the ordinary goes to Full auto's judge. What needs you becomes a card. An agent asking for a secret
+   works on where it can.
 5. A sub-agent's finished work waits until the Orchestrator's `take_in` or your **Merge** takes it in. Its report wakes a
    new answer if the one that opened it has ended. So does the end of GitHub's checks that KOLONİ was asked to watch.
 6. Every step is recorded, and the page draws the chat and the canvas from that record.
 
-[![A message's journey: Send, a POST, the server records the message, the agent runner, a model step, a tool call, KOLONİ's limits and Full auto's judge, a card where the agent waits, the result, and events over the live stream to the chat and the canvas](../diagrams/message-flow.svg)](../diagrams/message-flow.svg)
+[![A message's journey: Send, a POST, the server records the message, the agent runner, a model step, a tool call, KOLONİ's limits and Full auto's judge, a card for you, the result, and events over the live stream to the chat and the canvas](../diagrams/message-flow.svg)](../diagrams/message-flow.svg)
 
 *A message's journey, from Send to the chat and the canvas. ([full size](../diagrams/message-flow.svg))*
 
@@ -98,7 +99,8 @@ API](../reference/openapi.md).
 
 The tables are in `app/db/models.py` and the files beside it. A project has chats, a chat has answers (`runs`), an answer
 has agents, and an agent has messages, tool calls, file changes, commands and take-ins (`merges`). Memory, knowledge and
-To-do tasks belong to a project. Providers and roles are the same for every project. Working copies are folders, not rows.
+To-do tasks belong to a project. Providers, skills and settings are shared. A role belongs to one chat or is available
+in every project. Working copies are folders, not rows.
 
 [![The data model: project, chat, answer (run), agent, and what an agent leaves; watched GitHub checks; discussions; memory, knowledge and to-do; providers and roles](../diagrams/data-model.svg)](../diagrams/data-model.svg)
 

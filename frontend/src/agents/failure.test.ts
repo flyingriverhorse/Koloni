@@ -46,3 +46,8 @@ test("a plan key's quota used up says when it comes back, and Alibaba's where to
   expect(nextStep(usedUp)).toBe('Wait a while, or pick another model.')
   expect(planConsole(usedUp, { ...alibaba, plan: false })).toBeNull()
 })
+
+test('a model the CLI no longer has says to pick another, and how its list is read again', () => {
+  const gone = 'agy reported an error: invalid model selection model "gemini-old" is not recognized'
+  expect(nextStep({ ...failed, error: gone })).toMatch(/^This model is gone from the CLI\. Pick another/)
+})

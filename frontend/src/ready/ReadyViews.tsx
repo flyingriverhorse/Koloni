@@ -75,7 +75,7 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
               cardOf={id => {
                 const item = merges.find(one => one.key === id)
                 return item
-                  ? { card: <ChatCard item={item} openChat={openChat} told={NOT_TOLD} />, signature: signatureOf(item) }
+                  ? { card: <ChatCard openChat={openChat} item={item} told={NOT_TOLD} />, signature: signatureOf(item) }
                   : null
               }}
               onOpen={onOpen}

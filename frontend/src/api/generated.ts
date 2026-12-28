@@ -1330,26 +1330,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/file-changes/{change_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve
-         * @description Approve a proposed file change; 409 if it is no longer waiting.
-         */
-        post: operations["approve_api_file_changes__change_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/file-changes/{change_id}/diff": {
         parameters: {
             query?: never;
@@ -1366,26 +1346,6 @@ export interface paths {
         get: operations["whole_diff_api_file_changes__change_id__diff_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/file-changes/{change_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject
-         * @description Reject a proposed file change; 409 if it is no longer waiting.
-         */
-        post: operations["reject_api_file_changes__change_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6043,8 +6003,6 @@ export interface components {
          */
         BoardAgent: {
             changed?: components["schemas"]["CopyCountOut"] | null;
-            /** Changes To Approve */
-            changes_to_approve: number;
             copy: components["schemas"]["CopyOut"] | null;
             /** Holds */
             holds: string[];
@@ -14503,37 +14461,6 @@ export interface operations {
             };
         };
     };
-    approve_api_file_changes__change_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                change_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileChangeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     whole_diff_api_file_changes__change_id__diff_get: {
         parameters: {
             query?: never;
@@ -14552,37 +14479,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileChangeDiffOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_api_file_changes__change_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                change_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileChangeOut"];
                 };
             };
             /** @description Validation Error */

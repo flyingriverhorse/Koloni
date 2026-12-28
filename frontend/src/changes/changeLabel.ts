@@ -10,13 +10,6 @@ export const WAITS_FOR_A_PLACE =
   'it starts once its agent has a place among the agents at work. The approval cannot be taken back; Stop ends the work.'
 
 /**
- * The same for a change, in words that stay true from the yes until the change is made: a CLI
- * that writes with a tool of its own has its place a moment before its write is seen.
- */
-export const MADE_WITH_A_PLACE =
-  'it is made once its agent has a place among the agents at work. The approval cannot be taken back; Stop ends the work.'
-
-/**
  * A change that never reached the project though nobody said no to it. The record does not say
  * which of the two it was, so both are said.
  */
@@ -31,8 +24,7 @@ export const TAKEN_TOGETHER =
   'Merged — the project changed this file too: what it got is one change that puts the two together, and that one is the change to revert'
 
 export const CHANGE_LABEL: Record<FileChange['status'], [text: string, tag: string]> = {
-  proposed: ['Waits for you', 'tag tag-warn'],
-  // The user said yes; it is made when its agent has a place among the agents at work.
+  proposed: ['Proposed', 'tag'],
   approved: ['Approved — not made yet', 'tag'],
   // Made in the agent's working copy: the project does not have it (yet).
   in_copy: ['In its copy', 'tag'],

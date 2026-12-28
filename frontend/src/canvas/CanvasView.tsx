@@ -984,6 +984,7 @@ export function CanvasView({
       chips,
       light: id => setLight({ id, under: selectedNow.current }),
       openMemory: () => onOpenNode?.('memory', ''),
+      openAgent: agentId => onOpenNode?.('agent', agentId),
     }),
     [onOpenNode, chips, gate],
   )
@@ -1399,6 +1400,7 @@ export function CanvasView({
         state={state}
         node={graph.nodes.find(node => node.id === selectedId)}
         onSelect={onSelect}
+        onMemory={() => onOpenNode?.('memory', '')}
       />
       {timelineStrip()}
       {legendOpen && (

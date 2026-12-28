@@ -35,8 +35,7 @@ def read(project_dir, name="hello.py"):
     return (project_dir / name).read_bytes().decode()
 
 
-# A file that steers agents' later turns: its write waits on its card at Auto-edit (0.2.0: the one
-# level below Full auto, where any other file is written at once).
+# A file that steers agents' later turns.
 STANDING = ".github/hello.py"
 
 
@@ -147,23 +146,12 @@ def test_a_file_that_stands_over_later_turns_is_judged(make_client, wait_run, pr
     assert not (project_dir / path).exists()
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_an_instruction_file_is_written_unasked_at_full_auto_alone(
-    make_client, wait_run, project_dir, mode
-):
-    """K-fullauto-sorma 2: AGENTS.md is read by later agents as the user's words and runs nothing:
-    at Full auto its write is no card; at Auto-edit it still waits, as every standing file does."""
+def test_an_instruction_file_is_written_unasked_at_full_auto(make_client, wait_run, project_dir):
     client, _ = make_client([write("AGENTS.md", "# Rules\n"), text("Done.")])
-    cid, run_id = start_in_mode(client, project_dir, mode)
-    if mode == "full_auto":
-        snap = wait_run(client, cid, run_id)
-        assert snap["file_changes"][0]["status"] == "applied"
-        assert read(project_dir, "AGENTS.md") == "# Rules\n"
-        return
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    assert (change["status"], change["path"]) == ("proposed", "AGENTS.md")
-    client.post(f"/api/file-changes/{change['id']}/reject")
-    wait_run(client, cid, run_id)
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["file_changes"][0]["status"] == "applied"
+    assert read(project_dir, "AGENTS.md") == "# Rules\n"
 
 
 def test_an_instruction_file_in_the_path_hides_no_other_standing_name(project_dir):
@@ -486,10 +474,9 @@ def test_identical_content_is_not_a_change(make_client, wait_run, project_dir):
     assert "already has this content" in snap["tool_calls"][0]["result"]
 
 
-def test_decisions_on_unknown_changes_are_404(make_client):
+def test_reverting_an_unknown_change_is_404(make_client):
     client, _ = make_client([])
-    for action in ("approve", "reject", "revert"):
-        assert client.post(f"/api/file-changes/nope/{action}").status_code == 404
+    assert client.post("/api/file-changes/nope/revert").status_code == 404
 
 
 def test_change_events_are_replayable(make_client, wait_run, project_dir):

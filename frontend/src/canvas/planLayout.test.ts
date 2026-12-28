@@ -5,7 +5,7 @@ import { agent, note, run } from '../test-fixtures'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph, withPut } from './layout'
 import { at, mapOf, planWork, row, shows, worker } from './planMap.fixtures'
-import { mapSize } from './planLayout'
+import { STEP_W, mapSize } from './planLayout'
 
 const FOUND = {
   id: 'f',
@@ -111,10 +111,10 @@ test('agents that name no step, as many as there are, stand clear of the map on 
 const made = (id: string) =>
   ({ id: `v${id}`, agent_id: id, run_id: 'w', path: `out/${id}.html`, kind: 'page', note: null }) as unknown as View
 
-test('what agents made stands under their boxes, on a short line from each, and nothing on anything', () => {
+test('what an agent of no step made stands under its box, on a short line, and nothing on anything', () => {
   const { nodes, edges } = mapOf(six(), ['Coder', 'Reviewer', 'Scout', 'w'].map(made))
   const cards = edges.filter(e => e.shared)
-  expect(cards).toHaveLength(4)
+  expect(cards.map(card => card.source)).toEqual(['agent:Scout'])
   for (const direction of ['down', 'right'] as const)
     for (const columns of [1, 2, 3, 5]) {
       const layout = layoutGraph(nodes, edges, direction, columns)
@@ -126,29 +126,16 @@ test('what agents made stands under their boxes, on a short line from each, and 
         expect([x1, x2].every(x => x > box.x && x < box.x + box.width)).toBe(true)
       }
     }
-  // Its box dragged, a card and its line go along.
+  // Its box dragged, the card and its line go along.
   const auto = layoutGraph(nodes, edges, 'down', 5)
-  const at = auto.positions['step:w:2']
-  const put = withPut(nodes, edges, auto, { 'step:w:2': { x: at.x + 500, y: at.y + 300 } })
-  const [line, card] = [put.lines['shared:output:w:Coder'], put.positions['output:w:Coder']]
+  const at = auto.positions['agent:Scout']
+  const put = withPut(nodes, edges, auto, { 'agent:Scout': { x: at.x + 500, y: at.y + 300 } })
+  const [line, card] = [put.lines['shared:output:w:Scout'], put.positions['output:w:Scout']]
   expect(line.y2).toBe(card.y)
-  // ...and its line to the next step leaves from under the card, either way the work goes.
-  for (const direction of ['down', 'right'] as const) {
-    const auto = layoutGraph(nodes, edges, direction, 5)
-    const from = auto.positions['step:w:2']
-    const put = withPut(nodes, edges, auto, { 'step:w:2': { x: from.x - 60, y: from.y - 30 } })
-    const card = boxesOf(nodes, put).find(one => one.id === 'output:w:Coder')!
-    const lines = edges.filter(e => e.source === 'step:w:2' && put.trunks[e.id]).map(e => put.trunks[e.id])
-    expect(lines).not.toEqual([])
-    for (const line of lines)
-      line.slice(1).forEach((to, i) => {
-        expect(crosses({ x1: line[i].x, y1: line[i].y, x2: to.x, y2: to.y }, [card])).toBe(false)
-      })
-  }
-  expect(card.x).toBe(auto.positions['output:w:Coder'].x + 500)
+  expect(card.x).toBe(auto.positions['output:w:Scout'].x + 500)
 })
 
-test('what was noted has its place too: by the agent’s step, and by the one Orchestrator of all the answers', () => {
+test('what was noted is a card only of an agent no step has: none for each answer of the Orchestrator, none under a step', () => {
   const state = six()
   const rows = JSON.parse(state.toolCalls[0].arguments) as { steps: PlanRow[] }
   const all = {
@@ -165,9 +152,9 @@ test('what was noted has its place too: by the agent’s step, and by the one Or
   }
   const { nodes, edges } = mapOf(all)
   const cards = nodes.filter(node => node.kind === 'shared')
-  expect(cards).toHaveLength(4)
+  expect(cards).toHaveLength(1)
   const from = cards.map(card => edges.find(e => e.target === card.id)?.source)
-  expect(from.sort()).toEqual(['agent:Scout', 'agent:x', 'agent:x', 'step:w:2'])
+  expect(from).toEqual(['agent:Scout'])
   for (const direction of ['down', 'right'] as const) {
     const layout = layoutGraph(nodes, edges, direction, 5)
     expect(cards.filter(card => !layout.positions[card.id])).toEqual([])
@@ -213,7 +200,7 @@ test('what a step at work does now, on one row or two, moves nothing under it', 
 
 test('a box as high as it was measured moves those under it down', () => {
   const { nodes, edges } = mapOf(six())
-  const high = nodes.map(node => (node.id === 'step:w:3' ? { ...node, size: { width: 230, height: 300 } } : node))
+  const high = nodes.map(node => (node.id === 'step:w:3' ? { ...node, size: { width: 270, height: 300 } } : node))
   const y = (all: GraphNode[]) => layoutGraph(all, edges, 'down', 5).positions['step:w:5'].y
   expect(y(high) - y(nodes)).toBe(300 - mapSize(nodes.find(node => node.id === 'step:w:2')!).height)
   expect(clean(high, edges, layoutGraph(high, edges, 'down', 5))).toEqual([])
@@ -225,6 +212,18 @@ test('a box dragged takes its lines along; the others stay', () => {
   const to = { x: 900, y: auto.positions['step:w:4'].y + 60 }
   const { trunks } = withPut(nodes, edges, auto, { 'step:w:4': to })
   const moved = trunks['step:w:1>step:w:4']
-  expect(moved.at(-1)).toEqual({ x: to.x + 115, y: to.y })
+  expect(moved.at(-1)).toEqual({ x: to.x + STEP_W / 2, y: to.y })
   expect(trunks['step:w:1>step:w:2']).toEqual(auto.trunks['step:w:1>step:w:2'])
+})
+
+test('a row that is broken: what waits for its first half does not turn under it, where it would seem to lead to the second', () => {
+  const rows = [row(1, 'inProgress'), ...[2, 3, 4].map(n => row(n, 'pending', after(1)))]
+  const { nodes, edges } = mapOf(
+    planWork([shows([...rows, row(5, 'pending', after(2, 3, 4)), row(6, 'pending', after(2))])]),
+  )
+  const { positions: p, trunks } = layoutGraph(nodes, edges, 'down', 2)
+  expect(p['step:w:4'].y).toBeGreaterThan(p['step:w:2'].y) // (the second half)
+  const line = trunks[edges.find(e => e.source === 'step:w:2' && e.target === 'step:w:5')!.id]
+  const turns = line.filter((to, i) => i && to.y === line[i - 1].y && to.x !== line[i - 1].x)
+  expect(turns.map(to => to.y > p['step:w:4'].y)).toEqual([true])
 })

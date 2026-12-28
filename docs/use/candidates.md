@@ -75,9 +75,9 @@ start another in that answer.
    **Undo**. Where there is nothing worth keeping, it keeps nothing. The candidates write nothing into Memory themselves, so the
    same thing is not kept twice: each ends its report with what it learned, and the Orchestrator keeps what the next agent needs.
 
-![One round in the chat: the cards of Coder and Coder 3, which wait with Merge and Discard; between them Coder 2's work, taken in by the Orchestrator; under them the score KOLONİ measured for each, and KOLONİ's order: Coder 2, Coder, Coder 3](../images/candidates-order.png)
+![One round in the chat: KOLONİ's order with the score it measured for each, then the Orchestrator's choice, Coder 2's work; over the message box the first of the two cards that wait, with Merge and Discard](../images/candidates-order.png)
 
-*One round of three: KOLONİ's order, the choice, and the two that wait.*
+*One round of three: KOLONİ's order, the choice, and the two that wait: the arrows go from one card to the next.*
 
 KOLONİ runs none of their tests. A candidate runs what it judges worth running, and its report says what ran. If the tests should
 count, put them in your measure command.

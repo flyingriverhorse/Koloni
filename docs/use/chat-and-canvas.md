@@ -116,12 +116,23 @@ switched on in Settings › When you're asked.
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
   Orchestrator kept a sentence for later as it wrote it.
+- **Before and after.** An answer can show [screenshots](../tools/built-in.md#browser) of the page side by side.
+  A new page needs only the finished picture. Press a picture to open it in a wide tab. If code changed in several
+  files with nothing to see on screen, the Orchestrator is asked to explain each file in one sentence. Press a file
+  path to open it.
+
+  ![An answer about a changed page: what is different, what was looked at, and two small pictures side by side, Before and After](../images/answer-before-after.png)
+
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
   table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
+- **Ask another model** appears under the last finished answer in the topic your next message goes to.
+  It adds a request after your words, even while you dictate. It asks the Orchestrator to have a model from
+  another company check the files and facts for mistakes and omissions. You can edit the request before you send it.
 - **Under the last answer of a request**, where agents' reports started more answers, the line begins "your request:
   3 answers in 12m 04s". Its **details** have a second column for the whole ([usage](../money/usage.md#a-whole-request)).
-- **The Orchestrator's question** waits just above the message box: numbered options, your own answer and **Submit**. Keys
-  1-9 pick an option. Words you send with **Send now**
+- **[Cards only you can answer](ready.md#cards-above-the-message-box)** stay above the message box until you decide.
+  A question with a countdown stays in the conversation. Pick an option with keys 1–9 or type your answer and press **Submit**.
+  Words you send with **Send now**
   [answer it too](talk-while-agents-work.md#a-question-waits-for-you).
 - **A finished agent's work** waits on its card, with the files it changed and each one's diff. **Merge** brings the
   branch into yours as one commit; **Discard** deletes the branch. If the Orchestrator took the work in itself, the card
@@ -154,7 +165,7 @@ work, and who is at work and since when. Click the line for the whole list. Clic
   already". A step of your approved plan that the Orchestrator drops without a word reads "Left out: no reason given". The count goes
   without them: "4 of 4 steps done".
 - **Added on the way** stands under a step your approved plan did not have, with the reason if one was given.
-- **A fault found in a finished step** puts that step back to work; the Orchestrator is told to open no new one for it.
+- When a check finds **a fault in a finished step**, the Orchestrator is told to put that step back to work and say why.
 - **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a
   question waits for you, the ring stands still.
 - **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. A new list
@@ -283,21 +294,23 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 ![An approved plan on the canvas: the first step is done, three agents work side by side on the three that waited for it, two steps wait, and under them stands when all of it is done](../images/canvas-steps.png)
 
 - **What waits for what** gives each step its place. Steps that wait for nothing stand side by side; one that waits stands under
-  those it waits for. The line is solid once the work waited for is done, and dashed until then. Where the Orchestrator did not say what
-  waits for what, the steps stand one under the other.
-- **A box says at most three things**: the step; its agent, with its model and time; and what it does now, or what came of it.
-- **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it. An agent it
-  opened for no step stands beside the Orchestrator.
+  those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
+  no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
+- **A step's agents hang under it**, each in a small box of its own: its name, model and time, and what it does now or what came of it.
+  Four at most: those at work and the newest. Press one to open its window; press the step for its panel.
+- **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
+  one while that was the only step under way, or the only one left for its role. An agent of no step stands
+  beside the Orchestrator.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
-- **What an agent made**, a page or a picture for example, stands on a card under its step. Click a file to open it.
+- **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
   done again.
 - **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
   asks you something, the box says that too.
 - **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
-- **It is done when** stands under the last step: two to four things that are true when the job is done, and what showed each. These are the
-  Orchestrator's own words; KOLONİ did not measure them. One it calls met without saying what showed it gets no tick.
+- **It is done when** appears under the last step where the Orchestrator said what would show the job was done.
+  A point gets a tick only when it says what showed it.
 
 A step's name or line that is cut stands whole under the pointer. In a narrow window the canvas has a tab of its own, beside **Chat**.
 
@@ -305,7 +318,7 @@ Click a box, or the step in **Steps** in the chat. The Canvas comes forward and 
 when space is short. Press the box again or press **Escape** to close the panel and return to the box.
 
 - Answer a waiting question here just as you would in the chat. See who worked on the step, which model each agent used
-  and why, how long it took, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
+  and why, how long it took, what it and the Orchestrator said to each other, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
 - For several tries, compare the files, times and any scores, including earlier **Evolve** rounds. The panel marks the work
   taken in and shows the Orchestrator’s words when recorded with the decision.
 - While an agent works, **Open** its inspector, **Tell it something** or **Stop** just that agent. When it finishes,

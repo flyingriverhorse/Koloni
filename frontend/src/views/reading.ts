@@ -22,7 +22,7 @@ export function useAsked<T>(url: string | null, stamp = ''): { read?: T; failed?
   return got?.of === url ? got : {}
 }
 
-/** A change whose text is not what is on disk: it waits, or is in an agent's copy still. */
+/** A change whose text is not what is on disk: it was proposed, approved or written in a copy. */
 export const ahead = (change: FileChange | undefined) =>
   change !== undefined && ['proposed', 'approved', 'in_copy'].includes(change.status)
 

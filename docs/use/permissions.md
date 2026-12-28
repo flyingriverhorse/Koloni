@@ -199,7 +199,8 @@ its git tool, goes only if **your own words in this chat ask for this very push*
     command, do not get this question. Only the judge looks at them, and with the judge off they run. `npm run <script>`
     is not even judged, unless an agent wrote its `package.json`.
 
-- "Push it." covers an ordinary push of the branch you work on.
+- “Push it” covers an ordinary push of the branch you work on. That includes a plain push to `origin` if you
+  started on `main` or `master` and it is [the only branch](permissions-judge.md#what-needs-its-name).
 - Name what is special: "push it **to main**", "**force** push feature/x", "push the **tag** v1.2", "**delete**
   feature/x on origin", "push it to **upstream**", "push it, **.env included**".
 - If you did not ask for it, it does not go. The answer ends with a line such as "Not pushed: feature/login → origin -

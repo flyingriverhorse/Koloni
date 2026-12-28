@@ -118,7 +118,7 @@ STARTED_BY = {
 STARTED_ELSE = "work KOLONİ went on with by itself"
 # The facts of a push the question was shown that its record keeps beside what was looked at
 # (`Asked.facts`, `RiskJudgeMixin._push_goes`; `decisions._pushed_row` says them).
-KEPT_FACTS = ("rewritten", "brought")
+KEPT_FACTS = ("rewritten", "brought", "alone")
 
 
 class Asked(NamedTuple):
@@ -210,11 +210,17 @@ def unshown_of(push: dict, asked: Asked) -> dict:
     branch (`push.empty`) - all the push sends where it was shown fewer commits (`count`), each
     fact read anew (`_push_described`); {} where it was shown all. Blocking."""
     more = unshown_secrets(push, asked.secrets)
+    # Origin may have a branch we have never fetched, or a local branch may have appeared.
+    changes: dict = {"secrets": more} if more else {}
+    if (asked.facts or {}).get("alone") and (
+        push.get("alone") is False or not push_judge.only_branch(Path(push["root"]), push["branch"])
+    ):
+        changes["alone"] = False
     if push.get("empty"):
         sends = push.get("sends") or push["tip"]
         if more or asked.count not in (None, count_here(Path(push["root"]), sends, None)):
-            return {"secrets": more or list(asked.secrets), "commits": None}
-    return {"secrets": more} if more else {}
+            changes.update(secrets=more or list(asked.secrets), commits=None)
+    return changes
 
 
 async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
@@ -509,7 +515,7 @@ class JudgeMixin:
         (`push_judge.sent_github`) - each read here only where `push` does not give it (a pull
         request's own). git.Refused where git does not say what it sends."""
         push = await self._in_hand_facts(ctx, push, turn, start)
-        root, tip, in_hand = Path(push["root"]), push["tip"], push["in_hand"]
+        root, tip = Path(push["root"]), push["tip"]
         woken = turn is not None and turn != ctx.run_id
         # (`empty`: the remote said it holds no branch - every fact below is of all it sends)
         remote = None if push.get("empty") else push.get("remote") or "origin"
@@ -534,11 +540,15 @@ class JudgeMixin:
                 else []
             )
         secrets = await _secrets_of(push)
+        push["began"] = start.get("branch") or ""
         return {
             **push,
             "commits": commits,
-            "in_hand": in_hand,
-            "began": start.get("branch") or "",
+            "alone": bool(
+                push.get("main")
+                and push.get("alone", True)
+                and await asyncio.to_thread(push_judge.alone, push)
+            ),
             "gone": gone_before(push, start.get("gone") or ()),
             "ci_red": self._ci_red(ctx, push),
             "woken": woken,

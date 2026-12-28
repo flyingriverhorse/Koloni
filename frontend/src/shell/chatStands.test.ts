@@ -28,7 +28,6 @@ const agent = (name: string, status: BoardAgent['status'], branch?: string): Boa
   sign: null,
   last_event_at: null,
   in_tool: false,
-  changes_to_approve: 0,
   questions: 0,
   own_questions: 0,
   secrets: 0,

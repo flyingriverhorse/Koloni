@@ -87,8 +87,6 @@ export function waitsFor(conv: ConvState, agent: Agent): string | null {
   const commands = conv.commands.filter(one => one.agent_id === agent.id)
   const asked = commands.find(one => one.status === 'proposed')
   if (asked) return `your yes on its command ${waitWords(asked.command)}`
-  const change = conv.fileChanges.find(one => one.agent_id === agent.id && one.status === 'proposed')
-  if (change) return `your yes on its change to ${waitWords(change.path)}`
   const question = conv.questions.findLast(one => one.agent_id === agent.id && one.status === 'pending')
   if (question)
     return question.leave

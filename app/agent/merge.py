@@ -68,7 +68,7 @@ from app.workspace import (
     stands_over_later_turns,
     unified_diff,
 )
-from app.workspace.changes import made_by
+from app.workspace.changes import _current_sha, made_by
 from app.workspace.project_view import hooks_folder
 
 # Why a file both sides changed is asked about as a whole, not merged line by line.
@@ -1008,7 +1008,6 @@ def recover_interrupted(session_factory) -> int:
     with session_factory() as session:
         cut_off_said(session)  # (before its calls and commands are closed here)
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
-        run_ids = [run.id for run in runs]
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
         # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.2.0)
@@ -1022,11 +1021,7 @@ def recover_interrupted(session_factory) -> int:
             cut_short.append(call.id)
             _forget_secrets(session, call)
         for change in session.scalars(
-            select(FileChange).where(
-                FileChange.run_id.in_(run_ids),
-                # ("approved": the user's yes was there, its agent's place was not yet.)
-                FileChange.status.in_(("proposed", "approved")),
-            )
+            select(FileChange).where(FileChange.status.in_(("proposed", "approved")))
         ):
             # A crash between writing the file and recording it leaves the change "proposed"
             # although it is on disk: say what is true. One the user had said yes to and that was
@@ -1072,7 +1067,7 @@ def recover_interrupted(session_factory) -> int:
             room.status, room.ended_at, room.clock_since = "interrupted", now(), None
             room.paused = False  # (nothing is left to resume)
         session.commit()
-    return len(run_ids)
+    return len(runs)
 
 
 def _recover_agents(session, *where) -> list[Agent]:
@@ -1096,9 +1091,7 @@ class TooLarge(WorkspaceError):
     """A changed file larger than a change record holds (`MAX_WRITE_BYTES`): it is not read."""
 
 
-def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
-    """What a change's file holds now, None where there is none; WorkspaceError where it is not
-    read (`wide`: `Workspace.resolve`'s), TooLarge for its size."""
+def _change_workspace(session, change: FileChange, wide: bool = False) -> Workspace:
     root = session.scalar(
         select(Project.root_path)
         .join(Conversation, Conversation.project_id == Project.id)
@@ -1107,7 +1100,13 @@ def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
     )
     if root is None:
         raise WorkspaceError("it is no project's")
-    ws = for_change(root, change.path, wide)
+    return for_change(root, change.path, wide)
+
+
+def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
+    """What a change's file holds now, None where there is none; WorkspaceError where it is not
+    read (`wide`: `Workspace.resolve`'s), TooLarge for its size."""
+    ws = _change_workspace(session, change, wide)
     target = ws.resolve(change.path)
     if target.is_file() and target.stat().st_size > MAX_WRITE_BYTES:
         raise TooLarge(f"{change.path!r} is larger than 1 MiB")
@@ -1118,6 +1117,9 @@ def _is_on_disk(session, change: FileChange) -> bool:
     """Whether the project file currently holds exactly this change's new content; one too large to
     compare is a CLI's to have written (as `_close_asked_change` has it): KOLONİ writes none so."""
     try:
+        if change.after_from:
+            ws = _change_workspace(session, change)
+            return _current_sha(ws, change.path, change) == change.after_sha
         return sha256_text(_file_now(session, change)) == change.after_sha
     except TooLarge:
         return change.origin in ("cli", BESIDE)

@@ -11,8 +11,8 @@ on **Agents’ work**.
 At the top is one sentence on what happened **since you last looked**: how much work went into the project, how many decisions were
 made, how many agents are at work now. Under it are four parts:
 
-- **Waits for you now.** One card at a time, large: a question, a plan or design to approve, a secret an agent needs, a file change,
-  work that waits on its branch. The small cells at its top are all that wait, one each; click one to see its card. Work on a branch
+- **Waits for you now.** Each card shows a question, a plan or design to approve, a secret an agent needs, or work
+  that waits on its branch. Click a small cell at the top to see its card. Work on a branch
   comes here once its chat is at rest: while an answer or an agent works there, the Orchestrator may take it in itself.
 - **At work now.** Each agent at work, and [GitHub’s checks](source-control.md#after-a-push) KOLONİ watches. Click one to open it;
   **Stop** is on what can be stopped (an agent a CLI opened by itself has none). GitHub’s checks fill by how many are done. An agent
@@ -67,6 +67,23 @@ The same act has the same word on every card:
 
 In a chat, a card with a honey edge asks you something. A card with a grey edge only tells you something, and nothing waits on it.
 
+## Cards above the message box
+
+In **Chat**, a card stays above the message box when only you can answer it. This includes a plan or design
+to approve, a request for a secret, and **Merge** or **Take in** once the chat and its agents finish work.
+An Orchestrator question stays there if you chose to wait without a time limit. A question with a countdown
+stays where it was asked.
+
+![A card over the message box: Merge koloni/coder-… into main? with the new README's lines, Merge and Discard; in the chat above it a line says that it waits for you](../images/first-merge.png)
+
+Press the short line in the conversation to go straight to that card. Once you answer, the result appears
+there. If several cards need you, the oldest appears first. Use **Previous card** and **Next card** beside
+“1 of 3” to move between them.
+
+Scroll inside a long card to read it. Its buttons stay in view. **Fold the card** leaves one line.
+**Show the card** opens it again. A new card also opens the list. You keep what you typed when you fold
+a card, change cards or receive a message. The cursor stays where you are typing.
+
 ## The kinds of card
 
 | Card | Buttons | When |
@@ -77,7 +94,6 @@ In a chat, a card with a honey edge asks you something. A card with a grey edge 
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on. Its steps are checkboxes; what else it says stands over them, a long text under **Read the whole plan**, a question in it always open ([Plan first](plan-first.md)) |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name ([below](#a-secret)) |
 | **Suggested by the Orchestrator** | **This project**, **Every project**, **Not now** | The Orchestrator heard a wish for later work ([below](#a-suggestion)) |
-| A file's name and its changed lines | **View diff**, **Approve**, **Reject**; then **Revert** | A file you attached with **Save these to the project too** has a name that steers agents, such as `AGENTS.md` |
 | **Decided for you** | **OK**, and **Change** on some | Nothing waits: something was decided for you ([Decisions](decisions.md)) |
 
 To-do and Memory have their own, on their own pages:

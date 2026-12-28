@@ -291,19 +291,6 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
       true,
       q.id,
     )
-  // A change the CLI made was not asked about; one made in a working copy is asked about through its merge.
-  const copied = new Set(here(state.merges).map(m => m.agent_id))
-  for (const f of here(state.fileChanges).filter(f => f.origin === 'koloni' && !copied.has(f.agent_id)))
-    wait(
-      laneOf(f.agent_id, f.tool_call_id),
-      f.created_at,
-      f.decided_at,
-      f.status === 'proposed',
-      you,
-      f.path,
-      false,
-      f.id,
-    )
   // B-316: at Full auto a command runs on no card, and what it waited for was its start - its working copy made, a place.
   // shortcut: a command has no decision time; its start stands for it, and one is taken as asked where it waits now, or its
   // card had a reason (`danger`, its call's `why_asked`) - upgrade if commands get a decided_at.

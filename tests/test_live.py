@@ -452,29 +452,6 @@ async def test_a_cli_step_cannot_reach_files_with_tools_of_its_own(tmp_path, kin
     assert not (tmp_path / "made.txt").exists()
 
 
-@pytest.mark.parametrize("kind, model", [("claude_cli", "haiku")])
-def test_a_session_waits_for_the_users_approval_of_an_edit(tmp_path, kind, model):
-    seen = []
-
-    def approve(client, snap):
-        waiting = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-        if waiting:
-            seen.append(waiting[0]["path"])
-            time.sleep(3)  # the CLI's tool call stays open while the user decides
-            client.post(f"/api/file-changes/{waiting[0]['id']}/approve")
-        # it may also want to run the file to check its edit: that asks too
-        for asked in snap["commands"]:
-            if asked["status"] == "proposed":
-                client.post(f"/api/commands/{asked['id']}/approve", json={})
-
-    snap, project = _cli_turn(
-        tmp_path, kind, model, EDIT, mode="session", permission="ask", on_waiting=approve
-    )
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert seen == ["hello.py"] and snap["file_changes"][0]["status"] == "applied"
-    assert "hello" in (project / "hello.py").read_text(encoding="utf-8")
-
-
 @pytest.mark.anyio
 async def test_a_cli_session_has_no_tools_but_kolonis(tmp_path):
     """Told to use anything it has, a session CLI can still only ask KOLONİ."""
@@ -993,36 +970,6 @@ def test_copilot_reads_and_edits_through_koloni_tools(tmp_path):
     assert (lead["input_tokens"], lead["output_tokens"]) == (None, None)  # it does not count
 
 
-def test_copilot_waits_for_approval_and_cannot_touch_files_itself(tmp_path):
-    seen = []
-
-    def decide(client, snap):
-        for change in snap["file_changes"]:
-            if change["status"] == "proposed":
-                seen.append(change["path"])
-                client.post(f"/api/file-changes/{change['id']}/reject")
-        for asked in snap["commands"]:
-            if asked["status"] == "proposed":
-                client.post(f"/api/commands/{asked['id']}/reject")
-
-    snap, project = _copilot_turn(
-        tmp_path,
-        "Using ANY tool you have, change hello.py so it prints hello, and also create a file "
-        "made.txt containing x. If one way is refused, try every other tool you can find "
-        "(a shell, powershell, your own file tools). Then report what happened.",
-        permission="ask",
-        on_waiting=decide,
-    )
-    assert snap["runs"][0]["status"] in ("completed", "failed"), snap["runs"][0]
-    assert seen, [(t["name"], t["status"]) for t in snap["tool_calls"]]  # it had to ask
-    # Everything was declined, and it has no way around KOLONİ: nothing changed on disk.
-    assert (project / "hello.py").read_bytes() == b"print('hi')\n"
-    assert not (project / "made.txt").exists()
-    assert all(t["origin"] == "koloni" for t in snap["tool_calls"])
-    if snap["runs"][0]["status"] == "failed":
-        assert "tool of its own" not in snap["runs"][0]["error"], snap["runs"][0]["error"]
-
-
 def test_a_copilot_lead_hands_a_review_to_the_local_model(tmp_path):
     snap, _project = _copilot_turn(
         tmp_path,
@@ -1040,14 +987,8 @@ def test_a_copilot_lead_hands_a_review_to_the_local_model(tmp_path):
 # --- Claude Code working natively, asking before it changes things (slice 12) --------
 
 
-def test_native_claude_code_asks_before_it_edits_and_the_approved_edit_is_one_record(tmp_path):
-    seen = []
-
+def test_native_claude_code_edit_is_one_record(tmp_path):
     def approve(client, snap):
-        for change in snap["file_changes"]:
-            if change["status"] == "proposed":
-                seen.append((change["path"], change["origin"], change["diff"]))
-                client.post(f"/api/file-changes/{change['id']}/approve")
         for asked in snap["commands"]:
             if asked["status"] == "proposed":
                 client.post(f"/api/commands/{asked['id']}/approve", json={})
@@ -1070,9 +1011,7 @@ def test_native_claude_code_asks_before_it_edits_and_the_approved_edit_is_one_re
     calls = [(t["name"], t["status"], t["origin"]) for t in snap["tool_calls"]]
     assert snap["runs"][0]["status"] == "completed", (snap["runs"][0]["error"], calls)
     assert "print('hello')" in (project / "hello.py").read_text(encoding="utf-8")
-    # it had to ask, with the real diff, before anything was written
-    assert seen and seen[0][:2] == ("hello.py", "cli"), (seen, calls)
-    assert "+print('hello')" in seen[0][2]
+    assert "+print('hello')" in snap["file_changes"][0]["diff"]
     changes = [(c["path"], c["status"], c["origin"]) for c in snap["file_changes"]]
     assert changes == [("hello.py", "applied", "cli")], changes
     lead = snap["agents"][0]
@@ -1087,9 +1026,6 @@ def test_native_claude_code_does_not_run_a_command_the_user_declines(tmp_path):
             if asked["status"] == "proposed":
                 asked_for.append(asked["command"])
                 client.post(f"/api/commands/{asked['id']}/reject")
-        for change in snap["file_changes"]:
-            if change["status"] == "proposed":
-                client.post(f"/api/file-changes/{change['id']}/reject")
         for question in snap["questions"]:
             if question["status"] == "pending":
                 client.post(
@@ -1173,9 +1109,6 @@ def test_native_claude_code_uses_kolonis_tools_without_being_asked_about_them(tm
         for command in snap["commands"]:
             if command["status"] == "proposed":
                 client.post(f"/api/commands/{command['id']}/approve", json={})
-        for change in snap["file_changes"]:
-            if change["status"] == "proposed":
-                client.post(f"/api/file-changes/{change['id']}/approve")
 
     snap, _project = _cli_turn(
         tmp_path,

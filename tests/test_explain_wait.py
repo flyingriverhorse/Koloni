@@ -7,12 +7,8 @@ import pytest
 from app.db.models import Agent, Command, FileChange, Question, now
 from app.judge import injection
 from app.toolbox import waits
-from tests.conftest import Gate
-from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
-from tests.test_parallel import until
-from tests.test_spawn import call, step
 
 
 @pytest.fixture
@@ -62,7 +58,7 @@ def command(session, one, line, status, **more):
     )
 
 
-def test_a_card_for_its_command_or_its_change(turn):
+def test_a_command_waits_but_an_old_proposed_change_does_not(turn):
     factory, run_id, lead = turn
 
     def with_command(session):
@@ -88,9 +84,7 @@ def test_a_card_for_its_command_or_its_change(turn):
     assert said(factory, run_id, lead, with_command) == (
         'the user\'s yes on its command "npm test" (a card)'
     )
-    assert said(factory, run_id, lead, with_change) == (
-        'the user\'s yes on its change to "src/app.py" (a card)'
-    )
+    assert said(factory, run_id, lead, with_change) is None
 
 
 def test_a_card_of_kolonis_and_an_answer_to_its_question(turn):
@@ -182,53 +176,3 @@ def test_unknown_where_the_records_say_nothing_and_words_stay_data(turn):
     got = said(factory, run_id, lead, ordered)
     assert got.startswith(f"the user's yes on its command {injection.NOTE} ")
     assert "zzzz" not in got and "***" in got
-
-
-def test_agents_at_work_says_it(make_client, wait_run, project_dir):
-    # (0.2.1's k-yol-kartsiz: a change waits on a card only where a CLI's own tool made it - put on
-    # record here as one, while the Coder is held at its step)
-    then, held = Gate(), Gate()
-    client, model, cid, run_id = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "a", "background": True}, "s1")),
-                then.step(step(call("agents_at_work", {}, "w1"))),
-                text("asked"),
-                text("back"),
-                text("spare"),
-            ],
-            "Coder": [held.step(text("done"))],
-        },
-        permission_mode="full_auto",
-    )
-    snap = until(client, cid, lambda s: any(a["name"] == "Coder" for a in s["agents"]))
-    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
-    with client.app.state.session_factory() as session:
-        change = FileChange(
-            run_id=run_id,
-            agent_id=coder["id"],
-            tool_call_id=snap["tool_calls"][0]["id"],
-            path=".github/workflows/ci.yml",
-            kind="create",
-            before_content=None,
-            after_content="on: push\n",
-            after_sha="0" * 64,
-            origin="cli",
-        )
-        session.add(change)
-        session.commit()
-        change_id = change.id
-    then.release()
-    until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 3)
-    told = tool_result(model.calls_of["Lead"][2], "w1")
-    (row,) = [one for one in told.splitlines() if one.startswith("- Coder ")]
-    said = '; waits for: the user\'s yes on its change to ".github/workflows/ci.yml" (a card); '
-    assert said + "last said: " in row, row
-    with client.app.state.session_factory() as session:
-        session.get_one(FileChange, change_id).status = "rejected"
-        session.commit()
-    held.release()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

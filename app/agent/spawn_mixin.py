@@ -758,7 +758,7 @@ class SpawnMixin(OpenHereMixin):
             tier=tier,
             job=job_name(args.get("job")),
         )
-        self._on_step(ctx, child, args)
+        self._on_step(ctx, child, args, opened=True)
         if asked and effort:  # (the opener's pick, and its reason, after what its record says)
             self._effort_note(
                 child,
@@ -983,7 +983,7 @@ class SpawnMixin(OpenHereMixin):
             earlier=earlier,
             effort=capped_effort(had, role),
         )
-        self._on_step(ctx, child, args)
+        self._on_step(ctx, child, args, opened=True)
         ran: list[bool] = []
         self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
         try:
@@ -1319,9 +1319,12 @@ class SpawnMixin(OpenHereMixin):
             with self._factory() as session:
                 paid = session.get_one(Agent, child.agent_id).paid
                 here = here or new_branch_said(session, child.cid, named, made)
+                step = self._step_said(session, child)
             said = PAID_TOLD.format(name=child.name, said=paid).strip() if paid else ""
             told.set_result(
-                " ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here, left, said]))
+                " ".join(
+                    filter(None, [SPAWN_STARTED.format(name=child.name), step, here, left, said])
+                )
             )
 
     def _paid_told(self: "AgentRunner", child: Ctx, opened_on: Provider, paid: str | None) -> str:

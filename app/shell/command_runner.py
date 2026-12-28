@@ -105,12 +105,21 @@ def _writes_file(command: str) -> bool:
     )
 
 
+# (28 Dec 2026: agy opened a server out of sight, was refused, and showed the page without it)
+HIDES_SERVER = re.compile(r"\bStart-Process\b.*-WindowStyle\s+Hidden|\bnohup\b", re.I | re.S)
+AS_SERVER = (
+    "Do not run it out of sight in another way. To leave a server on, start it with run_command's "
+    "keep_running, or start_server where you have that: the user sees it, and it stops in time."
+)
+
+
 def refused_by_rule(judgement: dict, command: str = "") -> str:
     """What an agent is told of a command refused: a code limit's or a look's own (`told`: R2, R3,
     a refused push's - `_push_refused`), else the judge's general reason, never its sentence
     (`risk_judge.REFUSED`, R1) - for a patch or a file written by a command (`command`), told to
-    make the change with the file tools instead -, for a skill's script where the user can let it
-    run (`skill_box`, its skill's name) - and, where it reached the turn's limits (`capped`), once,
+    make the change with the file tools instead, for a server started out of
+    sight how one is left on -, for a skill's script where the user can let it run (`skill_box`,
+    its skill's name) - and, where it reached the turn's limits (`capped`), once,
     to stop trying (`STOP_TRYING`)."""
     if told := judgement.get("told"):
         return told
@@ -119,6 +128,8 @@ def refused_by_rule(judgement: dict, command: str = "") -> str:
         said = said.replace(SAME_EFFECT, AS_PATCH)
     elif _writes_file(command) and not danger(command):  # (a delete's refusal is the delete's)
         said = said.replace(SAME_EFFECT, AS_WRITE)
+    elif HIDES_SERVER.search(command):
+        said = said.replace(SAME_EFFECT, AS_SERVER)
     if name := judgement.get("skill_box"):
         said += risk_judge.SKILL_WAY.format(name=name)
     return said + (f" {risk_judge.STOP_TRYING}" if judgement.get("capped") else "")

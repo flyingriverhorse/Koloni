@@ -58,8 +58,9 @@ More: [Known limits](../reference/known-limits.md#work-while-youre-away).
 !!! warning "For a CLI run Native, the hours are the only clock"
     KOLONİ does not see it think, so it cannot tell that it is stuck.
 
-Neither clock stops an agent while a card of its own waits for you, nor an answer that a report wakes. When a limit stops an agent, its work is kept
-on a card, and no new answer is woken for it. More: [What stops an agent](../agents/step-limits.md).
+A card that holds an agent stops its clock. A secret it asked for while it works on does not. An answer a report wakes has
+neither clock. When a limit stops an agent, its work is kept on a card, and no new answer is woken for it.
+More: [What stops an agent](../agents/step-limits.md).
 
 ## When you're back
 

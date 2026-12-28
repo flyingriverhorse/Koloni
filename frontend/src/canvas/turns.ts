@@ -87,7 +87,6 @@ function waitsIn(state: ConvState, run: Run): boolean {
   return (
     run.status === 'waiting_approval' ||
     run.plan?.status === 'proposed' ||
-    here(state.fileChanges).some(f => f.status === 'proposed') ||
     here(state.commands).some(c => c.status === 'proposed') ||
     here(state.questions).some(q => q.status === 'pending') ||
     here(state.toolCalls).some(asksSecret)
