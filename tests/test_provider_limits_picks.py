@@ -472,7 +472,7 @@ def test_the_move_passes_over_what_another_account_rule_holds_back(
 
     asked = []
 
-    def another(failed, other, failure, _chats):
+    def another(failed, other, failure):
         asked.append((failed.name, other.name, failure))
         return other.name == "Fast"
 

@@ -355,9 +355,6 @@ def test_at_a_limit_another_account_of_the_same_cli_is_never_named_but_another_k
         work, codex, "rate_limited"
     )
     assert not another_account(work, local, "rate_limited")
-    # The account the chat is on is the user's own pick - not where it is the one at its limit.
-    assert not another_account(work, home, "rate_limited", account(home))
-    assert another_account(work, work, "rate_limited", account(work))
 
 
 # --- Claude Code's own word, from each way it runs -------------------------------------------

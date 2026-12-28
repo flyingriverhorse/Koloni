@@ -931,20 +931,17 @@ def account(provider: Provider) -> tuple:
 ACCOUNT_LIMITS = frozenset({"rate_limited", "credits_exhausted"})
 
 
-def another_account(
-    failed: Provider, other: Provider, failure: str | None, chats: tuple | None = None
-) -> bool:
+def another_account(failed: Provider, other: Provider, failure: str | None) -> bool:
     """Whether `other` is never turned to for `failed`'s failure.
     That is another account of the same CLI (two Claude Code providers, each signed in its own
     folder) when the failure is its plan's limit: work is not moved from one account of a vendor to
     the next to get past a limit (the vendors' terms). Another kind, or the user's own model server,
-    is fine, and so is the account the chat is on (`chats`, an `account`): the user put it there."""
+    is fine."""
     return (
         failure in ACCOUNT_LIMITS
         and other.kind == failed.kind
         and other.kind.endswith("_cli")
         and not on_server(other)
-        and not (account(other) == chats != account(failed))
     )
 
 

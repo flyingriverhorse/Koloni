@@ -393,7 +393,8 @@ def test_a_third_account_is_still_passed_over(team):  # noqa: F811
 
 
 @pytest.mark.parametrize("on", ["Codex 3", "Local"])
-def test_a_refused_agent_moves_to_the_chats_own_account_alone(team, wait_run, project_dir, on):  # noqa: F811
+def test_a_refused_agent_is_moved_to_no_other_account(team, wait_run, project_dir, on):  # noqa: F811
+    """Nor to the one the chat is on: new work may open there, work under way is not taken there."""
     client, _first, third = three_accounts(team)
     role_tier(client, "Reviewer", "strongest")
     named = client.app.state.providers.named
@@ -403,8 +404,7 @@ def test_a_refused_agent_moves_to_the_chats_own_account_alone(team, wait_run, pr
     ids = {"Codex 3": third, "Local": local_id(client)}
     cid, run_id = begin(client, project_dir, provider_id=ids[on])
     reviewer = wait_run(client, cid, run_id)["agents"][1]
-    went = ("Codex 3", "completed") if on == "Codex 3" else ("Codex", "failed")
-    assert (reviewer["provider_name"], reviewer["status"]) == went
+    assert (reviewer["provider_name"], reviewer["status"]) == ("Codex", "failed")
     assert named["Codex 2"].calls == []
 
 
