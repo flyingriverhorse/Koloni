@@ -11,8 +11,8 @@ remembers is on the first tab ([Memory](memory.md)).
 
 1. Press **+ Add knowledge** and pick what it is.
 2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
-3. Choose the model that writes the guide in **Learn with**. Left as it is, that is the model of a role that uses it, so a
-   knowledge you give to no role needs one.
+3. Choose the model that writes the guide in **Learn with**. Left as it is, that is the model of a role that uses it, or
+   else the Orchestrator's.
 4. Press **Add and learn**, or **Add without learning** to learn later.
 5. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
 
@@ -33,13 +33,13 @@ Learning asks a model. What it may cost stands beside the button, where the mode
 learning that is the most one press can cost; most cost far less.
 
 One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
-on from there. A learning nobody pressed writes at most 5.
+on from there. A learning nobody pressed writes at most 5, or as many as the guide already has.
 
 | Setting | What it holds |
 |---|---|
 | **At most this many pages (a safety cap)** | 500 unless you change it (under **More**) |
 | **At most this many code files a learning** | 100 for a repository or a folder; 0 writes no guide to its code (under **More**) |
-| **Learn with** | The model that writes the guide. At first, the model of a role that uses it. With no such role and no model picked, learning stops and says so |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's, or that of a role that uses it |
 | **Learn again weekly** | Web sources only |
 
 Reading stops after 10 minutes. What a learning spends counts toward your monthly budget; over it, **Learn** asks you
@@ -93,7 +93,8 @@ role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
 ## How agents look things up
 
 An agent is told the topic, where the guide is, and that the pages it was written from lie beside it. It opens them as it opens
-any file, also from a working copy of its own; it cannot change them from there. An agent that may open others is told to read
+any file, also from a working copy of its own; it cannot change them from there. One that may open no files, or runs on a
+model that takes no tools, is told nothing. An agent that may open others is told to read
 the guide first and to put what decides the job in their task. With more than ten knowledges, ten are named and the rest
 counted.
 

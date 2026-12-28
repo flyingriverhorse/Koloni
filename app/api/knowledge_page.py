@@ -121,7 +121,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     if knowledge.is_code(known):  # (answered from the scan: no model)
         return found
     try:
-        provider, model = learner(session, row, answering=True)
+        provider, model = learner(session, row)
     except HTTPException as exc:
         found.answers_refused = str(exc.detail)  # pyrefly: ignore[unnecessary-type-conversion]  # (a detail: any JSON)
         return found
@@ -129,8 +129,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     found.per_token = (
         provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
     )
-    # (Learn has no fallback: a knowledge no role uses and with no learn-with has no price.)
-    if knowledge.is_notes(known) or not (row.learn_with or users(session, row)):
+    if knowledge.is_notes(known):
         return found
     model = model or provider.default_model
     price = knowledge.price_of(session, provider, model) if model else None
@@ -362,13 +361,11 @@ def _any_row(session: Session, knowledge_id: str) -> ProjectKnowledge:
     return row
 
 
-def learner(
-    session: Session, row: ProjectKnowledge, answering: bool = False
-) -> tuple[Provider, str | None]:
-    """The model it learns (and answers Try it) with: its "learn with", else the model of a role
-    that uses it - in full first - as an agent of it would run, with nobody's turn
-    (`would_run`), else (`answering`: Try it, one question the user clicked for) what a
-    new chat would run on. HTTPException 409 says why there is none."""
+def learner(session: Session, row: ProjectKnowledge) -> tuple[Provider, str | None]:
+    """The model it learns (and answers a question) with: its "learn with", else the model of a
+    role that uses it - in full first - as an agent of it would run, with nobody's turn
+    (`would_run`), else the Orchestrator's: what a new chat would run on. HTTPException 409 says
+    why there is none."""
     chosen = row.learn_with
     try:
         if chosen:
@@ -382,11 +379,9 @@ def learner(
             if would.refused:
                 raise HTTPException(409, str(would.refused))
             provider, model = would.provider, would.model_id
-        elif answering:
+        else:
             provider, model, _source = resolved(session, None, None)
             allowed(provider, model)
-        else:
-            raise HTTPException(409, "choose a model it learns with: no role uses it")
     except (NotListed, ModelUnavailable) as exc:  # (OwnStop too: no provider is set up)
         raise HTTPException(409, str(exc)) from None
     over = over_limit(session, provider)
@@ -530,7 +525,7 @@ async def try_it(
         )
     if knowledge.guide(project.root_path, known) is None:
         raise HTTPException(409, "it has learned nothing in this project yet: Learn first")
-    provider, model = learner(session, row, answering=True)
+    provider, model = learner(session, row)
     client = request.app.state.providers.client(provider, model)
     asked = (provider.name, mode_of(provider))
     messages = await asyncio.to_thread(knowledge.asked_of, project.root_path, known, body.question)

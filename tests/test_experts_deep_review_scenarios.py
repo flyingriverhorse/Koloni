@@ -1,5 +1,5 @@
-"""K-uzman-derin, its review round: a learning nobody clicked writes at most `UNATTENDED` new
-sections on an unknown price, and each of its requests is one of the turn's; a click at most
+"""K-uzman-derin, its review round: a learning nobody clicked writes as many
+sections as the guide had, and each of its requests is one of the turn's; a click at most
 `CLICKED`, and none after the writing's time; a folder of many skipped files is not old at once; the
 single request says what it left and keeps the sections; one slice answered empty blocks none of
 the others. Contract: `tests/test_experts_deep_scenarios.py`.
@@ -45,16 +45,15 @@ def counting(said=lambda messages: GUIDE, wait=0.0):
     return ask, asked
 
 
-def test_nobody_clicked_writes_few_sections_on_an_unknown_price_even_after_a_click(
-    monkeypatch, project_dir
-):
+def test_nobody_clicked_leaves_no_guide_shorter(monkeypatch, project_dir):
+    """A guide of 15 sections had 5 after a weekly learning that found every page changed."""
     pages(monkeypatch, count=90)  # (eight slices)
     kept = known()
     record, _asked = deep(project_dir, kept)  # (a click: all eight)
     assert len(record["sections"]) == 8
     pages(monkeypatch, count=90, fill="v")  # (every slice changed)
     again, asked = deep(project_dir, kept, extend=False)
-    assert len(asked) == knowledge.UNATTENDED + 1 and len(again["sections"]) == knowledge.UNATTENDED
+    assert len(asked) == 9 and len(again["sections"]) == 8 > knowledge.UNATTENDED
 
 
 def test_a_click_on_an_unknown_price_writes_at_most_its_cap_and_says_the_requests_left(

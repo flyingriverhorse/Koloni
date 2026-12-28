@@ -445,6 +445,19 @@ def test_the_docs_and_the_code_share_the_sections_of_one_learning(monkeypatch, p
     assert most == pytest.approx(6 * knowledge._call(knowledge.MAX_GUIDE_INPUT, price))
 
 
+def test_a_learning_nobody_pressed_leaves_a_repositorys_guide_as_long(monkeypatch, project_dir):
+    def cloned(name):  # (its docs in one request, and its code in more slices than `UNATTENDED`)
+        code = {f"m{n}.py": f"# {n}\n" + f"{name} = 1; " * 6_000 for n in range(7)}
+        fake_clone(monkeypatch, {"README.md": "# Big", **code})
+
+    cloned("x")
+    many = len(learn(project_dir, kept())[0]["sections"])
+    assert many > knowledge.UNATTENDED
+    cloned("y")
+    again, asked = learn(project_dir, kept(), extend=False)
+    assert len(again["sections"]) == many and len(asked) == many + 2  # (the docs, and the map)
+
+
 def test_the_requests_of_one_learning_leave_code_for_the_next(monkeypatch, project_dir):
     big = {
         "README.md": "# Big",

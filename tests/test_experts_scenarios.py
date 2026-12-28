@@ -200,6 +200,48 @@ def test_a_sitemap_of_the_versions_starts_alone_is_no_list_of_pages(
     assert f"{SITE}/en/v0/" not in site.asked and site.asked.count(f"{v1}{given}") == 1
 
 
+@pytest.mark.parametrize("given", ["", "/", "/en/"])
+def test_read_the_docs_without_a_version_is_read_from_the_one_it_leads_to(
+    monkeypatch, project_dir, given
+):
+    """The start page of each version was read, and none of their pages."""
+    v1 = f"{SITE}/en/v1"
+    site = Site(
+        monkeypatch,
+        {
+            f"{SITE}/robots.txt": OPEN,
+            f"{SITE}/sitemap.xml": (
+                200,
+                "application/xml",
+                f"<url><loc>{v1}/</loc></url><url><loc>{SITE}/en/v0/</loc></url>",
+            ),
+            **{f"{SITE}{one}": (301, HTML, f"{v1}/") for one in ("", "/", "/en/")},
+            f"{v1}/": (200, HTML, "<p>Pay</p><a href='a.html'>a</a><a href='/en/v0/'>old</a>"),
+            f"{v1}/a.html": (200, HTML, "<p>A</p>"),
+            f"{SITE}/en/v0/": (200, HTML, "<p>Old</p>"),
+        },
+    )
+    record, _asked = learn(project_dir, known(f"{SITE}{given}"))
+    assert read(record) == [f"{v1}/", f"{v1}/a.html"] and f"{SITE}/en/v0/" not in site.asked
+
+
+def test_a_site_that_leads_to_its_first_page_is_read_by_its_sitemap(monkeypatch, project_dir):
+    pages = {name: f"{SITE}/{name}" for name in ("intro", "setup")}
+    listed = "".join(f"<url><loc>{url}</loc></url>" for url in pages.values())
+    Site(
+        monkeypatch,
+        {
+            f"{SITE}/robots.txt": OPEN,
+            f"{SITE}/sitemap.xml": (200, "application/xml", listed),
+            f"{SITE}/": (301, HTML, pages["intro"]),
+            pages["intro"]: (200, HTML, "<p>Hi</p><a href='/setup'>next</a><a href='#a'>a</a>"),
+            pages["setup"]: (200, HTML, "<p>Set up</p>"),
+        },
+    )
+    record, _asked = learn(project_dir, known(f"{SITE}/"))
+    assert read(record) == list(pages.values())
+
+
 def test_with_neither_its_links_are_followed_under_its_path_and_robots_txt_is_obeyed(
     monkeypatch, project_dir
 ):

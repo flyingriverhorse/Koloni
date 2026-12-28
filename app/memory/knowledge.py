@@ -41,7 +41,7 @@ import tempfile
 import time
 import tomllib
 import unicodedata
-from collections.abc import Awaitable, Callable, Collection, Iterator
+from collections.abc import Awaitable, Callable, Collection, Iterable, Iterator
 from datetime import UTC, datetime
 from html import unescape
 from html.parser import HTMLParser
@@ -92,8 +92,8 @@ WEEKLY = "it is over a week old, and it is learned again weekly"
 NAMED = re.compile(r"\d{4}\.md")
 SECTIONS = "guide"  # its sections' folder, beside guide.md
 SECTION = re.compile(r"[0-9a-f]{12}\.md")  # (a section's name: its slice's hash)
-# Sections a learning nobody clicked for writes (the learn tool, a weekly learning): the money and
-# a CLI's or a plan's quota are the user's.
+# Sections a learning nobody clicked for writes (the learn tool, a weekly learning), or as many as
+# the guide had, so none gets shorter: the money and a CLI's or a plan's quota are the user's.
 UNATTENDED = 5
 # And a click: Learn more goes on from there.
 CLICKED = 40
@@ -407,11 +407,12 @@ def folder_of(knowledge: dict) -> str:
     return f"{FOLDER}/code" if is_code(knowledge) else f"{FOLDER}/{file_name(knowledge['topic'])}"
 
 
-def told_at(knowledge: dict) -> str:
-    """Its folder as an agent is told it: from the project's root, or by its full path for one in a
-    working copy (`read_at`: the project), which may not hold it, or an older one."""
+def told_at(root: str | None, knowledge: dict) -> str:
+    """Its folder as an agent is told it: by its full path in the project at `root`, for a working
+    copy may not hold it, or an older one. It is read there, never written: by KOLONİ's read tools
+    (`Copy.left_out`) and a CLI's own (`cards._in_open_koloni`)."""
     at = f"{koloni.FOLDER}/{folder_of(knowledge)}"
-    return f"{Path(read_at).as_posix()}/{at}" if (read_at := knowledge.get("read_at")) else at
+    return f"{Path(root).as_posix()}/{at}" if root else at
 
 
 def learned(root: str, knowledge: dict) -> dict | None:
@@ -432,6 +433,14 @@ def _parts(record: dict | None) -> list:
 def guide(root: str, knowledge: dict) -> str | None:
     """Its guide's text (`guide.md`) in the project at `root`; None where there is none to read."""
     return koloni._text(root, f"{koloni.FOLDER}/{folder_of(knowledge)}/{GUIDE}")[0]
+
+
+def has_guide(root: str, knowledge: dict) -> bool:
+    """Whether there is a guide in the project at `root`: looked at, not read."""
+    with contextlib.suppress(Refused, OSError):
+        at = f"{koloni.FOLDER}/{folder_of(knowledge)}/{GUIDE}"
+        return project_files._where(Path(root).resolve(), at).is_file()
+    return False
 
 
 def _changed_since(top: Path, source: str, rel: str, kept: object, at: float) -> bool:
@@ -961,9 +970,34 @@ class _Site:
         found = self.kept(found, f"{self.origin}/sitemap.xml")
         # (Read the Docs lists each version's start page alone: its pages are along its links.)
         start = {_same(self.start), f"{self.origin}{self.prefix}"}
-        if all(_same(one) in start for one in found):
+        if all(_same(one) in start for one in found) or await self._led_on(found):
             return False
         await self.pages(found)
+        return True
+
+    async def _led_on(self, listed: list[str]) -> bool:
+        """Whether the address given leads to a page under it whose own pages `listed` leaves out
+        (Read the Docs, given without a version): it is read from there, under its path."""
+        if _removed(self.start, self.removed) or not self.rules.can_fetch(AGENT, self.start):
+            return False
+        try:
+            _status, _kind, text, final, _sent = await _get(self.start, self.site)
+        except web.WebError:
+            return False
+        prefix = _scope(final)[1]
+        if prefix == self.prefix or not _under(final, self.site, self.prefix):
+            return False
+        reader = _Links()
+        web._fed(reader, text or "")
+
+        def below(urls: Iterable[str]) -> bool:
+            return any(
+                _under(one, self.site, prefix) and _same(one) != _same(final) for one in urls
+            )
+
+        if below(listed) or not below(urljoin(final, link) for link in reader.found):
+            return False
+        self.start, self.prefix = final, prefix
         return True
 
     async def _along_links(self) -> None:
@@ -1149,12 +1183,12 @@ def _kept_of(root: str, where: str) -> Path:
     return project_files._where(Path(root).resolve(), f"{koloni.FOLDER}/{where}/{KEPT}")
 
 
-def kept_file(knowledge: dict, at: str) -> str:
+def kept_file(root: str, knowledge: dict, at: str) -> str:
     """Where a file of a repository the scan names - `<path>` or `<path>:<line>` - is kept in the
     project, line for line, to be read with read_file."""
     path, _colon, line = at.rpartition(":")
     path, line = (path, f":{line}") if path and line.isdigit() else (at, "")
-    return f"{told_at(knowledge)}/{KEPT}/{FILES}/{path}.md{line}"
+    return f"{told_at(root, knowledge)}/{KEPT}/{FILES}/{path}.md{line}"
 
 
 def _said_by(said: bytes, code: int) -> str:
@@ -2019,7 +2053,9 @@ async def _learn(
     codes = {one["source"] for one in log if one.get("code") and one["read"]}
     docs = [one for one in read if one[0] not in codes]
     slices = _slices([one for one in parts if one[1] not in codes]) if docs else []
-    room = iter(range(CLICKED if extend else UNATTENDED))  # (one count for its docs and its code)
+    had = len(before.get("sections") or []) + (len(slices) == 1)  # (its docs in one request)
+    # One count for its docs and its code.
+    room = iter(range(CLICKED if extend else max(UNATTENDED, had)))
     sectioned = functools.partial(
         _sectioned, root, knowledge, ask, price, where, official=official, extend=extend, room=room
     )
@@ -2238,7 +2274,7 @@ async def _sectioned(
     """The guide in sections, a slice each, and its map over them. A section whose slice is the
     same is the one written before (named by its slice's hash: one a failed learning wrote is
     kept too). It writes as many others as `room` has left (one learning's: `CLICKED`; where
-    nobody clicked, `extend` False, `UNATTENDED`, and no more in all than the last had), none after
+    nobody clicked, `extend` False, `UNATTENDED` or as many as the last had), none after
     `WRITING_SECONDS`. A slice the model wrote nothing for is left out (counted). Each is framed as
     data: it is written from fetched pages. Returns the map, the list of its sections (`LISTED`),
     its labels, the sections, how many pages they are from, the characters of the pages left out,
@@ -2519,7 +2555,7 @@ def brief(
     `can_learn`: at its own work (`learn` is offered) - a guide learned weekly is learned first.
     `tools`: those it holds, where they are known - it searches the web only with web_search,
     and asks for a search only with ask_user."""
-    where = told_at(knowledge)
+    where = told_at(root, knowledge)
     has = {"recall", "lookup"} if tools is None else set(tools)
     one = min(has & {"lookup", "search"}, default="read_file")  # (no lookup tile: what it holds)
     look = "recall" if {"recall", "lookup"} <= has else one
