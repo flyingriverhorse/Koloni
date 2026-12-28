@@ -483,8 +483,6 @@ OLD_SIDE_TURN = (
     "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
 )
 
-# --- two agents do not change one file at a time: `claims_mixin`, `app.workspace.claims` ----------
-
 # --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
 # Said once, with the result of the first change an agent makes in a copy.
 IN_A_COPY = (
@@ -495,12 +493,13 @@ IN_A_COPY = (
 )  # (the project's path named here too: agents asked which folder was the real one)
 # What agents side by side leave alone (`commands.copy_reason` asks the rest).
 ALONGSIDE = (
-    "Other agents may work at the same time, each in a folder of its own. Change only the files "
-    "your task needs. Write, move or delete nothing outside your folder: another agent's folder, "
-    "the project folder, another agent's worktree or branch is not yours - say in your report what "
-    "should go. Stop only processes you started; never kill programs by name (taskkill /IM, "
-    "pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' runs share this "
-    "machine. A server or test you start listens on a free port, never a fixed one."
+    "Other agents may work at the same time, each in a folder of its own: what they write does not "
+    "come into yours, so never wait for it; say in your report what you could not try without it. "
+    "Change only the files your task needs. Write, move or delete nothing outside your folder: "
+    "another agent's folder, the project folder, another agent's worktree or branch is not yours - "
+    "say in your report what should go. Stop only processes you started; never kill programs by "
+    "name (taskkill /IM, pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' "
+    "runs share this machine. A server or test you start listens on a free port, never a fixed one."
 )
 # Its {git}: a copy has no `.git`. (A branch's worktree: `GIT_ON_BRANCH`.)
 NO_GIT = "git does not work in the copy."
