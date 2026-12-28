@@ -1895,12 +1895,14 @@ button.plan-step:hover {
   fill: none;
   stroke: var(--warn);
   stroke-width: 1.5;
+  stroke-dasharray: 8 3;
   pointer-events: none;
 }
 
 .step-back-under {
   stroke: var(--bg);
   stroke-width: 4;
+  stroke-dasharray: none;
 }
 
 .step-back-run {

@@ -320,7 +320,7 @@ const edgeWidth = (e: GraphEdge, lit: GraphEdge[] | null, talking: boolean): num
   lit?.includes(e) ? 3 : e.active || talking || e.shared || e.step ? 2 : e.waits ? 1 : 1.5
 
 /** How a line is dashed, by what it is (`DASH`); undefined, a solid line. */
-const edgeDash = (e: GraphEdge, talking: boolean, map: boolean): string | undefined =>
+const edgeDash = (e: GraphEdge, talking: boolean): string | undefined =>
   e.step
     ? e.step === 'waits'
       ? DASH.step
@@ -334,9 +334,7 @@ const edgeDash = (e: GraphEdge, talking: boolean, map: boolean): string | undefi
         : e.handed
           ? DASH.handed
           : e.findings !== undefined
-            ? map
-              ? undefined
-              : DASH.findings
+            ? DASH.findings
             : e.waits
               ? DASH.waits
               : e.talk
@@ -1150,7 +1148,7 @@ export function CanvasView({
           // A hand-off to a sub-agent reads differently from an agent's own output.
           // A member's line to its discussion: a finer, dotted line. An agent that waits for a file another
           // holds: a thin dashed line to that agent, for as long as it waits. To a card: an agent's dotted.
-          strokeDasharray: edgeDash(e, talking, map),
+          strokeDasharray: edgeDash(e, talking),
         },
       }
     })
