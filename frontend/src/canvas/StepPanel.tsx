@@ -1,5 +1,5 @@
 import { X } from '@phosphor-icons/react'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ChosenBy } from '../agents/AgentDetails'
 import { PanelQuestion } from '../chat/AskCard'
 import { AT_WORK } from '../agents/agentStatus'
@@ -14,6 +14,8 @@ import { StopAndMessage } from './agentStop'
 import { type GraphNode, findingsOf } from './deriveGraph'
 import { type StepDetails, points, stepDetails } from './planMap'
 import { Took } from './PlanNodes'
+import { SharedRows } from './SharedNode'
+import type { SharedData } from './sharedColumn'
 import { decisionWords, filesOf, nameOf, soFar, sourceName } from './stepRecord'
 import './stepPanel.css'
 
@@ -21,6 +23,7 @@ interface Props {
   state: ConvState | null
   node?: GraphNode
   onSelect(id: string | null): void
+  onMemory?(): void
 }
 
 type Details = { state: ConvState; details: StepDetails }
@@ -165,6 +168,26 @@ function Work({ state, details }: Details) {
   )
 }
 
+/** What its agents noted, remembered and made: on a map no cards of their own. */
+function Noted({ shared, onMemory }: { shared: SharedData[]; onMemory?(): void }) {
+  const [all, setAll] = useState(false)
+  if (!shared.length) return null
+  return (
+    <section className="step-noted">
+      <h3>Noted and made</h3>
+      {shared.map((card, i) => (
+        <div key={i}>
+          <SharedRows
+            data={all && card.all ? { ...card, rows: card.all } : card}
+            onMemory={onMemory}
+            onMore={() => setAll(!all)}
+          />
+        </div>
+      ))}
+    </section>
+  )
+}
+
 function Log({ state, details }: Details) {
   const events = soFar(state, details)
   if (!events.length) return null
@@ -237,7 +260,7 @@ function statusOf({ box, step, round, agents }: StepDetails) {
   return status + labels[box.look] + again + (step.added ? ' · Added on the way' : '')
 }
 
-export function StepPanel({ state, node, onSelect }: Props) {
+export function StepPanel({ state, node, onSelect, onMemory }: Props) {
   const panel = useRef<HTMLElement>(null)
   const open = node?.kind === 'step'
   function close() {
@@ -275,6 +298,7 @@ export function StepPanel({ state, node, onSelect }: Props) {
           <PanelQuestion key={q.id} conv={state} question={q} onAnswer={useApp.getState().answerQuestion} />
         ))}
         <Work state={state} details={details} />
+        <Noted shared={box.shared} onMemory={onMemory} />
         <Log state={state} details={details} />
         <footer>
           <Actions details={details} onSelect={onSelect} />

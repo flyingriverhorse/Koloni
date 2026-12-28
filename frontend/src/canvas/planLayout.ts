@@ -10,7 +10,7 @@ import type { SharedData } from './sharedColumn'
  * lying down.
  */
 
-export const STEP_W = 230
+export const STEP_W = 270
 export const GOAL_W = 482
 
 /** Between two rows, with room for this many lines side by side; for each more; between two boxes of a row. */
@@ -51,12 +51,12 @@ export function mapSize(node: GraphNode): Size {
   if (node.kind === 'goal') {
     return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
   }
-  const { name, agent, line, tries, more, running } = node.data as StepData
-  const lines = (text: string, most: number) => Math.min(2, Math.ceil(text.length / most))
-  const rows = tries.length + (more ? 1 : 0) + (agent && !tries.length ? 1 : 0)
+  const { name, agent, team, line, tries, more, running } = node.data as StepData
+  const lines = (text: string, most: number, at = 2) => Math.min(at, Math.ceil(text.length / most))
+  const rows = tries.length + (more ? 1 : 0) + (agent && !tries.length && !team.length ? 1 : 0)
   // (Of one at work as `.step-live` holds it.)
-  const said = running && !tries.length ? 2 : lines(line, 32)
-  return { width: STEP_W, height: 20 + lines(name, 26) * 19 + rows * 20 + said * 18 + 6 }
+  const said = running && !tries.length && !team.length ? 2 : lines(line, 38)
+  return { width: STEP_W, height: 20 + lines(name, 32, 4) * 19 + rows * 20 + said * 18 + team.length * 49 + 6 }
 }
 
 /** `all` in rows of at most `most`, as even as they come. */

@@ -286,14 +286,14 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 ![An approved plan on the canvas: the first step is done, three agents work side by side on the three that waited for it, two steps wait, and under them stands when all of it is done](../images/canvas-steps.png)
 
 - **What waits for what** gives each step its place. Steps that wait for nothing stand side by side; one that waits stands under
-  those it waits for. The line is solid once the work waited for is done, and dashed until then. Where the Orchestrator did not say what
-  waits for what, the steps stand one under the other.
-- **A box says at most three things**: the step; its agent, with its model and time; and what it does now, or what came of it.
+  those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
+  no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
+- **A box says at most three things**: the step; its agents, one line each with model and time; and what they do now, or what came of it.
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it. An agent it
   opened for no step stands beside the Orchestrator.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
-- **What an agent made**, a page or a picture for example, stands on a card under its step. Click a file to open it.
+- **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
   done again.
 - **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or

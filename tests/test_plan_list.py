@@ -148,6 +148,14 @@ def test_a_step_keeps_its_number_and_what_a_later_call_leaves_unsaid():
     ]
 
 
+def test_a_step_whose_words_change_keeps_what_it_waits_for():
+    """Seen live (28 Dec 2026): "Tester looks again" became "4 faults found", sent under its own
+    number with no `after`, and the map drew it beside the first step."""
+    before = [row(1, "completed"), row(2, after=[1], who="Tester", why="asked for")]
+    (_, two), _told = plan_list.brought_up([row(1), {**row(2), "step": "4 faults"}], before, {})
+    assert two == {**row(2, after=[1]), "step": "4 faults"}
+
+
 def test_an_approved_step_is_never_lost():
     before = [row(1, "completed"), row(2, why="big"), *(row(n) for n in range(3, 7))]
     given = [

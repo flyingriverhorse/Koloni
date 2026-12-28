@@ -21,11 +21,14 @@ const TIGHT = 620
 const NAMED = 210
 const CHAT_NAMED = 75
 const A_FILE = 86
-const rowClass = (width: number, files: number, phone: boolean) =>
+/** ...and the Canvas's Recent beside them, with the marks a tab and Recent may have. */
+const RECENT = 110
+const rowClass = (width: number, files: number, phone: boolean, recent: boolean) =>
   [
     'work-row',
     width < TIGHT && 'work-row-tight',
-    width < Math.min(TIGHT, NAMED + (phone ? CHAT_NAMED : 0) + A_FILE * Math.min(files, 3)) && 'work-row-icons',
+    width < Math.min(TIGHT, NAMED + (phone ? CHAT_NAMED : 0) + (recent ? RECENT : 0) + A_FILE * Math.min(files, 3)) &&
+      'work-row-icons',
   ]
     .filter(Boolean)
     .join(' ')
@@ -85,11 +88,12 @@ export function WorkArea({ children }: { children?: ReactNode }) {
   const [listed, setListed] = useState(true)
   const width = box.width ?? Infinity
   const files = filesOf(at, width, listed, beside)
+  const onCanvas = tab === (phone ? MAP : CANVAS)
   return (
     <>
       <div
         ref={row.measure}
-        className={rowClass(row.width ?? Infinity, tabsIn(tabs, conv).length, phone)}
+        className={rowClass(row.width ?? Infinity, tabsIn(tabs, conv).length, phone, onCanvas && Boolean(children))}
         data-map={tab === MAP || undefined}
       >
         {(project || phone || tabs.length > 0) && (
@@ -104,7 +108,7 @@ export function WorkArea({ children }: { children?: ReactNode }) {
             onFiles={on => (at === SPACE ? setListed(on) : useApp.getState().showTab(at, on))}
           />
         )}
-        <span className="work-row-canvas" hidden={tab !== (phone ? MAP : CANVAS)}>
+        <span className="work-row-canvas" hidden={!onCanvas}>
           {children}
         </span>
       </div>

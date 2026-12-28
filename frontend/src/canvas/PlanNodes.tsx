@@ -2,7 +2,7 @@ import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { useNow } from '../agents/useNow'
-import { type GoalData, type StepData, type StepLook, type Try, points as scored } from './planMap'
+import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
 import { took } from './timeline'
 
 /** How a step stands, to who cannot see its frame. */
@@ -29,7 +29,7 @@ export function Took({ since, until }: { since: string; until: string | null }) 
   return <span className="step-time">{took((until ? Date.parse(until) : now) - Date.parse(since))}</span>
 }
 
-function StepAgent({ agent }: { agent: NonNullable<StepData['agent']> }) {
+function StepAgent({ agent }: { agent: Worker }) {
   return (
     <span className="step-agent">
       <Robot size={14} aria-hidden />
@@ -63,7 +63,9 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
 }
 
 export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData & Record<string, unknown>>>) {
-  const { n, name, look, agent, line, lost, tries, more, running } = data
+  const { n, name, look, agent, team, line, lost, tries, more, running } = data
+  // (At work side by side, each says its own; the step's line is said where it tells more: who asks, what sent it back.)
+  const own = team.some(one => one.line === line)
   const inside = (
     <>
       <span className="step-head">
@@ -72,10 +74,20 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
           {name}
         </span>
       </span>
-      {agent && !tries.length && <StepAgent agent={agent} />}
-      <span className={`step-said${running && !tries.length ? ' step-live' : ''}`} title={line}>
-        {line}
-      </span>
+      {agent && !tries.length && !team.length && <StepAgent agent={agent} />}
+      {!own && (
+        <span className={`step-said${running && !tries.length ? ' step-live' : ''}`} title={line}>
+          {line}
+        </span>
+      )}
+      {team.map(one => (
+        <span key={one.id} className="step-mate">
+          <StepAgent agent={one} />
+          <span className={`step-said${one.until ? '' : ' step-live'}`} title={one.line}>
+            {one.line}
+          </span>
+        </span>
+      ))}
       {tries.map(one => (
         <TryRow key={one.name} one={one} over={look === 'done'} />
       ))}

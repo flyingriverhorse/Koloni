@@ -133,8 +133,12 @@ for (const theme of ['light', 'dark'] as const)
     await expect(step(3)).toContainText('Asks: May a guest keep one?', { timeout: 30_000 })
     await expect(step(2)).toContainText('Left out: My account has such a page')
     await expect(step(7)).toContainText('For a Coder, after 3. Added on the way')
-    // What the agent of step 4 made stands under its box.
-    await expect(canvas.locator('.react-flow__node-shared')).toContainText('receipt.html', { timeout: 20_000 })
+    // What the agent of step 4 made is in the step's panel: no card on the map.
+    await expect(canvas.locator('.react-flow__node-shared')).toHaveCount(0)
+    await step(4).getByRole('button').click()
+    const made = page.getByRole('complementary', { name: /^4\. / })
+    await expect(made.locator('.step-noted')).toContainText('receipt.html', { timeout: 20_000 })
+    await page.keyboard.press('Escape')
     await expect(lead).toContainText('2 of 6 done, 1 waits for you')
     await stands('changed')
 

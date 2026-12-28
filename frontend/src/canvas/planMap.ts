@@ -16,6 +16,7 @@ import {
   findingsLine,
   statusOf,
 } from './deriveGraph'
+import type { SharedData } from './sharedColumn'
 import { lastEnd, took } from './timeline'
 import { atWorkIn, endedOf, workedOn } from './turns'
 
@@ -36,6 +37,15 @@ export interface Try {
   taken: boolean
 }
 
+/** An agent of a step, as the step's box names it. */
+export interface Worker {
+  id: string
+  name: string
+  model: string | null
+  since: string | null
+  until: string | null
+}
+
 export interface StepData {
   n: number
   name: string
@@ -43,7 +53,9 @@ export interface StepData {
   /** Which row of the map it stands in. */
   row: number
   /** The agent its box names; null: none was opened for it. */
-  agent: { id: string; name: string; model: string | null; since: string | null; until: string | null } | null
+  agent: Worker | null
+  /** Several opened side by side for it: each, with what it does or came to; `more` says how many are not shown. */
+  team: (Worker & { line: string })[]
   line: string
   /** Ticked, though its agent failed or was stopped: `line` says how it ended. */
   lost: boolean
@@ -52,6 +64,8 @@ export interface StepData {
   more: number
   /** An agent works on it: kept in view as any at work. */
   running: boolean
+  /** What its agents noted, remembered and made: in the step's panel, no cards of their own on a map. */
+  shared: SharedData[]
 }
 
 export interface GoalData {
@@ -119,9 +133,34 @@ export function drawnWaits(steps: Step[]): Map<number, number[]> {
   )
 }
 
-/** The row of each step: under the lowest it waits for; with no word of what waits for what, one under the other. */
+/** The steps as they are drawn: one of which nobody said what it waits for (models say it of some) comes after those before
+ *  it in the list - not after one whose agents were at work at the same time. The first of a list that says it of others wait
+ *  for nothing, unless one was begun when the other was over. */
+function inOrder({ steps, on }: Reading): Step[] {
+  const first = steps.findIndex(step => step.after !== undefined)
+  const times = (step: Step) => {
+    const round = roundsOf(on.get(step.n) ?? [])[0]
+    return round && { from: round[0].created_at, to: round.every(a => a.ended_at) ? round.at(-1)!.ended_at! : '~' }
+  }
+  return steps.map((step, i) => {
+    if (step.after !== undefined) return step
+    const own = times(step)
+    const isBefore = (other: Step) => {
+      const its = times(other)
+      return own && its ? its.to <= own.from : i > first
+    }
+    return {
+      ...step,
+      after: steps
+        .slice(0, i)
+        .filter(isBefore)
+        .map(one => one.n),
+    }
+  })
+}
+
+/** The row of each step: under the lowest it waits for. */
 function rowsOf(steps: Step[], waits: Map<number, number[]>): Map<number, number> {
-  if (steps.every(step => step.after === undefined)) return new Map(steps.map((step, i) => [step.n, i]))
   const rows = new Map<number, number>()
   const rowOf = (n: number): number => {
     if (!rows.has(n)) rows.set(n, Math.max(-1, ...waits.get(n)!.map(rowOf)) + 1)
@@ -268,7 +307,9 @@ function cameTo({ state }: Reading, agents: Agent[]): string | null {
   return found[0].toUpperCase() + found.slice(1)
 }
 
-const reported = (agents: Agent[]) => firstLine(agents.at(-1)?.report ?? '').replace(/^[#*\-\s]+|\.$/g, '') || null
+// (Not a line that only opens a list: a Tester's box said "ran:".)
+const reported = (agents: Agent[]) =>
+  firstLine((agents.at(-1)?.report ?? '').replace(/^([^\n]*:\s*\n)+/, '')).replace(/^[#*\-\s]+|\.$/g, '') || null
 
 /** Whether what they found was handed on to be mended: a second look changes the report, never the findings on record. */
 const handedOn = ({ state }: Reading, agents: Agent[]) =>
@@ -387,18 +428,32 @@ function cameBack(of: Reading, step: Step, last: Agent[], result: string | null,
   return { look: 'begun' as const, line: `${said ?? 'Its agent is back'}. Not ticked` }
 }
 
+const asWorker = (agent: Agent): Worker => ({
+  id: agent.id,
+  name: titleOf(agent.name || agent.role_name),
+  model: agent.model_id && modelName(agent.model_id),
+  since: agent.started_at,
+  until: AT_WORK.has(agent.status) ? null : agent.ended_at,
+})
+
+/** Those opened side by side in a step's last round, where there are several; those at work first where not all fit. */
+function teamOf(of: Reading, agents: Agent[]): Pick<StepData, 'team' | 'more'> {
+  const round = roundsOf(agents).at(-1) ?? []
+  if (round.length < 2) return { team: [], more: 0 }
+  const shown = [...round].sort((a, b) => Number(AT_WORK.has(b.status)) - Number(AT_WORK.has(a.status))).slice(0, ROWS)
+  const said = (agent: Agent) =>
+    AT_WORK.has(agent.status) || agent.status !== 'completed' ? endedAs(of, agent) : (cameTo(of, [agent]) ?? 'Done')
+  return {
+    team: round.filter(one => shown.includes(one)).map(agent => ({ ...asWorker(agent), line: said(agent) })),
+    more: round.length - shown.length,
+  }
+}
+
 /** The agent a step's box names: the one that waits for the user or works, else the last. */
 function namedOn(of: Reading, agents: Agent[]): StepData['agent'] {
   const { asking, working } = atIt(of, agents)
   const agent = asking ?? working.find(one => one.depth === 1) ?? working[0] ?? roundsOf(agents).at(-1)?.at(-1)
-  if (!agent) return null
-  return {
-    id: agent.id,
-    name: titleOf(agent.name || agent.role_name),
-    model: agent.model_id && modelName(agent.model_id),
-    since: agent.started_at,
-    until: AT_WORK.has(agent.status) ? null : agent.ended_at,
-  }
+  return agent ? asWorker(agent) : null
 }
 
 /** Findings handed from an agent of one step to one of another's last round, by the step they were handed to: the last. */
@@ -420,12 +475,12 @@ const isOver = ({ steps, loose }: Reading, boxes: StepData[]) =>
   boxes.every(box => ['done', 'out'].includes(box.look)) &&
   !loose.some(agent => AT_WORK.has(agent.status))
 
-/** How many are at work, and how many wait for the user: steps, and the agents of none. */
+/** How many are at work, and how many wait for the user: agents, and the Orchestrator on a step of its own. */
 function busy(of: Reading, boxes: StepData[]): string[] {
-  const count = (look: StepLook) => boxes.filter(box => box.look === look).length
-  const asking = of.loose.filter(agent => atIt(of, [agent]).asking).length
-  const working = of.loose.filter(agent => AT_WORK.has(agent.status)).length - asking
-  const [work, asks] = [count('run') + working, count('asks') + asking]
+  const agents = [...of.on.values(), of.loose].flat()
+  const asks = agents.filter(agent => atIt(of, [agent]).asking).length
+  const alone = boxes.filter(box => box.look === 'run' && !atIt(of, of.on.get(box.n) ?? []).working.length).length
+  const work = agents.filter(agent => AT_WORK.has(agent.status)).length - asks + alone
   return [work && `${work} at work`, asks && `${asks} ${asks === 1 ? 'waits' : 'wait'} for you`].filter(
     said => typeof said === 'string',
   )
@@ -466,9 +521,15 @@ function withMap(graph: Graph, of: Reading): Graph {
   const own = graph.nodes.filter(node => node.runId === head)
   const lead = own.findLast(node => of.leads.some(one => node.id === `agent:${one.id}`))
   if (!lead) return graph
-  const waits = drawnWaits(of.steps)
+  const waits = drawnWaits(inOrder(of))
   const back = findingsBetween(of)
-  const steps = stepNodes(of, head, waits, back)
+  const cards = own.filter(node => node.kind === 'shared')
+  const madeBy = (ids: string[]) =>
+    cards.filter(card => graph.edges.some(edge => edge.target === card.id && ids.includes(edge.source)))
+  const steps = stepNodes(of, head, waits, back).map(node => ({
+    ...node,
+    data: { ...(node.data as StepData), shared: madeBy(node.holds ?? []).map(card => card.data as SharedData) },
+  }))
   const boxes = steps.map(step => step.data as StepData)
   const { points } = of.list
   const goal: GraphNode[] = points.length
@@ -482,10 +543,10 @@ function withMap(graph: Graph, of: Reading): Graph {
     ...beside.map(node => ({ ...node, holds: heldBy(of.loose, node) })),
     ...steps,
   ]
-  // What an agent made stands by the box that is now its own.
-  const cards = own.filter(node => node.kind === 'shared')
-  const boxOf = (id: string) => held.find(node => node.id === id || node.holds?.includes(id)) ?? lead
-  const nodes = [...first, ...held, ...goal, ...cards]
+  // What an agent of no step made stands by its box.
+  const boxOf = (id: string) => beside.find(node => node.id === id || heldBy(of.loose, node).includes(id))
+  const kept = beside.flatMap(node => madeBy([node.id, ...heldBy(of.loose, node)]))
+  const nodes = [...first, ...held, ...goal, ...kept]
   const gone = new Set(own.map(node => node.id))
   return {
     nodes: [...graph.nodes.filter(node => node.runId !== head), ...nodes],
@@ -496,8 +557,8 @@ function withMap(graph: Graph, of: Reading): Graph {
       ...stepLines(of, lead.id, waits, steps, goal[0]?.id),
       ...backLines(of, head, back),
       ...graph.edges
-        .filter(edge => edge.shared && cards.some(card => card.id === edge.target))
-        .map(edge => ({ ...edge, source: boxOf(edge.source).id })),
+        .filter(edge => edge.shared && kept.some(card => card.id === edge.target))
+        .map(edge => ({ ...edge, source: boxOf(edge.source)!.id })),
     ],
   }
 }
@@ -581,8 +642,9 @@ function stepNodes(
 ): GraphNode[] {
   const rows = rowsOf(of.steps, waits)
   const done = new Set(of.steps.filter(step => step.status === 'completed').map(step => step.n))
+  const said = drawnWaits(of.steps)
   // (Under one done, what that waited for may have been begun anew.)
-  const undoneOf = (n: number) => [...reached(waits, n, one => done.has(one))].filter(one => !done.has(one))
+  const undoneOf = (n: number) => [...reached(said, n, one => done.has(one))].filter(one => !done.has(one))
   return of.steps.map(step => {
     const agents = of.on.get(step.n) ?? []
     const { look, line, lost = false } = standsAs(of, step, undoneOf(step.n), back.get(step.n)?.found ?? 0)
@@ -594,11 +656,13 @@ function stepNodes(
       look,
       row: rows.get(step.n)!,
       agent,
+      ...teamOf(of, step.status === 'left_out' ? [] : agents),
       line: look === 'asks' ? line : (tried?.line ?? line),
       lost: lost && !tried,
-      tries: tried?.tries ?? [],
-      more: tried?.more ?? 0,
+      tries: [],
+      ...(tried && { tries: tried.tries, more: tried.more, team: [] }),
       running: look === 'run' || look === 'asks',
+      shared: [],
     }
     return {
       id: stepId(head, step.n),

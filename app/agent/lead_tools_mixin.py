@@ -360,6 +360,15 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if ctx.depth == 0 and (step := plan_list.number(args.get("step"))):
             self._set_agent(agent.cid, agent.agent_id, step=step)
 
+    def _step_said(self: "AgentRunner", session, agent: Ctx) -> str:
+        """The step an agent was opened for, back to its opener in the list's own words: seen live,
+        haiku gave two of step 3 the number 4, and the map showed them at a later step."""
+        if (step := session.get_one(Agent, agent.agent_id).step) is None:
+            return ""
+        steps, _points, _approved = self._list_so_far(session, chain_of(session, agent.run_id))
+        words = next((one["step"] for one in steps if one.get("id") == step), None)
+        return plan_list.ON_STEP.format(id=step, words=words) if words else ""
+
     def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """The steps an earlier answer of this request showed last, for one a report woke
         (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: the

@@ -1319,9 +1319,12 @@ class SpawnMixin(OpenHereMixin):
             with self._factory() as session:
                 paid = session.get_one(Agent, child.agent_id).paid
                 here = here or new_branch_said(session, child.cid, named, made)
+                step = self._step_said(session, child)
             said = PAID_TOLD.format(name=child.name, said=paid).strip() if paid else ""
             told.set_result(
-                " ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here, left, said]))
+                " ".join(
+                    filter(None, [SPAWN_STARTED.format(name=child.name), step, here, left, said])
+                )
             )
 
     def _paid_told(self: "AgentRunner", child: Ctx, opened_on: Provider, paid: str | None) -> str:

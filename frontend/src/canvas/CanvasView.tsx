@@ -1399,6 +1399,7 @@ export function CanvasView({
         state={state}
         node={graph.nodes.find(node => node.id === selectedId)}
         onSelect={onSelect}
+        onMemory={() => onOpenNode?.('memory', '')}
       />
       {timelineStrip()}
       {legendOpen && (

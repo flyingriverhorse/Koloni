@@ -1774,7 +1774,7 @@ button.shared-row:hover,
 }
 
 .plan-step {
-  width: 230px;
+  width: 270px;
 }
 
 button.plan-step {
@@ -1804,12 +1804,12 @@ button.plan-step:hover {
   font-weight: var(--weight-strong);
 }
 
-/* (Two lines at most; the whole of it under the pointer, and in the Steps card.) */
+/* (Four lines at most; the whole of it under the pointer, and in the Steps card.) */
 .step-name {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   font-size: var(--text-body);
   font-weight: 500;
   overflow-wrap: anywhere;
@@ -1869,6 +1869,22 @@ button.plan-step:hover {
   -webkit-line-clamp: 2;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+/* (One of several at work side by side on a step.) */
+.step-mate {
+  display: block;
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.step-mate .step-said {
+  -webkit-line-clamp: 1;
+}
+
+.step-mate .step-live {
+  min-height: 1lh;
 }
 
 /* (What an agent does now changes by the minute: with room for both lines from the start, nothing under it moves.) */
