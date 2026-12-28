@@ -1,0 +1,231 @@
+"""What a role's empty tile closes on a CLI run Native (0.2.4), which works with its own tools: its
+web search and page reads, and the agents it opens itself, as the Tools page's switches close them.
+Stand-in CLIs only: what the real ones do with their switches is measured apart."""
+
+import pytest
+
+from app.llm.model_native import CLAUDE_AGENTS
+from app.teams.roles import ALL_TOOLS, WEB
+from tests.test_agy_hook_scenarios import calls, decisions, hooked_app  # noqa: F401  (a fixture)
+from tests.test_chat_flow import text
+from tests.test_claude_native import (  # noqa: F401  (a fixture)
+    CHECKER,
+    MEASURED,
+    NOTIFIED,
+    claude_app,
+    hooked,
+    offered,
+    reasons,
+    start,
+)
+from tests.test_lead_tiles import OWN, lead_on, lead_tiles
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_native_agent import start as codex_start
+from tests.test_skill_scenarios import skill_dir  # noqa: F401  (a fixture)
+from tests.test_spawn import role_id, spawn
+
+WAIT = 60.0
+WORKS = ("write_file", "edit_file", "run_command")
+SEARCH = {"tool": "WebSearch", "input": {"query": "x"}, "result": "r"}
+FETCH = {"tool": "WebFetch", "input": {"url": "https://example.com/", "prompt": "p"}, "result": "r"}
+
+
+def agent(kind, **more):
+    given = {"description": "d", "prompt": "p", "subagent_type": kind, **more}
+    return {"tool": "Agent", "id": "toolu_sub", "input": given, "result": "r"}
+
+
+def coder(app, script, tools, project_dir, wait_run, **more):
+    """A Coder with these tiles alone runs `script` on `app`'s CLI, opened by an API model."""
+    client, provider, *_ = app(
+        script, default_steps=[spawn("Coder", "do it"), text("ok"), text("ok")], **more
+    )
+    client.patch(f"/api/providers/{provider['id']}", json={"for_agents": True}, headers=OWN)
+    done = client.patch(
+        f"/api/roles/{role_id(client, 'Coder')}",
+        json={"provider_id": provider["id"], "tools": list(tools)},
+        headers=OWN,
+    )
+    assert done.status_code == 200, done.text
+    cid, run_id = codex_start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id, WAIT)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    return snap
+
+
+def without(claude_app):  # noqa: F811
+    argv = claude_app.record()["argv"]
+    return set(argv[argv.index("--disallowedTools") + 1].split(","))
+
+
+# --- the web and the agents of its own ------------------------------------------------------------
+
+
+def test_claude_code_is_started_without_the_web_and_its_agents_and_refused_them_all_the_same(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    used = [SEARCH, FETCH, agent("web-fetch"), agent("general-purpose"), NOTIFIED, {"say": "ok"}]
+    coder(claude_app, used, WORKS, project_dir, wait_run, version=MEASURED)
+    assert {"WebSearch", "WebFetch", *CLAUDE_AGENTS} <= without(claude_app)
+    assert hooked(claude_app) == ["deny"] * 4, reasons(claude_app)
+    search, *pages, opens = reasons(claude_app)
+    assert "tick Search the web on it" in search
+    assert all("tick Web requests or Read pages on it" in why for why in pages)
+    assert "tick Open sub-agents on it" in opens
+
+
+@pytest.mark.parametrize("page", ["http_request", "read_page"])
+def test_claude_code_keeps_its_web_agent_where_a_page_tile_is_there_and_opens_no_other(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    page,
+):
+    used = [agent("web-fetch"), agent("Explore"), agent("web-fetch", isolation="worktree"), SEARCH]
+    script = [*used, NOTIFIED, {"say": "ok"}]
+    coder(claude_app, script, (*WORKS, page), project_dir, wait_run, version=MEASURED)
+    assert "WebSearch" in without(claude_app)
+    assert not {"WebFetch", *CLAUDE_AGENTS} & without(claude_app)
+    assert hooked(claude_app) == [None, "deny", "deny", "deny"], reasons(claude_app)
+    assert "without isolation" in reasons(claude_app)[1]
+
+
+def test_claude_code_has_them_all_where_the_tiles_are_there(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    used = [SEARCH, agent("web-fetch"), agent("general-purpose"), NOTIFIED, {"say": "ok"}]
+    tools = (*WORKS, *WEB, "spawn_agent")
+    coder(claude_app, used, tools, project_dir, wait_run, version=MEASURED)
+    assert not {"WebSearch", "WebFetch", *CLAUDE_AGENTS} & without(claude_app)
+    assert hooked(claude_app) == [None] * 3, reasons(claude_app)
+
+
+@pytest.mark.parametrize(
+    "tools, search, apps",
+    [
+        (WORKS, False, False),
+        ((*WORKS, "web_search"), True, False),
+        ((*WORKS, *WEB), True, True),
+    ],
+)
+def test_codex_is_started_without_its_search_and_its_apps(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    tools,
+    search,
+    apps,
+):
+    coder(native_app, [{"say": "ok"}], tools, project_dir, wait_run)
+    argv = native_app.record()["argv"]
+    assert ("web_search='disabled'" not in argv) == search
+    assert ("features.apps=false" not in argv) == apps
+
+
+AGY_USES = [
+    {"tool": "search_web", "parameters": {"query": "x"}, "output": "told"},
+    {"tool": "read_url_content", "parameters": {"Url": "https://example.com/"}, "output": "told"},
+    {"tool": "browser_subagent", "parameters": {"Task": "look"}},
+    {"tool": "invoke_subagent", "parameters": {"Task": "x"}},
+    {"say": "ok"},
+]
+
+
+@pytest.mark.parametrize(
+    "tools, said",
+    [
+        (WORKS, ["deny"] * 4),
+        ((*WORKS, *WEB), ["allow", "allow", "deny", "deny"]),
+        ((*WORKS, "spawn_agent"), ["deny", "deny", "deny", "allow"]),
+        ((*WORKS, *WEB, "spawn_agent"), ["allow"] * 4),
+        # One that only reads, as the Researcher: its web tiles let agy's own search and page read
+        # through, and nothing else of agy's that KOLONİ does not know.
+        (("read_file", *WEB), ["allow", "allow", "deny", "deny"]),
+        (("read_file", "web_search"), ["allow", "deny", "deny", "deny"]),
+        (("read_file",), ["deny"] * 4),
+    ],
+)
+def test_agy_is_held_to_the_tiles_in_its_hook(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    tools,
+    said,
+):
+    snap = coder(hooked_app, AGY_USES, tools, project_dir, wait_run)
+    assert decisions(hooked_app) == said, [one["result"] for one in calls(snap)]
+
+
+def test_a_role_that_reads_the_web_is_not_run_inside_an_agent_without_it(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    # (Claude Code is started without its web tools, its sub-agents too: opened as KOLONİ's own
+    # agent, the role has them.)
+    client, provider, _ = claude_app([{"say": "ok"}], version=MEASURED)
+    reads = {**CHECKER, "name": "Looker", "tools": ["read_file", "read_page"]}
+    for role in (CHECKER, reads):
+        assert client.post("/api/roles", json=role, headers=OWN).status_code == 201
+    cid, run_id = lead_on(client, project_dir, provider)
+    wait_run(client, cid, run_id, WAIT)
+    assert offered(claude_app) == ["koloni-checker", "koloni-looker"]
+    lead_tiles(client, [one for one in ALL_TOOLS if one not in WEB])
+    cid, run_id = lead_on(client, project_dir, provider)
+    wait_run(client, cid, run_id, WAIT)
+    assert offered(claude_app) == ["koloni-checker"]
+
+
+# --- a model closed to agents still opens a page --------------------------------------------------
+
+
+def test_claude_code_on_a_model_closed_to_agents_opens_a_page_and_no_agent(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider, _ = claude_app(
+        [agent("web-fetch"), agent("general-purpose"), NOTIFIED, {"say": "ok"}], version=MEASURED
+    )
+    closed = client.patch(
+        f"/api/providers/{provider['id']}", json={"for_agents": False}, headers=OWN
+    )
+    assert closed.status_code == 200, closed.text
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    wait_run(client, cid, run_id, WAIT)
+    assert not {*CLAUDE_AGENTS} & without(claude_app)
+    assert hooked(claude_app) == [None, "deny"], reasons(claude_app)
+    assert "closed to agents" in reasons(claude_app)[0]
+
+
+# --- New skills -----------------------------------------------------------------------------------
+
+
+def test_a_native_orchestrator_adds_a_skill_the_judge_is_asked_of(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    skill_dir,  # noqa: F811
+):
+    asked = []
+    client, provider, _ = claude_app(
+        [{"koloni": "add_skill", "args": {"folder": str(skill_dir)}}, {"say": "ok"}]
+    )
+    runner = client.app.state.runner
+    judged = runner._judged
+
+    async def noted(ctx, call_id, name, *args, **more):
+        asked.append(name)
+        return await judged(ctx, call_id, name, *args, **more)
+
+    runner._judged = noted
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id, WAIT)
+    assert "add_skill" in claude_app.record()["tools"]
+    (added,) = [one for one in snap["tool_calls"] if one["name"] == "add_skill"]
+    assert (asked, added["status"]) == (["add_skill"], "succeeded"), added
+    assert [one["name"] for one in client.get("/api/skills").json()] == ["tidy"]

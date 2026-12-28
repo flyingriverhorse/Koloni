@@ -31,7 +31,7 @@ from app.agent.words import (
 )
 from app.db.models import Command, Conversation, FileChange, now
 from app.judge import push_judge, risk_judge
-from app.llm import agy_own, copilot_own, own_check
+from app.llm import agy_own, agy_tools, copilot_own, own_check
 from app.llm.claude_skills import WEB_AGENT
 from app.llm.codex_own import IN_READ_ONLY
 from app.llm.model_native import (
@@ -95,15 +95,24 @@ READ_ONLY_WRITE = (
 # declined: each a no to that action, not to the task.
 NO_COMMANDS = "do not run it another way. " + CARRY_ON
 NO_CHANGES = "{why}: do not change files another way. " + CARRY_ON
-# Claude Code's own web reads, by the web tile that gives each (`_approve_read`).
-CLAUDE_WEB_OF = {"web_search": "WebSearch", "http_request": "WebFetch", "read_page": "WebFetch"}
+# A CLI's own web reads, by the web tile that gives each (`_own_reach`): Claude Code's, then agy's
+# as its hook names them (its search measured, 1.6.2). shortcut: agy's open_browser_url and
+# read_browser_page are not let through to a role that only reads (its models were offered neither).
+WEB_OF = {
+    "web_search": ("WebSearch", "search_web"),
+    "http_request": ("WebFetch", "read_url_content"),
+    "read_page": ("WebFetch", "read_url_content"),
+}
 ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
 )
-# ...its WebFetch, or `web-fetch` (`agents_line`), asked for by a role that opens no pages; the
-# latter to work in a worktree or the cloud, or in a run that was not given KOLONİ's.
+# ...a web read or a sub-agent of its own, by the tile the role has not; `web-fetch`
+# (`agents_line`) of one that opens no other, to work in a worktree or the cloud, or in a run that
+# was not given KOLONİ's.
+NO_SEARCH = "the {role} role does not search the web: tick Search the web on it"
 NO_PAGES = "the {role} role opens no web pages: tick Web requests or Read pages on it"
+NO_AGENTS = "the {role} role opens no agents, none of your own either: tick Open sub-agents on it"
 NOT_APART = "web-fetch only reads pages here: start it without isolation"
 NO_WEB_AGENT = "no page is opened here: this Claude Code is too old to be given web-fetch"
 # ...one of a kind that is switched off on the Tools page, while the CLI has others left.
@@ -580,7 +589,7 @@ class ApprovalsMixin:
                 root=root,
                 copy=copy,
                 inside=inside,
-                web_agent=watch.web_agent,
+                watch=watch,
             )
         ) is not None:
             return refused
@@ -896,6 +905,34 @@ class ApprovalsMixin:
             return deny(why, fixed=True)
         return None
 
+    def _own_reach(
+        self: "AgentRunner", ctx: Ctx, watch: "_Watch", tool: str, given: dict, lacks: bool
+    ) -> str | None:
+        """Why a web read or a sub-agent of the CLI's own is not this agent's: no such tile (its
+        role's, or one the turn or the Tools page took), or its model is closed to agents. Its
+        `web-fetch` reads a page: held to those tiles, and let through where no other sub-agent is.
+        "" for one it may use; None for any other tool, and for a sub-agent of a role that may not
+        do both, write and run (`lacks`)."""
+        mine, role = self._now(ctx), title_of(ctx.role)
+        asks = tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT
+        used = "WebFetch" if asks else tool
+        tiles = {tile for tile, own in WEB_OF.items() if used in own}
+        if tiles and not tiles & mine:
+            words = NO_SEARCH if "web_search" in tiles else NO_PAGES
+            return self._not_its_role(ctx, tiles) or words.format(role=role)
+        if tool not in CLAUDE_AGENTS:
+            return "" if tiles else None
+        closed = ""
+        if "spawn_agent" not in mine:
+            closed = self._not_its_role(ctx, {"spawn_agent"}) or NO_AGENTS.format(role=role)
+        elif self._closed_here(ctx) and given.get("subagent_type") not in watch.roles:
+            closed = agy_tools.WITHHELD["agents"]  # (a role inside it has a model that is open)
+        if not asks:
+            return None if lacks else closed
+        if not (lacks or closed):
+            return ""
+        return NOT_APART if given.get("isolation") else "" if watch.web_agent else NO_WEB_AGENT
+
     async def _approve_read(  # noqa: C901
         self: "AgentRunner",
         ctx: Ctx,
@@ -908,11 +945,12 @@ class ApprovalsMixin:
         root: Path,
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
-        web_agent: bool,
+        watch: "_Watch",
     ) -> dict | None:
         """`_approve`'s refusals of any other tool, a read's above all: None where none refuses it,
         and `_approve` goes on. Refused: a kind switched off on the Tools page (`claude_off`), its
-        own sub-agents with Open sub-agents (but the one that reads a page); a tool KOLONİ does not
+        own sub-agents with Open sub-agents (but the one that reads a page); its web reads and
+        sub-agents where the role has no tile for them (`_own_reach`); a tool KOLONİ does not
         know (an MCP server of the user's, a sub-agent), for a role not allowed both to run commands
         and to change files; in a working copy, a read of the project itself or a secret's
         (`_kept_from_a_copy`; what the copy shares with the project, and its `.koloni/` but KOLONİ's
@@ -923,8 +961,7 @@ class ApprovalsMixin:
         off, mine = self._off(), self._now(ctx)
         cli = getattr(ctx.model, "command", "claude")
         its = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]  # (its name on record)
-        # (Its `web-fetch` sub-agent has WebFetch alone, which comes here too, as a direct one: of
-        # a role without the web tile it is refused for that.)
+        # (Its `web-fetch` sub-agent has WebFetch alone, which comes here too, as a direct one.)
         asks = tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT
         opens = tool in CLAUDE_AGENTS and not asks
         used = "WebFetch" if asks else tool
@@ -943,26 +980,16 @@ class ApprovalsMixin:
             if not mine & tiles
         ]
         # (Its web reads write nothing: let through where the role holds that web tile.)
-        web = {CLAUDE_WEB_OF[tile] for tile in mine if tile in CLAUDE_WEB_OF}
-        lack = " nor ".join(lacks)
-        reach, why = tool in web, f"the {title_of(ctx.role)} role has no {lack}"
-        said = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack)
-        if lacks and (asks or tool == "WebFetch" and not reach):
-            why = (
-                NO_PAGES.format(role=title_of(ctx.role))
-                if "WebFetch" not in web
-                else NOT_APART
-                if given.get("isolation")
-                else ""
-                if web_agent
-                else NO_WEB_AGENT
-            )
-            reach, said = not why, f"{why}. {CARRY_ON}"
-        if tool not in CLAUDE_READS and not reach and lacks:
+        if why := (reach := self._own_reach(ctx, watch, tool, given, bool(lacks))):
+            self._note(ctx, transcript, its, given, "denied", why, parent=under)
+            return deny(f"{why}. {CARRY_ON}")
+        if tool not in CLAUDE_READS and reach is None and lacks:
             # A tool KOLONİ does not know - an MCP server of the user's, a sub-agent - may
             # write or run anything. A role that may not do both gets none of them.
+            lack = " nor ".join(lacks)
+            why = f"the {title_of(ctx.role)} role has no {lack}"
             self._note(ctx, transcript, its, given, "denied", why, parent=under)
-            return deny(said)
+            return deny(ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack))
         named: list[str] = []
         globbed: list[str] = []
         if tool in CLAUDE_READS:

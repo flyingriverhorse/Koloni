@@ -22,7 +22,14 @@ from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_attachment_agents import seeing, send
 from tests.test_background_command import later, on
 from tests.test_chat_flow import text
-from tests.test_claude_native import BASH, WRITE, claude_app, hooked, reasons  # noqa: F401
+from tests.test_claude_native import (  # noqa: F401  (a fixture)
+    BASH,
+    MEASURED,
+    WRITE,
+    claude_app,
+    hooked,
+    reasons,
+)
 from tests.test_claude_native import start as claude_start
 from tests.test_computer import calls, ours  # noqa: F401  (a fixture)
 from tests.test_computer_steps import opens, press
@@ -136,7 +143,9 @@ def test_claude_code_opens_none_of_its_own_agents_but_the_one_that_reads_a_page(
     answer,
 ):
     given = {"description": "d", "prompt": "p", "subagent_type": kind}
-    client, provider, _ = claude_app([{"tool": "Agent", "input": given}, {"say": "ok"}])
+    client, provider, _ = claude_app(
+        [{"tool": "Agent", "input": given}, {"say": "ok"}], version=MEASURED
+    )
     switch(client, "spawn_agent")
     cid, run_id = lead_on(client, project_dir, provider)
     wait_run(client, cid, run_id, timeout=30)
