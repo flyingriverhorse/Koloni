@@ -20,6 +20,7 @@ from app.memory import knowledge
 from app.shapes import schemas
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
+from tests.test_first_commit import linked
 from tests.test_knowledge_page import _pid
 from tests.test_repo_knowledge import learn
 from tests.test_spawn import begin, call, step
@@ -118,6 +119,38 @@ def test_its_git_is_never_read_nor_run(project_dir, mylib, monkeypatch, tmp_path
         if one.is_file()
     )
     assert "fsmonitor" not in everything and "not read" not in everything
+
+
+def test_a_folder_a_link_above_it_leads_elsewhere_now_is_not_read(project_dir, mylib, tmp_path):
+    other = tmp_path / "other"
+    (other / "mylib").mkdir(parents=True)
+    (other / "mylib" / "notes.md").write_text("somebody else's", encoding="utf-8")
+    above = tmp_path / "work"
+    above.mkdir()
+    mylib.rename(above / "mylib")
+    known = kept(above / "mylib", project_dir)
+    above.rename(tmp_path / "moved")
+    linked(above, other)
+    with pytest.raises(knowledge.LearnError, match="leads to another folder now"):
+        learn(project_dir, known)
+
+
+KEY = "sk-proj-" + "aB3dE5gH7jK9mN1pQ2rS4tU6"
+PRIVATE = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\nkqhkiG9w0B==\n-----END PRIVATE KEY-----"
+
+
+def test_a_key_in_its_files_goes_to_no_model_and_is_not_kept(project_dir, mylib):
+    (mylib / "README.md").write_text(f"# Mylib\nkey: {KEY}\nAdd with `add()`.", encoding="utf-8")
+    code = f'KEY = "{KEY}"\nPEM = """{PRIVATE}"""\ndef last():\n    return KEY\n'
+    (mylib / "core.py").write_bytes(code.encode() + b"# caf\xc3\xa9\r\n")
+    _record, asked = learn(project_dir, kept(mylib, project_dir))
+    held = [one for one in (project_dir / ".koloni").rglob("*") if one.is_file()]
+    for text_ in (str(asked), *(one.read_text(encoding="utf-8") for one in held)):
+        assert KEY not in text_ and "kqhkiG9w0B" not in text_
+    assert "Add with `add()`." in str(asked)  # (the rest of the file stays)
+    # (Line for line: the scan's line of a name is its line in what is kept.)
+    lines = (project_dir / KEPT / "files" / "core.py.md").read_bytes().split(b"\n")
+    assert lines[5:7] == [b"def last():", b"    return KEY"] and lines[7] == b"# caf\xc3\xa9\r"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a junction is Windows' own")

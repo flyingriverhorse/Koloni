@@ -118,6 +118,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Security
 
 - **CLIs**: what a CLI run Native reads with its own tools is kept in the chat with the secrets KOLONİ knows shown as `***`. Before, only its commands' output was.
+- **Memory**: a key in a file that a source is learned from, such as `sk-…` or a private key, is shown as `***` to the model that writes the guide and in what is kept. Learn a source again to have it so in what was kept before ([docs](knowledge.md#what-learning-does)).
 
 ### Removed
 

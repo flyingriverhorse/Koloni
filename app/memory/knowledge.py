@@ -13,11 +13,10 @@ A site is read from the address given and only under its path, in this order: it
 (`llms-full.txt`, the documents in one file, then `llms.txt`), its `sitemap.xml`, else the links
 of its pages; `robots.txt` is obeyed. What is fetched goes through `web.fetch` (public addresses
 only, no redirect to another site); the user's source and their Learn - a click, the card of
-`create_role` they approved - is the leave for these plain GETs. A
-topic to research ("research: <topic>") is searched for as the agents' web_search does, and each
-page found is read as a site is from that page, under the same leave.
-This folder is written by KOLONİ here, for an expert, as `koloni.write` writes the folder's own
-files - never anything else of `.koloni/`.
+`create_role` they approved - is the leave for these plain GETs. A topic to research ("research:
+<topic>") is searched for as the agents' web_search does, and each page found is read as a site is
+from that page, under the same leave. This folder is written by KOLONİ here, for an expert, as
+`koloni.write` writes the folder's own files - never anything else of `.koloni/`.
 Learning again reads only what changed - a file by its time, a page of a site's list by its
 sitemap lastmod or a conditional GET (its ETag, its Last-Modified) - and keeps the rest as it was
 read; with nothing changed the guide stands and no model is asked.
@@ -56,6 +55,7 @@ from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.llm import models_dev
 from app.llm.providers import mode_of
+from app.memory.keyless import keyless, keyless_bytes
 from app.toolbox import web
 from app.workspace import SKIP_DIRS, attachments, koloni, project_files, views
 from app.workspace.project_view import UNREAD_FOLDERS
@@ -1069,20 +1069,20 @@ def _files(
 
 
 def _file(root: str, rel: str, was: dict | None = None) -> tuple[str | None, str, int]:
-    """A file read as an attachment is: its text (None where it is skipped, and why), its time
-    before it was read (a change while it is read makes the guide old) - `was`'s text where the
-    last learning read it at that same time."""
+    """A file read as an attachment is: its text, no key in it (`keyless`; None where it is skipped,
+    and why), its time before it was read (a change while it is read makes the guide old) - `was`'s
+    text where the last learning read it at that same time."""
     try:
         stamp = project_files._where(Path(root).resolve(), rel).stat().st_mtime_ns
         if was and was.get("mtime_ns") == stamp:
-            return was["text"], "", stamp
+            return keyless(was["text"]), "", stamp
         data = project_files.bytes_of(root, rel, attachments.MAX_BYTES)
     except Refused as exc:
         return None, str(exc), 0
     except OSError:
         return None, "it could not be read", 0
     _kind, _mime, summary, text = attachments.read(data, rel.rsplit("/", 1)[-1])
-    return (text, "", stamp) if text and text.strip() else (None, summary, 0)
+    return (keyless(text), "", stamp) if text and text.strip() else (None, summary, 0)
 
 
 # --- learning a repository ------------------------------------------------------
@@ -1270,19 +1270,20 @@ def _repo(
     were left and what its code reading came to (learned.json's `code`). A local folder: read so
     in place, where it is now - never a clone, nothing of it removed (`_counted`)."""
     koloni.write(root, f"{folder_of(knowledge)}/.gitignore", REPO_GITIGNORE)
-    most_tree = tries.get("tree")
     try:
         if _is_local(source):
             try:  # (again: it may be a link now, or this project's - one of every project's)
-                folder = local_folder(source[len(LOCAL) :], root)
+                folder = local_folder(named := source[len(LOCAL) :].strip(), root)
+                if workspace._cased(Path(folder)) != workspace._cased(Path(named)):
+                    raise ValueError(f"{named} leads to another folder now: {folder}")
             except ValueError as exc:
                 raise LearnError(str(exc)) from None
-            within = _counted(Path(folder), most_tree, tries["until"])
+            within = _counted(Path(folder), tries.get("tree"), tries["until"])
             return _read_repo(root, knowledge, folder, most, before, tries, within)
         with tempfile.TemporaryDirectory(prefix="koloni-repo-", ignore_cleanup_errors=True) as temp:
             clone = Path(temp) / "repo"
             try:
-                _cloned(clone, source[len(REPO) :].strip(), tries["until"], most_tree)
+                _cloned(clone, source[len(REPO) :].strip(), tries["until"], tries.get("tree"))
                 return _read_repo(root, knowledge, str(clone), most, before, tries)
             finally:
                 with contextlib.suppress(OSError):
@@ -1432,12 +1433,12 @@ def _keep(
     root: str, knowledge: dict, clone: str, files: list[str], tries: dict
 ) -> list[tuple[str, str]]:
     """The files the scan read (`code_map`'s caps: 4 MB each, 64 MB together) kept as text in the
-    knowledge's folder, line for line, each `FILES/<path>.md`: what read_file reads of its code.
-    Written beside the last ones (`FILES.new`, in `KEPT`) and put in their place whole, so a
-    learning that fails keeps the last; one that cannot be written (a path too long, a name both
-    a file's and a folder's) is left out and said. None that is hidden or under a hidden folder,
-    nor one CLI agents load by themselves or under one (`project_files.INSTRUCTIONS`: AGENTS.md,
-    `.agents`; and agent.md), nor a path not of plain names. Returns those left out, and why."""
+    knowledge's folder, line for line and no key in them (`keyless`), each `FILES/<path>.md`: what
+    read_file reads of its code. Written beside the last ones (`FILES.new`, in `KEPT`) and put in
+    their place whole; one that cannot be written (a path too long, a name both a file's and a
+    folder's) is left out and said. None that is hidden or under a hidden folder, nor one CLI agents
+    load by themselves or under one (`project_files.INSTRUCTIONS`: AGENTS.md, `.agents`; and
+    agent.md), nor a path not of plain names. Returns those left out, and why."""
     from app.memory import code_map  # (it imports this module)
 
     kept = _kept_of(root, folder_of(knowledge))
@@ -1449,12 +1450,10 @@ def _keep(
             parts = rel.split("/")
             if any(
                 not part
-                or part in (".", "..")
                 or ":" in part
                 or "\\" in part
                 or part.startswith(".")
-                or part.casefold() in project_files.INSTRUCTIONS
-                or part.casefold() == "agent.md"
+                or part.casefold() in (*project_files.INSTRUCTIONS, "agent.md")
                 for part in parts
             ):
                 continue
@@ -1462,7 +1461,8 @@ def _keep(
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 # (By the scan's rules again: a local folder's path linked since is not followed.)
-                target.write_bytes(project_files.bytes_of(clone, rel, code_map.MAX_BYTES))
+                data = project_files.bytes_of(clone, rel, code_map.MAX_BYTES)
+                target.write_bytes(keyless_bytes(data))
             except Refused as exc:
                 unkept.append((rel, web._line(str(exc), 100)))
             except OSError as exc:
@@ -2813,7 +2813,7 @@ def said_of(record: dict) -> str:
         + f", a guide written from {record['guide_from']}"
         + (
             f" ({len(record.get('sections') or [])} sections; {record['left']} characters of "
-            "the pages are not in it yet - learning again goes on)"
+            "the pages are not in it yet - Learn again on its card goes on)"
             if record.get("left")
             else ""
         )
