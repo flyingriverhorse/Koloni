@@ -3323,12 +3323,14 @@ class AgentRunner(
             self._set_call(cid, call_id, status="denied", result=CANARY_REFUSED, ended_at=now())
             self._over_budget(run_id, CANARY_STOPPED)
             raise asyncio.CancelledError  # (here, as `_hold_to_limit` does: not at a later wait)
+        # (save_attachment goes by write_file's tile and switch: `_may_save`)
+        tile = "write_file" if request.name == SAVE_ATTACHMENT else request.name
         # (recall and lookup are one look-up, held as either - `_look_up`)
-        held = {"recall", LOOKUP} if request.name in ("recall", LOOKUP) else {request.name}
+        held = {"recall", LOOKUP} if tile in ("recall", LOOKUP) else {tile}
         # (show and recall_output are every agent's at its own work, and no role's: not an
         # answer's either)
         if ctx.answering and (
-            request.name in ALL_TOOLS
+            tile in ALL_TOOLS
             and not held & set(ctx.tools)
             or request.name in ("show", "recall_output")
         ):
@@ -3342,13 +3344,11 @@ class AgentRunner(
                 "read files, keep a note, learn where your role does, and reply - nothing more"
             )
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
-        role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
-        if request.name == SAVE_ATTACHMENT:  # (write_file's tile and switch: `_may_save`)
-            role_tool, held = True, {"write_file"}
-        if (held if role_tool else {request.name}) & self._off():  # (before its role: no tile)
+        role_tool = tile in ALL_TOOLS and tile not in ("show", LOOKUP)
+        if tile in self._off():  # (before its role: no tile would give it)
             raise ToolError(f"{request.name} is not available: {SWITCHED_OFF}")
         if role_tool and not held & set(ctx.tools):
-            why = self._not_its_role(ctx, held)
+            why = self._not_its_role(ctx, (tile,))
             raise ToolError(
                 f"{request.name} is not available: {why}"
                 if why

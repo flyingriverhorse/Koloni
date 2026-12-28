@@ -33,8 +33,8 @@ font, any file. An agent may also do so without a word of yours, where the work 
 - It is a change like any other: **Revert** takes the file away again, or puts back the one that stood there.
 - The rules for writing a file hold: which places are [judged](permissions.md#a-file-step-outside-the-ordinary), and which
   roles may write at all.
-- KOLONİ keeps only the name and size of a program, and only the frames of a video over 25 MB. It cannot put those into
-  the project: copy them there yourself.
+- KOLONİ keeps only the name and size of a program or script (`.exe`, `.sh`, `.ps1`), and only the frames of a video over
+  25 MB. It cannot put those into the project: copy them there yourself.
 
 Agents read attachments with the **Read attached files** tool, and put them into the project with **Write files**. You can
 switch each off on the [Tools page](../tools/built-in.md#the-switches).

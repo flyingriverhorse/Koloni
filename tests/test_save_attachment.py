@@ -29,6 +29,7 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_browser import CLIS, let_by, native  # noqa: F401  (a fixture)
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import names, reads_only
+from tests.test_take_in_scenarios import needs_git, repository
 from tests.test_usage_scenarios import began
 
 NEWER = b"\x89PNG\r\n\x1a\n" + b"\x01\xfe" * 700_000  # (over the 1 MiB a text may have)
@@ -62,6 +63,7 @@ def revert(client, change):
         ("paper.pdf", pdf("Hello")),
         ("fonts.woff2", b"wOF2\x00\x01\x00\x00" + bytes(range(256))),
         ("dos.txt", b"\xef\xbb\xbfone\r\ntwo\r\n"),
+        ("old.txt", b"caf\xe9\n"),
         (".env", b"KEY=abcdefgh1234\n"),
     ],
     ids=lambda one: one if isinstance(one, str) else "",
@@ -93,8 +95,8 @@ def test_a_file_nobody_wants_in_the_project_stays_out_of_it(make_client, wait_ru
 
 @pytest.mark.parametrize(
     "stood",
-    [PNG, b"\xff\xfe old \x00", b"x" * 1_100_000, b"", b"text\r\n"],
-    ids=["picture", "bytes", "large text", "empty", "text"],
+    [PNG, b"caf\xe9\n", b"x" * 1_100_000, b"", b"text\r\n"],
+    ids=["picture", "latin-1", "large text", "empty", "text"],
 )
 def test_put_over_a_file_what_stood_there_comes_back_with_revert(
     make_client, wait_run, project_dir, stood
@@ -136,8 +138,8 @@ def test_an_attached_text_put_over_one_is_a_text_s_change_with_its_own_line_ends
 def tried(make_client, wait_run, root, tool, places):
     """What each of the places does to a write of the tool's in a project of its own, `root`: how
     the call ended and which of its looks the judge was asked for (`_judged`, the test's own)."""
-    away = root.parent / "away"
-    for one in (root, away, root / "docs"):
+    away, listed = root.parent / "away", root.parent / "listed"  # (`listed`: to read in only)
+    for one in (root, away, listed, root / "docs"):
         one.mkdir(parents=True)
     if sys.platform == "win32":
         import _winapi
@@ -147,10 +149,11 @@ def tried(make_client, wait_run, root, tool, places):
         os.symlink(away, root / "linked", target_is_directory=True)
     given = {"content": "words\n"} if tool == "write_file" else {"name": "x.txt"}
     calls = [
-        step(tool, {**given, "path": one.format(away=away.as_posix())}, f"p{n}")
+        step(tool, {**given, "path": one.format(beside=root.parent.as_posix())}, f"p{n}")
         for n, one in enumerate(places)
     ]
-    client, _model, _pid, cid = began(make_client, root, [*calls, text("done")])
+    steps = [*calls, text("done")]
+    client, _model, _pid, cid = began(make_client, root, steps, read_in=[str(listed)])
     snap = asked(client, wait_run, cid, "go", ("x.txt", b"words\n"))
     ended = {one["provider_call_id"]: one for one in snap["tool_calls"]}
     return {one: ended[f"p{n}"]["status"] for n, one in enumerate(places)}
@@ -168,7 +171,7 @@ def test_every_place_is_to_it_as_to_write_file(make_client, wait_run, tmp_path, 
     monkeypatch.setattr(AgentRunner, "_judged", judge)
     refused = [".koloni/copies/x.txt", ".koloni/browser/x", "docs", "docs/", ""]
     written = [".github/workflows/ci.yml", "AGENTS.md", ".env", ".git/hooks/x"]
-    written += ["linked/x.txt", "{away}/out.txt"]
+    written += ["linked/x.txt", "{beside}/away/out.txt", "{beside}/listed/out.txt"]
     ends = {
         tool: tried(make_client, wait_run, tmp_path / tool / "p", tool, [*refused, *written])
         for tool in judged
@@ -274,6 +277,31 @@ def test_a_sub_agent_handed_it_puts_it_in_its_copy_and_take_in_brings_it_byte_fo
     assert all(revert(client, one).is_success for one in changes.values())
     assert (project_dir / "logo.png").read_bytes() == PNG
     assert not (project_dir / "img" / "two.png").exists()
+
+
+@needs_git
+def test_on_a_branch_of_its_own_the_merge_brings_it_byte_for_byte(
+    make_client, wait_run, project_dir
+):
+    (project_dir / "logo.png").write_bytes(PNG)
+    repository(project_dir)
+    script = {
+        "Lead": [
+            step("spawn_agent", {"role": "Coder", "task": "use it", "attachments": ["new.png"]}),
+            text("it waits"),
+        ],
+        "Coder": [save("logo.png", "new.png"), text("used")],
+    }
+    client, _model, _pid, cid = began(make_client, project_dir, script)
+    logo = attach(client, cid, "new.png", NEWER).json()
+    snap = wait_run(client, cid, send(client, cid, "use this logo", logo["id"]), timeout=60)
+    assert (project_dir / "logo.png").read_bytes() == PNG  # (it is on the branch, on its card)
+    (merge,) = snap["merges"]
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200 and done.json()["status"] == "applied", done.text
+    assert (project_dir / "logo.png").read_bytes() == NEWER
+    (change,) = client.get(f"/api/conversations/{cid}").json()["file_changes"]
+    assert (change["path"], change["status"]) == ("logo.png", "merged")
 
 
 def in_chat(client, project_dir, provider=None):
