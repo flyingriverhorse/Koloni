@@ -56,19 +56,27 @@ Take care when sharing your screen.
 **Tools you switched off stay off.** The switches now cover more tools and also limit what a CLI run Native can do
 ([the switches](../tools/built-in.md#the-switches)).
 
+**A role you made or changed, on a CLI run Native**, no longer uses the CLI's own web tools without the web tiles, nor its
+own agents without **Open sub-agents**. Tick them on the role's **Tools** tab if it should
+([tiles on a Native CLI](../agents/roles.md#tiles-on-a-native-cli)).
+
 **25 ready roles are gone, and one is new.** KOLONİ comes with the Orchestrator, Coder, Worker, Tester, Reviewer, Security
 reviewer and Researcher ([the roles](../agents/roles.md#the-roles)). The others, and the MLflow and Databricks experts, are deleted where
 you left them as they came, switched on or off.
 
-- Work on code goes to the **Coder** now, also what the Debugger, DevOps or the data roles did. Documents, translations,
-  decks and designs go to the new **Worker**.
+- To keep one, change or add a word in its instructions before you update. It then stays as a role of your own.
+- Their work goes on. The **Coder** does code, data and CI. The new **Worker** does documents, translations, slide decks and
+  visual designs. The Orchestrator or the **Researcher** works out a plan or a technical design. The **Tester** checks
+  accessibility and models. The Orchestrator keeps the To-do list.
 - A role of your own named Worker stays, and KOLONİ adds none beside it. Give yours another name, and KOLONİ's comes at
   the next start.
 - A slash command of your own named `/worker`: rename it, as the box takes `/worker` for the role.
 - One you changed (its words, tools, model, limits or category) stays as a role of your own. Delete it on **Agents** if
   you do not need it.
 - Old chats keep what those agents did. The Orchestrator cannot go on with such an agent; it opens another.
-- What an expert learned stays in the project's `.koloni/knowledge/` folder.
+- What an expert learned stays in the project's `.koloni/knowledge/` folder, but its role and its card under **Memory** ›
+  **Sources** go: to use it again, make an [expert](../agents/roles.md#a-new-role) in that project with the same topic,
+  **MLflow** or **Databricks**.
 - A slash command of your own that opens one of them: give it another role.
 - For any other role, press **New role** on **Agents**.
 

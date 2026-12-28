@@ -40,9 +40,9 @@ such as a translator that knows your words, press [**New role**](#a-new-role). T
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
 start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
-nothing more is wrong. A later look keeps to what was mended: what it finds new beside what you asked for goes on the
-To-do list. All this takes longer: say so where you want it quick. What is only a matter of taste may stay, and the answer
-names it.
+nothing is wrong that the people it is made for, or someone misusing it, could meet. An unlikely case is left, and named
+in the answer or on the To-do list. A later look keeps to what was mended: what it finds new beside what you asked for is
+named the same way. What is only a matter of taste may stay. All this takes longer: say so where you want it quick.
 
 A role of your own that already had the name of a new one of KOLONİ's keeps it. KOLONİ's is then not added until you give
 yours another name. Where both were there before, KOLONİ's has "(built-in)" after its name.

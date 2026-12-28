@@ -309,7 +309,7 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 
 # Whoever changes something looks at it, by its kind (the owner, 28 Dec 2026: "a website in full
 # detail, the rest by what it is"). A judgement: nothing checks it. In `TESTS_YOURS` and
-# `OWN_TESTS`; alone to one that writes and has a browser but runs no command (a UI designer).
+# `OWN_TESTS`; alone to one that writes and has a browser but runs no command (one of the user's).
 # Its tools by name: a native Claude Code shows them only when searched for, and haiku, told just to
 # look, opened no page in 4 chats of 4 (28 Dec 2026).
 LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
@@ -418,11 +418,11 @@ REVIEW_YOURS = (
     "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
     "one that shows on the screen, once it is in the project, used by a Tester as a user would: "
     "tell it what was asked for and who will use it for what, not how it was made. Then go "
-    "round until it holds: mend what they found that those it is made for could meet, small "
-    "things too, see that it is in the project, and have the one who found it look again "
-    "(message_agent: it knows what it saw), unless the user wants it quick. What takes a "
-    "far-fetched case goes in your answer or on the To-do list, however it is marked. You are "
-    "through when nothing they could meet is wrong any more, not after a number of looks. A "
+    "round until it holds: mend what they found that those it is made for, or someone misusing "
+    "it, could meet, small things too, see that it is in the project, and have the one who found "
+    "it look again (message_agent: it knows what it saw), unless the user wants it quick. What "
+    "takes a far-fetched case goes in your answer or on the To-do list, however it is marked. You "
+    "are through when nothing they could meet is wrong any more, not after a number of looks. A "
     "later look is at what was mended and what that touched: what it finds new beside what the "
     "user asked for goes on the To-do list or in your answer. That starts no new look, nor does "
     "an idea or a matter of taste. A fault that comes back twice, tell the user of. Either "
