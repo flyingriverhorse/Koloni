@@ -273,6 +273,11 @@ PLANS = {
     ),
     "full, no credits": (codex_week(100), True, None),
     "not full": (codex_week(7, CREDITS), False, "7% of its 10080-minute window used; read "),
+    "not full, no credits": (
+        codex_week(7, {**CREDITS, "hasCredits": False}),
+        False,
+        "7% of its 10080-minute window used; read ",
+    ),
     # Claude Code's reading says no credits: at its limit it holds as before.
     "claude full": (of_claude(REJECTED, datetime.now(UTC)), True, None),
 }

@@ -1462,12 +1462,10 @@ def has_room(
     unless `never_ran_is_room`, the opener's yes to a sub-agent: what has neither run out nor gone
     over a limit may be used (`Limits.with_room`'s advice names only one known to have room).
     `model`: the one it would run, where that is known (`at_limit`)."""
-    credits = reading.get("credits") or {}
-    if (
-        plan_holds(reading, model)
-        or reading.get("used_up")
-        or (credits.get("has_credits") is False and credits.get("unlimited") is not True)
-    ):
+    # (An API's credit is all it runs on; a CLI's is beside its plan, which `plan_holds` judges.)
+    credit_out = (reading.get("credits") or {}).get("has_credits") is False
+    credit_out = credit_out and not provider.kind.endswith("_cli")
+    if plan_holds(reading, model) or reading.get("used_up") or credit_out:
         return None
     used = ", ".join(
         f"{w['used_percent']:g}% of its "
