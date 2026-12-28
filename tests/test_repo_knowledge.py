@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -426,13 +427,31 @@ def test_the_cap_and_the_page_cap_say_what_stopped_the_code(monkeypatch, project
     assert knowledge.CODE_GUIDE not in (knowledge.guide(str(project_dir), kept()) or "")
 
 
+def test_the_docs_and_the_code_share_the_sections_of_one_learning(monkeypatch, project_dir):
+    """A press wrote 40 for its docs and 40 more for its code. Here each file is a slice."""
+    long = "x = 1; " * 6_000
+    big = {name: f"# {name}\n{long}" for n in range(3) for name in (f"d{n}.md", f"m{n}.py")}
+    fake_clone(monkeypatch, big)
+    monkeypatch.setattr(knowledge, "CLICKED", 4)
+    price = SimpleNamespace(input=1.0, output=5.0, currency="USD")
+    sections = []
+    for _ in range(2):
+        record, asked = learn(project_dir, kept())
+        written = [one for one in asked if "sections of a longer guide" not in one[0]["content"]]
+        sections.append((len(written), len(record["sections"])))
+    assert sections == [(4, 4), (2, 6)] and record["left"] == 0
+    # What the button says before the first: four sections, and a map for each of the two.
+    most = knowledge.estimate(kept(), None, price)
+    assert most == pytest.approx(6 * knowledge._call(knowledge.MAX_GUIDE_INPUT, price))
+
+
 def test_the_requests_of_one_learning_leave_code_for_the_next(monkeypatch, project_dir):
     big = {
         "README.md": "# Big",
         **{f"m{n}.py": f"# {n}\n" + "x = 1\n" * 12_000 for n in range(1, 4)},
     }
     fake_clone(monkeypatch, big)
-    monkeypatch.setattr(knowledge, "CLICKED", 2)
+    monkeypatch.setattr(knowledge, "CLICKED", 3)  # (README.md, and the two of m1.py)
     record, _asked = learn(project_dir, kept())
     code = record["code"]
     assert code["stopped"] == "the requests one learning makes" and code["in_guide"] == ["m1.py"]

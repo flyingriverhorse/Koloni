@@ -32,7 +32,7 @@ no model reads it.
 Learning asks a model. What it may cost stands beside the button, where the model's price is known. Before the first
 learning that is the most one press can cost; most cost far less.
 
-One press writes at most 40 sections of 60,000 characters, a repository's documents and code 40 each. **Learn more** goes
+One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
 on from there. A learning nobody pressed writes at most 5.
 
 | Setting | What it holds |
@@ -48,9 +48,9 @@ first.
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. What your own files say counts as
-official. The guide can be wrong: try it with
-**Try it**, which asks a question as an agent would.
+short examples, pitfalls, each marked as official, from a single source, or unsure. A file you give counts as official
+too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: try it with **Try it**, which
+asks a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
