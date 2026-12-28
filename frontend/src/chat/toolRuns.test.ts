@@ -106,6 +106,14 @@ test('a run on the To-do list is said in words; one that begins with another too
   expect(runHead(others, none).what).toBe('notify ×2, read_notes ×1')
 })
 
+test('a CLI’s own tools are counted by what they do, without the name they are recorded under', () => {
+  const names = ['claude__Glob', 'claude__Read', 'claude__Read', 'claude__TodoWrite', 'sonarqube__scan']
+  const calls = names.map((name, i) => toolCall(`${i}`, 'r', name, 'succeeded', '{}', { origin: 'cli' }))
+  expect(runHead(calls, { commands: [], fileChanges: [] }).what).toBe(
+    'Read 2 files, searched 1 time, TodoWrite ×1, sonarqube__scan ×1',
+  )
+})
+
 test('a call that failed, was refused or was cut off is not counted as done but marked by its own number; none done, the run reads as the worst', () => {
   const ok = toolCall('1', 'r', 'read_file', 'succeeded', '{"path":"a.py"}')
   const bad = toolCall('2', 'r', 'read_file', 'failed', '{"path":"gone.py"}')

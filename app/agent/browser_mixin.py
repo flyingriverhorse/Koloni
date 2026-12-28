@@ -282,7 +282,9 @@ class BrowserMixin:
         (`_page_stop`)."""
         if not isinstance(args.get("key"), str):
             raise ToolError("missing required argument: key")
-        key, ok, host = args["key"], _ok(args), None
+        # (Read here, before it is judged: on a site a space may press a button.)
+        key = " " if args["key"] == "Space" else args["key"]
+        ok, host = _ok(args), None
         if one.away and (ok is not None or len(key) == 1 or key == "Enter"):
             found = await one.what(press=True)
             # (Else a password goes in a key at a time, past its judge.)

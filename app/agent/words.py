@@ -336,10 +336,11 @@ LOOK_AT_IT = (
     + LOOK_AT_PAGE
     + LOOK_AT_WINDOW
     + "Another program: use it. A picture, deck or PDF: open it. "
-    "An API or command: send a real request. A guide you wrote: follow it as a newcomer. A "
-    "number: work it out a second way. Mend what is wrong in it and look again until it holds. "
-    "Say what you could not look at. For code with nothing to see and several files changed, give "
-    "one sentence per file in the answer, with its path in backticks."
+    "An API or command: send a real request. A text or translation: read it through as its reader. "
+    "A guide you wrote: follow it as a newcomer. A number: work it out a second way. Mend what is "
+    "wrong in it and look again until it holds. Say what you could not look at. For code with "
+    "nothing to see and several files changed, give one sentence per file in the answer, with its "
+    "path in backticks."
 )
 
 

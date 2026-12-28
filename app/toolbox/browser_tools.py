@@ -105,7 +105,7 @@ BROWSER_SCHEMAS = [
     _fn(
         "browser_key",
         "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, "
-        "ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, or a single character.",
+        "ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, Space, or a single character.",
         {"key": {"type": "string"}, "ok": OK},
         ["key"],
     ),

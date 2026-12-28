@@ -296,7 +296,7 @@
    "type": "function",
    "function": {
     "name": "browser_key",
-    "description": "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, or a single character.",
+    "description": "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, Space, or a single character.",
     "parameters": {
      "type": "object",
      "properties": {
