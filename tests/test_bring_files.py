@@ -252,6 +252,35 @@ def test_a_kept_copy_knows_after_a_restart_what_was_brought(
     assert waiting.is_brought(".env") and waiting.state(".env") is None
 
 
+@pytest.mark.parametrize("now", ["gone", "another"])
+@pytest.mark.parametrize("kept", [_kept_branch, waiting_branch])
+def test_a_kept_copys_old_secret_stays_masked_though_the_projects_file_changed(
+    make_client, wait_run, shop, judge_first, now, kept
+):
+    judge_first(LineJudge(default="fine"))
+    coder = [step(edit("two", "TWO-agent")), text("Done.")]
+    client, _cid, run_id = ran(make_client, wait_run, shop, coder, ".env")
+    merge = waiting_card(client, run_id)
+    root, _record = tree(client)
+    if now == "gone":
+        (shop / ".env").unlink()
+    else:
+        (shop / ".env").write_text("APP_NAME=changed", encoding="utf-8")
+
+    def loaded():
+        bring_mixin._secrets.clear()
+        copy = copies.Copy(shop, root, {}, {}, {})
+        with client.app.state.session_factory() as session:
+            args = (merge,) if kept is waiting_branch else (session, merge.agent_id, root.parent)
+            _as_branch(copy, kept(*args))
+        return bring_mixin.known()
+
+    assert VALUE in loaded()
+    # What an agent wrote there is not taken for a secret of yours.
+    (root / ".env").write_text("SHOP_API_KEY=sk-agent-made-this-up-4711", encoding="utf-8")
+    assert not any("made-this-up" in one for one in loaded())
+
+
 def test_going_on_in_the_waiting_branch_keeps_its_file_out_of_the_record(
     make_client, wait_run, shop, judge_first
 ):
