@@ -182,14 +182,13 @@ FINDINGS_PROMPT = (
     "End your report with a section `## Findings`, one line per finding: "
     "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
     f"of {', '.join(FINDING_KINDS)} and role is the one of these that should take it: "
-    "{roles}. Mark blocking only what must change before the work is done - a bug, what was "
-    "asked and not done, a security problem or a test or command that fails (both always "
-    "blocking); a nicety, style or "
-    "idea is a suggestion: whether it is done is the judgement of whoever opened you. "
-    "With nothing found, end it with `Findings: none`. A finding is about the work "
-    "you were given to check; what was already failing before it (an old broken test, say) is "
-    "no finding: say it on a line of its own before that section, `Already failing before: "
-    "<what>`."
+    "{roles}. Mark blocking only what must change before the work is done - a bug, what was asked "
+    "and not done, a security problem or a test or command that fails (both always blocking); a "
+    "nicety, style, idea or a case those it is made for would hardly meet is a suggestion: whether "
+    "it is done is the judgement of whoever opened you. With nothing found, end it with "
+    "`Findings: none`. A finding is about the work you were given to check; what was already "
+    "failing before it (an old broken test, say) is no finding: say it on a line of its own before "
+    "that section, `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
@@ -198,9 +197,9 @@ SCHEMA_FINDINGS_PROMPT = (
     f"{', '.join(FINDING_KINDS)}), the role of these that should take it: {{roles}}, and "
     "`blocking`: true only for what must change before the work is done - a bug, what was asked "
     "and not done, a security problem or a test or command that fails (both always blocking); "
-    "a nicety, style or idea is not blocking. With nothing found, `findings` is empty. A finding "
-    "is about the work you were given to check; what was already failing before it (an old "
-    "broken test, say) is no finding: it goes in `failing_before`."
+    "a nicety, style, idea or a case those it is made for would hardly meet is not. With "
+    "nothing found, `findings` is empty. A finding is about the work you were given to check; what "
+    "was already failing before it (an old broken test, say) is no finding: `failing_before`."
 )
 
 # The line `ledger.did` adds under a report, said to whoever reads reports.
@@ -1396,7 +1395,7 @@ class ContextMixin:
         project_id = session.get_one(Conversation, cid).project_id
         # A knowledge its role uses as a map: where its guide is, as a sub-agent's role is told.
         if mapped := knows.map_of(
-            session, find_role(session, ctx.role, ctx.cid), project_id, ctx.root, has, ctx.tools
+            session, find_role(session, ctx.role), project_id, ctx.root, has, ctx.tools
         ):
             system += "\n\n" + mapped
         system += self._project_told(session.get(Project, project_id) if project_id else None)
@@ -1450,7 +1449,7 @@ class ContextMixin:
             + (" " + ASK_NOT_REPORT if "ask_user" in ctx.tools else "")
         )
         # Only at its task, whose report is read: not in a turn on a message or a speech.
-        kind_of = find_role(session, ctx.role, ctx.cid)
+        kind_of = find_role(session, ctx.role)
         here = session.get_one(Conversation, ctx.cid).project_id
         if (known := knows.known_here(session, kind_of, here)) is not None:
             # Its guide as it is now - learned again a step ago, it is this one.

@@ -268,10 +268,7 @@ not measured.
 **The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
-([the git tool](source-control.md#the-orchestrators-git-tool)). An agent can make a [role for this chat](../agents/roles.md#a-role-for-one-chat)
-with `create_role`. Its tools, servers and skills stay within its maker's permissions and your Tools switches.
-After work finishes, the Orchestrator can propose it with `suggest_role`. Only you can press **Keep this role**
-to add it to **Agents** for every chat.
+([the git tool](source-control.md#the-orchestrators-git-tool)). No tool makes a role: you do, on **Agents**.
 
 ### What limits sub-agents { #what-limits-sub-agents }
 
@@ -420,11 +417,11 @@ agy is [experimental](../models/setup-cli.md#experimental-clis).
 - **When its check refuses a step**, agy ends without a word. KOLONİ then tells it to leave that step and go on, five
   times in one run at most. If it only asks for the same step again, the chat says that agy ended without an answer.
 - KOLONİ refuses at both levels what never runs, a change of its folders in `.koloni/`, a tool the role does not have and
-  the planted test key; also a web tool where you switched KOLONİ's off, and agy's own sub-agents where its model is
-  closed to agents. Of a tool that is no command and no file tool it reads only a command line and an address with
-  KOLONİ's own port.
-- Its web tools, another MCP server's tools and its own sub-agents are its own decision too. The steps of a sub-agent of
-  its own say "how it ended is not known". What a browser of its own does inside was not measured.
+  the planted test key. It also refuses a web tool of agy's where the role has no such tile or you switched KOLONİ's off,
+  and agy's own sub-agents where the role may open none or its model is closed to agents. Of a tool that is no command
+  and no file tool it reads only a command line and an address with KOLONİ's own port.
+- Past that, its web tools, another MCP server's tools and its own sub-agents are its own decision. The steps of a
+  sub-agent of its own say "how it ended is not known". What a browser of its own does inside was not measured.
 - If Full access ends while it works, it cannot be put on its check: KOLONİ refuses each further tool.
 - agy 1.5.18 had no check of its own here, 1.6.2 has; it can differ by account.
 

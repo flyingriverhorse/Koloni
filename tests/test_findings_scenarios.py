@@ -37,6 +37,8 @@ from tests.test_agent_talk import message  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import begin, call, spawn, step  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 REPORT = """Two problems.
 
 ## Findings

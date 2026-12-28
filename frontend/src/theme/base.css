@@ -473,10 +473,11 @@ p.hive-empty {
   width: fit-content;
 }
 
+/* (As wide as the words: beside them it made a phone's page scroll sideways.) */
 .hive-empty::before {
   content: '';
   position: absolute;
-  inset: -16px -32px;
+  inset: -16px 0;
   z-index: -1;
   background: var(--text);
   opacity: 0.1;

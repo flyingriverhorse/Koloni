@@ -76,7 +76,7 @@ KOLONİ's own words, as they appear on screen.
   An agent starts one; it has a token budget. See [Discussions](../agents/discussions.md).
 
 **Expert**
-: A role that uses a [knowledge](../knowledge.md#experts) in **Full**: its guide at each step, up to 12,000 characters.
+: A role that uses a [knowledge](../knowledge.md#experts) in **Full**: its guide at each step (a CLI: once, as it starts), up to 12,000 characters.
   What it may do is on its tiles, as for any role.
 
 **Fact**
@@ -95,10 +95,6 @@ KOLONİ's own words, as they appear on screen.
 : A second, small model you choose (Settings › When you're asked › **Judge model**). It reads a command, or a step
   outside the ordinary, before it runs: **fine** runs it, **risky** refuses it. Where it cannot look, the step runs and
   its row says so. It is a net, not a wall. See [Full auto's judge](../use/permissions.md#full-autos-judge).
-
-**Hive keeper**
-: The built-in role that keeps the To-do list: it turns a goal into stories and tasks, each with what
-  makes it done, and puts them in order. See [To-do](../automation/todo.md).
 
 **Kept card**
 : A card for work kept on disk as files, not as a branch to merge, with **Take in** and **Discard**. It comes from
@@ -206,14 +202,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
-  model. KOLONİ comes with built-in roles such as Planner, Coder, Tester and Reviewer, and you can add your own.
+  model. KOLONİ comes with built-in roles such as Coder, Tester, Reviewer and Researcher, and you can add your own.
   A role you switched off opens in a chat where you name it in a message or in your answer to the Orchestrator's
   question. See [Roles](../agents/roles.md).
-
-**Scout**
-: The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
-  missing, flags duplicates, stale and blocked tasks, and checks finished tasks against what makes
-  them done. See [Follow-up tasks](../automation/todo.md#follow-up-tasks).
 
 **Send now**
 : The message box's first button (Enter) while an answer runs: your message goes into the answer at work,

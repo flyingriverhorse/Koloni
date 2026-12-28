@@ -354,7 +354,7 @@ def test_on_branch_is_refused_with_why_where_the_project_has_no_git(
 
 
 def test_on_branch_names_the_branch_its_agent_and_the_helpers_it_opens_work_on(
-    make_client, wait_run, repo
+    make_client, wait_run, repo, kept_roles
 ):
     # B-367 (live) was a refusal of on_branch where the agent opened would open its own helpers
     # (then a recipe's lead); the name the Orchestrator gives is the branch of that agent's line,
@@ -2319,10 +2319,7 @@ def test_a_second_stop_while_the_branch_work_is_saved_does_not_lose_it(
 
 
 def test_a_lead_that_breaks_stops_a_sub_agent_nobody_waited_for_before_its_copies_go(
-    session_app,
-    wait_run,
-    repo,
-    monkeypatch,  # noqa: F811
+    session_app, wait_run, repo, monkeypatch, kept_roles
 ):
     """B-405 (last review): the Lead's turn ending in an internal error deleted the copies
     first, and only then stopped the sub-agent a failed CLI opener had left at work - its copy

@@ -15,50 +15,6 @@ afterEach(() => {
 
 const line = (content: string) => ({ id: 'm1', role: 'koloni', content }) as Message
 
-test('a chat role unfolds, and only its proposal can be kept and opened on Agents', async () => {
-  const asked = vi.fn(async () => new Response('{}', { status: 200 }))
-  vi.stubGlobal('fetch', asked)
-  const loadRoles = vi.fn().mockResolvedValue(undefined)
-  useApp.setState({ loadRoles })
-  const onRole = vi.fn()
-  const role = {
-    id: 'abc',
-    kept: false,
-    description: 'Checks texts.',
-    instructions: 'Name every typo.',
-    sources: ['docs/'],
-    tools: ['read_file'],
-    servers: ['docs'],
-    skills: ['proof'],
-    model: 'Fast / deep',
-    why: '',
-  }
-  const made = { ...line('Made a role for this chat: Checker'), chat_role: role }
-  const { rerender } = render(<KoloniLine message={made} />)
-  expect(screen.queryByRole('button')).toBeNull()
-  await userEvent.click(screen.getByText(made.content))
-  expect(screen.getByText('Tools: read_file')).toBeVisible()
-  const proposal = { ...line('Checker'), id: 'm2', chat_role: { ...role, why: 'It caught a typo.' } }
-  rerender(<KoloniLine message={proposal} onRole={onRole} />)
-  for (const word of [
-    'Keep Checker for your other chats?',
-    'It caught a typo.',
-    'Checks texts.',
-    'Model: Fast / deep · 1 tool · server docs · skill proof',
-  ])
-    expect(screen.getByText(word)).toBeVisible()
-  await userEvent.click(screen.getByText('What it is told, and all it may use'))
-  for (const word of ['Name every typo.', 'Learns from: docs/', 'Tools: read_file'])
-    expect(screen.getByText(word)).toBeVisible()
-  await userEvent.click(screen.getByRole('button', { name: 'Keep this role' }))
-  expect(asked).toHaveBeenCalledWith('/api/roles/abc/keep', expect.objectContaining({ method: 'POST' }))
-  expect(loadRoles).toHaveBeenCalledOnce()
-  rerender(<KoloniLine message={{ ...proposal, chat_role: { ...proposal.chat_role, kept: true } }} onRole={onRole} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open it' }))
-  expect(onRole).toHaveBeenCalledWith('abc')
-  expect(screen.queryByText('Keep this role')).toBeNull()
-})
-
 test('suggest_preference at Add them, tell me: the chat says what was added, and Undo takes it out', async () => {
   const asked = vi.fn(async () => new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', asked)

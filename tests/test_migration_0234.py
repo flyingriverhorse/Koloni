@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, insert
 from sqlalchemy.orm import Session
 
 from app.db import models
-from tests.test_migration_0002 import _config
+from tests.test_migration_0002 import ROLES_THEN, _config
 
 WAS = "Knows Pay: answers from its sources, advises and reads only."
 NOW = "Knows Pay: carries its whole guide and answers from its sources."
@@ -65,7 +65,7 @@ def _roles(db) -> None:
         def role(name, tools, knows=(), description="", builtin=False):
             # (Core, not the model: a column of a later migration, unset, is left out)
             session.execute(
-                insert(models.Role).values(
+                insert(ROLES_THEN).values(
                     name=name,
                     description=description,
                     instructions="",

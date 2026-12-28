@@ -51,7 +51,7 @@ export const READY_SKILLS: ReadySkill[] = [
   { name: 'test-driven-development', want: 'Writes the test first, then the code', role: 'Coder' },
   { name: 'requesting-code-review', want: 'Has its work looked at before calling it done', role: 'Coder' },
   { name: 'receiving-code-review', want: 'Checks whether a remark is right before acting on it', role: 'Coder' },
-  { name: 'systematic-debugging', want: 'Finds why something broke before anything is changed', role: 'Debugger' },
+  { name: 'systematic-debugging', want: 'Finds why something broke before anything is changed', role: 'Coder' },
   { name: 'verification-before-completion', want: 'Runs the check before it says “it works”', role: 'Tester' },
 ]
 

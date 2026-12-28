@@ -24,7 +24,7 @@ from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import ChatRoleOut, CiWatchOut, QuestionNoteOut
+from app.shapes.schemas_notes import CiWatchOut, QuestionNoteOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -547,7 +547,7 @@ class MessageOut(Out):
     by_koloni: bool | None = None
     status: Literal["streaming", "complete"]
     created_at: datetime
-    chat_role: ChatRoleOut | None = None
+    # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
     question: QuestionNoteOut | None = None
     # On KOLONİ's note of how GitHub's checks it watched ended: what was watched ("#12", a branch).
     ci_watch: str | None = None
@@ -2114,7 +2114,6 @@ class RoleOut(Out):
     instructions: str
     tools: list[str]
     builtin: bool
-    created_by_agent: bool
 
     provider_id: str | None
     model_id: str | None
@@ -3617,7 +3616,7 @@ class BacklogDecideIn(BaseModel):
 
 
 class BacklogDrafter(BaseModel):
-    """Who "Write it with the Hive keeper" asks (`api.backlog._drafter`): its provider and
+    """Who "Split into tasks" asks (`api.backlog._drafter`): its provider and
     model (None: its default), or why nobody is asked now."""
 
     why: str | None
@@ -3634,7 +3633,7 @@ class BacklogDraftIn(BaseModel):
 
 class DraftStory(BaseModel):
     title: str
-    # Short lines the Hive keeper would have its notebook keep.
+    # Short lines its notebook is to keep.
     notes: list[str] = []
     tasks: list[BacklogTaskIn]
 

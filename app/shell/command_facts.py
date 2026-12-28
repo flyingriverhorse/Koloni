@@ -149,8 +149,9 @@ STOPS_KOLONI = "it may stop KOLONİ itself"
 # The way out of those two, told to the agent alone (`way_out`): its row keeps the limit's words.
 # (haiku, refused `taskkill /IM python.exe` with no way told, left its API untried, 28 Dec 2026)
 PID_WAY = (
-    " To stop a program you started, write its process id in the command as a number (print it as "
-    "you start it), not its name and no variable."
+    " One way is open, and is no way round this: to stop a program you started, write its process "
+    "id in the command as a number (print it as you start it, stop it in a later command), not its "
+    "name and no variable."
 )
 TREE_WAY = (
     " An agent's work in .koloni/worktrees may be read: open the file by its full path with your "

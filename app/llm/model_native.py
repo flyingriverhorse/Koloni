@@ -124,7 +124,7 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
 - ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
-- create_role adds a role agents can be opened in;
+- add_skill, where you have it, adds a skill and gives it to roles;
 - watch_ci, where you have it, watches GitHub's checks after a push: call it rather than wait with
   gh yourself - it answers at once and their end reaches you as a note or a new answer;
 - start_server, where you have it, starts a server the user wants left on: it goes on after your
@@ -935,15 +935,13 @@ class CodexNativeClient(CliStepClient):
             # by step (`CodexCliClient.DISABLED`): nothing of a turn kept past it but its thread.
             "-c",
             "features.memories=false",
-            # web_search switched off on the Tools page, its own search is too.
-            # shortcut: the config key as Codex documents it, not measured with the real CLI;
-            # measure it before relying on it.
+            # No Search the web (the role's tile, or its switch on the Tools page): none of its own.
+            # shortcut: the key is measured with `codex exec` (0.164.0: `CodexCliClient.DISABLED`),
+            # not with this app-server; measure it before relying on it.
             *(("-c", "web_search='disabled'") if "search" in withheld else ()),
-            # And its apps (connectors: `codex_apps__github_fetch` read GitHub with no
-            # card) with either of KOLONİ's web tools off.
-            # shortcut: the `apps` feature key only seen among Codex 0.164's feature names (its
-            # binary's strings), not in --help nor measured live; an unknown key could refuse
-            # to start or be ignored - measure it before relying on it.
+            # And its apps (connectors: `codex_apps__github_fetch` read GitHub with no card) without
+            # either of KOLONİ's web tools. shortcut: the key is only known from Codex 0.164's list
+            # of features; an unknown one could refuse to start or be ignored - measure it.
             *(("-c", "features.apps=false") if {"search", "fetch"} & set(withheld) else ()),
             # Read-only for a role that may not run commands, no shell of its own at all:
             # its read-only sandbox keeps writes, not reads, and a command its own allow rules cover
@@ -1089,7 +1087,7 @@ class CodexNativeClient(CliStepClient):
             if claude and report_schema:
                 # (Compact, and with nothing a .cmd shim's interpreter acts on: `_fits`.)
                 arguments += ["--json-schema", json.dumps(report_schema, separators=(",", ":"))]
-            web = not {"fetch", "agents"} & set(withheld)
+            web = "fetch" not in withheld
             if claude and (inside or web):  # (after the schema: `_fits` measures the whole line)
                 # Before it, a tool of one is not known to name its role to the hook: it
                 # would be held to its Lead's rights only.
@@ -2376,11 +2374,11 @@ words if they want it.
 
 The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
 discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
-other agent, the Orchestrator), create_role adds a role, post_note and read_notes write and
-read the turn's shared notebook. watch_ci, where you have it, watches GitHub's checks after a
-push: call it rather than wait with gh yourself - it answers at once and their end reaches you
-as a note or a new answer. Notes the others leave reach you only with the result of
-one of these tools. Use them when the instructions call for it.
+other agent, the Orchestrator), add_skill, where you have it, adds a skill,
+post_note and read_notes write and read the turn's shared notebook. watch_ci, where you have it,
+watches GitHub's checks after a push: call it rather than wait with gh yourself - it answers at
+once and their end reaches you as a note or a new answer. Notes the others leave reach you only
+with the result of one of these tools. Use them when the instructions call for it.
 A command you run in the background keeps your answer open until it ends, and you are told then;
 once it printed nothing for about 15 minutes it is ended with your answer, so stop one you no
 longer need before you finish. A server the user wants left on is started with start_server,
@@ -2400,10 +2398,10 @@ CLAUDE_RUNS = ("Bash", "PowerShell", "Monitor")
 # shortcut: Monitor's events and a command it moves to the background by itself are not measured:
 # they end with the answer, as before; hold them too once their events are recorded.
 CLAUDE_SHELL = ("Bash", "PowerShell")
-# What only reads or ends a command it was let run in the background.
-CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash")
-# What a role without the run tool is not given at all: the shells and what goes with them.
-CLAUDE_SHELLS = (*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT, "REPL")
+# What only reads or ends a command it was let run in the background (Task…: 2.1.358's names).
+CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash", "TaskOutput", "TaskStop")
+# What a role without the run tool is not given at all (Task…: for a sub-agent of its own too).
+CLAUDE_SHELLS = (*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT[:3], "REPL")
 # Its tools that reach out of this machine: not given where nobody can be asked about them.
 CLAUDE_REACHES = ("WebFetch", "WebSearch")
 # The one hook KOLONİ registers with it, by the id its requests name (`_control`).
@@ -2480,7 +2478,7 @@ CLAUDE_OF = {
     "search": ("Grep", "Glob"),
     "write_file": ("Write",),
     "edit_file": ("Edit", "MultiEdit", "NotebookEdit"),
-    "run_command": CLAUDE_SHELLS,
+    "run_command": (*CLAUDE_SHELLS, *CLAUDE_SHELL_OUTPUT[3:]),
     "web_search": ("WebSearch",),
     "http_request": ("WebFetch",),
     "read_page": ("WebFetch",),
@@ -2494,10 +2492,11 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
         without += CLAUDE_WRITES
     if "run" in withheld:
         without += CLAUDE_SHELLS
-    # (its model is closed to agents, or none may be opened and none reads a page for it)
-    if "agents" in withheld or {"spawn", "fetch"} <= {*withheld}:
+    # (none may be opened, or its model is closed to agents, and none reads a page for it: where one
+    # does, any other is refused as it asks - `AgentRunner._own_reach`)
+    if "fetch" in withheld and {"spawn", "agents"} & {*withheld}:
         without += CLAUDE_AGENTS
-    # What is switched off on the Tools page (its own by their names: `approvals_mixin.claude_off`).
+    # Its web tools without a tile, and the Tools page's switches (`approvals_mixin.claude_off`).
     web = dict(zip(("fetch", "search"), CLAUDE_REACHES, strict=True))
     own = {one for tools in CLAUDE_OF.values() for one in tools}
     without += [web.get(one, one) for one in withheld if web.get(one, one) in own]
@@ -2506,7 +2505,7 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
 
 def claude_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> list[str]:
     """A role's tools as Claude Code's own, less what its parent agent's run is started without."""
-    off = set(claude_without(withheld))
+    off = {*claude_without(withheld), *(CLAUDE_SHELL_OUTPUT if "run" in withheld else ())}
     return list(
         dict.fromkeys(one for tool in tools for one in CLAUDE_OF.get(tool, ()) if one not in off)
     )

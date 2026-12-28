@@ -1,6 +1,7 @@
 """What the user's own words in a chat name (`OpenHereMixin`): a role that is off, open there until
 the Orchestrator closes it again (close_role)."""
 
+import itertools
 import json
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -13,7 +14,15 @@ from app.agent.ctx import Ctx
 from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
 from app.db.work_words import sent_into_work
-from app.teams.roles import closed, find_role, list_roles, names_said, title_of, typed_said, visible
+from app.teams.roles import (
+    ORCHESTRATOR,
+    closed,
+    find_role,
+    list_roles,
+    names_said,
+    title_of,
+    typed_said,
+)
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import CLOSED_AGAIN
 
@@ -67,38 +76,32 @@ class OpenHereMixin:
         """The roles that are off and the user's own words name in the chat of `run_id`, each with
         the place of the last answer they did, and when (`_users_words`): never one of theirs from
         before they switched the role off (`Role.off_at`)."""
-        scope = visible(session.get_one(Run, run_id).conversation_id)
-        roles = session.execute(
-            select(Role.name, Role.created_by_agent, Role.created_at).where(scope)
-        ).all()
+        roles = session.scalars(select(Role.name)).all()
         off = {
             name.casefold(): at
             for name, at in session.execute(
-                select(Role.name, Role.off_at).where(scope, Role.enabled.is_(False))
+                select(Role.name, Role.off_at).where(Role.enabled.is_(False))
             )
         }
         if not off:
             return {}
         found: dict[str, tuple[int, datetime]] = {}
-        for place, wrote, at, told in OpenHereMixin._users_words(session, run_id):
+        for place, at, told in OpenHereMixin._users_words(session, run_id):
             if until is not None and at > until:
                 continue
-            # (Not one an agent made after they wrote; a tie: not named.)
-            known = [name for name, by_agent, made in roles if not by_agent or made < wrote]
-            for name in names_said(known, told) & off.keys():
+            for name in names_said(roles, told) & off.keys():
                 if (shut := off[name]) is None or at > shut:
                     found[name] = max((place, at), found.get(name, (place, at)))
         return found
 
     @staticmethod
     def _users_words(session, run_id: str) -> list[tuple]:
-        """The user's own words in the chat of `run_id`, each with its answer's place, when the
-        message was written and when it was said: of a message from the app's own page
-        (`Run.by_user`) what they typed (`typed_said`), and their answers to the Orchestrator's own
-        questions (G115), in an approved plan's work too. A message sent into an answer at work
-        (Send now) counts only where the page marked what of it was pasted: else whose words it
-        holds is not known. Of such a work's messages only those (`sent_into_work`). Never an
-        agent's words."""
+        """The user's own words in the chat of `run_id`, each with its answer's place and when it
+        was said: of a message from the app's own page (`Run.by_user`) what they typed
+        (`typed_said`), and their answers to the Orchestrator's own questions (G115), in an approved
+        plan's work too. A message sent into an answer at work (Send now) counts only where the page
+        marked what of it was pasted: else whose words it holds is not known. Of such a work's
+        messages only those (`sent_into_work`). Never an agent's words."""
         here = Run.conversation_id == session.get_one(Run, run_id).conversation_id
         words: dict[str, list[tuple]] = {}
         into_work: list[tuple] = []  # (apart: `words` says when a message of theirs began)
@@ -129,35 +132,32 @@ class OpenHereMixin:
             if head in words:
                 began = words[head][0][1]
             elif plan_work(session, head):
-                # (its start, as a message's: a role an agent made since is not opened by an answer)
                 began = session.get_one(Run, head).created_at
             else:
                 continue
             answers += [
-                (place, began, at or began, told)
-                for at, told in lead_questions.answers_at(session, [run])
+                (place, at or began, told) for at, told in lead_questions.answers_at(session, [run])
             ]
-        said_all = [
-            (place, at, at, told)
-            for sent in (into_work, *words.values())
-            for place, at, told in sent
-        ]
-        return [*said_all, *answers]
+        return [*into_work, *itertools.chain.from_iterable(words.values()), *answers]
 
     def _close_role(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The close_role tool: a role that is off, open in this chat as the user named it there,
         closed in it again. Its record is the call itself, which `_named` reads. ToolError for a
         role no word of theirs opened."""
         with self._factory() as session:
-            role = find_role(session, str(args.get("role") or ""), ctx.cid)
+            role = find_role(session, str(args.get("role") or ""))
             open_here = self._said_in_chat(session, ctx.run_id)
         if role is None or role.name.casefold() not in open_here:
             raise ToolError("role: one that is off, and that the user named in this chat")
         self._set_call(ctx.cid, call_id, arguments=json.dumps({"role": role.name}))
         return CLOSED_AGAIN.format(role=role.name)
 
+    def _roles_to_open(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """`_open_roles` as an opener is told them: without the Orchestrator's own."""
+        return ", ".join(r for r in self._open_roles(session, ctx) if r != ORCHESTRATOR)
+
     def _open_roles(self: "AgentRunner", session, ctx: Ctx) -> list[str]:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those
         that are on, and those the user's message names (`_named`)."""
         named = self._named(session, ctx.run_id)
-        return [title_of(r.name) for r in list_roles(session, ctx.cid) if not closed(r, named)]
+        return [title_of(r.name) for r in list_roles(session) if not closed(r, named)]

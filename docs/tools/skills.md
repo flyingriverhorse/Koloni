@@ -99,7 +99,7 @@ them as they are on GitHub that day, and keeps the copy you were shown.
 | `test-driven-development` | Writes the test first, then the code | Coder |
 | `requesting-code-review` | Has its work looked at before calling it done | Coder |
 | `receiving-code-review` | Checks whether a remark is right before acting on it | Coder |
-| `systematic-debugging` (has scripts) | Finds why something broke before anything is changed | Debugger |
+| `systematic-debugging` (has scripts) | Finds why something broke before anything is changed | Coder |
 | `verification-before-completion` | Runs the check before it says "it works" | Tester |
 
 Do not give a workflow skill (`brainstorming`, `writing-plans`, `using-superpowers`) to the Orchestrator: it then plans and

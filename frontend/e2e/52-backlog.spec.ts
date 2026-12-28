@@ -26,7 +26,7 @@ test.afterEach(async ({ page }) => {
     expect((await page.request.delete(`/api/goals/${goal.id}`, { headers: OWN })).ok()).toBe(true)
 })
 
-/** 0.1.8: a stuck story with a note and a bug, made through the Hive keeper's way in - its rows read at 4.5 too. Its
+/** 0.1.8: a stuck story with a note and a bug, made as a draft's stories are - its rows read at 4.5 too. Its
  *  goal, made by the API as before 0.1.10, is not shown: the story stands at the top. */
 async function storyRows(page: Page, theme: string) {
   const pid = await e2eProject(page)

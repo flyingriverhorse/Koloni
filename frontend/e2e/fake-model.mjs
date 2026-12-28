@@ -85,12 +85,12 @@ const takeInWaiting = everything => {
 
 const say = text => [...text.match(/.{1,6}/gs).map(piece => ({ choices: [{ delta: { content: piece } }] })), usage]
 
-// Slice 84c: a review's report that ends with its findings, one for the Coder and one for the UI designer.
+// Slice 84c: a review's report that ends with its findings, one for the Coder and one for the Tester.
 const FINDINGS84 = `Two problems.
 
 ## Findings
 - greet() prints "Helo" | kind: code | role: Coder
-- the button text is too light to read | kind: ui | role: UI designer`
+- nothing tests greet() | kind: test | role: Tester`
 
 // (0.1.8: as a goal, its stories and their tasks.)
 const TASKS_PO = {
@@ -847,19 +847,6 @@ function nextStep(all, tools = [], model = '') {
         : 'It says goodbye now. I do not know what it said before.',
     )
   }
-  // The Planner asks for a role of its own before it reports.
-  if (String(messages[0].content).includes('Planner sub-agent')) {
-    if (last.role === 'user') {
-      return toolCall('c7', 'create_role', {
-        name: 'Documenter',
-        description: 'Writes the docs.',
-        tools: ['read_file'],
-      })
-    }
-    return say(
-      String(last.content).startsWith('created role') ? 'Plan: hand the docs to the Documenter.' : 'Plan: no new role.',
-    )
-  }
   // Two Coders on one file (19a), opened together and waited for: the Orchestrator takes the first one's card in;
   // the second, told the first's change was not in the project yet, is sent on with message_agent - and its card is
   // taken in when it is back.
@@ -1043,8 +1030,8 @@ function nextStep(all, tools = [], model = '') {
     if (/ask a coder/i.test(last.content))
       return toolCall('c52', 'spawn_agent', { role: 'Coder', task: 'Add farewell.py that says bye' })
     // "Plan it in a chat" (6 Nov): the Lead hears the To-do page's first message.
-    if (/Have the Hive keeper break this into To-do tasks: /.test(last.content))
-      return say('I will ask the Hive keeper for tasks.')
+    if (/Break this into To-do tasks, each with what makes it done: /.test(last.content))
+      return say('I will write the tasks.')
     // K-rol-cogul: the work split in two, a Coder a part, in one reply - both opened at once.
     if (/split it in two, rc/i.test(last.content)) {
       return toolCalls([
@@ -1123,9 +1110,6 @@ function nextStep(all, tools = [], model = '') {
     }
     if (/which/i.test(last.content)) {
       return toolCall('c9', 'ask_user', { question: 'Which greeting should I use?', options: ['hello', 'hey'] })
-    }
-    if (/plan/i.test(last.content)) {
-      return toolCall('c8', 'spawn_agent', { role: 'Planner', task: 'Plan the docs' })
     }
     if (/discuss/i.test(last.content)) {
       return toolCall('c16', 'discuss', {
@@ -1353,7 +1337,6 @@ function nextStep(all, tools = [], model = '') {
   if (result.startsWith('Coder finished'))
     return say(result.includes('goodbye') ? 'The coder changed it: it says goodbye.' : 'The coder added a farewell.')
   if (result.startsWith('The user answered: ')) return say('Going with ' + result.slice(19) + '.')
-  if (result.startsWith('Planner finished')) return say('The plan is ready.')
   if (
     result.startsWith('Reviewer finished') &&
     messages.some(m => m.role === 'user' && /twice/i.test(String(m.content)))

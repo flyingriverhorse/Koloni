@@ -51,7 +51,7 @@ short examples, pitfalls, each marked as official, from a single source, or unsu
 
 ## The sources part {#the-knowledge-page}
 
-![The Memory page's Sources tab: the Databricks and MLflow cards side by side, each with its cell, and This project's code and KOLONİ's own guide offered as dashed cards](images/knowledge.png)
+![The Memory page's Sources tab: the card of KOLONİ's guide, not learned yet, and This project's code offered as a dashed card](images/knowledge.png)
 
 Each knowledge is a card. Its topic opens **Guide**, **Pages**, **Settings** and **Copy** (to another project). The cell says how
 it stands:
@@ -78,7 +78,7 @@ take it away. For **Full**, open the role's **Knowledge** tab on the Agents page
 | Choice | What the role gets |
 |---|---|
 | **Map** | It is told of the guide, and reads it when its work touches it |
-| **Full** | The guide itself at each step, **up to 12,000 characters**. The rest it looks up. Each step costs more |
+| **Full** | The guide itself at each step (a CLI: once, as it starts), **up to 12,000 characters**. The rest it looks up. Each step costs more |
 
 A role is **Full** in one knowledge of a project; choosing another turns the first to **Map**. Both ticks **Look up** on the
 role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.

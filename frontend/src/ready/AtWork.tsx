@@ -1,13 +1,11 @@
 import {
-  BookOpen,
-  Bug,
   Code,
   Crown,
   Eye,
   GithubLogo,
+  Hammer,
   type Icon,
   MagnifyingGlass,
-  PaintBrush,
   Robot,
   TestTube,
 } from '@phosphor-icons/react'
@@ -29,12 +27,10 @@ export const asks = (agent: WorkAgent) => agent.status === 'waiting_approval' ||
 const ICON: Record<string, Icon> = {
   Orchestrator: Crown,
   Coder: Code,
+  Worker: Hammer,
   Tester: TestTube,
   Reviewer: Eye,
   Researcher: MagnifyingGlass,
-  'UI designer': PaintBrush,
-  'Docs writer': BookOpen,
-  Debugger: Bug,
 }
 const iconOf = (who: string): Icon => ICON[who.replace(/ \d+$/, '')] ?? Robot
 

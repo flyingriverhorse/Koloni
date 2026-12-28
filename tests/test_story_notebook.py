@@ -1,4 +1,4 @@
-"""A story's notebook (0.1.8): short lines the Hive keeper writes and the user reads - masked, marked
+"""A story's notebook (0.1.8): short lines drafted with it, which the user reads - masked, marked
 where they read like orders, capped. No turn is given it (0.2.0's To-do runs nothing)."""
 
 import json
@@ -25,14 +25,14 @@ def db(client):
 
 
 def story_task(client, project_dir, title, notes=()):
-    """A project with a story holding one task, and `notes` in its notebook as the Hive keeper
+    """A project with a story holding one task, and `notes` in its notebook as the draft
     wrote them; (project, story, task)."""
     pid, _ = setup(client, project_dir)
     sid = client.post(f"/api/projects/{pid}/stories", json={"title": "Greeting"}).json()["id"]
     tid = client.post(f"/api/projects/{pid}/backlog", json={"title": title, "story_id": sid})
     if notes:
         with db(client) as session:
-            stories.add_notes(session.get_one(Story, sid), notes, "Hive keeper")
+            stories.add_notes(session.get_one(Story, sid), notes, "KOLONİ")
             session.commit()
     return pid, sid, tid.json()["id"]
 
@@ -91,8 +91,8 @@ def test_a_drafted_storys_notes_are_masked_too(client, project_dir, monkeypatch)
     assert client.post(f"/api/projects/{pid}/backlog/tree", json=tree).status_code == 201
     (story,) = client.get(f"/api/projects/{pid}/stories").json()["stories"]
     assert [(n["kind"], n["text"], n["by"], n["injection"]) for n in story["notes"]] == [
-        ("decision", "key ***", "Hive keeper", []),
-        ("decision", ORDERS, "Hive keeper", injection.scan(ORDERS)),  # (kept, marked: k-sozler)
+        ("decision", "key ***", "KOLONİ", []),
+        ("decision", ORDERS, "KOLONİ", injection.scan(ORDERS)),  # (kept, marked: k-sozler)
     ]
 
 

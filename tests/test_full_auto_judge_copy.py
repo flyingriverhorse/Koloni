@@ -151,6 +151,7 @@ def test_a_link_made_in_the_copy_while_the_judge_looked_is_not_run(
             unlink(made)
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_first_command_before_its_lines_branch_is_made_runs_in_its_copy_on_a_fine(
     judging, wait_run, own_git
 ):
@@ -179,6 +180,7 @@ def test_a_first_command_before_its_lines_branch_is_made_runs_in_its_copy_on_a_f
     assert in_a_copy(executor, project_dir) and (project_dir / "src" / "app.py").exists()
 
 
+@pytest.mark.usefixtures("kept_roles")
 @pytest.mark.usefixtures("this_python_first")  # (its python, judged fine, runs)
 def test_a_judged_first_command_makes_the_architects_branch_only_once_it_may_run(
     make_client, wait_run, project_dir, monkeypatch

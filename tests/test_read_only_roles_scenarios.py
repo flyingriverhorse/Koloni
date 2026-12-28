@@ -27,6 +27,8 @@ from tests.test_copilot_agent import HEADLESS, SERVER
 from tests.test_spawn import begin, reads_only, role_id, spawn
 from tests.turn_helpers import only_temp
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 HERE = Path(__file__).parent
 CODEX = [sys.executable, str(HERE / "fake_codex_app_server.py")]
 AGY = [sys.executable, str(HERE / "fake_agy_cli.py")]

@@ -63,9 +63,10 @@ AGY_OTHERS = (
     "git_commit",
 )
 # Its tools KOLONİ takes away, by what an agent is started without (`run_native`'s `withheld`): its
-# web tools switched off on the Tools page, its own sub-agents where Open sub-agents is off there or
-# its model is closed to agents,
-# and all that runs code or starts agents where the role runs no commands.
+# web tools and its own sub-agents where the role has no tile for them or the Tools page switched
+# them off, the latter where its model is closed to agents too, and all that runs code or starts
+# agents where the role runs no commands. (`browser_subagent` opens pages and is an agent: it needs
+# the tiles of both.)
 # Its hook names its search `search_web` (measured, 1.6.2). shortcut: they hold by these names; its
 # init lists the others, its model was offered none of them. Add a name once its hook says one.
 AGY_AGENTS = ("invoke_subagent", "browser_subagent", "define_subagent", "swarm")
@@ -80,10 +81,13 @@ AGY_WITHHELD = {
 WITHHELD = {
     "run": "your role runs no commands, and this tool runs code or starts agents",
     "read_only": "your role only reads, and this tool runs code or starts agents",
-    "search": "web search is switched off on the Tools page",
-    "fetch": "reading web pages is switched off on the Tools page",
+    "search": "you search no web here: your role has no Search the web tile, or it is switched "
+    "off on the Tools page",
+    "fetch": "you open no web pages here: your role has no Web requests or Read pages tile, or it "
+    "is switched off on the Tools page",
     "agents": "this model is closed to agents, sub-agents of your own among them",
-    "spawn": "opening agents is switched off on the Tools page, your own sub-agents too",
+    "spawn": "you open no agents here, none of your own either: your role has no Open sub-agents "
+    "tile, or it is switched off on the Tools page",
 }
 CANNOT_TELL = "KOLONİ cannot tell what this tool would do, so it does not run"
 # Where its tools name the file they work on, as measured: write_to_file's "TargetFile"

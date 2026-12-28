@@ -116,8 +116,8 @@ KOLONİ can make a folder a repository for you: [Source Control](source-control.
 
     - **The branch's name is refused** (another branch has it, or it is checked out elsewhere): the agent gets a new branch
       of its own, and it and the Orchestrator are told.
-    - **The built-in Architect and its Coder**: the Architect gets a branch at its Coder's first write or command, and the
-      Coder's work waits on the Architect's card.
+    - **An agent that only reads and opens a Coder**: it gets a branch at its Coder's first write or command, and the
+      Coder's work waits on that agent's card.
     - **An agent that works only in the project** (agy reading) has no branch to lend. An agent it opens gets a branch and
       a card of its own.
     - **An agent opened on one part of the project** has a branch of the whole project. Its commands run in that part's

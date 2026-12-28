@@ -36,7 +36,6 @@ def test_koloni_s_guide_is_kept_where_this_copy_has_its_docs(monkeypatch, tmp_pa
         ("research:", "research: needs a topic to search for, in at most"),
         ("http://127.0.0.1/x", "http://127.0.0.1/x: not reachable from here"),
         ("../out.md", "../out.md: not an http(s) address or a path in the project (docs/api.md)"),
-        ("folder: C:/x", knowledge.NOT_BY_AGENT),
     ],
 )
 def test_a_source_that_cannot_be_kept_is_refused_with_why(source, why):

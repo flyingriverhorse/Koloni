@@ -250,8 +250,8 @@ def test_the_table_without_a_conversation_says_what_a_new_one_would_use(team):  
     rows = table(client)
     assert [row["role"] for row in client.get("/api/roles/models").json()][:6] == [
         "Lead",
-        "Planner",
         "Coder",
+        "Worker",
         "Tester",
         "Reviewer",
         "Researcher",

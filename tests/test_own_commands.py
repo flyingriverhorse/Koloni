@@ -1,9 +1,12 @@
 """Slice 53's checks beyond the acceptance set: names compared as the menu folds them, and a
 change of place or role checked as a new command would be."""
 
+import pytest
+
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_names_are_compared_folded_and_a_move_is_checked(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
 

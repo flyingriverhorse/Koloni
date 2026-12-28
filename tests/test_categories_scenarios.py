@@ -17,9 +17,8 @@ import sqlite3
 from alembic import command
 
 from tests.kept_helpers import OWN
-from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
-from tests.test_spawn import begin, new_role, role_id
+from tests.test_spawn import role_id
 
 FOUR = [
     {"key": "plan", "name": "Plan", "colour": "violet"},
@@ -132,18 +131,6 @@ def test_there_are_200_categories_at_most(make_client):
         client.post(URL, json={"name": "One more", "colour": "rose"}, headers=OWN).status_code
         == 409
     )
-
-
-def test_a_role_an_agent_makes_lands_in_a_category_whatever_kind_it_says(
-    make_client, wait_run, project_dir
-):
-    client, _ = make_client([new_role("Forager", ["read_file"], kind="Ship it"), text("done")])
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    wait_run(client, cid, run_id)
-    from tests.test_spawn import chat_role
-
-    scout = chat_role(client, cid, "Forager")
-    assert scout["created_by_agent"] and scout["kind"] == "build"
 
 
 def test_a_category_changes_no_roles_kind(make_client):

@@ -26,6 +26,8 @@ from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, needs_git, re
 from tests.test_take_in_tool import result_of, take
 from tests.turn_helpers import until
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 LONG = 90.0  # (a branch's worktree takes 10-45 s on a loaded machine: measured 15 Dec)
 
 

@@ -298,6 +298,7 @@ def test_only_an_agent_opened_by_the_lead_itself_is_gone_on_with(
         assert "Lead" not in [e.name for e in topics.continuable(session, later)]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_sub_agent_cannot_go_on_with_an_agent_of_an_earlier_turn(
     make_client, wait_run, project_dir
 ):

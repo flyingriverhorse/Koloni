@@ -47,13 +47,13 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
 
   // The built-in roles are there, each with no tier of its own: the Lead picks one for each job (slice 81b).
   await agents.click()
-  for (const name of ['Debugger', 'Architect', 'Security reviewer', 'Docs writer', 'Refactorer']) {
+  for (const name of ['Coder', 'Tester', 'Researcher', 'Security reviewer']) {
     await roleRow(page, name).click()
     await expect(page.getByRole('complementary', { name: `Role ${name}` })).toContainText(
       'Which modelOrchestrator · fast–strongest',
     )
   }
-  await editRole(page, 'Docs writer', 'tiers')
+  await editRole(page, 'Researcher', 'tiers')
   await expect(page.getByRole('radio', { name: 'Orchestrator', exact: true })).toBeChecked()
   // With no tier given: the balanced model, else (none is balanced here, Local names no model) Local's first model
   // allowed for agents - named, with why.

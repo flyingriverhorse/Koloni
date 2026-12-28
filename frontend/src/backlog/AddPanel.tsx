@@ -40,10 +40,9 @@ type Props = NoteProps &
     onAdd: (task: NewBacklogTask) => Promise<void>
   }
 
-/** "Plan it in a chat": the Lead is asked for the Hive keeper, whose tasks wait on cards as any agent's proposal does. */
-export const PLAN_ASK = 'Have the Hive keeper break this into To-do tasks: '
-export const HIVE_KEEPER_DOES =
-  'The Hive keeper writes stories and tasks from it. You change them before anything is saved.'
+/** "Plan it in a chat": what is sent before your note. */
+export const PLAN_ASK = 'Break this into To-do tasks, each with what makes it done: '
+export const DRAFT_DOES = 'A model writes stories and tasks from it. You change them before anything is saved.'
 const PLAN_DOES = 'Starts a chat with your note, to talk it through first.'
 const PLAN_USES = 'The note is sent at once, to the model your new chats start with.'
 const COSTS: Record<Paid, string> = {
@@ -97,7 +96,7 @@ const MODES: [Mode, ReactNode][] = [
 ]
 
 /**
- * Add to To-do, two ways: one task, its name typed in its own cell, then Enter; or a rough note, which the Hive keeper
+ * Add to To-do, two ways: one task, its name typed in its own cell, then Enter; or a rough note, which a model
  * splits into stories and tasks, or a chat talks through. Both stay as they were left while something else is open.
  */
 export function AddPanel({ hidden, to, onAdd, stories, onNewStory, ...note }: Props) {
@@ -307,7 +306,7 @@ function Way({
 }
 
 /**
- * The rough note (6 Nov; 0.1.8 as a tree): what you type is split by the Hive keeper, a model asked once, into stories
+ * The rough note (6 Nov; 0.1.8 as a tree): what you type is split by a model asked once, into stories
  * and their tasks - shown in its place to change, each part added by your word; or planned in a chat.
  */
 function RoughNote({
@@ -359,7 +358,7 @@ function RoughNote({
             submit
             icon={<ListChecks size={20} aria-hidden />}
             name={drafting.busy ? 'Splitting…' : 'Split into tasks'}
-            says={[HIVE_KEEPER_DOES, whoWrites(drafter, asked)]}
+            says={[DRAFT_DOES, whoWrites(drafter, asked)]}
             off={!text || !asked || !!drafter?.why || drafting.busy}
           />
         )}

@@ -430,7 +430,13 @@ def before():
     import json
     from pathlib import Path
 
-    from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, spawn_schema
+    from app.toolbox.tools import (
+        MESSAGE_FOR,
+        OPENED_TOGETHER,
+        ROLES_BY_THE_USER,
+        SAME_WORK,
+        spawn_schema,
+    )
 
     was = json.loads(
         Path(__file__).with_name("tool_schemas_before_team.json").read_text(encoding="utf-8")
@@ -443,6 +449,8 @@ def before():
     )
     # That a role has no tool to write files (K101, 0.2.3), guide or not.
     told["description"] += " (changes no files)"
+    # Who makes a role (0.2.4): a last line, guide or not.
+    told["description"] += f"\n{ROLES_BY_THE_USER}"
     # When a message is for (S3, 0.2.0): a sentence more, each.
     sent = was["message_agent"]["function"]
     sent["description"] = sent["description"].replace(

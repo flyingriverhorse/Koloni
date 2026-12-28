@@ -628,7 +628,9 @@ def test_a_role_can_be_given_the_web_tools(client):
     web = ["web_search", "http_request", "read_page", *BROWSER, *COMPUTER]
     assert roles["Lead"][8:][: len(web) + 2] == ["run_command", *web, "notify"]
     assert roles["Researcher"][2:][: len(web) + 2] == ["search", "view_image", *web]
-    for name in ("Planner", "Coder", "Tester", "Reviewer"):
+    # (0.2.4: those who write in general too - an empty tile closes a Native CLI's own web)
+    assert {*web[:3]} <= set(roles["Coder"])
+    for name in ("Tester", "Reviewer"):
         assert not {"web_search", "http_request", "notify"} & set(roles[name]), name
     made = client.post("/api/roles", json={"name": "Forager", "tools": ["notify", "web_search"]})
     assert made.status_code == 201 and made.json()["tools"] == ["web_search", "notify"]

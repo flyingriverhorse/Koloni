@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.agent.approvals_mixin import CLAUDE_WEB_OF
+from app.agent.approvals_mixin import WEB_OF
 from app.agent.planning_mixin import SWITCHED_OFF
 from app.config import load_settings
 from app.llm.claude_skills import WEB_FETCH
@@ -161,19 +161,19 @@ def test_a_run_with_no_web_fetch_or_an_older_claude_code_is_given_none(
     assert why in row["result"]
 
 
-def test_the_switch_off_lets_no_role_without_the_tile_open_a_page(
+def test_switched_off_in_the_middle_neither_it_nor_its_web_agent_opens_a_page(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
 ):
-    # (The run was given KOLONİ's web agent, and the switch went off after: nothing is let through.)
+    # (The run was given KOLONİ's web agent before the switch went off.)
     client, provider, _ = claude_app(
         [opens(), {"tool": "WebFetch", "input": {"url": URL, "prompt": "p"}, "result": "csv"}]
         + [{"say": "done"}],
         default_steps=[spawn("Researcher", "look it up"), text("ok")],
         version=MEASURED,
     )
-    change = {"provider_id": provider["id"], "tools": ["read_file", "web_search"]}
+    change = {"provider_id": provider["id"]}
     role = role_id(client, "Researcher")
     assert client.patch(f"/api/roles/{role}", json=change, headers=OWN).status_code == 200
     from app.db.models import Flag
@@ -197,7 +197,7 @@ def test_the_switch_off_lets_no_role_without_the_tile_open_a_page(
 
 
 def test_the_tiles_that_open_a_page_are_these():
-    assert {one for one, tool in CLAUDE_WEB_OF.items() if tool == "WebFetch"} == {
+    assert {one for one, tools in WEB_OF.items() if "WebFetch" in tools} == {
         "http_request",
         "read_page",
     }
