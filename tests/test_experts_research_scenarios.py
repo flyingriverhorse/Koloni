@@ -205,7 +205,7 @@ def test_an_agent_that_does_not_search_makes_no_researcher(make_client, wait_run
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", content="make it")
     result = wait_run(client, cid, run_id)["tool_calls"][0]
-    assert result["status"] == "failed" and "(web_search)" in result["result"]
+    assert result["status"] == "failed" and "need web_search" in result["result"]
     assert "makes none" in result["result"]
 
 

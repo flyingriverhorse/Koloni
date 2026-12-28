@@ -322,8 +322,8 @@ def test_a_skill_whose_role_is_changed_at_that_moment_is_kept_and_said_not_to_be
     )
     real = skills_mixin.find_role
 
-    def changed_meanwhile(session, name):
-        role = real(session, name)
+    def changed_meanwhile(session, name, cid=None):
+        role = real(session, name, cid)
         with client.app.state.session_factory() as page:
             real(page, name).description = new_id()
             page.commit()

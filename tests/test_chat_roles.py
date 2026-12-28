@@ -276,6 +276,7 @@ def test_deleting_a_chat_or_project_removes_its_expert(project, make_client, wai
         pid = snap["conversation"]["project_id"]
         assert client.delete(f"/api/projects/{pid}", headers=OWN).status_code == 204
     else:
+        client.headers.update(OWN)
         client.patch(f"/api/conversations/{cid}", json={"archived": True})
         delete(client, cid)
     with client.app.state.session_factory() as session:
