@@ -267,7 +267,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
-| **suggest_role** | After an agent finishes work in a role made for this chat, offers you **Keep this role** |
+| **suggest_role** | Once a role made for this chat did its job well, asks you whether to keep it |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
 | **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 

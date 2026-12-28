@@ -4728,7 +4728,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Keep Role */
+        /**
+         * Keep Role
+         * @description The user's word on a role made for one chat: it is every chat's from now on, with no more
+         *     than its proposal showed and its maker still has. Its line then says what was kept.
+         */
         post: operations["keep_role_api_roles__role_id__keep_post"];
         delete?: never;
         options?: never;
@@ -6380,8 +6384,18 @@ export interface components {
         };
         /** ChatRoleOut */
         ChatRoleOut: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
             /** Id */
             id: string;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
             /**
              * Kept
              * @default false
@@ -6393,6 +6407,11 @@ export interface components {
             servers: string[];
             /** Skills */
             skills: string[];
+            /**
+             * Sources
+             * @default []
+             */
+            sources: string[];
             /** Tools */
             tools: string[];
             /** Why */

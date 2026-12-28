@@ -1,5 +1,4 @@
 import { FolderOpen, GitBranch } from '@phosphor-icons/react'
-import { useState } from 'react'
 import { api } from '../api/client'
 import type { Message } from '../api/types'
 import { MemoryLine } from '../memory/MemoryLine'
@@ -65,43 +64,62 @@ export function KoloniLine({ message, onShowGit, onModels, onRole }: Props) {
   )
 }
 
-function RoleLine({
-  title,
-  role,
-  onRole,
-}: Pick<Props, 'onRole'> & { title: string; role: NonNullable<Message['chat_role']> }) {
+type ChatRole = NonNullable<Message['chat_role']>
+
+/** All of a chat's role that keeping it keeps. */
+function RoleDetails({ role }: { role: ChatRole }) {
+  return (
+    <>
+      <div className="msg-quote">{role.instructions || 'No instructions of its own.'}</div>
+      {role.sources.length > 0 && <div>Learns from: {role.sources.join(', ')}</div>}
+      <div>Tools: {role.tools.join(', ') || 'None'}</div>
+      <div>Servers: {role.servers.join(', ') || 'None'}</div>
+      <div>Skills: {role.skills.join(', ') || 'None'}</div>
+      {!role.why && <div>Model: {role.model}</div>}
+    </>
+  )
+}
+
+function RoleLine({ title, role, onRole }: Pick<Props, 'onRole'> & { title: string; role: ChatRole }) {
   const { busy, error, ask } = useAsk()
-  const [kept, setKept] = useState(false)
   const listed = useApp(s => s.roles.some(one => one.id === role.id))
   const keep = () =>
     void ask(async () => {
       await api.post('/roles/' + encodeURIComponent(role.id) + '/keep')
-      setKept(true)
       await useApp.getState().loadRoles()
     })
-  const details = (
-    <>
-      <div>Tools: {role.tools.join(', ') || 'None'}</div>
-      <div>Servers: {role.servers.join(', ') || 'None'}</div>
-      <div>Skills: {role.skills.join(', ') || 'None'}</div>
-      <div>Model: {role.model}</div>
-    </>
-  )
+  const can = [
+    `Model: ${role.model}`,
+    role.tools.length === 1 ? '1 tool' : `${role.tools.length} tools`,
+    ...role.servers.map(one => `server ${one}`),
+    ...role.skills.map(one => `skill ${one}`),
+  ]
   if (!role.why)
     return (
       <details className="msg msg-from muted">
         <summary>{title}</summary>
-        {details}
+        {role.description && <div>{role.description}</div>}
+        <RoleDetails role={role} />
       </details>
     )
   return (
     <div className="msg msg-from" role="note">
-      <div>
-        <strong>{title}</strong> {role.why}
-        <div className="muted">{details}</div>
-        {role.kept || listed || kept ? (
+      <div className="role-offer">
+        <strong>
+          {role.kept || listed ? `${title} is on your Agents page` : `Keep ${title} for your other chats?`}
+        </strong>
+        <div>{role.why}</div>
+        <div className="muted">
+          {role.description && <div>{role.description}</div>}
+          <div>{can.join(' · ')}</div>
+          <details>
+            <summary>What it is told, and all it may use</summary>
+            <RoleDetails role={role} />
+          </details>
+        </div>
+        {role.kept || listed ? (
           <button type="button" className="usage-open" onClick={() => onRole?.(role.id)}>
-            Kept on the Agents page
+            Open it
           </button>
         ) : (
           <button type="button" className="btn btn-small" disabled={busy} onClick={keep}>

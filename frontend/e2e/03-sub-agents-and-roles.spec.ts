@@ -44,7 +44,7 @@ test('the lead hands a review to a Reviewer and its report comes back', async ({
   await expect(page.getByText('Reviewer → Orchestrator · report')).toBeVisible()
 })
 
-test('a role a sub-agent asks for is made at once and lands on the Agents page', async ({ page }) => {
+test('a role a sub-agent asks for is made at once, for its chat alone', async ({ page }) => {
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
@@ -54,9 +54,10 @@ test('a role a sub-agent asks for is made at once and lands on the Agents page',
   await expect(chat.getByText('The plan is ready.')).toBeVisible()
   await expect(chat.getByText('Create this role?')).toHaveCount(0)
 
+  await chat.getByText('Made a role for this chat: Documenter').click()
+  await expect(chat.getByText('Writes the docs.')).toBeVisible()
+
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
-  await page.getByRole('button', { name: /^Documenter/ }).click()
-  await expect(
-    page.getByRole('complementary', { name: 'Role Documenter' }).getByText('Created by an agent'),
-  ).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Planner/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Documenter/ })).toHaveCount(0)
 })

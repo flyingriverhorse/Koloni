@@ -351,8 +351,6 @@ class RoomsMixin:
             if existing := name_taken(session, name, ctx.cid):
                 raise ToolError(f"there is already a role named {existing.name}")
             name = free_name(session, name)
-            if known and not args.get("knows"):
-                known["topic"] = name
             if known and (taken := knows.folder_taken(session, project_id, known)):
                 raise ToolError(taken)  # (and its knowledge's folder)
             role = Role(
@@ -381,7 +379,9 @@ class RoomsMixin:
         return "succeeded", (
             f'created role "{name}" with tools: {", ".join(tools)}. '
             + ("It is an expert. " if known else "")
-            + "Open a sub-agent in it with spawn_agent."
+            + "Open a sub-agent in it with spawn_agent. Only this chat has it: once it did its "
+            "job well and would help in other chats, or the user wants to keep it, propose it "
+            "with suggest_role."
         )
 
     def _create_role_args(self: "AgentRunner", args: dict) -> tuple[str, list[str], dict | None]:

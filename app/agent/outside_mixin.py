@@ -633,7 +633,7 @@ class OutsideMixin:
             ctx, call_id, "mcp", shown, facts, look=look, args=args, where=where, keep=keep
         )
         # As the server stands now: the user may have changed it while its judge looked.
-        now_found = self._mcp(ctx).get(name)
+        now_found = self._mcp(self._bounded(ctx)).get(name)
         if now_found is None:
             raise ToolError(f"{name} is no longer available")
         server, tool = now_found

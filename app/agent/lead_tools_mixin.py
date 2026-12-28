@@ -178,7 +178,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
         with self._factory() as session:
-            if chat_roles.ready(session, ctx.cid):
+            # (from the start where it may make one: a CLI's tools are listed once)
+            if "create_role" in ctx.tools or chat_roles.ready(session, ctx.cid):
                 schemas.append(SUGGEST_ROLE_SCHEMA)
             named = self._opens_agents(ctx) and self._said_in_chat(session, ctx.run_id)
             if named:  # (closed again too)

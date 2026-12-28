@@ -254,8 +254,14 @@ When no role fits, an agent can make one just for this chat. Open **Made a role 
 MCP servers, skills and model. It can only use tools, servers and skills its maker still has and you have switched on.
 Its model must be open to agents. This also applies to experts.
 
-After an agent finishes work in that role, the Orchestrator can suggest keeping it. The chat shows why.
-Press **Keep this role** to add it to **Agents** for every chat. Otherwise deleting the chat deletes the role.
+If the role did its job well and would help elsewhere, the Orchestrator asks whether to keep it. The same happens if you
+say you want the role again, for example: *I will check price lists like this often, I want a role for it.*
+
+The question says why. Open **What it is told, and all it may use** to read the role's instructions, tools and sources first.
+**Keep this role** adds it to **Agents** for every chat, with no more than what is shown there. If its maker has lost a
+tool since, or its model is closed to agents now, the role goes without it. If you do nothing, the role goes when the
+chat is deleted. What an expert learned stays on the project's **Knowledge** page.
+
 If a name is taken only in another chat, the new role gets a number, including when you create it on **Agents**.
 
 ## History

@@ -15,7 +15,7 @@ from app.checked.proof import LISTED_CALL
 from app.db.models import Agent, Compare, FileChange, Merge, Message, Role, ToolCall
 from app.llm.providers import is_on, list_providers
 from app.llm.told_changes import on_record
-from app.teams.roles import title_of
+from app.teams.roles import lasting_job, title_of
 from app.teams.team import guide, on_list
 
 DAYS = 30
@@ -132,7 +132,7 @@ def rows(
     skill given to its agents, with how many of them read it (`used`). `to_choose`: each model by
     the name an agent picks it by (`_to_choose`), not the one that answered."""
     ended = [
-        Agent.role_name.not_in(select(Role.name).where(Role.chat_id.is_not(None))),
+        lasting_job(),
         Agent.started_at.is_not(None),
         Agent.ended_at >= _utc(since),
         Agent.status.in_(("completed", "failed", "cancelled", "interrupted")),

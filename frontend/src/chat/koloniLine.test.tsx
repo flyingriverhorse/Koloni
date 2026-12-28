@@ -24,6 +24,9 @@ test('a chat role unfolds, and only its proposal can be kept and opened on Agent
   const role = {
     id: 'abc',
     kept: false,
+    description: 'Checks texts.',
+    instructions: 'Name every typo.',
+    sources: ['docs/'],
     tools: ['read_file'],
     servers: ['docs'],
     skills: ['proof'],
@@ -37,12 +40,21 @@ test('a chat role unfolds, and only its proposal can be kept and opened on Agent
   expect(screen.getByText('Tools: read_file')).toBeVisible()
   const proposal = { ...line('Checker'), id: 'm2', chat_role: { ...role, why: 'It caught a typo.' } }
   rerender(<KoloniLine message={proposal} onRole={onRole} />)
-  for (const word of ['Checker', 'It caught a typo.', 'Servers: docs', 'Skills: proof', 'Model: Fast / deep'])
+  for (const word of [
+    'Keep Checker for your other chats?',
+    'It caught a typo.',
+    'Checks texts.',
+    'Model: Fast / deep · 1 tool · server docs · skill proof',
+  ])
+    expect(screen.getByText(word)).toBeVisible()
+  await userEvent.click(screen.getByText('What it is told, and all it may use'))
+  for (const word of ['Name every typo.', 'Learns from: docs/', 'Tools: read_file'])
     expect(screen.getByText(word)).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Keep this role' }))
   expect(asked).toHaveBeenCalledWith('/api/roles/abc/keep', expect.objectContaining({ method: 'POST' }))
   expect(loadRoles).toHaveBeenCalledOnce()
-  await userEvent.click(await screen.findByRole('button', { name: 'Kept on the Agents page' }))
+  rerender(<KoloniLine message={{ ...proposal, chat_role: { ...proposal.chat_role, kept: true } }} onRole={onRole} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Open it' }))
   expect(onRole).toHaveBeenCalledWith('abc')
   expect(screen.queryByText('Keep this role')).toBeNull()
 })

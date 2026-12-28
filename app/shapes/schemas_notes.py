@@ -9,6 +9,9 @@ from pydantic import BaseModel, ConfigDict
 
 class ChatRoleOut(BaseModel):
     id: str
+    description: str = ""
+    instructions: str = ""
+    sources: list[str] = []
     tools: list[str]
     servers: list[str]
     skills: list[str]

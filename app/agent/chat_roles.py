@@ -4,10 +4,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
-from app.db.models import Agent, Message, Provider, Role, Run
-from app.memory import knowledge
+from app.db.models import Agent, Message, ProjectKnowledge, Provider, Role, Run
+from app.memory import knowledge, knows
 from app.teams.roles import (
     EXPERT_TILES,
+    LEARN,
     effective_tools,
     enabled_grants,
     find_role,
@@ -69,25 +70,47 @@ def ready(session: Session, cid: str) -> list[Role]:
     )
 
 
-def row(session: Session, ctx: Ctx, role: Role, why: str = "") -> Message:
-    """Save the page's line in the same transaction as the role or its proposal."""
-    session.flush()
+def may_keep(session: Session, role: Role) -> tuple[list[str], list[str], list[str]]:
+    """What `role` may be kept with now: no learning from a web its maker reaches no more."""
+    tools, servers, skills = enabled_grants(session, role)
+    maker = session.get(Role, role.maker_id) if role.maker_id else None
+    web = set(enabled_grants(session, maker)[0]) if maker else set()
+    if any(knowledge.web_tools(knows.knowledge_of(one)) - web for one in _known(session, role)):
+        tools = [one for one in tools if one != LEARN]
+    return tools, servers, skills
+
+
+def _known(session: Session, role: Role) -> list[ProjectKnowledge]:
+    ids = [one["knowledge_id"] for one in role.knows or []]
+    return list(session.scalars(select(ProjectKnowledge).where(ProjectKnowledge.id.in_(ids))))
+
+
+def shown(session: Session, role: Role, why: str) -> dict:
+    """What the page shows of a chat's role: all that keeping it keeps, its instructions too."""
     tools, servers, skills = enabled_grants(session, role)
     provider = session.get(Provider, role.provider_id) if role.provider_id else None
-    data = {
+    return {
         "id": role.id,
         "why": why,
+        "description": role.description,
+        "instructions": role.instructions,
         "tools": tools,
         "servers": servers,
         "skills": skills,
+        "sources": [one for known in _known(session, role) for one in known.sources],
         "model": f"{provider.name} / {role.model_id}" if provider else "Automatic",
     }
+
+
+def row(session: Session, ctx: Ctx, role: Role, why: str = "") -> Message:
+    """Save the page's line in the same transaction as the role or its proposal."""
+    session.flush()
     note = Message(
         conversation_id=ctx.cid,
         run_id=ctx.run_id,
         role="koloni",
         content=role.name if why else f"Made a role for this chat: {role.name}",
-        blocks={"chat_role": data},
+        blocks={"chat_role": shown(session, role, why)},
     )
     session.add(note)
     session.flush()
@@ -102,5 +125,8 @@ def suggest(session: Session, ctx: Ctx, args: dict) -> Message:
         raise ToolError("say why in one sentence")
     role = find_role(session, name, ctx.cid) if isinstance(name, str) else None
     if role is None or role not in ready(session, ctx.cid):
-        raise ToolError("choose a role of this chat that finished work and has not been proposed")
+        raise ToolError(
+            "choose a role made in this chat whose agent finished its work and that was not "
+            "proposed yet"
+        )
     return row(session, ctx, role, " ".join(why.split()))

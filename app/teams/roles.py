@@ -9,7 +9,7 @@ from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.computer import base as computer
-from app.db.models import Category, Flag, McpServer, Role, Skill
+from app.db.models import Agent, Category, Flag, McpServer, Role, Run, Skill
 
 # view_image reads a file too, so whoever reads files is given it.
 READ = ("list_dir", "read_file", "search", "view_image")
@@ -734,12 +734,13 @@ def name_key(name: str) -> str:
 def grants(session: Session, role: Role) -> tuple[list[str], list[str], list[str]]:
     """Intersect the whole chain by ID so replacing a maker never restores its grants."""
     tools, servers, skills = role.tools, role.mcp, role.skills
+    # (an expert's own tiles need none of its maker's: `chat_roles.give`)
+    own = EXPERT_TILES if role.knows else ()
     while role.chat_id is not None:
         maker = session.get(Role, role.maker_id) if role.maker_id else None
         if maker is None or maker.chat_id not in (None, role.chat_id):
             return [], [], []
-        # (an expert's own tiles need none of its maker's: `chat_roles.give`)
-        tools = effective_tools(tools, [*maker.tools, *(EXPERT_TILES if role.knows else ())])
+        tools = effective_tools(tools, [*maker.tools, *own])
         servers = [name for name in servers if name in maker.mcp]
         skills = [name for name in skills if name in maker.skills]
         role = maker
@@ -760,6 +761,12 @@ def enabled_grants(session: Session, role: Role) -> tuple[list[str], list[str], 
         enabled = set(session.scalars(select(Skill.name).where(Skill.enabled)))
         skills = [one for one in skills if one in enabled]
     return [one for one in tools if one not in off], servers, skills
+
+
+def lasting_job():
+    """Of an agent's row: its role is none that a chat made for itself."""
+    here = select(Role.id).join(Run, Run.conversation_id == Role.chat_id)
+    return ~here.where(Run.id == Agent.run_id, Role.name == Agent.role_name).exists()
 
 
 def visible(chat_id: str | None):
