@@ -208,6 +208,17 @@ class NativeMixin:
             provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             return provider is not None and closed_to_agents(provider, ctx.model_name)
 
+    def _some_closed(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether agents may not use every model of this agent's provider: which of its rows a
+        CLI's own name for a model ("opus") means, KOLONİ cannot tell."""
+        with self._factory() as session:
+            provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
+            return provider is not None and (
+                bool(provider.only_listed)
+                or closed_to_agents(provider, ctx.model_name)
+                or any(closed_to_agents(provider, one["name"]) for one in provider.models or [])
+            )
+
     def _native_refused(self: "AgentRunner", ctx: Ctx) -> str | None:
         """Why this agent cannot work as a CLI with tools of its own here, before anything is made
         for it; None where it can. Refused: a chat with no folder; a role not allowed both to write
