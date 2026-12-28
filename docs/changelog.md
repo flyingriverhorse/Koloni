@@ -28,6 +28,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](agents/roles.md)).
 - **Chat**: KOLONİ ticks the steps in an approved plan's document itself, as the Orchestrator marks them done in the list. Before, the Orchestrator had to change the file for each step, and could forget. In a design's document it still marks them ([docs](use/plan-first.md#the-document)).
 - **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
 
 ### Fixed
 

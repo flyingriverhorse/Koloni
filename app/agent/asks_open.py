@@ -1,5 +1,6 @@
-"""A question an agent put to the user from its CLI - `ask_user`, `ask_secret` over
-its MCP bridge - stays the user's when the CLI lets go of the call: its turn over (live, Codex as
+"""A question an agent put to the user from its CLI over its MCP bridge - `ask_user`, an
+`ask_secret` that waits (its second call for a name: `secret_cards`) - stays the user's when the CLI
+lets go of the call: its turn over (live, Codex as
 the Orchestrator ended its turn 179 s after asking, KOLONİ closed the question, and its end check
 went on with the work the user had been asked about), or the call given up
 (`model_session._given_up`). Its wait goes on apart from the call (`held`); the agent's turn waits
@@ -7,7 +8,7 @@ for it before any end check (`answers_out.woken`), and the agent is started agai
 answer, as a note. Meanwhile it opens no more work (`refused`). A Stop, the agent's work ending, or
 a restart closes it unanswered, and the chat says so (`closed`, `said_on_restart`).
 `ask_secret`'s value never travels this way: the note carries the call's result, which names the
-variable only (`SECRET_GIVEN`), hidden as every result is (`_run_call`)."""
+variable only (`secret_cards.GIVEN`), hidden as every result is (`_run_call`)."""
 
 import asyncio
 import contextlib
@@ -87,7 +88,8 @@ def what(name: str, arguments: str) -> str:
 
 
 def waits(runner: "AgentRunner", ctx: "Ctx", but: str = "") -> bool:
-    """Whether a question call of this agent's in this turn (but `but`) is open."""
+    """Whether a question call of this agent's in this turn (but `but`) is open - not a secret's
+    card, which holds nothing."""
     if any(agent == ctx.agent_id and one != but for one, (agent, _) in _LATER.items()):
         return True
     with runner._factory() as session:
@@ -96,7 +98,7 @@ def waits(runner: "AgentRunner", ctx: "Ctx", but: str = "") -> bool:
                 select(ToolCall.id)
                 .where(ToolCall.run_id == ctx.run_id, ToolCall.agent_id == ctx.agent_id)
                 .where(ToolCall.name.in_(QUESTIONS), ToolCall.status.in_(("pending", "running")))
-                .where(ToolCall.id != but)
+                .where(ToolCall.id.not_in([but, *runner._secret_asks]))
                 .limit(1)
             )
             is not None
@@ -226,17 +228,21 @@ def only_answers(runner: "AgentRunner", ctx: "Ctx") -> bool:
     return bool(unread) and set(unread) <= _NOTES
 
 
+def a_question(call: ToolCall) -> bool:
+    """Whether an open call is a question of the user's: an ask_user, a secret's card ("pending") -
+    not an ask_secret that waits for such a card's answer ("running")."""
+    return call.name == "ask_user" or call.name == "ask_secret" and call.status == "pending"
+
+
 def heard(session, calls: list[ToolCall]) -> set[str]:
     """Of these open question calls, those the user had answered: their agent had not read it yet
-    (a card's call is "running" from the user's word on; an ask_user's, its question's record)."""
-    asked = [c.id for c in calls if c.name == "ask_user"]
+    (a secret's card is over with the user's word: an open one has none)."""
     answered = session.scalars(
         select(Question.tool_call_id).where(
-            Question.tool_call_id.in_(asked), Question.status == "answered"
+            Question.tool_call_id.in_([c.id for c in calls]), Question.status == "answered"
         )
     )
-    others = {c.id for c in calls if c.name in QUESTIONS - {"ask_user"} and c.status == "running"}
-    return {*answered, *others}
+    return set(answered)
 
 
 def closed(session, calls: list[ToolCall], answered: set[str]) -> list[str]:
@@ -268,6 +274,7 @@ def said_on_restart(session_factory) -> None:
             .join(Run, Run.id == ToolCall.run_id)
             .where(ToolCall.name.in_(QUESTIONS), ToolCall.status.in_(("pending", "running")))
         ).all()
+        open_ = [(call, cid) for call, cid in open_ if a_question(call)]
         answered = heard(session, [call for call, _cid in open_])
         for call, cid in open_:
             said = RESTARTED_UNREAD if call.id in answered else RESTARTED

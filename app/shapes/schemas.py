@@ -1474,6 +1474,8 @@ class BoardAgent(BaseModel):
     # Of its questions, its own: not KOLONİ's card about it (`Question.leave`). Only
     # these are said as the agent asking.
     own_questions: int
+    # Its cards for a secret, open while it works on.
+    secrets: int
 
 
 class BoardTurn(BaseModel):

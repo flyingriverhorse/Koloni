@@ -6021,6 +6021,8 @@ export interface components {
             questions: number;
             /** Role */
             role: string;
+            /** Secrets */
+            secrets: number;
             sign: components["schemas"]["SignOut"] | null;
             /** Status */
             status: ("proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted") | "waiting_approval";
