@@ -33,7 +33,7 @@ took back is left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. 25 ready roles are gone; one you changed stays. |
+| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. 25 ready roles are gone; one you changed stays, and a **Worker** is new. The Orchestrator makes no roles any more: you do. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
@@ -56,10 +56,15 @@ Take care when sharing your screen.
 **Tools you switched off stay off.** The switches now cover more tools and also limit what a CLI run Native can do
 ([the switches](../tools/built-in.md#the-switches)).
 
-**25 ready roles are gone.** KOLONİ comes with the Orchestrator, Coder, Tester, Reviewer, Security reviewer and
-Researcher ([the roles](../agents/roles.md#the-roles)). The others, and the MLflow and Databricks experts, are deleted where
+**25 ready roles are gone, and one is new.** KOLONİ comes with the Orchestrator, Coder, Worker, Tester, Reviewer, Security
+reviewer and Researcher ([the roles](../agents/roles.md#the-roles)). The others, and the MLflow and Databricks experts, are deleted where
 you left them as they came, switched on or off.
 
+- Work on code goes to the **Coder** now, also what the Debugger, DevOps or the data roles did. Documents, translations,
+  decks and designs go to the new **Worker**.
+- A role of your own named Worker stays, and KOLONİ adds none beside it. Give yours another name, and KOLONİ's comes at
+  the next start.
+- A slash command of your own named `/worker`: rename it, as the box takes `/worker` for the role.
 - One you changed (its words, tools, model, limits or category) stays as a role of your own. Delete it on **Agents** if
   you do not need it.
 - Old chats keep what those agents did. The Orchestrator cannot go on with such an agent; it opens another.

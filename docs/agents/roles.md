@@ -23,18 +23,19 @@ You steer it in three ways:
 
 The Orchestrator is always on. Every other role can be switched off.
 
-KOLONİ comes with six roles. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web and open sub-agents too.
+KOLONİ comes with seven roles. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web and open sub-agents too.
 
 | Role | What it is for |
 |---|---|
 | **Orchestrator** ✎ ▶ | Talks with you and carries the work, alone or by handing parts on |
-| **Coder** ✎ ▶ | Does any piece of work it is handed, start to end: code first, also documents, translations, decks, designs, data, CI and dependencies |
+| **Coder** ✎ ▶ | Writes and changes code: features, faults, refactoring, tests, data and models, databases, CI and dependencies |
+| **Worker** ✎ ▶ | Does any other piece of work from start to end: documents, letters, translations, slide decks, designs, checking a list, working something out |
 | **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
 | **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
 
-You need no role for each kind of work: a Coder also translates, draws a deck or reads your data. For a role of your own,
+You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
 such as a translator that knows your words, press [**New role**](#a-new-role). The Orchestrator makes none.
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
@@ -43,8 +44,8 @@ nothing more is wrong. A later look keeps to what was mended: what it finds new 
 To-do list. All this takes longer: say so where you want it quick. What is only a matter of taste may stay, and the answer
 names it.
 
-A role of your own that already had the name of a new built-in one keeps it; the built-in one then has "(built-in)"
-after its name.
+A role of your own that already had the name of a new one of KOLONİ's keeps it. KOLONİ's is then not added until you give
+yours another name. Where both were there before, KOLONİ's has "(built-in)" after its name.
 
 ## The page
 
