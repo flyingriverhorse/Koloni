@@ -8,6 +8,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
+- **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](tools/built-in.md)).
+- **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](use/workspace.md#a-file)).
 - **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. What waits for you comes first, with **Approve** and **Reject**. Where nothing changed it shows the project's README ([docs](use/workspace.md#the-workspace)).
 - **Workspace**: go through a file's changes with two arrows, and see in the whole file where lines were removed. A press on the mark shows them.
 - **Workspace**: click a line's number, or drag over several, and press **Ask about these lines** to put them into your message. A box goes to a line by its number.
@@ -43,6 +45,12 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: messages reach agents by the name and short ID on a report, such as `Coder 2 #e9c744` ([docs](tools/built-in.md)).
+- **Source control**: the **Changes** count matches the file list, including individual files in new folders ([docs](use/source-control.md#everyday-use)).
+- **Chat**: click `shop.js:12` to open the only file named `shop.js` in the project at line 12. An extension alone stays plain text ([docs](use/workspace.md#a-file)).
+- **Workspace**: added lines in Windows files no longer show an extra `\r` at the end ([docs](use/workspace.md#a-file)).
+- **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](use/source-control.md#fetch-pull-and-push)).
+- **Source control**: when you ask about lines across files in a commit, only files named like secrets have their values hidden ([docs](use/source-control.md)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
 - **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](automation/todo.md#working-through-to-do)).

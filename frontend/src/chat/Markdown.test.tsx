@@ -297,6 +297,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
   ])('%s in backticks, as models write a path, opens it as a link to it does', async (text, key, lines) => {
     inShop()
     const read = reads(true)
+    if (!key.includes('/')) read.mockResolvedValueOnce({ paths: [key], more: false })
     const { container } = render(<Markdown>{`See \`${text}\`.`}</Markdown>)
     expect(container.querySelector('button code.md-path')).toHaveTextContent(text)
     await userEvent.click(screen.getByRole('button', { name: text }))
@@ -304,7 +305,33 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key, lines }))
   })
 
+  test('a bare name is looked up only on press and opens the one exact match at its line', async () => {
+    inShop()
+    const read = reads(true).mockResolvedValueOnce({ paths: ['src/shop.js', 'shop.json', 'myshop.js'], more: false })
+    render(<Markdown>{'See `shop.js:12` and `shop.js:15`'}</Markdown>)
+    expect(read).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'shop.js:12' }))
+    expect(read).toHaveBeenNthCalledWith(1, '/projects/p1/files/find?name=shop.js')
+    expect(useApp.getState().filesAt).toMatchObject({ key: 'src/shop.js', lines: { from: 12, to: 12 } })
+  })
+
   test.each([
+    { paths: ['shop.json'], more: false },
+    { paths: ['shop.js', 'src/shop.js'], more: false },
+    { paths: ['src/shop.js'], more: true },
+  ])('a missing or uncertain name stays shut for %o', async found => {
+    inShop()
+    const read = reads(true).mockResolvedValueOnce(found)
+    render(<Markdown>{'`shop.js:12`'}</Markdown>)
+    await userEvent.click(screen.getByRole('button'))
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(shown()).toBeUndefined()
+  })
+
+  test.each([
+    '.js',
+    '.json:12',
     'src/',
     'src/**/*.ts',
     'and/or',

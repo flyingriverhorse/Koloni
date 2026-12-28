@@ -73,6 +73,13 @@ const line = (n: number) => document.querySelector(`[data-line="${n}"]`) as HTML
 const number = (n: number) => line(n).querySelector('.diff-no')!
 const file = () => userEvent.click(screen.getByRole('button', { name: 'File' }))
 
+test('a shown text file opens on its whole text even when it has changes', async () => {
+  viewer({ path: 'src/shop.js', shown: true })
+  await waitFor(() => expect(line(39)).not.toBeNull())
+  expect(line(39)).toHaveTextContent('line 40')
+  expect(document.querySelector('.line-whole')).toBeInTheDocument()
+})
+
 test('it opens on what changed alone, the rest folded; its name says what became of it', async () => {
   viewer()
   expect(await screen.findByText('changed, 2 added, 3 removed, by Coder')).toBeInTheDocument()
@@ -156,6 +163,20 @@ test('lines are picked by their numbers - one, more with Shift or by dragging - 
   fireEvent.keyDown(line(2), { key: 'Escape' })
   window.removeEventListener('keydown', page)
   expect(document.querySelector('.line-picked')).toBeNull()
+})
+
+test.each([false, true])('removed numbers pick the old lines only, split %s', async split => {
+  localStorage.setItem('koloni-diff-split', String(split))
+  viewer()
+  await waitFor(() => expect(all('.diff-del .diff-no')).toHaveLength(3))
+  const [, first, last] = all('.diff-del .diff-no')
+  fireEvent.mouseDown(first)
+  fireEvent.mouseOver(last, { clientY: 20 })
+  fireEvent.mouseUp(window)
+  expect(all('.line-picked .diff-text').map(el => el.textContent)).toEqual(['line 20', 'line 21'])
+  await userEvent.click(screen.getByRole('button', { name: 'Ask about these lines' }))
+  await waitFor(() => expect(Object.values(useApp.getState().drafts).join()).toContain('src/a.py:20–21 (removed)'))
+  expect(Object.values(useApp.getState().drafts).join()).toContain('line 20\nline 21')
 })
 
 test('a line is gone to by its number; one folded away is shown in the whole file; what is no line is refused', async () => {

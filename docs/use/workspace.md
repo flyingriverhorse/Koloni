@@ -479,7 +479,8 @@ agents changed: your own edits are not listed. The same is shown when git does n
   named like a secret.
 - **The two arrows** go to the change before and the next one.
 - **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
-  message, with the file's name. In the box you can type a line, or lines such as `34-37`. When the lines you picked change
+  message with the file's name. Pick removed lines by their old numbers and the quote says **(removed)**.
+  In the box you can type a line, or lines such as `34-37`. When the lines you picked change
   in the file, they are no longer picked. Of a file named like a secret, or that was before it was
   renamed, no value goes: of a `.env` the names do, `API_KEY=***`, and any other line is `***`. To give an agent such a file's
   text, [attach the file](attachments.md).
@@ -487,12 +488,15 @@ agents changed: your own edits are not listed. The same is shown when git does n
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
   agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
 
-**What an agent shows you** opens in a tab. It comes to the front while you look at the Canvas or the Workspace. While you
+**What an agent shows you** opens in a tab. An agent can show you text files such as `.js` and `.json` up to 256 KB,
+unless their names mark them as secrets. The tab comes to the front while you look at the Canvas or the Workspace. While you
 read a file it waits in its tab, with a mark. A change that waits for you only gets a marked tab: its card in the chat asks
 you already.
 
 **Files also open** from their name in an answer, a link or in backticks (`src/shop.py:12` opens at line 12), from the small window of
-[Source control](source-control.md), and with **Open file** on its full page.
+[Source control](source-control.md), and with **Open file** on its full page. Click `shop.js:12` to open line 12 when
+exactly one file in the project has that name. If the search is incomplete or several files match, use the full path.
+An extension alone, such as `.js`, stays plain text.
 
 **The tabs**: **×**, or Delete on the keyboard, closes one. From three files on there is **Close all**. Esc goes back to the
 Canvas. **Full width** closes the chat, and **Hide files** closes the list. In a narrow window, or on a phone, **Chat** and **Canvas** are a tab each, and the list

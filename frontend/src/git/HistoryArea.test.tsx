@@ -166,6 +166,7 @@ describe('History', () => {
     const asked = line.closest('[data-ask]')
     expect(asked).toHaveAttribute('data-ask', 'src/calc.py')
     expect(asked).toHaveAttribute('data-ask-commit', sha('a').slice(0, 7))
+    expect(asked?.parentElement?.closest('[data-ask=""]')).toHaveAttribute('data-ask-commit', sha('a').slice(0, 7))
     expect(reads(get, 'big.py')).toBe(0)
     await userEvent.click(card.getByText('big.py'))
     expect(await card.findByText('too large to show: over 256 KB')).toBeInTheDocument()

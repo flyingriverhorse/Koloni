@@ -73,7 +73,7 @@ export function CommitFiles({ projectId, sha }: { projectId: string; sha: string
   if (files.length === 0)
     return <p className="scm-note">No file to show: it changed none, or only links and submodules.</p>
   return (
-    <div className="scm-commit-files">
+    <div className="scm-commit-files" data-ask="" data-ask-commit={sha.slice(0, 7)}>
       {files.slice(0, MOST_FILES).map((file, n) => (
         <CommitFile key={file.path} projectId={projectId} sha={sha} file={file} first={n === 0} />
       ))}
@@ -109,7 +109,7 @@ function CommitFile({
       </summary>
       {/* (Selected lines can be asked about - slice 80 -, as of this commit: the file may not stand so any more.) */}
       {open && (
-        <div data-ask={file.path} data-ask-commit={sha.slice(0, 7)}>
+        <div data-ask={file.path} data-ask-was={file.was} data-ask-commit={sha.slice(0, 7)}>
           <FileDiff projectId={projectId} path={file.path} of={`ref=${sha}`} />
         </div>
       )}

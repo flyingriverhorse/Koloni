@@ -27,6 +27,7 @@ from app.workspace import (
     attachments,
     has_other_names,
     is_secret,
+    stray_in_koloni,
 )
 from app.workspace.project_view import UNREAD_FOLDERS, _is_link
 
@@ -148,7 +149,7 @@ PDF_HEADERS = {
 
 # The documents no frame loads: on a keyless door, served only with the page's
 # key (`api.deps.keyed_if_read_by_the_app`).
-KEYED = frozenset(TYPES[end] for end in (".docx", ".xlsx", ".pptx"))
+KEYED = frozenset({"text/plain", TYPES[".docx"], TYPES[".xlsx"], TYPES[".pptx"]})
 # (A document's or a pdf's answer is the app's own page's to read, no other site's.)
 SAME_ORIGIN = {"Cross-Origin-Resource-Policy": "same-origin"}
 
@@ -293,9 +294,9 @@ def _lines(session: Session, cid: str) -> list[dict]:
     out = []
     for key, line in lines.items():
         change = live.get(key)
-        if kind_of(line["path"]) is None or (change is not None and change.kind == "delete"):
+        if change is not None and change.kind == "delete":
             continue
-        out.append({**line, "kind": kind_of(line["path"]), "change": change})
+        out.append({**line, "kind": kind_of(line["path"]) or "text", "change": change})
     return out
 
 
@@ -427,6 +428,11 @@ def serve(
     if line is None:
         raise Refused(404, "no such view in this conversation")
     rel = posixpath.join(posixpath.dirname(line["path"]), _vetted(name))
+    if line["kind"] == "text":
+        if rel != line["path"]:
+            raise Refused(404, "no such file")
+        text = _text(_where(root, copy_of, line), rel)
+        return text.encode("utf-8"), "text/plain"
     change = _live(_changes(session, cid)).get(_key(rel))
     if change is not None and change.kind == "delete":
         raise Refused(404, "no such file")
@@ -460,15 +466,22 @@ def serve(
     return data, kind
 
 
+def _text(ws: Workspace, rel: str) -> str:
+    from app.workspace import project_files
+
+    if stray_in_koloni(rel):
+        raise Refused(404, "not a project file")
+    read = project_files.text_of(str(ws.root), rel)
+    if read["too_large"]:
+        raise Refused(413, "too large to show")
+    if read["binary"] or "\0" in read["text"]:
+        raise Refused(404, "not a text file")
+    return read["text"]
+
+
 def check_shown(ws: Workspace, path: str) -> str:
     """The project path of a file an agent asks to show; WorkspaceError says why not."""
     target = ws.resolve(path)  # never outside the project, by any name or link
-    if kind_of(target.name) is None:
-        raise WorkspaceError(
-            f"{path!r} is not a kind that can be shown: a page (.html, .htm), a drawing "
-            "(.svg), a note (.md), a picture (.png, .jpg, .gif, .webp), a draw.io diagram "
-            "(.drawio, .drawio.xml, .dio) or a document (.pdf, .docx, .xlsx, .pptx)"
-        )
     if not target.is_file():
         raise WorkspaceError(f"{path!r} does not exist")
     if has_other_names(target):
@@ -477,4 +490,10 @@ def check_shown(ws: Workspace, path: str) -> str:
         # The view never serves a secret, by any part of its path (`read_file`): a page
         # beside it could send it on, and shown it would not be there.
         raise WorkspaceError(f"{path!r} is a secret file (keys, passwords): it is never shown")
-    return ws.rel(target)
+    rel = ws.rel(target)
+    if kind_of(rel) is None:
+        try:
+            _text(ws, rel)
+        except Refused as exc:
+            raise WorkspaceError(f"{path!r}: {exc}") from None
+    return rel

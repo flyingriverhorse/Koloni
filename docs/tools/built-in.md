@@ -23,7 +23,7 @@ These are the groups and names of a role's **Tools** tab.
 | **List folders**, **Read files**, **Search** | Look round the project. A read outside it is judged |
 | **Look at images** | Shows the agent a picture of the project, where its model takes images |
 | **Write files**, **Edit files** | Create, replace or change files. Judged: a file that steers agents, a secret file, a file outside the project ([which](../use/permissions.md#a-file-step-outside-the-ordinary)) |
-| **Show you a file** | Puts a file before you, beside the chat. Every agent may, at its own work, whatever its tiles; its [switch](#the-switches) takes it from all |
+| **Show you a file** | Opens a file beside the chat, including project text files up to 256 KB. Files named like secrets stay hidden. Every agent can use it during its own work unless you turn off its [switch](#the-switches) |
 | **Diagram pictures** | Draws a `.drawio` file as a PNG or SVG beside it |
 
 **Read attached files** (code, PDF, Word) has no tile: only its [switch](#the-switches).
@@ -87,7 +87,7 @@ A browser of the agents' own, not yours.
 | **New roles** | Makes a role, at once |
 | **New skills** | Adds a skill. Judged, and so are its scripts at each run until you let them run |
 | **Ask questions** | The Orchestrator's come to you; an agent's go to the Orchestrator |
-| **Message agents**, **Discussions** | Talk with other agents ([Discussions](../agents/discussions.md)) |
+| **Message agents**, **Discussions** | Agents can send a message using the name and short ID on a report, such as `Coder 2 #e9c744`, or join [discussions](../agents/discussions.md) |
 | **Leave notes**, **Read notes** | One notebook that the agents of an answer share |
 
 ### To-do

@@ -17,6 +17,7 @@ export interface Picked {
   part?: boolean
   /** All of them lines a change removed: numbered as they were before it. */
   removed?: boolean
+  files?: { path: string; was: string | null; text: string }[]
 }
 
 /** The agent whose change to the file is the last on record, as the screen names it, and whether it is at work still. */
@@ -34,7 +35,7 @@ export const WROTE: ReadonlySet<string> = new Set(['taken in', 'waiting'])
 
 /** Where a quote is from: its file and lines, and its commit or the branch; '' of a message. */
 function whereOf({ path, from, to, commit, removed }: Picked, branch: string | null): string {
-  if (!path) return commit ? `From commit ${commit}` : '' // (alone, "commit ab12cd3:" reads as an order)
+  if (!path) return commit ? `From commit ${commit}${removed ? ' (removed)' : ''}` : ''
   const range = from === null ? '' : to === null || to === from ? `:${from}` : `:${from}–${to}`
   // (R125: on which branch, where the project is in git - the Orchestrator may be on another)
   const of = commit ? ` in commit ${commit}` : branch ? ` on ${branch}` : ''
@@ -73,10 +74,10 @@ export async function writerOf(path: string): Promise<Writer | null> {
 const NOT_QUOTED = '(KOLONİ did not answer: the lines are not quoted)'
 
 /** A file's lines as the message is given them: of one named like a secret, now or before a rename, the names alone, each value `***`. */
-export async function given({ path, commit, was, part, text }: Picked): Promise<string> {
-  if (!path && !commit) return text
+export async function given({ path, commit, was, part, text, files }: Picked): Promise<string> {
+  if (!path && !commit && !files) return text
   return api
-    .post<{ text: string }>('/quote', { path, was, part: part ?? false, text })
+    .post<{ text: string }>('/quote', { path, was, part: part ?? false, text, files })
     .then(said => said.text)
     .catch(() => NOT_QUOTED)
 }
@@ -124,6 +125,9 @@ const allRemoved = (lines: Element[]) =>
 
 /** The last line of a selection that ends in `last`: one that ends at a line's very start - a triple click - is of those before it. */
 function endOf(range: Range, last: Element, all: Element[]): Element {
+  if (last.matches('.diff-half') && !all.includes(last)) {
+    return all.find(line => line.parentElement === last.parentElement) ?? last
+  }
   const into = last.ownerDocument.createRange()
   into.setStart(last, 0)
   into.setEnd(range.endContainer, range.endOffset)
@@ -131,20 +135,45 @@ function endOf(range: Range, last: Element, all: Element[]): Element {
 }
 
 const drawn = (line: Element) => line.querySelector('.diff-text')?.textContent ?? ''
+function lineOf(root: Element, node: Node) {
+  const line = (node instanceof Element ? node : node.parentElement)?.closest(LINE)
+  return line && root.contains(line) ? line : null
+}
+
+function filesOf(lines: Element[]): Picked['files'] {
+  const files: NonNullable<Picked['files']> = []
+  for (const line of lines) {
+    const file = line.closest('[data-ask]')
+    const path = file?.getAttribute('data-ask')
+    if (!file || !path) return undefined
+    const last = files.at(-1)
+    const was = file.getAttribute('data-ask-was')
+    if (last && last.path === path && last.was === was) last.text += '\n' + drawn(line)
+    else files.push({ path, was, text: drawn(line) })
+  }
+  return files
+}
 
 /**
  * The lines a selection covers in a file view or a diff under `root` (`.diff-line`, or a side's `.diff-half`), read from
  * their text alone - never the numbers or the +/- beside them. Outside such lines, the selection's own text.
  */
 export function linesIn(root: Element, range: Range, said: string): Omit<Picked, 'path' | 'commit' | 'was'> {
-  const lineOf = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest(LINE) ?? null
-  const first = lineOf(range.startContainer)
-  let last = lineOf(range.endContainer)
-  if (!first || !last || !root.contains(first) || !root.contains(last))
-    return { from: null, to: null, text: said, part: true }
+  const first = lineOf(root, range.startContainer)
+  let last = lineOf(root, range.endContainer)
+  if (!first || !last) return { from: null, to: null, text: said, part: true }
   const all = linesOf(root, first)
   if (last !== first) last = endOf(range, last, all)
   const lines = all.slice(all.indexOf(first), all.indexOf(last) + 1).filter(line => line?.querySelector('.diff-text'))
+  if (root.matches('[data-ask=""][data-ask-commit]')) {
+    return {
+      from: null,
+      to: null,
+      text: lines.map(drawn).join('\n'),
+      files: filesOf(lines),
+      removed: allRemoved(lines),
+    }
+  }
   const numbers = lines.map(numberOf).filter(n => n !== null)
   const inOne = first === last && first.querySelector('.diff-text')?.contains(range.commonAncestorContainer)
   const text = inOne ? said : lines.map(drawn).join('\n')

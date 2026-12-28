@@ -682,10 +682,19 @@ def test_no_merge_writes_over_a_file_marked_assume_unchanged(repo, other, tmp_pa
     assert run(repo, "rev-parse", "HEAD") != mine
 
 
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_a_pull_explains_a_marked_file_git_will_not_overwrite(repo, other, flag):
+    other("a.txt")
+    run(repo, "update-index", flag, "a.txt")
+    (repo / "a.txt").write_bytes(b"the user's\n")
+    assert refused(git.pull, repo) == git.ASSUMED.format(files="a.txt")
+    assert (repo / "a.txt").read_bytes() == b"the user's\n"
+
+
 def test_a_file_marked_skip_worktree_is_gits_to_guard(repo, other, tmp_path):
     other("a.txt")
     own(repo, "mine.txt")
     run(repo, "update-index", "--skip-worktree", "a.txt")
     (repo / "a.txt").write_bytes(b"the user's\n")
-    refused(git.pull, repo, of="main")
+    assert refused(git.pull, repo, of="main") == git.ASSUMED.format(files="a.txt")
     assert (repo / "a.txt").read_bytes() == b"the user's\n"

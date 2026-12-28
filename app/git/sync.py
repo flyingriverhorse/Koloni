@@ -328,6 +328,16 @@ def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[s
     return sorted(path for path in way if not renamed(path))
 
 
+def _marked_in(project: Path, git: str, refused: core.Refused) -> list[str]:
+    # Git lists the files it would overwrite one per line, even in a translated message.
+    listed = {line.removeprefix("\t") for line in str(refused).splitlines()}
+    return [
+        path
+        for path, flag in core._letters(project, git).items()
+        if (flag.islower() or flag == "S") and path in listed
+    ]
+
+
 def pull(project: Path, rebase: bool = False, of: str = "") -> str:
     """`git pull --ff-only` - the branch moves on to what its upstream has, and only where that
     is a plain step forward - or, `rebase`, the user's own commits put onto it (`--rebase`).
@@ -375,6 +385,8 @@ def pull(project: Path, rebase: bool = False, of: str = "") -> str:
                 f"{core.MERGE_OPEN.format(of=of, files=files)}\n{refused}"
             ) from None
         if not rebase or core._under_way(folder) != "a rebase":
+            if marked := core._marked_in(project, git, refused):
+                raise core.Refused(core.ASSUMED.format(files=", ".join(marked[:5]))) from None
             raise
         code, out, said = core._in(project, git, "rebase", "--abort", seconds=core.SYNC_SECONDS)
         if code != 0:

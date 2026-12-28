@@ -4,7 +4,7 @@ import type { FileChange, GitChange, View } from '../api/types'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { BESIDE, isBeside } from '../changes/copies'
 import type { DiffLine } from '../changes/parseDiff'
-import { placesOf } from '../changes/pieces'
+import { type LineRange, numberIn, placesOf } from '../changes/pieces'
 import { useSplit } from '../changes/split'
 import { askAbout } from '../chat/askAbout'
 import { LIVE } from './changeGroups'
@@ -66,7 +66,7 @@ function modesOf({ path, change, inGit, branch, shown, lines }: ViewerProps): { 
     preview: !gone && !branch && kind !== null,
   }
   const modes = (Object.keys(can) as Mode[]).filter(one => can[one])
-  const asked = lines ? 'file' : shown || !can.changes ? 'preview' : 'changes'
+  const asked = lines ? 'file' : shown || !can.changes ? modes.at(-1)! : 'changes'
   return { modes, first: modes.includes(asked) ? asked : modes[0] }
 }
 
@@ -100,19 +100,25 @@ const asWritten = (lines: DiffLine[] | null, edited: boolean) =>
 type Text = ReturnType<typeof useText>
 
 /** The lines picked, and what they say, by their numbers; `of`: the lines it was last looked for in. */
-interface Picked {
-  from: number
-  to: number
+interface Picked extends LineRange {
   of: DiffLine[] | null
   said: ReadonlyMap<number, string>
 }
-const pickedAt = (from: number, to: number): Picked => ({ from, to, of: null, said: new Map() })
-const inOrder = ({ from, to }: Picked): [number, number] => [Math.min(from, to), Math.max(from, to)]
+const pickedAt = (from: number, to: number, removed = false): Picked => ({
+  from: Math.min(from, to),
+  to: Math.max(from, to),
+  removed,
+  of: null,
+  said: new Map(),
+})
 
 /** The lines picked, looked for in `lines`: let go (null) where what one says is another now. One that is folded away stays. */
 function lookedFor(picked: Picked, lines: DiffLine[], whole: boolean): Picked | null {
-  // (git's lines keep the \r of a CRLF file, the file's own do not)
-  const now = new Map(within(lines, inOrder(picked)).map(line => [line.newNo!, line.text.replace(/\r$/, '')]))
+  const now = new Map<number, string>()
+  for (const line of lines) {
+    const no = numberIn(line, picked)
+    if (no !== null) now.set(no, line.text)
+  }
   for (const [no, text] of picked.said) if (now.has(no) ? now.get(no) !== text : whole) return null
   return { ...picked, of: lines, said: new Map([...picked.said, ...now]) }
 }
@@ -128,13 +134,13 @@ function useGoing({ lines, places }: Text, asked: ViewerProps['lines'], mode: Mo
   useEffect(() => {
     if (goTo && drawn && box.current) toMiddle(box.current, box.current.querySelector(goTo.find))
   }, [goTo, mode, drawn])
-  function pick(from: number, to: number) {
-    setPicked(was => (was?.from === from && was.to === to ? was : pickedAt(from, to)))
+  function pick(from: number, to: number, removed = false) {
+    setPicked(pickedAt(from, to, removed))
   }
   return {
     box,
     here,
-    range: picked && inOrder(picked),
+    range: picked,
     pick,
     letGo: () => setPicked(null),
     toLines(from: number, to: number) {
@@ -266,10 +272,9 @@ function Text({
   )
 }
 
-const within = (lines: DiffLine[], [from, to]: [number, number]) =>
-  lines.filter(line => line.newNo !== null && line.newNo >= from && line.newNo <= to)
-const textOf = (lines: DiffLine[], range: [number, number]) =>
-  within(lines, range)
+const textOf = (lines: DiffLine[], range: LineRange) =>
+  lines
+    .filter(line => numberIn(line, range) !== null)
     .map(line => line.text)
     .join('\n')
 
@@ -302,13 +307,13 @@ function NoText({ viewer, read, failed }: { viewer: ViewerProps; read: Text['fil
 
 /** Under the last line picked: ask about them, copy them, or let go of them. */
 function AskBar({
-  range: [from, to],
+  range: { from, to, removed },
   text,
   path,
   was,
   onLeave,
 }: {
-  range: [number, number]
+  range: LineRange
   text(): string
   path: string
   was: ViewerProps['was']
@@ -325,7 +330,7 @@ function AskBar({
           className="btn btn-small btn-primary"
           onClick={() => {
             onLeave()
-            void askAbout({ path, was, from, to, text: text() })
+            void askAbout({ path, was, from, to, removed, text: text() })
           }}
         >
           <ChatCircleText size={14} aria-hidden />

@@ -110,6 +110,57 @@ function view(rows: [string[], string][]): HTMLElement {
 const textOf = (root: HTMLElement, n: number) => root.querySelectorAll('.diff-text')[n].firstChild!
 
 describe('the lines a selection covers', () => {
+  test('a commit selection sends each file with just its lines, including a previous name', async () => {
+    const root = document.createElement('div')
+    root.dataset.ask = ''
+    root.dataset.askCommit = 'ab12cd3'
+    const first = view([
+      [['1'], 'left out'],
+      [['2'], 'a=1'],
+      [['3'], 'b=2'],
+    ])
+    first.dataset.ask = 'shop.js'
+    const second = view([[['1'], 'KEY=abc']])
+    second.dataset.ask = 'notes.txt'
+    second.dataset.askWas = '.env'
+    root.append(first, second)
+    const range = document.createRange()
+    range.setStart(textOf(first, 1), 0)
+    range.setEnd(textOf(second, 0), 7)
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ text: 'a=1\nb=2\nKEY=***' })
+    const pick = { path: null, commit: 'ab12cd3', ...linesIn(root, range, range.toString()) }
+    expect(await given(pick)).toBe('a=1\nb=2\nKEY=***')
+    expect(post).toHaveBeenCalledWith('/quote', {
+      path: null,
+      part: false,
+      text: 'a=1\nb=2\nKEY=abc',
+      files: [
+        { path: 'shop.js', was: null, text: 'a=1\nb=2' },
+        { path: 'notes.txt', was: '.env', text: 'KEY=abc' },
+      ],
+    })
+  })
+
+  test('dragging between columns across files keeps the starting side and the removed label', () => {
+    const root = document.createElement('div')
+    root.dataset.ask = ''
+    root.dataset.askCommit = 'ab12cd3'
+    root.innerHTML = ['a.js', 'b.js']
+      .map(
+        path => `<div data-ask="${path}"><div class="diff-row">
+          <div class="diff-half diff-del"><span class="diff-text">old</span></div>
+          <div class="diff-half diff-add"><span class="diff-text">new</span></div>
+        </div></div>`,
+      )
+      .join('')
+    const range = document.createRange()
+    range.setStart(textOf(root, 0), 0)
+    range.setEnd(textOf(root, 3), 3)
+    const pick = { path: null, commit: 'ab12cd3', ...linesIn(root, range, range.toString()) }
+    expect(pick.text).toBe('old\nold')
+    expect(quoteOf(pick, null)).toContain('From commit ab12cd3 (removed)')
+  })
+
   test('whole lines by their text, never the numbers beside them', () => {
     const root = view([
       [['1'], 'a = 1'],

@@ -10,6 +10,7 @@ import pytest
 from alembic import command
 
 from app.agent.take_in_mixin import NO_PLACE_TOLD, _handle_of, _is
+from app.db.models import Agent, Conversation, Merge, Run
 from app.llm.model_client import ModelUnavailable
 from app.toolbox.tools import ToolError
 from tests.test_chat_flow import text
@@ -139,6 +140,28 @@ def wait_terminal(client, cid):
 
 
 # --- a parent carries on with a finished child ----------------------------------
+
+
+def test_message_finds_a_unique_agent_or_card_handle_in_this_chat(app):
+    runner = app.state.runner
+    ctx = SimpleNamespace(cid="chat")
+    with runner._factory() as session:
+        session.add(Conversation(id=ctx.cid))
+        session.flush()
+        session.add(Run(id="r", conversation_id=ctx.cid))
+        session.flush()
+        for key, name in (("e9c744a", "Coder 2"), ("f637c7a", "Coder")):
+            session.add(Agent(id=key, run_id="r", name=name, role_name="Coder", tools=[]))
+        session.flush()
+        session.add(Merge(id="123abc1", run_id="r", agent_id="e9c744a", files=[]))
+        session.commit()
+        assert runner._addressed(ctx, "Coder #f637c7") == "f637c7a"
+        assert runner._addressed(ctx, "Coder 2 #e9c744") == "e9c744a"
+        assert runner._addressed(ctx, "Coder 2 #123abc") == "e9c744a"
+        assert runner._addressed(ctx, "Coder #123abc") is None
+        session.add(Agent(id="f637c7b", run_id="r", name="Coder", role_name="Coder", tools=[]))
+        session.commit()
+        assert runner._addressed(ctx, "Coder #f637c7") is None
 
 
 def test_lead_continues_a_finished_child(make_client, wait_run, project_dir):

@@ -595,6 +595,8 @@ def test_two_open_questions_of_one_name_the_oldest_is_answered_first(monkeypatch
         assert old.result()[1] == LEAD_ANSWER.format(answer=quoted("this one"))
         # (a sub-agent's message of that name is no answer: only the Orchestrator's)
         assert lead_questions.answered(runner, replace(lead, depth=1), "Coder", "x") is None
+        assert lead_questions.answered(runner, lead, "Coder #123abc", "next", addressed="new")
+        assert new.done() and runner.handed[-1] == ([], "new")
 
     asyncio.run(scenario())
 
