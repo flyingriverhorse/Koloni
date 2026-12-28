@@ -281,11 +281,26 @@ def test_spawn_agent_holds_such_a_role_as_any_other_named_by_the_user_or_not(
         assert "is not open to agents" in snap["tool_calls"][0]["result"]
 
 
-@pytest.mark.parametrize("shut", [True, False])
-def test_a_model_named_for_an_agent_of_its_own_does_not_get_round_a_closed_provider(
+OPEN = [{"name": "ours", "agents": True}, {"name": "its", "agents": True}]
+
+
+# (KOLONİ cannot tell which row "opus" is: one closed, off or unlisted holds them all.)
+@pytest.mark.parametrize(
+    "held, shut",
+    [
+        (True, {"models": [{"name": "ours", "agents": False}, OPEN[1]]}),
+        (True, {"models": [*OPEN, {"name": "third", "agents": False}]}),
+        (True, {"models": [*OPEN, {"name": "third", "agents": True, "enabled": False}]}),
+        (True, {"models": OPEN, "only_listed": True}),
+        (False, {"models": OPEN}),
+    ],
+    ids=["its own closed", "another closed", "another off", "only these", "all open"],
+)
+def test_a_model_named_for_an_agent_of_its_own_does_not_get_round_the_users_list(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
+    held,
     shut,
 ):
     used = [
@@ -295,12 +310,11 @@ def test_a_model_named_for_an_agent_of_its_own_does_not_get_round_a_closed_provi
         agent("koloni-checker"),
     ]
     client, provider, _ = claude_app([*used, NOTIFIED, {"say": "ok"}], version=MEASURED)
-    # (The Orchestrator on a closed model, the Checker on an open one: it still runs inside.)
-    models = [{"name": "ours", "agents": not shut}, {"name": "its", "agents": True}]
-    closed_with_checker(client, provider, "its", models=models, default_model="ours")
+    # (The Checker's model is open: it still runs inside.)
+    closed_with_checker(client, provider, "its", default_model="ours", **shut)
     cid, run_id = start(client, project_dir, provider, "full_auto")
     wait_run(client, cid, run_id, WAIT)
-    assert hooked(claude_app) == (["deny"] * 2 if shut else [None] * 2) + [None] * 2
+    assert hooked(claude_app) == (["deny"] * 2 if held else [None] * 2) + [None] * 2
     assert all("leave model out" in why for why in reasons(claude_app))
 
 

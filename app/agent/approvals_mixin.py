@@ -114,8 +114,8 @@ NO_SEARCH = "the {role} role does not search the web: tick Search the web on it"
 NO_PAGES = "the {role} role opens no web pages: tick Web requests or Read pages on it"
 NO_AGENTS = "the {role} role opens no agents, none of your own either: tick Open sub-agents on it"
 NOT_APART = "web-fetch only reads pages here: start it without isolation"
-# ...and one started on a model named for it, where this agent's own is closed to agents.
-NO_MODEL = "your model is closed to agents, and so may be the one you name: leave model out"
+# ...and one started on a model named for it, where agents may not use them all (`_some_closed`).
+NO_MODEL = "agents may not use every model of this provider: leave model out"
 NO_WEB_AGENT = "no page is opened here: this Claude Code is too old to be given web-fetch"
 # ...one of a kind that is switched off on the Tools page, while the CLI has others left.
 OWN_OFF = (
@@ -911,9 +911,9 @@ class ApprovalsMixin:
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", tool: str, given: dict, lacks: bool
     ) -> str | None:
         """Why a web read or a sub-agent of the CLI's own is not this agent's: no such tile (its
-        role's, or one the turn or the Tools page took), or its model is closed to agents, where
-        none may be named for it either. Its `web-fetch` reads a page: held to those tiles, and let
-        through where no other sub-agent is.
+        role's, or one the turn or the Tools page took), or its model is closed to agents; or it
+        names a model where not all are open to them. Its `web-fetch` reads a page: held to those
+        tiles, and let through where no other sub-agent is.
         "" for one it may use; None for any other tool, and for a sub-agent of a role that may not
         do both, write and run (`lacks`)."""
         mine, role = self._now(ctx), title_of(ctx.role)
@@ -925,12 +925,12 @@ class ApprovalsMixin:
             return self._not_its_role(ctx, tiles) or words.format(role=role)
         if tool not in CLAUDE_AGENTS:
             return "" if tiles else None
-        closed, shut = "", self._closed_here(ctx)
+        closed = ""
         if "spawn_agent" not in mine:
             closed = self._not_its_role(ctx, {"spawn_agent"}) or NO_AGENTS.format(role=role)
-        elif shut and given.get("subagent_type") not in watch.roles:
+        elif self._closed_here(ctx) and given.get("subagent_type") not in watch.roles:
             closed = agy_tools.WITHHELD["agents"]  # (a role inside it has a model that is open)
-        if shut and given.get("model") and (asks or not closed):
+        if given.get("model") and (asks or not closed) and self._some_closed(ctx):
             return NO_MODEL
         if not asks:
             return None if lacks else closed
