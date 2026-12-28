@@ -346,8 +346,8 @@ def app(settings):
 
 @pytest.fixture
 def kept_roles(monkeypatch):
-    """The roles KOLONİ came with before 0.2.4 beside its six, as roles of the user's own - as one
-    they had changed is after migration 0262 - for a test that needs a kind the six have none of (a
+    """The roles KOLONİ came with before 0.2.4 beside its seven, as roles of the user's own - as one
+    they had changed is after migration 0262 - for a test that needs a kind those have none of (a
     Planner that reads and opens agents, a Translator that writes and runs nothing)."""
 
     def seed(session):

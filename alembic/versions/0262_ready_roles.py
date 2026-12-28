@@ -1,10 +1,11 @@
-"""Six ready roles, and only the user makes others (0.2.4)
+"""Seven ready roles, and only the user makes others (0.2.4)
 
-The Orchestrator, Coder, Tester, Reviewer, Security reviewer and Researcher stay. Each other built-in
-role, the MLflow expert and the Databricks expert is deleted where it is still all as KOLONİ gave it
-in some version, on or off - an expert with its knowledge, unless another role uses that; what it
-learned stays in each project's `.koloni/knowledge`. One the user changed stays as a role of their
-own, on or off as it was.
+The Orchestrator, Coder, Tester, Reviewer, Security reviewer and Researcher stay; the Worker is new:
+KOLONİ adds it as it starts, as any built-in role that is missing and whose name is free
+(`roles.seed_builtin_roles`). Each other built-in role, the MLflow expert and the Databricks expert
+is deleted where it is still all as KOLONİ gave it in some version, on or off - an expert with its
+knowledge, unless another role uses that; what it learned stays in each project's
+`.koloni/knowledge`. One the user changed stays as a role of their own, on or off as it was.
 
 The Coder, Tester and Researcher get a sentence or two after their instructions, the Coder and the
 Researcher a new description, and the Coder the Show files tile - only where KOLONİ's own words, or
@@ -15,9 +16,10 @@ No agent makes a role any more: `create_role` goes from every role's tools and f
 off, and so do the roles made for one chat (0258: in no release) with their three columns. Those
 agents made before are the user's own as any other: `created_by_agent` goes.
 
-Going back gives the two experts again, not learned, where their names and topics are free; the
-older KOLONİ adds its built-in roles that are missing itself, as it starts - "Scout (built-in)"
-beside a Scout the user had changed, which stays their own. The old words and tools come back where
+Going back takes the Worker away, or leaves one the user changed as their own. It gives the two
+experts again, not learned, where their names and topics are free; the older KOLONİ adds its
+built-in roles that are missing itself, as it starts. A Scout the user had changed stays their own.
+The old words and tools come back where
 the new ones still stand - also on a Coder whose user had ticked just that tile -, `create_role`
 only on the built-in Lead, and the four columns empty.
 
@@ -82,6 +84,8 @@ STAY = {
     "Tester": "dce3318ca8",
     "Researcher": "2c06ccef9e",
 }
+# The new one, as it came (for going back).
+NEW = {"Worker": "e07cd4382f 752bf6eaf7 24bbcf42d2 cf34e66fbd"}
 MAKES = "create_role"
 OF_A_CHAT = ("chat_id", "maker_id", "proposal_id")  # (0258's columns)
 # What a role comes without, whatever it is: a model, tier or limit of the user's...
@@ -123,8 +127,8 @@ KNOWLEDGE = {
 SAYS = {
     "Coder": (
         "Writes and changes code.",
-        "Does any piece of work you hand it, start to end: code first, also documents, "
-        "translations, decks, designs, data, CI and dependencies.",
+        "Writes and changes code: features, faults, refactoring, tests, data and models, "
+        "databases, CI and dependencies.",
     ),
     "Researcher": (
         "Finds things out in the codebase and on the web, with a browser of its own.",
@@ -137,8 +141,7 @@ MORE = {
     "Coder": (
         " Asked only to tidy code or make it faster, run its tests, or the measurement, before you "
         "change anything and again after, and report both. Say plainly which step deletes or "
-        "converts data, and how to undo it. In a translation or another text, names, placeholders "
-        "and the project's own terms stay the same."
+        "converts data, and how to undo it."
     ),
     "Tester": (
         " Asked about accessibility, hold the site to WCAG 2.2 AA, find the line in the code "
@@ -164,7 +167,7 @@ def _mark(column: str, value: str) -> str:
 
 
 def _came(name: str, column: str, value: str) -> bool:
-    return _mark(column, value) in (GONE | STAY).get(name, "").split()
+    return _mark(column, value) in (GONE | STAY | NEW).get(name, "").split()
 
 
 def _plain(row: sa.RowMapping) -> bool:
@@ -174,6 +177,19 @@ def _plain(row: sa.RowMapping) -> bool:
         and all(json.loads(row[one]) == [] for one in EMPTY)
         and not row["inside_cli"]
     )
+
+
+def _leave(name: str, row: sa.RowMapping) -> None:
+    """A role KOLONİ has no more: deleted where it is as it came, else the user's own."""
+    parts = ("description", "instructions", "tools", "kind")
+    if (
+        all(_came(name, one, row[one]) for one in parts)
+        and json.loads(row["knows"]) == []
+        and _plain(row)
+    ):
+        _run("DELETE FROM roles WHERE id = :id", id=row["id"])
+    else:
+        _set(row, "builtin", False)
 
 
 def _known(name: str, row: sa.RowMapping) -> str | None:
@@ -222,15 +238,7 @@ def upgrade() -> None:
     _run("DELETE FROM roles WHERE chat_id IS NOT NULL")
     for name, row in _roles():
         if name in GONE:
-            parts = ("description", "instructions", "tools", "kind")
-            if (
-                all(_came(name, one, row[one]) for one in parts)
-                and json.loads(row["knows"]) == []
-                and _plain(row)
-            ):
-                _run("DELETE FROM roles WHERE id = :id", id=row["id"])
-            else:
-                _set(row, "builtin", False)
+            _leave(name, row)
             continue
         was, now = SAYS.get(name, ("", ""))
         if was and row["description"] == was:
@@ -268,6 +276,9 @@ def downgrade() -> None:
             sa.Column("created_by_agent", sa.Boolean(), nullable=False, server_default=sa.false())
         )
     for name, row in _roles():
+        if name in NEW:
+            _leave(name, row)
+            continue
         if name == "Lead" and "spawn_agent" in (tools := json.loads(row["tools"])):
             at = tools.index("spawn_agent") + 1
             _set(row, "tools", json.dumps([*tools[:at], MAKES, *tools[at:]]))

@@ -227,6 +227,23 @@ def landing_kind(session: Session, kind: str) -> str:
     return session.scalar(select(Category.key).order_by(Category.position)) or kind
 
 
+# What the two that make things come with: the Coder and the Worker.
+MAKER_TILES = (
+    *READ,
+    *WRITE,
+    "show",
+    *DIAGRAM,
+    "run_command",
+    *WEB,
+    *BROWSER,
+    *COMPUTER,
+    "spawn_agent",
+    "ask_user",
+    "message_agent",
+    *NOTEBOOK,
+    *MEMORY,
+)
+
 BUILTIN_ROLES: dict[str, RoleSpec] = {
     LEAD: RoleSpec(
         "Talks with the user and carries the work, alone or by handing parts to sub-agents.",
@@ -240,30 +257,26 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "plan",
     ),
     "Coder": RoleSpec(
-        "Does any piece of work you hand it, start to end: code first, also documents, "
-        "translations, decks, designs, data, CI and dependencies.",
+        "Writes and changes code: features, faults, refactoring, tests, data and models, "
+        "databases, CI and dependencies.",
         "Make the change asked for, keep it small, and run the relevant checks before you report. "
         "First see whether a fault the task or a finding names is there; where it is not, say so "
         "instead of changing it. Name the decisions you took. Asked only to tidy code or make it "
         "faster, run its tests, or the measurement, before you change anything and again after, "
-        "and report both. Say plainly which step deletes or converts data, and how to undo it. In "
-        "a translation or another text, names, placeholders and the project's own terms stay the "
-        "same.",
-        (
-            *READ,
-            *WRITE,
-            "show",
-            *DIAGRAM,
-            "run_command",
-            *WEB,
-            *BROWSER,
-            *COMPUTER,
-            "spawn_agent",
-            "ask_user",
-            "message_agent",
-            *NOTEBOOK,
-            *MEMORY,
-        ),
+        "and report both. Say plainly which step deletes or converts data, and how to undo it.",
+        MAKER_TILES,
+        "build",
+    ),
+    "Worker": RoleSpec(
+        "Does any other piece of work from start to end, where no agent here fits better: "
+        "documents, letters, translations, slide decks, designs, checking a list, working "
+        "something out.",
+        "Do the work you are handed from start to end, and see that it does what it is for before "
+        "you report. Change only what you were asked for, and name the decisions you took. In a "
+        "translation or another text, names, placeholders and the project's own terms stay the "
+        "same. A page, design or slide deck is one self-contained file: the preview has no "
+        "network.",
+        MAKER_TILES,
         "build",
     ),
     "Tester": RoleSpec(

@@ -17,7 +17,7 @@ GAIN = {"Lead", "Coder", "Tester", "Researcher", "Debugger", "UI designer"}
 
 
 def test_who_tries_a_page():
-    now = GAIN & BUILTIN_ROLES.keys()  # (two of them went with 0262)
+    now = GAIN & BUILTIN_ROLES.keys() | {"Worker"}  # (two of them went with 0262)
     assert {name for name, spec in BUILTIN_ROLES.items() if {*BROWSER} <= {*spec.tools}} == now
     assert {name for name, spec in BUILTIN_ROLES.items() if {*BROWSER} & {*spec.tools}} == now
 

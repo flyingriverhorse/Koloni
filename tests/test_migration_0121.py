@@ -17,9 +17,9 @@ GAIN = {"Architect", "Debugger", "Product owner", "Spec writer", "DevOps", "MLOp
 
 
 def test_who_may_open_a_helper():
-    # (of the six there are since 0262)
+    # (of those there are since 0262)
     may = {name for name, spec in BUILTIN_ROLES.items() if "spawn_agent" in spec.tools}
-    assert may == {"Lead", "Coder"}
+    assert may == {"Lead", "Coder", "Worker"}
 
 
 def _frozen():

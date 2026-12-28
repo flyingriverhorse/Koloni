@@ -263,7 +263,7 @@ def test_a_role_closed_in_this_conversation_is_no_role_named_and_is_not_offered(
     offered = (
         model.calls_of["Reviewer"][0][0]["content"].split("should take it: ")[1].split(". With")[0]
     )
-    assert "Coder" in offered and "UI designer" not in offered
+    assert {"Coder", "Worker"} <= {*offered.split(", ")} and "UI designer" not in offered
 
 
 # --- B-364: a finding that names an agent, not a role ---------------------------------

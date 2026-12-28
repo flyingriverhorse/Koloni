@@ -30,7 +30,8 @@ def _held(db):
 def test_every_role_that_writes_and_runs_commands_gets_it():
     both = {*WRITE, "run_command"}
     works = {name for name, spec in BUILTIN_ROLES.items() if both <= {*spec.tools}} - {LEAD}
-    assert works == {"Coder"} < {*M.TOOLS}  # (the others went with 0262)
+    assert works == {"Coder", "Worker"}  # (0262: the others went, the Worker came)
+    assert "Coder" in M.TOOLS
     assert all({*WEB, "spawn_agent"} <= {*BUILTIN_ROLES[name].tools} for name in works)
 
 

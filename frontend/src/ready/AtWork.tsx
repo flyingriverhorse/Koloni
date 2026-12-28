@@ -1,4 +1,14 @@
-import { Code, Crown, Eye, GithubLogo, type Icon, MagnifyingGlass, Robot, TestTube } from '@phosphor-icons/react'
+import {
+  Code,
+  Crown,
+  Eye,
+  GithubLogo,
+  Hammer,
+  type Icon,
+  MagnifyingGlass,
+  Robot,
+  TestTube,
+} from '@phosphor-icons/react'
 import { type CSSProperties, useId, useState } from 'react'
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
 import { api } from '../api/client'
@@ -17,6 +27,7 @@ export const asks = (agent: WorkAgent) => agent.status === 'waiting_approval' ||
 const ICON: Record<string, Icon> = {
   Orchestrator: Crown,
   Coder: Code,
+  Worker: Hammer,
   Tester: TestTube,
   Reviewer: Eye,
   Researcher: MagnifyingGlass,

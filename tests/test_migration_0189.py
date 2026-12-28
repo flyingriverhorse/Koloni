@@ -25,7 +25,7 @@ def before_0189(name: str) -> list[str]:
     """A built-in role's tools as app.roles had them before 0189 took propose_trigger off (and
     0193 open_room, the Lead's after message_agent, 0237 ask_folder; read_page came with 0225,
     learn and lookup with 0234, the computer's with 0248, Coder's and Debugger's web with 0261,
-    Coder's show with 0262):
+    Coder's show with 0262, which took create_role off):
     what the older migrations' tests compare with."""
     later = ("read_page", "learn", "lookup", *COMPUTER)
     if name in ("Coder", "Debugger"):
@@ -37,6 +37,7 @@ def before_0189(name: str) -> list[str]:
     if name in ("Lead", "Planner"):  # (ask_folder went with 0237, after ask_user)
         tools.insert(tools.index("ask_user") + 1, "ask_folder")
     if name == "Lead":
+        tools.insert(tools.index("spawn_agent") + 1, "create_role")
         tools.insert(tools.index("message_agent") + 1, "open_room")
     if name in M.AFTER:
         tools.insert(tools.index(M.AFTER[name]) + 1, M.TOOL)

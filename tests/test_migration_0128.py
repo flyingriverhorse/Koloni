@@ -19,7 +19,7 @@ GAIN = {"Lead", "Coder", "Docs writer", "UI designer"}
 
 def test_who_draws_diagrams():
     may = {name for name, spec in BUILTIN_ROLES.items() if {*DIAGRAM} <= {*spec.tools}}
-    assert may == GAIN & BUILTIN_ROLES.keys()  # (two of them went with 0262)
+    assert may == GAIN & BUILTIN_ROLES.keys() | {"Worker"}  # (others went with 0262)
 
 
 def _frozen():

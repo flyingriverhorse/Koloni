@@ -37,11 +37,13 @@ def test_built_in_roles_match_the_design():
     assert list(tools) == [
         "Lead",
         "Coder",
+        "Worker",
         "Tester",
         "Reviewer",
         "Researcher",
         "Security reviewer",
     ]
+    assert tools["Worker"] == tools["Coder"]
     assert tools["Tester"] == READ + [
         "run_command",
         *BROWSER,
@@ -76,6 +78,7 @@ def test_built_in_roles_match_the_design():
     assert {name: spec.kind for name, spec in BUILTIN_ROLES.items()} == {
         "Lead": "plan",
         "Coder": "build",
+        "Worker": "build",
         "Tester": "check",
         "Reviewer": "check",
         "Researcher": "plan",
@@ -90,7 +93,7 @@ def roles(client):
 def test_built_in_roles_exist_after_startup(client):
     listed = client.get("/api/roles").json()
     assert [r["name"] for r in listed] == [*BUILTIN_ROLES]
-    assert len(BUILTIN_ROLES) == 6
+    assert len(BUILTIN_ROLES) == 7
     assert all(r["builtin"] for r in listed)
     assert roles(client)["Reviewer"]["tools"] == [
         *READ,

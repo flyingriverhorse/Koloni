@@ -1,5 +1,6 @@
-"""Migration 0262 (0.2.4): six ready roles. The other 25 and the two ready experts go, each only where
-it is still as KOLONİ gave it; the six know what those knew. No agent makes a role any more."""
+"""Migration 0262 (0.2.4): seven ready roles. 25 others and the two ready experts go, each only where
+it is still as KOLONİ gave it; those that stay know what they knew, and the Worker comes as KOLONİ
+starts. No agent makes a role any more."""
 
 import importlib.util
 import json
@@ -10,19 +11,21 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from app.teams.roles import BUILTIN_ROLES
+from app.db.session import make_engine, make_session_factory
+from app.teams.roles import BUILTIN_ROLES, seed_builtin_roles
 from tests.conftest import OF_023 as READY_023
 from tests.test_migration_0002 import _config
 from tests.test_migration_upgrade_path import FIXTURE
 
 # Read off the migration itself: it is renumbered when the slices are merged.
-MIGRATION = next(Path(__file__).parents[1].glob("alembic/versions/*_six_ready_roles.py"))
-_spec = importlib.util.spec_from_file_location("six_ready_roles", MIGRATION)
+MIGRATION = next(Path(__file__).parents[1].glob("alembic/versions/*_ready_roles.py"))
+_spec = importlib.util.spec_from_file_location("ready_roles", MIGRATION)
 assert _spec and _spec.loader
 M = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(M)
 # The 31 as 0.2.3 gave them, whose newest migration was 0254.
 OF_023 = json.loads(READY_023.read_text("utf-8"))
+STAY = BUILTIN_ROLES.keys() - {"Worker"}
 MINE = "As I like it."
 GONE_TOO = {*M.OF_A_CHAT, "created_by_agent"}
 
@@ -62,7 +65,13 @@ def _of_023(db):
     return cfg
 
 
-def test_an_install_of_023_has_the_six_a_new_one_has_and_back(tmp_path):
+def _start(db) -> None:
+    """As KOLONİ starts: what built-in role is missing is added."""
+    with make_session_factory(make_engine(db))() as session:
+        seed_builtin_roles(session)
+
+
+def test_an_install_of_023_has_the_roles_a_new_one_has_and_back(tmp_path):
     db = tmp_path / "old.db"
     cfg = _of_023(db)
     before, known = _held(db), _held(db, "knowledge", "topic")
@@ -73,7 +82,9 @@ def test_an_install_of_023_has_the_six_a_new_one_has_and_back(tmp_path):
     with sqlite3.connect(db) as conn:  # (switched off is not changed)
         conn.execute("UPDATE roles SET enabled = 0 WHERE name IN ('Planner', 'MLflow expert')")
     command.upgrade(cfg, M.revision)
+    _start(db)
     after = _held(db)
+    assert after["Worker"]["enabled"]
     assert {
         name: (row["description"], row["instructions"], json.loads(row["tools"]), row["kind"])
         for name, row in after.items()
@@ -84,11 +95,9 @@ def test_an_install_of_023_has_the_six_a_new_one_has_and_back(tmp_path):
     assert _held(db, "knowledge", "topic") == {}
     command.downgrade(cfg, M.down_revision)
     back = _held(db)
-    # The six as they were, and the two experts; the older KOLONİ adds the 25 itself as it starts.
-    assert back.keys() == BUILTIN_ROLES.keys() | M.EXPERTS.keys()
-    assert {name: back[name] for name in BUILTIN_ROLES} == {
-        name: before[name] for name in BUILTIN_ROLES
-    }
+    # Those as they were, and the two experts; the older KOLONİ adds the 25 itself as it starts.
+    assert back.keys() == STAY | M.EXPERTS.keys()
+    assert {name: back[name] for name in STAY} == {name: before[name] for name in STAY}
     again = _held(db, "knowledge", "topic")
     for name, (topic, *_rest) in M.EXPERTS.items():
         made = {"id": 0, "created_at": 0, "updated_at": 0, "knows": 0}
@@ -98,7 +107,32 @@ def test_an_install_of_023_has_the_six_a_new_one_has_and_back(tmp_path):
             {"knowledge_id": again[topic]["id"], "mode": "full"}
         ]
     command.upgrade(cfg, M.revision)
-    assert _held(db).keys() == BUILTIN_ROLES.keys()
+    assert _held(db).keys() == STAY
+
+
+def test_a_worker_of_the_users_own_stays_and_none_is_added_beside_it(tmp_path):
+    db = tmp_path / "old.db"
+    cfg = _of_023(db)
+    with sqlite3.connect(db) as conn:
+        _add(conn, "worker", builtin=0, description=MINE, instructions=MINE, tools=["search"])
+    before = _held(db)["worker"]
+    command.upgrade(cfg, M.revision)
+    _start(db)
+    assert _held(db).keys() == STAY | {"worker"} and _held(db)["worker"] == _now(before)
+    command.downgrade(cfg, M.down_revision)
+    assert _held(db)["worker"] == before
+
+
+def test_a_worker_the_user_changed_is_their_own_after_going_back(tmp_path):
+    db = tmp_path / "old.db"
+    cfg = _of_023(db)
+    command.upgrade(cfg, M.revision)
+    _start(db)
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE roles SET instructions = ? WHERE name = 'Worker'", (MINE,))
+    command.downgrade(cfg, M.down_revision)
+    worker = _held(db)["Worker"]
+    assert (worker["builtin"], worker["instructions"]) == (0, MINE)
 
 
 def test_a_live_installs_roles_from_october_go_too(tmp_path):
@@ -111,7 +145,7 @@ def test_a_live_installs_roles_from_october_go_too(tmp_path):
             [("data", "Data"), ("build", "Build")],
         )
     command.upgrade(_config(db), M.revision)
-    assert _held(db).keys() == BUILTIN_ROLES.keys()
+    assert _held(db).keys() == STAY
 
 
 def test_a_role_the_user_changed_stays_as_their_own(tmp_path):
@@ -151,7 +185,7 @@ def test_a_role_the_user_changed_stays_as_their_own(tmp_path):
     after = _held(db)
     kept = {name for name in before if name.startswith("Scout (built-in ")}
     assert len(kept) == len(changed)
-    assert after.keys() - kept == {*BUILTIN_ROLES, "Coder (built-in)", "Mine"}
+    assert after.keys() - kept == {*STAY, "Coder (built-in)", "Mine"}
     assert {name: after[name] for name in kept} == {
         name: _now(before[name], builtin=0) for name in kept
     }
@@ -180,7 +214,7 @@ def test_no_role_makes_another_and_a_chats_own_go(tmp_path):
         )
     command.upgrade(cfg, M.revision)
     after = _held(db)
-    assert after.keys() == BUILTIN_ROLES.keys() | {"Made by an agent"}
+    assert after.keys() == STAY | {"Made by an agent"}
     assert json.loads(after["Made by an agent"]["tools"]) == ["read_file", "recall"]
     off = {name for name in _held(db, "flags") if name.startswith("tool_off:")}
     assert off == {"tool_off:recall"}
