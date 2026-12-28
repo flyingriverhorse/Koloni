@@ -1465,7 +1465,7 @@ class ContextMixin:
         if looks and WRITE_TOOLS & set(ctx.tools) and self._checks_told(session, ctx):
             # (the whole suite is the Orchestrator's to run)
             words = OWN_TESTS if "run_command" in looks else LOOK_AT_IT
-            system += "\n\n" + looked_at(words, ctx.tools)
+            system += "\n\n" + looked_at(words, has)
         if (
             ctx.agent_id in self._review_commands
             and "run_command" in ctx.tools

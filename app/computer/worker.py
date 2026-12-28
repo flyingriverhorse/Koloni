@@ -22,6 +22,7 @@ from functools import partial
 from typing import Any
 
 from app.computer import base
+from app.config import drop_uvs_home
 
 AGAIN = "Look at the window again first"
 FRONT = (
@@ -385,6 +386,7 @@ def serve(make: Callable[[Callable[[dict], None]], base.Backend]) -> None:
 
 def main() -> None:
     """The module of the system it runs on."""
+    drop_uvs_home()  # (a program opened with it that runs on another Python ends as it starts)
     if sys.platform == "win32":
         from app.computer import windows
 

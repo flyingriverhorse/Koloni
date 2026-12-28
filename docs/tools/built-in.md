@@ -63,7 +63,7 @@ A browser of the agents' own, not yours.
 | Tool | What it does |
 |---|---|
 | **Open a page** | Judged: a site you marked **Ask first** ([Project page](../use/project-page.md)) |
-| **Screenshots** | Pictures of the page, 1280 pixels wide and in the light theme at first. The agent can ask for 320 to 1920 pixels, and for the dark theme; the page stays so until it asks for another. It is told when the page is wider than its window. Saved in the project too where the agent names a `.png` path |
+| **Screenshots** | Pictures of the page, 1280 pixels wide and in the light theme at first. The agent can ask for 320 to 1920 pixels, and for the dark theme; the page stays so until it asks for another. It is told when the page is wider than its window. Saved in the project too, or in the agent's working copy, where one that may write files names a new `.png` |
 | **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment |
 | **Read the page**, **Console** | Its text, and what it logged |
 
@@ -204,7 +204,10 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
       Both off: none of them writes.
     - With any of the three off, Codex works in its read-only sandbox and writes with those of KOLONİ's tools that are
       left. Copilot and agy do so with **Run commands** off.
-    - **Read files**, **List folders** or **Search** off: Claude Code, Copilot and agy lose their own of that kind.
+    - **Read files**, **List folders** or **Search** off: Claude Code, Copilot and agy lose their own of that kind. Claude Code
+      finds files by name with one tool that belongs to **List folders** and **Search** both: it goes when both are off.
+    - **Search the web**, **Web requests** or **Read pages** off: Codex is also told to leave its connected apps off. That it does so
+      is not measured.
     - **Open sub-agents** off: Claude Code and agy open none of their own. Claude Code keeps the one that reads a web page,
       while **Read pages** is on. Copilot is not given the roles you let run inside it. Codex opens none of its own here
       in any case.
@@ -225,7 +228,7 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
     Mac, the computer tools, by the same rules as any agent. A browser step that is judged goes to KOLONİ's judge, not to
     the CLI's own check. A site not marked **Ask first** opens with nobody looking, beside Codex's sandbox too.
 
-    An Orchestrator that may run commands is also given a tool to start a server that stays on, and the two above to read
+    An agent that may run commands is also given a tool to start a server that stays on, and the two above to read
     and stop it ([Preview](../use/chat-and-canvas.md#preview)).
 
     Copilot run Native has no web tool of its own here. It is given KOLONİ's **Search the web**, **Web requests** and
@@ -286,7 +289,8 @@ commit it" makes it commit only if every test command passed.
 
 **A look at the result.** Whoever changes something that can be seen or used, the Orchestrator or an agent, is told to look
 at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using
-it; a picture or a deck by opening it; an API by a real request. A small change gets a small look, and the answer says what
+it; a picture or a deck by opening it; an API by a real request. A program with a window is
+[opened on your computer](computer.md) without asking you, where the tools for that are on. A small change gets a small look, and the answer says what
 nobody could look at. After big work that shows on the screen the Orchestrator is told to have a
 [Tester](../agents/roles.md) use it as you would. These are words to a model: KOLONİ does not check that it looked.
 

@@ -579,11 +579,22 @@ class BrowserMixin:
         wide = False
         with contextlib.suppress(browser.BrowserError):  # (a page going elsewhere: not known)
             wide = await one.wider()
-        name = f"{ctx.agent_id[:8]}-{call_id[:8]}.png"
-        rel = f"{koloni.FOLDER}/browser/shots/{name}"
-        target = one.profile.parent / "shots" / name
+        # (A name the agent gives in this folder is the picture's: its answer shows it by that name,
+        # whatever else the result says - seen of haiku, and the user got a dead link.)
+        path = str(asked[1].get("path") or "").replace("\\", "/") if asked else ""
+        own = browser.SHOT.search(path)
+        rel = (
+            own[0] if own else f"{koloni.FOLDER}/browser/shots/{ctx.agent_id[:8]}-{call_id[:8]}.png"
+        )
+        target = one.profile.parent / "shots" / rel.rsplit("/", 1)[1]
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        try:
+            with target.open("xb") as file:  # (never over the picture of another answer)
+                file.write(data)
+        except FileExistsError:
+            raise ToolError(
+                f"path: {rel} is already there - name another, or leave path out"
+            ) from None
         # (A native CLI keeps its own loop, as a session does.)
         in_result = any(getattr(ctx.model, how, False) for how in ("session", "native"))
         with self._factory() as session:
@@ -603,7 +614,7 @@ class BrowserMixin:
         ) + f"screenshot saved: {rel} (the user sees it beside the chat); "
         said += f"taken at {one.px}x{browser.HEIGHT}, {one.theme} theme; "
         said += WIDE if wide else ""
-        if asked is not None:
+        if asked is not None and not own:
             said += await self._shot_saved(ctx, asked[0], data, asked[1].get("path"))
         if "image" not in takes:
             return said + (

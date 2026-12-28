@@ -7,7 +7,7 @@ import json
 import time
 
 from app.agent.plan_list import NOT_FIT
-from app.toolbox.tools_at_work import PLAN_SHOWN, STEPS_PROMPT
+from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN, STEPS_PROMPT
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
@@ -77,7 +77,7 @@ def test_the_orchestrators_plan_is_shown_masked_cut_and_gone_with_the_turn(
     late = client.get(f"/api/conversations/{cid}/events", params={"once": True}).text
     assert tool_result(model.calls_of["Lead"][1], "p1") == PLAN_SHOWN.format(
         k=2, m=30
-    ) + NOT_FIT.format(which="")
+    ) + PLAN_OPEN + NOT_FIT.format(which="")
     (shown,) = sent
     plan = shown["plan"]
     assert len(plan) == 30  # (31 asked)
@@ -111,7 +111,10 @@ def test_a_clis_orchestrator_is_told_of_it_and_its_plan_is_kept(chat, kind, nati
     chat.stand.plan([{way: "update_plan", "args": {"steps": steps}}, {"say": "Done."}])
     snap = chat("now mend it")
     (kept,) = [one for one in snap["tool_calls"] if one["name"] == "update_plan"]
-    assert (kept["status"], kept["result"]) == ("succeeded", PLAN_SHOWN.format(k=1, m=2)), kept
+    assert (kept["status"], kept["result"]) == (
+        "succeeded",
+        PLAN_SHOWN.format(k=1, m=2) + PLAN_OPEN,
+    ), kept
     assert json.loads(kept["arguments"]) == {"steps": steps}
 
 

@@ -29,3 +29,28 @@ test('a window made as narrow as a phone cuts nothing of the chat or the top bar
     await shot(page, `narrow-${width}`)
   }
 })
+
+// (The user, 28 Dec 2026: a long message stood in a line or two of the box, whatever its length.)
+test('the message box grows with what is written, wrapped lines too, and the last answer stays over it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 480 })
+  await openFreshConversation(page, {})
+  const box = page.getByLabel('Message', { exact: true })
+  await box.fill('look around, '.repeat(40)) // (more than the list shows)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 30_000 })
+  const tall = () => box.evaluate(it => it.clientHeight)
+  const under = () =>
+    page.locator('.msg-list').evaluate(it => Math.round(it.scrollHeight - it.scrollTop - it.clientHeight))
+  const one = await tall()
+  const said = 'Have someone else look at this before we call it done, at the files themselves. '
+  await box.fill(said.repeat(3))
+  await expect.poll(tall).toBeGreaterThan(one * 2)
+  await expect.poll(under).toBeLessThan(2)
+  await box.fill(said.repeat(60))
+  await expect.poll(tall).toBeLessThanOrEqual(480 * 0.4)
+  await expect.poll(under).toBeLessThan(2)
+  await box.fill('')
+  await expect.poll(tall).toBe(one)
+})

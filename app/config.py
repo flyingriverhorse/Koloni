@@ -89,6 +89,15 @@ def mcp_base() -> Path:
     return Path(cache) / "KOLONI" / "mcp"
 
 
+def drop_uvs_home() -> None:
+    """Takes the PYTHONHOME that uv's python.exe set for this process's own Python (Windows) out of
+    what its children get: any other Python fails at once with it. One the user set stays. Each
+    process of KOLONİ's that starts others calls it: its own launcher set it anew."""
+    uvs = os.environ.get("UV_INTERNAL__PYTHONHOME")  # (its mark, beside the one it set)
+    if uvs and uvs == os.environ.get("PYTHONHOME"):
+        del os.environ["PYTHONHOME"], os.environ["UV_INTERNAL__PYTHONHOME"]
+
+
 def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None = None) -> Settings:
     """The `Settings` of this start, from `env` (the process environment unless given) and the
     checkout at `repo_root` (`REPO_ROOT` unless given).
@@ -102,8 +111,7 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
     `mcp_base()` for each runtime folder). A value that is not a number in the numeric ones
     raises ValueError, but for KOLONI_SEARCH_SECONDS, which falls back to its default
     (`_seconds`). When `env` is the process environment, KOLONI_PAGE_KEY is read once and taken
-    out of it: no agent's process inherits it. Nor the PYTHONHOME uv's python.exe set for KOLONİ's
-    own Python (Windows): any other Python started with it fails at once. One the user set stays."""
+    out of it: no agent's process inherits it. Nor uv's PYTHONHOME (`drop_uvs_home`)."""
     env = os.environ if env is None else env
     root = repo_root or REPO_ROOT
     runtime = Path(env.get("KOLONI_RUNTIME_ROOT") or root / "runtime")
@@ -112,10 +120,7 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
     if env is os.environ:
         # Read once and taken out: no agent's process inherits it.
         os.environ.pop("KOLONI_PAGE_KEY", None)
-        # (uv's launcher marks the one it set; KOLONİ's own children get it anew from there.)
-        uvs = env.get("UV_INTERNAL__PYTHONHOME")
-        if uvs and uvs == env.get("PYTHONHOME"):
-            del os.environ["PYTHONHOME"], os.environ["UV_INTERNAL__PYTHONHOME"]
+        drop_uvs_home()
     return Settings(
         port=port,
         runtime_root=runtime,

@@ -2,7 +2,9 @@
 
 Agents can use the programs open on your computer: look at a window, read its buttons and fields, press, write, and open
 a program. It is for a desktop program they built and want to try, or for one you name: "open the settings window of the
-app you built and check that Save works". For a web page they have [a browser of their own](built-in.md#browser), which
+app you built and check that Save works". An agent that makes you a program with a window is told to open and use it
+before it calls it done, so a small window may come up while it works. To keep that from happening,
+[switch the tools off](#switching-it-off). For a web page they have [a browser of their own](built-in.md#browser), which
 is quicker.
 
 **On Windows, and on a Mac as Experimental** ([what a Mac needs](#mac)). On Linux, or with KOLONİ in a container, no agent
@@ -98,7 +100,8 @@ select. Choosing a row of a list through its program asks nobody.
 **Asked every time**, in any program but the one being built:
 
 - typing into a password field;
-- closing a window or a tab, and deleting past the bin (Shift+Delete);
+- closing a window or a tab, and deleting past the bin (Shift+Delete). A program an agent of this chat opened is closed
+  without asking: one that holds unsaved work asks for itself;
 - a step in a window whose title, or whose button's name, reads like orders to an agent.
 
 The system's own keys (Win+R, Alt+Tab; [on a Mac](#mac) Cmd+Space, Cmd+Tab) are asked about every time, in the program being built too.

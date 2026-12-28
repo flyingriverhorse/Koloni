@@ -1057,10 +1057,13 @@ class ComputerMixin:
             raise ToolError(NOT_THERE.format(why=why))
         if self._built_here(ctx, one):
             return line
-        weighed = base.weighs(op, step, one)
+        ours = self._opened_here(ctx, one)
+        # (closed by who opened it, as `stop_command` is: a program asks first what it would lose)
+        closes = ours and op == "window" and step.get("action") == "close"
+        weighed = None if closes else base.weighs(op, step, one)
         self._words_heard(ctx)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
-        known = one.path in allowed or self._opened_here(ctx, one)
+        known = one.path in allowed or ours
         if known and weighed is None and not _orders(one):
             return line
         if "settle" in step and not self._not_judged(ctx):  # (what a step led to asks nobody)

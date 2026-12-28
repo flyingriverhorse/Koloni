@@ -12,7 +12,7 @@
 4. **Send it.** The same button is then **Push 1 commit**, or **Publish this branch** the first time.
 5. **Open a pull request.** Ask the Orchestrator: "open a pull request into main".
 
-To see what changed in a file, click its name: the full page opens on its lines.
+To see what changed in a file, click its name: it opens in a tab beside the Canvas. On the full page its lines show there.
 
 ![Source control's full page: the way of a change from your folder to origin, the message with Commit 2 files, the changed files with their ticks, and cart.py's lines before and after, side by side](../images/source-control.png)
 

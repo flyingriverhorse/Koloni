@@ -153,6 +153,11 @@ UPDATE_PLAN_SCHEMA = _fn(
     ["steps"],
 )
 PLAN_SHOWN = "Plan shown to the user: {k} of {m} completed."
+# ...while some are open (haiku ended two finished jobs in three with the last step "inProgress").
+PLAN_OPEN = (
+    " When the last of them is done, call update_plan once more, before your final answer: what "
+    "you do not tick here reads as not done."
+)
 # spawn_agent's and message_agent's, for the one that has update_plan (`Agent.step`).
 STEP_PROPERTY = {"type": "integer", "description": "The id of your update_plan step this is for."}
 # The Orchestrator's rule beside the tool (`ContextMixin._history_system`, where it is offered):

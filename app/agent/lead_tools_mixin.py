@@ -81,6 +81,7 @@ from app.toolbox.tools_at_work import (
     OF_AGENTS,
     OWN_SENTENCE,
     OWN_WORDS,
+    PLAN_OPEN,
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
@@ -234,12 +235,15 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         the request's last such call. Under a wholly new list, the agents of the old one's steps
         are of none. Changes nothing else. The model gets `PLAN_SHOWN`, what KOLONİ kept
         of an approved plan's steps and which steps went back to pending (`taken_back`). ToolError
-        where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
+        where `steps` holds no step, or one with no words (seen of agy: three calls in a row), or
+        nobody can tell which of the approved plan's they are (`plan_list.nobodys`)."""
         given = plan_list.shown_steps(args.get("steps"))
         if not given:
             raise ToolError("steps: the plan's steps, each {step, status}")
         with self._factory() as session:
             before, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        if plan_list.nobodys(given, before, approved):
+            raise ToolError(plan_list.NO_IDS.format(steps=plan_list.told(before)))
         steps, told = plan_list.brought_up(given, before, approved)
         said, not_met = plan_list.shown_points(args.get("done_when"))
         points = said or points  # (left unsaid, it stands)
@@ -254,7 +258,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
         told += plan_list.taken_back(steps, before)
-        return PLAN_SHOWN.format(k=done, m=most) + told + not_met
+        shown = PLAN_SHOWN.format(k=done, m=most) + (PLAN_OPEN if done < most else "")
+        return shown + told + not_met
 
     def _off_the_old_steps(self: "AgentRunner", ctx: Ctx) -> list[str]:
         """The request's agents are of no step, those at work too, whose names it returns: their
@@ -273,8 +278,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
     async def _document_marked(
         self: "AgentRunner", ctx: Ctx, steps: list[dict], approved: dict[int, str]
     ) -> None:
-        """The boxes of an approved plan's document, set by the request's list as it now stands
-        (`plan_document.mark`; a design's the Orchestrator marks). What is in its way is logged."""
+        """The boxes of an approved plan's or design's document, set by the request's list as it now
+        stands (`plan_document.mark`). What is in its way is logged."""
         if not (approved and ctx.root):
             return
         with self._factory() as session:
@@ -282,9 +287,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if (document := PLAN_KEPT.match(message)) is None:
             return
         done = {one["id"] for one in steps if one["status"] == "completed"}
-        plan, secrets = approved_text(message), self.given_spellings()
+        name, plan = document[1].replace("\\", "/"), approved_text(message)
+        secrets = self.given_spellings()
         try:
-            await asyncio.to_thread(plan_document.mark, ctx.root, document[1], plan, done, secrets)
+            await asyncio.to_thread(plan_document.mark, ctx.root, name, plan, done, secrets)
         except Exception:  # (the user's file: whatever became of it, the list stands)
             log.warning("a plan's document was not marked", exc_info=True)
 

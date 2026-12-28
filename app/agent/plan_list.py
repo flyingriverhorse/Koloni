@@ -14,9 +14,15 @@ LEFT_OUT = "left_out"
 OVER = ("completed", LEFT_OUT)  # nothing more is done in such a step
 # What update_plan's result says besides, where the approved plan's steps were not kept as they are.
 NO_WHY = " Left out with no reason given: {ids}. Send why, or their status if they are still to do."
-AS_THEY_WERE = (
-    " Your list has no ids, so these steps of the approved plan stand as they were: {ids}. Send "
-    "each step with its id."
+NOT_SENT = (
+    " Your list misses these steps of the approved plan, which stand as they were: {ids}. Send "
+    "each with its status: left_out, with why, only where it is not needed any more."
+)
+# A list refused (`nobodys`): said beside a list that was taken, haiku read past it twice.
+NO_IDS = (
+    "Not shown: your steps have no ids, so nobody can tell which steps of the approved plan they "
+    "are. The list as it stands:\n{steps}\nSend it again, each step with its id from this list; "
+    "work the plan does not have is a step with a new id."
 )
 WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
@@ -102,7 +108,8 @@ def _numbered(
     whatever number it was sent under (models number a list anew): of several with the same words
     the one of its number, else the first left. Another keeps the number it gave, where that is
     free, else takes the next - as other work does under the number of a done step (`closed`), which
-    has its agent and its result. Its `after` says the numbers of this call, and goes with them."""
+    has its agent and its result. Its `after` says the numbers of this call, and goes with them: in
+    a call with no numbers at all, the places of its steps."""
     ids: list[int | None] = [None] * len(steps)
     for by_number in (True, False):
         for at, one in enumerate(steps):
@@ -122,12 +129,12 @@ def _numbered(
         if ids[at] is None and one.get("id") not in ids and not other:
             ids[at] = one.get("id")
     last = max([0, *was, *(own for own in ids if own)])
-    found, now = {}, {}
-    for own, one in zip(ids, steps, strict=True):
+    found, now, bare = {}, {}, not any("id" in one for one in steps)
+    for place, (own, one) in enumerate(zip(ids, steps, strict=True), 1):
         last += own is None
         found[own or last] = one
-        if "id" in one:
-            now.setdefault(one["id"], own or last)
+        if "id" in one or bare:
+            now.setdefault(one.get("id", place), own or last)
     return {
         own: one | ({"after": [now.get(on, on) for on in one["after"]]} if "after" in one else {})
         for own, one in found.items()
@@ -165,6 +172,23 @@ def begun_anew(steps: list[dict], before: list[dict]) -> bool:
     return bool(before) and not any(_same(one["step"]) in old for one in steps)
 
 
+def nobodys(given: list[dict], before: list[dict], approved: dict[int, str]) -> bool:
+    """Whether nobody can tell which steps these are: none has an id, one has words the list does
+    not have, and a step of the approved plan that is still to do is not among them. (Seen live:
+    haiku sent the six in its own words: the map showed twelve, the approved ones never done.)"""
+    known = {_same(one["step"]) for one in before}
+    sent = {_same(one["step"]) for one in given}
+    return (
+        not any("id" in one for one in given)
+        and not sent <= known
+        and any(
+            one["status"] not in OVER and _same(one["step"]) not in sent
+            for one in before
+            if one.get("id") in approved
+        )
+    )
+
+
 def taken_back(steps: list[dict], before: list[dict]) -> str:
     """What a call's result says of the steps that were inProgress and are pending again (haiku did
     four and sent each so, and the finished work stood with none ticked). It changes none."""
@@ -186,9 +210,9 @@ def brought_up(
     A list nobody numbered stays as it was sent. In a numbered one a step keeps its number
     (`_numbered`), and what a call leaves unsaid of it (`after`, `who`; `why` while its status is
     the same) stands; where its words are others now, only what it waits for. A step of an approved
-    plan is never lost: it keeps its words, and one the call dropped is left out; where the call
-    gave no ids at all, it stands as it was, as nobody can tell which are dropped. One the plan did
-    not have is `added`.
+    plan is never lost: it keeps its words, and one the call dropped stands as it was - only the
+    model says that one is left out (seen live: haiku forgot two of seven and did them, and they
+    read "Left out"). One the plan did not have is `added`.
     Any step that was done stays, done, where a call with ids drops it (models send what is left) -
     but where none of the call's steps has the words of one from before: that is a new list."""
     if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
@@ -222,15 +246,12 @@ def brought_up(
         one = was[own]
         if one["status"] not in OVER:
             dropped.append(own)
-            if not unsaid:
-                one = {key: said for key, said in one.items() if key != "why"}
-                one["status"] = LEFT_OUT
         last = max((each["id"] for each in steps if each["id"] < own), default=0)
         at = next((n for n, each in enumerate(steps, 1) if each["id"] == last), 0)
         steps.insert(at, one)
     steps, not_fit = _fitted(steps, approved)
     _ordered(steps)
-    told = AS_THEY_WERE.format(ids=_listed(dropped)) if dropped and unsaid else ""
+    told = NOT_SENT.format(ids=_listed(dropped)) if dropped else ""
     if moved := [
         f"“{one['step']}” is {own}" for own, one in numbered.items() if one.get("id", own) != own
     ]:

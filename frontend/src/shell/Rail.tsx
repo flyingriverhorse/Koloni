@@ -64,7 +64,7 @@ export function Rail(props: Props) {
     <nav className="rail" aria-label="Main">
       <div className="rail-mark" title="KOLONİ">
         {/* The 3D bee (scripts/brand/bee.py); the tab's favicon stays flat. */}
-        <img src="/brand/koloni-3d-96.png" width={28} height={28} alt="" aria-hidden="true" />
+        <img src="/brand/koloni-3d-96.png" width={24} height={24} alt="" aria-hidden="true" />
       </div>
       <button
         className="icon-btn"

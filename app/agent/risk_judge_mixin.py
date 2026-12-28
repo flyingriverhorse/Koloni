@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 
 from app import levels
+from app.agent import made_here
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
@@ -589,6 +590,7 @@ class _Seen(NamedTuple):
     earlier: list[str]
     leads: str = ""  # (where a path it names lands through a link: `link_reads.leads_away`)
     links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
+    made: dict[str, str] = {}  # (the files it deletes that an agent wrote: `made_here.on_record`)
 
 
 def _pinned(digest: str, links: str) -> str:
@@ -1109,6 +1111,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             earlier = self._risk_earlier(session, ctx)
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
+            files = made_here.deleted(command, cwd or ".") if harm and known else []
+            made = made_here.on_record(session, ctx, files, in_copy)
+        if made and (made := made if await asyncio.to_thread(made_here.stand, root, made) else {}):
+            facts = [*facts, command_facts.context_fact("made", made_here.MADE, names=list(made))]
         plain, path, program, digest, exact = await asyncio.to_thread(
             _looked,
             "program",
@@ -1169,7 +1175,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if settled is not None:
             return settled
         seen = _Seen(
-            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
+            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links, made
         )
         return await self._risk_asked(
             ctx, command, cwd, seen, key, record, facts, listed=listed, harm=harm
@@ -1409,6 +1415,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if got["verdict"] == "fine" and not self._words_still(ctx, digest):
             if again:
                 return {**record, **not_run(WORDS_MOVED_RISK, RUN_AGAIN)}
+            facts = [one for one in facts if one[0] != "made"]  # (written before their new word)
             return await self._risk_asked(
                 ctx, command, cwd, seen, key, record, facts, True, listed, harm, held
             )
@@ -1428,9 +1435,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
     def _risk_moved(command: str, seen: _Seen) -> bool:
         """Whether what the line runs changed while the judge looked: the file it runs, found anew
         (`_named_file`: a link or a junction set elsewhere meanwhile, one made or taken away), is
-        another, or its digest is. Not for a line whose folder is no fact: nothing was found."""
+        another, or its digest is; or a file it deletes as an agent's own (`made`) was written to.
+        Not for a line whose folder is no fact: nothing was found."""
         if seen.cwd is None:
             return False
+        if seen.made and not made_here.stand(seen.root, seen.made):
+            return True
         path, _exact = _named_file(seen.root, command, seen.cwd)
         return path != seen.path or path is not None and _digest(path) != seen.digest
 

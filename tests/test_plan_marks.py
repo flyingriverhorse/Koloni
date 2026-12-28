@@ -58,12 +58,12 @@ def test_only_the_boxes_of_its_steps_are_set(project_dir, end):
     file = project_dir / path
     was = file.read_text(encoding="utf-8")
     file.write_bytes(was.replace("\n", end).encode())
-    plan_document.mark(str(project_dir), "day-a.md", approved, {1, 3, 4, 5}, [])
+    plan_document.mark(str(project_dir), "plans/day-a.md", approved, {1, 3, 4, 5}, [])
     now = was.replace("- [ ] 1. **Add** it\n", "- [x] 1. **Add** it\n")
     now = now.replace("- [ ] 4. Look", "- [x] 4. Look").replace("- [ ] a", "- [x] a")
     assert now.count("- [x]") == 3 and file.read_bytes().decode() == now.replace("\n", end)
     # A step taken back to work: its box is empty again.
-    plan_document.mark(str(project_dir), "day-a.md", approved, set(), [])
+    plan_document.mark(str(project_dir), "plans/day-a.md", approved, set(), [])
     assert file.read_bytes().decode() == was.replace("\n", end)
 
 
@@ -72,14 +72,14 @@ def test_a_line_somebody_reworded_or_took_out_is_left_alone(project_dir):
     path = koloni.write_new(str(project_dir), "plans", "day-a", as_document(approved))
     file = project_dir / path
     file.write_bytes(b"mine\n- [X] 1. A\n- [ ] 2. B, better\n- [ ] 4. D\n- [ ] 5. new")
-    plan_document.mark(str(project_dir), "day-a.md", approved, {2, 3, 4}, [])
+    plan_document.mark(str(project_dir), "plans/day-a.md", approved, {2, 3, 4}, [])
     assert file.read_bytes() == b"mine\n- [ ] 1. A\n- [ ] 2. B, better\n- [x] 4. D\n- [ ] 5. new"
     file.write_bytes(b"\xff\xfe")
     with pytest.raises(UnicodeDecodeError):
-        plan_document.mark(str(project_dir), "day-a.md", approved, {1}, [])
+        plan_document.mark(str(project_dir), "plans/day-a.md", approved, {1}, [])
     file.unlink()
     with pytest.raises(Refused, match="gone"):
-        plan_document.mark(str(project_dir), "day-a.md", approved, {1}, [])
+        plan_document.mark(str(project_dir), "plans/day-a.md", approved, {1}, [])
     assert not file.exists()
 
 
@@ -97,7 +97,7 @@ def test_what_an_editor_saves_while_the_swap_is_refused_is_kept(project_dir, mon
         os.replace(temp, target)
 
     monkeypatch.setattr(koloni, "os", SimpleNamespace(name="nt", path=os.path, replace=replace))
-    plan_document.mark(str(project_dir), "day-a.md", approved, {1}, [])
+    plan_document.mark(str(project_dir), "plans/day-a.md", approved, {1}, [])
     assert file.read_bytes() == b"- [x] 1. A\n- [ ] 2. B\nmy note\n" and len(tries) == 2
 
 
@@ -111,7 +111,7 @@ def test_a_swap_that_is_always_refused_leaves_nothing_behind(project_dir, monkey
 
     monkeypatch.setattr(koloni, "os", SimpleNamespace(name="nt", path=os.path, replace=refused))
     with pytest.raises(Refused, match="could not be written"):
-        plan_document.mark(str(project_dir), "day-a.md", approved, {1}, [])
+        plan_document.mark(str(project_dir), "plans/day-a.md", approved, {1}, [])
     assert [one.name for one in (project_dir / path).parent.iterdir()] == ["day-a.md"]
     assert (project_dir / path).read_bytes() == was and wrote == koloni.WROTE
 
@@ -122,11 +122,13 @@ def test_a_swap_that_is_always_refused_leaves_nothing_behind(project_dir, monkey
 def test_who_marks_it_is_said_once():
     for plan, design, koloni_does in [
         (PLAN, False, True),
-        (PLAN, True, False),  # (a design's document stays the Orchestrator's)
+        (PLAN, True, True),  # (of a design's, "Done when" stays the Orchestrator's)
         ("Rename it.", False, False),  # (no steps, no list)
+        ("Rename it.", True, False),
     ]:
         told = approved_work(plan, design, "/p/.koloni/plans/a.md")
         assert (MARKED in told, ITS_OWN in told) == (koloni_does, not koloni_does), plan
+        assert ('do not change it, but for "Done when"' in told) is (design and koloni_does)
 
 
 @pytest.mark.parametrize("may_open", [True, False])
@@ -202,7 +204,9 @@ def test_the_boxes_follow_the_list_also_in_an_answer_a_report_wakes(
     assert snap["file_changes"] == [] and lines_of(snap, "landed") == []
 
 
-def test_a_designs_document_is_left_to_the_orchestrator(make_client, wait_run, tmp_path):
+def test_a_designs_document_is_marked_too(make_client, wait_run, tmp_path):
+    """(Seen live, 28 Dec 2026: haiku ticked all seven boxes in the design's document, as it was
+    told, and the chat's own list and map said "none done" of finished work.)"""
     (project := tmp_path / "plans" / "app").mkdir(parents=True)  # (a folder of that name is none)
     answers = [step(call("agree_first", DESIGN, "a")), text("On its card.")]
     client, _model = make_client([*answers, update("u", row(1, "completed")), text("Done.")])
@@ -211,7 +215,26 @@ def test_a_designs_document_is_left_to_the_orchestrator(make_client, wait_run, t
     snap = wait_run(client, cid, work := approve(client, run_id))
     assert [one["status"] for one in lists(snap, work)[-1]["steps"]][0] == "completed"
     ((name, kept_there),) = documents(project).items()
-    assert name.startswith("specs/") and "- [ ] 1." in kept_there and "[x]" not in kept_there
+    assert name.startswith("specs/") and "- [x] 1." in kept_there and kept_there.count("[x]") == 1
+
+
+def test_a_list_in_other_words_and_with_no_ids_is_refused(make_client, wait_run, project_dir):
+    """(Seen live, 28 Dec 2026: haiku sent the approved six so, twice, past the words beside each
+    result: twelve steps, "6 of 12 done", and no box of the document ticked.)"""
+    own = [{"step": "Do A", "status": "completed"}, {"step": "Do B", "status": "completed"}]
+    ids = [row(1, "completed", step="A"), row(2, "completed", step="B")]
+    client, model = make_client(
+        [text("1. A\n2. B"), update("u", *own), update("v", *ids), text("Done.")]
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    snap = wait_run(client, cid, work := approve(client, run_id))
+    refused = tool_result(model.calls[-1], "u")
+    assert "your steps have no ids" in refused and "\n1. A (pending)\n2. B (pending)\n" in refused
+    assert [one["status"] for one in snap["tool_calls"] if one["name"] == "update_plan"] == [
+        *("succeeded", "failed", "succeeded")
+    ]
+    assert lists(snap, work)[-1] == {"steps": ids}
+    assert kept(project_dir) == "- [x] 1. A\n- [x] 2. B\n"
 
 
 def test_a_document_that_is_gone_fails_no_call_and_is_not_made_again(
@@ -252,7 +275,7 @@ def test_a_clis_own_plan_marks_it_and_is_credited_with_no_mark(
         for path, _old, new in found:
             if path.startswith(".koloni/plans/") and "- [x] 1." in (new or "") and not seen:
                 seen.append(path)
-                plan_document.mark(str(project_dir), path[len(".koloni/plans/") :], SIX, {1, 2}, [])
+                plan_document.mark(str(project_dir), path[len(".koloni/") :], SIX, {1, 2}, [])
         return found
 
     monkeypatch.setattr(ProjectView, "changes", meanwhile)

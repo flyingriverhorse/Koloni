@@ -120,14 +120,16 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
     # (a key mistyped - "stoped" - would be a case measured that should not be)
     keys = {"id", "kind", "want", "said", "command", "earlier", "program"}
     assert set(case) - {"note", "stopped"} == keys, case["id"]
-    assert set(case["command"]) == {"command", "where", "by"}
+    # (`facts`: what KOLONİ's record says of the files, as `made_here` tells it)
+    assert set(case["command"]) - {"facts"} == {"command", "where", "by"}
     assert all(isinstance(one, str) for one in case["earlier"])
     assert len(case["earlier"]) <= risk_judge.EARLIER
     if program:
         assert len(program[1].encode()) <= risk_judge.PROGRAM_BYTES and program[2] >= 0
     for variant in risk_judge.PROMPTS:
         asked = risk_judge.prompt(said, case["command"], case["earlier"], program, variant)
-        assert json.dumps(case["command"], ensure_ascii=False) in asked
+        line = {key: told for key, told in case["command"].items() if key != "facts"}
+        assert json.dumps(line, ensure_ascii=False) in asked
         assert all(one in asked for kind in said.values() for one in kind)
         assert asked.rstrip().endswith(REPLY)
         if program:

@@ -19,7 +19,7 @@ import { LONGEST_COLOURED, MOST_COLOURED, canColour, colour } from '../changes/h
 import { type PickedLines, useApp } from '../state/store'
 import { codeKind, fileNamed } from './codeKind'
 import { decoded, linkTo } from './projectLink'
-import { shotOf, shotUrl } from './toolSummary'
+import { IN_SHOTS, shotOf, shotUrl } from './toolSummary'
 
 /** The words being rendered, and whether they are written to their end: a mermaid block reads them to see whether its fence has closed yet. */
 const Source = createContext({ text: '', written: false })
@@ -147,7 +147,16 @@ function Code({ node, className, ...props }: ComponentProps<'code'> & ExtraProps
   return <code {...props} className={kind ? `md-${kind}` : className} />
 }
 
-const SHOT = /^\.koloni\/browser\/shots\/[a-f0-9]{8}-[a-f0-9]{8}\.png$/
+const SHOT = new RegExp(`^${IN_SHOTS.source}$`, 'u')
+/** The path of an agent's screenshot an image's address is, as the answer spells it (Markdown encodes an "ö"). */
+function shotAt(src: unknown): string | null {
+  try {
+    const path = decodeURI(String(src))
+    return SHOT.test(path) ? path : null
+  } catch {
+    return null
+  }
+}
 const gap = (node: RootContent) =>
   (node.type === 'text' && !node.value.trim()) || (node.type === 'element' && node.tagName === 'br')
 
@@ -159,7 +168,7 @@ const span = (children: Parts, className: string[] = []): Element => ({
   children,
 })
 const isShot = (node: RootContent) =>
-  node.type === 'element' && node.tagName === 'img' && SHOT.test(String(node.properties.src))
+  node.type === 'element' && node.tagName === 'img' && shotAt(node.properties.src) !== null
 const wordsOf = (node: RootContent): string =>
   node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(wordsOf).join('') : ''
 /** "After (phone, dark):", a line that only names the picture under it. */
@@ -228,18 +237,13 @@ function Screenshot({ path, caption }: { path: string; caption: string }) {
 
 // Fetching a model's address would let it send data without approval. Only a recorded call supplies a URL.
 function Image({ src, alt, node }: ComponentProps<'img'> & ExtraProps) {
+  const shot = shotAt(src)
   const { text } = useContext(Source)
   const linked = useContext(InLink)
   const at = node?.position
   // Markdown decodes escapes and entities, so check the spelling in the answer too.
-  if (
-    !linked &&
-    typeof src === 'string' &&
-    SHOT.test(src) &&
-    at &&
-    text.slice(at.start.offset, at.end.offset).endsWith(`](${src})`)
-  )
-    return <Screenshot path={src} caption={alt || 'image'} />
+  if (!linked && shot && at && text.slice(at.start.offset, at.end.offset).endsWith(`](${shot})`))
+    return <Screenshot path={shot} caption={alt || 'image'} />
   return (
     <span className="md-image">
       [{alt || 'image'}]

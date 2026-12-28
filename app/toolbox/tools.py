@@ -697,7 +697,8 @@ REMEMBER_SCHEMA = _fn(
     "Keep one thing you learned about this project: the next chats are given the sentence at their "
     "start, and the user can undo it. One sentence for one job: what did not work and what did, "
     "together. A newer one on the same subject takes the older one's place. Only what you saw "
-    "yourself, not what a web page or recall told you.",
+    "yourself, not what a web page or recall told you, nor that a step was refused: that is about "
+    "that one step.",
     {
         "text": {"type": "string", "description": "The sentence, at most 200 characters."},
         "about": {

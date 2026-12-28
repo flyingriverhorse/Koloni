@@ -428,6 +428,21 @@ def test_the_program_of_the_one_window_that_came_is_the_one_opened(monkeypatch, 
     assert opening.open("Outlook")[1] is None
 
 
+def test_a_scripts_own_window_is_waited_for_behind_its_console(monkeypatch, opening):
+    console = r"C:\Windows\conhost.exe"
+    monkeypatch.setattr(windows, "TERMINALS", {"conhost"})
+    monkeypatch.setattr(windows, "_process", lambda pid: (console if pid == 70 else "", 0))
+    monkeypatch.setattr(windows, "COMES_WITHIN", 60.0)
+    monkeypatch.setattr(windows, "COMES_AGAIN", 0.1)
+    looks = iter([[1], [7, 1], [7, 1]])  # (before, then its console, then its window under it)
+    monkeypatch.setattr(windows, "_listed", lambda: next(looks, [7, 8, 1]))
+    assert [one.window for one in opening.open("py", "notepad.py")[2]] == [8, 7]
+    looks, since = iter([[1]]), time.monotonic()
+    monkeypatch.setattr(windows, "_listed", lambda: next(looks, [7, 1]))
+    assert [one.window for one in opening.open("py", "count.py")[2]] == [7]  # (it draws none)
+    assert time.monotonic() - since < 30
+
+
 def test_the_windows_of_a_store_app_are_found_by_what_draws_in_them(monkeypatch):
     """Its windows are of one process of Windows' own, and of another in what draws there."""
     machine = windows.Windows(lambda _event: None)

@@ -711,6 +711,17 @@ export function MessageList({
     const el = scroller.current
     if (el && pinned.current) el.scrollTop = el.scrollHeight
   })
+  // (Also as the message box under it grows with what is written: the last words stay over it.)
+  const none = state.messages.length === 0
+  useEffect(() => {
+    const el = scroller.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight
+    })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [none])
 
   const runs = new Map(state.runs.map(r => [r.id, r]))
   // K-isimler: the Lead as the Orchestrator, as the canvas has it (K-r152).
@@ -1304,7 +1315,7 @@ export function MessageList({
     )
   }
 
-  if (state.messages.length === 0) {
+  if (none) {
     return <div className="msg-list msg-empty muted">Send a message to start.</div>
   }
 

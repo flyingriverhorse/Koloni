@@ -1,7 +1,7 @@
 """An approved plan or design as a document of the project (0.2.3): written by KOLONİ as the user
 approves it (`api.runs.approve_plan`), never before - to `.koloni/plans/` or `.koloni/specs/`, the
-text as they approved it, its steps as boxes (`as_document`). KOLONİ sets a plan's boxes by the
-request's list of steps (`mark`); a design's the Orchestrator marks.
+text as they approved it, its steps as boxes (`as_document`). KOLONİ sets its boxes by the
+request's list of steps (`mark`).
 
 Plain functions: they write files."""
 
@@ -153,9 +153,9 @@ def as_document(text: str) -> str:
 
 
 def mark(root: str, name: str, text: str, done: Collection[int], secrets: Iterable[str]) -> None:
-    """The boxes of the document `name` of the approved plan `text`, set by which of its steps are
-    done: those `as_document` made, found by their words, so one reworded or taken out since is left
-    alone, as all else is. Refused as `koloni.write` is."""
+    """The boxes of the document `name` ("plans/…", "specs/…") of the approved `text`, set by which
+    of its steps are done: those `as_document` made, found by their words, so one reworded or taken
+    out since is left alone, as all else is. Refused as `koloni.write` is."""
     mask = OutputMask(secrets, ASSIGNED_LITERAL)
     made = [_BOX.sub("- [ ]", mask.hide(line)) for line in as_document(text).split("\n")]
 
@@ -169,7 +169,7 @@ def mark(root: str, name: str, text: str, done: Collection[int], secrets: Iterab
                 lines[here] = ("- [x]" if n in done else "- [ ]") + lines[here][5:]
         return "\n".join(lines).encode()
 
-    koloni.write(root, f"plans/{name}", None, marked)
+    koloni.write(root, name, None, marked)
 
 
 def stem(said: str) -> str:

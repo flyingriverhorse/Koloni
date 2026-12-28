@@ -90,14 +90,14 @@ unasked only if it was named for it too and still holds what KOLONİ copied or e
 A CLI run **Native** reads it with its own tools.
 
 If your project has a `.worktreeinclude` file (Claude Code's: one pattern a line, as in `.gitignore`), the Orchestrator is told
-which of your files it names. Nothing is copied by the list alone.
+which of your files it names, up to 20 that git ignores. Nothing is copied by the list alone.
 
 ??? note "Which secrets are masked"
 
     KOLONİ hides the values of names such as `API_KEY` or `DB_PASSWORD`, long random values under any name, and the lines of a
     key file. Not hidden: a value under 8 characters (`PIN=4821`), a plain-looking one under a name that says nothing, and one
     your last commit holds too, such as a development password in `compose.yml`. After a restart of KOLONİ, a reading of the
-    file is judged again.
+    file is judged again, and an old value that is only left in a copy the agent changed is no longer hidden.
 
 ### Where git can hold no branch { #no-git-branch-here }
 
@@ -456,11 +456,12 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 **The list** at the left:
 
 - **Find a file** searches the project's file names, up to 200 matches or three seconds. If there may be more, type more
-  of the name. It cannot search a branch you are looking at.
+  of the name. It does not look into folders such as `node_modules` and `.venv`, past the first 2,000 entries of a folder, or on
+  a branch you are looking at.
 - **All files** shows the project's folders. A changed file is marked "changed", "new" or "deleted".
   Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
   folder holds.
-- **Files named like a secret** (`.env`, a key) are listed with the word "secret", and open as any other file. They are yours to
+- **Files named like a secret** (`.env`, a key) are listed with the word "secret", or "changed" or "new" while they are, and open as any other file. They are yours to
   see: agents are given no more of them than before ([the security model](../security/model.md#secrets)). KOLONİ's own keys and data
   stay hidden.
 - **Changed** groups files under **At work**, **Kept**, **In the project**, **Not by an agent**, **Needs a look**
@@ -469,7 +470,7 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 
 With no file open, **What changed** lists the files one under another beside the list.
 The first eight files are open, with at most 60 lines each. A file's name opens it in a
-tab, and a line's number opens it at that line. Where nothing changed, you see the project's README.
+tab, and the number of a line that is still there opens it at that line. Where nothing changed, you see the project's README.
 
 With git, this is what changed since the last commit, your own edits too. What this chat's agents changed that git does not
 list stands under it, folded: committed since, ignored by git, or outside the project. Without git it is what this chat's
@@ -479,18 +480,18 @@ agents changed: your own edits are not listed. The same is shown when git does n
 
 ![A file in its tab: the lines that changed, three lines picked, and Ask about these lines](../images/workspace-file.png)
 
-- **Changes** shows the lines that changed, side by side or in **One column**. **File** shows all of it, with a mark where
+- **Changes** shows the lines that changed, side by side or in **One column**. **File** shows all of a text file up to 256 KB, with a mark where
   lines were removed: press it to see them. A page, picture or document has **Preview**, but not one
   named like a secret.
 - **The two arrows** go to the change before and the next one.
-- **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
+- **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them, the first 60, into your
   message with the file's name. Pick removed lines by their old numbers and the quote says **(removed)**.
   In the box you can type a line, or lines such as `34-37`. When the lines you picked change
   in the file, they are no longer picked. Of a file named like a secret, or that was before it was
   renamed, no value goes: of a `.env` the names do, `API_KEY=***`, and any other line is `***`. To give an agent such a file's
   text, [attach the file](attachments.md).
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
-  agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
+  agent changed, **Put it back as it was**. Where git lists no change of the file, that button stands over its lines.
 
 **What an agent shows you** opens in a tab. An agent can show you text files such as `.js` and `.json` up to 256 KB,
 unless their names mark them as secrets. The tab comes to the front while you look at the Canvas or the Workspace. While you
@@ -501,8 +502,8 @@ read a file it waits in its tab, with a mark. So it does when you go to the Canv
 exactly one file in the project has that name. If the search is incomplete or several files match, use the full path.
 An extension alone, such as `.js`, stays plain text.
 
-**The tabs**: **×**, or Delete on the keyboard, closes one. From three files on there is **Close all**. Esc goes back to the
-Canvas. **Full width** closes the chat, and **Hide files** closes the list. In a narrow window, or on a phone, **Chat** and **Canvas** are a tab each, and the list
+**The tabs**: **×**, or Delete on the keyboard, closes one. From three files on there is **Close all**. Esc lets go of the
+lines you picked, then goes back to the Canvas (on a phone, to the chat). **Full width** closes the chat, and **Hide files** closes the list. In a narrow window, or on a phone, **Chat** and **Canvas** are a tab each, and the list
 and what changed are shown one at a time. Another chat you open there shows its chat, not the file.
 
 While you **Look** at a branch, its files are read only, with **Back to the project**.

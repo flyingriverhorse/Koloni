@@ -322,19 +322,32 @@ LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
     "![After](.koloni/browser/shots/<name>.png) on consecutive lines using the saved paths "
     "(new page: After only). As a sub-agent, report the paths to the Orchestrator. "
 )
+# (haiku, told "A program: use it" alone, ran its tests and opened no window, 28 Dec 2026)
+LOOK_AT_WINDOW = (  # (told where it can use the computer: `looked_at`)
+    "A program with a window, however small: once its tests pass, open that window on the user's "
+    "computer with computer_open and use it as they would: computer_type, computer_press, and see "
+    "in each answer's picture what is wrong. Nobody needs to be asked for this: it is the program "
+    "the user asked for. Touch no other window of theirs, and close it after. "
+)
 LOOK_AT_IT = (
     "Where what you changed can be seen or used, look at it yourself before you say it is done: "
-    "reading the code is not looking. "
+    "neither reading the code nor passing tests is looking. "
     + LOOK_AT_PAGE
-    + "A program: use it. A picture, deck or PDF: open it. An API or command: send a real "
+    + LOOK_AT_WINDOW
+    + "Another program: use it. A picture, deck or PDF: open it. An API or command: send a real "
     "request. Say what you could not look at. For code with nothing to see and several files "
     "changed, give one sentence per file in the answer, with its path in backticks."
 )
 
 
 def looked_at(told: str, tools: Collection[str]) -> str:
-    """`told` for one with these tools: the browser's are named only to who has them."""
-    return told if "browser_screenshot" in tools else told.replace(LOOK_AT_PAGE, "")
+    """`told` for one with these tools: the browser's and the computer's are named only to who has
+    them."""
+    if "browser_screenshot" not in tools:
+        told = told.replace(LOOK_AT_PAGE, "")
+    if "computer_open" not in tools:
+        told = told.replace(LOOK_AT_WINDOW + "Another program", "A program")
+    return told
 
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
@@ -454,10 +467,12 @@ _MARK = (
     "Mark each step there (`- [x]`) as soon as it is done. Only you mark it: an agent you open "
     "gets its full path to read, and is told not to change it."
 )
-# ...but a plan's whose steps are on the list: KOLONİ does (`LeadToolsMixin._document_marked`).
+# ...but one KOLONİ wrote, whose steps are on the list: it does (`LeadToolsMixin._document_marked`).
+# Seen live (28 Dec 2026): told to mark a design's itself, haiku did, never sent the list again, and
+# the finished work read "5 steps, none done". `but`: what of it is the Orchestrator's (a design's).
 _MARKED = (
-    "While this work goes on, KOLONİ marks its steps there from update_plan: do not change it. An "
-    "agent you open gets its full path to read, and is told the same."
+    "While this work goes on, KOLONİ marks its steps there from update_plan: do not change "
+    "it{but}. An agent you open gets its full path to read, and is told the same."
 )
 # Spec and plan (`Conversation.plan_first` "spec"; the owner, 26 Dec 2026: the design is seen before
 # yes, on the card a plan has): how the Orchestrator agrees on the work, said at every step of an
@@ -522,16 +537,18 @@ def approved_work(plan: str, design: bool, document: str | None) -> str:
     shortcut: an agy too old for KOLONİ's tools (`collaborates`) has no update_plan, and nobody
     marks there; ask its client if that is missed."""
     told = f"KOLONİ wrote it to {document} - the document of this work. "
-    told += _MARKED if not design and approved_steps(plan) else _MARK
+    but = ', but for "Done when"' if design else ""
+    told += _MARKED.format(but=but) if approved_steps(plan) else _MARK
     told += f" {_BY_DESIGN}" if design else ""
     head = APPROVED_DESIGN if design else APPROVED
     return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
 
 
-# The name of a plan's document in that message.
+# The folder and the name of its document in that message.
 PLAN_KEPT = re.compile(
     re.escape(PLAN_GO)
-    + r"\n\nKOLONİ wrote it to .*[\\/]\.koloni[\\/]plans[\\/]([^\\/]+\.md) - the document of this"
+    + r"\n\nKOLONİ wrote it to .*[\\/]\.koloni[\\/]"
+    + r"((?:plans|specs)[\\/][^\\/]+\.md) - the document of this"
 )
 
 
