@@ -120,7 +120,7 @@ def test_who_changes_something_is_told_to_look_at_it_where_it_can(
     request, wait_run, project_dir, role, looks, tests
 ):
     told = _told(request, wait_run, project_dir, "KOLONİ", role)
-    assert told.count(LOOK_AT_IT) == looks and (OWN_TESTS in told) == tests
+    assert told.count(LOOK_AT_IT) == looks and (_one_line(OWN_TESTS) in told) == tests
     assert "each fault you saw outside your task - you do not mend those" in told
 
 

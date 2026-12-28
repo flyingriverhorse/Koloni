@@ -316,12 +316,16 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 # Whoever changes something looks at it, by its kind (the owner, 28 Dec 2026: "a website in full
 # detail, the rest by what it is"). A judgement: nothing checks it. In `TESTS_YOURS` and
 # `OWN_TESTS`; alone to one that writes and has a browser but runs no command (a UI designer).
+# Its tools by name: a native Claude Code shows them only when searched for, and haiku, told just to
+# look, opened no page in 4 chats of 4 (28 Dec 2026).
 LOOK_AT_IT = (
-    "Where what you changed can be seen or used, run it and look before you call it done: a page "
-    "in a wide and a narrow window, light and dark where it has both, pressing what you changed "
-    "and reading the console; a program by using it; a picture, deck or PDF by opening it; an API "
-    "or command by a real request. A small change gets a small look. Say what you could not look "
-    "at."
+    "Where what you changed can be seen or used, look at it yourself before you say it is done: "
+    "reading the code is not looking. A page, for a small change too: open it with browser_open "
+    "(its url: an address, or a file of the project), press what you changed, read "
+    "browser_console, and take browser_screenshot twice, as it is and with width 375, and in the "
+    "dark theme where the page has one. Find what you changed in each picture: missing or cut off "
+    "there, it is not done. A program: use it. A picture, deck or PDF: open it. An API or command: "
+    "send a real request. Say what you could not look at."
 )
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
@@ -338,7 +342,7 @@ TESTS_YOURS = (
     'run tests, do not. When the user ties a step to the tests ("if the tests pass, commit / push '
     '/ merge"), run them first on the work as it is in the project and take that step only if '
     "every test command passed after your last change; otherwise fix the work or tell the user. "
-    "Where you cannot run commands yourself, have an agent run them or say they were not run. "
+    "Where you cannot run commands yourself, have an agent run them or say they were not run.\n\n"
     + LOOK_AT_IT
     + " Before you say the work is done, hold it against each thing asked for."
 )
@@ -349,7 +353,7 @@ OWN_TESTS = (
     "files of what you changed. Before you report, give their counts (passed / failed) and say "
     "which you did not run; the Orchestrator may run the project's whole test command once the "
     "work is together. If you changed code, add or update a test for it (for a fault, one you saw "
-    "fail without the repair), or say why none fits. " + LOOK_AT_IT
+    "fail without the repair), or say why none fits.\n\n" + LOOK_AT_IT
 )
 # How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
 # "You are not that agent": haiku took "Bir ajan ... okuyup liste çıkarsın" for a word to itself
