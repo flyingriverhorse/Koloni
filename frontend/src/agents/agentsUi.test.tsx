@@ -121,7 +121,7 @@ test('a new role whose limit is no whole number is not made: the field is shown'
 })
 
 test('a new role is put in the frame it was asked for in, Build to begin with; with Build deleted, the first category', async () => {
-  const { unmount } = show([coder], { categories })
+  const { unmount } = show([coder, tester], { categories })
   await userEvent.click(screen.getByRole('button', { name: 'New role in Check' }))
   expect(within(form()).getByLabelText('Category')).toHaveValue('check')
   // Close and Cancel both give the focus back to New role
