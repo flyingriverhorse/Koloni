@@ -267,7 +267,17 @@ test('in the chat a write call that waits for a file says for whom, and is not "
 test('a turn in which an agent waits for a file is not marked as waiting for the user: Recent, top bar', () => {
   const rows = turnRows(state)
   expect(rows[0]).toMatchObject({ ended: 'working', waits: false })
-  render(<RunStatus conv={state} connection="open" board={null} every={60_000} onOpen={() => {}} onWork={() => {}} />)
+  render(
+    <RunStatus
+      conv={state}
+      connection="open"
+      board={null}
+      every={60_000}
+      onOpen={() => {}}
+      projects={[]}
+      projectId={null}
+    />,
+  )
   expect(screen.getByRole('button', { name: /at work/ })).toBeInTheDocument()
   expect(screen.queryByText(/waits? for you/i)).not.toBeInTheDocument()
   // and the group of the agent that waits does not ask for attention

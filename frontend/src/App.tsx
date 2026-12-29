@@ -592,7 +592,8 @@ export function App() {
         every={BOARD_POLL_MS}
         place={onCanvas || !conv ? null : `${project?.name ?? 'No folder'} · ${conv.conversation.title}`}
         onOpen={id => void openChat(id)}
-        onWork={() => openWork()}
+        projects={projects}
+        projectId={projectId}
       />
       <span ref={setBellIn} className="bell-slot" />
       <Help onFirstSteps={firstSteps} />
