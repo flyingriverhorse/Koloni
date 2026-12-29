@@ -71,8 +71,13 @@ def chat(make_client, project_dir):
         (PNG, "shot.png", "image"),
         (EXE, "cat.png", "executable"),  # a .png that is really a program
         (b"MZ is how it starts", "notes.txt", "executable"),
-        (b"#!/bin/sh\necho hi\n", "run", "executable"),
-        (b"echo hi\n", "go.bat", "executable"),  # named as one runs: kept as one
+        (b"echo hi\n", "go.exe", "executable"),  # named as one runs: kept as one
+        (b"#!/bin/sh\necho hi\n", "run", "text"),  # a script is text
+        (b"echo hi\n", "go.bat", "text"),
+        (b"\xef\xbb\xbfWrite-Host hi\r\n", "kur.PS1", "text"),
+        (b"MZ\x00", "go.sh", "executable"),  # a program under a script's name
+        (b"\xff\xfee\x00c\x00", "go.ps1", "executable"),  # a script that is no text here
+        (b"#!/bin/sh\n\x1f\x8b\x00", "setup.run", "executable"),  # a script with a program in it
         (b"\xff\xd8\xff\xe0", "photo.bin", "image"),
         (b"RIFF\x00\x00\x00\x00WEBPVP8 ", "a", "image"),
         (b"%PDF-1.4\n", "spec", "pdf"),
