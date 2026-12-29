@@ -80,14 +80,9 @@ test("a role's record reads as one short line in the list, all its models togeth
   ).toBe('Reads before the first write: 5 · 3 agents')
 })
 
-test('the panel says its work was stopped only where it was', () => {
-  const { rerender } = render(<SignChip sign={sign} />)
+test('the panel says that nothing was stopped for it', () => {
+  render(<SignChip sign={sign} />)
   expect(screen.getByText(/Nothing was stopped for it\./)).toBeInTheDocument()
-  rerender(<SignChip sign={sign} stopped />)
-  expect(screen.queryByText(/Nothing was stopped/)).toBeNull()
-  // (0.1.11: a sub-agent is stopped in a turn the user watches too - the words hold in both)
-  expect(screen.getByText(/Its work was stopped for it: it went round in circles\./)).toBeInTheDocument()
-  expect(screen.queryByText(/nobody watched/)).toBeNull()
 })
 
 test('the same message again is said as such, counted from its own messages', () => {

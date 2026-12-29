@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import type { Command } from '../api/types'
 import { NOT_JUDGED } from '../chat/levels'
 import { StatusLabel } from '../shell/StatusLabel'
-import { JUDGED_FROM, TONE_COLOR, commandSeconds, commandStatus } from './commandStatus'
+import { TONE_COLOR, commandSeconds, commandStatus } from './commandStatus'
 import { outputPreview } from './outputPreview'
 
 /**
@@ -54,19 +54,11 @@ const CLI_FAILED = { label: 'failed (its CLI said so)', tone: 'del' as const }
 const NOT_LET: readonly string[] = ['refused', 'rejected', 'proposed', 'parked']
 
 /** A push (or a pull request) let go at Full auto on the push question (0.2.1, one key): the sentence of the user's it
- *  went on and the judge's why - or, where the judge could not look, that it went on the Orchestrator's own reading. An
- *  older record of the check of the user's words (gone in 0.2.0) reads as it was kept: ran or not run, on its line. */
+ *  went on and the judge's why - or, where the judge could not look, that it went on the Orchestrator's own reading. */
 function OnYourWords({ command: { judged, status } }: { command: Command }) {
-  if (judged?.kind === 'risk')
-    return judged.verdict === 'fine' && !NOT_LET.includes(status) ? <Pushed judged={judged} /> : null
-  if (!judged || (judged.kind !== 'words' && judged.kind !== '') || judged.verdict === 'ask' || !judged.source)
-    return null
-  return (
-    <div className="tool-row-note muted">
-      {judged.verdict === 'run' ? 'Ran without asking' : 'Not run'} · your rule: “{judged.quote}” (
-      {JUDGED_FROM[judged.source]})
-    </div>
-  )
+  return judged?.kind === 'risk' && judged.verdict === 'fine' && !NOT_LET.includes(status) ? (
+    <Pushed judged={judged} />
+  ) : null
 }
 
 /** A push or a pull request let go (`OnYourWords`): where the judge could not look, said so; else the sentence the
@@ -99,11 +91,9 @@ function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
 }
 
 /** What a row says of a command that ran unjudged - with the judge's switch off, or where it could not look (R2 of
- *  the s3a fix round) - or, in an old chat, on your Allow on "Not done" (gone in 0.2.1); null for any other. */
-function ranSaid(judged: NonNullable<Command['judged']>): string | null {
-  if (judged.verdict === 'unasked' || judged.verdict === 'off') return judged.why ?? ''
-  return judged.verdict === 'allowed' ? 'Ran on your Allow (Not done, before 0.2.1)' : null
-}
+ *  the s3a fix round); null for any other. */
+const ranSaid = (judged: NonNullable<Command['judged']>): string | null =>
+  judged.verdict === 'unasked' || judged.verdict === 'off' ? (judged.why ?? '') : null
 
 /** Full auto's judge (0.1.9; 0.2.1: no command card) under a command's row: one it refused, with its sentence; one a
  *  code limit kept from running (`not_run`), why; one it could not look at, that it ran on its agent's own reading; one

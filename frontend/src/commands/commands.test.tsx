@@ -101,8 +101,6 @@ test('a CLI’s own command whose call failed reads as failed, not "exit code no
   expect(screen.getByText('ended · exit code not reported')).toBeInTheDocument()
 })
 
-// K-yargıç: at Full auto a harmful-looking command is first checked against what the user wrote.
-const RULE = 'You may delete build/ and dist/.'
 const judged = (over: Partial<NonNullable<Command['judged']>>) => ({
   kind: '' as const,
   verdict: 'run' as const,
@@ -114,54 +112,33 @@ const judged = (over: Partial<NonNullable<Command['judged']>>) => ({
   ...over,
 })
 
-test('a command the check of your words let run says so, with your line and where it is', () => {
-  render(
-    <CommandRow
-      command={command('k', 'r', {
-        command: 'rm -rf build',
-        judged: judged({ quote: RULE, source: 'rules', why: 'It names build/.' }),
-      })}
-    />,
-  )
-  expect(screen.getByText(`Ran without asking · your rule: “${RULE}” (This project’s rules)`)).toBeInTheDocument()
-})
-
-test('a command a line of yours forbids says it was not run, with that line and where it is', () => {
-  const quote = 'Never push to main.'
-  render(
-    <CommandRow
-      command={command('k', 'r', {
-        status: 'refused',
-        command: 'git push origin main',
-        judged: judged({ verdict: 'refuse', quote, source: 'rules' }),
-      })}
-    />,
-  )
-  expect(screen.getByText(`Not run · your rule: “${quote}” (This project’s rules)`)).toBeInTheDocument()
-  expect(screen.getByText('refused')).toBeInTheDocument()
+// (Records from before 0.2.1: of the check of the user's words, one with no kind at all, and a yes on "Not done".)
+test.each([
+  judged({ verdict: 'run', quote: 'You may delete build/.', source: 'rules', why: 'It names build/.' }),
+  judged({ kind: 'words', verdict: 'refuse', quote: 'Never push to main.', source: 'rules' }),
+  judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }),
+  judged({ kind: undefined, quote: 'You may delete build/.', source: 'preferences' }),
+  judged({ kind: 'risk', verdict: 'allowed', by: 'you' }),
+])('a command with an old kind of record draws its row, with no line under it (%#)', record => {
+  const view = render(<CommandRow command={command('k', 'r', { command: 'rm -rf build', judged: record })} />)
+  expect(screen.getByText('rm -rf build')).toBeInTheDocument()
+  expect(view.container.querySelector('.tool-row-note')).toBeNull()
 })
 
 // (Its line says what happened, by the record's kind: a push let go on the push question, on the judge's reading, with the
-// judge's why - it was never "Not run"; an old record of the words check reads as it was kept; an old card's record on
-// a row that ran says nothing.)
+// judge's why.)
 test.each([
   [
     judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'They asked for it.' }),
     'exited',
     "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: They asked for it.",
   ],
-  [
-    judged({ kind: 'words', verdict: 'refuse', quote: 'Never push to main.', source: 'rules' }),
-    'refused',
-    'Not run · your rule: “Never push to main.” (This project’s rules)',
-  ],
-  [judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }), 'exited', null],
   // (a record of a push on a command that was not let go - refused, turned down, on its card - says nothing of a word)
   [judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message' }), 'refused', null],
 ] as const)('a record’s line under its row says what happened (%#)', (record, status, line) => {
   render(<CommandRow command={command('k', 'r', { status, command: 'git push', judged: record })} />)
   if (line) expect(screen.getByText(line)).toBeInTheDocument()
-  expect(screen.queryAllByText(/your rule|it quoted/)).toHaveLength(line ? 1 : 0)
+  expect(screen.queryAllByText(/it quoted/)).toHaveLength(line ? 1 : 0)
 })
 
 // (20 Dec 2026: a pull request's row says so, a sub-agent's push names it, and a yes that quoted no sentence says that
@@ -249,13 +226,6 @@ test('a command Full auto’s judge refused says so under its row, with its sent
   expect(screen.getByText('refused')).toBeInTheDocument()
   rerender(<CommandRow command={refused} />)
   expect(screen.getByText("KOLONİ's judge refused: it gave no reason")).toBeInTheDocument()
-})
-
-test('an old chat’s command that ran on your Allow on Not done (before 0.2.1) still says so on its row', () => {
-  const ran = judgeCard({ status: 'exited', danger: '', judged: judged({ kind: 'risk', verdict: 'allowed' }) })
-  render(<CommandRow command={{ ...ran, judged: { ...ran.judged!, by: 'you', why: '' } }} />)
-  expect(screen.getByText('Ran on your Allow (Not done, before 0.2.1)')).toBeInTheDocument()
-  expect(screen.queryByText(/KOLONİ's judge refused/)).toBeNull()
 })
 
 test('a delete is a row as any - an old one that ran as disposable (before 0.2.1) carries no note of it', () => {

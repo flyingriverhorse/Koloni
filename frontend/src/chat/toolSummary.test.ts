@@ -17,9 +17,6 @@ test('summaries name the target and survive bad arguments', () => {
 
 test('agent tools name the role they are about', () => {
   expect(toolSummary({ name: 'spawn_agent', arguments: '{"role":"Reviewer","task":"x"}' })).toBe('spawn_agent Reviewer')
-  expect(toolSummary({ name: 'create_role', arguments: '{"name":"Documenter","tools":[]}' })).toBe(
-    'create_role Documenter',
-  )
 })
 
 test('an old chat’s pick of teams is a plain row: its tool’s name', () => {
@@ -107,7 +104,6 @@ test('the rest of the tools by their target, and a tool whose target is not as e
     ['search', { pattern: 1 }],
     ['spawn_agent', { role: 1 }],
     ['message_agent', {}],
-    ['create_role', {}],
     ['recall', {}],
     ['web_search', {}],
     ['http_request', { method: 'GET' }],

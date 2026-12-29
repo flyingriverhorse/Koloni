@@ -139,7 +139,7 @@ const UNFOLDED = [
   /^Force pushed .+: it dropped (at least )?\d+ commits? /,
   /^A force push of .+ did not end well, but this repository's record of /,
   /^.+'s question got no answer from the Orchestrator: /,
-  /^.+ asked(, and was told to ask in| while the Orchestrator waited for) its reply: /, // (the second: before 0.2.4)
+  /^.+ asked, and was told to ask in its reply: /,
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
@@ -221,13 +221,11 @@ interface ChangeLineProps {
 
 /**
  * Whether a command folds at its turn's end: not while it waits for your word or a place, not a server that runs (its Stop
- * is in it), and not one that ran on your words without asking, or that a line of yours kept from running (K-yargıç): what
- * was decided on them stays in sight.
+ * is in it), and not one that was refused: what was decided on it stays in sight.
  */
 const commandFolds = (command: Command) =>
   !['proposed', 'approved', 'refused'].includes(command.status) &&
-  !(command.keep_running && command.status === 'running') &&
-  command.judged?.verdict !== 'run'
+  !(command.keep_running && command.status === 'running')
 
 /**
  * A call that is a line of its own, never folded into a run: a question the Lead was not let ask, refused or failed,

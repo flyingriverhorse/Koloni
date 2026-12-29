@@ -1712,7 +1712,7 @@ test('KOLONİ’s lines of a question nobody answered, or told to ask in its rep
   const unanswered = `Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one.`
   const inReply = 'Coder asked, and was told to ask in its reply: "Strict or lenient?"'
   const [again, ended] = ['Evolve: round 2 of 3 opened by the Orchestrator - why.', 'Evolve ended after round 1 of 3.']
-  const kept = [unanswered, inReply, 'A asked while the Orchestrator waited for its reply: "B?"', again, ended]
+  const kept = [unanswered, inReply, again, ended]
   const lines = ['Tester was not opened.', ...kept].map((one, at) => said(`k${at}`, one))
   const { container } = render(
     <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
@@ -2013,39 +2013,7 @@ test('the fold’s line says how the turn ended: completed in its time, or faile
   expect(summary()).toHaveTextContent(/^Interrupted after 2 steps$/)
 })
 
-test('a command that ran on your words (K-yargıç) never folds: what ran on them stays in sight', () => {
-  const state = twoSteps('completed')
-  const judged = {
-    verdict: 'run' as const,
-    quote: 'rm build/ is fine',
-    source: 'rules' as const,
-    why: 'It names build/.',
-    model: 'Fast',
-    seen: false,
-  }
-  const { container } = render(
-    <MessageList
-      {...handlers}
-      state={{
-        ...state,
-        toolCalls: [
-          ...state.toolCalls,
-          toolCall('71', 'r', 'run_command', 'succeeded', '{"command":"rm -rf build"}', { message_id: 'm', seq: 2 }),
-        ],
-        commands: [
-          command('k71', 'r', { tool_call_id: '71', command: 'rm -rf build', judged } as Partial<
-            ReturnType<typeof command>
-          >),
-        ],
-      }}
-    />,
-  )
-  const fold = container.querySelector('details.turn-steps') as HTMLElement
-  expect(fold).not.toBeNull()
-  expect(fold).not.toContainElement(screen.getByText('rm -rf build'))
-})
-
-test('a command a line of yours kept from running never folds either', () => {
+test('a command that was refused never folds, on an old record of the check of your words (before 0.2.0) too', () => {
   const state = twoSteps('completed')
   const judged = {
     verdict: 'refuse' as const,
