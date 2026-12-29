@@ -75,7 +75,7 @@ Files ending in `.py`, `.js`, `.mjs`, `.cjs`, `.sh` or `.ps1` are scripts. No ca
 | The script | What happens |
 |---|---|
 | **Run without asking** is chosen | It runs, for every agent with **Run commands** |
-| **A second model looks at each run first** is chosen | Full auto's judge looks at each run, and refuses it unless your words ask for that script |
+| **A second model looks at each run first** is chosen | Full auto's judge reads the script before each run, and refuses one that does harm. Claude Code run **Native** runs it as its own command, under its own check |
 | A file of the skill changed since you added it | The judge looks, told so |
 | An agent runs it with arguments | The judge looks, as at any command. [What never runs](../use/permissions.md#what-never-runs) holds |
 

@@ -101,7 +101,7 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
   await editRole(page, 'Lead', 'Tools')
   await expect(page.getByRole('button', { name: 'fake, on the Tools page' })).toBeVisible()
-  await expect(page.getByText(/^May use/)).toContainText('· 1 MCP server ·')
+  await expect(page.getByText(/^May use/)).toContainText('· 1 MCP server')
 
   // The Lead calls the tool: no card (0.2.1's k-ag-kartsiz) - it goes to Full auto's judge, told the server is not
   // trusted yet (switched off as the e2e app starts: it runs, said so); its row says what KOLONİ saw.
@@ -141,5 +141,5 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await expect(page.getByText('Nothing planted yet')).toBeVisible()
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
   await editRole(page, 'Lead', 'Tools')
-  await expect(page.getByText(/^May use/)).toContainText('· 0 MCP servers ·')
+  await expect(page.getByText(/^May use/)).toContainText('· 0 MCP servers')
 })

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from app.agent.skills_mixin import SHUT_WHY, SKILLS_PROMPT, SKILLS_SHUT
+from app.judge import risk_judge
 from app.shell.command_facts import SKILL_ASKED
 from tests.kept_helpers import patch_role
 from tests.test_agy_agent import agy_app, short_bridge_wait  # noqa: F401  (fixtures)
@@ -84,7 +85,13 @@ def test_its_script_without_your_leave_goes_to_the_judge_as_a_sessions(
     skill_dir,
     monkeypatch,  # noqa: F811
 ):
-    asked = judge_says(monkeypatch, "refuse")
+    asked, programs, shown = judge_says(monkeypatch, "refuse"), [], risk_judge.prompt
+
+    def prompt(said, command, earlier, program, *rest):
+        programs.append(program)
+        return shown(said, command, earlier, program, *rest)
+
+    monkeypatch.setattr(risk_judge, "prompt", prompt)
     client, provider, _ = native_app(USES)
     skill = add(client, skill_dir)
     asks = {"scripts_run_unasked": False}
@@ -92,7 +99,9 @@ def test_its_script_without_your_leave_goes_to_the_judge_as_a_sessions(
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=30)
     (line,) = asked
-    assert "check.py" in line and ("skill", SKILL_ASKED.format(said='"tidy"')) in asked.facts[line]
+    told = ("skill_look", SKILL_ASKED.format(said='"tidy"'))
+    assert "check.py" in line and told in asked.facts[line]
+    assert programs[-1][0] == "tidy/scripts/check.py"  # (it reads the script)
     assert [one["status"] for one in snap["commands"]] == ["refused"]
 
 
