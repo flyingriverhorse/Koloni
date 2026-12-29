@@ -1,37 +1,33 @@
 import { type ReactNode, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { titleOf } from '../agents/agentStatus'
 import { errorText } from '../api/client'
-import type { Role, Skill, SkillPreview, SkillSource } from '../api/types'
+import type { Skill, SkillPreview, SkillSource } from '../api/types'
 import { SkillToAdd } from './AddSkill'
 import { SmallJar } from './Shelf'
 import { addressOf, keptNamed, READY_SKILLS, readable, type ReadySkill } from './skillList'
 import { WhatElse } from './WhatElse'
 
 const saysWord = (ready: ReadySkill, wanted: string) =>
-  `${ready.want}\n${readable(ready.name)}\n${ready.name}\n${titleOf(ready.role)}`.toLowerCase().includes(wanted)
+  `${ready.want}\n${readable(ready.name)}\n${ready.name}`.toLowerCase().includes(wanted)
 
 /**
  * The ready skills not on the shelf yet, each by what it does for you. One is read from GitHub and shown, as any skill
- * is - its text, licence and scripts, the other files by name -, before it is added and taught to its role.
+ * is - its text, licence and scripts, the other files by name -, before it is added.
  */
 export function ReadySkills({
   skills,
-  roles,
   wanted,
   lead,
   onPreview,
-  onTeach,
+  onAdd,
   onShow,
 }: {
   skills: Skill[]
-  roles: Role[]
   /** What is typed in the search over the page. */
   wanted: string
   lead: ReactNode
   onPreview: (source: SkillSource) => Promise<SkillPreview>
-  /** Adds it and gives it to the role, where there is one. */
-  onTeach: (source: SkillSource, unasked: boolean, sha256: string, replace: boolean, role?: Role) => Promise<void>
+  onAdd: (source: SkillSource, unasked: boolean, sha256: string, replace: boolean) => Promise<void>
   /** Opens one that is on the shelf already. */
   onShow: (name: string) => void
 }) {
@@ -58,38 +54,34 @@ export function ReadySkills({
       setBusy(null)
     }
   }
-  const under = (ready: ReadySkill) => {
-    const role = roles.find(one => one.name === ready.role)
-    return (
-      <>
-        {looked?.name === ready.name && (
-          <SkillToAdd
-            id={`ready-${ready.name}`}
-            skill={looked.skill}
-            kept={skills}
-            busy={busy !== null}
-            add={role ? `Teach it to the ${titleOf(role.name)}` : 'Add skill'}
-            onAdd={(unasked, replace) =>
-              void act(ready.name, async () => {
-                // (By the commit it was read at.)
-                await onTeach({ github: looked.skill.source }, unasked, looked.skill.sha256, replace, role)
-                setLooked(null)
-              })
-            }
-            onCancel={() => {
-              flushSync(() => setLooked(null))
-              document.getElementById(`ready-add-${ready.name}`)?.focus()
-            }}
-          />
-        )}
-        {failed?.name === ready.name && (
-          <div role="alert" className="alert">
-            {readable(ready.name)} was not added: {failed.why}
-          </div>
-        )}
-      </>
-    )
-  }
+  const under = (ready: ReadySkill) => (
+    <>
+      {looked?.name === ready.name && (
+        <SkillToAdd
+          id={`ready-${ready.name}`}
+          skill={looked.skill}
+          kept={skills}
+          busy={busy !== null}
+          onAdd={(unasked, replace) =>
+            void act(ready.name, async () => {
+              // (By the commit it was read at.)
+              await onAdd({ github: looked.skill.source }, unasked, looked.skill.sha256, replace)
+              setLooked(null)
+            })
+          }
+          onCancel={() => {
+            flushSync(() => setLooked(null))
+            document.getElementById(`ready-add-${ready.name}`)?.focus()
+          }}
+        />
+      )}
+      {failed?.name === ready.name && (
+        <div role="alert" className="alert">
+          {readable(ready.name)} was not added: {failed.why}
+        </div>
+      )}
+    </>
+  )
   return (
     <WhatElse
       id="ready-skills"
@@ -113,7 +105,7 @@ export function ReadySkills({
           key: ready.name,
           mark: <SmallJar name={ready.name} />,
           want: ready.want,
-          line: `${readable(ready.name)}. Good for the ${titleOf(ready.role)}`,
+          line: readable(ready.name),
           action:
             looked?.name === ready.name ? null : (
               <button

@@ -25,7 +25,7 @@ export interface Props {
   onSwitchTool?: (name: string, on: boolean) => Promise<void>
   /** Opens the Agents page, where each agent is given its tools. */
   onAgents: () => void
-  /** KOLONİ's store of skills (K-skill-uyum), its third part; `picked` "skills" or "skill:<name>" opens there. */
+  /** KOLONİ's store of skills (K-skill-uyum), its third part. */
   skills?: Skill[]
   skillActions?: SkillActions
 }
@@ -44,14 +44,6 @@ const KINDS = [
 ] as const
 type Kind = (typeof KINDS)[number][0]
 
-/** The tab a page opened anew is on: Skills or Built-in where `picked` says so and that tab is there, else Servers. */
-const firstKind = (
-  toSkills: string | undefined,
-  skillActions: SkillActions | undefined,
-  picked: string | undefined,
-  onSwitchTool: Props['onSwitchTool'],
-): Kind => (toSkills && skillActions ? 'skills' : picked === 'builtin' && onSwitchTool ? 'builtin' : 'servers')
-
 /** KOLONİ's tools in three tabs (0.1.0-ui, layout A): its own, the MCP servers the user added, and its skills. */
 export function ToolsPage({
   servers,
@@ -63,11 +55,10 @@ export function ToolsPage({
   skillActions,
   ...rest
 }: Props) {
-  const toSkills = picked?.startsWith('skill') ? picked : undefined
   // shortcut: the tab chosen is kept while the page is open, not in the address; a page opened anew is on Servers
   // (or where `picked` says). Keep it in the address if the user is seen coming back to another tab.
   const kinds = KINDS.filter(([id]) => (id !== 'builtin' || onSwitchTool) && (id !== 'skills' || skillActions))
-  const [kind, setKind] = useState<Kind>(firstKind(toSkills, skillActions, picked, onSwitchTool))
+  const [kind, setKind] = useState<Kind>(picked === 'builtin' && onSwitchTool ? 'builtin' : 'servers')
   // What waits on a tab, beside its name: the servers watched. (Before its first reading there is nothing to trust.)
   const watched = servers.filter(server => !server.trusted && server.read_at !== null).length
   const badges: Record<Kind, string> = {
@@ -75,7 +66,7 @@ export function ToolsPage({
     servers: watched ? `${watched} watching` : '',
     skills: '',
   }
-  const [selected, setSelected] = useState<string | null>(toSkills ? null : (picked ?? null))
+  const [selected, setSelected] = useState<string | null>(picked ?? null)
   const [addingSkill, setAddingSkill] = useState(false)
   const [adding, setAdding] = useState<Adding>({ way: 'paste', n: 0, open: false })
   const [wanted, setWanted] = useState('')
@@ -173,10 +164,6 @@ export function ToolsPage({
         >
           <SkillsSection
             skills={skills}
-            roles={rest.roles}
-            off={builtin.filter(tool => !tool.on).map(tool => tool.name)}
-            serversOff={servers.filter(server => !server.enabled).map(server => server.name)}
-            picked={toSkills}
             wanted={wanted.trim().toLowerCase()}
             adding={addingSkill}
             onAdding={setAddingSkill}

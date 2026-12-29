@@ -290,7 +290,12 @@ export function statusOf(agent: Agent, run: Run, state: ConvState): AgentData['s
   return run.status === 'waiting_approval' && !someoneElse ? 'waiting_approval' : 'running'
 }
 
-const DOING: Record<string, string> = { read_file: 'reading', edit_file: 'editing', write_file: 'editing' }
+const DOING: Record<string, string> = {
+  read_file: 'reading',
+  edit_file: 'editing',
+  write_file: 'editing',
+  save_attachment: 'editing',
+}
 
 /**
  * The tool of an agent's that runs now, in words, and since when: a command by what it runs, a file by

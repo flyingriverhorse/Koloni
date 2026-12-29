@@ -73,13 +73,15 @@ async def revert_one(request: Request, session: Session, change: FileChange) -> 
     except WorkspaceError as exc:
         raise HTTPException(409, f"{NOT_HERE_NOW} ({exc})") from None
     try:
-        revert_change(session, ws, change)
+        revert_change(session, ws, change, request.app.state.settings.runtime_root)
     except (ValueError, ChangeConflict, WorkspaceError) as exc:
         raise HTTPException(409, str(exc)) from None
     # Not the doing of a CLI that is at work in a copy of the project and watched there.
     await request.app.state.runner.seen_in_project(project.root_path, {change.path})
     payload = file_change_out(change)
     request.app.state.bus.emit(conversation.id, run.id, "file_change.updated", payload)
+    # (the line under its answer goes on saying "In the project" else)
+    request.app.state.runner._say_landed(conversation.id, run.id, True, again=True)
     return payload
 
 

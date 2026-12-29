@@ -248,7 +248,7 @@ def test_a_skill_added_after_the_word_is_added_on_that_word_alone(
 ):
     word = "Add the tidy skill too."
     before, after = Gate(), Gate()
-    adds = step(call("add_skill", {"folder": str(skill_dir), "roles": ["Lead"]}, "k1"))
+    adds = step(call("add_skill", {"folder": str(skill_dir)}, "k1"))
     lead = [text(PLAN), before.step(adds), after.step(text("added")), text("ok")]
     client, model, cid, work = at_work(make_client, project_dir, lead)
     for gate in (before, after):

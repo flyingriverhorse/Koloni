@@ -558,15 +558,8 @@ class ObserveMixin:
             self._show_live(ctx, item)
             return
         self._touch(ctx)
-        if kind == "skill_not_given":  # (`run_native`: said once, as a skill refused)
-            self._note(
-                ctx,
-                transcript,
-                "use_skill",
-                {"name": item.get("name")},
-                "denied",
-                f"skill {item.get('name')} was not given to Claude Code: {item.get('why')}",
-            )
+        if kind == "skill_not_given":  # (`run_native`)
+            self._skills_not_given(ctx, item["why"], item["name"])
             return
         if kind == "bridge_not_started":  # (agy's `run_native`: before its task)
             self._note(ctx, transcript, "koloni_tools", {}, "failed", str(item.get("why")))

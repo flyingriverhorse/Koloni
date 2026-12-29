@@ -92,8 +92,8 @@ too, unless it shows it is someone else's, such as a saved web page. The guide c
 a question from it.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
-- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept. After a private key's
-  first line with no last line, the rest of the file is `***` too.
+- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept. A private key
+  that is cut off is hidden as far as it goes.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
 - **Learn again** reads only what changed, then has the guide written again. A repository or a folder with nothing
   changed asks no model.

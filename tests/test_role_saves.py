@@ -156,7 +156,7 @@ def test_a_reset_gives_a_role_the_tools_it_came_with_and_no_other(client):
     patch_role(client, "Reviewer", tools=["read_file", "spawn_agent"], kind="write")
     reset = client.post(f"/api/roles/{role_id(client, 'Reviewer')}/reset").json()
     assert set(reset["tools"]) == set(came["tools"]) == set(BUILTIN_ROLES["Reviewer"].tools)
-    assert reset["kind"] == came["kind"] and reset["mcp"] == [] and reset["skills"] == []
+    assert reset["kind"] == came["kind"] and reset["mcp"] == []
 
 
 def test_a_roles_latest_jobs_say_its_level_its_name_and_whether_its_model_was_chosen(client):

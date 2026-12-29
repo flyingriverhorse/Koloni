@@ -88,7 +88,7 @@ def test_read_attachment_switched_off_is_not_offered_nor_said(make_client, wait_
     spawn_tool = next(
         t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
     )
-    assert "reads them" not in spawn_tool["parameters"]["properties"]["attachments"]["description"]
+    assert "to read" not in spawn_tool["parameters"]["properties"]["attachments"]["description"]
 
 
 def test_only_its_own_tools_from_the_apps_own_page(make_client, project_dir):

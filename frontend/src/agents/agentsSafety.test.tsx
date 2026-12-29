@@ -291,7 +291,7 @@ test('a copy has the tools of the role it copies and no other, whatever a knowle
   const page: { now?: ReturnType<typeof show> } = {}
   const useKnowledge = givesTools(() => page.now!)
   const knows: Role['knows'] = [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }]
-  page.now = show([{ ...coder, knows, mcp: ['github'], skills: ['tidy'] }], {
+  page.now = show([{ ...coder, knows, mcp: ['github'] }], {
     projectId: 'p1',
     knowledge: [item as unknown as KnowledgeItem],
     knowledgeActions: { useKnowledge },
@@ -302,5 +302,5 @@ test('a copy has the tools of the role it copies and no other, whatever a knowle
   await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
   await waitFor(() => expect(screen.getByRole('complementary', { name: 'Role Coder copy' })).toBeInTheDocument())
   const made = page.now.kept.now.find(one => one.id === 'new')!
-  expect(made).toMatchObject({ name: 'Coder copy', tools: coder.tools, mcp: ['github'], skills: ['tidy'], knows })
+  expect(made).toMatchObject({ name: 'Coder copy', tools: coder.tools, mcp: ['github'], knows })
 })

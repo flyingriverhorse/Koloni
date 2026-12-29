@@ -131,8 +131,8 @@ def _files_of(session: Session, merges: list[str]) -> dict[str, list[dict]]:
 
 def _wrote(session: Session, *where) -> dict[str, set[str]]:
     """The files agents with no copy of their own wrote in the project itself, by agent: not one
-    whose writer is not known ("beside"), nor an attachment saved - the user's -, nor one outside
-    the project (its path is a full one)."""
+    whose writer is not known ("beside"), nor an attached file a user's tick saved, before 0.2.4 -
+    the user's -, nor one outside the project (its path is a full one)."""
     found: dict[str, set[str]] = {}
     for agent_id, path in session.execute(
         select(FileChange.agent_id, FileChange.path)
@@ -143,7 +143,7 @@ def _wrote(session: Session, *where) -> dict[str, set[str]]:
             *where,
             FileChange.status == "applied",
             FileChange.origin != "beside",
-            FileChange.after_from.is_(None),
+            FileChange.after_from.is_(None) | FileChange.tool_call_id.is_not(None),
             ~exists().where(Merge.agent_id == Agent.id),
         )
         .distinct()

@@ -227,6 +227,8 @@ Full access**. The open one also has its chat's name: click the name for the pro
 - Tabs with no room are under **+3**, which says how many of them wait.
 - **×** closes a tab: point at one that is not open, or use the list under **+3**. For the open one, **Close this tab** is in
   the project's panel (below). Delete closes the tab you are on with the keyboard. Its chats and their work go on.
+- **Close the others**, at the top of the list under **+3**, closes every tab but the one in front, those in the bar too. It
+  asks nothing: **+** opens a project again, and its chats and their work go on.
 - With the last tab closed only the empty Canvas is left. **Open a project** there does what **+** does, and **Chats** lists
   your chats. It stays so when you reload the page or come back, until you open one.
 - **+2** on the open tab counts the other folders its chat may use; the project's panel lists them.

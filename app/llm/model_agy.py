@@ -185,7 +185,7 @@ NO_SESSION = (
 # role of the user's own, not a Lead: it does the work itself) is not run the old way. Nor, started
 # read-only for its role, one that writes only with KOLONİ's.
 NEEDS_KOLONI = frozenset(BACKLOG)
-WRITES_KOLONI = frozenset({"write_file", "edit_file"})
+WRITES_KOLONI = frozenset({"write_file", "edit_file", "save_attachment"})
 # shortcut: the longest timeout agy honours is unmeasured, and a card left open longer
 # leaves the tool blocked while its card stays open; measure it, and end the card with it.
 HOOK_SECONDS = 1800

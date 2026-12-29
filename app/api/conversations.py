@@ -1051,7 +1051,7 @@ def _pasted(body: MessageIn) -> list[list[int]] | None:
     return push_ask.ranges(body.content if body.typed is None else body.typed, body.pasted)
 
 
-def _attached(session: Session, added, message: Message, keep: bool) -> None:
+def _attached(session: Session, added, message: Message) -> None:
     """The files added to a message, with their frames, on it. (Not committed.)"""
     if added:
         session.flush()  # (the message's id)
@@ -1059,7 +1059,7 @@ def _attached(session: Session, added, message: Message, keep: bool) -> None:
         for one in session.scalars(
             select(Attachment).where(Attachment.id.in_(ids) | Attachment.frame_of.in_(ids))
         ):
-            one.message_id, one.keep_in_project = message.id, keep
+            one.message_id = message.id
 
 
 def _titled(session: Session, conversation: Conversation, said: str) -> None:
@@ -1294,7 +1294,7 @@ async def post_message(
     except topics.Refused as exc:
         raise HTTPException(422, str(exc)) from None
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
-    _attached(session, added, message, body.save_to_project)
+    _attached(session, added, message)
     _users_own_message(project, conversation, run, _typed(body))
     message.typed, message.pasted = _typed(body), _pasted(body)
     message.blocks = {"by_voice": True, "goes_on": body.goes_on} if body.by_voice else None

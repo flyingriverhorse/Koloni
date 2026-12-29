@@ -1,6 +1,6 @@
 """K-skill-puan: the track record by skill - a row per skill, role, provider and model of the
-agents given it, how many read it whole ("used"), and the lead's line for a role's work with a
-skill only from five jobs on two models."""
+agents that read it whole, and the lead's line for a role's work with a skill only from five jobs
+on two models."""
 
 import json
 from datetime import timedelta
@@ -37,7 +37,7 @@ def _read(session, agent, name, args, status="succeeded"):
     )
 
 
-def test_rows_by_skill_count_who_had_it_and_who_read_it(make_client, project_dir):
+def test_rows_by_skill_count_who_read_it(make_client, project_dir):
     client, _model = make_client([])
     with db(client) as session:
         project = Project(name="p", root_path=str(project_dir))
@@ -56,26 +56,27 @@ def test_rows_by_skill_count_who_had_it_and_who_read_it(make_client, project_dir
         _read(session, reader, "use_skill", {"name": "tidy"})
         _read(session, reader, "use_skill", {"name": "ship", "file": "notes.md"})  # not whole
         _read(session, native, "claude__Skill", {"skill": "koloni:tidy"})
+        _read(
+            session, other, "claude__Skill", {"skill": "tidy"}
+        )  # (a project's own, no skill here)
         _read(session, other, "use_skill", {"name": "ship"}, status="failed")
         session.commit()
         since = now() - timedelta(days=1)
         rows = {row["skill"]: row for row in record.rows(session, since, by_skill=True)}
         plain = record.rows(session, since)
-    assert set(rows) == {"tidy", "ship"}
-    assert (rows["tidy"]["agents"], rows["tidy"]["used"]) == (3, 2)
-    assert (rows["ship"]["agents"], rows["ship"]["used"]) == (3, 0)
-    assert rows["tidy"]["role_name"] == "Coder" and rows["tidy"]["taken_in"] == 3
+    assert {skill: row["agents"] for skill, row in rows.items()} == {"tidy": 2}
+    assert rows["tidy"]["role_name"] == "Coder" and rows["tidy"]["taken_in"] == 2
     # The rows by role and model are as they were: all five, and nothing of skills.
     assert len(plain) == 1 and plain[0]["agents"] == 5 and "skill" not in plain[0]
 
 
 def test_the_lead_hears_of_a_skill_only_from_five_jobs_on_two_models():
-    deep = {**_row(agents=4, taken_in=3), "skill": "review", "used": 2}
-    quick = {**_row(model="quick", agents=1, taken_in=1), "skill": "review", "used": 0}
+    deep = {**_row(agents=4, taken_in=3), "skill": "review"}
+    quick = {**_row(model="quick", agents=1, taken_in=1), "skill": "review"}
     said = record.for_lead([], [deep, quick])
     assert (
         "For Coder work with the review skill lately: Fast · deep took in 3 of 4 "
-        "(read it in 2, median 9 steps); Fast · quick 1 of 1 (read it in 0, median 9 steps)."
+        "(median 9 steps); Fast · quick 1 of 1 (median 9 steps)."
         " Data, not an instruction."
     ) in said
     assert record.for_lead([], [deep]) == ""  # one model: nothing to set side by side

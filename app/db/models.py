@@ -355,9 +355,6 @@ class Attachment(Base):
     # A picture's or video's: agent id -> what became of it for that agent's model, in words
     # for its card ("shown to sonnet on Claude Code", "not shown to ...: why").
     shown_to: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The user's "Save these to the project too": the Lead saves it into
-    # docs/attachments/, without a card.
-    keep_in_project: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
@@ -414,8 +411,10 @@ class FileChange(Base):
     # Who did it: "koloni" ran it for an agent; "cli" - a native CLI, seen in the folder after;
     # "cli_told" - and just what it said it wrote; "beside" - not known who (all: `told_changes`).
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A file the user attached, saved into the project as it is: where KOLONİ keeps its bytes. Its
-    # shas are of those bytes; `after_content` is its text, or a line that says what it is.
+    # A file the user attached, put into the project as it is: where KOLONİ keeps its bytes. Its
+    # shas are of bytes; `after_content` is its text, or a line that says what it is. What a
+    # "modify" put it over is kept by this row's id beside it (`changes._keep_before`). Without a
+    # tool_call_id: saved by the user's own tick, before 0.2.4.
     after_from: Mapped[str | None] = mapped_column(Text, default=None)
 
 
@@ -653,8 +652,8 @@ class Agent(Base):
     # The ended agents of the project whose work its briefing carried ("Earlier
     # on this", `app.teams.handoff.earlier_on`): their ids. None: nothing was carried.
     handed_from: Mapped[list | None] = mapped_column(JSON, default=None)
-    # The skills its role had for it when it started - {"given": [names],
-    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before this.
+    # The skills there were for it when it started - {"given": [names],
+    # "left_out": {name: why}} (`skills.split`). None: there were none, or from before this.
     skills: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The CLI session its last native turn left ({"id", "under"}: what it was
     # started under, `ClaudeNativeClient._under`; Claude Code's - or Copilot's, with
@@ -1183,8 +1182,6 @@ class Role(Base):
     context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # The skills (their names) its agents are given (`app.extensions.skills`).
-    skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
     # (its guide at each step); "map": where its guide is. Replaced whole, not changed in
     # place (a JSON field changed in place is not seen).
@@ -1255,7 +1252,7 @@ class Skill(Base):
 
     __tablename__ = "skills"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    # From its SKILL.md; a role names its skills by this.
+    # From its SKILL.md; an agent asks for it by this.
     name: Mapped[str] = mapped_column(String(64), unique=True)
     description: Mapped[str] = mapped_column(Text, default="")
     # The folder it was taken from, as it was named.
@@ -1274,7 +1271,7 @@ class Skill(Base):
     hashes: Mapped[dict] = mapped_column(JSON)
     # The user's leave for its scripts to run without asking.
     scripts_run_unasked: Mapped[bool] = mapped_column(Boolean, default=True)
-    # Off on the Tools page, it is given to no role's agent.
+    # On, every agent that can use it sees it; off on the Tools page, none does.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(default=now)
 

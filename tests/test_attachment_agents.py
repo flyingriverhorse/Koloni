@@ -1,14 +1,12 @@
 """Slice 85b §2-§3: what the Lead and the roles are told of the files the user attached, what
 their models are sent as it is, a refusal sent again without it and learned, a file read and
-handed on by its name, and the user's request to save it in the project. Slice 85c: how
-Claude Code and Codex are given a picture, and a file's record of whose model was shown it."""
+handed on by its name. Slice 85c: how Claude Code and Codex are given a picture, and a file's
+record of whose model was shown it."""
 
 import base64
 import contextlib
 import json
-import os
 import sys
-from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -116,9 +114,10 @@ def test_the_lead_is_told_of_each_file_and_its_model_sees_the_image(
     assert said["content"].startswith("see https://stripe.com/docs\n\n")
     assert '"cart.ts" (text, 12 B): 1 line. Read it with read_attachment.' in said["content"]
     assert '"tool.exe" (a program or script' in said["content"]
+    assert "To have it in the project, the user copies it there." in said["content"]
     assert "It is shown to you with the message." in said["content"]
     assert "Links in the message are not read" in said["content"]
-    assert "End your reply with one line for each file" in said["content"]
+    assert "one line for each file" not in said["content"]  # (the user knows their own files)
     assert [one["kind"] for one in said["files"]] == ["image"]
     # nothing of the program reaches the model: its bytes were never kept
     assert all(Path(one["path"]).read_bytes() == PNG for one in said["files"])
@@ -301,121 +300,13 @@ def test_a_secret_named_file_you_attached_is_read_its_secrets_masked(
     assert "API_KEY=" in call["result"] and "abcdef1234567890" not in call["result"], call
 
 
-def test_saving_into_the_project_is_koloni_s_own_change_unasked_at_full_auto_and_undone_as_any(
-    make_client, wait_run, project_dir
-):
-    client, model, _pid, cid = began(make_client, project_dir, [text("seen")])
-    assert (
-        client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}).status_code
-        == 200
-    )
-    saved, day = project_dir / "docs" / "attachments", date.today().isoformat()
-    saved.mkdir(parents=True)
-    (saved / f"{day}-shot.png").write_bytes(b"older")
-    files = [
-        attach(client, cid, name, data).json()["id"]
-        for name, data in (
-            ("shot.png", PNG),
-            ("cart.ts", b"const x = 1\r\n"),
-            ("tool.exe", EXE),
-            (".env", b"KEY=abcdefgh1234\n"),
-            ("a.txt:hidden", b"a stream's name\n"),
-        )
-    ]
-    run_id = send(client, cid, "keep these", *files, save_to_project=True)
-    snap = wait_run(client, cid, run_id)
-    # The tick was the user's word: no card even at Ask, each an ordinary change on record.
-    assert [(c["path"], c["status"], c["attachment_id"]) for c in snap["file_changes"]] == [
-        (f"docs/attachments/{day}-shot (2).png", "applied", files[0]),
-        (f"docs/attachments/{day}-cart.ts", "applied", files[1]),
-    ]
-    assert (saved / f"{day}-shot (2).png").read_bytes() == PNG
-    # as it was, byte for byte
-    assert (saved / f"{day}-cart.ts").read_bytes() == b"const x = 1\r\n"
-    assert (saved / f"{day}-shot.png").read_bytes() == b"older"
-    # Never a program, a secret's name, or a name Windows would open as a file's stream.
-    assert sorted(p.name for p in saved.iterdir()) == [
-        f"{day}-cart.ts",
-        f"{day}-shot (2).png",
-        f"{day}-shot.png",
-    ]
-    assert not any(one["keep_in_project"] for one in snap["attachments"])
-    assert "save_attachments" not in json.dumps(model.tool_args)
-    # Each row's Revert takes its file away again.
-    for one in snap["file_changes"]:
-        reverted = client.post(f"/api/file-changes/{one['id']}/revert")
-        assert reverted.status_code == 200, reverted.text
-    assert sorted(p.name for p in saved.iterdir()) == [f"{day}-shot.png"]
-
-
-def test_saving_agents_md_is_recorded_without_a_card(make_client, wait_run, project_dir):
-    client, model, _pid, cid = began(make_client, project_dir, [text("seen")])
-    data = b"# Rules\r\n"
-    note = attach(client, cid, "AGENTS.md", data).json()
-    run_id = send(client, cid, "keep", note["id"], save_to_project=True)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed" and model.calls
-    events = client.get(f"/api/conversations/{cid}/events?after=0&once=1")
-    assert events.status_code == 200 and "waiting_approval" not in events.text
-    (change,) = snap["file_changes"]
-    assert change["attachment_id"] == note["id"] and change["status"] == "applied"
-    assert change["path"] == f"docs/attachments/{date.today().isoformat()}-AGENTS.md"
-    saved = project_dir / change["path"]
-    assert saved.read_bytes() == data
-    assert client.post(f"/api/file-changes/{change['id']}/revert").json()["status"] == "reverted"
-    assert not saved.exists()
-
-
-def test_saving_skips_a_link_into_a_steering_folder(make_client, wait_run, project_dir):
-    client, _model, _pid, cid = began(make_client, project_dir, [text("seen")])
-    assert (
-        client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}).status_code
-        == 200
-    )
-    # docs/attachments/ leads into .claude/: what lands there, later turns obey.
-    (project_dir / ".claude").mkdir()
-    (project_dir / "docs").mkdir()
-    if sys.platform == "win32":
-        import _winapi
-
-        _winapi.CreateJunction(
-            str(project_dir / ".claude"), str(project_dir / "docs" / "attachments")
-        )
-    else:
-        os.symlink(
-            project_dir / ".claude", project_dir / "docs" / "attachments", target_is_directory=True
-        )
-    shot = attach(client, cid, "shot.png", PNG).json()
-    run_id = send(client, cid, "keep", shot["id"], save_to_project=True)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed"
-    assert not snap["file_changes"]
-    assert not snap["attachments"][0]["keep_in_project"]
-    assert not list((project_dir / ".claude").iterdir())
-
-
-def test_removing_a_queued_message_cancels_its_save(make_client, wait_run, project_dir, gate):
-    client, _, _, cid = began(make_client, project_dir, [gate.step(text("one")), text("two")])
-    first = send(client, cid, "first")
-    gate.wait_partial()
-    note = attach(client, cid, "note.txt", b"private").json()
-    queued = send(client, cid, "keep", note["id"], save_to_project=True)
-    assert client.post(f"/api/runs/{queued}/cancel").status_code == 202
-    gate.release()
-    wait_run(client, cid, first)
-    snap = wait_run(client, cid, send(client, cid, "later"))
-    assert not snap["attachments"][0]["keep_in_project"]
-    assert not snap["file_changes"]
-    assert not (project_dir / "docs" / "attachments").exists()
-
-
 def test_an_old_proposed_attachment_preview_reads_only_its_stored_bytes(
     make_client, wait_run, project_dir
 ):
-    client, _model, _pid, cid = began(make_client, project_dir, [text("seen")])
+    save = step("save_attachment", {"name": "shot.png", "path": "docs/shot.png"})
+    client, _model, _pid, cid = began(make_client, project_dir, [save, text("seen")])
     shot = attach(client, cid, "shot.png", PNG).json()
-    run_id = send(client, cid, "keep", shot["id"], save_to_project=True)
-    (change,) = wait_run(client, cid, run_id)["file_changes"]
+    (change,) = wait_run(client, cid, send(client, cid, "keep", shot["id"]))["file_changes"]
     with client.app.state.session_factory() as session:
         session.get_one(FileChange, change["id"]).status = "proposed"
         session.commit()
@@ -427,30 +318,6 @@ def test_an_old_proposed_attachment_preview_reads_only_its_stored_bytes(
         session.get_one(FileChange, change["id"]).after_from = str(elsewhere)
         session.commit()
     assert client.get(view["url"]).status_code == 404
-
-
-def test_saving_at_full_auto_asks_nothing_and_writes_over_nothing(
-    make_client, wait_run, project_dir
-):
-    client, _model, _pid, cid = began(make_client, project_dir, [text("seen")])
-    assert (
-        client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}).status_code
-        == 200
-    )
-    shot = attach(client, cid, "shot.png", PNG).json()
-    snap = wait_run(client, cid, send(client, cid, "keep", shot["id"], save_to_project=True))
-    day = date.today().isoformat()
-    assert [(c["path"], c["status"], c["attachment_id"]) for c in snap["file_changes"]] == [
-        (f"docs/attachments/{day}-shot.png", "applied", shot["id"])
-    ]
-    assert (project_dir / "docs" / "attachments" / f"{day}-shot.png").read_bytes() == PNG
-    # Unticked, the next one stays KOLONİ's alone.
-    other = attach(client, cid, "other.png", PNG).json()
-    snap = wait_run(client, cid, send(client, cid, "just look", other["id"]))
-    assert len(snap["file_changes"]) == 1
-    assert sorted(p.name for p in (project_dir / "docs" / "attachments").iterdir()) == [
-        f"{day}-shot.png"
-    ]
 
 
 def test_a_cli_lead_is_shown_the_picture_and_its_card_says_whose_model_saw_it(

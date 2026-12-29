@@ -43,7 +43,7 @@ export function SkillBody({ skill }: { skill: SkillFound }) {
 
 /** What letting its scripts run without asking is a yes to. */
 export const LEAVE_NOTE =
-  'Saying yes to this is agreeing to run them. Any other command goes to Full auto’s judge as before, and once a file of the skill has changed since it was added its scripts go to the judge too, told so.'
+  'Saying yes to this is agreeing that every agent with Run commands may run them. Any other command goes to Full auto’s judge as before, and once a file of the skill has changed since it was added its scripts go to the judge too, told so.'
 
 /** Whether its scripts run without asking: the user's word, given as the skill is added (on unless taken away). Before it is added, each script is there to be read. */
 export function ScriptsLeave({

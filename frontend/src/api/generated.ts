@@ -4780,8 +4780,8 @@ export interface paths {
         head?: never;
         /**
          * Patch Role
-         * @description Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
-         *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
+         * @description Change a role: its name, words, tools, model, limits, kind, tier rule and MCP
+         *     servers. Every field is the user's to change, from the app's own page. 422 for anything
          *     refused; 409 for a name already taken, or a role changed since `updated_at`.
          */
         patch: operations["patch_role_api_roles__role_id__patch"];
@@ -4859,7 +4859,7 @@ export interface paths {
         /**
          * Reset Role
          * @description Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
-         *     limits, MCP server or skill of the user's; 409 for any other role, or one changed since
+         *     limits or MCP server of the user's; 409 for any other role, or one changed since
          *     `updated_at`.
          */
         post: operations["reset_role_api_roles__role_id__reset_post"];
@@ -5042,7 +5042,7 @@ export interface paths {
          * Add Skill
          * @description Keep a skill: a copy of the source, read again; 409 if it changed since the user read it
          *     (`sha256`), or a skill of that name exists and `replace` is not set. A skill it replaces keeps
-         *     its switch, and the roles that named it name the new one.
+         *     its switch.
          */
         post: operations["add_skill_api_skills_post"];
         delete?: never;
@@ -5084,7 +5084,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Skill
-         * @description Delete a kept skill and its copy, and its name from every role that named it.
+         * @description Delete a kept skill and its copy.
          */
         delete: operations["delete_skill_api_skills__skill_id__delete"];
         options?: never;
@@ -5590,11 +5590,6 @@ export interface components {
         AgentSkills: {
             /** Given */
             given: string[];
-            /**
-             * In Brief
-             * @default []
-             */
-            in_brief: string[];
             /** Left Out */
             left_out: {
                 [key: string]: string;
@@ -5837,8 +5832,6 @@ export interface components {
             given_to: string[];
             /** Id */
             id: string;
-            /** Keep In Project */
-            keep_in_project: boolean;
             /**
              * Kind
              * @enum {string}
@@ -9467,11 +9460,6 @@ export interface components {
             over_budget: boolean;
             /** Pasted */
             pasted?: number[][];
-            /**
-             * Save To Project
-             * @default false
-             */
-            save_to_project: boolean;
             /** Shown Level */
             shown_level?: ("full_auto" | "full_access") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
@@ -11037,8 +11025,6 @@ export interface components {
             pick_from: string[] | null;
             /** Provider Id */
             provider_id: string | null;
-            /** Skills */
-            skills: string[];
             /** Tier */
             tier: ("fast" | "balanced" | "strongest" | "conversation") | null;
             /** Tier Max */
@@ -11086,8 +11072,6 @@ export interface components {
             pick_from?: string[] | null;
             /** Provider Id */
             provider_id?: string | null;
-            /** Skills */
-            skills?: string[] | null;
             /** Tier */
             tier?: ("fast" | "balanced" | "strongest" | "conversation") | null;
             /** Tier Max */
@@ -11387,7 +11371,7 @@ export interface components {
             license: string | null;
             /** Name */
             name: string;
-            /** @description What its `allowed-tools` asks of a role (`app.extensions.skills.needs`). */
+            /** @description What its `allowed-tools` asks of an agent (`app.extensions.skills.needs`). */
             readonly needs: components["schemas"]["SkillNeeds"];
             /** Scripts */
             scripts: string[];
@@ -11478,8 +11462,7 @@ export interface components {
         };
         /**
          * SkillRecordRow
-         * @description A row of the agents given one skill (`app.teams.record.rows` by_skill), and how many of them
-         *     read it whole, and how many were given it whole in their brief; the rest only had it.
+         * @description A row of the agents that read one skill (`app.teams.record.rows` by_skill).
          */
         SkillRecordRow: {
             /** Agents */
@@ -11488,8 +11471,6 @@ export interface components {
             compared: components["schemas"]["RecordCompared"];
             cost: components["schemas"]["CostOut"] | null;
             ended: components["schemas"]["RecordEnded"];
-            /** In Brief */
-            in_brief: number;
             /** Input Tokens */
             input_tokens: number | null;
             /** Model Id */
@@ -11511,8 +11492,6 @@ export interface components {
             taken_in: number;
             /** Turned Down */
             turned_down: number;
-            /** Used */
-            used: number;
         };
         /**
          * SkillUpload

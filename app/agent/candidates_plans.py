@@ -41,8 +41,8 @@ EARLIER_AGENT = (
     "turn that plans changes nothing before the user approves its plan - tell it after the plan"
 )
 # The turn's allow-list (`allowed`). Every agent's own reads, no role's: what a call of its own
-# printed (show, recall_output) and the files the user's message brought (read_attachment).
-OWN_READS = ("show", "recall_output", "read_attachment")
+# printed (show, recall_output), the files the user's message brought (read_attachment), a skill.
+OWN_READS = ("show", "recall_output", "read_attachment", "use_skill")
 # Besides, for the Orchestrator: opening its candidates, seeing, answering and stopping them.
 OPENS = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")
 # And for a candidate whose role has them: the web tools that only read (never http_request: it

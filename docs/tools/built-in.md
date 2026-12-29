@@ -22,7 +22,7 @@ These are the groups and names of a role's **Tools** tab.
 |---|---|
 | **List folders**, **Read files**, **Search** | Look round the project. A read outside it is judged |
 | **Look at images** | Shows the agent a picture of the project, where its model takes images |
-| **Write files**, **Edit files** | Create, replace or change files. Judged: a file that steers agents, a secret file, a file outside the project ([which](../use/permissions.md#a-file-step-outside-the-ordinary)) |
+| **Write files**, **Edit files** | Create, replace or change files. **Write files** also puts [a file you attached](../use/attachments.md#put-one-into-the-project) into the project, up to 25 MB. Judged: a file that steers agents, a secret file, a file outside the project ([which](../use/permissions.md#a-file-step-outside-the-ordinary)) |
 | **Show you a file** | Opens a file beside the chat, including project text files up to 256 KB. Files named like secrets stay hidden. Every agent can use it during its own work unless you turn off its [switch](#the-switches) |
 | **Diagram pictures** | Draws a `.drawio` file as a PNG or SVG beside it |
 
@@ -31,9 +31,9 @@ These are the groups and names of a role's **Tools** tab.
 An agent does not write a whole file over one it has not read to its end in the same answer: it reads it first, or
 changes only a part. A CLI's own write tools are not held to this.
 
-Big files: **Write files** and **Edit files** leave a file over 1 MiB alone and make none larger. The agent is then told
-to use a command, which **Revert** cannot take back, or another file. **Search** skips files over 256 KB and names up to
-five of them. Big binary files are left out without a word.
+Big files: **Write files** and **Edit files** leave a file over 1 MiB alone and make none larger, but for one you
+attached. The agent is then told to use a command, which **Revert** cannot take back, or another file. **Search** skips
+files over 256 KB and names up to five of them. Big binary files are left out without a word.
 
 ### Commands
 

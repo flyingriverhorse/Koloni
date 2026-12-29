@@ -2434,13 +2434,6 @@ button.turn-name:hover {
   box-shadow: var(--shadow-md);
 }
 
-.att-save {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-note);
-}
-
 .att-count {
   font-size: var(--text-note);
   white-space: nowrap;

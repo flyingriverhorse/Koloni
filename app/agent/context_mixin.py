@@ -1240,7 +1240,7 @@ class ContextMixin:
             # Only now: a request that could not be built gave the agent nothing.
             self._briefed_with(ctx, briefing, given)
         if skills and not quiet and "use_skill" not in has:
-            self._given_in_brief(ctx)  # (its skills whole in its instructions)
+            self._skills_not_given(ctx)
         if not quiet:
             self._showing[ctx.agent_id] = seen  # (on the cards once the request is made)
         return messages
@@ -1486,7 +1486,7 @@ class ContextMixin:
     ) -> None:
         """What every agent's instructions end with."""
         if skills:
-            messages[0]["content"] += self._skills_told(ctx, "use_skill" in has)
+            messages[0]["content"] += self._skills_told(ctx, has)
         if briefing:
             # The user's rules and what the project learned, as they stood when this agent
             # started - after what does not change, for the prompt's cache. With neither,
@@ -1503,12 +1503,12 @@ class ContextMixin:
         rows: Sequence[Message],
         messages: list[dict],
     ) -> tuple[str, dict[str | None, tuple[str, list[dict]]], dict[str, str]]:
-        """How to read an attached file; what the Orchestrator is told of files, by the message they
-        came with; and those shown - a sub-agent's said in `messages` now."""
+        """What to do with an attached file; what the Orchestrator is told of files, by the
+        message they came with; and those shown - a sub-agent's said in `messages` now."""
         # The files the user attached: the Orchestrator is told of each with the
         # message it came with; a sub-agent of those handed to it, after its task.
         files = self._files_of(session, ctx)
-        read_how = "" if "read_attachment" in off else attachments.READ_HOW
+        read_how = self._file_how(ctx, off)
         told_files: dict[str | None, tuple[str, list[dict]]] = {}
         seen: dict[str, str] = {}  # (put on record below: `_shown`)
         if ctx.depth == 0:
@@ -1757,7 +1757,6 @@ class ContextMixin:
                 content += self._opened_by(session, ctx, row)
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
-            now = row.run_id == ctx.run_id
             said = "\n".join(
                 filter(
                     None,
@@ -1767,7 +1766,6 @@ class ContextMixin:
                         attachments.LINKS
                         if "http_request" not in h.off and re.search(r"https?://", row.content)
                         else "",
-                        attachments.ONE_LINE if now else "",
                     ],
                 )
             )

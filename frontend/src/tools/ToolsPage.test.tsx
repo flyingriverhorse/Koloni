@@ -273,10 +273,7 @@ test('three tabs: a tablist the arrow keys move along, one tab stop; picked open
   ).toEqual([0, -1, -1])
   await userEvent.keyboard('{End}')
   expect(screen.getByRole('tab', { name: /^Skills/ })).toHaveAttribute('aria-selected', 'true')
-  // from Ctrl+K or a role: a skill opens Skills, a server Servers with its panel open; one for a tab not there, Servers
-  cleanup()
-  render(page('skill:none'))
-  expect(screen.getByRole('tab', { name: /^Skills/ })).toHaveAttribute('aria-selected', 'true')
+  // from Ctrl+K or a role: a server opens Servers with its panel open; one for a tab not there, Servers
   cleanup()
   render(page('s1'))
   expect(screen.getByRole('tab', { name: /^Servers/ })).toHaveAttribute('aria-selected', 'true')

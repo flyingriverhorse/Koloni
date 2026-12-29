@@ -25,8 +25,6 @@ export interface RoleValues {
   /** Its agents' reasoning level, and the most one asked for a task may get; null: the model's own, no most. */
   effort: Effort | null
   max_effort: Effort | null
-  /** The skills (their names) its agents are given. */
-  skills: string[]
   /** 89g: also offered to a Claude Code or Copilot Lead as one of its own sub-agents. */
   inside_cli: boolean
 }
@@ -47,7 +45,6 @@ export const EMPTY: RoleValues = {
   max_tokens: null,
   effort: null,
   max_effort: null,
-  skills: [],
   inside_cli: false,
 }
 

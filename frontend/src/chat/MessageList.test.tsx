@@ -1073,7 +1073,6 @@ test('slice 107: a message of files alone copies their names', async () => {
     summary: '',
     given_to: [],
     shown_to: {},
-    keep_in_project: false,
     created_at: AT,
   }
   const messages = [{ ...userMessage('a', ''), id: 'm-a' }, userMessage('b', 'go')]
@@ -1168,10 +1167,11 @@ test('an old chat’s lead opened for another team’s request is a plain row; a
   )
 })
 
-test('slice 23: a file saved into the project says where under its message, once the change is in', () => {
+test('a file a tick saved into the project before 0.2.4 says where under its message; one an agent put there has its own row', () => {
   const messages = [{ ...userMessage('a', 'keep this'), id: 'm-a' }]
   const saved = [
-    fileChange('s1', 'a', { path: 'docs/attachments/2026-11-03-shot.png', attachment_id: 'f1', kind: 'create' }),
+    fileChange('s1', 'a', { path: 'docs/attachments/2026-11-03-shot.png', attachment_id: 'f1', tool_call_id: null }),
+    fileChange('s4', 'a', { path: 'img/logo.png', attachment_id: 'f1', tool_call_id: 't4' }),
     fileChange('s2', 'a', { path: 'docs/attachments/2026-11-03-cart.ts', attachment_id: 'f2', status: 'proposed' }),
     fileChange('s3', 'a', { path: 'src/a.py' }),
   ]
@@ -1180,7 +1180,7 @@ test('slice 23: a file saved into the project says where under its message, once
     'saved to docs/attachments/2026-11-03-shot.png',
   )
   expect(screen.queryByText(/saved to docs\/attachments\/2026-11-03-cart\.ts/)).toBeNull()
-  expect(screen.queryByText(/saved to src/)).toBeNull()
+  expect(screen.queryByText(/saved to (src|img)/)).toBeNull()
 })
 
 test('slice 107: a click on a link or a button in a message does not draw its work', async () => {

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { KnowledgeItem, Provider, Role, RoleModel, Skill } from '../api/types'
+import type { KnowledgeItem, Provider, Role, RoleModel } from '../api/types'
 import type { Props } from './AgentsPage'
 import { groupsHere, ROLE_TOOLS, switchedOff } from './roleTools'
 import { provider, role, show } from './testPage'
@@ -13,7 +13,6 @@ const coder = role({
   instructions: '',
   tools: ['list_dir', 'read_file', 'search', 'run_command', 'assess_task'],
   mcp: ['github'],
-  skills: ['ponytail'],
 })
 async function open(one: Role, props: Partial<Props> = {}) {
   const { onPatch } = show([one], { picked: one.id, ...props })
@@ -25,7 +24,7 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44 tools · 1 MCP server · 1 skill')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44 tools · 1 MCP server')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
   expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 8')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
@@ -151,42 +150,28 @@ test('a built-in Coder has an off switch', async () => {
   expect(screen.getAllByRole('switch', { name: 'Coder on' }).length).toBeGreaterThan(0)
 })
 
-test("0.1.0-ui: the role's MCP servers and skills are a list, each opening the Tools page on it; nothing is given here", async () => {
+test("0.1.0-ui: the role's MCP servers are a list, each opening the Tools page on it; nothing is given here", async () => {
   const onOpenTools = vi.fn()
-  const onOpenSkills = vi.fn()
-  const onPatch = await open(coder, { onOpenTools, onOpenSkills })
+  const onPatch = await open(coder, { onOpenTools })
   // no box, no ✕, no "+ add" to give or take one here
   expect(screen.queryByRole('combobox', { name: /MCP server/ })).toBeNull()
   expect(screen.queryByRole('button', { name: /^Take / })).toBeNull()
-  expect(screen.queryByRole('checkbox', { name: /^Skill / })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'github, on the Tools page' }))
   expect(onOpenTools).toHaveBeenLastCalledWith('github')
-  await userEvent.click(screen.getByRole('button', { name: 'ponytail, on the Tools page' }))
-  expect(onOpenSkills).toHaveBeenLastCalledWith('ponytail')
-  // one heading for both, and one small way to the Tools page
-  expect(screen.getByRole('heading', { name: /^Servers and skills/ })).toBeInTheDocument()
+  // one small way to the Tools page
+  expect(screen.getByRole('heading', { name: /^Servers/ })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'on Tools →' }))
   expect(onOpenTools).toHaveBeenLastCalledWith()
   expect(onPatch).not.toHaveBeenCalled()
 })
 
-test('a server switched off on the Tools page says off on the role, and a skill that asks for it cannot run there', async () => {
-  const ponytail = {
-    id: 'k1',
-    name: 'ponytail',
-    description: '',
-    enabled: true,
-    needs: { groups: [], mcp: ['github'], unknown: [], tools: {} },
-  } as unknown as Skill
-  await open(coder, { serversOff: ['github'], skills: [ponytail], onOpenTools: vi.fn(), onOpenSkills: vi.fn() })
+test('a server switched off on the Tools page says off on the role', async () => {
+  await open(coder, { serversOff: ['github'], onOpenTools: vi.fn() })
   expect(screen.getByRole('button', { name: 'github, off, on the Tools page' })).toHaveTextContent('github · off')
-  expect(
-    screen.getByRole('button', { name: 'ponytail, cannot run here: no MCP server github, on the Tools page' }),
-  ).toHaveTextContent('⚠ ponytail')
 })
 
-test('a role with no server and no skill says none', async () => {
-  await open({ ...coder, mcp: [], skills: [] })
+test('a role with no server says none', async () => {
+  await open({ ...coder, mcp: [] })
   expect(screen.getAllByText('none')).toHaveLength(1)
   // with nowhere to open, no way to the Tools page
   expect(screen.queryByRole('button', { name: 'on Tools →' })).toBeNull()
@@ -198,7 +183,6 @@ test('0.1.0-ui: the texts the user named are gone from the Tools and Knowledge t
   ] as unknown as KnowledgeItem[]
   await open(coder, {
     onOpenTools: vi.fn(),
-    onOpenSkills: vi.fn(),
     projectId: 'p1',
     knowledge,
     onOpenKnowledge: vi.fn(),

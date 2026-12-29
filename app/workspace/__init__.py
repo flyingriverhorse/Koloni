@@ -1063,11 +1063,11 @@ class Workspace:
             raise WorkspaceError(f"{rel!r} is not written: {why}")
         return self.resolve(rel)
 
-    def write_text(self, rel: str, content: str) -> None:
-        """Write a file's text (1 MiB at most), read back; WorkspaceError if that fails."""
+    def write_text(self, rel: str, content: str | bytes) -> None:
+        """Write a file's text (1 MiB at most; bytes: an attached file's), read back, or fail."""
         target = self.to_write(rel)
-        data = content.encode("utf-8")
-        if len(data) > MAX_WRITE_BYTES:
+        data = content if isinstance(content, bytes) else content.encode("utf-8")
+        if isinstance(content, str) and len(data) > MAX_WRITE_BYTES:
             raise WorkspaceError(f"{rel!r} would be larger than 1 MiB")
         if target.is_dir():
             raise WorkspaceError(f"{rel!r} is a folder")

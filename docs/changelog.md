@@ -8,6 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
+- **Canvas**: **Close the others**, in the list of open projects under **+N**, closes every tab but the one in front; the chats and projects stay ([docs](use/chat-and-canvas.md)).
 - **Chat** can show a page before and after a change side by side. Press either picture to open it in a wide tab. For code changes with nothing to show on screen, the Orchestrator is asked to explain each changed file in one sentence ([docs](use/chat-and-canvas.md#the-chat)).
 - **Open wide** shows a plan or design beside the chat. The tab follows edits and hides unchecked steps with their explanations. It shows what you can still do on the card. No file is written before you approve ([docs](use/plan-first.md)).
 - **Ask another model** appears under the last answer in the topic you are writing to. It adds a request for a model from another company to check that answer. You can keep dictating and edit the request before you send it ([docs](use/chat-and-canvas.md#the-chat)).
@@ -33,7 +34,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Chat** keeps cards only you can answer above the message box. Press their line in the conversation to focus them. You can fold a card or move between cards without losing what you typed ([docs](use/ready.md#cards-above-the-message-box)).
 - **Permissions** now lets you say “push it” for a plain push to `origin` when work began on `main` or `master` and it is the only branch. Project rules and saved preferences still apply ([docs](use/permissions-judge.md#what-needs-its-name)).
-- **Chat** saves the attachments you tick into `docs/attachments/`. Removing a queued message cancels the save. **Revert** still works after a restart. A link into a folder such as `.github/workflows/` is skipped ([docs](use/attachments.md)).
+- **Chat**: the box **Save these to the project too** is gone. An attached file stays out of your project unless you want it there: say "put this logo on the site", and the agent puts the file where it belongs, byte for byte. **Revert** under the answer takes it back. What the box saved before stays ([docs](use/attachments.md#put-one-into-the-project)).
+- **Chat**: an answer no longer has to end with a line on each file you attached. It still says when the model could not look at one.
 - **Models**: the window where you pick a chat's model says that this model leads the work, so a strong one is worth it ([docs](models/providers.md)).
 - **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](use/workspace.md#the-workspace)).
 - **Workspace** lists files as "changed", "new" or "deleted". In a git project it marks your own edits too. At startup KOLONİ checks old file proposals against the files on disk and closes those still waiting.
@@ -49,6 +51,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: after big work that shows on the screen, the Orchestrator is told to have a **Tester** use it from start to end as the person it is made for, with odd input, twice and after coming back. A Tester whose words you changed keeps yours ([docs](agents/roles.md)).
 - **Agents**: for more than a small change, the Orchestrator is told to look at a good example of its kind first, to use the result as you would before it shows it to you, and to show an early version where taste decides. The **Reviewer** and **Security reviewer** are told to try a problem they cannot settle by reading, and to name the smallest repair; the **Coder** says when a finding is not so, instead of changing it. A role whose words you changed keeps yours ([docs](agents/roles.md)).
 - **Agents**: the **Coder**, **Tester** and **Researcher** know what the narrower roles knew that are gone now. The **Coder** also takes data, models, databases and CI, and has the **Show files** tile; it measures before and after when asked for speed, and names a step that deletes data. The **Tester** can check accessibility and models, and the **Researcher** lays out options with what each costs. An installation you have gets this where you did not change the role's words or tools ([docs](agents/roles.md#the-roles)).
+- **Tools**: **Breaking:** a skill is no longer given to roles. Every skill switched on under **Skills** is seen by the Orchestrator and every agent, and each reads it when its work is of that kind. A bee on a jar now says which role read it lately. After the update a skill any role had is open to all, and one no role had is turned off. Its scripts go on running without asking only where a role that had it could run commands ([docs](tools/skills.md), [upgrade notes](reference/upgrade-notes.md#024)).
+- **Tools**: a skill whose scripts **A second model looks at** gets that look: the judge reads the script and lets a harmless one run. Before, it saw only the name and refused each run you had not asked for by name ([docs](tools/skills.md#scripts)).
 - **Agents**: a category of KOLONİ's with no role in it, such as **Data**, is not shown. An empty one you made is.
 - **To-do**: with **Plan it in a chat** the Orchestrator breaks your note into tasks itself ([docs](automation/todo.md#adding-tasks)).
 - **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](automation/todo.md#follow-up-tasks)).
@@ -138,6 +142,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Memory**: what your own files say counts as official in the guide written from them, unless a file shows it is someone else’s, such as a saved web page. It was marked “single source”, so an answer about your own price list ended with “not confirmed”. A guide learned before keeps its marks until it is written again ([docs](knowledge.md#what-learning-does)).
 - **Agents**: on agy run Native a role that only reads, such as the Researcher, can search the web and open pages where it has the tiles. Before, its search was refused.
 - **Agents**: on Claude Code run Native the Orchestrator can open a web page where its provider is closed to agents. Before, only its search worked there.
+- **Tools**: on a phone the shelf of skills no longer scrolls inside the page, and a long word on a jar's label no longer loses its last letter to the next line.
 - **Agents**: **New skills** works on a CLI run Native too: the Orchestrator can add a skill there. Before, it had no such tool.
 
 ### Security

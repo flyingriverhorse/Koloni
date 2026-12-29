@@ -29,7 +29,6 @@ from app.db.models import (
     Provider,
     Role,
     Run,
-    Skill,
     now,
 )
 from app.llm.model_client import EFFORTS, ModelUnavailable, OwnStop
@@ -573,25 +572,6 @@ def apply_mcp(session: Session, request: Request, role: Role, body: RolePatch) -
         role.mcp = [name for name in known if name in body.mcp]
 
 
-def apply_skills(session: Session, request: Request, role: Role, body: RolePatch) -> None:
-    """Set which skills a role has (the user's, from the app's own page); 422 for an unknown
-    skill. A skill may be named by its id; the role keeps its name."""
-    if body.skills is not None and set(body.skills) != set(role.skills):
-        # As its servers: a skill's text is what its agents are told, and its scripts may
-        # run unasked - the user's to give, from the app's own page.
-        require_own_origin(request)
-        rows = session.execute(
-            select(Skill.id, Skill.name).order_by(Skill.created_at, literal_column("skills.rowid"))
-        ).all()
-        kept = [name for _id, name in rows]
-        # (a skill by its id too, as the Tools page lists it; the role keeps its name)
-        named = {id_: name for id_, name in rows}
-        wanted = {named.get(said, said) for said in body.skills}
-        if not wanted <= set(kept):
-            raise HTTPException(422, "unknown skill")
-        role.skills = [name for name in kept if name in wanted]
-
-
 # A role's words are its agents' instructions, its tools and model what they may use and run on:
 # the user's to change, from the app's own page - not a command's that an agent runs against
 # the app's address (the whole route, every field).
@@ -603,8 +583,8 @@ def patch_role(
     seen: Seen = None,
     session: Session = Depends(get_session),
 ):
-    """Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
-    and skills. Every field is the user's to change, from the app's own page. 422 for anything
+    """Change a role: its name, words, tools, model, limits, kind, tier rule and MCP
+    servers. Every field is the user's to change, from the app's own page. 422 for anything
     refused; 409 for a name already taken, or a role changed since `updated_at`."""
     role = _role(session, role_id)
     check_seen(role, seen)
@@ -627,7 +607,6 @@ def patch_role(
     # (The tier rule and the kind under the same guard as the role's model: the route's.)
     apply_place(session, request, role, body)
     apply_mcp(session, request, role, body)
-    apply_skills(session, request, role, body)
     apply_limits(session, request, role, body)
     session.commit()
     return role
@@ -650,7 +629,7 @@ def reset_role(
     role_id: str, request: Request, seen: Seen = None, session: Session = Depends(get_session)
 ):
     """Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
-    limits, MCP server or skill of the user's; 409 for any other role, or one changed since
+    limits or MCP server of the user's; 409 for any other role, or one changed since
     `updated_at`."""
     role = _role(session, role_id)
     check_seen(role, seen)
@@ -668,7 +647,6 @@ def reset_role(
     role.pick_from, role.max_tokens = None, None
     role.effort, role.max_effort = None, None
     role.mcp = []  # as it came: with no server of the user's
-    role.skills = []  # nor any skill (built-in roles come with none)
     role.inside_cli = False
     session.commit()
     return role
