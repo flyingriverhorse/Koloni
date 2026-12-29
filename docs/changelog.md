@@ -29,6 +29,13 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer nothing goes out by a push command or its git tool, as before: ask for the push in a new message.
+- **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
+- **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](use/plan-first.md#the-document)).
+- **Agents**: the window of an agent whose work was taken in and committed no longer says "Waits for you". Its commit and **Undo** are still there.
+- **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](knowledge.md#a-site)).
+- **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](knowledge.md#a-site)).
+- **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 
 ## [0.2.4] - 2026-12-29
 

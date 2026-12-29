@@ -451,18 +451,18 @@ def _lines(root: str | Path, path: str) -> tuple[str, list[str]]:
 
 
 def read_source(root: str | Path, path: str, start: int, end: int) -> Source:
-    """Read the lines a record is to rest on, now, and take their digest."""
+    """Read the lines a record is to rest on, now, up to the file's last; take their digest."""
     rel, lines = _lines(root, path)
     if start > end:
         raise Refused(f"there are no lines {start}-{end}: start_line is after end_line")
-    if end > len(lines):
+    if start > len(lines):
         raise Refused(f"{rel} has {len(lines)} lines: there are no lines {start}-{end}")
-    if end - start + 1 > MAX_SOURCE_LINES:
-        raise Refused(f"a source is at most {MAX_SOURCE_LINES} lines: name the ones that count")
     block = lines[start - 1 : end]
+    if len(block) > MAX_SOURCE_LINES:
+        raise Refused(f"a source is at most {MAX_SOURCE_LINES} lines: name the ones that count")
     if not any(line.strip() for line in block):
         raise Refused(f"lines {start}-{end} of {rel} are empty: they show nothing")
-    return Source(rel, start, end, digest(block))
+    return Source(rel, start, start + len(block) - 1, digest(block))
 
 
 def _has_size(block: list[str]) -> bool:

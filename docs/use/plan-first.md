@@ -102,7 +102,8 @@ instead, also while the work goes on: with **Send now** your message goes
 ### The document { #the-document }
 
 When you approve, KOLONİ itself writes the plan to `.koloni/plans/YYYY-MM-DD-<name>.md`, or the design to `.koloni/specs/`, and the chat says
-where. Nothing is written before that, and nothing if you reject it.
+where. Nothing is written before that, and nothing if you reject it. The name is the plan's own title or first heading. A plan with
+neither is named by the first words of your request.
 
 - It holds the text you approved, word for word, with your edits.
 - Each step is a checkbox. KOLONİ ticks it when the Orchestrator marks the step done in

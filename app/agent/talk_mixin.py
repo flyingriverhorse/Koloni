@@ -8,6 +8,8 @@ command_output and stop_command, and the turn's shared notebook (post_note; read
 import asyncio
 import contextlib
 import logging
+import os
+import re
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -25,6 +27,7 @@ from app.agent.words import ANSWER_TOOLS, CANT_UNDO, FROM, NOT_HEARD, NOTES_STEE
 from app.db.models import (
     Agent,
     BoardPost,
+    FileChange,
     Merge,
     Message,
     Run,
@@ -36,7 +39,7 @@ from app.judge import injection
 from app.llm import models_dev
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN, Delivery
 from app.llm.providers import list_providers
-from app.shapes.serialize import board_post_out, message_out
+from app.shapes.serialize import board_post_out, file_change_out, message_out
 from app.shell import command_wait
 from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
@@ -78,6 +81,7 @@ from app.toolbox.tools import (
 )
 from app.toolbox.tools_at_work import returns_at_once
 from app.workspace import Workspace, WorkspaceError, copies, project_map, views
+from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -131,6 +135,15 @@ MESSAGE_WENT = {
 
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
 TURN_ENDING = "{name} is finishing; try again once it has finished"
+
+# A line that may move files, or by which git (gh) takes out of the folder what it still holds: none
+# of them is deleted.
+# shortcut: not seen - a script or program that renames (`os.rename`); its file counts as deleted.
+MOVES = re.compile(
+    r"\b(git|gh)\b[^\r\n;|&]{0,200}\b(checkout|switch|stash|reset|rebase|merge|pull|bisect)\b"
+    r"|(?<![\w.-])(mv|move|ren|rename|move-item|rename-item)(?![\w.-])",
+    re.I,
+)
 
 
 def _named(name: str) -> str:
@@ -1314,6 +1327,60 @@ class TalkMixin:
             ]
         for payload in payloads:
             self.bus.emit(ctx.cid, ctx.run_id, "view.shown", payload)
+
+    async def _record_deleted(
+        self: "AgentRunner", ctx: Ctx, root: Path, copy: copies.Copy | None, line: str
+    ) -> None:
+        """Put on record as deleted the files this agent made new in this answer that are gone after
+        its command `line` (a trial page it tidied away), as a CLI's own deletion is: else they
+        count as changed files, and as its outputs, for good. Under no call: the command's row stays
+        a command's.
+        shortcut: not after a line that may only move files (`MOVES`), nor an attached file's
+        copy (its record holds no text to put back): those still count as changed."""
+        if MOVES.search(line):
+            return
+        status = "in_copy" if copy is not None else "applied"
+        with self._factory() as session:
+            rows = session.execute(
+                select(FileChange.id, FileChange.path, FileChange.kind, FileChange.after_from)
+                .where(
+                    FileChange.run_id == ctx.run_id,
+                    FileChange.agent_id == ctx.agent_id,
+                    FileChange.status == status,
+                )
+                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+            ).all()
+        first, last = {}, {}
+        for row in rows:
+            first.setdefault(row.path, row)
+            last[row.path] = row
+        made = [
+            row
+            for path, row in last.items()
+            if first[path].kind == "create" and row.kind != "delete" and not row.after_from
+        ]
+        gone = await asyncio.to_thread(
+            lambda: [row.id for row in made if not os.path.lexists(root / row.path)]
+        )
+        for change_id in gone:
+            with self._factory() as session:
+                was = session.get_one(FileChange, change_id)
+                change = FileChange(
+                    run_id=ctx.run_id,
+                    agent_id=ctx.agent_id,
+                    path=was.path,
+                    kind="delete",
+                    before_content=was.after_content,
+                    after_content="",
+                    before_sha=was.after_sha,
+                    after_sha=DELETED_SHA,
+                    status=status,
+                    decided_at=None if copy is not None else now(),
+                )
+                session.add(change)
+                session.commit()
+                payload = file_change_out(change)
+            self.bus.emit(ctx.cid, ctx.run_id, "file_change.created", payload)
 
     def _show(self: "AgentRunner", ctx: Ctx, ws: Workspace, args: dict) -> str:
         """Put a file of the project - or of the agent's working copy - before the user, in
