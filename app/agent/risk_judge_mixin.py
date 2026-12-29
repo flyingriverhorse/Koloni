@@ -413,8 +413,9 @@ _THROWN = re.compile(
 # A stage after which which file a later name is is not known: another folder, a value or a name
 # set, a line run in this shell, another state of git's (but a look at it).
 _ELSEWHERE = re.compile(
-    r"(?i)\s*(?:(?:cd|chdir|sl|pushd|popd|(?:set|push|pop)-location|source|eval|exec|export|set"
-    r"|iex|invoke-expression|git)(?![\w-])|\.\s|\$|\w+=)"
+    r"(?i)\s*(?:\\|(?:command|builtin)\s+(?:-\w+\s+)*)*"  # (past an alias or a function: `\cd`)
+    r"(?:(?:cd|chdir|sl|pushd|popd|(?:set|push|pop)-location|source|eval|exec|export|set"
+    r"|declare|typeset|iex|invoke-expression|git)(?![\w-])|\.\s|\$|\w+=)"
 )
 
 
@@ -452,12 +453,14 @@ def _as_git_has(root: Path, commit: str, path: Path) -> bool | None:
     try:
         rel = path.relative_to(root.resolve()).as_posix()
         held = git.blob_at(root, commit, rel, MAX_WRITE_BYTES, filters=False)
-        if held is not None and path.stat().st_size > 2 * MAX_WRITE_BYTES:
+        if held is None:
+            return None
+        if path.stat().st_size > 2 * MAX_WRITE_BYTES:
             return False  # (over all it could be with its line ends turned)
         now = path.read_bytes()
     except (git.Refused, OSError, ValueError):
         return None
-    return None if held is None else held.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n")
+    return held.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n")
 
 
 def _no_local_code(root: Path, command: str, cwd: str) -> bool:

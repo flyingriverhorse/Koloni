@@ -164,12 +164,15 @@ def filtered_out(line: str) -> str:
 
 def flat(line: str) -> str:
     """`line` with a bracket, an `@` and a `<` made a `_` where both readings hold it in quotes:
-    there it opens nothing (`Select-String "^(a|b)"`). As it is where one is not followed."""
+    there it opens nothing (`Select-String "^(a|b)"`). So is a `$` where no double quote stands on
+    the line, in which one is a variable (`Select-String 'ok$'`). As it is where one is not
+    followed."""
     if (readings := _readings(line)) is None:
         return line
     sh, ps = readings
+    opens = "(){}@<" if re.search('["\u201c-\u201e]', line) else "(){}@<$"
     return "".join(
-        "_" if char in "(){}@<" and sh[at] and ps[at] else char for at, char in enumerate(line)
+        "_" if char in opens and sh[at] and ps[at] else char for at, char in enumerate(line)
     )
 
 

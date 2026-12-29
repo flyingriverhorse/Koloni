@@ -127,10 +127,26 @@ def test_one_that_may_change_before_it_runs_is_shown_and_marked(notes, before):
         "python olcum.py *>&1 | Select-String bytes",
         "python olcum.py *>$null",
         "python olcum.py | Select-Object -Last 1",
+        "python olcum.py | Select-String 'bytes$'",
     ],
 )
 def test_one_that_nothing_may_change_before_it_runs_is_not_marked(notes, line):
     assert marks_of(notes, line) == {"olcum.py": False}
+
+
+@pytest.mark.parametrize(
+    "stage",
+    [
+        "Select-String $(Set-Content olcum.py x)",
+        "Select-String \"'$(Set-Content olcum.py x)'\"",
+        "Select-String \u201c'$(Set-Content olcum.py x)'\u201d",
+        "grep \\'$(tee olcum.py)\\'",
+        "Select-String $x",
+    ],
+)
+def test_but_one_beside_a_stage_that_may_run_more_is(notes, stage):
+    assert marks_of(notes, f"python olcum.py | {stage}") == {"olcum.py": True}
+    assert unread(f"python olcum.py | {stage}")
 
 
 def test_one_run_twice_is_marked_where_the_second_run_may_be_of_another(notes):
@@ -147,6 +163,13 @@ def test_one_run_twice_is_marked_where_the_second_run_may_be_of_another(notes):
         "node --test tests/app.test.js | iex; python olcum.py",
         "cd web; python olcum.py",
         "Set-Location web; python olcum.py",
+        "\\cd web; python olcum.py",
+        "command cd web; python olcum.py",
+        "builtin cd web; python olcum.py",
+        "command -p \\cd web; python olcum.py",
+        "command . ./env.sh; python olcum.py",
+        "declare -x PATH=web; python olcum.py",
+        "typeset PATH=web; python olcum.py",
         ". ./env.sh; python olcum.py",
         ". ./env.ps1; python olcum.py",
         "./env.ps1; python olcum.py",
