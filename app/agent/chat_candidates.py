@@ -47,7 +47,14 @@ from app.db.settings_models import app_settings
 from app.shapes.serialize import merge_out
 from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
-from app.teams.roles import ALL_TOOLS, LEAD, WRITE, can_change_things, tools_off
+from app.teams.roles import (
+    ALL_TOOLS,
+    LEAD,
+    WRITE,
+    can_change_things,
+    find_role,
+    tools_off,
+)
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 
@@ -547,11 +554,20 @@ def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
             spawn["parameters"]["properties"]["round_why"] = ROUND_WHY
 
 
+def _only_looks(session: Session, name: str) -> bool:
+    """Whether a role looks at work and does none: one of the Check category - those whose agents
+    report findings (`_tells_findings`) - with no tool that writes a file. (A Tester has commands,
+    and so a branch: live, one opened to look at an evolve's pick opened its next round.)"""
+    role = find_role(session, name)
+    return role is not None and role.kind == "check" and not {*WRITE} & {*role.tools}
+
+
 def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = None) -> "Ctx":
     """An agent the Orchestrator opens in a turn of an open wish, on a branch of its own: one more
     candidate of the round. One that gets no branch - it changes nothing, or git holds none for it
     (a CLI that works in the project itself) - is no candidate: KOLONİ measures none it cannot
-    keep apart. With Plan first on, every agent it opens is one (they all only read). Where an
+    keep apart. Nor is one opened to look at the work (`_only_looks`): it works as any agent,
+    beside the round. With Plan first on, every agent it opens is one (they all only read). Where an
     `/evolve` waits for its word (`deciding`), the first opens the next round - the Orchestrator's
     decision, said in the chat with its `round_why` (`ROUND_OPENED`). Returns the agent as it goes
     on: a candidate without `remember` (`LEARNED`), where the Orchestrator has it."""
@@ -562,6 +578,9 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         child.agent_id not in runner._on_branch or not can_change_things(child.tools)
     ):
         return child
+    with runner._factory() as session:
+        if not wish.plans and _only_looks(session, child.role):
+            return child
     if wish.deciding:
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
         why = _why((args or {}).get("round_why"))

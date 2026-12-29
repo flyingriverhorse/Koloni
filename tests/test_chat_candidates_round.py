@@ -22,6 +22,7 @@ from tests.test_chat_candidates import (
     coder,
     lead_saw,
     opened,
+    rounds_of,
     said,
     send,
     spawns,
@@ -251,6 +252,113 @@ def test_an_agent_with_no_branch_is_no_candidate(make_client, wait_run, project_
     until_true(lambda: ORDER_OF_2 in lines(client, cid), 60)
     order = next(one for one in said(client, cid) if one.startswith(ORDER_OF_2))
     assert "reader" not in order, order
+
+
+def a_tester(id="tester"):
+    return call("spawn_agent", {"role": "Tester", "task": "try it", "background": True}, id)
+
+
+def looks_only(client, cid, model) -> None:
+    """The Tester worked, on a branch of its own as any day, and was no try."""
+    assert rounds_of(client, cid)["Tester"] == [None]
+    seen = lines(client, cid) + str(model.calls)
+    assert "Tester" not in lines(client, cid), lines(client, cid)
+    assert "measured Tester's work" not in seen and "Tester ended before" not in seen
+    assert "one of the user's candidates" not in str(model.calls_of["Tester"])
+
+
+def test_a_tester_opened_to_look_at_the_pick_opens_no_round(make_client, wait_run, project_dir):
+    gates = [Gate(), Gate(), Gate()]
+    look = step(call("take_in", {"agent": "Coder 2"}, "t"), a_tester())
+    ends = [text("took Coder 2, a Tester looks at it"), text("it holds")]
+    client, model = make_client(
+        {
+            "Lead": [opened(2), text("at work"), text("one back"), look, *ends],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+            "Tester": [gates[2].step(text("it works"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    looks_only(client, cid, model)
+    assert "opened by the Orchestrator" not in lines(client, cid), lines(client, cid)
+    assert "Only one candidate" not in lines(client, cid) + str(model.calls)
+    assert any(
+        one.startswith("Evolve ended after round 1 of 3 by the Orchestrator")
+        for one in said(client, cid)
+    ), lines(client, cid)
+
+
+def test_a_tester_after_a_candidate_alone_makes_no_order_with_it(
+    make_client, wait_run, project_dir
+):
+    """(One alone that is done leaves its round open for another: the Tester is not that one.)"""
+    gates = [Gate(), Gate()]
+    look = [step(a_tester()), text("a Tester looks at it"), text("it holds")]
+    client, model = make_client(
+        {
+            "Lead": [opened(1), text("one at work"), *look],
+            "Coder": coder(30, gates[0]),
+            "Tester": [gates[1].step(text("it works"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    looks_only(client, cid, model)
+    assert "KOLONİ's order of" not in lines(client, cid), lines(client, cid)
+
+
+@pytest.mark.parametrize("when", ["between two candidates", "after the order"])
+def test_a_tester_takes_no_candidates_place_and_working_roles_may_differ(
+    make_client, wait_run, project_dir, when
+):
+    gates = [Gate(), Gate(), Gate()]
+    (one,) = spawns(1)
+    other = call("spawn_agent", {"role": "Worker", "task": "write a.py", "background": True}, "w")
+    between = when == "between two candidates"
+    first = step(one, a_tester(), other) if between else step(one, other)
+    after = [] if between else [step(a_tester())]
+    ends = [text("both back"), text("the Tester too")]
+    client, model = make_client(
+        {
+            "Lead": [first, text("at work"), text("one back"), *after, *ends],
+            "Coder": coder(5, gates[0]),
+            "Worker": coder(30, gates[1]),
+            "Tester": [gates[2].step(text("it works"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    order = next(one for one in said(client, cid) if one.startswith(ORDER_OF_2))
+    assert "1. Worker (score 30" in order and "2. Coder (score 5" in order, order
+    rounds = rounds_of(client, cid)
+    assert (rounds["Coder"], rounds["Worker"]) == ([1], [1]), rounds
+    looks_only(client, cid, model)
+
+
+def test_which_roles_only_look(make_client):
+    client, _model = make_client({})
+    with client.app.state.runner._factory() as session:
+        run = ["read_file", "run_command"]
+        session.add(Role(name="My checker", kind="check", tools=run))
+        session.add(Role(name="My fixer", kind="check", tools=[*run, "edit_file"]))
+        session.add(Role(name="My builder", kind="build", tools=run))
+        session.commit()
+        names = [one.name for one in session.query(Role)]
+        looks = {name for name in names if chat_candidates._only_looks(session, name)}
+    assert looks == {"Tester", "Reviewer", "Security reviewer", "My checker"}, names
 
 
 @pytest.mark.usefixtures("kept_roles")
