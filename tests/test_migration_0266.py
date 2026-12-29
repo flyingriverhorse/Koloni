@@ -74,6 +74,10 @@ def old(tmp_path):
         _role(conn, "Map", ["lookup"], [("Pay: fees", "map"), ("Code", "map")], **chosen)
         # (Each tried its list first: one beside a dearer model of its own, one with nothing else.)
         cheap = [{"provider_id": "p", "model_id": one} for one in ("cheap", "next")]
+        # (a provider deleted since stays in the list, and was passed over)
+        cheap = [{"provider_id": "gone", "model_id": "old"}, "odd", {}, *cheap]
+        row = {"id": "p", "name": "P", "kind": "codex_cli", "position": 0}
+        _add(conn, "providers", **row, created_at=AT, updated_at=AT)
         _role(conn, "List", ["search"], [("Rates", "full")], models=cheap, **chosen)
         _role(conn, "Only", ["web_search"], [("Rules", "full"), ("Tax", "full")], models=cheap)
         _role(conn, "Lead", ["spawn_agent", *both[2:]], builtin=1)

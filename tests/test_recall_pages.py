@@ -152,6 +152,25 @@ def test_a_question_that_names_a_detail_of_a_page_gives_that_page(project_dir, a
     assert found.count("/pages/0001.md:") == 1, found
 
 
+def test_the_part_with_the_most_of_the_words_asked_is_first_however_common_the_rest(project_dir):
+    """Ranked with the words any text has, lines of "when", "that" and "there" went before it."""
+    chaff = "There are fees that they have when it is late.\n" + "\n" * 6
+    page = (
+        "# 1\n"
+        + chaff * 3
+        + "Late fees double.\n"
+        + "\n" * 6
+        + "x" * 1_100
+        + " stamped parcels\n--"
+    )
+    lay(project_dir, page=page)
+    asked = "are there late fees that double when they have it"
+    found = knows.looked_up(str(project_dir), [PRICES], asked)
+    assert 0 < found.find("Late fees double.") < found.find("There are fees")
+    # (a line too long to be given whole is found by all of it)
+    assert "/pages/0001.md:30" in knows.looked_up(str(project_dir), [PRICES], "stamped parcels")
+
+
 def test_three_parts_are_given_at_most_but_of_a_topic_named(project_dir):
     line = "A refund fee is 7 lira.\n"
     lay(project_dir, page="# 1\n" + (line + "\n" * 6) * 9 + "--")
@@ -171,6 +190,7 @@ def test_three_parts_are_given_at_most_but_of_a_topic_named(project_dir):
         ("where is user_name used", True),
         ("who calls name()?", True),
         ("Shop.name", True),
+        ("who starts an HTTPName", True),
     ],
 )
 def test_a_name_of_the_code_is_looked_up_where_it_is_written_as_code(project_dir, asked, found):
@@ -178,7 +198,8 @@ def test_a_name_of_the_code_is_looked_up_where_it_is_written_as_code(project_dir
     body = "def name():\n    pass\n\n\ndef user_name():\n    return name()\n\n\n"
     root = _project(project_dir)
     (project_dir / "shop.py").write_text(
-        body + "class Shop:\n    def name(self):\n        pass\n", encoding="utf-8"
+        body + "class Shop:\n    def name(self):\n        pass\n\n\nclass HTTPName:\n    pass\n",
+        encoding="utf-8",
     )
     code_map.scan(root, CODE)
     assert ("is defined at shop.py" in knows.looked_up(root, [CODE], asked)) == found
@@ -188,7 +209,7 @@ def test_a_name_of_the_code_is_looked_up_where_it_is_written_as_code(project_dir
 def test_a_name_of_the_code_asked_for_is_not_crowded_out_by_pages(project_dir):
     known = [CODE]
     for at in range(4):
-        lay(project_dir, f"topic-{at}", page="# 1\nA message is sent as the stream ends.\n--")
+        lay(project_dir, f"topic-{at}", page="# 1\n`send`: a message, as the stream ends.\n--")
         known.append({"topic": f"Topic {at}", "sources": ["a.md"]})
     root = _project(project_dir)
     code_map.scan(root, CODE)

@@ -57,6 +57,7 @@ def _said(description) -> str | None:
 def upgrade() -> None:
     bind = op.get_bind()
     learns_with: dict[str, tuple[int, dict]] = {}
+    there = set(bind.execute(sa.text("SELECT id FROM providers")).scalars())
     searching = set(bind.execute(sa.text("SELECT id FROM knowledge WHERE search_web")).scalars())
     for role_id, tools, knows, description, models, provider_id, model_id in bind.execute(
         sa.text(
@@ -82,12 +83,14 @@ def upgrade() -> None:
                 {"d": said, "i": role_id},
             )
         own = {"provider_id": provider_id, "model_id": model_id}
-        model = [*_list(models), own][0]  # (its list is tried first)
+        # (Its list is tried first; an entry of a provider deleted since was passed over.)
+        listed = [one for one in [*_list(models), own] if isinstance(one, dict)]
+        picks = [one for one in listed if one.get("provider_id") in there and one.get("model_id")]
         for one in _list(knows):
             # (An expert's before one's that used it as a map, then by name: as it was chosen.)
             rank = one.get("mode") != "full"
-            if all(model.values()) and rank < learns_with.get(one["knowledge_id"], (2,))[0]:
-                learns_with[one["knowledge_id"]] = (rank, model)
+            if picks and rank < learns_with.get(one["knowledge_id"], (2,))[0]:
+                learns_with[one["knowledge_id"]] = (rank, picks[0])
     for knowledge_id, (_rank, model) in learns_with.items():
         bind.execute(
             sa.text(

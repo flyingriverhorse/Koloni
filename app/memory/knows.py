@@ -40,7 +40,10 @@ LOOKED = (
     "From what the project has learned, parts that share words with the question, each under its "
     "topic, page and line: name the page and line beside what you use of it."
 )
-NOT_LOOKED = "Nothing the project has learned shares enough of the question's words."
+NOT_LOOKED = (
+    "Nothing the project has learned shares enough of the question's words. If it is about one of "
+    "its sources, ask in fewer words or name the topic."
+)
 UNASKED = 3  # parts given at most to a question that names no topic
 # A topic named that is none of its knowledge (an old name's), or has nothing for it.
 NO_TOPIC = (
@@ -169,7 +172,7 @@ def _found(
     found.sort(
         key=lambda parts: max(
             (
-                (strict and part.startswith("`"), len(asked & knowledge._terms(part)))
+                (strict and "` is defined at " in part, len(asked & knowledge._terms(part)))
                 for _at, part in parts
             ),
             default=(False, 0),
@@ -198,11 +201,9 @@ def _parts_of(root: str, one: dict, question: str, strict: bool) -> list[tuple[s
         if knowledge.is_repo(one)
         else []
     )
-    asked, least = code_map.asked_of(question, strict)
     return scanned + [
         (f"{one['topic']} · {knowledge.told_at(root, one)}/{where}", part)
-        for where, part in knowledge.lookup(root, one, question)
-        if not strict or len(asked & knowledge._terms(part)) >= least
+        for where, part in knowledge.lookup(root, one, *code_map.asked_of(question, strict))
     ]
 
 

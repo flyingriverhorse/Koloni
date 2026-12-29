@@ -94,7 +94,7 @@ def asked_of(root: str, known: dict, question: str) -> list[dict]:
     told += f"\n\nThe guide:\n{web.framed(text, knowledge.WHAT)}\n\n"
     where = f"{koloni.FOLDER}/{knowledge.folder_of(known)}"
     parts = []
-    for at, part in knowledge.lookup(root, known, question):
+    for at, part in knowledge.lookup(root, known, knowledge._terms(question)):
         kept = koloni._text(root, f"{where}/{at.rpartition(':')[0]}")[0] or ""
         source = kept.partition("\nSource: ")[2].partition("\n")[0]
         parts.append(f"{source}\n{part}")

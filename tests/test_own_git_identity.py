@@ -1,6 +1,6 @@
 """T1 (F605): in a job's own branch worktree its whitespace check and its commit with the identity
 given on the line are its own git (`commands._own_git`); every other key or value stays asked.
-And who commits there where git knows no user (`copies.NO_NAME`)."""
+And who commits there where git knows no user (`copy_git._nobody`)."""
 
 import os
 import subprocess
@@ -183,7 +183,9 @@ def test_an_agents_commit_on_its_branch_is_koloni_s_until_git_knows_the_user(rep
     parameters = "'user.name=Uma' 'user.email=uma@example.com'"
     assert committed(copy, GIT_CONFIG_PARAMETERS=parameters) == f"{USERS}|{USERS}"
     who = {"GIT_AUTHOR_NAME": "Uma", "GIT_AUTHOR_EMAIL": "uma@example.com"}
-    assert "user.name" not in copies.git_env(copy.root, who)["GIT_CONFIG_PARAMETERS"]
+    assert committed(copy, **who) == f"{USERS}|{OURS}"
+    # (a name alone, as in a ~/.gitconfig with no e-mail: git refused the commit)
+    assert committed(copy, GIT_AUTHOR_NAME="Uma") == f"Uma koloni@localhost|{OURS}"
     # They name themselves after the copy was made: from the next command on it is their name.
     run(repo, "config", "user.name", "Uma")
     run(repo, "config", "user.email", "uma@example.com")

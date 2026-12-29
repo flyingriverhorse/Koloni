@@ -370,7 +370,7 @@ def test_a_part_found_starts_at_the_line_it_names_however_long_the_lines(project
         knowledge.lookup(
             str(project_dir),
             {**PAY, "max_pages": 20},
-            "the champion alias, and the parts of a trace",
+            knowledge._terms("the champion alias, and the parts of a trace"),
         )
     )
     assert found["pages/0001.md:5"].startswith("The champion alias points at version 3.")
@@ -424,11 +424,12 @@ def test_a_knowledges_pages_are_read_once_until_it_learns_again(monkeypatch, pro
         lambda root, rel: (read.append(rel) if "/pages/" in rel else None) or text_of(root, rel),
     )
     known, root = {**PAY, "max_pages": 20}, str(project_dir)
-    assert knowledge.lookup(root, known, "the alias champion") and len(read) == 2
-    assert knowledge.lookup(root, known, "the parts of a trace") and len(read) == 2
+    alias, trace = {"alias", "champion"}, {"parts", "trace"}
+    assert knowledge.lookup(root, known, alias) and len(read) == 2
+    assert knowledge.lookup(root, known, trace) and len(read) == 2
     # A learning ends: its pages are read again.
     knowledge.end(root, known)
-    assert knowledge.lookup(root, known, "the alias champion") and len(read) == 4
+    assert knowledge.lookup(root, known, alias) and len(read) == 4
 
 
 def test_a_projects_knowledge_never_shares_every_projects_folder(client, project_dir):

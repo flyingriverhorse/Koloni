@@ -2509,14 +2509,13 @@ def _kept_pages(
     return pages
 
 
-def lookup(root: str, knowledge: dict, question: str) -> list[tuple[str, str]]:
-    """The parts of its pages that hold most of a question's rarer words: each
-    `pages/NNNN.md:line` (the line in the file as kept) and the lines from it - the line named
+def lookup(root: str, knowledge: dict, asked: set[str], least: int = 1) -> list[tuple[str, str]]:
+    """The parts of its pages that hold most of the rarer words of `asked` (`_terms`), and at
+    `least` so many: each `pages/NNNN.md:line` (as kept) and the lines from it - the line named
     always first. Only its own pages are read - the names its last learning kept, in its folder.
     shortcut: words as written (a plural as one), weighed by how few pages have them - not by a
     page's length, as BM25 would - and a line found longer than `LOOKED_CHARS` is cut; weigh by
     length if long pages are seen to crowd out the short one that answers."""
-    asked = _terms(question)
     where = f"{koloni.FOLDER}/{folder_of(knowledge)}"
     names = tuple(
         name
@@ -2541,7 +2540,8 @@ def lookup(root: str, knowledge: dict, question: str) -> list[tuple[str, str]]:
     for name, lines in held.items():
         for at in range(1, len(lines) - 1):
             near = set().union(*lines[at - 1 : at + 2])
-            if lines[at] and (score := sum(weight[word] for word in near)):
+            enough = len(near.union(*lines[at : at + LOOKED_LINES])) >= least
+            if lines[at] and enough and (score := sum(weight[word] for word in near)):
                 scored.append((-score, name, at))
     found: list[tuple[str, str]] = []
     taken: dict[str, list[int]] = {}

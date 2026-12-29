@@ -96,8 +96,9 @@ PY_IMPORT = re.compile(r"\s*(?:from\s+(\.*[\w.]*)\s+)?import(?=[\s(])\s*\(?\s*([
 CALL = re.compile(r"([A-Za-z_$][\w$]*)\s*\(")
 NAME = re.compile(r"[A-Za-z_$][\w$]*")
 WORD = re.compile(r"`([^`\n]{1,200})`|([\w$./-]+(?:\(\))?)")
-# A word that reads as code, not as a word of a language: a_name, aName, a.name, a/path, call().
-CODE_LIKE = re.compile(r"[_./]|\(\)$|[a-z][A-Z]")
+# A word that reads as code, not as a word of a language: a_name, aName, HTTPServer, a.name, a/path,
+# call().
+CODE_LIKE = re.compile(r"[_./]|\(\)$|[a-z0-9][A-Z]|[A-Z]{2}[a-z]")
 # Words any text has ("did", "who", "nasıl"): none says what a question is about (`asked_of`).
 COMMON = knowledge._terms(_STOP_WORDS)
 

@@ -44,7 +44,7 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
     # over a `user.name` of its own (git takes what it is given before a repository's settings);
     # give it as a system config that includes the machine's own if a test is seen to fail so.
     name, email = git.KOLONI_ID["GIT_AUTHOR_NAME"], git.KOLONI_ID["GIT_AUTHOR_EMAIL"]
-    koloni = f"'user.name={name}' 'user.email={email}'" if _nobody(tree, env) else None
+    koloni = f"'user.name={name}' 'user.email={email}'" if _nobody(tree) else None
     # shortcut: an empty core.hooksPath stops the hooks git finds in a folder, not hooks set in its
     # config (`hook.<name>.command` / `.event`: git 2.53 ran none, probed 21 Nov); turn those off
     # here too once a git that runs them is seen.
@@ -69,14 +69,14 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
     }
 
 
-def _nobody(tree: Path, env: Mapping[str, str]) -> bool:
+def _nobody(tree: Path) -> bool:
     """Whether git knows nobody to commit as in a branch's worktree `tree`: asked of its project as
-    it is now - the user may have named themselves since the worktree was made. Not where `env`
-    names an author or a committer, nor for a copy that is no worktree."""
+    it is now - the user may have named themselves since the worktree was made. (A name in `env`
+    goes before what KOLONİ gives git.) Not for a copy that is no worktree."""
     from app import git  # (here: git's executors import commands, which imports copies)
 
     project = git._project_of(tree)
-    if project is None or env.keys() & git.KOLONI_ID.keys():
+    if project is None:
         return False
     try:
         return git.identity(project) is None
