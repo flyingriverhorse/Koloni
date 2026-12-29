@@ -82,6 +82,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Take in**: the answer says that an agent's work went in as a commit; twice it said that none was made.
 - **Top bar**: where several chats wait, work or are queued, its panel lists them with their projects, and a press opens one. While the open chat itself waits or works, the others that wait stand under it. Before, **Go to it** led to Work, which shows the open project alone and could say that nothing waits.
 - **Agents**: when a plan is used up, the Orchestrator is told by this computer's clock when it resets, no longer in UTC.
 - **Chat**: with **Plan first** on, a plan no longer fails with "limit reached" because the plan of your strongest model is used up. The next strongest model writes it, or the chat's own model where none is left, and the Orchestrator's **Details** say why ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
