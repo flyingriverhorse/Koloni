@@ -310,7 +310,7 @@ def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[s
         deleted = {path for path, (letter, _mode) in touched.items() if letter == "D"}
         found |= touched.keys() - deleted
         gone |= deleted
-        if rebase and not _stands_on(project, git, sha):
+        if rebase and not core._stands_on(project, git, sha):
             names = ("--format=", "--name-only", "-z", "--no-renames", "--diff-filter=d")
             asked = ("log", "--no-show-signature", *names, f"{sha}..HEAD", "--")
             code, out, said = core._in(

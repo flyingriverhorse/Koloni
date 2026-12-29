@@ -995,6 +995,7 @@ from app.git.sync import (  # noqa: E402, F401
     _open_there,
     _ran,
     _remote_names,
+    _stands_on,
     _there,
     _ways,
     _written_over,
