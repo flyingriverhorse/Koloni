@@ -117,7 +117,7 @@ def test_the_lead_is_told_of_each_file_and_its_model_sees_the_image(
     assert "To have it in the project, the user copies it there." in said["content"]
     assert "It is shown to you with the message." in said["content"]
     assert "Links in the message are not read" in said["content"]
-    assert "End your reply with one line for each file" in said["content"]
+    assert "one line for each file" not in said["content"]  # (the user knows their own files)
     assert [one["kind"] for one in said["files"]] == ["image"]
     # nothing of the program reaches the model: its bytes were never kept
     assert all(Path(one["path"]).read_bytes() == PNG for one in said["files"])

@@ -1145,7 +1145,18 @@ export function MessageList({
     if (KOLONI_LINES.has(message.role))
       return {
         folds: !message.chat_role && !UNFOLDED.some(line => line.test(message.content)),
-        node: <KoloniLine message={message} onShowGit={onShowGit} onModels={onModels} onRole={onRole} />,
+        node: (
+          <KoloniLine
+            message={message}
+            onShowGit={onShowGit}
+            onModels={onModels}
+            onRole={onRole}
+            put={state.fileChanges.filter(
+              change => change.run_id === message.run_id && change.attachment_id && change.status === 'applied',
+            )}
+            onRevert={onRevert}
+          />
+        ),
       }
     if (!message.content || compare) return null
     return {

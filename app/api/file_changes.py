@@ -80,6 +80,8 @@ async def revert_one(request: Request, session: Session, change: FileChange) -> 
     await request.app.state.runner.seen_in_project(project.root_path, {change.path})
     payload = file_change_out(change)
     request.app.state.bus.emit(conversation.id, run.id, "file_change.updated", payload)
+    # (the line under its answer goes on saying "In the project" else)
+    request.app.state.runner._say_landed(conversation.id, run.id, True, again=True)
     return payload
 
 

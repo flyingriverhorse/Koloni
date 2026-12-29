@@ -1770,7 +1770,6 @@ class ContextMixin:
                 content += self._opened_by(session, ctx, row)
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
-            now = row.run_id == ctx.run_id
             said = "\n".join(
                 filter(
                     None,
@@ -1780,7 +1779,6 @@ class ContextMixin:
                         attachments.LINKS
                         if "http_request" not in h.off and re.search(r"https?://", row.content)
                         else "",
-                        attachments.ONE_LINE if now else "",
                     ],
                 )
             )

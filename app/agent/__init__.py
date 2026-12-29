@@ -335,6 +335,7 @@ from app.toolbox.tools_at_work import AT_WORK_TOOLS
 from app.workspace import (
     Workspace,
     WorkspaceError,
+    attachments,
     copies,
     home_of,
     is_kept_code,
@@ -3792,6 +3793,8 @@ class AgentRunner(
             done = f"applied: {path} ({how}){planned.note}"
             if copy is not None and owner:
                 done += self._told_of_copy(ctx, owner)
+            elif planned.source and self._git_offered(ctx) and not Path(path).is_absolute():
+                done += attachments.NOT_COMMITTED
             return "succeeded", done
         if outcome == "failed":
             return "failed", f"error: {failure}"

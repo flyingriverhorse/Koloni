@@ -1,9 +1,17 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Message, Provider } from '../api/types'
 import { useApp } from '../state/store'
-import { assistantMessage, convState, memoryRecord, projectMemory, run, userMessage } from '../test-fixtures'
+import {
+  assistantMessage,
+  convState,
+  fileChange,
+  memoryRecord,
+  projectMemory,
+  run,
+  userMessage,
+} from '../test-fixtures'
 import { KoloniLine } from './KoloniLine'
 import { MessageList } from './MessageList'
 
@@ -177,6 +185,40 @@ test('G110: where an answer’s work is, said after a later message came, stands
   const text = container.textContent ?? ''
   expect(text.indexOf('The Coder is at work.')).toBeLessThan(text.indexOf('Not in the project yet'))
   expect(text.indexOf('Not in the project yet')).toBeLessThan(text.indexOf('and the docs?'))
+})
+
+test('the line of where the work is takes back each attached file its answer put into the project, while it is there', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const landed: Message = {
+    ...assistantMessage('l', 'a', 'In the project: images/logo.png (binary) and index.html: +1 −0 in all.'),
+    role: 'landed',
+    agent_id: null,
+  }
+  const put = (id: string, over = {}) => fileChange(id, 'a', { path: `images/${id}.png`, attachment_id: 'f1', ...over })
+  const shown = (logo = {}) => (
+    <MessageList
+      onRemoveQueued={vi.fn()}
+      onOpenChange={vi.fn()}
+      onDecide={onDecide}
+      state={convState({
+        runs: [run('a', 'completed'), run('b', 'completed')],
+        messages: [userMessage('a', 'put it on a page'), assistantMessage('m1', 'a', 'Done.'), landed],
+        fileChanges: [
+          put('logo', logo),
+          put('branch', { status: 'in_copy' }),
+          { ...put('later'), run_id: 'b' },
+          fileChange('page', 'a', { path: 'index.html' }),
+        ],
+      })}
+    />
+  )
+  const { rerender } = render(shown())
+  const note = screen.getByRole('note')
+  expect(within(note).getAllByRole('button')).toHaveLength(1)
+  await userEvent.click(within(note).getByRole('button', { name: 'Revert logo.png' }))
+  expect(onDecide).toHaveBeenCalledExactlyOnceWith('logo')
+  rerender(shown({ status: 'reverted' }))
+  expect(within(screen.getByRole('note')).queryByRole('button')).toBeNull()
 })
 
 test.each([

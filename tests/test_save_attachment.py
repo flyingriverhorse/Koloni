@@ -19,7 +19,7 @@ from app.db.models import Agent, FileChange
 from app.llm.model_agy import WRITES_KOLONI
 from app.toolbox.tools import WRITE_TOOLS, plan_write
 from app.workspace import Workspace, attachments, copies
-from app.workspace.attachments import MAX_BYTES, SAVE_HOW
+from app.workspace.attachments import MAX_BYTES, NOT_COMMITTED, SAVE_HOW
 from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.kept_helpers import patch_role
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -90,9 +90,39 @@ def test_it_is_put_where_the_agent_says_byte_for_byte_and_revert_takes_it_away(
     assert (project_dir / path).read_bytes() == data, answers(snap)
     (change,) = snap["file_changes"]
     assert (change["path"], change["kind"], change["status"]) == (path, "create", "applied")
-    assert model.calls[1][-1]["content"].startswith(f"applied: {path} (")
+    said = model.calls[1][-1]["content"]
+    assert said.startswith(f"applied: {path} (") and NOT_COMMITTED not in said  # (no git here)
     assert revert(client, change).json()["status"] == "reverted"
     assert not (project_dir / path).exists()
+
+
+def test_the_line_under_the_answer_goes_by_what_was_taken_back(make_client, wait_run, project_dir):
+    page = step("write_file", {"path": "index.html", "content": "<img>\n"}, "w")
+    steps = [save("img/logo.png"), page, text("done")]
+    client, _model, _pid, cid = began(make_client, project_dir, steps)
+    snap = asked(client, wait_run, cid, "put it on a page", ("logo.png", PNG))
+
+    def line():
+        told = client.get(f"/api/conversations/{cid}").json()["messages"]
+        return [one["content"] for one in told if one["role"] == "landed"]
+
+    assert line() == ["In the project: img/logo.png (binary) and index.html: +1 −0 in all."]
+    logo, html = snap["file_changes"]
+    assert revert(client, logo).is_success
+    assert line() == ["In the project: index.html (+1 −0)."]
+    assert revert(client, html).is_success
+    (said,) = line()
+    assert said.startswith("Nothing of this answer is in the project now: img/logo.png"), said
+
+
+@needs_git
+def test_in_a_git_project_itself_it_is_told_the_file_is_in_no_commit(
+    make_client, wait_run, project_dir
+):
+    repository(project_dir)
+    client, model, _pid, cid = began(make_client, project_dir, [save("logo.png"), text("done")])
+    asked(client, wait_run, cid, "put it in", ("logo.png", PNG))
+    assert model.calls[1][-1]["content"].endswith(NOT_COMMITTED)
 
 
 def test_a_file_nobody_wants_in_the_project_stays_out_of_it(make_client, wait_run, project_dir):
@@ -417,6 +447,7 @@ def test_on_a_branch_of_its_own_the_merge_brings_it_byte_for_byte(
     assert (project_dir / "logo.png").read_bytes() == PNG  # (it is on the branch, on its card)
     (put,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "save_attachment"]
     assert "it replaced a file of 32 bytes" in put and "Revert" not in put.split("\n")[0], put
+    assert NOT_COMMITTED not in put  # (KOLONİ commits its branch)
     assert kept(client, cid) == {logo["id"]}  # (git has the old one: no Revert of a merged change)
     (merge,) = snap["merges"]
     done = client.post(f"/api/merges/{merge['id']}/approve")

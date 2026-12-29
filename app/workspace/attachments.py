@@ -329,6 +329,9 @@ SAVE_HOW = (
     "only where the user wants one in the project, or the work needs it there (not a picture that "
     "only shows something: a fault, a sketch), put it in with save_attachment; "
 )
+# Ends save_attachment's answer where the project itself is a git repository: no commit is made for
+# the agent, and a page another agent commits would show a picture that is in no commit.
+NOT_COMMITTED = ". It is not committed yet: commit it with what uses it."
 NOT_SEEN = (
     "your model is not known to see {what}: say so to the user, and hand it to a role "
     "whose model sees {what} (the guide of models says which)"
@@ -348,10 +351,6 @@ TOO_LARGE = (
 )
 # The most of a picture (or video) sent to a model as it is: Anthropic's limit, the lowest.
 MAX_SENT = 5 * 2**20
-ONE_LINE = (
-    "End your reply with one line for each file: its name, what you saw in it, and "
-    "whom you handed it to - or that you kept it as context, or could not look at it."
-)
 LINKS = (
     "Links in the message are not read by KOLONİ: an agent that needs one reads it with "
     "http_request; one that sends data goes to KOLONİ's judge first."
