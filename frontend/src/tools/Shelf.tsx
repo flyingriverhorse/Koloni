@@ -16,6 +16,10 @@ const SEATS = [
 /** More than this, and the jars stand smaller, in rows. */
 const FEW = 6
 
+/** A long word may part in its middle, with a hyphen (a soft one): not before its last letter. */
+const parting = (name: string) =>
+  name.replace(/\w{12,}/g, word => `${word.slice(0, word.length / 2)}\u00AD${word.slice(word.length / 2)}`)
+
 /** A jar for a skill that is ready to add. */
 export function SmallJar({ name }: { name: string }) {
   return (
@@ -95,7 +99,7 @@ export function Shelf({ skills, rows, open, fresh, onSettled, onOpen }: Props) {
                 ))}
               </GlassJar>
               <span className="jar-label">
-                <span>{readable(skill.name)}</span>
+                <span>{parting(readable(skill.name))}</span>
               </span>{' '}
               <span className="jar-edge">
                 <span>{skill.enabled ? edge(readers) : 'Turned off'}</span>

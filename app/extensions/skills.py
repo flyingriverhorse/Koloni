@@ -392,9 +392,9 @@ def split(
 def line(said: str) -> str:
     """A skill's description as each agent is told it: a mark that does not show is written out,
     and it is cut at `MAX_LINE`."""
-    from app.extensions.mcp_client import visible  # (it builds on what imports this module)
+    from app.extensions.mcp_client import visible_lines  # (it builds on what imports this module)
 
-    said = visible(said)
+    said = visible_lines(said)
     return said if len(said) <= MAX_LINE else f"{said[:MAX_LINE].rstrip()}…"
 
 

@@ -100,10 +100,13 @@ test('each jar says who read its skill lately: a bee and a name for each role, m
     row({ skill: 'off' }),
   ]
   const named = (name: string, over: Partial<Skill> = {}) => skill({ id: name, name, ...over })
-  section([named('one'), named('two'), named('all'), named('off', { enabled: false }), named('release-notes')], {
+  const off = named('off', { enabled: false })
+  section([named('one'), named('two'), named('all'), off, named('release-notes'), named('my-documentation')], {
     ...actions(),
     onSkillRecord: vi.fn().mockResolvedValue(records),
   })
+  // (a long word on a label parts in its middle, where it must)
+  expect(screen.getByText('My docume\u00ADntation')).toBeInTheDocument()
   // (nothing is said of who read it before the record is there)
   expect(jar('One')).toHaveAccessibleName('One')
   await waitFor(() => expect(jar('One')).toHaveAccessibleName('One Coder'))

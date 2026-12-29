@@ -45,8 +45,7 @@ For a skill of your own:
 KOLONİ keeps its own copy, which no agent writes. Secrets, links and special files are not copied.
 
 !!! note "Skills in your project's `.claude/skills`"
-    KOLONİ's agents do not use them. To have one used, add its folder to the shelf as above. Only a Claude Code run
-    **Native** with [**Use my own Claude Code setup**](../models/setup-cli.md#your-own-claude-code-setup) on loads them itself.
+    KOLONİ's agents do not use them. To have one used, add its folder to the shelf as above.
 
 ## Who reads a skill { #giving-a-skill-to-roles }
 

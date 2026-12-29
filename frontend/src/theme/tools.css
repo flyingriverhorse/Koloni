@@ -821,7 +821,6 @@ button:hover .jar-top {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  hyphens: auto;
   overflow-wrap: anywhere;
 }
 
