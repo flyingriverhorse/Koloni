@@ -64,9 +64,11 @@ from app.workspace.views import Refused
 
 def file_name(name: str) -> str:
     """A topic's folder, from its name: letters and digits only (`ship-it`), so no name of the
-    user's leads anywhere else."""
+    user's leads anywhere else. Of a name in another script (Казань) its hash."""
     plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-")
+    named = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-")
+    other = not named and any(map(str.isalnum, name))
+    return hashlib.sha256(name.casefold().encode()).hexdigest()[:12] if other else named
 
 
 FOLDER = "knowledge"  # in `.koloni/`
@@ -417,6 +419,8 @@ def learned(root: str, knowledge: dict) -> dict | None:
     text, _why = koloni._text(root, f"{koloni.FOLDER}/{folder_of(knowledge)}/{LEARNED}")
     with contextlib.suppress(ValueError, RecursionError):
         found = json.loads(text) if text else None
+        if found and "\\ud" in text.lower():  # (half a letter, written by hand, could not be sent)
+            found = json.loads(json.dumps(found, ensure_ascii=False).encode(errors="replace"))
         return found if isinstance(found, dict) else None
     return None
 
@@ -486,7 +490,7 @@ def stale(root: str, knowledge: dict, record: dict | None = None) -> str | None:
         else set()
     )
     for source in knowledge["sources"]:
-        # shortcut: the code is as fresh as its last scan - Rescan reads the changed files; walk
+        # shortcut: the code is as fresh as its last scan - Scan again reads the changed files; walk
         # it here if an old scan is seen to mislead.
         # shortcut: nor is a repository's or a local folder's, between learnings - Learn reads it
         # again; walk a folder here if its old guide is seen to mislead.
@@ -2138,17 +2142,12 @@ def _kept_texts(root: str, where: str, before: dict) -> dict[str, dict]:
     it (`web._line(source, 300)`) - each its entry in learned.json and its text put together from
     its parts; only where that is the very text read (its hash): what is kept is never another."""
     texts: dict[str, list[str]] = {}
-    for name in _parts(before):
-        if not (isinstance(name, str) and NAMED.fullmatch(name)):
-            continue
-        with contextlib.suppress(Refused, UnicodeDecodeError):
-            # (Its bytes as written: `koloni._text` gives its line ends as the Files tab shows.)
-            body = web.inside(
-                project_files.bytes_of(
-                    root, f"{koloni.FOLDER}/{where}/{PAGES}/{name}", 8 * PART
-                ).decode()
-            )
-            head, _gap, part = body.partition("\n\n")
+    names = [one for one in _parts(before) if isinstance(one, str) and NAMED.fullmatch(one)]
+    # (Its bytes as written: `koloni._text` gives its line ends as the Files tab shows.)
+    folder = f"{koloni.FOLDER}/{where}/{PAGES}"
+    for data in project_files.bytes_in(root, folder, names, 8 * PART):
+        with contextlib.suppress(UnicodeDecodeError):
+            head, _gap, part = web.inside(data.decode()).partition("\n\n")
             texts.setdefault(head.removeprefix("Source: "), []).append(part)
     pages = before.get("pages")
     found = {}
@@ -2440,16 +2439,6 @@ def _clear_sections(root: str, where: str, keep: Collection[str] = ()) -> None:
                 koloni.write(root, f"{where}/{SECTIONS}/{one.name}", None)
 
 
-def requests(record: dict | None) -> int | None:
-    """How many requests the next learning that adds to the guide makes at most: its slices
-    left, `CLICKED` at most, and the map. None where none is learned yet (nothing is counted)."""
-    left = (record or {}).get("left")
-    if not isinstance(left, int):
-        return None
-    slices = min(-(-left // MAX_GUIDE_INPUT), CLICKED)
-    return slices + 1 if slices else 0
-
-
 def estimate(knowledge: dict, record: dict | None, price) -> float | None:
     """What the next learning that adds to the guide costs at most (USD): writing, `CLICKED`
     sections at most (its docs' first, then its code's), what the pages hold beyond it (`left`),
@@ -2608,7 +2597,7 @@ def brief(
     return f"{told}:\n" + web.framed(text[:MAX_BRIEF], WHAT)
 
 
-# Try it has no tools - what the expert's search would find is looked up before it is asked.
+# Ask it something has no tools: what the expert's search would find is looked up first.
 LOOKED_UP = (
     "\n\nHere you have no tools: KOLONİ searched your pages for the question's words, and what "
     "it found is below, each part under its page and line ({pages}/0001.md:12). Answer from your "
@@ -2696,7 +2685,7 @@ def lookup(root: str, knowledge: dict, question: str) -> list[tuple[str, str]]:
 
 
 def looked_up(root: str, knowledge: dict, question: str) -> str:
-    """What Try it is told after the brief: the parts `lookup` found, framed as data."""
+    """What Ask it something is told after the brief: the parts `lookup` found, framed as data."""
     found = lookup(root, knowledge, question)
     if not found:
         return NOTHING_LOOKED_UP
@@ -2708,8 +2697,8 @@ def looked_up(root: str, knowledge: dict, question: str) -> str:
 
 
 def asked_of(root: str, knowledge: dict, question: str) -> list[dict]:
-    """A question as an expert in it is asked with no tools (Try it): its guide and the parts
-    `lookup` finds for the question's words."""
+    """A question as an expert in it is asked with no tools (Ask it something): its guide and the
+    parts `lookup` finds for the question's words."""
     return [
         {
             "role": "system",

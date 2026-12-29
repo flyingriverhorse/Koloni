@@ -17,6 +17,14 @@ class MemoryWay(BaseModel):
     branch: str | None
 
 
+class KnowledgeLearner(BaseModel):
+    """The model a new source learns with ("<provider> · <model>"), and whether it is paid per
+    token."""
+
+    name: str | None
+    per_token: bool
+
+
 class KnowledgePageOut(BaseModel):
     """A page a knowledge's last learning read: its place in `learned.pages`, and its title - the
     first line of the text kept of it (None: no text kept)."""

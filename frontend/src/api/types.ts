@@ -44,6 +44,7 @@ export type KnowledgeState = Schemas['KnowledgeStateOut']
 /** K-bilgi: a knowledge on the project's Knowledge page, who uses it and how it stands there. */
 export type KnowledgeItem = Schemas['KnowledgeOut']
 export type KnowledgePageOut = Schemas['KnowledgePageOut']
+export type KnowledgeLearner = Schemas['KnowledgeLearner']
 export type KnowledgePageText = Schemas['KnowledgePageText']
 export type KnowsMode = Schemas['KnowsOut']['mode']
 /** A knowledge as it is sent: what is left out takes the server's default. */

@@ -1529,6 +1529,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge-learner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * New Ones Learner
+         * @description The model a source added now learns with where none is chosen for it, for the page to say
+         *     before Learn whether that is paid per token; `name` is None where no model can.
+         */
+        get: operations["new_ones_learner_api_knowledge_learner_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge-limits": {
         parameters: {
             query?: never;
@@ -3744,7 +3765,8 @@ export interface paths {
         put?: never;
         /**
          * Add Knowledge
-         * @description Add a knowledge to the project; 422 says why not.
+         * @description Add a knowledge to the project; 422 says why not. With an empty `topic` its source is read as
+         *     it was typed and named by KOLONİ; one the project has already is given back as it is.
          */
         post: operations["add_knowledge_api_projects__project_id__knowledge_post"];
         delete?: never;
@@ -8411,6 +8433,17 @@ export interface components {
             to_project_id: string;
         };
         /**
+         * KnowledgeLearner
+         * @description The model a new source learns with ("<provider> · <model>"), and whether it is paid per
+         *     token.
+         */
+        KnowledgeLearner: {
+            /** Name */
+            name: string | null;
+            /** Per Token */
+            per_token: boolean;
+        };
+        /**
          * KnowledgeOut
          * @description A knowledge on the project's Knowledge page, and how it stands there.
          */
@@ -8467,8 +8500,6 @@ export interface components {
             learning: boolean;
             /** Per Token */
             per_token?: boolean | null;
-            /** Requests */
-            requests?: number | null;
             /** Stale */
             stale: string | null;
             /** Version Warning */
@@ -14903,6 +14934,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_ones_learner_api_knowledge_learner_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeLearner"];
                 };
             };
         };

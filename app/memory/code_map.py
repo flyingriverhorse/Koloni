@@ -58,7 +58,7 @@ MAX_GUIDE = 150_000
 MAX_LOGGED = 1_000  # files named in learned.json's list (the page's Pages)
 SHOWN = 6  # names in one list of a line, then "+N"
 MOST_NAMED = 5  # names and files of a task, a line each in its brief
-GITIGNORE = "# KOLONİ's scan of the code: made again by Rescan, not in the project's git.\n*"
+GITIGNORE = "# KOLONİ's scan of the code: made again by Scan again, not in the project's git.\n*"
 TEST_FOLDERS = frozenset({"tests", "test", "__tests__", "e2e"})
 NOT_CALLS = frozenset(
     {

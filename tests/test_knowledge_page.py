@@ -3,6 +3,7 @@
 knowledge may be given to many roles; a role's Knowledge tab reads the one it uses in full."""
 
 import json
+import os
 import time
 
 import pytest
@@ -339,10 +340,10 @@ def test_an_expert_is_made_at_once_or_not_at_all(client, project_dir):
 def test_a_role_says_its_knowledge_is_on_the_knowledge_page(client):
     sent = {"name": "Old page", "description": "", "tools": READS, "knowledge": PAY}
     made = client.post("/api/roles", json=sent, headers=OWN)
-    assert made.status_code == 422 and "Knowledge page" in made.text
+    assert made.status_code == 422 and "Memory › Sources" in made.text
     coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
     patched = client.patch(f"/api/roles/{coder['id']}", json={"knowledge": None}, headers=OWN)
-    assert patched.status_code == 422 and "Knowledge page" in patched.text
+    assert patched.status_code == 422 and "Memory › Sources" in patched.text
 
 
 def test_a_topic_is_one_line(client, project_dir):
@@ -1058,3 +1059,93 @@ def test_the_pages_a_learning_read_are_read_by_their_place(client, project_dir):
     there = {"project_id": _pid(client, project_dir / "other")}
     assert client.get(at, params=there).status_code == 404
     assert client.get(f"{at}/0", params=there).status_code == 404
+
+
+def _kept(project_dir, pages: dict[str, str]):
+    """Pay's folder as a learning leaves it: a part for each page, by its source."""
+    from app.memory import knowledge
+    from app.toolbox import web
+
+    folder = project_dir / ".koloni" / "knowledge" / "pay"
+    (folder / "pages").mkdir(parents=True)
+    names = [f"{at:04d}.md" for at in range(1, len(pages) + 1)]
+    for name, (source, body) in zip(names, pages.items(), strict=True):
+        (folder / "pages" / name).write_text(
+            web.framed(f"Source: {source}\n\n{body}", knowledge.WHAT),
+            encoding="utf-8",
+            newline="\n",
+        )
+    listed = [
+        {"source": source, "read": True, "why": None, "sha": knowledge._sha(body)}
+        for source, body in pages.items()
+    ]
+    record = {"learned_at": "2026-11-01T00:00:00+00:00", "model": "Fake", "guide_from": 1}
+    record |= {"cost": None, "parts": names, "sources": PAY["sources"], "pages": listed}
+    (folder / "learned.json").write_text(json.dumps(record), encoding="utf-8")
+    return folder
+
+
+def test_a_kept_page_that_leads_elsewhere_is_not_read(client, project_dir, tmp_path):
+    folder = _kept(project_dir, {"docs/a.md": "# One\n\nmine", "docs/b.md": "# Two\n\naway"})
+    away = tmp_path / "away.md"
+    (folder / "pages" / "0002.md").replace(away)
+    os.link(away, folder / "pages" / "0002.md")  # (the very text its learning read, by its hash)
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    at = f"/api/knowledge/{row['id']}/pages"
+    assert client.get(f"{at}/0", params={"project_id": pid}).json()["text"] == "# One\n\nmine"
+    assert client.get(f"{at}/1", params={"project_id": pid}).json()["text"] is None
+
+
+def test_the_pages_folder_is_looked_at_once_not_at_every_page(client, project_dir, monkeypatch):
+    # (500 kept pages took 4.7 s: each path was judged from the root down.)
+    from app.workspace import project_files
+
+    pages = {f"docs/{at}.md": f"# Page {at}" for at in range(40)}
+    _kept(project_dir, pages)
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    looked, where = [], project_files._where
+    monkeypatch.setattr(
+        project_files, "_where", lambda *args, **kw: looked.append(args[1]) or where(*args, **kw)
+    )
+    listed = client.get(f"/api/knowledge/{row['id']}/pages", params={"project_id": pid}).json()
+    assert [one["title"] for one in listed] == [f"Page {at}" for at in range(40)]
+    assert len([rel for rel in looked if "/pages" in rel]) == 1, looked
+
+
+def test_a_learned_json_with_half_a_letter_is_still_shown(client, project_dir):
+    folder = _kept(project_dir, {"docs/a.md": "# One"})
+    record = json.loads((folder / "learned.json").read_text(encoding="utf-8"))
+    record["pages"].append({"source": "docs/\ud800.md", "read": True, "why": None})
+    (folder / "learned.json").write_text(json.dumps(record), encoding="utf-8")
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    got = client.get(f"/api/knowledge/{row['id']}/pages/1", params={"project_id": pid})
+    assert got.status_code == 200 and got.json() == {"source": "docs/?.md", "text": None}
+
+
+def test_with_no_role_it_learns_with_the_orchestrators_own_model(client, project_dir):
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    second = client.post(
+        "/api/providers",
+        headers=OWN,
+        json={
+            "name": "Second",
+            "kind": "openai_compat",
+            "base_url": "https://api.second.test/v1",
+            "api_key": "k-1",
+            "default_model": "cheap",
+        },
+    ).json()
+    lead = next(one for one in client.get("/api/roles").json() if one["name"] == "Lead")
+    chosen = {"provider_id": second["id"], "model_id": "cheap"}
+    assert client.patch(f"/api/roles/{lead['id']}", json=chosen, headers=OWN).status_code == 200
+    state = client.get(f"/api/knowledge/{row['id']}", params={"project_id": pid}).json()["state"]
+    assert (state["answers_on"], state["per_token"]) == ("Second · cheap", True)
+    # And before it is added: what the box says of the model beside Learn.
+    assert client.get("/api/knowledge-learner").json() == {
+        "name": "Second · cheap",
+        "per_token": True,
+    }

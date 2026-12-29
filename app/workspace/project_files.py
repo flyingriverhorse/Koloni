@@ -13,7 +13,7 @@ import os
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 from app import git
@@ -353,6 +353,28 @@ def bytes_of(root_path: str, rel: str, most: int) -> bytes:
     if len(data) > most:
         raise Refused(413, f"a file is {most // 2**20} MB at most")
     return data
+
+
+def bytes_in(root_path: str, folder: str, names: Iterable[str], most: int) -> Iterator[bytes]:
+    """The files of one folder of the project, as `bytes_of` reads each - but the folder is looked
+    at once, not again at every file: hundreds of kept pages are read at a time. `names`: the
+    caller's own plain names. One that is a link, has another name, is over `most` bytes or cannot
+    be read is left out."""
+    try:
+        at = _where(Path(root_path).resolve(), folder)
+    except Refused:
+        return
+    for name in names:
+        target = at / name
+        if _is_link(target) or not target.is_file() or has_other_names(target):
+            continue
+        try:
+            with _read_held(folder, target), open(target, "rb") as file:
+                data = file.read(most + 1)
+        except OSError:
+            continue
+        if len(data) <= most:
+            yield data
 
 
 def raw(root_path: str, rel: str) -> tuple[bytes, str]:

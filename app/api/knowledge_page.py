@@ -24,7 +24,7 @@ from app.llm.providers import (
     mode_of,
 )
 from app.memory import code_map, kept_pages, knowledge, knows
-from app.memory.learning import learner, source_of, start, topic_of, users
+from app.memory.learning import known_by, learner, source_of, start, under_a_free_name, users
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
@@ -39,7 +39,7 @@ from app.shapes.schemas import (
     TryIn,
     TryOut,
 )
-from app.shapes.schemas_memory import KnowledgePageOut, KnowledgePageText
+from app.shapes.schemas_memory import KnowledgeLearner, KnowledgePageOut, KnowledgePageText
 from app.teams import roles
 from app.workspace import koloni
 from app.workspace.views import Refused
@@ -66,7 +66,7 @@ def row_in(session: Session, knowledge_id: str, project_id: str) -> ProjectKnowl
 
 def state(root: str, known: dict) -> KnowledgeStateOut:
     """The knowledge's state in the project at `root`: whether it is learning, stale or failed, what
-    it learned, its guide and folder, and any version warning and requests."""
+    it learned, its guide and folder, and any version warning."""
     # First: a learning that ended between its files' read and this would read "over, nothing
     # learned" (the page polls in one thread while the learning ends in another).
     learning = knowledge.learning(root, known)
@@ -83,14 +83,19 @@ def state(root: str, known: dict) -> KnowledgeStateOut:
         guide=knowledge.guide(root, known),
         folder=f"{koloni.FOLDER}/{knowledge.folder_of(known)}/",
         version_warning=knowledge.version_warning(raw),
-        requests=knowledge.requests(raw),
     )
+
+
+def said_of(provider: Provider, model: str | None) -> tuple[str, bool]:
+    """A model as the page names it, and whether it is paid per token."""
+    paid = provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
+    return f"{provider.name} · {model or 'its own default model'}", paid
 
 
 def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeStateOut:
     """Its state, with what its next learning that adds to the guide costs at most - priced as
     `learn` prices it, without asking the model (a provider's default by its name). It also says
-    what Try it answers on, before the user asks, as `learner` finds it.
+    what a question is answered on, before the user asks, as `learner` finds it.
     shortcut: learn's and copy's answers carry no estimate - the page reads it again a second
     later; price them there too if the gap shows."""
     known = knows.knowledge_of(row)
@@ -102,10 +107,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     except knowledge.LearnError as exc:
         found.answers_refused = str(exc)
         return found
-    found.answers_on = f"{provider.name} · {model or 'its own default model'}"
-    found.per_token = (
-        provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
-    )
+    found.answers_on, found.per_token = said_of(provider, model)
     if knowledge.is_notes(known):
         return found
     model = model or provider.default_model
@@ -169,7 +171,8 @@ def list_knowledge(project_id: str, session: Session = Depends(get_session)):
     dependencies=OWN,
 )
 def add_knowledge(project_id: str, body: Knowledge, session: Session = Depends(get_session)):
-    """Add a knowledge to the project; 422 says why not."""
+    """Add a knowledge to the project; 422 says why not. With an empty `topic` its source is read as
+    it was typed and named by KOLONİ; one the project has already is given back as it is."""
     project = project_of(session, project_id)
     row = added(session, project_id, body)
     session.commit()
@@ -178,18 +181,38 @@ def add_knowledge(project_id: str, body: Knowledge, session: Session = Depends(g
 
 def added(session: Session, project_id: str, body: Knowledge) -> ProjectKnowledge:
     """A knowledge of the project, added (not committed); HTTPException 422 says why not. One sent
-    with no topic is as it was typed: what kind of source it is, and its name, are read off that."""
+    with no topic is as it was typed: what kind of source it is, and its name, are read off that,
+    and one that is there already is given back, not added again."""
     root = project_of(session, project_id).root_path
-    if not body.topic:
+    if body.topic:
+        known = checked(session, body, root)
+        if taken := knows.folder_taken(session, project_id, known):
+            raise HTTPException(422, taken)
+    else:
         sources = [source_of(one, root) for one in body.sources]
-        body = body.model_copy(update={"sources": sources, "topic": topic_of(sources[0], root)})
-    known = checked(session, body, root)
-    if taken := knows.folder_taken(session, project_id, known):
-        raise HTTPException(422, taken)
+        known = checked(session, body.model_copy(update={"sources": sources, "topic": "new"}), root)
+        there = known_by(session, project_id, known["sources"][0])
+        if there and len(known["sources"]) == 1:
+            return there
+        try:
+            known = under_a_free_name(session, project_id, known, root)
+        except knowledge.LearnError as exc:
+            raise HTTPException(422, str(exc)) from None
     row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
     session.add(row)
     session.flush()
     return row
+
+
+@router.get("/knowledge-learner", response_model=KnowledgeLearner)
+def new_ones_learner(session: Session = Depends(get_session)):
+    """The model a source added now learns with where none is chosen for it, for the page to say
+    before Learn whether that is paid per token; `name` is None where no model can."""
+    try:
+        name, paid = said_of(*learner(session, ProjectKnowledge()))
+    except knowledge.LearnError:
+        return KnowledgeLearner(name=None, per_token=False)
+    return KnowledgeLearner(name=name, per_token=paid)
 
 
 @router.get("/knowledge-limits", response_model=TreeLimits)

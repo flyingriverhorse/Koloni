@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -20,9 +21,10 @@ from app.api.usage import over_limit, over_month
 from app.db.models import Project, ProjectKnowledge, Provider, Role, Run
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
-from app.llm.providers import NotListed, allowed, ask_own, mode_of, resolved
+from app.llm.providers import NotListed, allowed, ask_own, mode_of
 from app.memory import code_map, knowledge, knows
 from app.memory.knowledge import LearnError
+from app.teams.roles import LEAD, find_role
 from app.teams.team import would_run
 from app.workspace import home_of, koloni, project_files
 from app.workspace.views import Refused
@@ -37,8 +39,15 @@ KINDS = (
     knowledge.RESEARCH,
     knowledge.NOTES,
 )
-# An address typed without its https:// (docs.python.org, example.com/docs).
-_HOST = re.compile(r"(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?", re.IGNORECASE)
+# An address typed without its https:// (docs.python.org, example.com/docs), and a file by its
+# ending. (`typedKind`, frontend/src/knowledge/kind.ts, tells them apart as they are typed: both are
+# held to tests/typed_sources.json.)
+_HOST = re.compile(r"(?:[\w-]+\.)+[^\W\d_]{2,}(?::\d+)?(?:[/?#]\S*)?")
+_FILE = re.compile(
+    r"\w\.(pdf|mdx?|txt|rst|docx?|xlsx?|csv|html?|json|ya?ml|toml|py|tsx?|jsx|go|rs|java|cs|cpp|rb"
+    r"|php|sh)$",
+    re.IGNORECASE,
+)
 TOPIC_MOST = 40  # characters (`Knowledge.topic`)
 
 
@@ -58,7 +67,8 @@ def named(text: str, root: str) -> str | None:
         page = urlsplit(text).path.strip("/").split("/")[2:]
         if not page or page[0] == "tree":
             with contextlib.suppress(ValueError):
-                return f"{knowledge.REPO} {knowledge.repo_address(text)}"
+                address = knowledge.repo_address(f"https://{text.partition('://')[2]}")
+                return f"{knowledge.REPO} {address}"
         return text
     top = os.path.abspath(root)
     full = os.path.abspath(os.path.join(top, text))
@@ -75,12 +85,14 @@ def source_of(text: str, root: str) -> str:
     if found := named(text, root):
         return found
     text = home_of(text.strip())
-    # (notes.md is a file that is not there, not a site in Moldova)
-    if _HOST.fullmatch(text) and not text.casefold().endswith(".md"):
+    path = re.search(r"[/\\]", text)
+    site = _HOST.fullmatch(text)
+    # (notes.md is a file that is not there, not a site in Moldova; node.js is a topic)
+    if _FILE.search(text) and not (site and path):
+        return text
+    if site and (path or not text.casefold().endswith(".js")):
         return named(f"https://{text}", root) or text
-    if re.search(r"\s", text) or not re.search(r"[/\\]|\.md$", text):
-        return f"{knowledge.RESEARCH} {text}"
-    return text
+    return text if path and not re.search(r"\s", text) else f"{knowledge.RESEARCH} {text}"
 
 
 def topic_of(source: str, root: str) -> str:
@@ -105,28 +117,63 @@ def topic_of(source: str, root: str) -> str:
     )
 
 
-def known_as(session: Session, project_id: str, known: dict) -> ProjectKnowledge | None:
-    """The project's knowledge (or every project's) of the one source of `known`: it is learned
-    again, not added a second time. LearnError where another source's keeps its guide in the folder
-    its topic names."""
-    rows = session.scalars(
+def _compared(source: str) -> str:
+    """A kept source as two are compared: the forms of one and the same are one - http or https,
+    a last / or a #part, the letter case of a site's name, of a repository, of a topic's words and,
+    on Windows, of a path."""
+    if knowledge._is_url(source):
+        site, slash, page = knowledge._same(source).partition("://")[2].partition("/")
+        return f"{site.casefold()}{slash}{page}"
+    words = source.startswith((knowledge.REPO, knowledge.RESEARCH))
+    return source.casefold() if words else os.path.normcase(source)
+
+
+def _rows(session: Session, project_id: str) -> Sequence[ProjectKnowledge]:
+    """The project's knowledge and every project's, the oldest first."""
+    return session.scalars(
         select(ProjectKnowledge)
         .where(
             or_(ProjectKnowledge.project_id.is_(None), ProjectKnowledge.project_id == project_id)
         )
         .order_by(ProjectKnowledge.created_at)
     ).all()
-    source, where = knowledge._same(known["sources"][0]), knowledge.folder_of(known)
-    for row in rows:
-        if source in map(knowledge._same, row.sources):
-            return row
-    for row in rows:
+
+
+def known_by(session: Session, project_id: str, source: str) -> ProjectKnowledge | None:
+    """The knowledge of this project, or of every project, that has this source (as `checked` keeps
+    it) already, in whatever form it was written."""
+    source = _compared(source)
+    rows = _rows(session, project_id)
+    return next((row for row in rows if source in map(_compared, row.sources)), None)
+
+
+def known_as(session: Session, project_id: str, known: dict) -> ProjectKnowledge | None:
+    """`known_by`, of the one source of `known`: it is learned again, not added a second time.
+    LearnError where another source's keeps its guide in the folder its topic names."""
+    if row := known_by(session, project_id, known["sources"][0]):
+        return row
+    where = knowledge.folder_of(known)
+    for row in _rows(session, project_id):
         if knowledge.folder_of(knows.knowledge_of(row)) == where:
             raise LearnError(
                 f"{row.topic} is what was learned from {', '.join(row.sources)}: give this source "
                 "another topic"
             )
     return None
+
+
+def under_a_free_name(session: Session, project_id: str, known: dict, root: str) -> dict:
+    """`known` under a name of KOLONİ's own (`topic_of`), numbered where that folder is another's or
+    no topic may have it (`knowledge.checked`)."""
+    name = topic_of(known["sources"][0], root)
+    for at in range(1, 100):
+        end = f" {at}" if at > 1 else ""
+        one = {**known, "topic": f"{name[: TOPIC_MOST - len(end)].rstrip()}{end}"}
+        with contextlib.suppress(ValueError):
+            one = knowledge.checked(one, by_user=True, root=root)
+            if not knows.folder_taken(session, project_id, one):
+                return one
+    raise LearnError(f"no name is free for it beside {name}: remove one of those first")
 
 
 def pages_read(root: str, known: dict) -> tuple[int, int] | None:
@@ -194,14 +241,11 @@ def learner(
                 raise LearnError("its learn-with model's provider is gone: choose another")
             allowed(provider, chosen["model_id"])
             model = chosen["model_id"]
-        elif using:
-            would = would_run(session, using[0][0], None)
+        else:
+            would = would_run(session, using[0][0] if using else find_role(session, LEAD), None)
             if would.refused:
                 raise LearnError(str(would.refused))
             provider, model = would.provider, would.model_id
-        else:
-            provider, model, _source = resolved(session, None, None)
-            allowed(provider, model)
     except (NotListed, ModelUnavailable) as exc:  # (OwnStop too: no provider is set up)
         raise LearnError(str(exc)) from None
     over = over_limit(session, provider)

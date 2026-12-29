@@ -1,10 +1,14 @@
 """What a source is, read off what was typed (`learning.source_of`), its name where nobody gave one
 (`topic_of`), and a knowledge added over the API by its source alone."""
 
+import json
 import os
+from pathlib import Path
 
 import pytest
 
+from app import workspace
+from app.memory import knowledge
 from app.memory.learning import named, source_of, topic_of
 from tests.keyed import OWN
 from tests.test_knowledge_page import _pid
@@ -103,3 +107,97 @@ def test_a_knowledge_is_added_by_its_source_alone(client, project_dir, root):
     # With a topic, a source is kept as it is said.
     named = client.post(add, json={"topic": "Hooks", "sources": ["webhooks"]}, headers=OWN)
     assert named.json()["knowledge"]["sources"] == ["webhooks"]
+
+
+KINDS = {"code:": "code", "koloni-guide:": "guide", "repo:": "repo", "folder:": "folder"}
+KINDS |= {"research:": "topic", "https:": "site", "http:": "site"}
+TYPED = json.loads(Path(__file__).with_name("typed_sources.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("typed, kind", TYPED)
+def test_what_is_typed_is_what_the_page_said_it_was(root, typed, kind):
+    # (kind.test.ts holds the page's own words to the same list.)
+    source = source_of(typed, root)
+    assert KINDS.get(source[: source.find(":") + 1], "file") == kind, source
+
+
+def test_a_topic_in_another_script_has_a_folder_of_its_own():
+    folders = {knowledge.file_name(one) for one in ("量子计算", "Казань", "Москва")}
+    assert len(folders) == 3 and all(len(one) == 12 for one in folders)
+    assert knowledge.file_name("казань") == knowledge.file_name("Казань")
+    assert knowledge.file_name("İade süreci") == "iade-sureci" and not knowledge.file_name("?!")
+
+
+def _typed(client, pid, text):
+    """What the box sends, as Learn is pressed on it."""
+    body = {"topic": "", "sources": [text]}
+    return client.post(f"/api/projects/{pid}/knowledge", json=body, headers=OWN)
+
+
+@pytest.mark.parametrize(
+    "forms",
+    [
+        ["docs/", "docs", "docs\\", "./docs", " docs "],
+        [
+            "github.com/o/n",
+            "https://github.com/o/n/",
+            "github.com/o/n.git",
+            "github.com/o/n/tree/main/docs",
+            "http://www.github.com/O/N",
+            "repo: https://github.com/o/n",
+        ],
+        [
+            "https://docs.test/api",
+            "docs.test/api/",
+            "http://docs.test/api",
+            "HTTPS://Docs.test/api#top",
+        ],
+        ["stripe webhooks", "Stripe  webhooks", "research: stripe webhooks"],
+        ["code:", "Code:"],
+    ],
+)
+def test_one_source_in_another_form_is_the_one_that_is_there(client, project_dir, root, forms):
+    pid = _pid(client, project_dir)
+    made = _typed(client, pid, forms[0])
+    assert made.status_code == 201, made.text
+    for form in forms[1:]:
+        again = _typed(client, pid, form)
+        assert (again.status_code, again.json()["id"]) == (201, made.json()["id"]), form
+    # (Another page of the site is another source.)
+    if forms[0].startswith("https"):
+        assert _typed(client, pid, "docs.test/API").json()["id"] != made.json()["id"]
+
+
+def test_a_folder_of_this_computer_is_one_however_it_is_written(
+    client, project_dir, tmp_path, monkeypatch
+):
+    # (A home of the test's own: its folders lie in the real one's AppData.)
+    monkeypatch.setattr(workspace, "_home", lambda: tmp_path / "home")
+    lib = tmp_path / "My lib"
+    lib.mkdir()
+    pid = _pid(client, project_dir)
+    made = _typed(client, pid, str(lib))
+    assert made.status_code == 201, made.text
+    assert made.json()["knowledge"]["topic"] == "My lib"
+    forms = [f"{lib}{os.sep}", f"folder: {lib}"]
+    if os.name == "nt":
+        forms += [str(lib).lower(), lib.as_posix()]
+    for form in forms:
+        assert _typed(client, pid, form).json()["id"] == made.json()["id"], form
+
+
+def test_a_name_that_is_taken_is_numbered_not_refused(client, project_dir, root):
+    pid = _pid(client, project_dir)
+
+    def topic(text: str) -> str:
+        made = _typed(client, pid, text)
+        assert made.status_code == 201, made.text
+        return made.json()["knowledge"]["topic"]
+
+    assert [topic(f"github.com/{who}/click") for who in "abc"] == ["click", "click 2", "click 3"]
+    # (The folder of the scan of the project's code, and of the Project notes.)
+    assert topic("github.com/o/code") == "code 2"
+    assert topic("project notes") == "project notes 2"
+    assert topic("量子计算") == "量子计算"
+    long = "how the fees of a card payment are split between"
+    assert [len(topic(f"{long} {who}")) <= 40 for who in ("banks", "shops")] == [True, True]

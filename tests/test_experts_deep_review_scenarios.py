@@ -56,15 +56,11 @@ def test_nobody_clicked_leaves_no_guide_shorter(monkeypatch, project_dir):
     assert len(asked) == 9 and len(again["sections"]) == 8 > knowledge.UNATTENDED
 
 
-def test_a_click_on_an_unknown_price_writes_at_most_its_cap_and_says_the_requests_left(
-    monkeypatch, project_dir
-):
+def test_a_click_on_an_unknown_price_writes_at_most_its_cap(monkeypatch, project_dir):
     pages(monkeypatch, count=50)  # (five slices)
     monkeypatch.setattr(knowledge, "CLICKED", 2)
     record, asked = deep(project_dir, known())
     assert len(asked) == 3 and len(record["sections"]) == 2 and record["left"] > 0
-    assert knowledge.requests(record) == 3  # (its three slices left, at most two, and the map)
-    assert knowledge.requests(None) is None
 
 
 def test_writing_stops_at_its_time_and_keeps_what_it_wrote(monkeypatch, project_dir):

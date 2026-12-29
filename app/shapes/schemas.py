@@ -2036,10 +2036,7 @@ class KnowledgeStateOut(BaseModel):
     # What the next learning that adds to the guide costs at most, in USD (`knowledge.estimate`);
     # None: not known (a CLI, a plan, a model with no price).
     estimate: float | None = None
-    # How many requests that learning makes at most (`knowledge.requests`): said where its cost
-    # is not known. None: none learned yet.
-    requests: int | None = None
-    # What Try it answers on ("<provider> · <model>"), found without asking a model, and
+    # What a question is answered on ("<provider> · <model>"), found without asking a model, and
     # whether that provider is paid per token; or why none can answer. All None: no model
     # answers it (a scan of the code), or not said here.
     answers_on: str | None = None
@@ -2151,7 +2148,7 @@ def no_knowledge(data: object) -> object:
     before would make a plain role)."""
     if isinstance(data, dict) and "knowledge" in data:
         raise ValueError(
-            "a role's knowledge is kept on the project's Knowledge page now: add it "
+            "a role's knowledge is kept in Memory › Sources now: add it "
             "there and give it to the role"
         )
     return data
