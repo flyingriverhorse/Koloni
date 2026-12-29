@@ -139,7 +139,10 @@ def read_in(prompt):
 
 # --- the one rule, pure -----------------------------------------------------------------------
 
-ACTIONS = ("read_file", "list_dir", "search", "write_file", "edit_file", "run_command")
+ACTIONS = (
+    *("read_file", "list_dir", "search", "learn_source"),
+    *("write_file", "edit_file", "run_command"),
+)
 
 
 @pytest.mark.parametrize("action", ACTIONS)
@@ -151,6 +154,12 @@ def test_the_rule_over_action_and_place(action, kind):
         assert got == "refused"
     else:
         assert got == ("allowed" if kind == "allowed" else "judge")
+
+
+@pytest.mark.parametrize("kind", outside_read.KINDS)
+def test_a_folder_learned_whole_is_told_of_its_place_as_a_search_in_it_is(kind, home):
+    told = [outside_read.place_facts(one, kind, home) for one in ("learn_source", "search")]
+    assert told[0] == told[1]
 
 
 @pytest.mark.parametrize(

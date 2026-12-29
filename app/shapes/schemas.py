@@ -24,7 +24,7 @@ from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import CiWatchOut, QuestionNoteOut
+from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -539,8 +539,7 @@ class MessageOut(Out):
     spoken: str | None = None
     # The user said it aloud: a speech model wrote it down.
     by_voice: bool = False
-    # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) where KOLONİ appended it to
-    # this report; set by KOLONİ alone, never taken in. None for every other message.
+    # KOLONİ's record of what a sub-agent did (`ledger.did`'s line), at the end of this report.
     record: str | None = None
     # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set
     # by KOLONİ alone, never taken in. None for every other message.
@@ -549,10 +548,11 @@ class MessageOut(Out):
     created_at: datetime
     # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
     question: QuestionNoteOut | None = None
-    # On KOLONİ's note of how GitHub's checks it watched ended: what was watched ("#12", a branch).
+    # On KOLONİ's note of an end: what was watched on GitHub, a command's line, what was learned.
     ci_watch: str | None = None
-    # On KOLONİ's note of how a command that went on after its answer ended: its line.
     command_over: str | None = None
+    learning_over: str | None = None
+    learning: LearningOut | None = None
     memory: list[str] | None = None  # (KOLONİ's "Learned" / "From memory" line: those records)
 
 
@@ -1565,8 +1565,8 @@ class Knowledge(BaseModel):
     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned."""
 
     model_config = ConfigDict(extra="forbid")
-    # Its folder's name: `.koloni/knowledge/<topic>/`. One line: it goes into agents' prompts.
-    topic: str = Field(min_length=1, max_length=40)
+    # Its folder's name, one line (agents are told it); "" as it is added: `learning.topic_of`.
+    topic: str = Field("", max_length=40)
     sources: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(
         min_length=1, max_length=10
     )

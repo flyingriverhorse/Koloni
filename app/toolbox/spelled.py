@@ -18,6 +18,7 @@ TO_USER = frozenset(
         "note_decision",
         "suggest_preference",
         "note_model",
+        "learn_source",
         "remember",
     }
 )

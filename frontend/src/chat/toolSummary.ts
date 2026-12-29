@@ -147,6 +147,7 @@ function agentCall(tool: string, args: Args): string | null {
 /** The memory, the web and a notice, by what was asked or said; null as `agentCall`'s. */
 function lookupCall(tool: string, args: Args): string | null {
   if (tool === 'recall' && typeof args.query === 'string') return 'recall "' + args.query + '"'
+  if (tool === 'learn_source' && typeof args.source === 'string') return `learn_source ${args.source}`
   if (tool === 'web_search' && typeof args.query === 'string') return `web_search "${args.query}"`
   if (tool === 'http_request' && typeof args.url === 'string') {
     return `http_request ${typeof args.method === 'string' ? args.method.toUpperCase() : ''} ${args.url}`.replace(

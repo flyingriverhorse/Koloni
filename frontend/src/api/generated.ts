@@ -1678,6 +1678,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/learnings/{message_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Learning
+         * @description KOLONİ learns this source no more: no note comes of it, and no answer wakes. A guide that
+         *     was there before stays as it was (a repository's or a folder's kept code may be the new one).
+         *     409 where it is over, or there is none by that id.
+         */
+        post: operations["stop_learning_api_learnings__message_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learnings/{message_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Learning
+         * @description What a learning newly made goes, however it ended: its source on Memory's page, its guide and
+         *     the pages it kept. 409 where it made none, or somebody changed it or learned it again since.
+         */
+        post: operations["undo_learning_api_learnings__message_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/limits/claude-session": {
         parameters: {
             query?: never;
@@ -8237,7 +8280,10 @@ export interface components {
             search_answering?: boolean | null;
             /** Sources */
             sources: string[];
-            /** Topic */
+            /**
+             * Topic
+             * @default
+             */
             topic: string;
             /**
              * Weekly
@@ -8487,6 +8533,24 @@ export interface components {
             source: string;
             /** Why */
             why: string | null;
+        };
+        /**
+         * LearningOut
+         * @description KOLONİ's line of a source learned from the chat (learn_source): which knowledge and its
+         *     topic, how it stands, and whether `undo` still takes out what it made.
+         */
+        LearningOut: {
+            /** Knowledge Id */
+            knowledge_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "learning" | "learned" | "failed" | "stopped" | "undone";
+            /** Topic */
+            topic: string;
+            /** Undo */
+            undo: boolean;
         };
         /** LimitCredits */
         LimitCredits: {
@@ -9332,6 +9396,9 @@ export interface components {
             from_agent_id: string | null;
             /** Id */
             id: string;
+            learning?: components["schemas"]["LearningOut"] | null;
+            /** Learning Over */
+            learning_over?: string | null;
             /** Memory */
             memory?: string[] | null;
             question?: components["schemas"]["QuestionNoteOut"] | null;
@@ -15022,6 +15089,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TryOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_learning_api_learnings__message_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_learning_api_learnings__message_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

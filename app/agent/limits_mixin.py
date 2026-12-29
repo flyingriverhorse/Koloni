@@ -150,7 +150,7 @@ class LimitsMixin:
         have it recorded as failed, with `why`: a reason, or the token limit it went over (its
         sentence is made at the end: `_why_over`). Also how a turn that sent its planted test key
         out is stopped. Its agents that outlive its answer stop too (`_over_living`), and what would
-        wake a new one after it: its long commands and GitHub watches. Nothing where
+        wake a new one after it: its long commands, learnings and GitHub watches. Nothing where
         nothing of the turn is at work, or it is stopped so already."""
         task = self._tasks.get(run_id)
         if (task is None and not self._living.get(run_id)) or run_id in self._over:
@@ -160,6 +160,7 @@ class LimitsMixin:
             task.cancel()
         self._over_living(run_id, why)
         self.end_long_commands(run_id)
+        self.end_learnings(run_id)
         self.end_watches(CiWatch.run_id == run_id)
 
     def _why_over(self: "AgentRunner", run_id: str) -> str:

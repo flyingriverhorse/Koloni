@@ -54,6 +54,7 @@ from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
     AGREE_PROMPT,
     AT_WORK_TOOLS,
     KEEP_PROMPT,
+    NOT_LEARNED,
     REMEMBER_PROMPT,
     SPAWN_GOES_ON,
     STEPS_PROMPT,
@@ -129,10 +130,10 @@ def plain(value, root: str):
             value = value.replace(real, "<root>")
         # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
         # (k-hafiza); a sub-agent's question (B-182); its report's headings (K-devir-1); how much a
-        # sub-agent gets (K-brief-kalitesi); "ran:"
-        # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
+        # sub-agent gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no
+        # question in words (B-204); a turn's end (S2); a source to learn is no note (0.2.4).
         for later in (
-            *("\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
+            *(NOT_LEARNED, "\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
             " " + FINDINGS_PROMPT,
             *(
                 "\n\n" + one
@@ -146,8 +147,7 @@ def plain(value, root: str):
             *("\n\n" + looked_at(one, ["browser_screenshot"]) for one in (TESTS_YOURS, OWN_TESTS)),
             *("\n\n" + REVIEW_YOURS, "\n\n" + FAULTS_YOURS),
         ):
-            # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
-            # JSON keeps its letters as they are)
+            # ({roles}: whatever roles a finding may name; a CLI's JSON keeps its letters as they are)
             for told in (
                 later,
                 json.dumps(later)[1:-1],

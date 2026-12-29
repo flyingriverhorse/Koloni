@@ -663,9 +663,11 @@ async def ask_own(
     model_id: str,
     messages: list[dict],
     project_id: str | None = None,
+    run_id: str | None = None,
     **more,
 ):
-    """Ask a model once, as `ask_once` does, for a request KOLONİ makes with no turn.
+    """Ask a model once, as `ask_once` does, for a request KOLONİ makes with no turn (`run_id`: the
+    one it is counted to all the same, a source learned from the chat).
     Such a request is the day's words, a role's guide, or a Check that runs a CLI.
     It goes on record as it ends, well or not (`own_request`), for Usage's "KOLONİ itself". `asked`:
     the provider's name and how it runs (`mode_of`), read while its row is at hand."""
@@ -676,7 +678,7 @@ async def ask_own(
         return said, answer
     finally:
         with factory() as session:
-            own_request(session, name, mode, model_id, answer, project_id=project_id)
+            own_request(session, name, mode, model_id, answer, run_id, project_id=project_id)
             session.commit()
 
 

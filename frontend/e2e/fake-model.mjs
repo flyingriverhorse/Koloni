@@ -4,6 +4,7 @@
 import http from 'node:http'
 import path from 'node:path'
 import { guide, guideHolds } from './guide-shop.mjs'
+import { learnHolds } from './learn-gate.mjs'
 import { MODEL_NAME, OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
 import { planMap, planMapHolds } from './plan-map.mjs'
 
@@ -538,6 +539,18 @@ function nextStep(all, tools = [], model = '') {
         why: 'One user and no server to run: a file is enough.',
       })
     return say('The cart keeps its items in SQLite - noted under Decided for you.')
+  }
+  // learn-source.spec.ts: the Orchestrator has a folder learned in the background (learn_source), and goes on once
+  // KOLONİ's note says how it ended. (Not a question asked of the side, not a sub-agent.)
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /\bdocs-ogren\b/.test(String(m.content)))
+  ) {
+    if (/of your learn_source: .* - learned: /.test(String(last.content)))
+      return say('I have read the prices: `pay(amount)` takes a payment.')
+    if (last.role === 'user') return toolCall('ls1', 'learn_source', { source: 'docs-ogren', topic: 'Örnek fiyatları' })
+    return say('I am learning it. Ask me anything meanwhile.')
   }
   // The guide's story strip (story-notebook.png): the Orchestrator reads To-do, marks "Send a code by mail" doing in this
   // chat (change_task) - the strip over the chat is drawn from it - then says so.
@@ -1457,7 +1470,7 @@ http
       const answer = () => {
         if (res.destroyed) return
         // (plan-map.spec.ts lets the walk on, stage by stage)
-        if (planMapHolds(messages)) return setTimeout(answer, 100)
+        if (planMapHolds(messages) || learnHolds(messages)) return setTimeout(answer, 100)
         sse(res, told(waited(nextStep(messages, tools, model), tools)))
       }
       setTimeout(answer, wait)
