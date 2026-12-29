@@ -555,3 +555,22 @@ def test_a_decision_made_while_the_page_reads_the_memory_does_not_break_it(
     # All of it as it stood when the reading began; the next reading has the decision.
     assert ([one["id"] for one in got.json()["journal"]], got.json()["decisions"]) == ([note], [])
     assert [one["kind"] for one in client.get(at).json()["decisions"]] == ["rejected"]
+
+
+def test_lines_past_the_files_end_are_cut_to_its_last(mem):  # noqa: F811
+    """Agents name lines 2-30 of a file of 4: the sentence rests on those there are, and is told
+    changed by those alone."""
+    file = mem.root / "short.md"
+    file.write_text("one\ntwo\nthree\nfour\n", encoding="utf-8")
+    source = kept.read_source(mem.root, "short.md", 2, 30)
+    assert source == kept.read_source(mem.root, "short.md", 2, 4) and source.end == 4
+    note = Memory(
+        source_kind="file",
+        source_path=source.path,
+        source_start=source.start,
+        source_end=source.end,
+        source_hash=source.digest,
+    )
+    assert kept.source_state(mem.root, note).state == "unchanged"
+    file.write_text("one\ntwo\nthree\n4\n", encoding="utf-8")
+    assert kept.source_state(mem.root, note).state == "changed"

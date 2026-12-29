@@ -109,6 +109,32 @@ export const madeBy = (change: Pick<FileChange, 'origin'>, name: string): string
 /** The words for it, as under the answer (app/agent/merge.py BESIDE_LANDED). */
 export const BESIDE = 'Changed in the project meanwhile, by whom is not known'
 
+const NOT_MADE = new Set<FileChange['status']>(['proposed', 'approved', 'rejected', 'reverted', 'conflict', 'failed'])
+const counted = new WeakMap<FileChange[], FileChange[]>()
+/**
+ * The changes, but for a file an answer made new and deleted again (a trial page): not there any more, it is no changed file
+ * and nothing to open. One deleted that stood there before the answer is a change like any other.
+ */
+export function withoutTrials(changes: FileChange[]): FileChange[] {
+  const known = counted.get(changes)
+  if (known) return known
+  // (Each copy has its own files; the project's are everyone's.)
+  const inCopy = (f: FileChange) => f.status === 'in_copy' || f.status === 'discarded'
+  const fileOf = (f: FileChange) => JSON.stringify([f.run_id, inCopy(f) ? f.agent_id : null, f.path])
+  const ends = new Map<string, { made: boolean; deleted: boolean }>()
+  for (const f of changes) {
+    if (NOT_MADE.has(f.status)) continue
+    const made = ends.get(fileOf(f))?.made ?? (f.kind === 'create' && !isBeside(f))
+    ends.set(fileOf(f), { made, deleted: f.kind === 'delete' })
+  }
+  const left = changes.filter(f => {
+    const end = ends.get(fileOf(f))
+    return !(end?.made && end.deleted)
+  })
+  counted.set(changes, left)
+  return left
+}
+
 /** The changes that are in the project, or were: what "Changes" counts. One still in a copy is not. */
 export function inProject(changes: FileChange[]): FileChange[] {
   return changes.filter(c => c.status !== 'in_copy')
@@ -122,7 +148,11 @@ export function copyFiles(state: Pick<ConvState, 'agents' | 'fileChanges'>, agen
     return !!by && copyOwner(state, by)?.id === agent.id
   }
   return (
-    new Set(state.fileChanges.filter(f => f.status === 'in_copy' && mine(f.agent_id)).map(f => f.path)).size || null
+    new Set(
+      withoutTrials(state.fileChanges)
+        .filter(f => f.status === 'in_copy' && mine(f.agent_id))
+        .map(f => f.path),
+    ).size || null
   )
 }
 
