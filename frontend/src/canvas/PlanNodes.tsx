@@ -59,7 +59,9 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
       <span className="step-agent-head">
         <Robot size={14} aria-hidden />
         <b>{agent.name}</b>
-        <span className="step-model">{agent.model}</span>
+        <span className="step-model" title={way && (agent.model ?? undefined)}>
+          {agent.model}
+        </span>
         {agent.since && <Took since={agent.since} until={agent.until} />}
         {way && way.score !== null && (
           <span className="way-score">
@@ -68,6 +70,11 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
           </span>
         )}
       </span>
+      {way?.what && (
+        <span className="step-said way-what" title={way.what}>
+          {way.what}
+        </span>
+      )}
       <span className="step-said" title={agent.line}>
         {agent.line}
       </span>

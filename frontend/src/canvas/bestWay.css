@@ -1,4 +1,5 @@
-/* The ways of a round of "Best way", side by side in their frame (canvas/bestWay.ts places them). */
+/* The ways of a round of "Best way", side by side in their frame (canvas/bestWay.ts places them).
+   (theme/canvas.css comes after this file: what differs from its `.step-agent` names one class more.) */
 .way-frame {
   box-sizing: border-box;
   border: 1.5px dashed var(--accent);
@@ -17,7 +18,8 @@
   pointer-events: none;
 }
 
-.step-agent-top::before {
+/* (The fork leads to it: no line of its own from a step.) */
+.step-agent.step-agent-top::before {
   content: none;
 }
 
@@ -50,6 +52,21 @@
   flex-direction: column;
 }
 
+/* (Two ways differ by their names: the model gives way, then the time.) */
+.step-agent.way .step-agent-head > b {
+  flex: none;
+}
+
+.step-agent.way .step-model {
+  flex-shrink: 1000;
+}
+
+.step-agent.way .step-time {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .way-score {
   flex: none;
   margin-left: 2px;
@@ -57,23 +74,31 @@
 }
 
 /* (Green once it is over: at work again it is drawn at work.) */
-.step-agent-done.way-taken {
+.step-agent.way-taken.step-agent-done {
   border: 2px solid var(--ok);
 }
 
+.step-agent.way .way-what {
+  color: var(--text);
+}
+
 .way-taken .way-score,
-.step-agent .way-why {
+.step-agent.way .way-why {
   color: var(--ok);
 }
 
-.step-agent .way-why {
+.step-agent.way .way-why {
   -webkit-line-clamp: 2;
 }
 
 /* (Not see-through: what it says is still to be read.) */
-.way-left,
-.way-left b,
-.way-left svg {
+.step-agent.way-left {
   background: var(--bg);
+}
+
+.step-agent.way-left,
+.step-agent.way-left .way-what,
+.way-left .step-agent-head > b,
+.way-left .step-agent-head > svg {
   color: var(--muted);
 }

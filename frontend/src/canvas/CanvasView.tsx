@@ -25,6 +25,7 @@ import '@xyflow/react/dist/style.css'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ConvState } from '../state/applyEvent'
+import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
 import { CrewNode } from './CrewNode'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
@@ -1431,7 +1432,9 @@ export function CanvasView({
       <StepPanel
         key={selectedId}
         state={state}
-        node={graph.nodes.find(node => node.id === selectedId)}
+        node={graph.nodes
+          .flatMap(node => [node, ...(node.kind === 'crew' ? (node.data as CrewData).hidden : [])])
+          .find(node => node.id === selectedId)}
         onSelect={onSelect}
         onMemory={() => onOpenNode?.('memory', '')}
       />

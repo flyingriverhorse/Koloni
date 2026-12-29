@@ -1,3 +1,4 @@
+import type { GraphNode } from './deriveGraph'
 import type { Worker } from './planMap'
 
 /**
@@ -26,6 +27,8 @@ export interface Crew extends Pick<CrewData, 'round'> {
 
 /** Of a way: its score, whether it was taken - and why, in the Orchestrator's words - or left for another. */
 export interface WayMark {
+  /** What way it is: the job its opener gave it; null: not named. */
+  what: string | null
   score: number | null
   taken: boolean
   why: string | null
@@ -38,6 +41,8 @@ export interface CrewData {
   /** What the frame says at its right. */
   note: string
   team: Worker[]
+  /** The steps that are only its ways, one each: it stands in their place, and says their words. */
+  hidden: GraphNode[]
   row: number
   running: boolean
   /** Something comes after them: they join. */
@@ -82,7 +87,7 @@ const WHY_LINE = 30
 
 export const saidOf = (way: WayMark) => (way.why ? `Taken: ${way.why}` : 'Taken')
 const heightOf = ({ way }: Worker) =>
-  BOX_H + (way?.taken ? Math.min(2, Math.ceil(saidOf(way).length / WHY_LINE)) * WHY_H : 0)
+  BOX_H + (way?.what ? WHY_H : 0) + (way?.taken ? Math.min(2, Math.ceil(saidOf(way).length / WHY_LINE)) * WHY_H : 0)
 
 /** Where the lines to them part and join, from the frame's edges; and the room before, after and beside its boxes. */
 const FORK = 17
