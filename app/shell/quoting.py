@@ -233,6 +233,24 @@ def shell_words(line: str) -> list[str]:
     return [*words, "".join(word)] if word else words
 
 
+def _joined_words(command: str) -> list[str]:
+    """A line's words as a shell splits them: at whitespace outside quotes - a word's quoted
+    pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two)."""
+    words: list[str] = []
+    word, quote = "", ""
+    for char in command:
+        if quote:
+            word += char
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            word, quote = word + char, char
+        elif char.isspace():
+            words, word = (words + [word]) if word else words, ""
+        else:
+            word += char
+    return [*words, word] if word else words
+
+
 def holding(char: str, before: str, held: list[str]) -> bool:
     """Whether `char` is in quotes or a bracket, or opens or closes one (for `shell_words`);
     `held`: the ones open, innermost last. In double quotes `$(` opens a bracket; in a bracket

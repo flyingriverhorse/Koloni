@@ -8,8 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import made_here, risk_judge_mixin
-from app.agent.risk_judge_mixin import CHANGED, _line_files
+from app.agent import line_files, made_here
+from app.agent.line_files import _line_files
+from app.agent.risk_judge_mixin import CHANGED
 from app.judge import risk_judge
 from app.shell import command_facts
 from app.shell.command_facts import line_facts
@@ -358,11 +359,11 @@ def test_a_refusal_does_not_outlive_the_scripts_mending(judging, wait_run, own_g
 def test_a_file_far_too_big_is_not_read_to_be_compared(tmp_path, monkeypatch):
     (tmp_path / ".git").mkdir()
     (tmp_path / "big.py").write_bytes(b"x" * 21)
-    monkeypatch.setattr(risk_judge_mixin, "MAX_WRITE_BYTES", 10)
-    monkeypatch.setattr(risk_judge_mixin.git, "blob_at", lambda *_a, **_k: b"x")
+    monkeypatch.setattr(line_files, "MAX_WRITE_BYTES", 10)
+    monkeypatch.setattr(line_files.git, "blob_at", lambda *_a, **_k: b"x")
     monkeypatch.setattr(type(tmp_path), "read_bytes", lambda _path: pytest.fail("read"))
     big = (tmp_path / "big.py").resolve()
-    assert risk_judge_mixin._as_git_has(tmp_path, "HEAD", big) is False
+    assert line_files._as_git_has(tmp_path, "HEAD", big) is False
 
 
 @needs_git

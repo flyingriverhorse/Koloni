@@ -55,7 +55,7 @@ def call_result(client, cid, call_id):
 @pytest.fixture(autouse=True)
 def _no_python_path(monkeypatch):
     """W4: a PYTHONPATH in the shell the tests run from makes every Python line one that reads it
-    (`risk_judge_mixin._sees_python_path`); a test that wants one sets it."""
+    (`line_files._sees_python_path`); a test that wants one sets it."""
     monkeypatch.delenv("PYTHONPATH", raising=False)
 
 

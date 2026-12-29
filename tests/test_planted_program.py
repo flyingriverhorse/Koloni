@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent.risk_judge_mixin import _agents, _named_file, _no_local_code
+from app.agent.line_files import _agents, _named_file, _no_local_code
 from app.db.models import Agent, Conversation, FileChange, Project
 from app.db.models import Run as RunRow
 from app.db.session import make_engine, make_session_factory

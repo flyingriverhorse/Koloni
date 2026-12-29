@@ -19,7 +19,7 @@ from app.db.models import AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, git_reads, quoting, read_edges, recall_held
 from app.shell.push_forms import unread_push
-from app.shell.quoting import PS_SPACES, flat, hidden, shown
+from app.shell.quoting import PS_SPACES, _joined_words, flat, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
     SEARCH_DOES,
@@ -4576,24 +4576,6 @@ def only_looks(command: str) -> bool:
         and bool(words)
         and (_program(words[0]) in _LOOKERS | _SEARCHERS)
     )
-
-
-def _joined_words(command: str) -> list[str]:
-    """A line's words as a shell splits them: at whitespace outside quotes - a word's quoted
-    pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two)."""
-    words: list[str] = []
-    word, quote = "", ""
-    for char in command:
-        if quote:
-            word += char
-            quote = "" if char == quote else quote
-        elif char in "'\"":
-            word, quote = word + char, char
-        elif char.isspace():
-            words, word = (words + [word]) if word else words, ""
-        else:
-            word += char
-    return [*words, word] if word else words
 
 
 def _dequoted(word: str) -> str:
