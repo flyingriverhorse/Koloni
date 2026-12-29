@@ -1463,12 +1463,10 @@ def test_migration_0016_and_back(tmp_path):
         "observed_at, created_at) VALUES (?, 'p', ?, 't', ?, 'agent', ?, ?, ?)"
     )
     with sqlite3.connect(db) as conn:
-        # (Not the ready teams' leads, slice 63a, nor 0103's experts.)
+        # (Not the ready teams' leads, slice 63a.)
         tools = {
             n: json.loads(t)
-            for n, t in conn.execute(
-                "SELECT name, tools FROM roles WHERE kind != 'lead' AND knows = '[]'"
-            )
+            for n, t in conn.execute("SELECT name, tools FROM roles WHERE kind != 'lead'")
         }
         # what an agent from before was given is not on record; a project has no rules yet
         assert conn.execute("SELECT facts_given FROM agents").fetchall() == [(None,)]
@@ -1516,7 +1514,7 @@ def test_every_role_has_the_memory_tools_and_they_are_no_work():
         "end_line",
         "again",
     ]
-    assert list(RECALL_SCHEMA["function"]["parameters"]["properties"]) == ["query"]
+    assert list(RECALL_SCHEMA["function"]["parameters"]["properties"]) == ["query", "topic"]
     for schema in (REMEMBER_SCHEMA, RECALL_SCHEMA):  # the heads of the blocks are not in them
         said = json.dumps(schema).lower()
         assert "noted earlier" not in said and "standing rules" not in said

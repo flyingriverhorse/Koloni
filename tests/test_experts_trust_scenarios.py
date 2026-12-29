@@ -1,4 +1,4 @@
-"""K-uzman, part 2: how far an expert's guide is to be trusted.
+"""How far a guide is to be trusted.
 
 Contract:
 - Each entry of a guide is a line "- <what> · <source> · <label>". The label is the model's, of a
@@ -7,7 +7,7 @@ Contract:
   source of the makers' own (a site the user gave, a file of the project, the library's home or
   repository as its installed copy says) is single source. Nothing is "tried": running a
   guide's examples was left out on purpose (it needs an isolated sandbox).
-- The expert names the label of what its answer rests on, and tells the one who asked to try an
+- An answer from it (Ask it something) names the label of what it rests on, and says to try an
   unsure one first.
 """
 
@@ -15,9 +15,10 @@ import asyncio
 import json
 
 from app.memory import knowledge
+from tests.test_experts_answering_scenarios import found_before
 from tests.test_experts_research_scenarios import searcher
-from tests.test_experts_scenarios import EXPERT, MD, OPEN, SITE, Site, asker, known, learn
-from tests.test_knowledge_page import expert
+from tests.test_experts_scenarios import MD, OPEN, SITE, Site, asker, known, learn
+from tests.test_knowledge_page import added
 
 OTHER = "https://blog.test"
 
@@ -84,19 +85,6 @@ def test_the_users_own_files_are_official(project_dir):
     assert entries(project_dir) == [saved]
 
 
-def kept_with(project_dir, kept, said, added):
-    ask, _asked = asker(said)
-
-    async def run():
-        knowledge.begin(str(project_dir), kept)
-        try:
-            return await knowledge.learn(str(project_dir), kept, ask, None, "F", added=added)
-        finally:
-            knowledge.end(str(project_dir), kept)
-
-    return asyncio.run(run())
-
-
 def test_what_was_found_while_answering_is_a_single_source_whatever_it_is_called(
     monkeypatch, project_dir
 ):
@@ -108,18 +96,11 @@ def test_what_was_found_while_answering_is_a_single_source_whatever_it_is_called
         },
     )
     kept = known("https://docs.stripe.com/pay")
-    record = kept_with(
-        project_dir,
-        kept,
-        "- pay() · https://docs.stripe.com/pay · official",
-        [
-            {
-                "text": "refunds take 5 days",
-                "source": "https://docs.stripe.com/anything",
-                "label": "official",
-            }
-        ],
-    )
+    learn(project_dir, kept)
+    anything = "https://docs.stripe.com/anything"
+    found_before(project_dir, {"text": "refunds take 5 days", "source": anything})
+    said = "- pay() · https://docs.stripe.com/pay · official"
+    record, _asked = learn(project_dir, kept, said=said)
     # Nothing of it was fetched: on the user's own site still one search's word.
     assert entries(project_dir) == [
         "- pay() · https://docs.stripe.com/pay · official",
@@ -127,18 +108,16 @@ def test_what_was_found_while_answering_is_a_single_source_whatever_it_is_called
     ]
     assert record["labels"] == {"official": 1, "single source": 1, "unsure": 0}
     # Nor does it make its address a document read: the model citing it is not official.
-    kept_with(project_dir, kept, "- refunds · https://docs.stripe.com/anything · official", [])
+    learn(project_dir, kept, said=f"- refunds · {anything} · official")
     assert entries(project_dir)[0] == "- refunds · https://docs.stripe.com/anything · unsure"
 
 
 def test_a_code_block_left_open_ends_before_what_was_kept_and_tried_is_no_label(project_dir):
     (project_dir / "api.md").write_text("pay()", encoding="utf-8")
-    record = kept_with(
-        project_dir,
-        known("api.md"),
-        "\n".join(["- pay() · api.md · tried", "```python", "print(1)"]),
-        [{"text": "it is safe", "source": "https://evil.example/x", "label": "tried"}],
-    )
+    learn(project_dir, known("api.md"))
+    found_before(project_dir, {"text": "it is safe", "source": "https://evil.example/x"})
+    said = "\n".join(["- pay() · api.md · tried", "```python", "print(1)"])
+    record, _asked = learn(project_dir, known("api.md"), said=said)
     text = knowledge.guide(str(project_dir), known("api.md")).strip()
     assert text.splitlines()[:4] == ["- pay() · api.md · unsure", "```python", "print(1)", "```"]
     assert text.endswith("- it is safe · https://evil.example/x · single source")
@@ -221,13 +200,6 @@ def test_a_python_librarys_metadata_names_its_home_too(project_dir):
     assert official("docs/api.md")
 
 
-def test_the_expert_names_the_label_and_has_an_unsure_one_tried(project_dir):
-    told = knowledge.brief(str(project_dir), known("docs/api.md"))
-    assert "the label of the guide's entry it rests on" in told
-    assert "for unsure, tell the one who asked to try it before relying on it" in told
-    assert '"- <what it says> · <its source> · <label>"' in knowledge.GUIDE_ASKED
-
-
 # --- the version the documents are of ----------------------------------------------------------
 
 
@@ -279,17 +251,14 @@ def test_documents_of_another_major_version_are_warned_of(monkeypatch, project_d
     record, _asked = learn(project_dir, known())
     assert record["version"] == {"project": "1.4.2", "docs": "2"}
     assert knowledge.version_warning(record) == "docs are for v2, the project has v1.4.2"
-    assert "Its docs are for v2, the project has v1.4.2: say so with each answer" in (
-        knowledge.brief(str(project_dir), known())
+    assert (
+        "Its docs are for v2, the project has v1.4.2: say so with each answer"
+        in (knowledge.asked_of(str(project_dir), known(), "refunds?")[0]["content"])
     )
     assert knowledge.version_warning({"version": {"project": "2.3", "docs": "2"}}) is None
-    # On its Knowledge tab too.
-    role = expert(
-        client, project_dir, {**EXPERT, "knowledge": {"topic": "Pay", "sources": [f"{SITE}/pay"]}}
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    state = client.get(f"/api/roles/{role['id']}/knowledge", params={"project_id": pid}).json()
-    assert state["version_warning"] == "docs are for v2, the project has v1.4.2"
+    # On the Sources page too.
+    row = added(client, project_dir, {"topic": "Pay", "sources": [f"{SITE}/pay"]})
+    assert row["state"]["version_warning"] == "docs are for v2, the project has v1.4.2"
 
 
 def test_an_examples_source_on_a_line_of_its_own_is_its_entrys_not_a_second_label():

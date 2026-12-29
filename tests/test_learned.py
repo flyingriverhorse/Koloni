@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app import memory as kept
-from app.db.models import Agent, Command, Memory, Project, now
+from app.db.models import Command, Memory, Project, now
 from app.judge import injection
 from app.memory import learned
 from app.toolbox.tools_at_work import REMEMBER_PROMPT
@@ -132,12 +132,6 @@ def test_the_orchestrator_opens_one_by_its_id_and_the_chat_says_so(
     assert line["memory"] == [note["id"]] and "test port" in line["content"]
     (note,) = memory(client, pid)["journal"]
     assert note["opened"] == 1  # (the page says so)
-    # One with no recall of its own looks in a knowledge's pages, whatever the call is named.
-    with client.app.state.session_factory() as session:
-        for lead in session.scalars(select(Agent)):
-            lead.tools = [tool for tool in lead.tools if tool != "recall"] + ["lookup"]
-        session.commit()
-    assert memory(client, pid)["journal"][0]["opened"] == 0
 
 
 def test_only_the_model_s_words_are_taken_and_a_long_sentence_is_refused(

@@ -76,7 +76,7 @@ def test_a_folder_is_learned_in_place_as_a_repository_and_nothing_is_written_int
     known = kept(mylib, project_dir)
     assert known["sources"] == [f"folder: {mylib.resolve()}"]
     assert knowledge.is_repo(known) and not knowledge.reads_web(known)
-    assert knowledge.web_tools(known) == set() and not knowledge.learns_itself(known)
+    assert knowledge.web_tools(known) == set()
     before = listing(mylib)
     record, asked = learn(project_dir, known)
     read = [one["source"] for one in record["pages"] if one["read"]]
@@ -85,7 +85,6 @@ def test_a_folder_is_learned_in_place_as_a_repository_and_nothing_is_written_int
     files = project_dir / KEPT / "files"
     assert (files / "core.py.md").read_text(encoding="utf-8") == FILES["core.py"]
     assert not (files / "node_modules").exists()
-    assert "a folder KOLONİ read" in knowledge.brief(str(project_dir), known)
     # A learning that fails as it keeps writes nothing into it either.
     monkeypatch.setattr(knowledge, "_swapped", lambda *a: (_ for _ in ()).throw(OSError("held")))
     with pytest.raises(knowledge.LearnError, match="could not be read or kept"):

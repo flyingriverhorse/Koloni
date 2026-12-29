@@ -1,4 +1,4 @@
-"""K-uzman-derin, its review round: a learning nobody clicked writes as many
+"""How far a learning goes: a learning nobody clicked writes as many
 sections as the guide had, and each of its requests is one of the turn's; a click at most
 `CLICKED`, and none after the writing's time; a folder of many skipped files is not old at once; the
 single request says what it left and keeps the sections; one slice answered empty blocks none of
@@ -46,7 +46,7 @@ def counting(said=lambda messages: GUIDE, wait=0.0):
 
 
 def test_nobody_clicked_leaves_no_guide_shorter(monkeypatch, project_dir):
-    """A guide of 15 sections had 5 after a weekly learning that found every page changed."""
+    """A guide of 15 sections had 5 after a learning nobody clicked that found every page changed."""
     pages(monkeypatch, count=90)  # (eight slices)
     kept = known()
     record, _asked = deep(project_dir, kept)  # (a click: all eight)

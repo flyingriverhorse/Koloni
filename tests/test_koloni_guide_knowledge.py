@@ -8,12 +8,8 @@ import sys
 import pytest
 
 from app.memory import knowledge
-from tests.kept_helpers import OWN, offered_to
-from tests.test_chat_flow import text
-from tests.test_experts_scenarios import READS
+from tests.kept_helpers import OWN
 from tests.test_knowledge_fresh import learn
-from tests.test_knowledge_page import expert
-from tests.test_spawn import begin, spawn
 
 GUIDE = {"topic": "KOLONİ guide", "sources": ["koloni-guide:"]}
 
@@ -72,7 +68,7 @@ def test_learning_reads_only_its_markdown_into_the_project(docs, project_dir):
     )
     assert "<svg>" not in sent
     pages = project_dir / ".koloni" / "knowledge" / "koloni-guide" / "pages"
-    assert len(list(pages.iterdir())) == 2
+    assert sorted(one.name for one in pages.iterdir()) == ["0001.md", "0002.md", "index.md"]
     # Fresh as learned; a page of the guide changed makes it old, by that page.
     assert knowledge.stale(str(project_dir), kept()) is None
     (docs / "use" / "chat.md").write_text("Changed.", encoding="utf-8")
@@ -111,38 +107,3 @@ def test_a_junction_inside_docs_is_not_followed(docs, tmp_path):
     )
     read, _log, _left, _skipped = knowledge._files(str(docs), ".", 500, None, ".md")
     assert sorted(name for name, _text in read) == ["index.md", "use/chat.md"]
-
-
-def guide_expert(client, project_dir):
-    """An expert whose knowledge is KOLONİ's own guide."""
-    body = {
-        "name": "Guide expert",
-        "description": "Knows Guide.",
-        "tools": READS,
-        "knowledge": {"topic": "Guide", "sources": ["koloni-guide:"]},
-    }
-    return expert(client, project_dir, body)
-
-
-def test_its_expert_is_not_given_learn_nor_told_to_learn(make_client, wait_run, project_dir):
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Guide expert", "what is Summarise a long context at?", "g1"),
-                text("done"),
-            ],
-            "Guide expert": [text("I have not learned yet.")],
-        }
-    )
-    guide_expert(client, project_dir)
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        content="ask the Guide expert",
-    )
-    wait_run(client, cid, run_id)
-    assert "learn" not in offered_to(model, "Guide expert")
-    told = model.calls_of["Guide expert"][0][0]["content"]
-    assert "You have no guide yet in this project: say you have not learned yet." in told
-    assert "(learn)" not in told

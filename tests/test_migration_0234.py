@@ -13,7 +13,6 @@ from alembic import command
 from sqlalchemy import create_engine, insert
 from sqlalchemy.orm import Session
 
-from app.db import models
 from tests.test_migration_0002 import ROLES_THEN, _config
 
 WAS = "Knows Pay: answers from its sources, advises and reads only."
@@ -32,37 +31,30 @@ def _built(tmp_path_factory):
 def _roles(db) -> None:
     """A plain role, one that uses a knowledge as a map, an expert, an expert whose knowledge
     searches while answering, and the Orchestrator's row."""
-    with sqlite3.connect(db) as conn:  # (the models no longer give it a value: 0263)
-        conn.execute("ALTER TABLE knowledge DROP COLUMN max_usd")
-        conn.execute("ALTER TABLE knowledge ADD COLUMN max_usd FLOAT NOT NULL DEFAULT 0.5")
+    # (Written by hand: the models have not all its columns any more, 0263 and 0266.)
+    one = (
+        "INSERT INTO knowledge (id, topic, sources, max_pages, max_usd, removed, weekly, "
+        "search_web, project_id, created_at) VALUES "
+        "(?, ?, '[\"a.md\"]', 10, 0.5, '[]', 0, ?, ?, '2026-11-20 10:00:00')"
+    )
+    with sqlite3.connect(db) as conn:
+        # An expert in two projects: one's knowledge searches while answering, the other's not.
+        for project in ("one", "two"):
+            conn.execute(
+                "INSERT INTO projects (id, name, root_path, created_at) "
+                "VALUES (?, ?, ?, '2026-11-20 10:00:00')",
+                (project, project, f"C:/{project}"),
+            )
+        for topic, searches, project in (
+            ("Map", 0, None),
+            ("Pay", 0, None),
+            ("Web", 1, None),
+            ("Tax", 0, "one"),
+            ("News", 1, "two"),
+        ):
+            conn.execute(one, (topic, topic, searches, project))
     engine = create_engine(f"sqlite:///{db.as_posix()}")
     with Session(engine) as session:
-        map_, pay, web = (
-            models.ProjectKnowledge(
-                topic=topic, sources=["a.md"], max_pages=10, search_web=searches
-            )
-            for topic, searches in (("Map", False), ("Pay", False), ("Web", True))
-        )
-        session.add_all([map_, pay, web])
-        # An expert in two projects: one's knowledge searches while answering, the other's not.
-        one, two = (
-            models.Project(root_path="C:/one", name="one"),
-            models.Project(root_path="C:/two", name="two"),
-        )
-        session.add_all([one, two])
-        session.flush()
-        plain, searching = (
-            models.ProjectKnowledge(
-                topic=topic,
-                sources=["a.md"],
-                max_pages=10,
-                search_web=searches,
-                project_id=project.id,
-            )
-            for topic, searches, project in (("Tax", False, one), ("News", True, two))
-        )
-        session.add_all([plain, searching])
-        session.flush()
 
         def role(name, tools, knows=(), description="", builtin=False):
             # (Core, not the model: a column of a later migration, unset, is left out)
@@ -79,13 +71,13 @@ def _roles(db) -> None:
             )
 
         role("Plain", ["read_file"])
-        role("Mapper", ["read_file", "recall"], [{"knowledge_id": map_.id, "mode": "map"}])
-        role("Pay expert", ["read_file"], [{"knowledge_id": pay.id, "mode": "full"}], WAS)
-        role("Web expert", ["read_file"], [{"knowledge_id": web.id, "mode": "full"}])
+        role("Mapper", ["read_file", "recall"], [{"knowledge_id": "Map", "mode": "map"}])
+        role("Pay expert", ["read_file"], [{"knowledge_id": "Pay", "mode": "full"}], WAS)
+        role("Web expert", ["read_file"], [{"knowledge_id": "Web", "mode": "full"}])
         role("Lead", ["read_file", "spawn_agent"], builtin=True)
         both = [
-            {"knowledge_id": plain.id, "mode": "full"},
-            {"knowledge_id": searching.id, "mode": "full"},
+            {"knowledge_id": "Tax", "mode": "full"},
+            {"knowledge_id": "News", "mode": "full"},
         ]
         role("Two-project expert", ["read_file"], both)
         role("Mirror expert", ["read_file"], both[::-1])  # (the searching one first)

@@ -1,7 +1,7 @@
-"""K-uzman, part 1's review round, what is read: on its site and under its path, within its
+"""What is read of a source: on its site and under its path, within its
 tries and its time; the topic a folder's name; the guide asked once, capped, paid for before
-anything is read; a folder read whole old once a file comes or goes; the pages out of git; an
-expert reads and talks only. Contract: `tests/test_experts_scenarios.py`.
+anything is read; a folder read whole old once a file comes or goes; the pages out of git.
+Contract: `tests/test_experts_scenarios.py`.
 """
 
 import asyncio
@@ -13,12 +13,9 @@ import pytest
 
 from app.memory import knowledge
 from app.toolbox import web
-from tests.kept_helpers import OWN
 from tests.test_experts_scenarios import (
-    EXPERT,
     MD,
     OPEN,
-    READS,
     SITE,
     Site,
     known,
@@ -26,7 +23,6 @@ from tests.test_experts_scenarios import (
     read,
     skipped,
 )
-from tests.test_knowledge_page import expert
 
 # --- what is read ---------------------------------------------------------------------------
 
@@ -177,26 +173,6 @@ def test_a_folder_read_whole_is_old_once_a_file_comes_or_goes_and_its_pages_stay
     (project_dir / "docs" / "b.md").unlink()
     (project_dir / "docs" / "a.md").unlink()
     assert knowledge.stale(str(project_dir), kept) == "docs/a.md is gone since"
-
-
-def test_a_role_of_any_tiles_can_be_an_expert_and_gets_lookup_and_learn_ticked(client, project_dir):
-    # k-uzman-kutucuk: "an expert reads only" is gone - its tiles alone say what it may do.
-    kid = expert(client, project_dir, EXPERT)["knowledge_id"]
-    for more in ("http_request", "spawn_agent", "notify"):
-        role = client.post(
-            "/api/roles",
-            headers=OWN,
-            json={
-                **{k: v for k, v in EXPERT.items() if k != "knowledge"},
-                "name": f"With {more}",
-                "tools": [*READS, more],
-            },
-        ).json()
-        used = client.put(
-            f"/api/knowledge/{kid}/roles/{role['id']}", json={"mode": "full"}, headers=OWN
-        )
-        assert used.status_code == 200, (more, used.text)
-        assert set(used.json()["tools"]) == {*READS, more, "learn", "lookup"}, more
 
 
 def test_a_file_is_old_by_its_own_time_as_it_was_read_not_by_the_learnings_start(project_dir):

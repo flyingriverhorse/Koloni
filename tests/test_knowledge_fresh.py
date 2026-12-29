@@ -1,7 +1,7 @@
 """K-bilgi 5, freshness: learning again reads only what changed - a site's listed page by its
 sitemap lastmod or a conditional GET (304), a project's file by its time - keeps the rest as it was
 read, writes only the changed slices' sections, and says how many pages changed. With nothing
-changed, a learning nobody clicked for (the weekly one) asks no model.
+changed, a learning nobody clicked for (learn_source, again) asks no model.
 
 No test touches the network: `app.web.raw` and `app.web.resolve` are stood in for.
 """
@@ -92,9 +92,10 @@ def test_a_page_answered_304_is_kept_as_read_and_nothing_unchanged_asks_a_model(
     assert a["etag"] == 'W/"a1"' and len(a["sha"]) == 16
     before = parts(project_dir)
     guide = (folder(project_dir) / "guide.md").read_bytes()
+    (folder(project_dir) / "pages" / "index.md").unlink()  # (a learning of before 0.2.4)
     site.asked.clear()
 
-    # The weekly check (nobody clicked): conditional requests, no model.
+    # Learned again with nobody's click: conditional requests, no model.
     again, asked = learn(project_dir, kept, extend=False)
     assert site.fetched("/pay/a")[0]["If-None-Match"] == 'W/"a1"'
     assert "If-None-Match" not in site.fetched("/pay/b")[0]
@@ -210,28 +211,6 @@ def test_a_folder_reads_again_only_the_file_that_changed_and_keeps_the_others_se
     read.clear()
     _same, asked = learn(project_dir, kept, extend=False)
     assert read == [] and asked == []
-
-
-def test_a_weekly_site_is_old_after_a_week_and_its_check_spends_nothing_unchanged(
-    monkeypatch, project_dir
-):
-    Server(
-        monkeypatch,
-        {
-            f"{SITE}/pay/llms.txt": listed("a"),
-            f"{SITE}/pay/a": ("Refunds: refund() undoes a payment.", '"a1"'),
-        },
-    )
-    kept = known(weekly=True)
-    learn(project_dir, kept)
-    path = folder(project_dir) / "learned.json"
-    record = json.loads(path.read_text(encoding="utf-8"))
-    record["learned_at"] = (datetime.now(UTC) - timedelta(days=8)).isoformat()
-    path.write_text(json.dumps(record), encoding="utf-8")
-    assert knowledge.stale(str(project_dir), kept) == knowledge.WEEKLY
-    again, asked = learn(project_dir, kept, extend=False)
-    assert asked == [] and again["changed"] == 0
-    assert knowledge.stale(str(project_dir), kept) is None
 
 
 def test_a_page_whose_address_is_cut_in_learned_json_is_never_given_anothers_text(
