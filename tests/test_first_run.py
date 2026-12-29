@@ -206,6 +206,7 @@ def test_only_the_first_start_of_a_new_database_is_recorded_as_new(fresh):
     [
         (200, "<html>", "Claude Code"),  # another program's page
         (404, "", "Claude Code"),
+        (200, '{"data": []}', "Claude Code"),  # nothing there to run
         (503, '{"error": {"message": "Loading model"}}', "Local"),  # llama-server, loading
         (401, "", "Local"),  # (its key is asked for)
     ],

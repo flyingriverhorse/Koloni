@@ -73,13 +73,12 @@ async def _answers(request: Request, provider: Provider) -> bool:
         return True
     try:
         await client.reach()
-        await client.models()
+        return bool(await client.models())  # (none to run: no use as the default)
     except ModelUnavailable as exc:
         why = exc.__context__
         if isinstance(why, httpx2.HTTPStatusError):
             return why.response.status_code != 404  # (no /models here: another program's)
         return isinstance(why, httpx2.ReadTimeout)
-    return True
 
 
 def _only_seeded(session: Session, settings: Settings, *ran) -> Provider | None:
