@@ -132,7 +132,7 @@ function Question({
   return (
     <>
       {ready.map(one => (
-        <p key={one.id} className="first-step-line">
+        <p key={one.id}>
           <b>{one.name} is ready.</b>{' '}
           <Do main go={() => onUse(one.id)}>
             Use {one.name} for new chats
@@ -140,7 +140,7 @@ function Question({
         </p>
       ))}
       <p className="first-step-ask">What do you already have?</p>
-      <p className="muted first-step-line">KOLONİ is free. The AI model behind it comes from you.</p>
+      <p className="muted">KOLONİ is free. The AI model behind it comes from you.</p>
       <div className="first-step-have">
         {HAVE.map(([have, name, says]) => (
           <button key={have} type="button" className="mp-way" onClick={() => onHave(have)}>
@@ -167,7 +167,7 @@ function SignedOut({ health, told, other, onSignIn, onModels }: Way) {
   const how = told.providers.find(one => one.id === id)?.sign_in
   return (
     <>
-      <p className="first-step-line">{health.provider_name} is installed, but not signed in.</p>
+      <p>{health.provider_name} is installed, but not signed in.</p>
       <div className="first-step-ways">
         {how?.terminal ? (
           <Do main go={() => onSignIn(id).then(() => setOpened(true))}>
@@ -184,14 +184,14 @@ function SignedOut({ health, told, other, onSignIn, onModels }: Way) {
       </div>
       {/* (Said once, under the last of several.) */}
       {how && (other || !how.terminal) && (
-        <p className="muted first-step-line">
+        <p className="muted">
           {how.terminal
             ? 'The command is already typed in. You sign in yourself; this page sees when you are done.'
             : 'Run this in your own terminal. You sign in yourself; this page sees when you are done.'}
         </p>
       )}
       {how && (opened || !how.terminal) && (
-        <div className="first-step-line">
+        <div>
           {opened && <p className="muted">No window came up? Run this in your own terminal:</p>}
           <div className="cli-setup-cmd">
             <code className="mono">{how.command}</code>
@@ -216,7 +216,7 @@ function NotReady(way: Way) {
   if (health.state === 'not_installed')
     return (
       <>
-        <p className="first-step-line">{name} is not installed on this computer.</p>
+        <p>{name} is not installed on this computer.</p>
         <div className="first-step-ways">
           {place(`setup:${health.provider_id}`, 'Show how to install it')}
           {other}
@@ -226,7 +226,7 @@ function NotReady(way: Way) {
   if (health.state === 'unknown')
     return (
       <>
-        <p className="first-step-line">
+        <p>
           {name} is installed. Whether it is signed in could not be checked
           {way.byDefault ? ': your first message will show it.' : '.'}
         </p>
@@ -238,9 +238,7 @@ function NotReady(way: Way) {
     )
   return (
     <>
-      <p className="first-step-line">
-        {unreachable(health) ? `${name} isn't answering.` : `${name} can't be used yet: ${health.error}`}
-      </p>
+      <p>{unreachable(health) ? `${name} isn't answering.` : `${name} can't be used yet: ${health.error}`}</p>
       <div className="first-step-ways">
         {place(health.provider_id!, 'Open its settings')}
         <Do go={onLook}>Check again</Do>
@@ -258,7 +256,7 @@ function ModelStep(p: Props) {
   if (health?.state === 'ready')
     return (
       <>
-        <p className="first-step-line">
+        <p>
           <b>{health.provider_name} is ready.</b> {pinned ? 'This chat runs' : 'New chats run'} on it
           {paidWith(p.providers.find(one => one.id === health.provider_id))}.{' '}
           <button type="button" className="link-btn" aria-expanded={asking} onClick={() => setAsking(now => !now)}>
@@ -268,7 +266,7 @@ function ModelStep(p: Props) {
         {asking && question}
       </>
     )
-  if (!health || !told) return <p className="muted first-step-line">Looking for what is on this computer…</p>
+  if (!health || !told) return <p className="muted">Looking for what is on this computer…</p>
   // KOLONİ's own Local says nothing to who set none up: the CLIs that are there do, else the question alone.
   const waiting: Health[] = onlySeeded(health, told)
     ? told.providers
@@ -312,7 +310,7 @@ function NewFolder({ at, onNewFolder }: { at: string; onNewFolder: Props['onNewF
       .finally(() => setBusy(false))
   }
   return (
-    <form className="first-step-line first-step-new" onSubmit={make}>
+    <form className="first-step-new" onSubmit={make}>
       <label htmlFor="first-folder">Name of the new folder</label>
       <div className="first-step-ways">
         <input id="first-folder" className="input" autoFocus value={name} onChange={e => setName(e.target.value)} />
@@ -343,7 +341,7 @@ function FolderStep({ told, onBrowse, onOpenFolder, onNewFolder }: Props) {
   const [naming, setNaming] = useState(false)
   return (
     <>
-      <p className="muted first-step-line">
+      <p className="muted">
         KOLONİ keeps a history of the folder (git), so changes can be taken back. It saves your files into that history
         first and leaves them where they are.
       </p>
@@ -380,7 +378,7 @@ const JobStep = ({ empty, folder, onSample }: Props) => (
         </button>
       ))}
     </div>
-    <p className="muted first-step-line">
+    <p className="muted">
       Pick one, or write your own in the message box. Nothing starts before you press Send. Each job uses your own plan,
       key or model.
     </p>
