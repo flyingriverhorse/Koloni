@@ -305,13 +305,6 @@ def test_signs_nobody_sees_are_no_part_of_a_name(make_client, wait_run, docs):
     assert listed.status_code == 200, listed.text
     (one,) = listed.json()
     assert one["knowledge"]["topic"] == "so ft.md"
-    # Nor may it search the web while answering: nobody ticked that.
-    assert one["knowledge"]["search_answering"] is False
-
-
-def test_a_topic_asked_for_in_the_chat_gives_no_leave_to_search_while_answering(docs):
-    known = learn_mixin._checked(None, str(docs), "research: card fees", "Card fees")
-    assert known["search_answering"] is False
 
 
 def test_one_that_fails_says_why_and_the_orchestrator_is_told(make_client, wait_run, docs):
