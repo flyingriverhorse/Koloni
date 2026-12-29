@@ -1,10 +1,6 @@
-"""K-uzman, part 1: an expert role learns its sources once and answers from them.
-
-Design: `tasarim/plans/is-dizini.md` (K-uzman), mockup `tasarim/specs/60e-ornekler/x-uzmanlar.html`.
+"""A project learns its sources once: http(s) addresses, or a file or folder of the project.
 
 Contract:
-- An expert is a role with knowledge: a topic and its sources - http(s) addresses, or a file or
-  folder of the project. What it may do is on its tiles, as for any role (k-uzman-kutucuk).
 - Learning reads a site from the address given, only under its path: its llms.txt (or
   llms-full.txt) first, else its sitemap.xml, else the links of its pages; robots.txt is obeyed; at
   most the page limit. Files are read as an attachment is (text, PDF, Word).
@@ -24,10 +20,9 @@ import pytest
 
 from app.memory import knowledge
 from app.toolbox import web
-from tests.conftest import scaled
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_knowledge_page import expert
+from tests.test_knowledge_page import PAY, _learned, added
 
 SITE = "https://docs.test"
 # (Prose, no entry: kept as written whatever was read - `labelled` labels only entries.)
@@ -139,6 +134,11 @@ def test_a_site_is_read_by_its_llms_txt_first_only_under_the_path_given(monkeypa
     assert json.loads((folder / "learned.json").read_text(encoding="utf-8"))["parts"] == [
         "0001.md",
         "0002.md",
+    ]
+    # Which file has what: agents looked for pages/start.md, named so in the guide.
+    assert (folder / "pages" / "index.md").read_text(encoding="utf-8").splitlines()[2:] == [
+        f"- {SITE}/pay/start.md: 0001.md",
+        f"- {SITE}/pay/webhooks: 0002.md",
     ]
     # The guide is asked from the pages, each with its source, framed as data.
     question = asked[0][1]["content"]
@@ -342,10 +342,12 @@ def test_learning_again_keeps_no_part_of_the_last_learning(project_dir):
     (project_dir / "api.md").write_text("x" * (knowledge.PART + 10), encoding="utf-8")
     learn(project_dir, known("api.md"))
     pages = project_dir / ".koloni" / "knowledge" / "pay" / "pages"
-    assert sorted(p.name for p in pages.iterdir()) == ["0001.md", "0002.md"]
+    assert sorted(p.name for p in pages.iterdir()) == ["0001.md", "0002.md", "index.md"]
+    listed = (pages / "index.md").read_text(encoding="utf-8")
+    assert listed.splitlines()[-1] == "- api.md: 0001.md to 0002.md"
     (project_dir / "api.md").write_text("short now", encoding="utf-8")
     learn(project_dir, known("api.md"))
-    assert sorted(p.name for p in pages.iterdir()) == ["0001.md"]
+    assert sorted(p.name for p in pages.iterdir()) == ["0001.md", "index.md"]
 
 
 def test_its_cost_is_kept_where_the_price_is_known(project_dir):
@@ -366,92 +368,23 @@ def test_a_source_is_a_public_address_or_a_path_in_the_project(source):
         known(source)
 
 
-# --- an expert role, on the Agents page ------------------------------------------------------
-
-READS = ["list_dir", "read_file", "search", "message_agent", "post_note", "read_notes", "recall"]
-EXPERT = {
-    "name": "Pay expert",
-    "description": "Knows Pay.",
-    "tools": READS,
-    "knowledge": {"topic": "Pay", "sources": ["docs/api.md"]},
-}
+# --- on the Sources page ----------------------------------------------------------------------
 
 
-def test_an_expert_may_hold_any_tile_and_a_built_in_role_may_be_one(client, project_dir):
-    role = expert(client, project_dir, EXPERT)
-    assert role["knowledge"] == {
-        "topic": "Pay",
-        "sources": ["docs/api.md"],
-        "max_pages": 500,
-        "learn_with": None,
-        "removed": [],
-        "weekly": False,
-        "search_answering": False,
-        "max_code_files": 100,
-    }
-    # k-uzman-kutucuk: its tools changed to one that runs commands - kept, as any role's.
-    patched = client.patch(
-        f"/api/roles/{role['id']}", json={"tools": [*READS, "run_command"]}, headers=OWN
-    )
-    assert patched.status_code == 200, patched.text
-    assert "run_command" in patched.json()["tools"]
-    # A role that writes may be an expert; so may a built-in one.
-    use = f"/api/knowledge/{role['knowledge_id']}/roles"
-    writer = client.post(
-        "/api/roles",
-        headers=OWN,
-        json={
-            **{k: v for k, v in EXPERT.items() if k != "knowledge"},
-            "name": "Writer",
-            "tools": [*READS, "write_file"],
-        },
-    ).json()
-    made = client.put(f"{use}/{writer['id']}", json={"mode": "full"}, headers=OWN)
-    assert made.status_code == 200, made.text
-    researcher = next(r for r in client.get("/api/roles").json() if r["name"] == "Researcher")
-    built_in = client.put(f"{use}/{researcher['id']}", json={"mode": "full"}, headers=OWN)
-    assert built_in.status_code == 200, built_in.text
-    assert {"learn", "lookup"} <= set(built_in.json()["tools"])
-
-
-def test_two_experts_never_share_a_topics_folder(client, project_dir):
-    expert(client, project_dir, EXPERT)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    again = client.post(
-        f"/api/projects/{pid}/knowledge",
-        headers=OWN,
-        json={"topic": "PAY", "sources": ["docs/b.md"]},
-    )
-    assert again.status_code == 422 and "Pay keeps its guide in .koloni/knowledge/pay" in (
-        again.text
-    )
-
-
-def wait_learned(client, role_id, pid):
-    deadline = time.monotonic() + scaled(10)  # (a learning with a scripted model: ~1 s alone)
-    while time.monotonic() < deadline:
-        state = client.get(f"/api/roles/{role_id}/knowledge", params={"project_id": pid}).json()
-        if not state["learning"]:
-            return state
-        time.sleep(0.02)
-    raise AssertionError(f"still learning: {state}")
-
-
-def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(
-    make_client, project_dir
-):
+def test_learn_writes_the_guide_and_says_what_was_read(make_client, project_dir):
     client, _model = make_client({"Lead": [text("## What it offers\n- pay(amount)")]})
     (project_dir / "docs").mkdir()
     (project_dir / "docs" / "api.md").write_text("pay(amount) takes a payment", encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    role = expert(client, project_dir, EXPERT)
-    state = client.get(f"/api/roles/{role['id']}/knowledge", params={"project_id": pid}).json()
+    row = added(client, project_dir, PAY)
+    state = row["state"]
     assert state["stale"] == "no guide yet" and state["guide"] is None
     assert state["folder"] == ".koloni/knowledge/pay/"
 
-    started = client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN)
+    learn_it = f"/api/knowledge/{row['id']}/learn"
+    started = client.post(learn_it, json={"project_id": pid}, headers=OWN)
     assert started.status_code == 202, started.text
-    state = wait_learned(client, role["id"], pid)
+    state = _learned(client, row["id"], pid)
     assert state["failed"] is None and state["stale"] is None
     # An entry with no source: kept, and said to be unsure (`labelled`).
     assert state["guide"].strip() == "## What it offers\n- pay(amount) · no source · unsure"
@@ -467,6 +400,4 @@ def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(
     ]
     assert (itself["runs"], itself["agents"], itself["input_tokens"]) == (0, 1, 5), itself
     # From the app's own page only: a request the user pays for.
-    assert (
-        client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}).status_code == 403
-    )
+    assert client.post(learn_it, json={"project_id": pid}).status_code == 403

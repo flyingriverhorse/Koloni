@@ -148,7 +148,6 @@ export function KnowledgePage({ items, error, picked, onRead, onAdd, onLearn, ..
       ...own,
       topic: '',
       sources: [typed],
-      search_answering: false,
     })
     await keepLimits(changed)
     if (items?.some(one => one.id === id) && Object.keys(own).length > 0)

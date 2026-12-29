@@ -9,7 +9,7 @@ import pytest
 from app.agent.spawn_mixin import CHECK_BESIDE
 from app.agent.words import FAULTS_YOURS, LOOK_AT_IT, OWN_TESTS, REVIEW_YOURS, looked_at
 from app.computer import base as computer
-from app.memory import knowledge
+from app.memory import knows
 from app.teams.roles import RAN
 from app.workspace import project_map
 from tests.kept_helpers import names, offered_to
@@ -265,10 +265,8 @@ def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
     for said in (
         CHECK_BESIDE,
         project_map.DOCS_HEAD,
-        knowledge.EXPERT,
-        knowledge.CODE_EXPERT,
-        knowledge.REPO_EXPERT,
-        knowledge.SECTIONED,
+        knows.MAP,
+        knows.PAGES,
     ):
         assert "read_file" not in said, said
 

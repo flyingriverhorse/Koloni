@@ -29,7 +29,6 @@ from app.db.models import (
     Memory,
     Project,
     ProjectKnowledge,
-    Role,
     Run,
     ToolCall,
 )
@@ -262,11 +261,6 @@ async def delete_project(
     )
     if why := _at_work(session, project, chats, request.app.state.runner):
         raise HTTPException(409, why)
-    learned = set(
-        session.scalars(
-            select(ProjectKnowledge.id).where(ProjectKnowledge.project_id == project_id)
-        )
-    )
     kept = _cli_sessions(session, chats)
     if chats:
         _delete_for_good(session, chats)
@@ -276,9 +270,6 @@ async def delete_project(
         column = table.c.get("project_id")
         if column is not None and not column.foreign_keys:
             session.execute(delete(table).where(column == project_id))
-    for role in session.scalars(select(Role)):
-        if any(one["knowledge_id"] in learned for one in role.knows or []):
-            role.knows = [one for one in role.knows if one["knowledge_id"] not in learned]
     for other in session.scalars(select(Project).where(Project.id != project_id)):
         if project_id in (other.memory_links or []):
             # (Else the other's next save of its links is refused: one is not a project.)

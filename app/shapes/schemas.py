@@ -1559,7 +1559,7 @@ class LearnWith(BaseModel):
 
 
 class Knowledge(BaseModel):
-    """What an expert knows - each source an http(s) address, a path in the project
+    """What a project learns - each source an http(s) address, a path in the project
     (a file or a folder) or a topic to research ("research: <topic>"), checked by
     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned."""
 
@@ -1581,13 +1581,6 @@ class Knowledge(BaseModel):
     removed: list[Annotated[str, Field(max_length=2000)]] = Field(
         default_factory=list, max_length=200
     )
-    # A guide from a topic to research is learned again once it is a week old, the next time the
-    # expert is at work (no job of its own).
-    weekly: bool = False
-    # It may search the web while answering, where its guide and pages have no answer (each
-    # search costs); asked as any search is. None (not said): an expert of a topic to research
-    # does (`app.memory.knowledge.checked`).
-    search_answering: bool | None = None
 
     @field_validator("topic")
     @classmethod
@@ -2015,7 +2008,7 @@ class Learned(BaseModel):
 
 
 class KnowledgeStateOut(BaseModel):
-    """An expert's knowledge in one project, for its Knowledge tab."""
+    """How a knowledge stands in one project."""
 
     learning: bool
     # Why it is to be learned again (no guide yet, its sources changed, a file changed); None:
@@ -2041,38 +2034,13 @@ class KnowledgeStateOut(BaseModel):
     answers_refused: str | None = None
 
 
-KnowsMode = Literal["full", "map"]
-
-
-class KnowsOut(BaseModel):
-    """A knowledge a role uses: in full (an expert in it) or as a map."""
-
-    knowledge_id: str
-    mode: KnowsMode
-    topic: str
-    # None: every project's.
-    project_id: str | None
-
-
-class KnowsIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    mode: KnowsMode
-
-
-class KnowledgeUser(BaseModel):
-    role_id: str
-    name: str
-    mode: KnowsMode
-
-
 class KnowledgeOut(BaseModel):
     """A knowledge on the project's Knowledge page, and how it stands there."""
 
     id: str
-    # None: in every project (an expert's from before the Knowledge page).
+    # None: in every project (one from before the Sources page).
     project_id: str | None
     knowledge: Knowledge
-    used_by: list[KnowledgeUser]
     state: KnowledgeStateOut
 
 
@@ -2131,27 +2099,13 @@ class RoleOut(Out):
     mcp: list[str]
     # Also offered to a Claude Code or Copilot Lead as one of its own sub-agents.
     inside_cli: bool
-    # The knowledge it uses ("full": an expert in it), with each one's topic and project.
-    knows: list[KnowsOut] = Field(validation_alias="knows_shown")
     created_at: datetime
     updated_at: datetime
 
 
-def no_knowledge(data: object) -> object:
-    """A role's knowledge is on the Knowledge page - said, not dropped unseen (a page from
-    before would make a plain role)."""
-    if isinstance(data, dict) and "knowledge" in data:
-        raise ValueError(
-            "a role's knowledge is kept in Memory › Sources now: add it "
-            "there and give it to the role"
-        )
-    return data
-
-
 class RoleIn(BaseModel):
-    """A new role. `knowledge` is refused: it is kept on the project's Knowledge page."""
+    """A new role."""
 
-    _no_knowledge = model_validator(mode="before")(no_knowledge)
     name: str
     description: str = ""
     instructions: str = ""
@@ -2174,9 +2128,8 @@ class RoleIn(BaseModel):
 
 
 class RolePatch(BaseModel):
-    """Changes to a role; a field left out is kept. `knowledge` is refused."""
+    """Changes to a role; a field left out is kept."""
 
-    _no_knowledge = model_validator(mode="before")(no_knowledge)
     name: str | None = None
     description: str | None = None
     instructions: str | None = None
@@ -2206,15 +2159,6 @@ class RolePatch(BaseModel):
 
 
 McpMark = Literal["ask", "free", "off"]
-
-
-class ExpertIn(BaseModel):
-    """A new expert - its role, and its knowledge in this project."""
-
-    model_config = ConfigDict(extra="forbid")
-    project_id: str
-    role: RoleIn
-    knowledge: Knowledge
 
 
 class McpToolOut(BaseModel):

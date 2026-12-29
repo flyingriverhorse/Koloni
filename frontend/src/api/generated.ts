@@ -1597,8 +1597,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Knowledge
-         * @description Gone from the page and from the roles that used it; its guide stays in the folder - a
-         *     repository's clone goes.
+         * @description Gone from the page; its guide stays in the folder - a repository's clone goes.
          *     shortcut: the clone of this project's folder only - one of every project's knowledge learned
          *     in another project stays there; delete it in each if that is missed.
          */
@@ -1689,31 +1688,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/knowledge/{knowledge_id}/roles/{role_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Use Knowledge
-         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot, 409 where it was
-         *     changed since `updated_at`.
-         */
-        put: operations["use_knowledge_api_knowledge__knowledge_id__roles__role_id__put"];
-        post?: never;
-        /**
-         * Stop Using
-         * @description Make a role stop using a knowledge; 409 where it was changed since `updated_at`.
-         */
-        delete: operations["stop_using_api_knowledge__knowledge_id__roles__role_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4694,27 +4668,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/roles/experts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create Expert
-         * @description An expert at once - the role, its knowledge on the project's Knowledge page, and the
-         *     role using it in full; all or nothing (a name taken leaves no knowledge behind).
-         */
-        post: operations["create_expert_api_roles_experts_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/roles/history": {
         parameters: {
             query?: never;
@@ -4801,46 +4754,6 @@ export interface paths {
         get: operations["jobs_api_roles__role_id__jobs_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/roles/{role_id}/knowledge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Knowledge State
-         * @description What an expert knows in a project: its guide, what was read and skipped and why.
-         */
-        get: operations["knowledge_state_api_roles__role_id__knowledge_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/roles/{role_id}/learn": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Learn
-         * @description Learn (again), as on the Knowledge page.
-         */
-        post: operations["learn_api_roles__role_id__learn_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7271,16 +7184,6 @@ export interface components {
             title: string;
         };
         /**
-         * ExpertIn
-         * @description A new expert - its role, and its knowledge in this project.
-         */
-        ExpertIn: {
-            knowledge: components["schemas"]["Knowledge"];
-            /** Project Id */
-            project_id: string;
-            role: components["schemas"]["RoleIn"];
-        };
-        /**
          * FileChangeDiffOut
          * @description A change's diff with the whole file around it: read when a fold is opened.
          */
@@ -8342,7 +8245,7 @@ export interface components {
         };
         /**
          * Knowledge
-         * @description What an expert knows - each source an http(s) address, a path in the project
+         * @description What a project learns - each source an http(s) address, a path in the project
          *     (a file or a folder) or a topic to research ("research: <topic>"), checked by
          *     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned.
          */
@@ -8360,8 +8263,6 @@ export interface components {
             max_pages: number;
             /** Removed */
             removed?: string[];
-            /** Search Answering */
-            search_answering?: boolean | null;
             /** Sources */
             sources: string[];
             /**
@@ -8369,11 +8270,6 @@ export interface components {
              * @default
              */
             topic: string;
-            /**
-             * Weekly
-             * @default false
-             */
-            weekly: boolean;
         };
         /**
          * KnowledgeCopyIn
@@ -8412,8 +8308,6 @@ export interface components {
             /** Project Id */
             project_id: string | null;
             state: components["schemas"]["KnowledgeStateOut"];
-            /** Used By */
-            used_by: components["schemas"]["KnowledgeUser"][];
         };
         /**
          * KnowledgePageOut
@@ -8438,7 +8332,7 @@ export interface components {
         };
         /**
          * KnowledgeStateOut
-         * @description An expert's knowledge in one project, for its Knowledge tab.
+         * @description How a knowledge stands in one project.
          */
         KnowledgeStateOut: {
             /** Answers On */
@@ -8463,18 +8357,6 @@ export interface components {
             /** Version Warning */
             version_warning?: string | null;
         };
-        /** KnowledgeUser */
-        KnowledgeUser: {
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "full" | "map";
-            /** Name */
-            name: string;
-            /** Role Id */
-            role_id: string;
-        };
         /**
          * KnownAddress
          * @description A service's address an OpenAI-compatible provider may be given, by the service's name.
@@ -8484,31 +8366,6 @@ export interface components {
             api: string;
             /** Name */
             name: string;
-        };
-        /** KnowsIn */
-        KnowsIn: {
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "full" | "map";
-        };
-        /**
-         * KnowsOut
-         * @description A knowledge a role uses: in full (an expert in it) or as a map.
-         */
-        KnowsOut: {
-            /** Knowledge Id */
-            knowledge_id: string;
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "full" | "map";
-            /** Project Id */
-            project_id: string | null;
-            /** Topic */
-            topic: string;
         };
         /**
          * KoloniOut
@@ -10837,7 +10694,7 @@ export interface components {
         };
         /**
          * RoleIn
-         * @description A new role. `knowledge` is refused: it is kept on the project's Knowledge page.
+         * @description A new role.
          */
         RoleIn: {
             /**
@@ -11007,8 +10864,6 @@ export interface components {
             instructions: string;
             /** Kind */
             kind: string;
-            /** Knows */
-            knows: components["schemas"]["KnowsOut"][];
             /** Max Effort */
             max_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Max Tokens */
@@ -11041,7 +10896,7 @@ export interface components {
         };
         /**
          * RolePatch
-         * @description Changes to a role; a field left out is kept. `knowledge` is refused.
+         * @description Changes to a role; a field left out is kept.
          */
         RolePatch: {
             /** Description */
@@ -15178,78 +15033,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgePageText"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    use_knowledge_api_knowledge__knowledge_id__roles__role_id__put: {
-        parameters: {
-            query?: {
-                updated_at?: string | null;
-            };
-            header?: never;
-            path: {
-                knowledge_id: string;
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KnowsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_using_api_knowledge__knowledge_id__roles__role_id__delete: {
-        parameters: {
-            query?: {
-                updated_at?: string | null;
-            };
-            header?: never;
-            path: {
-                knowledge_id: string;
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleOut"];
                 };
             };
             /** @description Validation Error */
@@ -20112,39 +19895,6 @@ export interface operations {
             };
         };
     };
-    create_expert_api_roles_experts_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpertIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     history_api_roles_history_get: {
         parameters: {
             query?: {
@@ -20292,74 +20042,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleJobsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    knowledge_state_api_roles__role_id__knowledge_get: {
-        parameters: {
-            query: {
-                project_id: string;
-            };
-            header?: never;
-            path: {
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeStateOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    learn_api_roles__role_id__learn_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LearnIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeStateOut"];
                 };
             };
             /** @description Validation Error */

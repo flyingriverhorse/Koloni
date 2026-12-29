@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { KnowledgeItem, Role } from '../api/types'
+import type { Role } from '../api/types'
 import { TOOL_GROUPS } from './roleTools'
 import { answer, cell, open, panel, role, show } from './testPage'
 
@@ -168,34 +168,16 @@ test('a tool clicked before an Undo is saved does not bring back what the Undo t
 })
 
 test('a side clicked before a reset is saved moves its own tools on what the reset left', async () => {
-  const { land, kept } = held({}, { tools: ['read_file', 'lookup'] })
+  const { land, kept } = held({}, { tools: ['read_file', 'remember'] })
   await open('Coder')
   await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }))
   await userEvent.click(side('Run commands'))
   await land()
   await land()
-  expect(kept.now[0].tools).toEqual(['read_file', 'lookup', 'run_command'])
+  expect(kept.now[0].tools).toEqual(['read_file', 'remember', 'run_command'])
   await userEvent.click(await undo())
   await land()
-  expect(kept.now[0].tools).toEqual(['read_file', 'lookup'])
-})
-
-test('a tile clicked before a knowledge is saved leaves the tools that knowledge brought', async () => {
-  const page: { now?: ReturnType<typeof held> } = {}
-  const give = givesTools(() => page.now!)
-  const useKnowledge = vi.fn((...one: Parameters<typeof give>) => page.now!.later(() => one).then(() => give(...one)))
-  page.now = held({
-    projectId: 'p1',
-    knowledge: [item as unknown as KnowledgeItem],
-    knowledgeActions: { useKnowledge },
-  })
-  await open('Coder', 'Knowledge')
-  await userEvent.click(screen.getByRole('switch', { name: 'Knowledge Pay' }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
-  await userEvent.click(tile('Search'))
-  await page.now.land()
-  await page.now.land()
-  expect(page.now.kept.now[0].tools).toEqual([...coder.tools, 'lookup', 'learn', 'search'])
+  expect(kept.now[0].tools).toEqual(['read_file', 'remember'])
 })
 
 test('one refused: nothing built on it is sent, and the role is drawn as it is saved', async () => {
@@ -242,65 +224,13 @@ test('a reset says each tool it turned on or off, and Undo puts back what it mov
   await waitFor(() => expect(kept.now[0].tools).toEqual(coder.tools))
 })
 
-const item = { id: 'k1', project_id: 'p1', knowledge: { topic: 'Pay' }, used_by: [], state: { learned: null } }
-/** The server ticks the tools a knowledge needs with it. */
-const givesTools = (now: () => ReturnType<typeof show>) =>
-  vi.fn(async (_id: string, roleId: string, mode: 'full' | 'map' | null) => {
-    const { kept, write } = now()
-    const one = kept.now.find(role => role.id === roleId)!
-    return write(roleId, {
-      knows: mode ? [{ knowledge_id: 'k1', mode, topic: 'Pay', project_id: 'p1' }] : [],
-      tools: mode ? [...new Set([...one.tools, 'lookup', 'learn'])] : one.tools,
-    })
-  })
-
-test('a knowledge that brings tools names them, and Undo takes both away', async () => {
-  const page: { now?: ReturnType<typeof show> } = {}
-  const useKnowledge = givesTools(() => page.now!)
-  page.now = show([coder], {
-    projectId: 'p1',
-    knowledge: [item as unknown as KnowledgeItem],
-    knowledgeActions: { useKnowledge },
-  })
-  await open('Coder', 'Knowledge')
-  await userEvent.click(screen.getByRole('switch', { name: 'Knowledge Pay' }))
-  expect(await screen.findByText(/^Pay: Map, saved\. Tools turned on: .*, /)).toBeInTheDocument()
-  await userEvent.click(await undo())
-  await waitFor(() => expect(page.now!.kept.now[0]).toMatchObject({ knows: [], tools: coder.tools }))
-})
-
-test('a knowledge taken away and given back by Undo brings no tool the role did not have', async () => {
-  const page: { now?: ReturnType<typeof show> } = {}
-  const useKnowledge = givesTools(() => page.now!)
-  const knows: Role['knows'] = [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }]
-  // (Its lookup and learn were turned off by the user since.)
-  page.now = show([{ ...coder, knows }], {
-    projectId: 'p1',
-    knowledge: [item as unknown as KnowledgeItem],
-    knowledgeActions: { useKnowledge },
-  })
-  await open('Coder', 'Knowledge')
-  await userEvent.click(screen.getByRole('switch', { name: 'Knowledge Pay' }))
-  await waitFor(() => expect(page.now!.kept.now[0].knows).toEqual([]))
-  await userEvent.click(await undo())
-  expect(await screen.findByText('Taken back.')).toBeInTheDocument()
-  expect(page.now.kept.now[0]).toMatchObject({ knows, tools: coder.tools })
-})
-
-test('a copy has the tools of the role it copies and no other, whatever a knowledge brings', async () => {
-  const page: { now?: ReturnType<typeof show> } = {}
-  const useKnowledge = givesTools(() => page.now!)
-  const knows: Role['knows'] = [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }]
-  page.now = show([{ ...coder, knows, mcp: ['github'] }], {
-    projectId: 'p1',
-    knowledge: [item as unknown as KnowledgeItem],
-    knowledgeActions: { useKnowledge },
-  })
+test('a copy has the tools and the servers of the role it copies', async () => {
+  const { kept } = show([{ ...coder, mcp: ['github'] }])
   await open('Coder')
   await userEvent.click(screen.getByRole('button', { name: 'Make a copy' }))
   expect(screen.getByLabelText('Copy of')).toHaveDisplayValue('Coder')
   await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
   await waitFor(() => expect(screen.getByRole('complementary', { name: 'Role Coder copy' })).toBeInTheDocument())
-  const made = page.now.kept.now.find(one => one.id === 'new')!
-  expect(made).toMatchObject({ name: 'Coder copy', tools: coder.tools, mcp: ['github'], knows })
+  const made = kept.now.find(one => one.id === 'new')!
+  expect(made).toMatchObject({ name: 'Coder copy', tools: coder.tools, mcp: ['github'] })
 })

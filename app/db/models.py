@@ -17,11 +17,10 @@ from sqlalchemy import (
     TypeDecorator,
     UniqueConstraint,
     false,
-    select,
     text,
     true,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, object_session
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.db.clock import later, now
 from app.db.note_marks import NoteMarks
@@ -1182,10 +1181,6 @@ class Role(Base):
     context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # The knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
-    # (its guide at each step); "map": where its guide is. Replaced whole, not changed in
-    # place (a JSON field changed in place is not seen).
-    knows: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # Also offered to a Claude Code or Copilot Lead as one of its own sub-agents: cheaper,
     # but no agent of KOLONİ's - it stops only with its Lead. Off unless the user turns it on.
     inside_cli: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -1196,36 +1191,12 @@ class Role(Base):
     updated_at: Mapped[datetime] = mapped_column(default=now)
     __mapper_args__ = {"version_id_col": updated_at, "version_id_generator": later}
 
-    @property
-    def knows_shown(self) -> list[dict]:
-        """Its `knows`, each with its knowledge's topic and project (None: every project)."""
-        session = object_session(self)
-        if session is None:
-            return []
-        rows = {
-            row.id: row
-            for row in session.scalars(
-                select(ProjectKnowledge).where(
-                    ProjectKnowledge.id.in_([one["knowledge_id"] for one in self.knows or []])
-                )
-            )
-        }
-        return [
-            {
-                **one,
-                "topic": rows[one["knowledge_id"]].topic,
-                "project_id": rows[one["knowledge_id"]].project_id,
-            }
-            for one in self.knows or []
-            if one["knowledge_id"] in rows
-        ]
-
 
 class ProjectKnowledge(Base):
     """What the agents of a project can look things up in - a topic, its sources and how it is
-    learned (`app.memory.knowledge`); roles use it by `Role.knows`. Its guide is in the project's
-    `.koloni/knowledge/<topic>/`. No project: in every project - an expert's knowledge from before
-    the Knowledge page (roles have no project), or one an agent made in a chat with no folder."""
+    learned (`app.memory.knowledge`). Its guide is in the project's `.koloni/knowledge/<topic>/`.
+    No project: in every project - one from before the Sources page, or one an agent made in a
+    chat with no folder."""
 
     __tablename__ = "knowledge"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1240,9 +1211,6 @@ class ProjectKnowledge(Base):
     max_code_files: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
     learn_with: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), default=None)
     removed: Mapped[list] = mapped_column(JSON, default=list)
-    weekly: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Agents using it may search the web while answering, where its guide has no answer.
-    search_web: Mapped[bool | None] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

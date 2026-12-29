@@ -174,7 +174,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await cutLines(page), `${width}px`).toEqual([])
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await page.locator('.ag-page').evaluate(p => p.scrollWidth <= p.clientWidth), `${width}px`).toBe(true)
-      for (const tab of ['Knowledge', 'Tools', 'Overview']) {
+      for (const tab of ['Instructions', 'Tools', 'Overview']) {
         await panel.getByRole('tab', { name: tab }).click()
         expect(await panel.evaluate(p => p.scrollWidth <= p.clientWidth), `${tab}, ${width}px`).toBe(true)
         await shot(page, `81b-narrow-${width}-${tab}-${theme}`)

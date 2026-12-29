@@ -389,7 +389,8 @@ class HostExecutor:
             if copy is not None:
                 # git in a copy never answers with a repository the copies folder is in, nor runs
                 # a hook of the one it finds (a branch's worktree is the user's own repository).
-                env.update(copies.git_env(copy, env))  # (its empty hooks folder made: OSError)
+                # (Its empty hooks folder made: OSError.)
+                env.update(await asyncio.to_thread(copies.git_env, copy, env))
             process = await asyncio.create_subprocess_exec(
                 *(program_argv(argv, env.get("PATH", "")) if argv else shell_argv(command)),
                 cwd=cwd,

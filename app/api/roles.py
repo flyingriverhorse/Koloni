@@ -1,7 +1,7 @@
 """Routes for roles: the kinds of agent the Orchestrator opens. A role's words, tools, model
 and limits are the user's to change, from the app's own page - not a command's that an agent
-runs against the app's address. Also the Agents page's activity and History, who uses which
-model, and an expert's knowledge."""
+runs against the app's address. Also the Agents page's activity and History, and who uses which
+model."""
 
 import asyncio
 import contextlib
@@ -16,7 +16,6 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent.model_gate import for_agent
-from app.api import knowledge_page
 from app.api.deps import Seen, check_seen, get_session, require_own_origin
 from app.api.providers import apply_choice
 from app.db.models import (
@@ -24,8 +23,6 @@ from app.db.models import (
     Category,
     Conversation,
     McpServer,
-    Project,
-    ProjectKnowledge,
     Provider,
     Role,
     Run,
@@ -40,14 +37,10 @@ from app.llm.providers import (
     dashed,
     list_providers,
 )
-from app.memory import knows
 from app.shapes.schemas import (
-    ExpertIn,
     HistoryCount,
     HistoryJob,
-    KnowledgeStateOut,
     LastRun,
-    LearnIn,
     RoleIn,
     RoleJobOut,
     RoleJobsOut,
@@ -519,21 +512,6 @@ def create_role(body: RoleIn, request: Request, session: Session = Depends(get_s
     return role
 
 
-@router.post(
-    "/experts", response_model=RoleOut, status_code=201, dependencies=[Depends(require_own_origin)]
-)  # (what KOLONİ fetches for it: the user's)
-def create_expert(body: ExpertIn, request: Request, session: Session = Depends(get_session)):
-    """An expert at once - the role, its knowledge on the project's Knowledge page, and the
-    role using it in full; all or nothing (a name taken leaves no knowledge behind)."""
-    knowledge_page.project_of(session, body.project_id)
-    role = new_role(session, request, body.role)
-    knowledge_page.use(
-        session, role, knowledge_page.added(session, body.project_id, body.knowledge), knows.FULL
-    )
-    session.commit()
-    return role
-
-
 def new_role(session: Session, request: Request, body: RoleIn) -> Role:
     """A role of the user's, added (not committed)."""
     name = clean_name(body.name)
@@ -638,9 +616,7 @@ def reset_role(
         raise HTTPException(409, "only built-in roles can be reset")
     own_if_limited(request, role)
     role.description, role.instructions = spec.description, spec.instructions
-    # (with the tiles its knowledge needs, as `knowledge_page.use` ticks them)
-    used = [roles.LOOKUP] if role.knows else []
-    role.tools = [*spec.tools, *used, *([roles.LEARN] if knows.in_full(role) else [])]
+    role.tools = [*spec.tools]
     role.provider_id, role.model_id, role.models = None, None, None
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest
@@ -650,41 +626,3 @@ def reset_role(
     role.inside_cli = False
     session.commit()
     return role
-
-
-# --- an expert's knowledge, in a project: its Knowledge tab (the knowledge
-# it uses in full there, `app.api.knowledge_page`) -----------------------------------------------
-
-
-def _expert_in(session: Session, role_id: str, project_id: str) -> tuple[ProjectKnowledge, Project]:
-    """The knowledge an expert uses in full in the project, and the project; 409 where the
-    role is no expert there, 404 where the role or project is not found."""
-    role = _role(session, role_id)
-    project = session.get(Project, project_id)
-    if project is None:
-        raise HTTPException(404, "project not found")
-    found = knows.used_here(session, role, project_id, knows.FULL)
-    if not found:
-        raise HTTPException(409, f"{role.name} is no expert here: it uses no knowledge in full")
-    return found[0], project
-
-
-@router.get("/{role_id}/knowledge", response_model=KnowledgeStateOut)
-def knowledge_state(role_id: str, project_id: str, session: Session = Depends(get_session)):
-    """What an expert knows in a project: its guide, what was read and skipped and why."""
-    row, project = _expert_in(session, role_id, project_id)
-    return knowledge_page.priced(session, row, project.root_path)
-
-
-@router.post(
-    "/{role_id}/learn",
-    response_model=KnowledgeStateOut,
-    status_code=202,
-    dependencies=[Depends(require_own_origin)],
-)  # (a request the user pays for)
-async def learn(
-    role_id: str, body: LearnIn, request: Request, session: Session = Depends(get_session)
-):
-    """Learn (again), as on the Knowledge page."""
-    row, project = _expert_in(session, role_id, body.project_id)
-    return knowledge_page.start_learning(request, session, row, project, body.over_budget)

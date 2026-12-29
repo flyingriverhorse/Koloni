@@ -1,19 +1,15 @@
 """Branches of the agent runner's tools that no other test reached, kept as they were when their
 functions were split (C901): each ran green on the function before its split."""
 
-from app.db.models import ProjectKnowledge
-from tests.kept_helpers import docs
 from tests.test_agy_agent import agy_app  # noqa: F401
 from tests.test_agy_agent import start as start_agy
 from tests.test_browser import fake, served  # noqa: F401
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_experts_scenarios import EXPERT
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judged, judging  # noqa: F401
-from tests.test_knowledge_page import expert
 from tests.test_mcp_scenarios import LONG, calls, events, give, server
 from tests.test_native_agent import native_app  # noqa: F401
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
 
 
@@ -54,37 +50,6 @@ def test_a_server_switched_off_while_its_judge_looks_is_not_called(
         calls(snap)
     )
     assert events(record, "start") == [] and events(record, "call") == []
-
-
-def test_an_expert_whose_model_to_learn_with_is_gone_learns_nothing(
-    make_client, wait_run, project_dir
-):
-    docs(project_dir)
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Pay expert", "learn", "e"), text("done")],
-            "Pay expert": [step(call("learn", {}, "l1")), text("not learned")],
-        }
-    )
-    made = expert(client, project_dir, EXPERT)
-    with client.app.state.session_factory() as session:  # (as a provider deleted since leaves it)
-        session.get_one(ProjectKnowledge, made["knowledge_id"]).learn_with = {
-            "provider_id": "gone",
-            "model_id": "any",
-        }
-        session.commit()
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        content="ask the Pay expert to learn",
-    )
-    snap = wait_run(client, cid, run_id)
-    refused = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "l1")
-    assert (refused["status"], refused["result"]) == (
-        "failed",
-        "error: the model it learns with is gone: the user chooses another",
-    )
 
 
 def test_a_browser_tool_whose_argument_is_not_what_it_takes_is_refused(

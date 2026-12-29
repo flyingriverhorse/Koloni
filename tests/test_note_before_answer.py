@@ -73,13 +73,13 @@ def test_an_orchestrators_note_stays_in_the_turn_it_was_told_in(
     runner = client.app.state.runner
     cid, run_id = begin(client, project_dir, mode="full_auto", content="one")
     wait_run(client, cid, run_id, 30)
-    first = runner._steps_first
+    steps = runner._steps
 
-    async def told(ctx):
-        await first(ctx)
+    async def told(ctx, info):
         runner._nudge(ctx, "KOLONİ: a word.")
+        return await steps(ctx, info)
 
-    monkeypatch.setattr(runner, "_steps_first", told)
+    monkeypatch.setattr(runner, "_steps", told)
     done = client.post(f"/api/conversations/{cid}/messages", json={"content": "two"})
     wait_run(client, cid, done.json()["run"]["id"], 30)
     for sent in model.calls_of["Lead"][1:]:

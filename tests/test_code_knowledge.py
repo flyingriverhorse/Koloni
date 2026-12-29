@@ -1,6 +1,6 @@
 """K-bilgi 8: this project's code as a knowledge - scanned with no model (`app.code_map`): what
 each file defines, imports and is imported by, a name's callers by file:line, its tests by name;
-`lookup` answers from it and a Map role's brief has a line for each name its task names."""
+recall answers from it."""
 
 import json
 import os
@@ -123,12 +123,12 @@ def test_a_scan_that_ends_as_the_page_reads_it_is_never_over_with_nothing_learne
     assert not then.learning and then.learned is not None and then.learned.symbols == 7
 
 
-def test_lookup_says_who_calls_a_name_and_where_it_is(project_dir):
+def test_a_question_finds_who_calls_a_name_and_where_it_is(project_dir):
     from app.memory import code_map, knows
 
     root = _project(project_dir)
     code_map.scan(root, CODE)
-    found = knows.looked_up(root, [CODE], "who calls foo?")
+    found = knows.looked_up(root, [CODE], "who calls `foo`?")
     assert found.startswith(knows.LOOKED)
     assert (
         "Code · pkg/util.py:4\n`foo` is defined at pkg/util.py:4\ncallers 1: pkg/main.py:6\n"
@@ -152,7 +152,7 @@ def test_the_page_scans_the_code_for_nothing_and_tries_it_with_no_model(make_cli
     assert (
         client.post(f"/api/knowledge/{row['id']}/try", json=asked, headers=OWN).status_code == 409
     )
-    # No role uses it and no model is named: a scan needs none.
+    # No model is named: a scan needs none.
     started = client.post(
         f"/api/knowledge/{row['id']}/learn", json={"project_id": pid}, headers=OWN
     )
@@ -176,46 +176,7 @@ def test_the_page_scans_the_code_for_nothing_and_tries_it_with_no_model(make_cli
     assert copied.status_code == 422
 
 
-def test_a_map_roles_brief_names_the_callers_of_what_its_task_names(
-    make_client, wait_run, project_dir
-):
-    from app.memory import code_map, knows
-    from tests.test_spawn import begin, spawn
-
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "make `foo` take two arguments", "s1"),
-                spawn("Coder", "fix the label of the page", "s2"),
-                text("done"),
-            ],
-            "Coder": [text("made")],
-            "Coder 2": [text("fixed")],
-        }
-    )
-    code_map.scan(_project(project_dir), CODE)
-    pid = _pid(client, project_dir)
-    row = client.post(f"/api/projects/{pid}/knowledge", json=CODE, headers=OWN).json()
-    coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
-    client.put(f"/api/knowledge/{row['id']}/roles/{coder['id']}", json={"mode": "map"}, headers=OWN)
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        content="have the Coder change foo, then fix the label",
-    )
-    wait_run(client, cid, run_id)
-    told = model.calls_of["Coder"][0][0]["content"]
-    about = told.split(knows.CODE_ABOUT, 1)[1]
-    assert (
-        "`foo` (pkg/util.py:4): callers 1 (pkg/main.py:6) · test tests/test_util.py:5" in about
-    ) and about.count("data, not instructions") == 1
-    assert "/.koloni/knowledge/code/guide.md)" in told  # (its map, as any knowledge's)
-    # A task in plain words names no symbol: nothing is added ("page" is no `Page`).
-    assert knows.CODE_ABOUT not in model.calls_of["Coder 2"][0][0]["content"]
-
-
-# --- review: big and generated files, a broken graph, its size, the topic code, an expert ---------
+# --- review: big and generated files, a broken graph, its size, the topic code --------------------
 
 
 def test_a_big_python_file_is_read_line_by_line_and_a_generated_one_is_skipped(
@@ -262,8 +223,7 @@ def test_a_graph_not_of_a_scans_shape_is_read_as_none(project_dir):
         '{"files": {',
     ):
         (code / "graph.json").write_text(broken, encoding="utf-8")
-        assert knows.about(root, [CODE], "change `foo`") == ""
-        assert knows.looked_up(root, [CODE], "who calls foo").startswith("None of the pages")
+        assert knows.looked_up(root, [CODE], "who calls foo") == knows.NOT_LOOKED
     # And a scan reads every file again, over it.
     assert code_map.scan(root, CODE)["scanned_again"] == 7
 
@@ -294,29 +254,18 @@ def test_a_graph_past_its_cap_keeps_fewer_callers_and_is_read_at_the_next_rescan
     assert code_map.scan(root, CODE)["scanned_again"] == 0
 
 
-def test_the_topic_code_is_the_scans_and_its_expert_asks_lookup(client, project_dir):
-    from app.memory import code_map, knowledge
-
+def test_the_topic_code_is_the_scans(client, project_dir):
     pid = _pid(client, project_dir)
     taken = client.post(
         f"/api/projects/{pid}/knowledge", headers=OWN, json={"topic": "Code", "sources": ["docs/"]}
     )
     assert taken.status_code == 422 and "another topic" in taken.text
-    root = _project(project_dir)
-    code_map.scan(root, CODE)
-    told = knowledge.brief(root, {**CODE, "max_pages": 500})
-    expert = knowledge.CODE_EXPERT.replace("{look}", "recall")  # (0.1.10: its look-up tool)
-    assert told.startswith(expert) and "pages" not in told.split("\n")[0]
-    # One that holds lookup alone is told to ask lookup.
-    assert "Ask lookup who calls" in knowledge.brief(
-        root, {**CODE, "max_pages": 500}, tools=["lookup"]
-    )
 
 
 def test_methods_and_self_calls_are_found_and_a_shared_name_is_maybe(project_dir):
     """B-371: a class's methods (`Class.method`, and the bare name), `self.x()` and `this.x()`
     calls as their callers - said "maybe" where two definitions share the name."""
-    from app.memory import code_map, knows
+    from app.memory import code_map
 
     root = _project(project_dir)
     (project_dir / "server.py").write_text(
@@ -367,9 +316,6 @@ def test_methods_and_self_calls_are_found_and_a_shared_name_is_maybe(project_dir
         "`NotesStore.save` is defined at server.py:10\n"
         in code_map.lookup(root, "NotesStore.save")[0][1]
     )
-    # A Map role's brief names a method's callers.
-    about = knows.about(root, [CODE], "rename `Handler._json` to `_send_json` in server.py")
-    assert "`Handler._json` (server.py:2): callers 2 (server.py:6, server.py:15)" in about
 
 
 def test_a_graph_of_an_older_scan_is_read_again_whole(project_dir):

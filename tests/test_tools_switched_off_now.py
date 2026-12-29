@@ -2,18 +2,16 @@
 tools of the same kind are gone too, what a step shows goes by them, and what an agent is told
 says no more than the switch does. (`test_tools_switched_off.py`: each way of working.)"""
 
-import asyncio
 import json
 import subprocess
 
 import pytest
 
 from app.agent import lead_questions
-from app.agent.ctx import Ctx
 from app.agent.planning_mixin import NOT_IN_A_PLAN, SWITCHED_OFF
 from app.db.models import Flag
 from app.llm.model_native import CLAUDE_AGENTS, CLAUDE_SHELLS, CLAUDE_WRITES
-from app.teams.roles import ALL_TOOLS, LEAD, SWITCHABLE
+from app.teams.roles import ALL_TOOLS, SWITCHABLE
 from tests.computer_fake import computer  # noqa: F401  (a fixture)
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor
@@ -307,7 +305,7 @@ def test_told_to_use_what_it_has_and_only_of_what_it_would_have_had(
     make_client, wait_run, project_dir
 ):
     client, model, _pid, cid = began(make_client, project_dir, [text("a")] * 3)
-    switch(client, "edit_file", "notify", "learn", "lookup")
+    switch(client, "edit_file", "notify")
     wait_run(client, cid, send(client, cid, "1"))
     said = told(model)
     assert said.startswith(" edit_file. Do the work with what you still have"), said
@@ -463,22 +461,6 @@ def test_a_background_command_is_read_and_stopped_once_commands_are_off(
     ended = {one["name"]: one["result"] or "" for one in snap["tool_calls"]}
     assert "first line" in ended["command_output"], ended
     assert "is stopped" in ended["stop_command"] and executor.killed, ended
-
-
-def test_the_knowledge_pages_are_not_read_once_look_up_is_off(client, monkeypatch):
-    runner, asked = client.app.state.runner, []
-
-    async def looked(_ctx, args):
-        asked.append(args)
-        return "a page"
-
-    monkeypatch.setattr(runner, "_recall", lambda _ctx, _args: ("a note", [], False))
-    monkeypatch.setattr(runner, "_lookup", looked)
-    ctx = Ctx("r", "c", ".", "a", LEAD, ("recall", "lookup"), 0)
-    ask = {"query": "tabs"}
-    assert asyncio.run(runner._look_up(ctx, "recall", ask)) == "a note\n\na page"
-    off_at(client, "lookup")
-    assert asyncio.run(runner._look_up(ctx, "recall", ask)) == "a note" and len(asked) == 1
 
 
 def test_copilot_is_given_no_role_as_an_agent_of_its_own(

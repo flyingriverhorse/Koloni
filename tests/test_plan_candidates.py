@@ -217,7 +217,7 @@ def registry():
     import re
     from pathlib import Path
 
-    from app.teams.roles import ALL_TOOLS, LEARN, LOOKUP
+    from app.teams.roles import ALL_TOOLS
     from app.toolbox import tools, tools_at_work
     from app.toolbox.browser_tools import BROWSER_TOOLS
 
@@ -227,8 +227,8 @@ def registry():
             s["function"]["name"] for s in (group.values() if isinstance(group, dict) else group)
         }
     found |= set(ALL_TOOLS) | set(tools_at_work.AT_WORK_TOOLS)
-    # (Dispatched through constants, not by a literal name: `_tool_call_4`'s, the look-ups.)
-    found |= set(tools.SERVING_TOOLS) | set(BROWSER_TOOLS) | {LEARN, LOOKUP}
+    # (Dispatched through constants, not by a literal name: `_tool_call_4`'s.)
+    found |= set(tools.SERVING_TOOLS) | set(BROWSER_TOOLS)
     for source in Path(candidates_plans.__file__).parent.glob("*.py"):
         code = source.read_text(encoding="utf-8")
         found |= set(re.findall(r'request\.name == "(\w+)"', code))
@@ -253,7 +253,6 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "read_notes",
         "read_backlog",
         "recall",
-        "lookup",  # (a knowledge's pages, read: k-uzman-kutucuk, a tile since)
     )
     own_reads = ("show", "recall_output", "read_attachment", "use_skill")  # (no script of one)
     opens = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")

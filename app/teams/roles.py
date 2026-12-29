@@ -55,11 +55,6 @@ DIAGRAM = ("diagram_image",)
 # since 0.2.0: a task is added or changed at once, on the record, for the user to remove or reopen.
 # The Lead holds every tool by default; its tiles say only what it is offered itself - a sub-agent
 # is bounded by its own role's (`effective_tools`, `AgentRunner._caps`).
-# Tiles that work only where the role uses a knowledge here (`knows`): offered only then
-# (`AgentRunner._open_agent`). lookup reads that knowledge's pages; learn (an expert's: a role that
-# uses one in full) reads its sources again.
-LEARN = "learn"
-LOOKUP = "lookup"
 ALL_TOOLS = (
     *READ,
     *WRITE,
@@ -79,18 +74,11 @@ ALL_TOOLS = (
     "add_task",
     "change_task",
     "assess_task",
-    LEARN,
-    LOOKUP,
     "post_note",
     "read_notes",
     "remember",
     "recall",
 )
-# The tiles an expert is made with (Agents → Expert), as ticked tiles the user may untick: to look
-# its knowledge up, to learn it again, and to ask "Not in my documents - allow a web search?"
-# (`knowledge.brief`). A role given a knowledge later gets lookup ticked (and learn, in full:
-# `knowledge_page.use`).
-EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
 # KOLONİ's own tools the user may switch off on the Tools page, every one it shows: no agent is
 # then given it, whatever its role lists - as if every role's tile were unticked (`_lead_tools`,
 # `_caps`), and one switched off in the middle of an answer is offered and run no more (`_offered`,

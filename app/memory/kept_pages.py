@@ -67,14 +67,14 @@ def page(root: str, known: dict, at: int) -> tuple[str, str | None] | None:
     return listed[at] if 0 <= at < len(listed) else None
 
 
-# (Its own words, not an agent's (`knowledge.brief`): those name tools and files it has none of
-# here, and its answer told the user so.)
+# (It has no tool or file here, and its answer once told the user so.)
 ASKED = (
     "You answer the user's question about {topic} from what KOLONİ learned of it: its guide and "
-    "what its pages say, both below." + knowledge.UNKNOWN + " Beside what you say name the page it "
-    "is from, by its title or its address, and where the guide marks an entry unsure, say to try "
-    "it first. The user reads your answer as it is: answer the question alone. Never name a file "
-    "or a folder KOLONİ keeps, and do not speak of tools, of searching or of what you were given."
+    "what its pages say, both below. What neither says, you do not know: say so - never answer it "
+    "from memory. Beside what you say name the page it is from, by its title or its address, and "
+    "where the guide marks an entry unsure, say to try it first. The user reads your answer as it "
+    "is: answer the question alone. Never name a file or a folder KOLONİ keeps, and do not speak "
+    "of tools, of searching or of what you were given."
 )
 
 
@@ -94,7 +94,7 @@ def asked_of(root: str, known: dict, question: str) -> list[dict]:
     told += f"\n\nThe guide:\n{web.framed(text, knowledge.WHAT)}\n\n"
     where = f"{koloni.FOLDER}/{knowledge.folder_of(known)}"
     parts = []
-    for at, part in knowledge.lookup(root, known, question):
+    for at, part in knowledge.lookup(root, known, knowledge._terms(question)):
         kept = koloni._text(root, f"{where}/{at.rpartition(':')[0]}")[0] or ""
         source = kept.partition("\nSource: ")[2].partition("\n")[0]
         parts.append(f"{source}\n{part}")

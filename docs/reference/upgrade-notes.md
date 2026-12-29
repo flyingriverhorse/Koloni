@@ -75,10 +75,22 @@ you left them as they came, switched on or off.
   you do not need it.
 - Old chats keep what those agents did. The Orchestrator cannot go on with such an agent; it opens another.
 - What an expert learned stays in the project's `.koloni/knowledge/` folder, but its role and its card under **Memory** ›
-  **Sources** go: to use it again, make an [expert](../agents/roles.md#a-new-role) in that project with the same topic,
-  **MLflow** or **Databricks**.
+  **Sources** go. To use it again, have its site learned there: `mlflow.org/docs/latest` or
+  `docs.databricks.com/aws/en`.
 - A slash command of your own that opens one of them: give it another role.
 - For any other role, press **New role** on **Agents**.
+
+**There are no expert roles any more.** What a project has learned is open to every agent of it, so no role is given it
+([how](../knowledge.md#how-agents-look-things-up)).
+
+- A role you made with **An expert** stays, with its name, instructions, model and other tools. Its **Knowledge** tab and the
+  tools **Learn** and **Look up** go; **Recall** looks things up now, and a role that had **Look up** has it.
+- What was learned stays under **Memory** › **Sources**. A source with no model under **Learn with** gets the one you had
+  picked for a role that used it, the first of its **Try first** list if it had one. With none picked there, it learns with the
+  Orchestrator's model: look at it before you press **Learn again**.
+- **Learn again weekly** and **Agents may search the web when it has no answer** are gone. An expert that had the
+  second on can still search: **Search the web** is ticked on it now. To learn a source again, press **Learn again** or ask the
+  Orchestrator.
 
 **The Orchestrator no longer makes roles.** You make them, on **Agents** ([a new role](../agents/roles.md#a-new-role)).
 Roles an agent made before stay and are your own. The page no longer marks them.
@@ -108,9 +120,12 @@ each reads it when its work is of that kind ([Skills](../tools/skills.md)). Look
 
     **Attachments**: `save_to_project` on a message does nothing now, and an attachment has no `keep_in_project`.
 
-    **Knowledge**: `max_usd` is neither taken nor given any more, and `requests` is not given. A request that still sends it is refused (422).
+    **Knowledge**: `max_usd`, `weekly` and `search_answering` are neither taken nor given any more: a request that still sends
+    one is refused (422). `requests` and `used_by` are not given. `PUT` and `DELETE /api/knowledge/{knowledge_id}/roles/{role_id}` are gone.
 
-    **Roles**: `created_by_agent` and `skills` are gone from the answers, and `create_role` is no tool to give a role.
+    **Roles**: `POST /api/roles/experts`, `GET /api/roles/{role_id}/knowledge` and `POST /api/roles/{role_id}/learn` are gone: use
+    `/api/projects/{project_id}/knowledge` and `/api/knowledge/{knowledge_id}`. `knows`, `skills` and `created_by_agent` are gone from the
+    answers, and `create_role`, `learn` and `lookup` are no tools to give a role.
 
     **Skills**: in `GET /api/record`, `skills` has rows only for agents that read the skill, without `used` and `in_brief`.
 
@@ -129,6 +144,7 @@ each reads it when its work is of that kind ([Skills](../tools/skills.md)). Look
 | 0263 | Deletes the money limit each knowledge had for a learning. Going back gives every one 0.5 USD. |
 | 0264 | Turns off each skill that no role had, and forgets which role had which. The scripts of a skill whose roles could not run commands no longer run without a look. |
 | 0265 | Forgets which attachments the box **Save these to the project too** was ticked for: the box is gone. What it saved stays in your project, and **Revert** still takes it back. |
+| 0266 | Makes an ordinary role of each expert: takes the tools **Learn** and **Look up** from every role (one left with no tool gets **Recall**) and forgets which role used which knowledge. Words you wrote stay; a description KOLONİ wrote for an expert becomes one that is true. Ticks **Search the web** on an expert whose knowledge searched the web while answering. A knowledge with no model of its own keeps the one picked for a role that used it. Deletes its two switches, learned again weekly and searching while answering. Going back gives no role its knowledge again. |
 
 ### 0.2.3
 

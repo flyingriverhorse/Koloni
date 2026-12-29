@@ -4,15 +4,16 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import Boolean, Column, MetaData
+from sqlalchemy import JSON, Boolean, Column, MetaData
 
 from app.config import REPO_ROOT
 from app.db.models import Base, Role, in_the_models
 from app.db.session import make_engine
 
-# The roles before 0262: a column more, which must be given.
+# The roles before 0262 and 0266: a column more each; 0262's must be given.
 ROLES_THEN = Role.__table__.to_metadata(MetaData())
 ROLES_THEN.append_column(Column("created_by_agent", Boolean, default=False))
+ROLES_THEN.append_column(Column("knows", JSON, default=list))
 
 
 def _config(db) -> Config:

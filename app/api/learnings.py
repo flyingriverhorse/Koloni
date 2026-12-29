@@ -42,11 +42,7 @@ async def undo_learning(message_id: str, request: Request, session: Session = De
     if project is None or row is None:
         raise HTTPException(409, "it is gone from Memory's sources already")
     root, known = project.root_path, knows.knowledge_of(row)
-    if (
-        knowledge.learning(root, known)
-        or learning.users(session, row)
-        or learning.stamp(root, row) != made
-    ):
+    if knowledge.learning(root, known) or learning.stamp(root, row) != made:
         raise HTTPException(
             409, f"{row.topic} was changed or learned again since: remove it on Memory › Sources"
         )

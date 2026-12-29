@@ -262,6 +262,9 @@ def test_the_git_section_of_a_clis_instructions():
     branch = git_prompt("main", in_copy=True, reports=False, own="koloni/coder")
     assert GIT_ON_BRANCH.format(own=quoted("koloni/coder")) in branch
     assert GIT_TAKE_IN not in git_prompt("main", in_copy=False, reports=False)
+    # Whoever commits in the project itself asks for a name git has not; on a branch it is KOLONİ's.
+    assert "ask the user which name and e-mail" in lead and "an account's" in lead
+    assert "an account's" not in branch and "an account's" not in said
     for one in (said, lead, branch):
         assert "KOLONİ does that" not in one and "ask first" not in one and "ask_user" not in one
     assert "no branch" in git_prompt("", in_copy=False, reports=False)

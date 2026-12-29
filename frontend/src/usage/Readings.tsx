@@ -413,8 +413,8 @@ export function HowReading() {
         is read from the cache.
       </p>
       <p className="usage-note">
-        What KOLONİ asks a model outside any message (the day in words, an expert’s guide, a Check that runs a CLI)
-        shows as “KOLONİ itself”, in the totals and in KOLONİ’s budget.
+        What KOLONİ asks a model outside any message (the day in words, a guide learned, a Check that runs a CLI) shows
+        as “KOLONİ itself”, in the totals and in KOLONİ’s budget.
       </p>
       <div className="usage-note">
         Money is counted only where a model has a price: yours, or else models.dev’s. Cache reads and writes are counted

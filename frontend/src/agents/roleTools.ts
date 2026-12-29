@@ -1,20 +1,5 @@
 import type { BuiltinTool } from '../api/types'
 
-/** What an expert made on the Agents page is given (roles.py EXPERT_TILES with the reads): tiles like any role's, the user's to change. */
-export const EXPERT_TOOLS = [
-  'list_dir',
-  'read_file',
-  'search',
-  'view_image',
-  'ask_user',
-  'message_agent',
-  'post_note',
-  'read_notes',
-  'recall',
-  'learn',
-  'lookup',
-]
-
 /** The groups a role's tools are shown in, in this order. */
 export const TOOL_GROUPS = ['Files', 'Commands', 'Web', 'Browser', 'Computer', 'Team', 'To-do', 'Memory'] as const
 
@@ -287,21 +272,6 @@ export const ROLE_TOOLS: RoleTool[] = [
     line: 'at once; done with its evidence',
     hint: 'change a task of the To-do list',
   },
-  // k-uzman-kutucuk: tiles like any other; offered only where the role uses a knowledge here.
-  {
-    name: 'learn',
-    group: 'Memory',
-    label: 'Learn',
-    line: 'read its sources again',
-    hint: 'read the sources of the knowledge it uses in full again and write its guide (an expert’s)',
-  },
-  {
-    name: 'lookup',
-    group: 'Memory',
-    label: 'Look up',
-    line: 'in its knowledge’s pages',
-    hint: 'look a question up in the pages of the knowledge it uses',
-  },
   {
     name: 'post_note',
     group: 'Team',
@@ -327,8 +297,8 @@ export const ROLE_TOOLS: RoleTool[] = [
     name: 'recall',
     group: 'Memory',
     label: 'Recall',
-    line: 'look in memory',
-    hint: "look in the project's memory and in what was said in earlier messages",
+    line: 'memory and learned sources',
+    hint: "look in the project's memory, in what was said in earlier messages and in what the project has learned (Memory › Sources)",
   },
 ]
 

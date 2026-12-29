@@ -30,12 +30,21 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
     already. It also keeps a branch's reflog, which a pull request's push reads its own commits
     by (`app.git.remote._made_on`). A branch's worktree is the user's own repository: its hooks
     and settings, and a `core.hooksPath` in the tree (husky's), which the agent can write. It
-    uses GIT_CONFIG_PARAMETERS, not GIT_CONFIG_COUNT/KEY/VALUE: GIT_CONFIG_KEY_0 is a secret by
-    its name (`app.shell.commands.secret_name`), held back where its count is not - and git stops
-    at a count with no key. It does not set `safe.bareRepository=explicit`, as KOLONİ's own git
-    has it: a project's tests that use a bare repository by its folder (`git -C remote.git log`)
-    would fail in a copy (measured), and what such a repository's config could run (hooks,
-    fsmonitor) is off here."""
+    uses GIT_CONFIG_PARAMETERS, not GIT_CONFIG_COUNT/KEY/VALUE: whatever holds back a variable
+    with KEY in its name for a secret (KOLONİ did) leaves the count, and git stops at a count with
+    no key. It does not set `safe.bareRepository=explicit`, as KOLONİ's own git has it: a
+    project's tests that use a bare repository by its folder (`git -C remote.git log`) would fail
+    in a copy (measured), and what such a repository's config could run (hooks, fsmonitor) is off
+    here. Where git knows no user (`_nobody`), a commit is KOLONİ's: refused one,
+    an agent committed with the account's name and e-mail (`git -c user.email=...`, live). Said
+    first, so any name given to git goes before it. It runs git: blocking."""
+    from app import git  # (here: git's executors import commands, which imports copies)
+
+    # shortcut: a repository that a test of the project's makes in the tree commits as KOLONİ too,
+    # over a `user.name` of its own (git takes what it is given before a repository's settings);
+    # give it as a system config that includes the machine's own if a test is seen to fail so.
+    name, email = git.KOLONI_ID["GIT_AUTHOR_NAME"], git.KOLONI_ID["GIT_AUTHOR_EMAIL"]
+    koloni = f"'user.name={name}' 'user.email={email}'" if _nobody(tree) else None
     # shortcut: an empty core.hooksPath stops the hooks git finds in a folder, not hooks set in its
     # config (`hook.<name>.command` / `.event`: git 2.53 ran none, probed 21 Nov); turn those off
     # here too once a git that runs them is seen.
@@ -48,6 +57,7 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
             filter(
                 None,
                 [
+                    koloni,
                     env.get("GIT_CONFIG_PARAMETERS"),
                     ours,
                     "'core.fsmonitor=false'",
@@ -57,6 +67,21 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
             )
         ),
     }
+
+
+def _nobody(tree: Path) -> bool:
+    """Whether git knows nobody to commit as in a branch's worktree `tree`: asked of its project as
+    it is now - the user may have named themselves since the worktree was made. (A name in `env`
+    goes before what KOLONİ gives git.) Not for a copy that is no worktree."""
+    from app import git  # (here: git's executors import commands, which imports copies)
+
+    project = git._project_of(tree)
+    if project is None:
+        return False
+    try:
+        return git.identity(project) is None
+    except git.Refused:  # (git does not say)
+        return False
 
 
 def exclude(project: Path, lines: Sequence[str]) -> None:

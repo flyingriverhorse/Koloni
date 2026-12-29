@@ -589,7 +589,7 @@ class AgyClient(KeepsSessions, CodexNativeClient):
         if self.own_check:
             env = {**await asyncio.to_thread(agy_home.git_identity, Path(root)), **env}
         if git_env:
-            env = {**env, **git_env(env)}
+            env = {**env, **await asyncio.to_thread(git_env, env)}
         env |= {"USERPROFILE": str(home), "HOME": str(home)}
         # (An older agy, `cli_surface.checked`, is handed none: as a session it could do nothing.)
         if self.session and tools and not self.collaborates:

@@ -40,7 +40,6 @@ from app.extensions import mcp_client
 from app.judge import as_json, injection, no_room, outside_read, risk_judge
 from app.judge.risk_judge import CHANGED_AFTER, RUN_AGAIN
 from app.llm import raw
-from app.memory import knows
 from app.shapes.serialize import allowed_web_out
 from app.shell import command_facts
 from app.shell.command_facts import (
@@ -53,7 +52,6 @@ from app.shell.command_facts import (
     context_fact,
 )
 from app.shell.commands import hide_keys, web_rules_here
-from app.teams.roles import find_role
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.attached import SAVE_ATTACHMENT
@@ -328,16 +326,6 @@ class OutsideMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = project_of(session, conversation)
-            # An expert's search (while answering) is never paid for by the search: the user
-            # switched on something that costs.
-            expert = (
-                knows.known_here(
-                    session,
-                    find_role(session, ctx.role),
-                    (project.id if project is not None else None),
-                )
-                is not None
-            )
             # (The app's search and notices, a plain chat's too - it has no notify tool.)
             own = app_settings(session)
             search_url, order, search_agy = own.search_url, own.search_order, own.search_agy
@@ -347,7 +335,7 @@ class OutsideMixin:
             if name == "notify":
                 return await self._web_notify(ctx, args, on_desktop, title)
             if name == "web_search":
-                return await self._web_search(ctx, args, expert, search_url, order, search_agy)
+                return await self._web_search(ctx, args, search_url, order, search_agy)
             if name == "read_page":  # a bare GET's rules, all of them (`web.read_page`)
                 question = web.question_of(args.get("question"))  # (before anybody is asked)
                 args = {"method": "GET", "url": args.get("url"), "question": question}
@@ -390,7 +378,6 @@ class OutsideMixin:
         self: "AgentRunner",
         ctx: Ctx,
         args: dict,
-        expert: bool,
         search_url: str | None,
         order: str,
         search_agy: bool,
@@ -400,7 +387,6 @@ class OutsideMixin:
         if not isinstance(query, str) or not query.strip():
             raise ToolError("missing required argument: query")
         query = web.query_of(query)
-        # (the expert's search costs nothing: `paid=not expert`)
         # A search the API made is paid for in tokens: they are this agent's.
         return "succeeded", await web.search(
             query,
@@ -408,7 +394,6 @@ class OutsideMixin:
             order,
             lambda sent, made: self._count_tokens(ctx, sent, made, step=False),
             agy=search_agy,
-            paid=not expert,
         )
 
     async def _send_judged(
@@ -550,7 +535,7 @@ class OutsideMixin:
         # Told the copy's path (`MCP_IN_A_COPY`), its git there is given what the agent's
         # commands' is: no hook of the repository's (`copies.git_env`).
         copy = self._copies.get(self._works_in(ctx) or "")
-        git = copies.git_env(copy.root, server.env) if copy is not None else {}
+        git = await asyncio.to_thread(copies.git_env, copy.root, server.env) if copy else {}
         client = self._servers.get(key)
         # One started before the user changed the server is the program before: ended - and one
         # started before its agent had a copy, or in another.

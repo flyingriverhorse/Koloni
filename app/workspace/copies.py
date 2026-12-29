@@ -407,7 +407,7 @@ def _scan(
             ):
                 continue
             # (A repository's code a knowledge keeps - thousands of files to read, never to
-            # change - is linked as the dependencies are: its expert reads it from a copy too.)
+            # change - is linked as the dependencies are: it is read from a copy too.)
             if (name.casefold() in LINKED or is_kept_code(relative.split("/"))) and (
                 link or entry.is_dir(follow_symlinks=False)
             ):

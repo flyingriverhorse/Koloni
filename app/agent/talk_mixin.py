@@ -25,7 +25,6 @@ from app.agent.words import ANSWER_TOOLS, CANT_UNDO, FROM, NOT_HEARD, NOTES_STEE
 from app.db.models import (
     Agent,
     BoardPost,
-    Conversation,
     Merge,
     Message,
     Run,
@@ -37,7 +36,6 @@ from app.judge import injection
 from app.llm import models_dev
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN, Delivery
 from app.llm.providers import list_providers
-from app.memory import knows
 from app.shapes.serialize import board_post_out, message_out
 from app.shell import command_wait
 from app.shell.command_runner import longest_seconds
@@ -45,8 +43,6 @@ from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
 from app.teams.roles import (
-    LEARN,
-    LOOKUP,
     closed,
     find_role,
     list_roles,
@@ -335,7 +331,6 @@ class TalkMixin:
             show and "show" not in off,
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
-        schemas = knows.one_look_up(schemas)  # (one look-up tool)
         schemas = lead_questions.offered(ctx, schemas)  # (a sub-agent's ask_user)
         if "spawn_agent" in off:  # (it invites those there are)
             schemas = [
@@ -409,7 +404,7 @@ class TalkMixin:
 
     def _off_told(self: "AgentRunner", session, ctx: Ctx, run: Run | None, off) -> str:
         """`roles.off_told` of the tools in `off` this agent would have now: a plain chat, a plan
-        answer, a reply and a role that uses no knowledge have fewer than the role's tiles."""
+        answer and a reply have fewer than the role's tiles."""
         from app.agent import PLAN_TOOLS  # (it imports this module)
 
         may = {*self._caps(ctx, frozenset())}
@@ -417,9 +412,6 @@ class TalkMixin:
             may &= {*PLAN_TOOLS}
         if ctx.answering or ctx.discussion:
             may &= ANSWER_TOOLS
-        project_id = session.get_one(Conversation, ctx.cid).project_id
-        if not knows.used_here(session, find_role(session, ctx.role), project_id):
-            may -= {LEARN, LOOKUP}
         return off_told(session, ctx.role, off & may)
 
     def _earlier(self: "AgentRunner", ctx: Ctx) -> list[topics.Earlier]:

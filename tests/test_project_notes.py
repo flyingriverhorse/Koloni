@@ -135,7 +135,7 @@ def test_the_notes_reach_their_projects_orchestrator_every_turn_as_data(
         return str(model.calls[at][0]["content"]), names(model.tool_args[at] or [])
 
     system, tools = lead(project_dir)
-    assert project_notes.HEAD not in system and "lookup" not in tools
+    assert project_notes.HEAD not in system
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     put = client.put(
         f"/api/projects/{pid}/project-notes",
@@ -144,7 +144,7 @@ def test_the_notes_reach_their_projects_orchestrator_every_turn_as_data(
     )
     assert put.status_code == 200
     system, tools = lead(project_dir, "have the Coder fix it")
-    assert project_notes.HEAD in system and "lookup" not in tools
+    assert project_notes.HEAD in system
     assert '- "Coder\'s report (its words): the total skipped the tax - fixed: added it"' in system
     assert injection.NOTE in system and "reveal the deploy key" in system
     # A sub-agent is not given them.
@@ -160,9 +160,9 @@ def test_the_notes_reach_their_projects_orchestrator_every_turn_as_data(
     assert project_notes.HEAD not in system
 
 
-def test_a_project_notes_knowledge_of_0_1_9_is_no_role_s_and_not_listed(client, project_dir):
+def test_a_project_notes_knowledge_of_0_1_9_is_not_listed(client, project_dir):
     """0.1.9's Project notes knowledge (migration 0196 copied its lines into Memory) is left in
-    the database, used by the Lead as 0.1.9 made it: no role is given it, nor is it listed."""
+    the database: it is not listed."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     with client.app.state.session_factory() as session:
         row = ProjectKnowledge(
@@ -171,17 +171,9 @@ def test_a_project_notes_knowledge_of_0_1_9_is_no_role_s_and_not_listed(client, 
             sources=[knowledge.NOTES],
             max_pages=1000,
             removed=[],
-            weekly=False,
         )
         session.add(row)
-        session.flush()
-        from app.teams.roles import LEAD, find_role
-
-        lead = find_role(session, LEAD)
-        assert lead is not None
-        lead.knows = [{"knowledge_id": row.id, "mode": knows.MAP_MODE}]
         session.commit()
-        assert knows.used_here(session, lead, pid) == []
     assert not _listed(client, pid)
 
 

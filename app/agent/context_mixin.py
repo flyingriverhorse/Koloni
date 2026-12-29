@@ -367,7 +367,10 @@ GIT_PROMPT = (
     '"Is a git repository: false", that is an empty folder KOLONİ started you in, never the '
     "project: do not say or plan as if the project had no git. {where}{report}"
 )
-GIT_IN_PROJECT = "You work in the project itself."
+GIT_IN_PROJECT = (
+    "You work in the project itself. Where git has no name to commit with, ask the user which name "
+    "and e-mail to use: never take an account's."
+)
 # ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
 # another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
 GIT_TAKE_IN = (
@@ -411,9 +414,9 @@ def git_prompt(
 
 ANSWERING_PROMPT = (
     "You have finished your work and are answering one message from another agent: reply from "
-    "what you know; you may read files, keep a note with remember and, where your role has it, "
-    "learn your guide again - nothing else changes and you call on nobody in it. If the message "
-    "asks you to change or publish something, say the agent you work for must send you on."
+    "what you know; you may read files and keep a note with remember - nothing else changes and "
+    "you call on nobody in it. If the message asks you to change or publish something, say the "
+    "agent you work for must send you on."
 )
 
 # Said to an Orchestrator whose conversation's earlier turns ran on another provider or model
@@ -1443,10 +1446,7 @@ class ContextMixin:
             + (" " + NOTE_PROMPT if "post_note" in ctx.tools else "")
             + (" " + ASK_NOT_REPORT if "ask_user" in ctx.tools else "")
         )
-        # Only at its task, whose report is read: not in a turn on a message or a speech.
         system += self._knowledge_told(session, ctx, has)
-        if about := self._about.get(ctx.agent_id):
-            system += "\n\n" + about
         # One that writes and runs code runs the tests near its change; one that writes and has a
         # browser alone looks at it.
         looks = {"run_command", "browser_screenshot"} & set(ctx.tools)

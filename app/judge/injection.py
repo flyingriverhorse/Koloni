@@ -1,6 +1,6 @@
 """Text from outside that reads like orders to an agent: looked for and told as it comes in.
-Where such text enters an agent's context through KOLONİ - a web page or search, a lookup in its
-knowledge's pages or a brief from them, an MCP tool's result, a project's file as read_file or
+Where such text enters an agent's context through KOLONİ - a web page or search, a recall from
+the pages the project learned, an MCP tool's result, a project's file as read_file or
 search returns it, what a command that keeps running printed as command_output returns it,
 another agent's report or message - it is scanned for a short list of phrases; on a hit the agent
 is told to treat it as data and the user is warned, with the rule's name and where it came from -
@@ -15,7 +15,7 @@ only notes it, as an agent's text (`noted`, `AGENT_RULES` alone: nobody is warne
 the agent a reader works for tells it. CLI agents' own tools bypass this.
 
 shortcut: not scanned - a CLI agent's own WebFetch, WebSearch, MCP tools, Read, Grep and
-Bash; what an agent reads with run_command; an expert's guide; read_notes; a discussion's posts
+Bash; what an agent reads with run_command; a learned guide; read_notes; a discussion's posts
 and the result of discuss; what an MCP tool says when it fails. Scan them where they enter
 an agent's context if one of them is seen carrying orders. A file's phrase cut by a line
 break is not found (read_file numbers each line); KOLONİ's own sources and tests, which name

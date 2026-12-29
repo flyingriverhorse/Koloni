@@ -89,7 +89,7 @@ export async function dropRole(request: APIRequestContext, name: string) {
     expect((await request.delete(`/api/roles/${role.id}`, { headers: OWN })).ok()).toBe(true)
 }
 
-/** K-bilgi: a knowledge of the e2e's project taken off its Knowledge page (and its roles), by its topic. */
+/** A source of the e2e's project taken off Memory's Sources, by its topic. */
 export async function dropKnowledge(request: APIRequestContext, topic: string) {
   const made = await request.post('/api/projects', { data: { root_path: PROJECT_DIR }, headers: OWN })
   const pid: string = (await made.json()).id

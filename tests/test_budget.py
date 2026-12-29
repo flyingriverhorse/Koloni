@@ -255,18 +255,11 @@ def test_a_knowledge_learning_is_held_over_the_budget_like_a_new_turn(
     row = client.post(
         f"/api/projects/{pid}/knowledge", json={"topic": "Pay", "sources": ["docs/api.md"]}
     ).json()
-    role = client.post(
-        "/api/roles", json={"name": "Pay expert", "description": "", "tools": ["read_file"]}
-    ).json()
-    assert (
-        client.put(f"/api/knowledge/{row['id']}/roles/{role['id']}", json={"mode": "full"})
-    ).status_code == 200
-    for learn in (f"/api/knowledge/{row['id']}/learn", f"/api/roles/{role['id']}/learn"):
-        held = client.post(learn, json={"project_id": pid})
-        assert held.status_code == 409, held.text
-        assert held.json()["detail"] == (
-            "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it"
-        )
+    held = client.post(f"/api/knowledge/{row['id']}/learn", json={"project_id": pid})
+    assert held.status_code == 409, held.text
+    assert held.json()["detail"] == (
+        "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it"
+    )
     listed = client.get(f"/api/projects/{pid}/knowledge").json()
     assert not next(one for one in listed if one["id"] == row["id"])["state"]["learning"]
     going = client.post(

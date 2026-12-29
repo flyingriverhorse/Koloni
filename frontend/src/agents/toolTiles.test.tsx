@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { KnowledgeItem, Provider, Role, RoleModel } from '../api/types'
+import type { Provider, Role, RoleModel } from '../api/types'
 import type { Props } from './AgentsPage'
 import { groupsHere, ROLE_TOOLS, switchedOff } from './roleTools'
 import { provider, role, show } from './testPage'
@@ -24,7 +24,7 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44 tools · 1 MCP server')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 42 tools · 1 MCP server')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
   expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 8')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
@@ -111,7 +111,7 @@ test('a save that fails puts the tile back as saved and says why', async () => {
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 42')
 })
 
 test('a tile is toggled from the keyboard', async () => {
@@ -177,25 +177,13 @@ test('a role with no server says none', async () => {
   expect(screen.queryByRole('button', { name: 'on Tools →' })).toBeNull()
 })
 
-test('0.1.0-ui: the texts the user named are gone from the Tools and Knowledge tabs', async () => {
-  const knowledge = [
-    { id: 'k1', project_id: 'p1', knowledge: { topic: 'Stripe' }, state: { learned: null } },
-  ] as unknown as KnowledgeItem[]
-  await open(coder, {
-    onOpenTools: vi.fn(),
-    projectId: 'p1',
-    knowledge,
-    onOpenKnowledge: vi.fn(),
-  })
+test('0.1.0-ui: the texts the user named are gone from the Tools tab', async () => {
+  await open(coder, { onOpenTools: vi.fn() })
   const panel = screen.getByRole('complementary', { name: 'Role Coder' })
   for (const gone of ['+ add a server on Tools', 'A click turns a tool or skill on or off', 'says why'])
     expect(panel).not.toHaveTextContent(gone)
   for (const gone of ['MCP servers', 'Skills', '+ add'])
     expect(within(panel).queryByText(gone, { exact: true })).toBeNull()
-  await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
-  expect(panel).not.toHaveTextContent('+ Add knowledge on the Knowledge page')
-  expect(panel).not.toHaveTextContent('A switch turns it on (as a map) or off and saves at once.')
-  expect(within(panel).getByRole('button', { name: 'Memory › Sources →' })).toBeInTheDocument()
 })
 
 test('a tool switched off on the Tools page is said to be, and the role keeps it (slice 61)', async () => {

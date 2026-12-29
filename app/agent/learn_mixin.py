@@ -148,7 +148,7 @@ def _checked(ws: Workspace, root: str, source: str, topic: str) -> dict:
     leads. ValueError or WorkspaceError says why not."""
     if folder := _local(source):
         ws.resolve(folder)
-    sent = Knowledge(topic=topic, sources=[source], search_answering=False).model_dump()
+    sent = Knowledge(topic=topic, sources=[source]).model_dump()
     known = knowledge.checked(sent, root=root)
     if folder := _local(known["sources"][0]):
         ws.resolve(folder)

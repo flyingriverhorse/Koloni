@@ -75,10 +75,6 @@ KOLONİ's own words, as they appear on screen.
 : Several agents talking one question through in rounds, with nobody changing anything meanwhile.
   An agent starts one; it has a token budget. See [Discussions](../agents/discussions.md).
 
-**Expert**
-: A role that uses a [knowledge](../knowledge.md#experts) in **Full**: its guide at each step (a CLI: once, as it starts), up to 12,000 characters.
-  What it may do is on its tiles, as for any role.
-
 **Fact**
 : On the canvas and in an agent's window: a learned sentence of the project's [memory](../memory.md), yours or an agent's.
 

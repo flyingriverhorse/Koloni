@@ -1,6 +1,6 @@
 """K-bilgi-repo: a public repository as a knowledge ("repo: https://github.com/<owner>/<name>"). On
 Learn it is cloned into a folder outside the project, with git hardened and its tree counted
-before it is written out; its code is scanned with no model (lookup answers where a name is
+before it is written out; its code is scanned with no model (recall answers where a name is
 defined and who calls it) and kept in the knowledge's folder as text - each file `<path>.md`, line
 for line - and its guide written from its docs, then from its most central code files: at most
 `max_code_files` new ones a learning, each Learn going on after the last. Nothing runnable of it is
@@ -358,11 +358,9 @@ def test_learning_keeps_its_code_as_text_and_writes_the_docs_guide_then_the_code
     assert all(one.endswith((".md", ".json", ".gitignore")) for one in everything), everything
     assert "code/graph.json" in everything
     # The scan answers where a name is defined and who calls it, by the file kept to read.
-    told = knows.looked_up(str(project_dir), [kept()], "who calls pay?")
+    told = knows.looked_up(str(project_dir), [kept()], "who calls `pay`?")
     assert f"{(KEPT / 'files').as_posix()}/core.py.md:4" in told and "main.py:5" in told
-    # Its expert is told where its code is kept, and to answer from its guide first.
-    brief = knowledge.brief(str(project_dir), kept())
-    assert f"{(KEPT / 'files').as_posix()}/<path>.md" in brief and "How the code works" in brief
+    assert "How the code works" in (knowledge.guide(str(project_dir), kept()) or "")
     # What it keeps is out of the project's git.
     ignored = (project_dir / FOLDER / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "pages/" in ignored and "code/" in ignored
@@ -547,7 +545,7 @@ def test_no_copy_look_search_or_git_status_goes_into_its_kept_code(project_dir):
     ws = Workspace(project_dir)
     found, *_rest = ws.search("needle")
     assert [one[0] for one in found] == [".koloni/knowledge/payments/pages/0001.md"]
-    # Searched in its own folder - as its expert does - it is found.
+    # Searched in its own folder it is found.
     inside, *_rest = ws.search("needle", f"{at}/files")
     assert len(inside) == 4
     # git status: left out by its path, whatever its .gitignore says.
@@ -633,4 +631,3 @@ def test_a_working_copy_reads_its_kept_code_framed_through_a_link(project_dir, t
         said = _kept_framed(ws, "read_file", {"path": at}, "1: needle = 1")
         assert said.startswith("[") and "1: needle = 1" in said and said != "1: needle = 1"
     assert _kept_framed(Workspace(project_dir), "read_file", {"path": "hello.py"}, "x") == "x"
-    assert "another project's code" in knowledge.brief(str(project_dir), kept())

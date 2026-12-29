@@ -704,7 +704,7 @@ function nextStep(all, tools = [], model = '') {
   // To-do's rough note, Split into tasks (6 Nov; on the Work page): the note as a goal, two stories and three tasks.
   if (String(messages[0].content).startsWith("You are asked one thing: to write the user's note as To-do tasks"))
     return say(JSON.stringify(TASKS_PO))
-  // Asked to write an expert's guide from what it read (K-uzman): a short one, from its file.
+  // Asked to write a source's guide from what was read: a short one, from its file.
   if (String(messages[0].content).startsWith('You are asked one thing: to write a short guide')) {
     return say(
       '## What it offers\n- `pay(amount)` takes a payment: no card form of your own · docs-uzman/pay.md · official\n## Pitfalls\n- Amounts are in cents · docs-uzman/pay.md · official',

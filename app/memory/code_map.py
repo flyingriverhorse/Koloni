@@ -7,9 +7,8 @@ const …`, `function name(`, `class X`'s methods, and `name(` (`this.name(` too
 It is kept in `.koloni/knowledge/code/`: `graph.json` (each file's symbols, imports and calls with
 its time, and the edges: a name's callers by file:line, a file's imports and importers, its tests)
 and `guide.md`, a line for each file (defines …, imported by …, tests: …). A rescan reads again
-only the files whose time changed. Agents have it as any knowledge: their look-up tool answers who
-calls a name or where it is defined (`lookup`), and a role that uses it as a map has a line in its
-brief for each name or file its task names (`about`).
+only the files whose time changed. Agents have it as any knowledge: recall answers who calls a
+name or where it is defined (`lookup`).
 shortcut: calls are matched by name only (any `x.save()` is a caller of every `save`), and a name
 defined twice is both - its callers are said "maybe"; follow the imports if that is seen to
 mislead."""
@@ -24,8 +23,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from app.memory import knowledge
-from app.toolbox import web
+from app.memory import _STOP_WORDS, knowledge
 from app.workspace import koloni, project_files
 from app.workspace.project_view import MAX_TOTAL_BYTES, UNREAD_FOLDERS
 from app.workspace.views import Refused
@@ -57,7 +55,6 @@ GENERATED = ("_pb2.py", "_pb2_grpc.py")
 MAX_GUIDE = 150_000
 MAX_LOGGED = 1_000  # files named in learned.json's list (the page's Pages)
 SHOWN = 6  # names in one list of a line, then "+N"
-MOST_NAMED = 5  # names and files of a task, a line each in its brief
 GITIGNORE = "# KOLONİ's scan of the code: made again by Scan again, not in the project's git.\n*"
 TEST_FOLDERS = frozenset({"tests", "test", "__tests__", "e2e"})
 NOT_CALLS = frozenset(
@@ -99,6 +96,11 @@ PY_IMPORT = re.compile(r"\s*(?:from\s+(\.*[\w.]*)\s+)?import(?=[\s(])\s*\(?\s*([
 CALL = re.compile(r"([A-Za-z_$][\w$]*)\s*\(")
 NAME = re.compile(r"[A-Za-z_$][\w$]*")
 WORD = re.compile(r"`([^`\n]{1,200})`|([\w$./-]+(?:\(\))?)")
+# A word that reads as code, not as a word of a language: a_name, aName, HTTPServer, a.name, a/path,
+# call().
+CODE_LIKE = re.compile(r"[_./]|\(\)$|[a-z0-9][A-Z]|[A-Z]{2}[a-z]")
+# Words any text has ("did", "who", "nasıl"): none says what a question is about (`asked_of`).
+COMMON = knowledge._terms(_STOP_WORDS)
 
 
 # --- the scan -------------------------------------------------------------------------------
@@ -422,13 +424,13 @@ def scan(
     text = (
         f"# This project's code\n\nKOLONİ scanned {len(files)} files of it ({symbols} "
         "symbols), with no model: a line for each file - what it defines (at which line), "
-        "imports and is imported by, and its tests, found by name. Ask recall (or lookup) who "
-        "calls a name or where it is defined.\n"
+        "imports and is imported by, and its tests, found by name. Ask recall who "
+        "calls a name you write in backticks, or where it is defined.\n"
     )
     for at, rel in enumerate(files):
         line = "\n- " + section(rel, found)
         if len(text) + len(line) > MAX_GUIDE:
-            text += f"\n- … {len(files) - at} files more: ask recall (or lookup)."
+            text += f"\n- … {len(files) - at} files more: ask recall."
             break
         text += line
     koloni.write(root, f"{WHERE}/{knowledge.GUIDE}", text)
@@ -530,29 +532,23 @@ def _read(root: str, where: str, _stamp: int) -> dict | None:
     )
 
 
-def _code_like(word: str) -> bool:
-    """Whether a word reads as code, not English: a name with _ or an inner capital, a call, a
-    dotted name, or a path (any word with a /)."""
-    return bool(
-        "_" in word
-        or word.endswith("()")
-        or "." in word
-        or "/" in word
-        or re.search(r"[a-z][A-Z]", word)
-    )
+def asked_of(question: str, strict: bool) -> tuple[set[str], int]:
+    """The words of a question that a part is found by, and how many of them it has at least: one -
+    or (`strict`) two, or the only one there is, those any text has (`COMMON`) not counted."""
+    asked = knowledge._terms(question) - (COMMON if strict else set())
+    return asked, 2 if strict and len(asked) > 1 else 1
 
 
-def named(text: str, found: dict, strict: bool) -> tuple[list[str], list[str]]:
-    """The names defined in the scanned code, and its files, that a text names: in backticks, as
-    a word that reads as code, or (not `strict`) as any word.
-    shortcut: a plain word names a symbol only in a question (`strict` off), so a task that says
-    "run" or "main" is not taken for a function of that name."""
+def named(text: str, found: dict, strict: bool = False) -> tuple[list[str], list[str]]:
+    """The names defined in the scanned code, and its files, that a question names: in backticks or
+    as any word (`strict`: as one that reads as code - "what name did they choose" is not about a
+    function `name`)."""
     defined = _defined(found["files"])
     names, files = [], []
     for quoted, word in WORD.findall(text):
-        word = (quoted or word).strip().removesuffix("()").rstrip(".,:;")
-        if not quoted and strict and not _code_like(word):
+        if strict and not quoted and not CODE_LIKE.search(word.rstrip(".,:;")):
             continue
+        word = (quoted or word).strip().removesuffix("()").rstrip(".,:;")
         if word.casefold().endswith(PYTHON + SCRIPT) or "/" in word:
             files += [rel for rel in found["files"] if rel == word or rel.endswith(f"/{word}")]
         elif word in defined and all(map(NAME.fullmatch, word.split("."))):
@@ -591,17 +587,19 @@ def _of(name: str, found: dict) -> tuple[list[str], list[str], list[str], int, s
     )
 
 
-def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]]:
+def lookup(
+    root: str, question: str, where: str = WHERE, strict: bool = False
+) -> list[tuple[str, str]]:
     """What the scan says of a question: for each name it names, where it is defined, its callers
     (file:line) and its tests; for each file it names, its line; with neither, the files' lines
     that share most of its words (at most three). Each under the place it is about, at most
     `knowledge.MOST_LOOKED_UP` parts of `knowledge.LOOKED_CHARS` characters; [] where there is no
-    readable scan. `where`: as `graph`'s."""
+    readable scan. `where`: as `graph`'s; `strict`: as `named`'s and `asked_of`'s."""
     found = graph(root, where)
     if found is None:
         return []
     try:
-        names, files = named(question, found, strict=False)
+        names, files = named(question, found, strict)
         parts = []
         for name in names:
             defs, callers, tests, more, maybe = _of(name, found)
@@ -617,7 +615,7 @@ def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]
             )
         parts += [(rel, section(rel, found)) for rel in files]
         if not parts:  # (a question in words: the files whose line shares most of them)
-            asked = knowledge._terms(question)
+            asked, least = asked_of(question, strict)
             scored = sorted(
                 (
                     (-len(asked & knowledge._terms(line)), rel, line)
@@ -626,7 +624,7 @@ def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]
                 ),
                 key=lambda one: one[:2],
             )
-            parts = [(rel, line) for score, rel, line in scored[:3] if score]
+            parts = [(rel, line) for score, rel, line in scored[:3] if -score >= least]
     except BROKEN:
         return []
     return [
@@ -675,32 +673,3 @@ def central(found: dict) -> list[str]:
             rel,
         ),
     )
-
-
-def about(root: str, task: str) -> list[str]:
-    """A line for each name and file of the code a task names (in backticks or as code): where it
-    is, its callers and its test - at most `MOST_NAMED` lines of 400 characters; [] where there is
-    no readable scan."""
-    found = graph(root)
-    if found is None:
-        return []
-    try:
-        names, files = named(task, found, strict=True)
-        lines = []
-        for name in names:
-            defs, callers, tests, more, maybe = _of(name, found)
-            lines.append(
-                f"`{name}` ({_listed(defs, 2)}): callers {len(callers) + more}{maybe}"
-                + (f" ({_listed(callers, 3)})" if callers else "")
-                + (f" · test {tests[0]}" if tests else "")
-            )
-        for rel in files:
-            by, tests = found["imported_by"].get(rel, []), found["tests"].get(rel, [])
-            lines.append(
-                f"{rel}: imported by {len(by)}"
-                + (f" ({_listed(by, 3)})" if by else "")
-                + (f" · tests {_listed(tests, 2)}" if tests else "")
-            )
-        return [web._line(line, 400) for line in lines[:MOST_NAMED]]
-    except BROKEN:
-        return []

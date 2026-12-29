@@ -10,7 +10,6 @@ from collections.abc import Collection
 from app.agent.plan_document import approved_steps
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
-from app.teams.roles import LOOKUP
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
@@ -170,7 +169,7 @@ ASKED_AGAIN = "asked again: its CLI's own request for it named more, and it ran 
 
 # What an agent may use in a turn taken to answer a message or to speak in a discussion:
 # it reads, looks in the project's memory and may keep a note there; it changes no file.
-ANSWER_TOOLS = READ_TOOLS | {"recall", "remember", LOOKUP}
+ANSWER_TOOLS = READ_TOOLS | {"recall", "remember"}
 
 # A minute of a turn's budget, in seconds.
 MINUTE = 60.0

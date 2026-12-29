@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { Category, KnowledgeItem, RecordRow, Role, RolesHistory } from '../api/types'
+import type { Category, RecordRow, RolesHistory } from '../api/types'
 import { recordLine } from './record'
 import { answer, cell, open, panel, provider, role, show } from './testPage'
 
@@ -26,7 +26,6 @@ const tester = role({
   builtin: false,
   mcp: ['github'],
   max_tokens: 4000,
-  knows: [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }] as Role['knows'],
 })
 const form = () => screen.getByRole('complementary', { name: 'New role' })
 const will = () =>
@@ -145,9 +144,7 @@ test('in the form, a tool switched off on the Tools page says so (slice 61)', as
 })
 
 test('a copy is filled from its role; what was refused of it is said, and the role is made all the same', async () => {
-  const pay = { id: 'k1', project_id: 'p1', knowledge: { topic: 'Pay' }, state: {} } as unknown as KnowledgeItem
-  const useKnowledge = vi.fn().mockRejectedValue({ detail: 'no such knowledge' })
-  const shown = show([coder, tester], { categories, knowledge: [pay], knowledgeActions: { useKnowledge } })
+  const shown = show([coder, tester], { categories })
   shown.onPatch.mockImplementation(async (id, change) => {
     if ('mcp' in change) throw { detail: 'unknown MCP server' }
     return shown.write(id, change)
@@ -162,10 +159,9 @@ test('a copy is filled from its role; what was refused of it is said, and the ro
   expect(answer('Safety stop').now).toBe('At 4,000 tokens')
   await userEvent.click(within(form()).getByRole('button', { name: 'Create role' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Made Tester copy; not given: its servers (unknown MCP server); Pay (no such knowledge)',
+    'Made Tester copy; not given: its servers (unknown MCP server)',
   )
   expect(shown.onPatch).toHaveBeenCalledWith('new', { mcp: ['github'] })
-  expect(useKnowledge).toHaveBeenCalledWith('k1', 'new', 'map')
   expect(shown.onCreate).toHaveBeenCalledTimes(1)
   expect(panel('Tester copy')).toBeInTheDocument()
 })

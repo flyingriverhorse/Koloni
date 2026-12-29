@@ -65,6 +65,11 @@ def _of_023(db):
     return cfg
 
 
+def _tools(row) -> list[str]:
+    """Its tools, but the two that go with 0266."""
+    return [one for one in json.loads(row["tools"]) if one not in ("learn", "lookup")]
+
+
 def _start(db) -> None:
     """As KOLONİ starts: what built-in role is missing is added."""
     with make_session_factory(make_engine(db))() as session:
@@ -86,7 +91,7 @@ def test_an_install_of_023_has_the_roles_a_new_one_has_and_back(tmp_path):
     after = _held(db)
     assert after["Worker"]["enabled"]
     assert {
-        name: (row["description"], row["instructions"], json.loads(row["tools"]), row["kind"])
+        name: (row["description"], row["instructions"], _tools(row), row["kind"])
         for name, row in after.items()
     } == {
         name: (spec.description, spec.instructions, list(spec.tools), spec.kind)

@@ -305,13 +305,6 @@ def test_signs_nobody_sees_are_no_part_of_a_name(make_client, wait_run, docs):
     assert listed.status_code == 200, listed.text
     (one,) = listed.json()
     assert one["knowledge"]["topic"] == "so ft.md"
-    # Nor may it search the web while answering: nobody ticked that.
-    assert one["knowledge"]["search_answering"] is False
-
-
-def test_a_topic_asked_for_in_the_chat_gives_no_leave_to_search_while_answering(docs):
-    known = learn_mixin._checked(None, str(docs), "research: card fees", "Card fees")
-    assert known["search_answering"] is False
 
 
 def test_one_that_fails_says_why_and_the_orchestrator_is_told(make_client, wait_run, docs):
@@ -388,7 +381,7 @@ def test_undo_takes_out_what_the_learning_made_and_nothing_else(make_client, wai
     assert client.post(path, headers=OWN).status_code == 409
 
 
-@pytest.mark.parametrize("since", ["changed", "learned again", "given to a role"])
+@pytest.mark.parametrize("since", ["changed", "learned again"])
 def test_undo_is_refused_once_it_is_not_as_the_learning_left_it(make_client, wait_run, docs, since):
     client, model = make_client([learns("docs"), text("ok"), text("done")])
     teaches(model, text(GUIDE))
@@ -398,10 +391,6 @@ def test_undo_is_refused_once_it_is_not_as_the_learning_left_it(make_client, wai
     guide = docs / ".koloni" / "knowledge" / "docs" / "guide.md"
     if since == "changed":
         guide.write_text("the user's words", encoding="utf-8")
-    elif since == "given to a role":
-        role = next(one for one in client.get("/api/roles").json() if one["name"] == "Coder")
-        path = f"/api/knowledge/{row.id}/roles/{role['id']}"
-        assert client.put(path, json={"mode": "map"}, headers=OWN).status_code == 200
     else:
         body = {"project_id": pid}
         assert client.post(f"/api/knowledge/{row.id}/learn", json=body, headers=OWN).is_success

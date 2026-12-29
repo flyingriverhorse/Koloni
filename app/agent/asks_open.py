@@ -22,7 +22,7 @@ from sqlalchemy import select
 from app.db.models import Agent, Message, Question, Run, ToolCall, now
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_session import LET_GO, LET_GONE, QUESTIONS
-from app.teams.roles import LOOKUP, ORCHESTRATOR
+from app.teams.roles import ORCHESTRATOR
 from app.teams.team import quoted
 from app.toolbox import web
 
@@ -40,7 +40,7 @@ HELD = LET_GO
 # of a model, another question - is refused, a tool added later too.
 WHILE_ASKED = frozenset(
     {
-        *("list_dir", "read_file", "search", "recall", "recall_output", LOOKUP, "use_skill"),
+        *("list_dir", "read_file", "search", "recall", "recall_output", "use_skill"),
         *("read_notes", "read_status", "read_backlog"),
         "agents_at_work",
     }

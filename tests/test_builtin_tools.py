@@ -5,22 +5,16 @@ alone, nothing changes."""
 from app.agent.planning_mixin import SWITCHED_OFF
 from app.db.models import Flag
 from app.teams.roles import COMPUTER, SWITCHABLE, tools_off
-from tests.kept_helpers import OWN, fake_search, offered_to
+from tests.kept_helpers import OWN
 from tests.test_attachment_agents import send, step, told_of_files
 from tests.test_attachments import attach
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as claude_start
-from tests.test_experts_scenarios import EXPERT
-from tests.test_knowledge_page import expert
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as codex_start
-from tests.test_spawn import begin, spawn
+from tests.test_spawn import spawn
 from tests.test_usage_scenarios import began
-
-# An expert that searches the web while it answers; one that learns from a search.
-SEARCHING = {**EXPERT, "knowledge": {**EXPERT["knowledge"], "search_answering": True}}
-RESEARCHER = {**EXPERT, "knowledge": {"topic": "Pay", "sources": ["research: pay webhooks"]}}
 
 
 def names(tools):
@@ -110,67 +104,6 @@ def test_http_request_switched_off_the_links_line_does_not_name_it(
     wait_run(client, cid, send(client, cid, "see https://stripe.com/docs", code["id"]))
     said = told_of_files(model.calls[0])["content"]
     assert "Links in the message are not read" not in said and "http_request" not in said
-
-
-def test_web_search_switched_off_an_expert_is_not_told_it_may_search(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [spawn("Pay expert", "what?", "e"), text("done")],
-            "Pay expert": [text("I do not know.")],
-        }
-    )
-    expert(client, project_dir, SEARCHING)
-    client.headers.update(OWN)
-    switch(client, "web_search", False).raise_for_status()
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
-    wait_run(client, cid, run_id)
-    assert "web_search" not in offered_to(model, "Pay expert")
-    assert "each search costs" not in model.calls_of["Pay expert"][0][0]["content"]
-
-
-def test_web_search_switched_off_an_expert_neither_gets_learn_nor_learns(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    searched = fake_search(monkeypatch, "https://a.test/hooks")
-
-    async def off_then_learn(on_delta):
-        # (Switched off while it works: written as the Tools page writes it.)
-        with client.app.state.session_factory() as session:
-            session.add(Flag(name="tool_off:web_search", value="1"))
-            session.commit()
-        return step("learn", {}, "l1")
-
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Pay expert", "learn", "e"),
-                text("done"),
-                spawn("Pay expert", "learn", "f"),
-                text("done"),
-            ],
-            "Pay expert": [off_then_learn, text("could not"), text("not learned")],
-        }
-    )
-    client.headers.update(OWN)
-    expert(client, project_dir, RESEARCHER)
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        content="have the Pay expert learn",
-    )
-    snap = wait_run(client, cid, run_id)
-    refused = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "l1")
-    assert refused["status"] == "failed"
-    assert "web_search is switched off on the Tools page" in refused["result"]
-    assert searched == []
-
-    # Opened while it is off, it is not given learn at all.
-    run_id = send(client, cid, "again")
-    wait_run(client, cid, run_id)
-    assert "learn" not in names(model.tool_args[-2])
 
 
 def test_a_row_of_a_tool_no_longer_switched_here_keeps_nothing_off(make_client, project_dir):
