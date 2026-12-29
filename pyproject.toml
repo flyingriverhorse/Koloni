@@ -35,6 +35,9 @@ dependencies = [
   "numpy>=2.3,<3",
 ]
 
+[project.scripts]
+koloni = "app.main:run"
+
 [project.optional-dependencies]
 dev = [
   "anyio>=4,<4.15",
@@ -56,6 +59,9 @@ docs = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "scripts/hatch_build.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -98,7 +98,7 @@ from app.api import (
 from app.api import git as source_control
 from app.api import settings as settings_api  # (`settings` is create_app's)
 from app.api.deps import CHANGED_SINCE, carries_key, require_own_origin
-from app.config import Settings, load_settings
+from app.config import INSTALLED, Settings, load_settings
 from app.db.models import Agent, Flag, McpServer, Project, Provider
 from app.db.session import (
     back_up_daily,
@@ -650,6 +650,11 @@ update.</p>
 """
 
 
+GUIDE_ONLINE = """<!doctype html><meta charset="utf-8"><title>KOLONİ guide</title>
+<h1>The guide is online</h1>
+"""
+
+
 # On the page key's origin: the theme's scripts may load more (mermaid, a lightbox, pyodide) from
 # a CDN - none is let in. 'unsafe-inline' for the theme's own inline scripts; frame-ancestors in
 # it keeps NoFrame from adding a second policy.
@@ -680,9 +685,9 @@ GUIDE_HEADERS = (
 def _serve_guide(app: FastAPI, site: Path) -> None:
     """The user guide `zensical build` made, at /guide/, without the page key: like the page, it
     is public, read-only and no API. Looked for at each request, so a build needs no restart;
-    where there is none, a 404 page says how to build it. A path with a backslash or a colon is
-    refused as text (404) before the file system is touched, and every answer under /guide/ carries
-    `GUIDE_HEADERS`."""
+    where there is none, a 404 page says how to build it, or where to read it online. A path with a
+    backslash or a colon is refused as text (404) before the file system is touched, and every
+    answer under /guide/ carries `GUIDE_HEADERS`."""
     files = StaticFiles(directory=site, html=True, check_dir=False)
     online = None
     with contextlib.suppress(OSError, tomllib.TOMLDecodeError, KeyError):
@@ -690,10 +695,9 @@ def _serve_guide(app: FastAPI, site: Path) -> None:
         online = tomllib.loads((site.parents[1] / "zensical.toml").read_text("utf-8"))[
             "project"
         ].get("site_url")
-    not_built = GUIDE_NOT_BUILT + (
-        f'<p>Or read it online: <a href="{escape(online)}">{escape(online)}</a></p>'
-        if online
-        else ""
+    # (An installed KOLONİ has no folder to build it in.)
+    not_built = (GUIDE_ONLINE if INSTALLED else GUIDE_NOT_BUILT) + (
+        f'<p>Read it online: <a href="{escape(online)}">{escape(online)}</a></p>' if online else ""
     )
 
     async def guide(scope, receive, send):

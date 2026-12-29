@@ -1,6 +1,7 @@
 """The server's settings: read from the environment once, at the start, by `load_settings`.
-`REPO_ROOT` is the checkout the app runs from; `LOCAL_SERVER` is where llama.cpp's llama-server
-is looked for before the Models page sets another."""
+`REPO_ROOT` is the checkout the app runs from, or where an installed one has the same files;
+`RUNTIME` is where it keeps its data unless told otherwise; `LOCAL_SERVER` is where llama.cpp's
+llama-server is looked for before the Models page sets another."""
 
 import hashlib
 import os
@@ -11,7 +12,35 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+
+def root_of(code: Path, prefix: str) -> Path:
+    """The folder that holds alembic/, frontend/dist and the rest: the checkout `code` (the folder
+    `app` is in), or, where that is an environment's site-packages, the environment itself
+    (`prefix`): the wheel puts them there (scripts/hatch_build.py). It is KOLONİ's own code either
+    way, its environment with it.
+    shortcut: an environment of its own only (`uv tool install`, a venv): `pip install --user` puts
+    them elsewhere and KOLONİ does not start; look there too if it is ever put on PyPI."""
+    return Path(prefix).resolve() if code.name == "site-packages" else code
+
+
+def user_data() -> Path:
+    """The folder programs keep a user's data in."""
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+
+
+def runtime_of(code: Path) -> Path:
+    """Where KOLONİ keeps its data unless KOLONI_RUNTIME_ROOT says: `runtime` in the checkout; for
+    an installed one a folder of the user's own, which no update or uninstall touches."""
+    installed = code.name == "site-packages"
+    return user_data() / "KOLONI" / "runtime" if installed else code / "runtime"
+
+
+_CODE = Path(__file__).resolve().parent.parent
+REPO_ROOT = root_of(_CODE, sys.prefix)
+RUNTIME = runtime_of(_CODE)
+INSTALLED = REPO_ROOT != _CODE
 # llama.cpp's llama-server: the one on PATH, else only its name - the Models page asks for
 # its full path - until another is set there (or by KOLONI_LOCAL_SERVER).
 LOCAL_SERVER = Path(shutil.which("llama-server") or "llama-server")
@@ -101,9 +130,10 @@ def drop_uvs_home() -> None:
 def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None = None) -> Settings:
     """The `Settings` of this start, from `env` (the process environment unless given) and the
     checkout at `repo_root` (`REPO_ROOT` unless given).
-    Every variable is optional; the ones read are KOLONI_RUNTIME_ROOT (default: `runtime` in the
-    checkout), KOLONI_PORT (8790), KOLONI_PAGE_KEY, KOLONI_MODEL_BASE_URL, KOLONI_MODEL_ID,
-    KOLONI_MODEL_API_KEY, KOLONI_DEV (`1`: Vite's origins are allowed too), KOLONI_CONTEXT_CHARS
+    Every variable is optional; the ones read are KOLONI_RUNTIME_ROOT (default: `RUNTIME`, or
+    `runtime` in the `repo_root` given), KOLONI_PORT (8790), KOLONI_PAGE_KEY,
+    KOLONI_MODEL_BASE_URL, KOLONI_MODEL_ID, KOLONI_MODEL_API_KEY, KOLONI_DEV (`1`: Vite's
+    origins are allowed too), KOLONI_CONTEXT_CHARS
     (240000), KOLONI_MODEL_STALL_SECONDS (120), KOLONI_MODEL_FIRST_TOKEN_SECONDS (900),
     KOLONI_HOST (127.0.0.1), KOLONI_DETECT_CLI and KOLONI_CATALOGUE_REFRESH (those two: `0`
     turns it off), KOLONI_SEARCH_SECONDS (20),
@@ -114,7 +144,7 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
     out of it: no agent's process inherits it. Nor uv's PYTHONHOME (`drop_uvs_home`)."""
     env = os.environ if env is None else env
     root = repo_root or REPO_ROOT
-    runtime = Path(env.get("KOLONI_RUNTIME_ROOT") or root / "runtime")
+    runtime = Path(env.get("KOLONI_RUNTIME_ROOT") or (root / "runtime" if repo_root else RUNTIME))
     port = int(env.get("KOLONI_PORT") or 8790)
     page_key = env.get("KOLONI_PAGE_KEY") or None
     if env is os.environ:

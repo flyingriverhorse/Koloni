@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from app.config import REPO_ROOT, is_local
+from app.config import RUNTIME, is_local
 from app.llm import models_dev
 from app.llm.model_cli import CliStepClient, level_in_name
 from app.llm.model_client import EFFORTS
@@ -32,7 +32,7 @@ from app.llm.providers import (
 _CATALOGUE = json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))
 # The user's own catalogue, read after this one (catalog.local.example.json):
 # by a fill, the offered names, the Lead's notes and a model's facts (its tier and levels).
-LOCAL = REPO_ROOT / "catalog.local.json"
+LOCAL = RUNTIME.parent / "catalog.local.json"  # (the checkout's own folder)
 # What each tier is for, in KOLONİ's words: the note a fill copies for a model of that tier.
 NOTES: dict[str, str] = _CATALOGUE["notes"]
 _RANK = {"strongest": 0, "balanced": 1, "fast": 2, None: 3}

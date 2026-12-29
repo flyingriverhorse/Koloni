@@ -1,13 +1,14 @@
 # Install
 
-KOLONİ runs from its source folder. You install a few tools once, then build and start it. In a hurry? The
-[Quick start](quick-start.md) has the same commands and goes on to a first piece of work.
+There are two ways: [two lines](#in-two-lines), or [from the source folder](#install-and-start), which needs a few tools
+more and lets you change KOLONİ's code. The [Quick start](quick-start.md) has the source folder's commands and goes on to
+a first piece of work.
 
 ## What you need
 
 - **Git**, on your `PATH`. KOLONİ uses it for every agent's branch.
-- **[uv](https://docs.astral.sh/uv/)** and **Python 3.12, 3.13 or 3.14**. uv installs KOLONİ's Python packages.
-- **Node.js 24**, to build the page.
+- Only for the source folder: **[uv](https://docs.astral.sh/uv/)**, **Python 3.12, 3.13 or 3.14**, and **Node.js 24** to
+  build the page. The two lines bring uv and Python themselves, and the page is already built.
 - **At least one model**, any of:
     - a CLI from the table below, installed and signed in **in your own terminal**. KOLONİ never signs in for you, and
       what it uses counts against your plan with that vendor;
@@ -32,6 +33,40 @@ KOLONİ runs from its source folder. You install a few tools once, then build an
 | Docker | The image was built and started. It is the least tested way to run KOLONİ. |
 
 Agents can use [the programs on your computer](../tools/computer.md) on Windows, and on a Mac as Experimental.
+
+## In two lines { #in-two-lines }
+
+The first line installs uv, the second KOLONİ:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    & "$HOME/.local/bin/uv" tool install --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+    ```
+
+=== "macOS and Linux"
+
+    ```bash
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ~/.local/bin/uv tool install --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+    ```
+
+Open a new terminal and type:
+
+```
+koloni
+```
+
+KOLONİ starts and opens in your browser, as [below](#install-and-start). Type `koloni` again each time you want to start
+it. You already have uv? The second line is enough, with plain `uv` where yours is in another folder.
+
+- **Your data** is in a folder of its own, which no update or uninstall touches: `%LOCALAPPDATA%\KOLONI\runtime` on
+  Windows, `~/.local/share/KOLONI/runtime` on macOS and Linux.
+- **To update**, stop KOLONİ first (Ctrl+C), then run the second line again with the new version's number in both places.
+  `uv tool upgrade` finds nothing new for a KOLONİ installed this way. If KOLONİ was still running on Windows, the install
+  stops halfway: stop KOLONİ and run the line again.
+- **To remove it**: `uv tool uninstall koloni-agent`. Your data stays; delete its folder yourself if you want it gone.
 
 ## Install and start
 
@@ -83,7 +118,7 @@ KOLONİ is open at http://127.0.0.1:8790/#key=…
 
 ### Where your data goes
 
-In `runtime/` inside KOLONİ's folder: the database, working copies, backups and logs. **API keys are stored there in plain
+In `runtime/` inside KOLONİ's folder ([installed in two lines](#in-two-lines): in a folder of your own): the database, working copies, backups and logs. **API keys are stored there in plain
 text**, so keep the folder private. To keep it elsewhere, set `KOLONI_RUNTIME_ROOT` before you start.
 
 ### Another port
@@ -110,7 +145,8 @@ Other settings from the shell, such as not opening the browser, are in
 ### This guide inside KOLONİ
 
 KOLONİ can serve this guide at `http://127.0.0.1:8790/guide/`, offline and for the version you run. The **Learn more →**
-links in its hints open it there. Build it once:
+links in its hints open it there. Installed [in two lines](#in-two-lines), they lead to the guide online instead. In the
+source folder, build it once:
 
 === "Windows (PowerShell)"
 

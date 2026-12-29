@@ -6,6 +6,9 @@ How to bring KOLONİ to the newest version, and how to keep a copy of your data 
 
 ## Updating
 
+Installed [in two lines](getting-started/install.md#in-two-lines)? The way to update is there. The steps below are for the
+source folder.
+
 1. Stop KOLONİ: press Ctrl+C in its window.
 2. In KOLONİ's folder, run the update script:
 

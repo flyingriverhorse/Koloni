@@ -8,6 +8,7 @@ import json
 import httpx2
 import pytest
 
+from app.config import REPO_ROOT
 from app.llm import catalog, models_dev
 from app.llm.model_client import OpenAICompatClient
 from tests.test_chat_flow import text
@@ -966,7 +967,7 @@ def test_the_page_says_the_users_catalogue_and_the_models_own_row_over_it(
 
 
 def test_the_example_catalogue_is_read(monkeypatch):
-    monkeypatch.setattr(catalog, "LOCAL", catalog.REPO_ROOT / "catalog.local.example.json")
+    monkeypatch.setattr(catalog, "LOCAL", REPO_ROOT / "catalog.local.example.json")
     told, why = catalog.local()
     assert why is None and told["providers"]["My service"][0]["efforts"] == ["low", "high"]
 

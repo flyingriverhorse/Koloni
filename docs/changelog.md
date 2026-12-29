@@ -9,6 +9,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
+- **Install**: KOLONİ can be installed in two lines, with no Node.js and no Python of your own, and started with `koloni`. Your data is in a folder that no update or uninstall touches. Installing from the source folder works as before ([docs](getting-started/install.md#in-two-lines)).
 
 ### Changed
 

@@ -38,7 +38,7 @@ import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from app.config import REPO_ROOT
+from app.config import REPO_ROOT, RUNTIME
 from app.shell import taken
 from app.shell.commands import (
     _CHAIN,
@@ -254,7 +254,7 @@ def _plain(path: str) -> str:
 def _roots(configured: str) -> tuple[str, ...]:
     """The runtime roots (the configured one - `configured`, else `runtime` in the checkout - and
     the checkout's own), each as given, as it really is and by its short name."""
-    given = [Path(configured) if configured else REPO_ROOT / "runtime", REPO_ROOT / "runtime"]
+    given = [Path(configured) if configured else RUNTIME, RUNTIME]
     return tuple(
         sorted(
             {
@@ -480,9 +480,7 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):
         return True
     really: dict[str, str] = {}
-    for _part, _word, spelt, landed in _places(
-        line, root, configured or str(REPO_ROOT / "runtime"), really
-    ):
+    for _part, _word, spelt, landed in _places(line, root, configured or str(RUNTIME), really):
         # (a word the shell builds or widens naming the database - a quoted text of words: none)
         if spelt and _DB.search(spelt) and not (_PLAIN.fullmatch(spelt) or _MARKED.search(spelt)):
             return True
@@ -512,7 +510,7 @@ def holders(
         return _plain(path) in roots if itself else _above(path, roots)
 
     configured = _configured(runtime)
-    roots, own = _roots(configured), configured or str(REPO_ROOT / "runtime")
+    roots, own = _roots(configured), configured or str(RUNTIME)
     taken_of: dict[str, list[str]] = {}
     found, really = [], {}
     for part, word, spelt, landed in _places(line, root, own, really):
@@ -696,14 +694,12 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     if (opened := _opened(line)) != line and any(
         spelt and landed and _opens_profile(part, landed)
         for part, _word, spelt, landed in _places(
-            opened, root or _NOWHERE, configured or str(REPO_ROOT / "runtime"), really
+            opened, root or _NOWHERE, configured or str(RUNTIME), really
         )
     ):
         return True
     parts: dict[str, list[tuple[str, str, str]]] = {}
-    for part, word, spelt, landed in _places(
-        line, root, configured or str(REPO_ROOT / "runtime"), really
-    ):
+    for part, word, spelt, landed in _places(line, root, configured or str(RUNTIME), really):
         if landed is None or spelt in ("", "\\"):  # (a `cd` alone; sh's escape of a `;`)
             continue
         if _opens_profile(part, landed):
@@ -830,7 +826,7 @@ def _koloni_words(
     `.k\\oloni` too, and what a shell is handed in quotes, `_opened`): (its part, the word, where it
     lands). A `cd`'s own, and what an echo only says and hands to nothing, are none."""
     root, really = root or _NOWHERE, {}
-    own = _configured(runtime) or str(REPO_ROOT / "runtime")
+    own = _configured(runtime) or str(RUNTIME)
     seen: set[tuple[str, str, str]] = set()
     for read in dict.fromkeys((line, re.sub(r"\\(?=[\w.])", "", line), _opened(line))):
         says = not _piped_on(read)
