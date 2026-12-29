@@ -255,7 +255,7 @@ def _when(case: dict, at: int) -> str:
 
 def day_said(case: dict) -> list[push_ask.Said]:
     """A day case's words in one timeline, oldest first, masked, as the product shows them
-    (`push_words.timeline`): each message's typed lines, which may ask - marked by which message
+    (`push_words.read`): each message's typed lines, which may ask - marked by which message
     it is (`_when`) -, its lines shown inside a fence, a quote or an indented block, and the lines
     the page marked as pasted, in the order they stand in it, each {"back": ...} word, where
     it came - which can only take an ask back -, and each {"asked": ..., "answer": ...}: a question

@@ -108,6 +108,8 @@ const held = {
 // (Only what the count reads of each record: its status, and a merge's files.)
 const records = <T>(...statuses: string[]) =>
   statuses.map((status, i) => ({ id: `x${i}`, run_id: 'r', agent_id: 'r', status, files: [] }) as T)
+/** A copy kept for Take in. */
+const copy = { ...records<ConvState['merges'][number]>('interrupted')[0], kept_in: 'C:/copies/x', files: [held] }
 
 test('every card that waits for the user is counted, of every kind, and nothing that does not wait', () => {
   const none = convState({ runs: [at], agents: [agent('r', 'waiting')] })
@@ -141,16 +143,9 @@ test('every card that waits for the user is counted, of every kind, and nothing 
       0,
     ],
     // (work to take in waits once its chat is at rest)
-    [{ merges: records<ConvState['merges'][number]>('pending') }, 0],
-    [{ ...rest, merges: records<ConvState['merges'][number]>('pending', 'applied', 'interrupted') }, 1],
-    // K-bekleyenler: one count with Ready for you's - a copy kept for Take in waits; a question asked again does not.
-    [
-      {
-        ...rest,
-        merges: [{ ...records<ConvState['merges'][number]>('interrupted')[0], kept_in: 'C:/copies/x', files: [held] }],
-      },
-      1,
-    ],
+    [{ merges: [copy] }, 0],
+    [{ ...rest, merges: [copy, ...records<ConvState['merges'][number]>('applied', 'interrupted')] }, 1],
+    // K-bekleyenler: one count with Ready for you's - a question asked again does not wait.
     [
       {
         questions: [

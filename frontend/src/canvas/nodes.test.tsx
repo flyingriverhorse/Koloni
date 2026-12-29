@@ -46,7 +46,6 @@ const coder: AgentData = {
   wrote: null,
   kind: null,
   sign: null,
-  signStopped: false,
   findings: null,
   inside: 0,
   summary: '3 tools · 2 commands · 1 file',

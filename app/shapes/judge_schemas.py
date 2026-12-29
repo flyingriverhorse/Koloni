@@ -12,7 +12,8 @@ class Judged(BaseModel):
     longer held: never the judge's), "unasked" (it ran where the judge could not look -
     no model, no answer to go by, every judge refused for want of room, KOLONİ's own look
     failing: `why` says so; `model` "") or "allowed" (before 0.2.1 alone: it ran on the user's
-    Allow on "Not done this turn", gone since - an old record reads as it was) or "off" (it ran with
+    Allow on "Not done this turn", gone since - an old record still loads, and its row says nothing
+    of it) or "off" (it ran with
     the judge's switch off, where the judge would have looked: `why` says so); "risky" on records
     from before 0.2.1 (a card). `facts`: what KOLONİ found on its own look and told the judge
     ("KOLONİ saw"). A push let go on the push question (0.2.1, one key) also has `quote` and
@@ -25,7 +26,7 @@ class Judged(BaseModel):
     or a hold of KOLONİ's own.
     The check of the user's words, gone in 0.2.0, kept records of `kind` "words" ("" before 0.1.9;
     `verdict` "run", "refuse" or "ask", on `quote` in `source`) and "said" (an "ask" whose card
-    quoted the user): such a record still loads, and its card is the plain one.
+    quoted the user): such a record still loads, and its row says nothing of it.
     `model` is who was asked; `seen` is the user's OK on a command that ran or was not run
     (Decided for you)."""
 

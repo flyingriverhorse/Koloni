@@ -216,23 +216,6 @@ test('an old chat’s checked message (from before Checked was removed) shows no
   expect(turn).toHaveClass('turn-words-end')
 })
 
-test('a night’s closing line, put on the turn before it, leaves that turn’s time as it was', () => {
-  // (KOLONİ puts "While you were away: …" on the conversation's last turn, hours after its answer.)
-  const night = {
-    ...assistantMessage('w', 'r', 'While you were away: 2 done - on the canvas'),
-    role: 'away' as const,
-    agent_id: null,
-    created_at: '2026-10-27T07:10:00',
-  }
-  const state = convState({
-    runs: [run('r', 'completed')],
-    agents: [agent('r', 'completed')],
-    messages: [userMessage('r', 'go'), { ...answer, created_at: AT }, night],
-  })
-  render(<MessageList {...handlers} state={state} />)
-  expect(screen.getByRole('article', { name: `Orchestrator, ${when(AT)}` })).toBeInTheDocument()
-})
-
 test('Copy writes the answer’s markdown and says Copied, once', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })

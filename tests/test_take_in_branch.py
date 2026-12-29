@@ -562,7 +562,6 @@ def test_a_stop_at_each_await_of_its_finish_keeps_a_card_with_its_commit(
     assert snap["runs"][0]["status"] == "cancelled"
     (merge,) = snap["merges"]
     assert merge["status"] == "kept" and merge["branch"]["name"] == "koloni/two"
-    assert merge["check"] is None  # (no test runs before take-in: 0.2.0)
     assert git(project_dir, "show", "koloni/two:lines.txt").splitlines()[1] == "TWO-agent"
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     assert line(project_dir) == "TWO-agent"
@@ -701,7 +700,7 @@ def test_a_branch_with_a_clash_waits_for_the_user(make_client, wait_run, project
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["check"] is None, merge
+    assert merge["status"] == "kept", merge
     answer = result_of(model_of(client), "t")
     why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
     assert answer == WAITS.format(why=why)
@@ -725,7 +724,7 @@ def test_a_branch_card_runs_no_test_before_take_in(make_client, wait_run, projec
         permission_mode="full_auto",
     )
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"] is None, merge
+    assert merge["status"] == "applied", merge
     assert snap["commands"] == [], snap["commands"]
     with client.app.state.session_factory() as session:  # (no command card of KOLONİ's own)
         from app.db.models import ToolCall
@@ -754,7 +753,7 @@ def test_a_stopped_branch_says_the_user_stopped_it(make_client, wait_run, projec
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["check"] is None, merge
+    assert merge["status"] == "kept", merge
     with client.app.state.session_factory() as session:
         assert (session.get_one(Merge, merge["id"]).branch or {}).get("by_user") is True
     model = model_of(client)
@@ -1321,7 +1320,7 @@ def test_at_full_auto_the_turn_ends_and_the_click_merges_later(
         permission_mode=level,
     )
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["check"] is None
+    assert merge["status"] == "kept"
     assert line(project_dir) == "two"
     done = client.post(f"/api/merges/{merge['id']}/approve")
     assert done.status_code == 200, done.text

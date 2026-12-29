@@ -31,7 +31,7 @@ export function readAgain(conv: ConvState, run: Run): string | null {
 
 /**
  * K-r152: a turn where some agents said their tokens and some did not - "≥ 277k tokens · 3 unknown", what was said and
- * how many did not say. Null where all said, or none did: `tokens(turnTokens(…))` says those.
+ * how many did not say. Null where all said, or none did: `tokensSaid` says those.
  */
 export function partTokens(conv: ConvState, run: Run, runs: Run[] = [run]): string | null {
   const agents = ranIn(conv, runs)
@@ -69,13 +69,6 @@ export function tokensShort(
 export function tokensSaid(parts: string | null, sent: number | null, wrote: number | null): string {
   const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
   return parts ?? (sent === null && wrote === null ? '–' : `in ${show(sent)} · out ${show(wrote)}`)
-}
-
-/** A token count the model reported, or "unknown" — never a made-up zero. */
-export function tokens(run: Pick<Run, 'input_tokens' | 'output_tokens'>): string {
-  if (run.input_tokens === null && run.output_tokens === null) return 'tokens unknown'
-  const show = (n: number | null) => (n === null ? 'unknown' : n.toLocaleString('en-US'))
-  return `in ${show(run.input_tokens)} · out ${show(run.output_tokens)}`
 }
 
 /**

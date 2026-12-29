@@ -187,7 +187,7 @@ function PlainRow({ row }: { row: Row }) {
           label={`${act.label} ${row.what}`}
           onClick={() =>
             makeWay(() => {
-              // See changes: the copy's own lines in the Workspace; Take in… and Look: the agent's window, where its card is.
+              // See changes: the copy's own lines in the Workspace; Look: the agent's window, where its card is.
               if (act.copy) useApp.getState().openFiles(`copy:${act.agentId}`)
               else useApp.getState().select(`agent:${act.agentId}`)
             })

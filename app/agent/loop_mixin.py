@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any, cast
 from sqlalchemy import func, or_, select
 
 from app import levels
-from app import memory as kept
 from app.agent import answers_out, asks_open, lead_questions, secret_cards
 from app.agent.cards import _goes_on, _in_its_chat
 from app.agent.context_mixin import _koloni_compacts, _older
@@ -36,7 +35,6 @@ from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
     Conversation,
-    FileChange,
     Message,
     Project,
     Provider,
@@ -57,13 +55,11 @@ from app.llm.model_client import (
 )
 from app.llm.model_session import CliSessionClient, SessionStop
 from app.llm.providers import mode_of, window_said
-from app.llm.told_changes import on_record
-from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.toolbox.tools import ToolError
-from app.workspace import in_trees, project_map
+from app.workspace import project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -200,11 +196,6 @@ EFFORT_AUTO_UNSENT = "KOLONİ's default for Auto, {level}: its model takes no le
 # Said on its record where a step was asked once more, with the same model, after a short
 # failure of its provider (`model_client.brief`); the last such step.
 RETRIED = "A step was asked again once, after a short failure of its provider: {why}"
-
-# How much of each thing said in the turn the summariser is given (`_turn_in_words`), and of
-# how many reports and files.
-SAID_TO_SUMMARISER = 4000
-LISTED_TO_SUMMARISER = 20
 
 
 def _kept_blocks(result: StepResult) -> dict | None:
@@ -520,59 +511,6 @@ class LoopMixin:
         except Exception as exc:  # a bug in the loop must not leave the run hanging
             self._interrupt_open_calls(run_id, cid)
             return "failed", f"internal error: {exc!r}"
-
-    @staticmethod
-    def _turn_in_words(session, ctx: Ctx) -> str:
-        """A turn as the summariser is given it: what was said in it - the message that started
-        it, the Orchestrator's answer, its agents' reports (`earlier.said_in`) - each in quotes
-        and cut to a size, and the names of the files that changed. Nothing a tool returned."""
-
-        def quote(said: str) -> str:
-            return quoted(
-                said
-                if len(said) <= SAID_TO_SUMMARISER
-                else said[:SAID_TO_SUMMARISER] + " " + kept.CUT
-            )
-
-        lines = [
-            f"The message of the trigger that started it: {quote(said)}"
-            for said in session.scalars(
-                select(Message.content).where(
-                    Message.run_id == ctx.run_id, Message.role == "trigger"
-                )
-            )
-        ]
-        said = earlier.said_in(session, ctx.run_id)
-        for agent, _at, words in said[:LISTED_TO_SUMMARISER]:
-            who = (
-                "The user's message"
-                if agent is None
-                else (
-                    "The Orchestrator's answer"
-                    if agent == ctx.name
-                    else f"The report of the agent {quoted(shown_name(agent))}"
-                )
-            )
-            lines.append(f"{who}: {quote(words)}")
-        files = sorted(
-            {
-                path
-                for path in session.scalars(
-                    select(FileChange.path).where(
-                        FileChange.run_id == ctx.run_id,
-                        FileChange.status == "applied",
-                        on_record(),
-                    )
-                )
-                if not in_trees(path)
-            }
-        )
-        if files:
-            lines.append(
-                "Files changed in the turn: "
-                + ", ".join(quoted(path) for path in files[:LISTED_TO_SUMMARISER])
-            )
-        return "\n".join(lines)
 
     def _force_fail(
         self: "AgentRunner", run_id: str, error: str, status: str = "failed"

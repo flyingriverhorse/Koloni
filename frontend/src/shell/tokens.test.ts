@@ -1,17 +1,7 @@
 import { expect, test } from 'vitest'
-import type { Run } from '../api/types'
 import { agent } from '../test-fixtures'
 import { money } from '../usage/cost'
-import { cached, cents, contextOf, spent, tokens } from './tokens'
-
-const run = (input: number | null, output: number | null) => ({ input_tokens: input, output_tokens: output }) as Run
-
-test('reported counts are shown; missing ones say unknown, never zero', () => {
-  expect(tokens(run(1204, 380))).toBe('in 1,204 · out 380')
-  expect(tokens(run(null, null))).toBe('tokens unknown')
-  expect(tokens(run(50, null))).toBe('in 50 · out unknown')
-  expect(tokens(run(0, 0))).toBe('in 0 · out 0')
-})
+import { cached, cents, contextOf, spent } from './tokens'
 
 test('what was read from a cache and written to it is told where known, and nothing where not', () => {
   const told = (read: number | null, written: number | null) =>

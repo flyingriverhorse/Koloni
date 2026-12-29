@@ -33,13 +33,13 @@ export function takenInLater(merge: Merge, merges: Merge[]): boolean {
 
 /**
  * What of an agent's changes did not reach the project, once that is settled: a line for
- * each such file, with why. Nothing while its card still asks (a kept copy's too), or when
+ * each such file, with why. Nothing while its card still asks (a kept copy), or when
  * all of it is in.
  */
 export function NotApplied({ merge, name }: { merge: Merge; name: string }) {
   // (A file that was never offered - `left_out` - is not a change of the agent's that was not applied.)
   const settled = merge.files.filter(f => f.state !== 'applied' && f.state !== 'left_out')
-  const left = merge.status === 'pending' || isKept(merge) ? [] : settled
+  const left = isKept(merge) ? [] : settled
   if (left.length === 0) return null
   return (
     // (A card that only tells: nothing waits on it.)

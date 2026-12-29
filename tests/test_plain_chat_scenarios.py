@@ -32,7 +32,7 @@ import pytest
 from alembic import command
 from sqlalchemy import func, select
 
-from app.db.models import BacklogTask, Compare, Memory, Merge
+from app.db.models import BacklogTask, Memory, Merge
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agy_agent import agy_app, read_record  # noqa: F401  (a fixture)
 from tests.test_budget_scenarios import PRICE
@@ -575,8 +575,8 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     assert moved.status_code == 200 and moved.json()["project_id"] == there, moved.text
 
 
-@pytest.mark.parametrize("kind", ["copy", "comparison", "backlog"])
-def test_a_chat_with_a_kept_copy_a_comparison_or_a_backlog_task_is_not_moved(
+@pytest.mark.parametrize("kind", ["copy", "backlog"])
+def test_a_chat_with_a_kept_copy_or_a_backlog_task_is_not_moved(
     make_client, wait_run, project_dir, tmp_path, kind
 ):
     client, _ = make_client([text("hi")])
@@ -597,8 +597,6 @@ def test_a_chat_with_a_kept_copy_a_comparison_or_a_backlog_task_is_not_moved(
                     kept_in="kept-1",
                 )
             )
-        elif kind == "comparison":  # (waiting for the user's choice of a side)
-            session.add(Compare(conversation_id=cid, sides=[]))
         else:
             session.add(
                 BacklogTask(

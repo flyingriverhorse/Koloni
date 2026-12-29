@@ -305,7 +305,7 @@ const toneOf = (status: AgentData['status']): Tone =>
  * off. Its work over and its job named, what it did stands behind the state, and gives way first (`Facts`).
  */
 function StateLine({ data, said }: { data: AgentData; said: string }) {
-  const sign = data.sign && <SignChip sign={data.sign} stopped={data.signStopped} />
+  const sign = data.sign && <SignChip sign={data.sign} />
   if (data.status === 'running') return <WorkingLine data={data} said={said} sign={sign} />
   const did = data.job && data.finished ? didOf(data) : []
   return (
