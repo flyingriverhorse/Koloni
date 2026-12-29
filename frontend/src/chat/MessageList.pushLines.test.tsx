@@ -4,8 +4,9 @@ import type { Message } from '../api/types'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
 
-// KOLONİ's own lines of an answer's pushes stay in sight beside its fold (`UNFOLDED`): a push not sent
-// (`push_ask.NOT_PUSHED`) and a force push that dropped commits of the remote's branch (`DROPPED_LINE`).
+// KOLONİ's own lines that stay in sight beside an answer's fold (`UNFOLDED`): a push not sent (`push_ask.NOT_PUSHED`),
+// a force push that dropped commits of the remote's branch (`DROPPED_LINE`), and what the candidates at work are
+// compared by, which the user may change while they work (`chat_candidates.STARTED`, `LOOKS`, `LOOKS_NOW`).
 
 const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
 
@@ -26,7 +27,11 @@ test.each([
   'Force pushed main to origin: it dropped 1 commit origin\'s main held: "README: a line from someone else".',
   "A force push of main to origin did not end well, but this repository's record of origin's branch shows it there: if it went, it dropped 1 commit origin's main held: \"theirs\".",
   'Force pushed main to origin: it dropped at least 1 commit origin\'s main held (this repository is a shallow clone: it cannot count further back): "theirs".',
-])('KOLONİ’s push line stays in sight beside the fold: %s', line => {
+  'Candidates started by the Orchestrator. It looks for: 1. "tags can be added". Write here to add or change one.',
+  'Evolve started by the Orchestrator.',
+  'The Orchestrator looks for: 1. "tags can be added". Write here to add or change one.',
+  'What it looks for now: 1. "tags can be added"; 2. "it works on a phone".',
+])('KOLONİ’s line stays in sight beside the fold: %s', line => {
   const state = done()
   const said: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }
   const { container } = render(<MessageList {...handlers} state={{ ...state, messages: [...state.messages, said] }} />)
