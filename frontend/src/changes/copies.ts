@@ -37,18 +37,6 @@ export function copyLine(state: Seen, agent: Agent): string | null {
   return owner.copy?.on_branch ? `works on branch ${owner.copy.on_branch}` : 'works in its own copy'
 }
 
-/**
- * Where a change is that was made in a working copy and is not in the project (yet):
- * "in Coder's copy". Null for every other change.
- */
-export function inCopyOf(state: Seen, change: Pick<FileChange, 'status' | 'agent_id'>): string | null {
-  if (change.status !== 'in_copy') return null
-  const agent = state.agents.find(a => a.id === change.agent_id)
-  const owner = agent && copyOwner(state, agent)
-  if (owner?.depth === 0) return 'in the turn’s copy'
-  return owner ? `in ${nameOf(owner)}'s copy` : 'in its copy'
-}
-
 /** The changes of an agent that wait for your decision, if any do. */
 export function pendingMerge(state: Pick<ConvState, 'merges'>, agentId: string): Merge | null {
   return state.merges.find(m => m.agent_id === agentId && m.status === 'pending') ?? null
@@ -81,9 +69,12 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record (made, a pull request, or why none). */
+/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record (made, put in without one, or a pull request - not one an old card only offered: nothing is drawn of that). */
 export const hasCard = (merge: Merge) =>
-  merge.status === 'pending' || isKept(merge) || merge.commit != null || merge.taken?.by === 'orchestrator'
+  merge.status === 'pending' ||
+  isKept(merge) ||
+  (merge.commit != null && merge.commit.state !== 'not_offered') ||
+  merge.taken?.by === 'orchestrator'
 
 /** What is shown as a card for an agent (`hasCard`). */
 export function cardMerges(state: Pick<ConvState, 'merges'>, agentId: string): Merge[] {

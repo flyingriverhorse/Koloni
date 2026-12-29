@@ -34,7 +34,6 @@ const data: AgentData = {
   wrote: null,
   kind: null,
   sign: null,
-  signStopped: false,
   findings: null,
   inside: 0,
   summary: '',

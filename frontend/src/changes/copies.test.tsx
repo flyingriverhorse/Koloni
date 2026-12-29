@@ -10,7 +10,7 @@ import { applyEvent, type ConvState, fromSnapshot } from '../state/applyEvent'
 import { agent, assistantMessage, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { AgentWindow } from '../agents/AgentWindow'
 import { CHANGE_LABEL } from './changeLabel'
-import { copyLine, copyOwner, inCopyOf, inProject, pendingMerge } from './copies'
+import { copyLine, copyOwner, inProject, pendingMerge } from './copies'
 import { MergeCard } from './MergeCard'
 import { NotApplied } from './NotApplied'
 
@@ -106,12 +106,7 @@ test('where an agent changes files: in its own copy, in the copy of the agent ab
   expect(copyLine(state, { ...coder, copy: undefined } as never)).toBeNull()
 })
 
-test('a change that is still in a copy says whose; one in the project says nothing of a copy', () => {
-  const [mine, helpers, leads] = state.fileChanges
-  expect(inCopyOf(state, mine)).toBe("in Coder's copy")
-  expect(inCopyOf(state, helpers)).toBe("in Coder's copy")
-  expect(inCopyOf(state, leads)).toBeNull()
-  // "Changes" counts what is in the project
+test('“Changes” counts what is in the project, not a change still in a copy', () => {
   expect(inProject(state.fileChanges).map(c => c.id)).toEqual(['f3'])
 })
 

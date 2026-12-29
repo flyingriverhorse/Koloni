@@ -137,7 +137,6 @@ export type BacklogDrafter = Schemas['BacklogDrafter']
 /** A model's tasks from the user's note, saved nowhere, and who wrote them. */
 export type BacklogDraft = Schemas['BacklogDraftOut']
 /** 0.1.8: a goal holds stories, a story holds tasks and bugs; a story's state comes from its tasks. */
-export type Goal = Schemas['GoalOut']
 export type Story = Schemas['StoryOut']
 export type StoryNote = Schemas['StoryNoteOut']
 export type TodoTree = Schemas['TodoTreeOut']
@@ -174,8 +173,6 @@ export type ProjectEntry = Schemas['ProjectEntryOut']
 export type Folders = Schemas['FoldersOut']
 /** One folder as the folder browser lists it (slice 86a): its path, its parts, the shortcuts, and the folders in it. */
 export type FolderBrowse = Schemas['FolderBrowseOut']
-/** Past what % of its window an agent KOLONİ compacts is summarised, in every project. */
-export type Compaction = Schemas['Compaction']
 /** K-cevap-dili: the language every agent writes in, in every project; null: Auto. */
 export type AnswerLanguage = Schemas['AnswerLanguage']
 /** 0.1.9: whom KOLONİ's judges ask - the user's Judge model, else the Fast tier's first - and what may be chosen. */

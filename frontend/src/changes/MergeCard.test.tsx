@@ -176,36 +176,11 @@ test('a merge that brought nothing new names no commit: none was made', () => {
   expect(said).not.toHaveTextContent('Committed')
 })
 
-test('a commit that is not offered says why, in one line where it would be', () => {
-  const why = 'the project folder is a subfolder of a git repository'
-  render(
-    <MergeCard
-      merge={merge({ ...taken, commit: { state: 'not_offered', message: why, sha: null } })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByRole('group', { name: "Commit of Coder's changes" })).toHaveTextContent(
-    `Not offered as a commit: ${why}.`,
-  )
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
-})
-
-test('an old card whose commit was offered before 0.2.0 shows one line - commit it with git - and no form', () => {
-  // (The server reads a stored "offered" as not offered, with why: `MergeCommitOut`.)
-  const why = 'gone in 0.2.0 - commit it with git'
-  render(
-    <MergeCard
-      merge={merge({ ...taken, commit: { state: 'not_offered', message: why, sha: null } })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByRole('group', { name: "Commit of Coder's changes" })).toHaveTextContent(
-    'The commit this card offered is gone in 0.2.0 - commit it with git.',
-  )
-  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+test('a commit an old card only offered (before 0.2.0) leaves no card: nothing would be drawn of it', () => {
+  const offered = { state: 'not_offered' as const, message: 'gone in 0.2.0 - commit it with git', sha: null }
+  expect(hasCard(merge({ ...taken, commit: offered }))).toBe(false)
+  // (one that waits for a decision keeps its card)
+  expect(hasCard(merge({ commit: offered }))).toBe(true)
 })
 
 test('the chat shows the commit under the agent after its changes are in, and what was not taken beside it', () => {
@@ -526,7 +501,7 @@ test("W-1: what of yours a branch's snapshot left out is said in one quiet line,
 
 test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's own card waits for you", async () => {
   const { WaitingCard } = await import('../chat/MessageList')
-  const { waitingSummary, waitingOf } = await import('../chat/waiting')
+  const { waitingOf } = await import('../chat/waiting')
   const branch = { name: 'koloni/second-task', into: 'main', conflicts: [], dirty: [], note: null }
   const state = convState({
     runs: [run('r', 'completed')],
@@ -534,7 +509,7 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
     messages: [userMessage('r', 'Second task'), { ...assistantMessage('m0', 'r', 'done'), agent_id: 'lead' }],
     merges: [merge({ agent_id: 'lead', run_id: 'r', files: [file('b.txt', { kind: 'new' })], branch })],
   })
-  expect(waitingSummary(waitingOf(state))).toMatch(/1 /)
+  expect(waitingOf(state).map(one => [one.kind, one.current])).toEqual([['ready', true]])
   const onDecideMerge = vi.fn().mockResolvedValue(undefined)
   const on = {
     onRemoveQueued: vi.fn(),

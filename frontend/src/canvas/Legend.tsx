@@ -87,11 +87,6 @@ export function Legend() {
           <span className="tag tag-warn">N× same error</span> The same failure or result from its own tool calls,
           counted
         </li>
-        <li>
-          <span className="muted">last step 12s ago</span> When it last took a step or a tool started or ended. After 5
-          min with neither it says so (a model may still be writing); after 20 min in one tool, “slow”. Nothing is
-          stopped for it.
-        </li>
       </ul>
     </>
   )

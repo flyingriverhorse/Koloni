@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { RecordRow, Sign } from '../api/types'
 import { recordLine, recordSummary, rediscoveryLine } from './record'
 import { LiveFacts } from './LiveFacts'
-import { Quiet, SignChip } from './signs'
+import { SignChip } from './signs'
 
 const sign: Sign = {
   kind: 'same_failure',
@@ -25,23 +25,6 @@ test('a sign is a chip with the counted sentence and no way to hide it', () => {
   render(<SignChip sign={sign} />)
   expect(chip()).toHaveAttribute('title', sign.text)
   expect(screen.queryByRole('button', { name: /Snooze|fine|Don’t show/, hidden: true })).toBeNull()
-})
-
-test('quiet is the time measured since the last event: its last step while it moves; past 5 minutes no tool or step - not "stuck", a model may be writing; slow past 20 inside a tool (R53 G6)', () => {
-  const at = new Date(Date.now() - 12_000).toISOString()
-  const { rerender } = render(<Quiet lastEventAt={at} inTool={false} />)
-  expect(screen.getByText('last step 12s ago')).toBeInTheDocument()
-  act(() => vi.advanceTimersByTime(6 * 60_000))
-  expect(screen.getByText('no tool or step for 6 min')).toBeInTheDocument()
-  expect(screen.queryByText(/stuck/)).toBeNull()
-  // A tool may take that long: not stuck; how long it has run is said with it.
-  rerender(<Quiet lastEventAt={at} inTool />)
-  expect(screen.queryByText(/ago|for 6 min/)).toBeNull()
-  act(() => vi.advanceTimersByTime(15 * 60_000))
-  expect(screen.getByText('slow · no tool event for 21 min')).toBeInTheDocument()
-  // Nothing on record: nothing said.
-  rerender(<Quiet lastEventAt={null} inTool />)
-  expect(screen.queryByText(/ago|min/)).toBeNull()
 })
 
 test('the record says what is unknown as unknown, never as a zero', () => {
@@ -95,14 +78,9 @@ test("a role's record reads as one short line in the list, all its models togeth
   ).toBe('Reads before the first write: 5 · 3 agents')
 })
 
-test('the panel says its work was stopped only where it was', () => {
-  const { rerender } = render(<SignChip sign={sign} />)
-  expect(screen.getByText(/Nothing was stopped for it\./)).toBeInTheDocument()
-  rerender(<SignChip sign={sign} stopped />)
-  expect(screen.queryByText(/Nothing was stopped/)).toBeNull()
-  // (0.1.11: a sub-agent is stopped in a turn the user watches too - the words hold in both)
-  expect(screen.getByText(/Its work was stopped for it: it went round in circles\./)).toBeInTheDocument()
-  expect(screen.queryByText(/nobody watched/)).toBeNull()
+test('the panel says what it was counted from, and nothing of a stop', () => {
+  render(<SignChip sign={sign} />)
+  expect(screen.getByText('Counted from its own tool calls.')).toBeInTheDocument()
 })
 
 test('the same message again is said as such, counted from its own messages', () => {

@@ -441,8 +441,7 @@ listed in Settings › [Your data](../settings.md#your-data) with **Discard**. K
 
 There is no commit step after **Merge** or `take_in`: the card says which commit it made ("Committed 2 files of Coder's as
 0123456789: …"), or which pull request. You commit only what a kept card's **Take in** wrote, and your own work: with git,
-[Source Control](source-control.md) or the Orchestrator. An older card whose commit was never made says "The commit this card offered is gone in 0.2.0 - commit
-it with git."
+[Source Control](source-control.md) or the Orchestrator.
 
 Work goes into your folder one way at a time: a Take in waits while a branch is merged, and the other way round. A file
 whose line ends alone differ (`core.autocrlf` on Windows) counts as no change of yours.

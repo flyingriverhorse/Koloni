@@ -98,8 +98,6 @@ export interface AgentData extends GroupData {
   kind: string | null
   /** What was counted of its own tool calls; null: nothing. */
   sign: Agent['sign']
-  /** Its work was ended for that count - an old record's loop guard (KOLONİ stops none for it now): its error says so. */
-  signStopped: boolean
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
   findings: { line: string; detail: string } | null
   /** The short name its opener gave its job; none: not named. */
@@ -653,7 +651,6 @@ function agentNodes(
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),
     sign: agent.sign,
-    signStopped: agent.status === 'failed' && !!agent.sign && !!agent.error?.includes(agent.sign.text),
     findings: findingsLine(agent.findings),
     inside: 0,
     job: agent.job,

@@ -149,7 +149,6 @@ function agentCall(tool: string, args: Args): string | null {
   }
   if (tool === 'spawn_agent' && typeof args.role === 'string') return `spawn_agent ${args.role}`
   if (tool === 'message_agent' && typeof args.to === 'string') return `message_agent ${args.to}`
-  if (tool === 'create_role' && typeof args.name === 'string') return `create_role ${args.name}`
   return null
 }
 
