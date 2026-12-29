@@ -976,7 +976,12 @@ const done = convState({
     toolCall('1', 'r', 'read_file', 'succeeded', '{"path":"farewell.py"}', { message_id: 'a1' }),
     toolCall('2', 'r', 'write_file', 'succeeded', '{"path":"farewell.py"}', { message_id: 'a1' }),
   ],
-  fileChanges: [fileChange('f1', 'r', { tool_call_id: '2', path: 'farewell.py', additions: 1, deletions: 1 })],
+  fileChanges: [
+    fileChange('f1', 'r', { tool_call_id: '2', path: 'farewell.py', additions: 1, deletions: 1 }),
+    // (K172: a trial page it deleted again counts nowhere)
+    fileChange('f2', 'r', { tool_call_id: null, path: 'trial.html', kind: 'create' }),
+    fileChange('f3', 'r', { tool_call_id: null, path: 'trial.html', kind: 'delete' }),
+  ],
 })
 const folds = (root: HTMLElement) =>
   Array.from(root.querySelectorAll('details.agent-fold')).map(

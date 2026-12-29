@@ -5,7 +5,7 @@ import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
 import { Markdown } from '../chat/Markdown'
 import { CHANGE_LABEL } from '../changes/changeLabel'
-import { BESIDE, cardMerges, copyLine, isBeside, isBesideCall, isKept } from '../changes/copies'
+import { BESIDE, cardMerges, copyLine, isBeside, isBesideCall, isKept, withoutTrials } from '../changes/copies'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { CopyCounts, counted, useWorkingCopy } from '../changes/WorkingCopy'
 import { AgentFiles } from '../claims/AgentFiles'
@@ -458,7 +458,9 @@ export function KeyNumbers({ state, agent }: { state: ConvState; agent: Agent })
       !state.commands.some(c => c.tool_call_id === t.id),
   )
   const made = new Set(
-    state.fileChanges.filter(f => f.agent_id === agent.id && f.status !== 'discarded' && !isBeside(f)).map(f => f.path),
+    withoutTrials(state.fileChanges)
+      .filter(f => f.agent_id === agent.id && f.status !== 'discarded' && !isBeside(f))
+      .map(f => f.path),
   ).size
   const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
   const units = spent(agent)
@@ -496,7 +498,7 @@ export function AgentChanges({
   onToggle: (open: boolean) => void
   onOpenChange: (changeId: string) => void
 }) {
-  const all = state.fileChanges.filter(f => f.agent_id === agent.id)
+  const all = withoutTrials(state.fileChanges).filter(f => f.agent_id === agent.id)
   const changes = all.filter(f => !isBeside(f))
   const beside = all.filter(isBeside)
   // What of its changes did not reach the project, with why: also a file no change record shows.

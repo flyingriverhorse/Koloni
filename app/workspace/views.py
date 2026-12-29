@@ -340,7 +340,8 @@ def _on_disk(ws: Workspace, rel: str) -> tuple[str | None, bool]:
 
 
 def list_views(session: Session, cid: str, root: str, copy_of: CopyOf) -> list[dict]:
-    """The conversation's views, newest first: one line for each path."""
+    """The conversation's views, newest first: one line for each path whose file can be opened (or
+    is only too large) - one that is not there any more is nothing to open."""
     out = []
     for line in _lines(session, cid):
         change = line.pop("change")
@@ -348,6 +349,8 @@ def list_views(session: Session, cid: str, root: str, copy_of: CopyOf) -> list[d
             sha, too_large = change.after_sha, False
         else:
             sha, too_large = _on_disk(_where(root, copy_of, line), line["path"])
+            if sha is None and not too_large:
+                continue
         out.append(
             {
                 **line,
