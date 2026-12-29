@@ -13,7 +13,6 @@ import mimetypes
 import os
 import re
 import secrets
-import shutil
 import sys
 import time
 import tomllib
@@ -107,6 +106,7 @@ from app.db.session import (
     upgrade_db,
 )
 from app.events import EventBus
+from app.executors.host import find_cli
 from app.extensions import mcp_client
 from app.llm import models_dev, raw
 from app.llm.kept_sessions import sweep_codex_threads, sweep_session_folders
@@ -413,7 +413,7 @@ def create_app(
     model: ModelClient | None = None,
     executors=None,
     clients: dict[str, ModelClient] | None = None,
-    which=shutil.which,
+    which=find_cli,
 ) -> FastAPI:
     """Build the app. `model` stands in for every provider and `clients` for the
     providers they name (tests); `which` finds installed CLIs on the first start; `executors`

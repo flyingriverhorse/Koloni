@@ -3,7 +3,7 @@ import type { Agent, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type StepList, doneOf, shownBy, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
-import { isBeside } from '../changes/copies'
+import { isBeside, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
 import type { ConvState, PlanPoint, PlanRow } from '../state/applyEvent'
 import {
@@ -323,7 +323,9 @@ const roundName = (back: number) => (ROUNDS[back - 1] ? `${ROUNDS[back - 1]} rou
 /** What an agent's work came to: its files, else its findings, else its report's first words; null: nothing is known. */
 function cameTo({ state }: Reading, agents: Agent[]): string | null {
   const ids = agents.map(agent => agent.id)
-  const changes = state.fileChanges.filter(f => ids.includes(f.agent_id) && MADE.has(f.status) && !isBeside(f))
+  const changes = withoutTrials(state.fileChanges).filter(
+    f => ids.includes(f.agent_id) && MADE.has(f.status) && !isBeside(f),
+  )
   if (changes.length) {
     const sum = (key: 'additions' | 'deletions') => changes.reduce((n, change) => n + change[key], 0)
     return `${plural(new Set(changes.map(f => f.path)).size, 'file')}, +${sum('additions')} −${sum('deletions')}`

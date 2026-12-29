@@ -237,7 +237,7 @@ async def approve_plan(
     path, line, root = None, None, project.root_path if project else ""
     if root:
         name, design = proposed.get("name"), proposed.get("design")
-        name = name or typed_of(session, proposed.get("of") or run_id)
+        name = name or plan_document.title(plan) or typed_of(session, proposed.get("of") or run_id)
         session.rollback()  # (nothing read is held while the file is written)
         path, line = await asyncio.to_thread(
             plan_document.written, root, plan, name, bool(design), runner.given_spellings()

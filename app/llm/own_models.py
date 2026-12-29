@@ -28,7 +28,6 @@ import contextlib
 import json
 import logging
 import os
-import shutil
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -36,6 +35,7 @@ from datetime import date
 from pathlib import Path
 
 from app.db.models import Provider
+from app.executors.host import find_cli
 from app.llm import cli_surface
 from app.llm.limits import MAX_BYTES, _AppServer
 from app.llm.model_cli import CodexCliClient, _dict
@@ -283,7 +283,7 @@ def _on_disk(provider: Provider) -> tuple[int, int] | None:
     is not found.
     shortcut: of a batch shim (npm's `claude.cmd`) only the shim is read, which an update of its
     package may leave as it was: Check reads the list again; read the package's file if missed."""
-    found = shutil.which(provider.executable or cli_surface.KINDS[provider.kind])
+    found = find_cli(provider.executable or cli_surface.KINDS[provider.kind])
     try:
         told = os.stat(found) if found else None
     except OSError:

@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
-import type { Message } from '../api/types'
-import { deriveGraph } from './deriveGraph'
-import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnRows, type TurnRow, when, workText } from './turns'
+import type { FileChange, Message } from '../api/types'
+import { type AgentData, deriveGraph } from './deriveGraph'
+import { filesOf } from './stepRecord'
+import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnRows, type TurnRow, when, workOf, workText } from './turns'
 
 test('timestamps show the local day only after midnight, even within one batch', () => {
   const at = new Date(2026, 9, 5, 23, 59)
@@ -263,4 +264,36 @@ test('slice 107: a plan to approve waits for you; one decided does not', () => {
       }),
     )[0].at,
   ).toBe('2026-10-05T11:11:00Z')
+})
+
+test('a page an answer made and deleted again is counted nowhere; one that stood there before is a changed file (K172)', () => {
+  const change = (id: string, path: string, kind: FileChange['kind'], over: Partial<FileChange> = {}) =>
+    fileChange(id, 'r', { path, kind, ...over })
+  const s = convState({
+    runs: [run('r', 'completed')],
+    agents: [agent('r', 'completed')],
+    fileChanges: [
+      change('1', 'trial.html', 'create'),
+      change('2', 'trial.html', 'modify'),
+      change('3', 'old.html', 'modify'),
+      change('4', 'old.html', 'delete'),
+      change('5', 'trial.html', 'delete', { tool_call_id: null }),
+      // Made anew after it was deleted, and one whose deletion was taken back: both are there.
+      change('6', 'again.html', 'create'),
+      change('7', 'again.html', 'delete'),
+      change('8', 'again.html', 'create'),
+      change('9', 'back.html', 'create'),
+      change('10', 'back.html', 'delete', { status: 'reverted' }),
+    ],
+  })
+  expect(workText(workOf(s, ['r']), true)).toBe('3 files changed')
+  const box = deriveGraph(s).nodes.find(n => n.kind === 'agent')!
+  expect((box.data as AgentData).summary).toBe('3 files')
+  expect(filesOf(s, s.agents, false).map(f => f.path)).toEqual(['old.html', 'again.html', 'back.html'])
+  // Deleted by a later answer: the first one did make it.
+  const later = {
+    ...s,
+    fileChanges: [change('1', 'a.html', 'create'), { ...change('2', 'a.html', 'delete'), run_id: 's' }],
+  }
+  expect(workOf(later, ['r']).files).toBe(1)
 })

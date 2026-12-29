@@ -97,13 +97,14 @@ export const shownIn = (conv: ConvState | null): string[] =>
 export const asShown = (conv: ConvState | null, v: Item): string =>
   `${v.id} ${v.kind === 'server' ? 0 : shownIn(conv).filter(path => keyOf(path) === keyOf(v.path)).length}`
 
-/** What the list is read again for: a change made or decided, a file shown. */
+/** What the list is read again for: a change made or decided, a file shown, a command over (it may have deleted one). */
 export function viewsStamp(conv: ConvState): string {
   return [
     ...conv.fileChanges.map(f => f.id + f.status),
     ...conv.toolCalls
       .filter(c => /^(show|browser_screenshot|view_image|computer_.*|diagram_image)$/.test(c.name))
       .map(c => c.id + c.status),
+    String(conv.commands.filter(c => c.ended_at).length),
     // (R161: what a command made is put there with no call of its own.)
     String(conv.shown),
   ].join(' ')

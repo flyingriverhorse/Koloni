@@ -105,6 +105,15 @@ class WebError(Exception):
     """Why a web tool gave nothing; said to the agent as it is, so it holds no secret."""
 
 
+class Elsewhere(WebError):
+    """An answer that redirects where the request has no leave to go: to the address `to`, which a
+    server chose."""
+
+    def __init__(self, why: str, to: str):
+        super().__init__(why)
+        self.to = to
+
+
 class NotReachable(WebError):
     """An address no agent reaches, at any permission level."""
 
@@ -141,6 +150,13 @@ def _unpacked(told: dict[str, str], data: bytes) -> bytes:
         with contextlib.suppress(zlib.error):
             data = zlib.decompressobj(47).decompress(data, MAX_BYTES + 1)
     return data
+
+
+def _sent(headers: dict[str, str]) -> dict[str, str]:
+    """The headers as they go out: with KOLONİ's name where the caller gives none, as GitHub's
+    API refuses a request that has no User-Agent."""
+    named = "user-agent" in map(str.lower, headers)
+    return {"Accept-Encoding": "identity", **({} if named else {"User-Agent": "KOLONI"}), **headers}
 
 
 def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip: str) -> Raw:
@@ -190,12 +206,7 @@ def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip
                 )
                 sock.do_handshake()
             connection.sock = sock
-            connection.request(
-                method,
-                _asked_path(parts),
-                body=body,
-                headers={"Accept-Encoding": "identity", **headers},
-            )
+            connection.request(method, _asked_path(parts), body=body, headers=_sent(headers))
             answer = connection.getresponse()
             if late.is_set():  # its head was cut at the limit (on Linux the break reads as its end)
                 answer = None
@@ -223,7 +234,8 @@ def _send(method: str, url: str, headers: dict[str, str], body: bytes | None, ip
 
 async def raw(method: str, url: str, headers: dict[str, str], body: bytes | None, ip: str) -> Raw:
     """The one place a request leaves from: `url` is asked for at the address `ip`, which
-    the caller has checked. No redirect is followed here and nothing is added to it."""
+    the caller has checked. No redirect is followed here, and nothing is added to it but KOLONİ's
+    name, where the request has no User-Agent."""
     return await asyncio.to_thread(_send, method, url, headers, body, ip)
 
 
@@ -477,9 +489,10 @@ async def _fetch(
             place = _named(other) or "another address"
             said = _named(_parts(target)[1]) or "the address it redirects to"
             if may is not None and not may(other):
-                raise WebError(
+                raise Elsewhere(
                     f"the answer redirects to {place}, which this request has no leave "
-                    "for: ask for that address itself"
+                    "for: ask for that address itself",
+                    target,
                 )
             if body is not None:
                 raise WebError(

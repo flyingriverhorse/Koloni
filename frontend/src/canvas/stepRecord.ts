@@ -1,6 +1,6 @@
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
 import type { Agent, FileChange, Merge, MergeFile } from '../api/types'
-import { isBeside } from '../changes/copies'
+import { isBeside, withoutTrials } from '../changes/copies'
 import { MADE } from '../chat/toolRuns'
 import { argsOf } from '../chat/toolSummary'
 import type { ConvState } from '../state/applyEvent'
@@ -53,7 +53,7 @@ const recorded = (change: FileChange, tried: boolean) =>
 export function filesOf(state: ConvState, agents: Agent[], tried: boolean) {
   const ids = new Set(agents.map(a => a.id))
   const files = new Map<string, StepFile>()
-  for (const change of state.fileChanges) {
+  for (const change of withoutTrials(state.fileChanges)) {
     if (!ids.has(change.agent_id) || !recorded(change, tried)) continue
     const copy = tried || change.status === 'in_copy' ? change.agent_id : undefined
     files.set(change.path, { ...change, copy })

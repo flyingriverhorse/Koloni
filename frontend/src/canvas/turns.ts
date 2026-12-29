@@ -2,7 +2,7 @@ import { AT_WORK } from '../agents/agentStatus'
 import type { Message, Run } from '../api/types'
 import { shortWords } from '../chat/planText'
 import { asksSecret } from '../chat/toolSummary'
-import { isBeside, isKept } from '../changes/copies'
+import { isBeside, isKept, withoutTrials } from '../changes/copies'
 import { type ConvState, TERMINAL } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 
@@ -128,7 +128,7 @@ export function workOf(
   state: Pick<ConvState, 'agents' | 'fileChanges'>,
   runIds: string[],
 ): { agents: number; files: number } {
-  const changed = state.fileChanges.filter(
+  const changed = withoutTrials(state.fileChanges).filter(
     f => runIds.includes(f.run_id) && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
   )
   return {

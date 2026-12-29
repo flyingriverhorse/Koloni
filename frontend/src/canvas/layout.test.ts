@@ -271,7 +271,9 @@ test('a large turn: six agents, each with tools, commands, files and own sub-age
       command(`k-in-${id}`, 'r', { agent_id: id, tool_call_id: `run-${id}` }),
       ...[1, 2, 3].map(n => command(`k${n}-${id}`, 'r', { agent_id: id })),
     ]),
-    fileChanges: ids.flatMap(id => [1, 2, 3, 4].map(n => fileChange(`f${n}-${id}`, 'r', { agent_id: id }))),
+    fileChanges: ids.flatMap(id =>
+      [1, 2, 3, 4].map(n => fileChange(`f${n}-${id}`, 'r', { agent_id: id, path: `${n}.py` })),
+    ),
   })
   const whole = deriveGraph(state)
   const graph = foldGraph(whole, foldAll(whole, true))
