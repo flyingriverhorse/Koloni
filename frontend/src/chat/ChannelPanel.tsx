@@ -32,7 +32,7 @@ function useLong(box: RefObject<HTMLDivElement | null>, text: string) {
  * words being data -: past 12 lines, its first 12 with Show all; Show less folds it again. Cut only where it is long,
  * so nothing is hidden without Show all; a link in the cut part is out of the Tab order while it is hidden.
  */
-function Folded({ text, plain }: { text: string; plain: boolean }) {
+function Folded({ text, plain, of }: { text: string; plain: boolean; of: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [whole, setWhole] = useState(false)
   const cut = useLong(box, text)
@@ -54,7 +54,13 @@ function Folded({ text, plain }: { text: string; plain: boolean }) {
         {plain ? text : <Markdown written>{text}</Markdown>}
       </div>
       {cut && (
-        <button type="button" className="link-btn channel-more" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+        <button
+          type="button"
+          className="link-btn channel-more"
+          aria-expanded={whole}
+          aria-label={`${whole ? 'Show less' : 'Show all'} of ${of}`}
+          onClick={() => setWhole(!whole)}
+        >
           {whole ? 'Show less' : 'Show all'}
         </button>
       )}
@@ -87,7 +93,7 @@ function Body({ message, plain, from, to }: { message: ChannelMessage; plain: bo
         </Said>
       ) : (
         // (No such field: another kind of message, or a report from before KOLONİ kept its words apart.)
-        <Folded text={record?.rest ?? content} plain={plain} />
+        <Folded text={record?.rest ?? content} plain={plain} of={`${from}’s ${kind}`} />
       )}
       {record && <DidBlock line={record.line} />}
     </>

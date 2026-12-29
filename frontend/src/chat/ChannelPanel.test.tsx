@@ -92,9 +92,9 @@ test('a long message is folded, with Show all and Show less; a short one is not'
   )
   const box = container.querySelector('.channel-said')!
   expect(box).toHaveClass('channel-said-folded')
-  await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Show all of Orchestrator’s message' }))
   expect(box).not.toHaveClass('channel-said-folded')
-  await userEvent.click(screen.getByRole('button', { name: 'Show less' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Show less of Orchestrator’s message' }))
   expect(box).toHaveClass('channel-said-folded')
   tall.mockRestore()
   // Not long: nothing cut, so nothing hidden without Show all.
