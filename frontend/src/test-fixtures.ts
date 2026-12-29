@@ -323,7 +323,6 @@ export function note(id: string, runId: string, over: Partial<BoardPost> = {}): 
     content: 'hello.py is mine',
     seq: Number(id.replace(/\D/g, '')) || 1,
     created_at: '2026-10-05T10:00:03Z',
-    read_by: [],
     koloni: false,
     ...over,
   }

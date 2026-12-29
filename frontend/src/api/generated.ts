@@ -4698,26 +4698,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run_id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Write Note
-         * @description The user writes on a turn's shared notebook; every agent at work reads it.
-         */
-        post: operations["write_note_api_runs__run_id__notes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runs/{run_id}/plan/approve": {
         parameters: {
             query?: never;
@@ -5250,6 +5230,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AddedOut
+         * @description What KOLONİ wrote for the reader before and after an agent's words in a message's text.
+         */
+        AddedOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+        };
         /**
          * AdvisorAsks
          * @description The most asks of an advisor paid per token in one answer (`advisor.asks_most`, its range
@@ -5988,16 +5978,9 @@ export interface components {
             running: number;
         };
         /**
-         * BoardPostIn
-         * @description A note the user adds to a turn's shared notebook.
-         */
-        BoardPostIn: {
-            /** Content */
-            content: string;
-        };
-        /**
          * BoardPostOut
-         * @description A note on a turn's shared notebook; `agent_id` is None for the user's.
+         * @description A note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and for the user's from
+         *     before 0.2.5.
          */
         BoardPostOut: {
             /** Agent Id */
@@ -6013,8 +5996,6 @@ export interface components {
             id: string;
             /** Koloni */
             koloni: boolean;
-            /** Read By */
-            read_by: string[];
             /** Run Id */
             run_id: string;
             /** Seq */
@@ -6241,6 +6222,7 @@ export interface components {
              * @enum {string}
              */
             kind: "task" | "report" | "message" | "reply" | "note" | "findings";
+            koloni_added?: components["schemas"]["AddedOut"] | null;
             /** Record */
             record?: string | null;
             /** Run Id */
@@ -19745,41 +19727,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    write_note_api_runs__run_id__notes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BoardPostIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoardPostOut"];
                 };
             };
             /** @description Validation Error */

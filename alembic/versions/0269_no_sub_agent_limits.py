@@ -7,7 +7,7 @@ the user chose that is the same cannot be told apart; any other stays.
 Going back gives 6 and 2 where there is no limit.
 
 Revision ID: 0269
-Revises: 0267
+Revises: 0268
 """
 
 import sqlalchemy as sa
@@ -15,7 +15,7 @@ from alembic import op
 
 revision = "0269"
 # (Written on the k-sinirlar branch: re-chain after main's newest at its merge.)
-down_revision = "0267"
+down_revision = "0268"
 branch_labels = None
 depends_on = None
 
