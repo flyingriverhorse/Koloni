@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type { Command, ToolCall } from '../api/types'
 import { assistantMessage, command, fileChange, toolCall, userMessage } from '../test-fixtures'
 import { callsByMessage, runHead, toolRuns } from './toolRuns'
+import { toolSummary } from './toolSummary'
 
 const ids = (runs: ToolCall[][]) => runs.map(run => run.map(call => call.id))
 const never = () => false
@@ -203,4 +204,27 @@ test('a command KOLONİ itself did not run is not counted as the judge’s refus
     ['judged', 1],
     ['refused', 2],
   ])
+})
+
+test('a skill is said by its name, whoever opened it: KOLONİ’s tool, Claude Code’s own, a script of it', () => {
+  const none = { commands: [], fileChanges: [] }
+  const opened = toolCall('1', 'r', 'use_skill', 'succeeded', '{"name":"letters"}')
+  const file = toolCall('2', 'r', 'use_skill', 'succeeded', '{"name":"letters","file":"forms.md"}')
+  const own = toolCall('3', 'r', 'claude__Skill', 'succeeded', '{"skill":"koloni:slides"}', { origin: 'cli' })
+  const read = toolCall('4', 'r', 'read_file', 'succeeded', '{"path":"a.py"}')
+  const script = toolCall('5', 'r', 'run_skill_script', 'succeeded', '{"skill":"fill","script":"scripts/fill.py"}')
+  expect(runHead([read, opened, file], none).what).toBe('Used the skill letters, read 1 file')
+  expect(runHead([opened, own], none).what).toBe('Used the skills letters, slides')
+  expect(runHead([script, read], { ...none, commands: [command('c', 'r', { tool_call_id: '5' })] }).what).toBe(
+    'Used the skill fill, read 1 file, ran 1 command',
+  )
+  expect([opened, file, own, script].map(toolSummary)).toEqual([
+    'used the skill letters',
+    'read forms.md of the skill letters',
+    'used the skill slides',
+    'ran scripts/fill.py of the skill fill',
+  ])
+  // (one that could not be opened is not counted as used; one with no name is the tool's plain row)
+  expect(runHead([read, { ...opened, status: 'failed' }], none).what).toBe('Read 1 file')
+  expect(toolSummary({ ...opened, arguments: '{}' })).toBe('use_skill')
 })

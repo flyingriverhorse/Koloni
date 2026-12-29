@@ -92,6 +92,41 @@ export function toolSummary(call: Summed): string {
 
 type Args = Record<string, unknown>
 
+/**
+ * The skill a call opened (`use_skill`, or Claude Code's own Skill tool on one KOLONİ gave it, `koloni:<name>`), with
+ * the file of it that was read, or a script of it that ran (`run_skill_script`). Null for any other call.
+ */
+export function skillOf(
+  call: Named & Pick<ToolCall, 'arguments'>,
+): { name: string; file?: string; script?: string } | null {
+  const args = argsOf(call.arguments)
+  const text = (key: string) => (typeof args?.[key] === 'string' ? args[key].trim() : '')
+  if (call.name === 'claude__Skill' && call.origin === 'cli') {
+    const name = text('skill').replace(/^koloni:/, '')
+    return name ? { name } : null
+  }
+  if (call.name === 'use_skill' && text('name')) {
+    const file = text('file')
+    return { name: text('name'), ...(file && file !== 'SKILL.md' && { file }) }
+  }
+  return call.name === 'run_skill_script' && text('skill')
+    ? { name: text('skill'), script: text('script') || 'a script' }
+    : null
+}
+
+/** The skills these calls went by, each once, in words: "used the skill letters", "used the skills letters, slides"; null: none. */
+export function usedSkills(calls: ToolCall[]): string | null {
+  const names = [...new Set(calls.flatMap(call => skillOf(call)?.name ?? []))]
+  return names.length ? `used the skill${names.length === 1 ? '' : 's'} ${names.join(', ')}` : null
+}
+
+function skillCall(call: Summed): string | null {
+  const skill = skillOf(call)
+  if (!skill) return null
+  if (skill.script) return `ran ${skill.script} of the skill ${skill.name}`
+  return skill.file ? `read ${skill.file} of the skill ${skill.name}` : `used the skill ${skill.name}`
+}
+
 /** k-canli-016: a look KOLONİ opened at a turn's end (`PROOF_CALL`, an old chat's Checked) - its, not the Orchestrator's spawn: "KOLONİ's look: Reviewer". */
 const kolonisLook = (call: Summed, args: Args): string | null =>
   call.name === 'spawn_agent' && call.provider_call_id?.startsWith(PROOF_CALL) && typeof args.role === 'string'
@@ -104,9 +139,9 @@ const aside = (call: Summed): string | null =>
     ? 'run_command · in a temporary copy'
     : null
 
-/** KOLONİ's own look or test run aside, else a question not asked. */
+/** KOLONİ's own look or test run aside, a question not asked, or a skill. */
 const ownOrNotAsked = (call: Summed, args: Args): string | null =>
-  kolonisLook(call, args) ?? aside(call) ?? notAsked(call, args)
+  kolonisLook(call, args) ?? aside(call) ?? notAsked(call, args) ?? skillCall(call)
 
 /** A call's arguments; null where they are not an object. */
 export function argsOf(given: string): Args | null {

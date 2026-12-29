@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { CommandRow } from '../commands/CommandRow'
 import { command, toolCall } from '../test-fixtures'
 import { ToolRun } from './ToolRun'
 import { TurnSteps } from './TurnSteps'
@@ -42,4 +43,24 @@ test('a command one of KOLONİ’s own limits kept from running is said refused 
   )
   expect(screen.getAllByText('1 refused by KOLONİ')).toHaveLength(1)
   expect(screen.queryByText(/judge/)).toBeNull()
+})
+
+test('a turn folded names the skills it used, and a script of one opened is named over its command', () => {
+  const skill = toolCall('1', 'r', 'use_skill', 'succeeded', '{"name":"letters"}')
+  render(
+    <TurnSteps
+      refocus={false}
+      ended="completed"
+      count={2}
+      took="9s"
+      calls={[skill, toolCall('2', 'r', 'use_skill', 'failed', '{"name":"gone"}')]}
+      state={{ commands: [], fileChanges: [] }}
+    >
+      steps
+    </TurnSteps>,
+  )
+  expect(screen.getByText('Completed 2 steps in 9s · used the skill letters')).toBeInTheDocument()
+  const script = toolCall('3', 'r', 'run_skill_script', 'succeeded', '{"skill":"letters","script":"make.py"}')
+  render(<CommandRow command={command('c', 'r', { tool_call_id: '3' })} call={script} />)
+  expect(screen.getByText('ran make.py of the skill letters')).toBeInTheDocument()
 })

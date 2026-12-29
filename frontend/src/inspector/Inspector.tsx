@@ -386,7 +386,7 @@ function commandsPanel({ state, kind, agent, subAgent, subAgents, onClose }: Sho
           <CommandRow
             key={command.id}
             command={command}
-            failed={state.toolCalls.find(t => t.id === command.tool_call_id)?.status === 'failed'}
+            call={state.toolCalls.find(t => t.id === command.tool_call_id)}
           />
         ))}
       </div>

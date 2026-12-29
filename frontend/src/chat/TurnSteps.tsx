@@ -3,6 +3,7 @@ import { type ReactNode, useLayoutEffect, useRef } from 'react'
 import type { Command, FileChange, Run, ToolCall } from '../api/types'
 import { RUN_MARKS } from './ToolRow'
 import { runHead } from './toolRuns'
+import { usedSkills } from './toolSummary'
 
 interface Props {
   /** The focus was on one of its steps as the turn ended: those are drawn anew in it, so its line takes the focus. */
@@ -27,7 +28,7 @@ const ENDED: Partial<Record<Run['status'], string>> = {
 }
 
 /**
- * A finished turn's steps before its answer, as VS Code folds them: one closed line, "Completed 5 steps in 32s · 1 failed";
+ * A finished turn's steps before its answer, as VS Code folds them: one closed line, "Completed 5 steps in 32s · 1 failed", and the skills it used by name;
  * with a step that failed, its reason under the line, outside the fold - why something did not happen, without opening it.
  */
 export function TurnSteps({ refocus, ended, count, took, calls, state, children }: Props) {
@@ -38,6 +39,7 @@ export function TurnSteps({ refocus, ended, count, took, calls, state, children 
   }, [refocus])
   // (A command that exited with an error is counted failed by runHead, as on the line inside.)
   const { marks } = runHead(calls, state)
+  const skills = usedSkills(calls.filter(call => call.status === 'succeeded'))
   const why = firstWhy(calls)
   return (
     <>
@@ -47,6 +49,7 @@ export function TurnSteps({ refocus, ended, count, took, calls, state, children 
             {ENDED[ended]
               ? `${ENDED[ended]} after ${count} steps`
               : `Completed ${count} steps${took ? ` in ${took}` : ''}`}
+            {skills && ` · ${skills}`}
           </span>
           {marks.map(([end, n]) => (
             <span key={end} className={`tag ${end === 'failed' ? 'tag-del' : 'tag-warn'}`}>

@@ -158,7 +158,7 @@ const BODY: Record<Phase['kind'], (props: BodyProps) => ReactNode> = {
       {phase.calls.map(call => {
         const ran = commandsOf(state.commands, call.id)
         return ran.length ? (
-          ran.map(one => <CommandRow key={one.id} command={one} failed={call.status === 'failed'} />)
+          ran.map(one => <CommandRow key={one.id} command={one} call={call} />)
         ) : (
           <ToolRow key={call.id} call={call} sized />
         )

@@ -6,7 +6,7 @@ import { talkOf } from '../chat/TalkRow'
 import { isBeside, isBesideCall, pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
-import { asksSecret, kolonisAgent, toolSummary } from '../chat/toolSummary'
+import { asksSecret, kolonisAgent, skillOf, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
@@ -307,7 +307,7 @@ function toolNow(agent: Agent, state: ConvState): string | null {
   if (!call) return null
   // (A CLI's own command too: it is on record by the call that ran it.)
   const command = state.commands.find(c => c.tool_call_id === call.id)
-  if (command) return command.command
+  if (command) return skillOf(call) ? toolSummary(call) : command.command
   const summary = toolSummary(call)
   const doing = DOING[call.name]
   return doing && summary !== call.name ? doing + summary.slice(call.name.length) : summary

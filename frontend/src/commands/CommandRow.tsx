@@ -1,8 +1,9 @@
 import { TerminalWindow } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { api } from '../api/client'
-import type { Command } from '../api/types'
+import type { Command, ToolCall } from '../api/types'
 import { NOT_JUDGED } from '../chat/levels'
+import { skillOf, toolSummary } from '../chat/toolSummary'
 import { StatusLabel } from '../shell/StatusLabel'
 import { JUDGED_FROM, TONE_COLOR, commandSeconds, commandStatus } from './commandStatus'
 import { outputPreview } from './outputPreview'
@@ -14,16 +15,19 @@ import { outputPreview } from './outputPreview'
  */
 export function CommandRow({
   command,
-  failed = false,
+  call,
   live = false,
 }: {
   command: Command
-  failed?: boolean
+  /** The call that ran it. */
+  call?: ToolCall
   live?: boolean
 }) {
   const [picked, setOpen] = useState<boolean | null>(null)
   const { label, tone } =
-    failed && command.status === 'exited' && command.exit_code === null ? CLI_FAILED : commandStatus(command)
+    call?.status === 'failed' && command.status === 'exited' && command.exit_code === null
+      ? CLI_FAILED
+      : commandStatus(command)
   const seconds = commandSeconds(command)
   // In the chat (`live`): open while output comes and when it failed, until a click says otherwise.
   const open = picked ?? (live && (tone === 'del' || (command.status === 'running' && command.output !== '')))
@@ -41,6 +45,7 @@ export function CommandRow({
         </button>
         <StopCommand command={command} />
       </div>
+      <OfSkill call={call} />
       <OnYourWords command={command} />
       <JudgedRisky command={command} />
       <PrSent command={command} />
@@ -48,6 +53,10 @@ export function CommandRow({
     </div>
   )
 }
+
+/** Which script of which skill it is: its command is a path in KOLONİ's own store. */
+const OfSkill = ({ call }: { call?: ToolCall }) =>
+  call && skillOf(call) ? <div className="tool-row-note muted">{toolSummary(call)}</div> : null
 
 const CLI_FAILED = { label: 'failed (its CLI said so)', tone: 'del' as const }
 // A command never let go (`decisions._NOT_LET`): no word of yours sent it.
