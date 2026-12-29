@@ -156,7 +156,7 @@ WEB_REJECTED = (
     "not make it another way. " + CARRY_ON
 )
 
-# How KOLONİ's own words begin where it writes them as the user's (Change and redo's, a going-on
+# How KOLONİ's own words begin where it writes them as the user's (Change's, a going-on
 # turn's): no words of the user's.
 KOLONIS = "KOLONİ"
 

@@ -163,7 +163,7 @@ class _GateRefused(ToolError):
 
 
 class _NobodyToAsk(ToolError):
-    """Refused where nobody can be asked (a night's job), or by
+    """Refused where nobody can be asked (a turn nobody watches), or by
     the user's no on a card (a secret), or Full auto's judge's
     risky (a file step, a send, an MCP call, a site's page, a skill);
     on record as denied, not as failed."""

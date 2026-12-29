@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select, update
 
 from app.agent import candidates_plans, chat_candidates, lead_questions
-from app.agent.chain import chain_of, plan_work
+from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
@@ -712,7 +712,7 @@ class AtWorkMixin:
         """The turn of this chat a word of the user's sent now enters - (its id, "") - or
         (None, why it waits in the queue instead); (None, "") where no turn is open: it starts
         its own. A woken answer (`Run.woken`) and an approved plan's work take it (whose the turn is
-        then: `_users_own_message`), Change and redo's not. Read from the turn's record only (the
+        then: `_users_own_message`). Read from the turn's record only (the
         runner's own sets of it are filled after waits of its start), with nothing awaited:
         `post_message` puts the word on record and `word_came` in the same block: a turn that
         closes its door meanwhile has it or not."""
@@ -733,10 +733,6 @@ class AtWorkMixin:
                 if run.task_id
                 else WHY_NOT.format(what="it writes a plan")
                 if run.plan_turn
-                else WHY_NOT.format(what="a comparison")
-                if run.compare_id
-                else WHY_NOT.format(what="your click started it, not a message of yours")
-                if run.users_click and not plan_work(session, run.id)
                 else WHY_NOT.format(what="not one you started")
                 if not (run.by_user or run.woken or run.users_click)
                 else WHY_TOPIC

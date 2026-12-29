@@ -1,7 +1,7 @@
-"""An approved plan's work, and Change and redo's turn, join a plain chat's chain (0.2.0, T6): the
-user's own click started them (`Run.users_click`), so their agents work on branches of their own,
-their work waits on a card for the Orchestrator's take_in, its answers' ends run nothing by
-themselves, and an agent's report wakes an answer of their chain. The plan's text is the model's:
+"""An approved plan's work joins a plain chat's chain (0.2.0, T6): the user's own click started it
+(`Run.users_click`), so its agents work on branches of their own, their work waits on a card for the
+Orchestrator's take_in, its answers' ends run nothing by themselves, and an agent's report wakes an
+answer of its chain. The plan's text is the model's:
 never the user's word for a push, a role, a preference or the level (`Run.by_user` stays false)."""
 
 import re
@@ -14,7 +14,7 @@ from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.agent.risk_judge_mixin import PUSH_NO
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.words import APPROVED
-from app.db.models import Conversation, Question, Run
+from app.db.models import Conversation, Run
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.conftest import Gate
 from tests.fakes import Script
@@ -22,9 +22,6 @@ from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
-from tests.test_decisions import chat as project_chat
-from tests.test_decisions import seed
-from tests.test_decisions_redo import redo_it
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, origin_has
@@ -223,21 +220,6 @@ def test_a_plans_text_is_no_push_word(measured, pushed):  # noqa: F811
         assert re.search(
             r"\[may ask\](?: \[began this work\]| \[being answered\])? Add a CSV export\.", asked
         ), asked
-
-
-def test_a_redo_takes_in_with_take_in(make_client, tmp_path):
-    client, model = make_client({"Lead": [text("going on with Postgres")]})
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    pid, cid = project_chat(client, tmp_path / "a")
-    ids = seed(client, pid, cid, coder="completed")
-    got = redo_it(client, pid, ids["answer"])
-    assert got.status_code == 204, got.text
-    settled(client, cid, 30)
-    with client.app.state.session_factory() as session:
-        asked_in = session.get_one(Question, ids["answer"]).run_id
-        (run,) = session.query(Run).filter(Run.conversation_id == cid, Run.id != asked_in).all()
-        assert (run.status, run.by_user, run.users_click) == ("completed", False, True)
-    assert "take_in" in {one["function"]["name"] for one in model.tool_args[-1] or []}
 
 
 def test_a_message_that_reads_like_a_plans_work_is_no_click(make_client, wait_run, project_dir):

@@ -37,7 +37,6 @@ from app.db.models import (
     BoardPost,
     ChannelMessage,
     Command,
-    Compare,
     Conversation,
     Discussion,
     DiscussionPost,
@@ -266,7 +265,7 @@ async def create_conversation(
 
 def _waits_in(session: Session, runs: list[Run]) -> set[str]:
     """Of a chat's older turns, those that hold what still waits for the user, whatever its age:
-    a plan, a message not sent (a restart), a comparison to choose from, a card to take in, a
+    a plan, a message not sent (a restart), a card to take in, a
     question or a command not answered, a change or a request asked about, and what was decided
     for them not OK'd yet - the page counts and answers each."""
     ids = [run.id for run in runs]
@@ -280,18 +279,9 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
         for run in runs
         if run.status not in TERMINAL or (run.plan or {}).get("status") == "proposed"
     }
-    held |= set(
-        session.scalars(
-            select(Run.id)
-            .join(Compare, Compare.id == Run.compare_id)
-            .where(Run.id.in_(ids), Compare.status == "open")
-        )
-    )
     for table, status in (
         (Merge, ("pending", "interrupted")),
         (Question, ("pending",)),
-        # (not "parked": nothing answers one - Approve is 409, recovery skips it - an older night's
-        # or one a crash left as a woken answer's card was closed, before 0.2.0 let it wait)
         (Command, ("proposed",)),
         (WebRequest, ("proposed",)),
     ):
@@ -367,7 +357,7 @@ async def snapshot(
     """A chat as it is: every turn - or, of `turns` (the page opening a long chat), its newest that
     many, every older one that still waits for the user, and how many are left out (`older`):
     `before` reads the page before that run. What needs the whole history (search, the decision
-    log, the night's report) reads it on the server, not here."""
+    log) reads it on the server, not here."""
     conversation = _conversation(session, conversation_id)
     # Read the cursor first: an event landing during the reads below is then seen in
     # both the snapshot and the stream, and applying it twice is harmless.
@@ -566,10 +556,6 @@ def _left_in(session: Session, cid: str) -> str | None:
         return "changed files in"
     if _copy_waits(session, runs):
         return "has a working copy of"
-    if session.scalar(
-        select(Compare.id).where(Compare.conversation_id == cid, Compare.status == "open").limit(1)
-    ):
-        return "has a comparison waiting in"
     if session.scalar(select(BacklogTask.id).where(BacklogTask.conversation_id == cid).limit(1)):
         return "works on a To-do task of"
     return None

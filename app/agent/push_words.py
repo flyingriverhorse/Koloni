@@ -323,8 +323,8 @@ def _users_own():
     unanswered (`went_on`), nor asked again (`superseded`) - and the answer the page sent
     (`api/questions.answer`, or their typed words sent now, `conversations._as_answer`:
     the app's own page alone, `require_own_origin`), never one the
-    Orchestrator gave for them (`lead_why`, left out above) nor one a Change and redo put in
-    (`seen_at`: that click is never their word)."""
+    Orchestrator gave for them (`lead_why`, left out above) nor one an earlier
+    version's Change and redo put in (`seen_at`: that click is never their word)."""
     return and_(
         Agent.depth == 0,
         Question.leave.is_(False),

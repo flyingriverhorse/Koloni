@@ -25,7 +25,7 @@ from app.teams.team import quoted
 router = APIRouter(prefix="/api/projects", tags=["decisions"])
 
 
-# (Not async: it reads the database for as long as a long night takes - in a worker thread, not on
+# (Not async: it reads the database for as long as a long log takes - in a worker thread, not on
 # the event loop.)
 @router.get("/{project_id}/decisions", response_model=DecisionLog)
 def read(
@@ -83,8 +83,8 @@ noted_router = APIRouter(
 # the decision, which the Orchestrator's note_decision answer named, and the user's words - no word
 # of the Orchestrator's in a message of the user's (the judges read those).
 CHANGE_NOW = "I change your decision {id}: {words}"
-# ...and, its turn over, in a turn of KOLONİ's of its chat, as Change and redo's (`redo`): its
-# words and the user's quoted, as data.
+# ...and, its turn over, in a turn of KOLONİ's of its chat: its words and the user's quoted,
+# as data.
 CHANGE_LATER = (
     KOLONIS + ": the user changed your decision {what} (decision {id}): {words}. Take it into "
     "account and go on with the task."

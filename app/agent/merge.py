@@ -46,7 +46,6 @@ from app.db.models import (
     Message,
     Project,
     Question,
-    Room,
     Run,
     ToolCall,
     WebRequest,
@@ -213,17 +212,6 @@ def _merge_file(
         held = kind == "new" and copy.git and copy.ignored(path)  # (never the copy's: no "since")
         one.update(whole=True, note=copies.NOT_HELD if held else one["note"] or BY_HAND)
     return one
-
-
-def unchosen(files: list[dict], choices: dict[str, str]) -> list[str]:
-    """The files of a card whose two sides stand against each other and for which the
-    user has not said whose is taken: nothing is chosen for them. (A copy compared with
-    the project alone is asked about as before: Apply takes what it holds.)"""
-    return [
-        one["path"]
-        for one in files
-        if one["state"] == "conflict" and not one.get("two_way") and one["path"] not in choices
-    ]
 
 
 def _files_on_record(changes: list[FileChange], state: str, note: str) -> list[dict]:
@@ -1011,7 +999,6 @@ def recover_interrupted(session_factory) -> int:
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
-        # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.2.0)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.
@@ -1062,11 +1049,6 @@ def recover_interrupted(session_factory) -> int:
             message.status = "complete"
         for talk in session.scalars(select(Discussion).where(Discussion.status == "running")):
             talk.status, talk.ended_at = "interrupted", now()
-        # A room that was running (rooms are gone since 0.1.10; one from before a restart that
-        # far back): nothing starts it again, and how long its clock ran on is not known.
-        for room in session.scalars(select(Room).where(Room.status.in_(("sharing", "working")))):
-            room.status, room.ended_at, room.clock_since = "interrupted", now(), None
-            room.paused = False  # (nothing is left to resume)
         session.commit()
     return len(runs)
 
