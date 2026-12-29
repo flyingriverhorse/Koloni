@@ -44,7 +44,8 @@ EARLIER_AGENT = (
 # printed (show, recall_output), the files the user's message brought (read_attachment), a skill.
 OWN_READS = ("show", "recall_output", "read_attachment", "use_skill")
 # Besides, for the Orchestrator: opening its candidates, seeing, answering and stopping them, and
-# its plan's steps for the map, and saying what it looks for in their plans (`chat_candidates.looks`).
+# its plan's steps for the map, and saying what it looks for in their plans
+# (`chat_candidates.looks`).
 OPENS = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent", "update_plan", "try_ways")
 # And for a candidate whose role has them: the web tools that only read (never http_request: it
 # can POST). Each keeps its own cards and rules, as for any agent.
