@@ -85,6 +85,7 @@ Whether each holds is the Orchestrator's judgement, and it can be wrong. Only th
    first. A candidate is out only where it did not finish or changed nothing. It says the score of your project before them too:
    "The project before them: score 91. None scored above it." Where no candidate has a score, as with a text or a plan, there is no
    order: KOLONİ says what each one changed, in the order they were opened, and what the Orchestrator looks for decides.
+   The line says once what the score is: the last line your measure command prints, a number from 0 to 100, with the command's name.
 4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
    On the [Canvas](chat-and-canvas.md), the step says it too: "Coder 2 taken, 69: in the other, typing a date erased its day", with the
    score of your project before them as the first row. Open the step to read the whole of it.

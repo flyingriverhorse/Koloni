@@ -216,8 +216,12 @@ STEERED = (
     "evidence of - may have changed the measurement in its own favour: look at what it changed "
     "before you judge its score."
 )
-# Said with every score KOLONİ tells: the order's, and one alone's (`ONLY_ONE`).
-OWN_SCORE = "A score is printed by the candidate's own code on its own branch."
+# What the scores are, once: with the order, and with one alone's (`_own`).
+OWN_SCORE = (
+    "The score, 0 to 100, is the last line that the project's measure command{command} prints on "
+    "the candidate's own branch, so by its own code."
+)
+COMMAND_LONG = 80
 # Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
 # a candidate opened later joins the round. An `/evolve`'s ends with it once its answer is over.
 ONLY_ONE = (
@@ -847,10 +851,18 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     if finished and scored.get("score") is not None:
         found = scored.get("evidence")
         unsure = found is None or bool(found.get("steered"))
-        alone += f" {OWN_SCORE}{STEERED if unsure else ''}"
+        alone += f" {_own(scored)}{STEERED if unsure else ''}"
     runner._koloni_line(wish.cid, child.run_id, alone)
     alone += ALONE_NEXT if wish.kind == "evolve" else ""
     return told + "\n\n" + alone + (_compare(wish) if finished else "")
+
+
+def _own(scored: dict) -> str:
+    """What a candidate's score is (`OWN_SCORE`): the measure command named, masked and cut."""
+    from app.agent.waiting import cleaned  # (it imports the agent's modules)
+
+    by = scored.get("by")
+    return OWN_SCORE.format(command=f" ({cleaned(by, COMMAND_LONG)})" if by else "")
 
 
 def _none_above(wish: Wish, scores: list) -> str:
@@ -933,10 +945,11 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     )
     outs, ranked = candidates.outs(cands), candidates.order(cands)
     out_said = f" {'; '.join(outs)}." if outs else ""
+    first = runner._scored.get(wish.opened[ranked[0]]) or {} if ranked else {}
     if not ranked:
         said = ORDER_NONE.format(n=_many(cands), outs="; ".join(outs))
     elif len(cands) == 1:
-        said = ONE_OF_ROUND + (f" {OWN_SCORE}" if cands[0].score is not None else "")
+        said = ONE_OF_ROUND + (f" {_own(first)}" if cands[0].score is not None else "")
     elif all(cands[one].score is None for one in ranked):
         ranked = sorted(ranked)
         said = _unordered(runner, wish, cands, ranked, out_said)
@@ -956,7 +969,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
             steered=STEERED
             if wish.kind != "evolve" and any(_unsure(cands[one]) for one in ranked)
             else "",
-            own=OWN_SCORE,
+            own=_own(first),
         )
         said += TAKE_ONE
     deciding = False

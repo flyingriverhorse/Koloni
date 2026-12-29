@@ -172,7 +172,8 @@ def test_the_order_names_the_score_as_the_candidates_own_too(make_client, wait_r
         gate.wait_partial()
         back(client, cid, gate, at)
     assert (
-        "A score is printed by the candidate's own code on its own branch. KOLONİ ran none of "
+        "The score, 0 to 100, is the last line that the project's measure command (python "
+        "measure.py) prints on the candidate's own branch, so by its own code. KOLONİ ran none of "
         "their tests - what each ran is in its report and KOLONİ's record "
         "under it."
     ) in lead_saw(model)
@@ -191,8 +192,9 @@ def test_one_candidate_alone_is_said_to_have_no_order(make_client, wait_run, pro
     back(client, cid, gate, 1)
     only = (
         "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give "
-        "for one. Its work waits on its card. The project before it: score 1. A score is printed by "
-        "the candidate's own code on its own branch."
+        "for one. Its work waits on its card. The project before it: score 1. The score, 0 "
+        "to 100, is the last line that the project's measure command (python measure.py) prints on "
+        "the candidate's own branch, so by its own code."
     )
     assert only in said(client, cid) and only in lead_saw(model), said(client, cid)
     assert "End your answer with a small table" in lead_saw(model)

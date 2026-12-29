@@ -266,7 +266,8 @@ TRY_WAYS_SCHEMA = _fn(
             "description": "2 to 4 short things you will look at to tell which try is best and "
             "whether it is good enough: from what the user asked, in the user's language, each one "
             "that can be seen to hold or not. A number the user named is one. Name what must not "
-            "get worse too.",
+            "get worse too. One that stands for the project's measure command says in plain words "
+            "what it measures, not only the script's name.",
         },
         "count": {
             "type": "integer",

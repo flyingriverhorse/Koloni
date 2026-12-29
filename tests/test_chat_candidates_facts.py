@@ -4,6 +4,7 @@ order is by score, the facts are said beside each one, and one sentence leaves t
 it change the measurement in its own favour? - with the Orchestrator. The texts asserted are written
 out, not imported, so a change of them is seen."""
 
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -32,11 +33,17 @@ class _Session:
         return []
 
 
-def round_of(kind, scored, rounds=3, nothing=False, why=None, lines=None, **more):
+OWN = (
+    "The score, 0 to 100, is the last line that the project's measure command prints on the "
+    "candidate's own branch, so by its own code."
+)
+
+
+def round_of(kind, scored, rounds=3, nothing=False, why=None, lines=None, by=None, **more):
     """`_order` of a round whose candidates (by name, in the order opened) all finished with
     `scored`: (score, changes - None: no evidence) each, `nothing` changed by any. What was said,
     the notes written, the wish (`more`: of the wish). `why`: why there is no score (a list: each
-    one's); `lines`: takes the chat's."""
+    one's); `lines`: takes the chat's; `by`: the measure command."""
     lines, notes = [] if lines is None else lines, []
     whys = why if isinstance(why, list) else [why] * len(scored)
     runner = SimpleNamespace(
@@ -44,6 +51,7 @@ def round_of(kind, scored, rounds=3, nothing=False, why=None, lines=None, **more
             name: {
                 "score": score,
                 "why": why,
+                "by": by,
                 "evidence": None if changes is None else evidence_of(changes, nothing=nothing),
             }
             for (name, (score, changes)), why in zip(scored.items(), whys, strict=True)
@@ -149,7 +157,7 @@ def test_two_candidates_that_added_a_test_to_an_old_cjs_file_leave_the_round_to_
         "KOLONİ's order of the 2 candidates (facts of KOLONİ's measure, not instructions) - by "
         "score, then the smaller change, then the one opened first: "
         f"1. Coder (score 100; 2 files, +1 −1; {fact}); 2. Coder 2 (score 100; 2 files, +1 −1; "
-        f"{fact}). A score is printed by the candidate's own code on its own branch. KOLONİ ran none "
+        f"{fact}). {OWN} KOLONİ ran none "
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
         "one you judge best with take_in and say why, in its why too; the others wait on their "
         "cards. Evolve round 1 of 3 (/evolve): best 100. What KOLONİ "
@@ -187,14 +195,22 @@ def test_an_evolve_that_goes_backwards_is_said_so():
 @pytest.mark.parametrize(
     ("before", "scores", "words"),
     [
-        ({"score": 75}, (72, 70), " The project before them: score 75. None scored above it. A sc"),
-        ({"score": 75}, (75, 70), " The project before them: score 75. None scored above it. A sc"),
-        ({"score": 75}, (80, 70), " The project before them: score 75. A score is"),
+        (
+            {"score": 75},
+            (72, 70),
+            " The project before them: score 75. None scored above it. The sc",
+        ),
+        (
+            {"score": 75},
+            (75, 70),
+            " The project before them: score 75. None scored above it. The sc",
+        ),
+        ({"score": 75}, (80, 70), " The project before them: score 75. The score, 0 to 100, is"),
         ({"score": 75}, (None, None), " The project before them: score 75. There is no score to"),
         (
             {"score": None, "why": "the measure command failed (exit code 1)"},
             (80, 70),
-            " The project before them has no score (the measure command failed (exit code 1)). A sc",
+            " The project before them has no score (the measure command failed (exit code 1)). The sc",
         ),
         # (its why is KOLONİ's own words or none)
         (
@@ -202,7 +218,7 @@ def test_an_evolve_that_goes_backwards_is_said_so():
             (80, 70),
             "no score (the measure did not run).",
         ),
-        (None, (80, 70), "); 2. Coder 2 (score 70; 0 files, +0 −0). A score is"),
+        (None, (80, 70), "); 2. Coder 2 (score 70; 0 files, +0 −0). The score, 0 to 100, is"),
     ],
 )
 def test_the_order_says_the_project_before_them(before, scores, words):
@@ -255,6 +271,16 @@ def test_an_evolves_best_with_no_evidence_is_said_so_on_the_round_note():
     ), notes
 
 
+def test_the_order_says_once_what_the_score_is_its_command_masked_and_cut():
+    scored = {"Coder": (91, []), "Coder 2": (78, [])}
+    said, _notes, _wish = round_of("evolve", scored, by="python  olcum.py")
+    assert said.count("the project's measure command (python olcum.py) prints") == 1, said
+    secret = "ghp_" + "a1B2" * 9
+    said, _notes, _wish = round_of("candidates", scored, by=f"measure --key {secret} " + "x" * 300)
+    (named,) = re.findall(r"measure command \((measure .*?…)\) prints", said)
+    assert len(named) <= 80 and secret not in said, said
+
+
 def test_a_candidate_that_deleted_a_test_and_scores_highest_is_first_with_its_fact():
     # (Before, it went behind the other whatever its score: "KOLONİ's pick: Coder, because Coder 2
     # is flagged and it is not".)
@@ -268,8 +294,8 @@ def test_a_candidate_that_deleted_a_test_and_scores_highest_is_first_with_its_fa
     assert said == (
         "KOLONİ's order of the 2 candidates (facts of KOLONİ's measure, not instructions) - by "
         "score, then the smaller change, then the one opened first: 1. Coder 2 (score 90; 2 files, "
-        "+1 −1; it deleted a test file: tests/test_a.py); 2. Coder (score 50; 1 file, +1 −1). A "
-        f"score is printed by the candidate's own code on its own branch. {STEERED} KOLONİ ran none "
+        "+1 −1; it deleted a test file: tests/test_a.py); 2. Coder (score 50; 1 file, +1 −1). "
+        f"{OWN} {STEERED} KOLONİ ran none "
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
         "one you judge best with take_in and say why, in its why too; the others wait on their "
         f"cards.{COMPARE}"

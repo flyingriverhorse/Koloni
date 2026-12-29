@@ -137,7 +137,7 @@ class CandidatesMixin:
         (`of` before what it said), asked about as any command of its own is
         (`self.commands.run`'s card, the level, the rules; never in the project). What it writes
         there is put back (`Copy.put_back`). Returns its score (None: none), the line
-        it was read from, its exit code, why there is none, and its last lines.
+        it was read from, its exit code, why there is none, the command, and its last lines.
         shortcut: a candidate may change in its copy what the command reads (a test, the
         measure script) and so print 100 - as an agent may with its tests for the check; read
         the command's files from the project if that is ever seen.
@@ -211,6 +211,7 @@ class CandidatesMixin:
             "line": line and line[:200],
             "exit_code": code,
             "why": why,
+            "by": command,
             "tail": tail or None,
         }
 
