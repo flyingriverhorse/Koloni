@@ -76,15 +76,20 @@ function CodeNotScanned({ onScan }: { onScan: () => Promise<void> }) {
 
 const learningOf = (items: KnowledgeItem[] | null) => (items ?? []).filter(one => one.state.learning).map(one => one.id)
 
-/** Those that learn are read again each second, whatever a reading said; what ended is said, in words. */
+const ALL_EVERY = 10
+
+/** Those that learn are read again each second, whatever a reading said, and every one each tenth time: a chat may have
+ *  begun another. What ended is said, in words. */
 function useLearning(items: KnowledgeItem[] | null, onRead: Props['onRead']): string {
   const learning = learningOf(items).join()
   useEffect(() => {
     if (!learning) return
     let next: ReturnType<typeof setTimeout>
     let over = false
+    let times = 0
     const again = () => {
-      if (!over) next = setTimeout(() => void onRead(learning.split(',')).then(again, again), 1000)
+      const read = () => onRead(++times % ALL_EVERY ? learning.split(',') : [])
+      if (!over) next = setTimeout(() => void read().then(again, again), 1000)
     }
     again()
     return () => {

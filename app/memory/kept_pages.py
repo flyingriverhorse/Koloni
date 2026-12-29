@@ -88,7 +88,9 @@ def asked_of(root: str, known: dict, question: str) -> list[dict]:
         told += f" The guide may be old ({why}): say so in your answer."
     if other := knowledge.version_warning(record):
         told += f" Its {other}: say so in your answer."
-    text = (text.rpartition(knowledge.LISTED)[0] or text)[: knowledge.MAX_BRIEF]
+    if record.get("sections"):  # (else such a heading is the guide's own)
+        text = text.rpartition(knowledge.LISTED)[0] or text
+    text = text[: knowledge.MAX_BRIEF]
     told += f"\n\nThe guide:\n{web.framed(text, knowledge.WHAT)}\n\n"
     where = f"{koloni.FOLDER}/{knowledge.folder_of(known)}"
     parts = []

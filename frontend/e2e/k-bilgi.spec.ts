@@ -188,13 +188,17 @@ test('on a phone the page’s own scroll shows every cell, however near the comb
         }).length
       }, sides)
     await expect.poll(() => cut(['x', 'y'])).toBe(0)
-    // Nearer, more of them lies sideways, and is pulled in; none lies over or under the comb.
-    await page.getByRole('button', { name: 'Closer' }).click()
+    // Nearer, more of them lies sideways, and is pulled in; none lies over or under the comb. The button stays under the
+    // finger, though the comb grows.
+    const closer = page.getByRole('button', { name: 'Closer' })
+    const before = await closer.boundingBox()
+    await closer.click()
     await expect.poll(() => cut(['x'])).toBeGreaterThan(0)
     await expect.poll(() => cut(['y'])).toBe(0)
+    expect(await closer.boundingBox()).toEqual(before)
     // Nothing lies on a cell: + and − have their own strip.
     const [zoom, pile] = [(await page.locator('.source-zoom').boundingBox())!, (await comb(page).boundingBox())!]
-    expect(zoom.y).toBeGreaterThanOrEqual(pile.y + pile.height)
+    expect(zoom.y + zoom.height).toBeLessThanOrEqual(pile.y)
   } finally {
     for (const topic of topics) await dropKnowledge(page.request, topic)
   }

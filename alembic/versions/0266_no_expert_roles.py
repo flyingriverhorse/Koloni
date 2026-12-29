@@ -1,8 +1,8 @@
 """No expert roles: what a project learned is every agent's (0.2.4)
 
 A role uses no knowledge of its own any more: every agent is told where each guide is, and `recall`
-searches the pages. `roles.knows` goes, and `lookup` and `learn` go from every role's tools (a role
-left with none keeps `recall`). A role KOLONİ described as an expert is an ordinary role with a
+searches the pages. `roles.knows` goes, and `lookup` and `learn` go from every role's tools: one that
+looked up has `recall`, which does that now, and so has one left with none. A role KOLONİ described as an expert is an ordinary role with a
 description that is true; one the user worded keeps theirs. Knowledge with no model of its own to
 learn with learned on that of a role that used it: where one was chosen for that role, it is the
 knowledge's own now, so that no learning moves to a dearer one unseen. The two switches no page has
@@ -62,9 +62,11 @@ def upgrade() -> None:
         had = _list(tools)
         kept = [one for one in had if one not in GONE]
         if kept != had:
+            if IDLE not in kept and (not kept or "lookup" in had):
+                kept.append(IDLE)
             bind.execute(
                 sa.text("UPDATE roles SET tools = :t WHERE id = :i"),
-                {"t": json.dumps(kept or [IDLE]), "i": role_id},
+                {"t": json.dumps(kept), "i": role_id},
             )
         if said := _said(description):
             bind.execute(

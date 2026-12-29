@@ -20,6 +20,10 @@ test('what is learned is read again by itself, every source once it has ended or
   await readLearning(['a'])
   expect(get).toHaveBeenLastCalledWith('/projects/p/knowledge')
   expect(useApp.getState().knowledge).toEqual(all)
+  // None named: every one.
+  get.mockResolvedValueOnce([item('b', true)])
+  await readLearning([])
+  expect(useApp.getState().knowledge).toEqual([item('b', true)])
   // Removed meanwhile, or no answer.
   get.mockRejectedValueOnce(new Error('gone')).mockResolvedValueOnce([])
   await readLearning(['a'])
@@ -30,7 +34,16 @@ test('Stop asks for that source, and then how all of them stand', async () => {
   useApp.setState({ projectId: 'p', knowledge: [item('a', true)] })
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockResolvedValue([item('a', false)])
-  await stopLearning('a')
+  expect(await stopLearning('a')).toBe(true)
   expect(post).toHaveBeenCalledWith('/knowledge/a/stop?project_id=p')
   expect(useApp.getState().knowledge).toEqual([item('a', false)])
+})
+
+test('Stop pressed as it ended is no fault; a refusal of one that goes on is', async () => {
+  useApp.setState({ projectId: 'p', knowledge: [item('a', true)] })
+  vi.spyOn(api, 'post').mockRejectedValue(new Error('409'))
+  const get = vi.spyOn(api, 'get').mockResolvedValue([item('a', false)])
+  expect(await stopLearning('a')).toBe(false)
+  get.mockResolvedValue([item('a', true)])
+  await expect(stopLearning('a')).rejects.toThrow('409')
 })

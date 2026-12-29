@@ -84,7 +84,7 @@ you left them as they came, switched on or off.
 ([how](../knowledge.md#how-agents-look-things-up)).
 
 - A role you made with **An expert** stays, with its name, instructions, model and other tools. Its **Knowledge** tab and the
-  tools **Learn** and **Look up** go; **Recall** looks things up now. Tick it where such a role lacks it.
+  tools **Learn** and **Look up** go; **Recall** looks things up now, and a role that had **Look up** has it.
 - What was learned stays under **Memory** › **Sources**. A source with no model under **Learn with** gets the one you had
   picked for a role that used it. With none picked there, it learns with the Orchestrator's model: look at it before you
   press **Learn again**.

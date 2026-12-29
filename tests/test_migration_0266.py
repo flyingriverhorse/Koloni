@@ -72,6 +72,8 @@ def old(tmp_path):
         _role(conn, "Map", ["lookup"], [("Pay: fees", "map"), ("Code", "map")], **chosen)
         _role(conn, "Lead", ["spawn_agent", *both[2:]], builtin=1)
         _role(conn, "Plain", ["search"])
+        _role(conn, "Looks", ["read_file", "lookup"])
+        _role(conn, "Bare", [])
         conn.execute("UPDATE knowledge SET project_id = NULL")
     return db, cfg
 
@@ -93,8 +95,10 @@ def test_an_expert_is_an_ordinary_role_and_what_was_learned_stays(old):
             "Answers questions about Tax from what the project has learned.",
         ),
         "Map": (["recall"], "Mine."),
-        "Lead": (["spawn_agent"], "Mine."),
+        "Lead": (["spawn_agent", "recall"], "Mine."),
         "Plain": (["search"], "Mine."),
+        "Looks": (["read_file", "recall"], "Mine."),
+        "Bare": ([], "Mine."),
     }
     assert roles["Plain"] == {key: one for key, one in plain.items() if key != "knows"}
     assert known.keys() == {"Pay: fees", "Code", "Tax"}
@@ -121,7 +125,7 @@ def test_going_back_gives_the_columns_empty_and_the_orchestrator_its_two_tools(o
     roles, known = _held(db, "roles"), _held(db, "knowledge")
     assert {one["knows"] for one in roles.values()} == {"[]"}
     assert {(one["weekly"], one["search_web"]) for one in known.values()} == {(0, None)}
-    assert json.loads(roles["Lead"]["tools"]) == ["spawn_agent", "lookup", "learn"]
+    assert json.loads(roles["Lead"]["tools"]) == ["spawn_agent", "recall", "lookup", "learn"]
     assert json.loads(roles["New"]["tools"]) == ["read_file", "recall"]
     command.upgrade(cfg, M.revision)
-    assert json.loads(_held(db, "roles")["Lead"]["tools"]) == ["spawn_agent"]
+    assert json.loads(_held(db, "roles")["Lead"]["tools"]) == ["spawn_agent", "recall"]
