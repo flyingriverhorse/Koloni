@@ -39,9 +39,9 @@ test('a plan that waits is drawn by the steps sent with it, in its card’s word
   const { boxes, lines, edges } = mapOf(state)
   expect(kindsOf(state)).toEqual(['request', 'agent', 'step', 'step', 'step'])
   expect(boxes.map(({ name, look, said, row, team }) => [name, look, said, row, team.length])).toEqual([
-    ['Keep it', 'wait', 'By the Coder', 0, 0],
-    ['Show it', 'wait', 'By the Orchestrator', 1, 0],
-    ['Test it', 'wait', '', 1, 0],
+    ['Keep it', 'wait', 'For the Coder', 0, 0],
+    ['Show it', 'wait', 'For the Orchestrator, after 1', 1, 0],
+    ['Test it', 'wait', 'After 1', 1, 0],
   ])
   expect(lines).toEqual(['W..1', '1..2', '1..3'])
   expect(edges.some(edge => edge.plan)).toBe(false)
@@ -52,10 +52,21 @@ test('a plan that waits is drawn by the steps sent with it, in its card’s word
 
 test('with no steps sent, or others than the card’s, a plan that waits is its small box', () => {
   const small = ['request', 'plan', 'agent']
-  for (const sent of [[], sentWith.slice(0, 2), [...sentWith, row(4)], [row(1), row(2), row(4)]])
-    expect(kindsOf(planWaits(sent))).toEqual(small)
+  const others = [[], sentWith.slice(0, 2), [...sentWith, row(4)], [row(1), row(2), row(4)], [row(1), row(3), row(2)]]
+  for (const sent of others) expect(kindsOf(planWaits(sent))).toEqual(small)
   const bare = sentWith.map(({ id: _id, ...step }) => step)
   expect(kindsOf(planWaits(bare))).toEqual(small)
+})
+
+test('who is meant for a step is said as it was written, a role with its article', () => {
+  const said = (who: string) => mapOf(planWaits([row(1, 'pending', { who }), row(2), row(3)])).box(1).said
+  expect(
+    ['Coder', 'UI designer', 'the Coder', 'Orchestrator', 'two Coders', 'Coders', 'you', 'Coder + Tester'].map(said),
+  ).toEqual(
+    ['a Coder', 'a UI designer', 'the Coder', 'the Orchestrator', 'two Coders', 'Coders', 'you', 'Coder + Tester'].map(
+      who => `For ${who}`,
+    ),
+  )
 })
 
 test('turned down, or left behind by a later answer, it is its small box; while that is written it waits', () => {
@@ -136,7 +147,9 @@ test('a step added on the way that says no wait stands under all before it; thos
 
 test('a list of three steps is drawn without a plan; one of two, one of a comparison, none and one of an old chat are not', () => {
   const plain = (steps: number, over = {}, old = false) => {
-    const list = Array.from({ length: steps }, (_, i) => row(i + 1, 'pending', old ? { id: undefined } : {}))
+    const list = Array.from({ length: steps }, (_, i) =>
+      row(i + 1, i ? 'pending' : 'inProgress', old ? { id: undefined } : {}),
+    )
     const state = convState({
       runs: [run('w', 'running', over)],
       agents: [agent('w')],

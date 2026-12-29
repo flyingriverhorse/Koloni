@@ -198,6 +198,11 @@ def _ordered(steps: list[dict]) -> None:
             one["after"] = kept
 
 
+def begun(steps: Iterable[dict]) -> bool:
+    """Whether any of these is more than meant."""
+    return any(one["status"] != "pending" for one in steps)
+
+
 def begun_anew(steps: list[dict], before: list[dict]) -> bool:
     """Whether these steps are a new list: there was one, and none of them has the words of one of
     its steps, or none at all. One with nothing left to do is no new list: work does not begin done
@@ -291,11 +296,17 @@ def brought_up(
     steps, not_fit = _fitted(steps, approved)
     _ordered(steps)
     told = NOT_SENT.format(ids=_listed(dropped)) if dropped else ""
-    # (One with no id is taken for the number of its place: haiku opens agents by that.)
+    # (One with no id is taken for the number of its place: haiku opens agents by that. One known
+    # by its place alone is said too: the model can tell whether it is that step.)
+    placed = {
+        own
+        for own, one in numbered.items()
+        if unsaid and own in was and _same(one["step"]) != _same(was[own]["step"])
+    }
     if moved := [
         f"“{one['step']}” is {own}"
         for place, (own, one) in enumerate(numbered.items(), 1)
-        if one.get("id", place) != own
+        if one.get("id", place) != own or own in placed
     ]:
         told += NUMBERS.format(ids=", ".join(moved))
     if unexplained := [
@@ -320,12 +331,19 @@ def as_proposed(
     (`_in_place`) - but with none in the card's words it is another plan. One that is none of the
     card's gets no order: the Orchestrator says it. What waited for one that is gone waits for what
     that did.
-    Only where the numbers of `sent` are the card's, as the page draws them (`proposed`,
-    frontend/src/canvas/planMap.ts)."""
-    said, was = {one.get("id"): one for one in sent}, {one["id"]: one for one in card}
+    Only where the numbers of `sent` are the card's, in its order, as the page draws them
+    (`proposed`, frontend/src/canvas/planMap.ts)."""
+    was = {one["id"]: one for one in card}
     ids = _known(text, was)
-    if len(said) != len(sent) or said.keys() != was.keys() or not any(ids):
+    if [one.get("id") for one in sent] != [*was] or not any(ids):
         return steps
+    # (One nobody said it of comes after those before it, where it is said of an earlier one: so
+    # it was drawn, `inOrder` there.)
+    first = next((one["id"] for one in sent if "after" in one), None)
+    said = {
+        n: one if first is None else {"after": [*range(1, n)] if n > first else []} | one
+        for n, one in zip(was, sent, strict=True)
+    }
     _in_place(text, was, ids)
     kept = {one["id"] for one in steps}
     # The number each step of the card has in the approved plan.

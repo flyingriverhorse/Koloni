@@ -294,7 +294,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         if not given:
             raise ToolError("steps: the plan's steps, each {step, status}")
         with self._factory() as session:
-            before, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+            runs = chain_of(session, ctx.run_id)
+            before, points, approved = self._list_so_far(session, runs)
+            on_steps = select(Agent.id).where(Agent.run_id.in_(runs), Agent.step.is_not(None))
+            begun = plan_list.begun((*given, *before)) or session.scalar(on_steps.limit(1))
+        # (Nobody goes by its numbers yet: a list sent anew has its own.)
+        if self._plans(ctx) or not (approved or begun or all("id" not in one for one in given)):
+            before = []
         if plan_list.nobodys(given, before, approved):
             raise ToolError(plan_list.NO_IDS.format(steps=plan_list.told(before)))
         steps, told = plan_list.brought_up(given, before, approved)
@@ -357,10 +363,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     @staticmethod
     def _list_so_far(session, answers: list[str]) -> tuple[list[dict], list[dict], dict[int, str]]:
         """The steps those answers of a request showed last ([]: none did; none of an answer whose
-        plan is on its card), when it is done (`done_when`), and the words of those KOLONİ listed
-        from its approved plan, by their number."""
-        runs = session.scalars(select(Run).where(Run.id.in_(answers)))
-        rows = _lists_shown(session, [one.id for one in runs if not one.plan])
+        plan is on its card, or on a later one's: `_plan_goes_on`), when it is done (`done_when`),
+        and the words of those KOLONİ listed from its approved plan, by their number."""
+        runs = session.scalars(select(Run).where(Run.id.in_(answers))).all()
+        chat, of = {one.conversation_id for one in runs}, Run.plan["of"].as_string()
+        moved = session.scalars(select(of).where(Run.conversation_id.in_(chat), of.in_(answers)))
+        gone = {*moved, *(one.id for one in runs if one.plan)}
+        rows = _lists_shown(session, [one.id for one in runs if one.id not in gone])
         plan = next((said for said, made in rows if made.startswith(LISTED_CALL)), None)
         approved = json.loads(plan)["steps"] if plan else []
         last = json.loads(rows[-1][0]) if rows else {"steps": []}

@@ -350,14 +350,11 @@ function waitLine(step: Step, waits: number[]): string {
   const who = step.who?.trim() ?? ''
   const role = byLead(who)
     ? `For the ${ORCHESTRATOR}`
-    : who && `For ${/^(?!(the|an?) )[\p{L} ]+$/iu.test(who) ? `${/^[aeio]/i.test(who) ? 'an' : 'a'} ` : ''}${who}`
+    : who &&
+      `For ${/^(?!(the|an?|you|your|both|two|three)\b)[\p{L} ]+(?<!s)$/iu.test(who) ? `${/^[aeio]/i.test(who) ? 'an' : 'a'} ` : ''}${who}`
   const after = waits.length ? `${role ? 'after' : 'After'} ${and(waits)}` : ''
   return [role, after].filter(Boolean).join(', ') || 'Not begun'
 }
-
-/** "By the Coder": who is meant for a step of a plan that waits. */
-const byLine = ({ who = '' }: Step) =>
-  byLead(who) ? `By the ${ORCHESTRATOR}` : who.trim() && `By the ${who.trim().replace(/^(the|an?) /i, '')}`
 
 /** A step under way again, by what sent it back: the findings handed to its agent, else the Orchestrator's reason. */
 const againLine = (back: number, found: number, step: Step, now: string) =>
@@ -435,9 +432,11 @@ function notAtWork(of: Reading, step: Step, undone: number[], back: number): Sta
     return { look: 'run', line: back ? againLine(back, 0, step, line) : line }
   }
   if (step.status === 'inProgress') return { look: 'begun', line: `Begun, the ${ORCHESTRATOR} says` }
-  if (of.list.look === 'proposed') return { look: 'wait', line: byLine(step) }
   const added = step.added ? '. Added on the way' : ''
-  return { look: 'wait', line: (of.list.look === 'working' ? waitLine(step, undone) : 'Not ticked') + added }
+  return {
+    look: 'wait',
+    line: (['working', 'proposed'].includes(of.list.look) ? waitLine(step, undone) : 'Not ticked') + added,
+  }
 }
 
 /** How an agent's work ended, in the words of its own box. */
@@ -572,7 +571,7 @@ function summary(of: Reading, boxes: StepData[]): string {
 
 /** The steps of the plan that waits on its card, as the Orchestrator sent them with it (`PLAN_MAP`, tools_at_work.py): the
  *  card's words, and of each what it waits for and who is meant for it. None where it sent none, or their numbers are not
- *  the card's: nothing is guessed. (Once approved, the server goes by the same: `as_proposed`, app/agent/plan_list.py.) */
+ *  the card's, in its order: nothing is guessed. (Once approved, the server goes by the same: `as_proposed`, app/agent/plan_list.py.) */
 function proposed(state: ConvState): StepList[] {
   const run = state.runs.findLast(one => one.plan)
   const plan = run?.plan
@@ -583,11 +582,11 @@ function proposed(state: ConvState): StepList[] {
   )
   const sent = shownBy(calls.sort((a, b) => a.seq - b.seq).at(-1))?.steps ?? []
   const card = planSteps(planParts(plan.text).plain) ?? []
-  const steps = card.flatMap(({ title }, i): PlanRow[] => {
-    const own = sent.find(one => one.id === i + 1)
-    return own ? [{ id: i + 1, step: title, status: 'pending', after: own.after, who: own.who }] : []
+  if (!card.length || sent.length !== card.length || sent.some(({ id }, i) => id !== i + 1)) return []
+  const steps = card.map(({ title }, i): PlanRow => {
+    const { after, who } = sent[i]
+    return { id: i + 1, step: title, status: 'pending', after, who }
   })
-  if (!steps.length || steps.length !== card.length || sent.length !== card.length) return []
   const runIds = answersOf(state, run).map(one => one.id)
   return [{ steps, points: [], look: 'proposed', turns: false, runIds, calls: [] }]
 }

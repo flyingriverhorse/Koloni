@@ -39,7 +39,7 @@ export const worker = (id: string, step: number | null, from: number, to?: numbe
 export function planWork(lists: ReturnType<typeof shows>[], agents: Agent[] = [], over: Partial<ConvState> = {}) {
   const plan = { text: '1. x', status: 'approved' as const, model_id: 'big', strongest: false }
   return convState({
-    runs: [run('p', 'completed', { plan }), run('w', 'running', { started_at: at(0) })],
+    runs: [run('p', 'completed', { plan }), run('w', 'running', { started_at: at(0), by_user: false })],
     messages: [userMessage('p', 'Keep a delivery address'), userMessage('w', 'Go ahead')],
     agents: [agent('p', 'completed'), agent('w'), ...agents],
     toolCalls: lists,

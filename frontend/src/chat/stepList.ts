@@ -6,8 +6,9 @@ import { TERMINAL, type ConvState, type PlanPoint, type PlanRow as Step } from '
 /**
  * A request's list of steps, as the Orchestrator showed it last in any of its answers. `working` while an answer or an
  * agent of it is at work or waits for the user, `stopped` where its last answer failed or was stopped with steps left,
- * else `over`; `proposed` of a plan that waits on its card (planMap.ts: no list of the chat's). `turns`: somebody is at work right now - not only waited for. `points`: when it is done. `calls`: every
- * list of the request, oldest first, the last one this.
+ * else `over`; `proposed` of a plan that waits on its card (planMap.ts: no list of the chat's). `turns`: somebody is at
+ * work right now - not only waited for. `points`: when it is done. `calls`: every list of the request, oldest first, the
+ * last one this.
  */
 export type StepList = {
   steps: Step[]
@@ -76,7 +77,7 @@ function listsOf(state: ConvState): Lists {
         shows.filter(call => call.run_id === one.id && call.status === 'succeeded').sort((a, b) => a.seq - b.seq),
       )
     const last = shownBy(mine.at(-1)) // (the newest, where it is of one step too: K66)
-    if (last)
+    if (last && !(answers.length === 1 && onlyMeant(state, run, mine.at(-1)!, last.steps)))
       lists.set(mine[0].id, {
         ...last,
         runIds: answers.map(one => one.id),
@@ -86,6 +87,18 @@ function listsOf(state: ConvState): Lists {
   }
   const hidden = new Set(shows.map(call => call.id).filter(id => !lists.has(id)))
   return { calls: state.toolCalls.filter(call => !hidden.has(call.id)), lists }
+}
+
+/** Whether a list may be a plan's nobody has agreed to: of an answer to a message of the user's that asked for a yes
+ *  (agree_first: refused, or on its way to the card), or that is not over or was cut short - with nothing begun and nothing
+ *  else done since. */
+function onlyMeant(state: ConvState, run: Run, list: ToolCall, steps: Step[]): boolean {
+  if (!run.by_user || steps.some(step => step.status !== 'pending')) return false
+  const calls = state.toolCalls.filter(call => call.agent_id === list.agent_id)
+  return (
+    (run.status !== 'completed' || calls.some(call => call.name === 'agree_first')) &&
+    !calls.some(call => call.seq > list.seq && !['update_plan', 'agree_first'].includes(call.name))
+  )
 }
 
 function lookOf(state: ConvState, steps: Step[], runs: Run[]): Pick<StepList, 'look' | 'turns'> {

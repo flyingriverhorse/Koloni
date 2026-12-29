@@ -508,7 +508,7 @@ def test_with_no_ids_a_step_worded_anew_keeps_its_number_by_its_place():
             row(2, after=[1]),
             row(3, after=[2]),
         ]
-        assert told == ""
+        assert told == plan_list.NUMBERS.format(ids=f"“{words}” is 1")  # (which it was taken for)
     # Between two known ones, and at the end; what it waits for stands.
     given = bare("Build the page and its form", "Check it", "Part 3")
     steps, _told = plan_list.brought_up(given, steps, {})
@@ -766,8 +766,55 @@ def test_what_was_sent_beside_a_plan_is_its_steps_only_where_the_numbers_are_the
     assert now == [row(n, after=[1] if n > 1 else []) for n in range(1, 5)]  # (the card's words)
     # Nothing is guessed, as on the page.
     bare = [{key: one[key] for key in ("step", "status")} for one in sent]
-    for other in ([], sent[:3], [*sent, row(5)], [*sent[:3], row(5)], [*sent[:3], bare[3]], bare):
+    others = [[], sent[:3], [*sent, row(5)], [*sent[:3], row(5)], [*sent[:3], bare[3]], bare]
+    for other in (*others, [sent[0], sent[2], sent[1], sent[3]]):
         assert plan_list.as_proposed(card, card, card, other) == card
+
+
+def test_a_step_nobody_said_the_order_of_keeps_the_one_it_was_drawn_in():
+    card = [row(n) for n in range(1, 5)]
+    # Drawn 1 and 2 side by side, 3 under 2, 4 under all three.
+    sent = [row(1), row(2, who="Coder"), row(3, after=[2]), row(4)]
+    now = plan_list.as_proposed([card[0], *card[2:]], card, card, sent)
+    assert [one["after"] for one in now] == [[], [], [1, 3]]
+    now = plan_list.as_proposed(card[:2], card, card, sent)
+    assert [one["after"] for one in now] == [[], []]
+    # Where it was said of none, they stay as they were sent: one under the other.
+    assert plan_list.as_proposed(card[:2], card, card, card) == card[:2]
+
+
+@pytest.mark.parametrize("by", ["Plan first", "agree_first"])
+def test_a_list_sent_anew_before_the_card_has_its_own_numbers(
+    make_client, wait_run, project_dir, by
+):
+    """Found by a review: merged by its words into the first, a step put in took the number 4, the
+    others kept theirs, and the tests stood before the work."""
+    words = ["Keep addresses", "Address page", "Show it", "Test it"]
+    whole = [
+        {"id": n, "step": one, "status": "pending", "after": [n - 1] if n > 1 else [], "who": one}
+        for n, one in enumerate(words, 1)
+    ]
+    first = [one | {"id": n} for n, one in enumerate((whole[0], *whole[2:]), 1)]
+    first = [one | {"after": [one["id"] - 1] if one["id"] > 1 else []} for one in first]
+    plan = as_left(*words)
+    card = [step(call("agree_first", {"way": "plan", "plan": plan}, "a")), text("On its card.")]
+    client, model = make_client(
+        [
+            step(call("update_plan", {"steps": first}, "u")),
+            step(call("update_plan", {"steps": whole}, "v")),
+            *([text(plan)] if by == "Plan first" else card),
+            text("Done."),
+        ]
+    )
+    if by == "Plan first":
+        cid, run_id, snap = planned(client, project_dir, wait_run)
+    else:
+        cid, run_id = begin(client, project_dir, "full_auto")
+        snap = wait_run(client, cid, run_id)
+    assert lists(snap)[-1] == {"steps": whole}
+    assert "Numbers" not in tool_result(model.calls[2], "v")
+    work = approve(client, run_id)
+    assert lists(wait_run(client, cid, work), work) == [{"steps": whole}]
 
 
 def test_many_steps_left_out_that_wait_for_each_other_take_no_time():
