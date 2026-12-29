@@ -9,15 +9,13 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app.agent import chat_candidates
+from app.agent import best_way
 from app.agent.words import PLAN_GO
 from app.db.models import Conversation, Message, Role, Run
 from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
 from tests.conftest import Gate, set_settings
 from tests.test_agree_first import PLAN, said_by
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
-from tests.test_candidates_kept import keeps, short
-from tests.test_chat_candidates import (
+from tests.test_best_way import (
     OWN,
     back,
     cards,
@@ -28,7 +26,8 @@ from tests.test_chat_candidates import (
     send,
     spawns,
 )
-from tests.test_chat_candidates import chat as in_git
+from tests.test_best_way import chat as in_git
+from tests.test_best_way_kept import keeps, short
 from tests.test_chat_flow import text
 from tests.test_learned import memory
 from tests.test_outlive_scenarios import until_true
@@ -42,6 +41,7 @@ from tests.test_spawn import begin, call, spawn, step
 from tests.test_spec_and_plan import SAID, WAYS, switch
 from tests.test_take_in_scenarios import needs_git
 from tests.test_wake_scenarios import settled
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
 
 def ways(count=None, id="w"):
@@ -69,7 +69,7 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     set_settings(client, evolve_rounds=3)
     run_id = say(client, cid, "try it two ways") if by == "words" else send(client, cid, 2)
     snap = wait_run(client, cid, run_id, 30)
-    (wish,) = chat_candidates._wishes(client.app.state.runner).values()
+    (wish,) = best_way._wishes(client.app.state.runner).values()
     assert (wish.most, wish.rounds, wish.plans, len(wish.opened)) == (2, 3, False, 2)
     if by == "words":
         ((status, result),) = said_by(snap, "try_ways")
@@ -83,7 +83,7 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     assert lines.count("Best way started by the Orchestrator.") == (by == "words")
     assert any(line.startswith("Best way: round 1, two ways tried.") for line in lines), lines
     assert all(card.taken["measured"] for card in cards(client, cid).values())
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
+    until_true(lambda: not best_way._wishes(client.app.state.runner))
 
 
 def in_a_woken_answer(make_client, wait_run, project_dir, lead, *sizes, **settings):
@@ -138,8 +138,8 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
     (note,) = memory(client, pid)["journal"]
     assert short(note["ways"]) == [(1, "Coder"), (1, "Coder 2")]
     # The round it started and opened none of is said so, and is over.
-    until_true(lambda: said(client, cid)[-1] == chat_candidates.NOT_OPENED)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
+    until_true(lambda: said(client, cid)[-1] == best_way.NOT_OPENED)
+    until_true(lambda: not best_way._wishes(client.app.state.runner))
 
 
 @needs_git
@@ -182,7 +182,7 @@ def test_one_an_answer_a_report_woke_started_has_its_next_round(make_client, wai
     lines = said(client, cid)
     assert "Best way: round 2 of 2 opened by the Orchestrator - 12 is far from 80." in lines, lines
     assert any(line.startswith("Best way: round 2, two ways tried.") for line in lines), lines
-    assert not chat_candidates._wishes(client.app.state.runner)
+    assert not best_way._wishes(client.app.state.runner)
 
 
 @needs_git
@@ -194,8 +194,8 @@ def test_it_has_its_rounds(make_client, wait_run, project_dir):
     assert status == "succeeded" and "up to 4 rounds" in result, result
     assert said(client, cid)[0] == "Best way started by the Orchestrator."
     # (it opened none after all: the chat says so, as after the command)
-    until_true(lambda: chat_candidates.NOT_OPENED in said(client, cid))
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
+    until_true(lambda: best_way.NOT_OPENED in said(client, cid))
+    until_true(lambda: not best_way._wishes(client.app.state.runner))
 
 
 @needs_git
@@ -205,7 +205,7 @@ def test_it_has_its_rounds(make_client, wait_run, project_dir):
         ({"count": 1}, "count: a whole number, 2 or more"),
         ({"count": True}, "count: a whole number, 2 or more"),
         ({"count": "3"}, "count: a whole number, 2 or more"),
-        ({"count": 4}, chat_candidates.ABOVE_SETTINGS.format(n=4, most=3)),
+        ({"count": 4}, best_way.ABOVE_SETTINGS.format(n=4, most=3)),
     ],
 )
 def test_a_wrong_number_starts_nothing(make_client, wait_run, project_dir, args, why):
@@ -214,7 +214,7 @@ def test_a_wrong_number_starts_nothing(make_client, wait_run, project_dir, args,
     snap = wait_run(client, cid, say(client, cid), 30)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "failed" and why in result, result
-    assert said(client, cid) == [] and not chat_candidates._wishes(client.app.state.runner)
+    assert said(client, cid) == [] and not best_way._wishes(client.app.state.runner)
 
 
 @needs_git
@@ -232,7 +232,7 @@ def test_a_folder_git_holds_no_branch_for_is_said(make_client, wait_run, project
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, result),) = said_by(snap, "try_ways")
-    assert status == "failed" and chat_candidates.NO_GIT in result, result
+    assert status == "failed" and best_way.NO_GIT in result, result
 
 
 def test_only_the_orchestrator_in_a_project_has_it(make_client, wait_run, project_dir):
@@ -245,7 +245,7 @@ def test_only_the_orchestrator_in_a_project_has_it(make_client, wait_run, projec
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, _result),) = said_by(snap, "try_ways")  # (a sub-agent named it)
-    assert status == "failed" and not chat_candidates._wishes(client.app.state.runner)
+    assert status == "failed" and not best_way._wishes(client.app.state.runner)
     names = [[tool["function"]["name"] for tool in tools or []] for tools in model.tool_args]
     assert ["try_ways" in one for one in names] == ["ask_advisor" in one for one in names]
     lead = [sent[0]["content"] for sent in model.calls_of["Lead"]]
@@ -328,7 +328,7 @@ def test_an_orchestrator_that_opens_no_agents_is_refused_as_the_command_is(
         lead.tools = [tool for tool in lead.tools if tool != "spawn_agent"]
         session.commit()
         here = session.get_one(Conversation, cid)
-        assert chat_candidates.refused(session, here, None) == chat_candidates.NO_SPAWN
+        assert best_way.refused(session, here, None) == best_way.NO_SPAWN
 
 
 @needs_git
@@ -365,4 +365,4 @@ def test_every_cli_has_it_and_is_told_why_not(chat, kind, native):  # noqa: F811
         way = "koloni" if kind == "codex" else "call"
         chat.stand.plan([{way: "try_ways", "args": {}}, {"say": "It cannot be."}])
         ((status, result),) = said_by(chat("try it two ways"), "try_ways")
-        assert status == "failed" and chat_candidates.NO_GIT in result, result
+        assert status == "failed" and best_way.NO_GIT in result, result

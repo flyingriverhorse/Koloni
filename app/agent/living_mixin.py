@@ -21,7 +21,7 @@ from sqlalchemy import Select, and_, exists, func, literal_column, or_, select, 
 from sqlalchemy.orm import aliased
 
 from app import git
-from app.agent import answers_out, candidates_plans, chat_candidates, secret_cards
+from app.agent import answers_out, best_way, best_way_plans, secret_cards
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of, plan_waits, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
@@ -244,7 +244,7 @@ class LivingMixin:
 
     def _line_on_branch(self: "AgentRunner", owner: str) -> None:
         """K3b-1: in a turn that takes work in (`_takes_in`) no line's copy is a plain one but a
-        candidate's. An owner its opener put on no branch - one that only reads (a Researcher),
+        way's. An owner its opener put on no branch - one that only reads (a Researcher),
         one opened by an agent that works in the project itself, one KOLONİ opened - gets a branch
         of its own here, at its line's first write or command (`_made_copy`: one that only reads
         costs no worktree), or keeps the one it goes on on (`_branch_again`); where git refuses it,
@@ -821,10 +821,10 @@ class LivingMixin:
                 .values(agent_id=ctx.agent_id, run_id=ctx.run_id)
             )
             session.commit()
-            # (nothing of theirs is due an answer any more: `chat_candidates.ends` goes by it)
+            # (nothing of theirs is due an answer any more: `best_way.ends` goes by it)
             left = {one.run_id for one in self._waiting_notes(session, ctx.cid, None)}
             self._wake_due -= {(ctx.cid, one) for one in came_from - left}
-            chat_candidates.reads(self, session, ctx, came_from)
+            best_way.reads(self, session, ctx, came_from)
             for one in notes:
                 session.refresh(one)
             moved = [message_out(one) for one in notes]
@@ -1104,7 +1104,7 @@ class LivingMixin:
         self._touched.pop(agent_id, None)
         self._given.pop(agent_id, None)
         self._looked_up.pop(agent_id, None)
-        if chat_candidates.of_agent(self, agent_id) is None:  # (else its round's order reads it)
+        if best_way.of_agent(self, agent_id) is None:  # (else its round's order reads it)
             self._scored.pop(agent_id, None)
         self._seeded.pop(agent_id, None)
         self._halted.discard(agent_id)
@@ -1118,9 +1118,9 @@ class LivingMixin:
 
     def _forget_run(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`_forget_turn`'s part: what the turn itself held, once nothing of it is at work."""
-        self._wish_ends(run_id, cid)  # (its Candidates)
+        self._wish_ends(run_id, cid)  # (its ways)
         self._answered.discard(run_id)
-        candidates_plans.forget(self, run_id)  # (a plan turn's candidates)
+        best_way_plans.forget(self, run_id)  # (a plan turn's agents)
         answers_out.ended(self, run_id)
         # (Cancelled here, waited for last: a second Stop skips none of what follows.)
         ended_later = self._cancel_later(run_id)

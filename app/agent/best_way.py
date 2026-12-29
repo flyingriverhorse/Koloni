@@ -2,7 +2,7 @@
 Orchestrator with try_ways (`ChatRowsMixin._try_ways`): no row and no step of its own. The
 Orchestrator opens the ways as ordinary agents - each on a git branch of its own, as every agent it
 opens is (`_gets_branch`) - and KOLONİ looks at each as it ends, on its branch
-(`CandidatesMixin._evidence`): its facts go under its report and into the chat. Once the last of a
+(`BestWayMixin._evidence`): its facts go under its report and into the chat. Once the last of a
 round has reported, KOLONİ says them side by side, as they were opened (`_order`): it puts none
 before another. Which one is taken in is the Orchestrator's judgement (`take_in`), and why it says.
 The others wait on their cards: nothing is discarded by itself. Then another round, or none: each
@@ -10,7 +10,7 @@ opened by the Orchestrator from the project as it is then, up to Settings' round
 that what it looks for holds.
 
 What the ways are judged by the Orchestrator writes from the user's message, with try_ways
-(`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
+(`Wish.looks_for`): KOLONİ says it in the chat, gives it to each way, and to those at work
 again where the user's next words change it (`looks`). Whether each holds is the Orchestrator's
 judgement too, in its answer (`COMPARE`). Where a number really tells which way is better it gives
 the command that measures it as well (`Wish.measure`): KOLONİ runs it, on the project as it was
@@ -22,7 +22,7 @@ project's memory (`KEEP`): what is worth keeping is its judgement. What KOLONİ 
 (`Wish.ways`) is put under that sentence by code (`tried`, `MemoryMixin._remember`).
 
 With Plan first on, `/best` is a plan turn: the Orchestrator opens agents that only
-read (`candidates_plans`), each answering with a plan, and waits for them in the same answer - no
+read (`best_way_plans`), each answering with a plan, and waits for them in the same answer - no
 branch, no measure; KOLONİ says only who reported (`PLANS_REPORTED`), and the Orchestrator's own
 answer is the turn's one plan, which waits for the user's approval as any plan's does.
 
@@ -46,9 +46,7 @@ from app.agent.words import KoloniWord
 from app.db.models import Agent, Conversation, Merge, Message, Role, Run, project_of
 from app.db.settings_models import app_settings
 from app.shapes.serialize import merge_out
-from app.teams import candidates, evolve
-from app.teams.candidates import Candidate, evidence_of
-from app.teams.evolve import Value
+from app.teams import way_evidence, way_values
 from app.teams.roles import (
     ALL_TOOLS,
     LEAD,
@@ -58,6 +56,8 @@ from app.teams.roles import (
     tools_off,
 )
 from app.teams.team import quoted
+from app.teams.way_evidence import Way, evidence_of
+from app.teams.way_values import Value
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -134,7 +134,7 @@ NO_LIST = "(not said yet)"
 LOOKS = " looks for: {list}. Write here to add or change one."
 LOOKS_NOW = "What it looks for now: {list}."
 LOOKS_MOST, LOOKS_LONG = 5, 160  # (things, characters of each)
-# ... and as a candidate is given it (`joins`), and one at work as it changes.
+# ... and as a way is given it (`joins`), and one at work as it changes.
 LOOKED_FOR = (
     "KOLONİ: several agents do this job at once, each its own way, and the user gets the best. "
     "They are compared by: {list}. {how}"
@@ -195,9 +195,9 @@ NO_ROUND = "No round was opened: only round_why opens one, for an agent that doe
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line.
 STARTED = "Best way started by the Orchestrator."
 
-# KOLONİ's own words on a candidate that ended (under its report, and in the chat).
+# KOLONİ's own words on a way that ended (under its report, and in the chat).
 LOOKED_AT = "KOLONİ looked at {name}'s work on its branch: {said}."
-# A candidate that finished with no evidence (it wrote in the project itself, or reading its change
+# A way that finished with no evidence (it wrote in the project itself, or reading its change
 # failed): what it changed is not known - said, so it does not read as a clean change.
 NO_EVIDENCE = "KOLONİ has no evidence of its change"
 STOPPED = "{name} ended before its work was done: KOLONİ has no facts on it."
@@ -248,7 +248,7 @@ DECIDE = " {left} left. {how}"
 # The rounds Settings allows are a cap: at the last, none can be asked for.
 LAST = " No round is left of the {rounds} Settings allows: it ends here."
 USERS_DECIDE = "The Orchestrator decides whether to run another."
-# A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
+# A way of the round cancelled with its turn (the user's Stop, Stop everything).
 CUT_SHORT = " One was stopped before its round was done: it ends here."
 # KOLONİ's lines of the Orchestrator's decision after a round (`joins`, `_ended`).
 ROUND_OPENED = "Best way: round {n} of {rounds} opened by the Orchestrator{why}."
@@ -271,7 +271,7 @@ KEEP_NOW = "Before your last message,"
 KEEP_IF_OVER = (
     "Only if you end here (after another round you are asked again), before your last message"
 )
-# A candidate has no `remember` (`joins`): live (26 Dec 2026), two at work at once kept nearly the
+# A way has no `remember` (`joins`): live (26 Dec 2026), two at work at once kept nearly the
 # same sentence twice. The Orchestrator, who reads them all, keeps it once.
 LEARNED = (
     "KOLONİ: you are one of several agents that do this job, each its own way, and none of you "
@@ -293,17 +293,17 @@ OTHERS_OPENED = (
 
 @dataclass
 class Wish:
-    """The user's wish, its turns (the message's, then each answer its candidates' reports woke)
+    """The user's wish, its turns (the message's, then each answer its ways' reports woke)
     and its round: the agents opened in it in their order, and which of them ended - True: it
     finished."""
 
     cid: str
     most: int | None
     rounds: int = 1
-    plans: bool = False  # (Plan first on: its candidates write plans, `PLANS_TOLD`)
+    plans: bool = False  # (Plan first on: its ways write plans, `PLANS_TOLD`)
     round: int = 1
     runs: set[str] = field(default_factory=set)
-    # (Those of `runs` that only sent one of the round on: what they open else is no candidate.)
+    # (Those of `runs` that only sent one of the round on: what they open else is no way.)
     beside: set[str] = field(default_factory=set)
     opened: list[str] = field(default_factory=list)
     done: dict[str, bool] = field(default_factory=dict)
@@ -320,7 +320,7 @@ class Wish:
     measure: list[tuple[str, str]] = field(default_factory=list)
     # Each command's value before this round: on the project it began from, or of the way taken in.
     before: dict[str, Value] = field(default_factory=dict)
-    values: dict[str, dict[str, Value]] = field(default_factory=dict)  # (each candidate's)
+    values: dict[str, dict[str, Value]] = field(default_factory=dict)  # (each way's)
     starting: asyncio.Lock = field(default_factory=asyncio.Lock)  # (two that end together)
 
     @property
@@ -399,12 +399,12 @@ def _told_list(wish: Wish) -> str:
 
 
 def _looked(wish: Wish, words: str) -> str:
-    """The list as a candidate is given it (`LOOKED_FOR`, `LOOKED_NOW`)."""
+    """The list as a way is given it (`LOOKED_FOR`, `LOOKED_NOW`)."""
     return words.format(list=_told_list(wish), how=LOOKED_PLAN if wish.plans else LOOKED_WORK)
 
 
 def at_work_in(runner: "AgentRunner", cid: str) -> Wish | None:
-    """The chat's round whose candidates are at work, or about to be opened, or which waits for
+    """The chat's round whose ways are at work, or about to be opened, or which waits for
     the Orchestrator's word (`deciding`) - the newest; None: none is."""
     for one in reversed(_wishes(runner).values()):
         done = one.opened and all(agent in one.done for agent in one.opened)
@@ -421,7 +421,7 @@ async def looks(
     measure: list[tuple[str, str]] | None = None,
 ) -> str:
     """The Orchestrator's list (`criteria`) and what is measured (None: as it was) put on an open
-    round, said in the chat and to its candidates at work - not to one that is done. Returns what
+    round, said in the chat and to its ways at work - not to one that is done. Returns what
     the Orchestrator is told of it; "" where it named nothing, or the same."""
     found = criteria(said) or wish.looks_for
     measure = wish.measure if measure is None else measure
@@ -477,9 +477,9 @@ def beside(runner: "AgentRunner", cid: str) -> str | None:
 def refused(
     session: Session, conversation: Conversation, most: int | None, plans: bool = False
 ) -> str | None:
-    """Why candidates cannot start in this chat, in the user's words - by their command or by the
-    Orchestrator's try_ways alike: no folder, more than Settings' Candidates at most, an
-    Orchestrator that opens no agents, candidates that could neither write nor run, a folder
+    """Why ways cannot start in this chat, in the user's words - by their command or by the
+    Orchestrator's try_ways alike: no folder, more than Settings' Ways at most, an
+    Orchestrator that opens no agents, ways that could neither write nor run, a folder
     git holds no branch for (`plans`: they write nothing and need none). None: they can."""
     if project_of(session, conversation) is None:
         return NEEDS_A_FOLDER
@@ -492,7 +492,7 @@ def refused(
         return NO_SPAWN
     if not plans and {*WRITE, "run_command"} <= tools_off(session):
         return NO_WORK
-    # (Not on a branch, N candidates would write in one folder: none is opened that way.)
+    # (Not on a branch, N ways would write in one folder: none is opened that way.)
     try:
         return None if plans or _branches(session, conversation) else NO_GIT
     except git.NotInTime:
@@ -500,9 +500,9 @@ def refused(
 
 
 def _branches(session: Session, conversation: Conversation) -> bool:
-    """Whether git would hold each candidate's branch: a folder that is a repository's top with a
+    """Whether git would hold each way's branch: a folder that is a repository's top with a
     commit, on a branch (as the turn's start reads it: `_git_start`) - a chat set to a part too:
-    its candidates work on branches of the whole project, their commands in the part (K2).
+    its ways work on branches of the whole project, their commands in the part (K2).
     `git.NotInTime` where git did not say in time."""
     project = project_of(session, conversation)
     if project is None or not (Path(project.root_path) / ".git").exists():
@@ -519,13 +519,13 @@ def of_run(runner: "AgentRunner", run_id: str) -> Wish | None:
 
 
 def of_agent(runner: "AgentRunner", agent_id: str) -> Wish | None:
-    """The open wish `agent_id` is a candidate of; None: none."""
+    """The open wish `agent_id` is a way of; None: none."""
     return next((one for one in _wishes(runner).values() if agent_id in one.opened), None)
 
 
 def begins(runner: "AgentRunner", session, run) -> bool:
     """A turn starts: whether it is one of an open wish - its message's (its rounds fixed now, from
-    Settings), or an answer its candidates' reports woke (`chain_of`: its try_ways may stand in a
+    Settings), or an answer its ways' reports woke (`chain_of`: its try_ways may stand in a
     woken answer too)."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
@@ -614,15 +614,15 @@ def _only_looks(session: Session, name: str) -> bool:
 
 def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = None) -> "Ctx":
     """An agent the Orchestrator opens in a turn of an open wish, on a branch of its own: one more
-    candidate of the round. One that gets no branch - it changes nothing, or git holds none for it
-    (a CLI that works in the project itself) - is no candidate: KOLONİ measures none it cannot
+    way of the round. One that gets no branch - it changes nothing, or git holds none for it
+    (a CLI that works in the project itself) - is no way: KOLONİ measures none it cannot
     keep apart. Nor is one opened to look at the work (`_only_looks`): it works as any agent,
     beside the round. With Plan first on, every agent it opens is one (they all only read). Where a
     round waits for its word (`deciding`), one opened with `round_why` opens the next round, its
     decision said in the chat (`ROUND_OPENED`), and one without is any agent, to mend what was
     taken in, say (`no_round`): live, a Coder opened for that was a round of its own, which never
     ended. Once a round is open, each joins it as in the first. Returns the agent as it goes on: a
-    candidate without `remember` (`LEARNED`), where the Orchestrator has it."""
+    way without `remember` (`LEARNED`), where the Orchestrator has it."""
     wish = of_run(runner, ctx.run_id)
     if wish is None or ctx.depth or (ctx.run_id in wish.beside and not wish.deciding):
         return child
@@ -679,7 +679,7 @@ def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
 
 
 def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, args: dict) -> None:
-    """Why the Orchestrator took a candidate in, and which of what it looks for `holds` in it (their
+    """Why the Orchestrator took a way in, and which of what it looks for `holds` in it (their
     numbers), kept on its card (`_on_card`'s "tried"): its own words. None said, or a card this
     answer's take_in did not bring in: nothing is."""
     holds = args.get("holds")
@@ -717,16 +717,16 @@ def _sentence(said: object) -> str:
 
 
 def _again(runner: "AgentRunner") -> dict[str, tuple[dict, Wish | None]]:
-    """The candidates sent on after their round's order, at work: what their card said ("tried"),
+    """The ways sent on after their round's order, at work: what their card said ("tried"),
     and their wish (None: let go since, so nothing is measured)."""
     return runner.__dict__.setdefault("_chat_again", {})
 
 
 def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
     """`child` goes on with the work of the agent `earlier` (itself, in the same answer), once its
-    opener wrote to it. What KOLONİ saw of a candidate is of other work now: it goes from its card
+    opener wrote to it. What KOLONİ saw of a way is of other work now: it goes from its card
     and from what may be kept of its round, and KOLONİ looks again as it ends (`measures`, `after`).
-    Before its round's order it is the round's candidate in `earlier`'s place, and the order waits
+    Before its round's order it is the round's way in `earlier`'s place, and the order waits
     for it. One taken in stands as it went in: its card does too."""
     wish = of_agent(runner, earlier)
     if wish is not None and wish.plans:
@@ -760,7 +760,7 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
 
 
 async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
-    """An agent's work is over: a candidate's that finished is looked at, before its copy goes."""
+    """An agent's work is over: a way's that finished is looked at, before its copy goes."""
     wish = of_agent(runner, child.agent_id)
     if ended != "completed":
         return
@@ -771,7 +771,7 @@ async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
 
 
 async def measured(runner: "AgentRunner", child: "Ctx", wish: Wish | None) -> dict:
-    """What KOLONİ sees of a candidate that finished, on its branch: its evidence (`_evidence`) from
+    """What KOLONİ sees of a way that finished, on its branch: its evidence (`_evidence`) from
     where its branch began - the worktree's own start (`Copy.base`) -, and the value of each command
     of what is measured, as it is now and - once for them all (`Wish.before`) - as it was before.
     One that changed nothing (or has no copy, having written nothing) is as before. A plan's:
@@ -798,32 +798,32 @@ async def measured(runner: "AgentRunner", child: "Ctx", wish: Wish | None) -> di
 
 
 def _shown(runner: "AgentRunner", wish: Wish, agent: str) -> str:
-    """A candidate's name as KOLONİ says it (`candidates.shown_name`, as its order does): one that
+    """A way's name as KOLONİ says it (`way_evidence.shown_name`, as its order does): one that
     reads as KOLONİ's words or as orders is said by its place."""
-    return candidates.shown_name(runner._name_of(agent), wish.opened.index(agent))
+    return way_evidence.shown_name(runner._name_of(agent), wish.opened.index(agent))
 
 
 def _change(scored: dict) -> str:
-    """What a candidate that finished changed, or that KOLONİ has no evidence of it."""
+    """What a way that finished changed, or that KOLONİ has no evidence of it."""
     found = scored.get("evidence")
-    return NO_EVIDENCE if found is None else candidates.said(found)
+    return NO_EVIDENCE if found is None else way_evidence.said(found)
 
 
 def _value(one: Value | None, say: Callable[[str], str]) -> str:
     """A value as it was printed (`say`: `quoted` to a model, whose data it is), or why there is
     none."""
     if one is None or one.value is None:
-        return NOT_MEASURED.format(why=(one and one.why) or evolve.NO_COPY)
+        return NOT_MEASURED.format(why=(one and one.why) or way_values.NO_COPY)
     return say(one.value)
 
 
 def _values(runner: "AgentRunner", wish: Wish, say: Callable[[str], str]) -> str:
-    """What was measured, before and of each candidate that finished with a change: facts, side by
+    """What was measured, before and of each way that finished with a change: facts, side by
     side."""
     ways = [
         (one.name, wish.values.get(agent, {}))
         for agent, one in zip(wish.opened, _cands(runner, wish), strict=True)
-        if candidates.gate(one) is None
+        if way_evidence.gate(one) is None
     ]
     return "".join(
         VALUES.format(
@@ -836,7 +836,7 @@ def _values(runner: "AgentRunner", wish: Wish, say: Callable[[str], str]) -> str
 
 
 def _tried(wish: Wish, agent: str) -> dict:
-    """A candidate's card's own part ("tried"): its round, and what was measured, before and now."""
+    """A way's card's own part ("tried"): its round, and what was measured, before and now."""
     its = wish.values.get(agent, {})
     values = [
         {
@@ -850,7 +850,7 @@ def _tried(wish: Wish, agent: str) -> dict:
 
 
 def _said(runner: "AgentRunner", wish: Wish | None, agent: str, say: Callable[[str], str]) -> str:
-    """KOLONİ's words on a candidate that finished: each value measured of it, and its evidence."""
+    """KOLONİ's words on a way that finished: each value measured of it, and its evidence."""
     its = wish.values.get(agent, {}) if wish is not None else {}
     values = [
         f"{what} {_value(its[by], say)}" for what, by in (wish.measure if wish else ()) if by in its
@@ -859,15 +859,15 @@ def _said(runner: "AgentRunner", wish: Wish | None, agent: str, say: Callable[[s
 
 
 def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = False) -> str:
-    """What a candidate's opener is told with its report, as it ended: what KOLONİ saw of it - and,
+    """What a way's opener is told with its report, as it ended: what KOLONİ saw of it - and,
     the last of its round, of them all (`_order`), or that it is the only one so far (`ALONE`). Said
     in the chat too, but that. `stopped`: cancelled with its turn - the user's Stop, Stop everything
-    (no next round opens). "" for an agent that is no candidate.
+    (no next round opens). "" for an agent that is no way.
     One sent on after the order (`goes_on`): what KOLONİ sees of it now, alone."""
     agent = child.agent_id
     if (again := _again(runner).pop(agent, None)) is not None:
         tried, wish = again
-        name = candidates.shown_name(runner._name_of(agent), 0)
+        name = way_evidence.shown_name(runner._name_of(agent), 0)
         chat, told = _looked_at(runner, wish, agent, name, finished)
         if finished:
             now = {one["what"]: one["now"] for one in _tried(wish, agent)["values"]} if wish else {}
@@ -901,7 +901,7 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
 def _looked_at(
     runner: "AgentRunner", wish: Wish | None, agent: str, name: str, finished: bool
 ) -> tuple[str, str]:
-    """KOLONİ's line on a candidate that ended: as the chat says it, and as its opener reads it."""
+    """KOLONİ's line on a way that ended: as the chat says it, and as its opener reads it."""
     if not finished:
         return (line := STOPPED.format(name=name)), line
     chat, told = (
@@ -937,7 +937,7 @@ def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
 
 
 def _on_card(runner: "AgentRunner", child: "Ctx", line: str, tried: dict) -> None:
-    """What KOLONİ saw kept on the candidate's card (`Merge.taken["measured"]`), beside its
+    """What KOLONİ saw kept on the way's card (`Merge.taken["measured"]`), beside its
     take_in's record: there after a reload, as the chat's line is. Its values and round apart
     (`_tried`): the canvas shows them.
     shortcut: kept, not drawn on the card yet; draw it there if the chat's line is missed."""
@@ -954,11 +954,11 @@ def _on_card(runner: "AgentRunner", child: "Ctx", line: str, tried: dict) -> Non
             runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
 
 
-def _cands(runner: "AgentRunner", wish: Wish) -> list[Candidate]:
-    """The round's candidates as the gate sees them, in the order opened."""
-    return candidates.shown(
+def _cands(runner: "AgentRunner", wish: Wish) -> list[Way]:
+    """The round's ways as the gate sees them, in the order opened."""
+    return way_evidence.shown(
         [
-            Candidate(
+            Way(
                 runner._name_of(agent),
                 wish.done[agent],
                 (runner._scored.get(agent) or {}).get("evidence"),
@@ -969,12 +969,12 @@ def _cands(runner: "AgentRunner", wish: Wish) -> list[Candidate]:
 
 
 def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
-    """KOLONİ's facts on the round's candidates, as they were opened, said in the chat, put on the
+    """KOLONİ's facts on the round's ways, as they were opened, said in the chat, put on the
     turn's notebook and returned, with what the Orchestrator alone is asked. The round is over: it
-    waits for its word on another (`deciding`) - rounds left, a candidate that finished with a
+    waits for its word on another (`deciding`) - rounds left, a way that finished with a
     change, no Stop of its turn -, or the wish is let go."""
     cands = _cands(runner, wish)
-    passed = [at for at, one in enumerate(cands) if candidates.gate(one) is None]
+    passed = [at for at, one in enumerate(cands) if way_evidence.gate(one) is None]
     left = wish.rounds - wish.round
     deciding = not wish.stopped and bool(passed) and left > 0
 
@@ -986,7 +986,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
             for at in passed
         ]
         said += LISTED.format(listed="; ".join(changes)) if passed else ""
-        outs = candidates.outs(cands)
+        outs = way_evidence.outs(cands)
         return said + (f" {'; '.join(outs)}." if outs else "")
 
     def ends(tell: str, how: str) -> str:
@@ -1041,7 +1041,7 @@ def read(runner: "AgentRunner", cid: str, run_id: str) -> None:
         del _ordered(runner)[cid]
 
 
-def _ways(runner: "AgentRunner", wish: Wish, cands: list[Candidate]) -> list[dict]:
+def _ways(runner: "AgentRunner", wish: Wish, cands: list[Way]) -> list[dict]:
     """The round's ways as KOLONİ's record has them, as they were opened: what was measured of each
     and what it changed, or why nothing is known of it; its branch."""
     with runner._factory() as session:
@@ -1051,7 +1051,7 @@ def _ways(runner: "AgentRunner", wish: Wish, cands: list[Candidate]) -> list[dic
         failed = {one.id for one in agents if one.status == "failed"}
     ways = []
     for agent, one in zip(wish.opened, cands, strict=True):
-        its, why = wish.values.get(agent, {}), candidates.gate(one)
+        its, why = wish.values.get(agent, {}), way_evidence.gate(one)
         if not one.finished:
             why = FAILED if agent in failed else STOPPED_WAY
         values = [
@@ -1103,7 +1103,7 @@ def _close(runner: "AgentRunner", wish: Wish) -> None:
 
 def ends(runner: "AgentRunner", run_id: str) -> None:
     """A turn ended: where it was a wish's message's and opened none of them, the chat says so and
-    the wish is let go - as it is with Plan first on whatever it opened: its candidates were waited
+    the wish is let go - as it is with Plan first on whatever it opened: its ways were waited
     for in that answer. One whose round is done: `settles`."""
     settles(runner, run_id)
     wish = _wishes(runner).get(run_id)
@@ -1135,7 +1135,7 @@ def lets_go(
     words: str | None = None,
 ) -> None:
     """A wish whose round is done (`Wish.over`) ends, by the Orchestrator's word: its last answer
-    (`status`, `words`), or its try_ways for another job. A candidate alone that none joined has its
+    (`status`, `words`), or its try_ways for another job. A way alone that none joined has its
     round's order first."""
     if not wish.deciding:
         _order(runner, wish, run_id)

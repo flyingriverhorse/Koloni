@@ -9,7 +9,7 @@ No test runs a real CLI or model (`fake_claude_native_cli.py`, a scripted Lead).
 
 import pytest
 
-from tests.test_candidates_chat import chat, sent
+from tests.test_best_way_chat import chat, sent
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, role_id, spawn, step

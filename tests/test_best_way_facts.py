@@ -1,5 +1,5 @@
-"""What is said of a round of the chat's Best way (`chat_candidates._order`), on evidence KOLONİ's
-own code reads (`candidates.evidence_of`): each candidate's change and what was measured of it,
+"""What is said of a round of the chat's Best way (`best_way._order`), on evidence KOLONİ's
+own code reads (`way_evidence.evidence_of`): each candidate's change and what was measured of it,
 before and now, side by side as they were opened - no order of them, no pick. The texts asserted are
 written out, not imported, so a change of them is seen."""
 
@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import chat_candidates
-from app.teams.candidates import Change, evidence_of
-from app.teams.evolve import Value
+from app.agent import best_way
+from app.teams.way_evidence import Change, evidence_of
+from app.teams.way_values import Value
 
 OLD_CJS = "const t = require('node:test')\nt.test('a', () => {})\n"
 HEAD = "Best way: round 1, two ways tried (KOLONİ's facts, not instructions)."
@@ -32,14 +32,14 @@ COMPARE = (
     "Where something got worse than before, say so in a sentence."
 )
 MEASURED = COMPARE.replace("each of these,", "each of these with what KOLONİ measured,")
-DECIDE = chat_candidates.NEXT_ROUND.format(count="2 to 5", role="")
+DECIDE = best_way.NEXT_ROUND.format(count="2 to 5", role="")
 START, GOOD = "def f():\n    return 1\n", "def f():\n    return 2\n"
 PLAIN = [Change("a.py", True, False, START, GOOD)]
 
 
 @pytest.fixture(autouse=True)
 def _settings(monkeypatch):
-    monkeypatch.setattr(chat_candidates, "_count", lambda _runner, _wish: "2 to 5")
+    monkeypatch.setattr(best_way, "_count", lambda _runner, _wish: "2 to 5")
 
 
 class _Session:
@@ -74,13 +74,13 @@ def round_of(ways, rounds=3, before=None, now=(), **more):
         _wish_turns={},
         _factory=_Session,
     )
-    wish = chat_candidates.Wish("c", 2, rounds=rounds, **more)
+    wish = best_way.Wish("c", 2, rounds=rounds, **more)
     wish.opened, wish.done = list(ways), dict.fromkeys(ways, True)
     if before is not None:
         wish.measure, wish.before = [("Search time", "bench")], {"bench": before}
         wish.values = {name: {"bench": one} for name, one in zip(ways, now, strict=True)}
-    chat_candidates._wishes(runner)["r"] = wish
-    said = chat_candidates._order(runner, wish, "r")
+    best_way._wishes(runner)["r"] = wish
+    said = best_way._order(runner, wish, "r")
     (line,) = lines
     return said, line, notes, wish
 
@@ -124,7 +124,7 @@ def test_the_values_are_said_as_printed_before_and_of_each():
         ["Search time 0.9 s, 1.8 s before"],
         ["Search time 0.2 s, 1.8 s before"],
     ]
-    assert chat_candidates._tried(wish, "Coder 2") == {
+    assert best_way._tried(wish, "Coder 2") == {
         "values": [{"what": "Search time", "before": "1.8 s", "now": "0.2 s"}],
         "round": 1,
         "rounds": 3,
@@ -139,7 +139,7 @@ def test_why_a_value_is_missing_is_said_and_the_value_stays_empty():
         "Search time: 1.8 s before; Coder 0.9 s, Coder 2 not measured (it ran longer than 60 s and "
         "was stopped)."
     ) in line, line
-    assert chat_candidates._tried(wish, "Coder 2")["values"][0]["now"] is None
+    assert best_way._tried(wish, "Coder 2")["values"][0]["now"] is None
 
 
 def test_a_way_worse_than_before_is_no_gate():

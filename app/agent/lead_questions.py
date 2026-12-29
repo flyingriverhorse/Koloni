@@ -184,10 +184,10 @@ def waits_on(runner: AgentRunner, ctx: Ctx, child_id: str, waited: bool) -> Call
 
 def held(runner: AgentRunner, ctx: Ctx, request: ToolCallRequest) -> bool:
     """Whether the Orchestrator's spawn_agent is one it waits for - `background: false`, a plan
-    turn's (`candidates_plans`) -, its wait ended by a question alone (`_word_first`)."""
-    from app.agent import candidates_plans  # (it imports the runner's package)
+    turn's (`best_way_plans`) -, its wait ended by a question alone (`_word_first`)."""
+    from app.agent import best_way_plans  # (it imports the runner's package)
 
-    if candidates_plans.of(runner, ctx.run_id):
+    if best_way_plans.of(runner, ctx.run_id):
         return True
     try:
         return parse_arguments(request.arguments).get("background") is False

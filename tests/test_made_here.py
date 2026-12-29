@@ -16,7 +16,7 @@ from app.workspace import sha256_text
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit, write
-from tests.test_candidates_chat import sent
+from tests.test_best_way_chat import sent
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)

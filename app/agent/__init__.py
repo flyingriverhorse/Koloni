@@ -31,8 +31,8 @@ What is here, by module (what other code takes from them is importable from `app
   - `context_mixin`: the history a step is sent, compaction and summaries, what a turn found.
   - `loop_mixin`: opening an agent, its step loop and model step, a CLI session, tool calls.
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run.
-  - `candidates_mixin`: a candidate of `/best` measured, and its evidence.
-  - `chat_rows_mixin`: what the chat calls a role, and the turns that asked for candidates.
+  - `best_way_mixin`: a way of `/best` measured, and its evidence.
+  - `chat_rows_mixin`: what the chat calls a role, and the turns that asked for ways.
   - `rooms_mixin`: what an agent is told the project has learned, a turn's last answer (no rooms
     are left).
   - a Reviewer's commands: `review_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
@@ -61,7 +61,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import candidates_plans, card_closed, lead_questions, on_top, secret_cards
+from app.agent import best_way_plans, card_closed, lead_questions, on_top, secret_cards
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -70,10 +70,10 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
+from app.agent.best_way_mixin import BestWayMixin
 from app.agent.bring_mixin import HELD_BROUGHT, BringMixin, Grant
 from app.agent.bring_mixin import known as brought_secrets
 from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
-from app.agent.candidates_mixin import CandidatesMixin
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
 from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
@@ -724,7 +724,7 @@ class AgentRunner(
     StatusToolMixin,
     AtWorkMixin,
     LeadToolsMixin,
-    CandidatesMixin,
+    BestWayMixin,
     ChatRowsMixin,
     LivingMixin,
     LongCommandMixin,
@@ -1015,7 +1015,7 @@ class AgentRunner(
         self._living_init()
         # The Reviewers that look where the work is, no copy of their own (`_looks_in_place`).
         self._review_commands: set[str] = set()
-        # What a chat candidate's measure gave (`chat_candidates.measured`), till its order is said;
+        # What a chat way's measure gave (`best_way.measured`), till its order is said;
         # and its copy as it was once it began: what it changed since (`_evidence`).
         self._scored: dict[str, dict] = {}
         self._seeded: dict[str, dict] = {}
@@ -1301,7 +1301,7 @@ class AgentRunner(
                 session.refresh(conversation)
                 gone_out = conversation_out(conversation)
             cid = t.cid = conversation.id
-            self._wish_begins(session, run, cid)  # (the Candidates its message asked for)
+            self._wish_begins(session, run, cid)  # (the ways its message asked for)
             if project is not None and app_settings(session).canary:
                 # Made up for this turn alone, shaped like a real key.
                 self._canaries[run_id] = f"sk-koloni-canary-{uuid.uuid4().hex}"
@@ -1362,7 +1362,7 @@ class AgentRunner(
         planning = run.plan_turn
         if planning:
             instructions = f"{instructions}\n\n{self._plan_words(session, run, lead_tools)}".strip()
-            lead_tools = candidates_plans.lead_tools(self, run.id, lead_tools)
+            lead_tools = best_way_plans.lead_tools(self, run.id, lead_tools)
         if part_gone:
             instructions = f"{instructions}\n\n{PART_GONE.format(part=quoted(part_gone))}"
         return lead, lead_tools, instructions, planning
@@ -1634,7 +1634,7 @@ class AgentRunner(
         """The working copy an agent is about to change a file or run a command in, made now if
         this is the first of its line. None where there is none - a project too big to copy or
         one that could not be copied (its record says which): the agent works in the project as
-        before, but a side, a job while the user is away and a candidate do not start."""
+        before, but a side, a job while the user is away and a way do not start."""
         async with self._copying.setdefault(owner, asyncio.Lock()):
             if owner not in self._copies:
                 started = now()
@@ -2572,7 +2572,7 @@ class AgentRunner(
         call_id: str,
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a command where the agent's commands run (`ws`: its
-        working copy, or the project), on record under `call_id` (a candidate's measure): held to
+        working copy, or the project), on record under `call_id` (a way's measure): held to
         KOLONİ's code limits and put to Full auto's judge as an agent's own `run_command` is, with
         what KOLONİ knows of it beside its line - what may empty the project's linked dependency
         folders, name the project, move its branch (`_command_context`). Refused: `_GateRefused`,
@@ -2810,11 +2810,11 @@ class AgentRunner(
         """What a sub-agent this agent opens may be given at most: its own role's tiles within the
         turn's - every tool but those switched off on the Tools page; a chat with no folder's
         (`PLAIN_TOOLS`), no notification where they are off (`_lead_tools`), a turn of plans'
-        candidates' reads (`candidates_plans`). Never its opener's tiles: the Orchestrator's say
+        ways' reads (`best_way_plans`). Never its opener's tiles: the Orchestrator's say
         only what it is offered itself. `off`: in place of what the Tools page has off."""
         tools = ALL_TOOLS if ctx.root is not None else PLAIN_TOOLS
-        if candidates_plans.of(self, ctx.run_id):
-            reads = (*PLAN_TOOLS, *candidates_plans.WEB_READS)
+        if best_way_plans.of(self, ctx.run_id):
+            reads = (*PLAN_TOOLS, *best_way_plans.WEB_READS)
             tools = tuple(tool for tool in tools if tool in reads)
         with self._factory() as session:
             if ctx.root is not None and not app_settings(session).notify_desktop:
@@ -2840,7 +2840,7 @@ class AgentRunner(
         Returns None when nothing was waited for, else the name of the agent that was (of each,
         where the file passed from one to the next). ToolError when waiting would never end: the
         holder waits, by whatever way round, for this agent - or is a sub-agent below it (a CLI that
-        went on beside it). A candidate holds files in its own copy, apart from the project's.
+        went on beside it). A way holds files in its own copy, apart from the project's.
         `held_now`: raised as a ToolError (its {path} filled in) in place of the wait."""
         line = self._line(ctx)
         own = self._copy_owner(ctx) or ""
@@ -3292,7 +3292,7 @@ class AgentRunner(
                 "it again, in smaller parts if it was long"
             )
         args = parse_arguments(request.arguments)
-        self._review_refuses(ctx, request.name, args)  # (a plan's candidate only reads)
+        self._review_refuses(ctx, request.name, args)  # (a plan's agent only reads)
         # The turn's canary, looked for before anything is asked or run. (Its output is not
         # looked at: reading the environment is no sending out, and the key is hidden there as any
         # secret is.)
@@ -3554,7 +3554,7 @@ class AgentRunner(
 
     @staticmethod
     async def _changed_nothing(made: copies.Copy) -> bool:
-        """Whether a candidate's copy holds no change; False where it cannot be read."""
+        """Whether a way's copy holds no change; False where it cannot be read."""
         try:
             return not await asyncio.to_thread(made.changes, dict(made.base), dict(made.names))
         except OSError:

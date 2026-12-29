@@ -9044,7 +9044,7 @@ export interface components {
         };
         /**
          * MemoryWay
-         * @description One way candidates tried a job, as KOLONİ saw it (`chat_candidates._ways`): under the
+         * @description One way a job was tried, as KOLONİ saw it (`best_way._ways`): under the
          *     sentence the Orchestrator kept of them, and none of it in the model's words.
          */
         MemoryWay: {
@@ -9265,7 +9265,7 @@ export interface components {
          *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
          *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
          *     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-         *     of a candidate.
+         *     of a way.
          */
         MergeTakenOut: {
             /** By */

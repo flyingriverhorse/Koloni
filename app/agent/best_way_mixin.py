@@ -1,7 +1,7 @@
-"""A candidate of the user's `/best` (`chat_candidates`), looked at as it ends: the commands of
+"""A way of the user's `/best` (`best_way`), looked at as it ends: the commands of
 what is measured (try_ways' `measure`) run in its own copy (`_measure_in`), once for them all on the
 project as it was before them (`_measure_start`), and KOLONİ's evidence of what each changed
-(`_evidence`) - `CandidatesMixin`."""
+(`_evidence`) - `BestWayMixin`."""
 
 import asyncio
 import contextlib
@@ -22,9 +22,9 @@ from app.judge import risk_judge
 from app.llm.model_client import ToolCallRequest
 from app.shell.foreground import STOPPED
 from app.shell.web_reach import web_off_reason
-from app.teams import evolve
-from app.teams.candidates import Change, Evidence, evidence_of
-from app.teams.evolve import Value
+from app.teams import way_values
+from app.teams.way_evidence import Change, Evidence, evidence_of
+from app.teams.way_values import Value
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_project
 
@@ -33,8 +33,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# Before what the start's run said, on its record under the candidate: it is no run of its work.
-OF_THE_START = "(KOLONİ ran this on the project as it was before the candidates.)\n"
+# Before what the start's run said, on its record under the way: it is no run of its work.
+OF_THE_START = "(KOLONİ ran this on the project as it was before the ways.)\n"
 GONE_TRIES = 20  # (half a second apart: `_start_gone`)
 # A changed file's text is read for its lines up to so many bytes, so many files.
 # shortcut: a file past these is counted, its lines not (`Change.known`); diff in a stream if met.
@@ -44,40 +44,40 @@ FILES_READ = 200
 
 
 def why_none(ended: str | None, said: str, refused: dict | None) -> str:
-    """Why a measure's command gave no exit code, in `evolve`'s words: `refused`, the record it was
-    kept from running by (`_GateRefused`); else how its own record ended (None: it has none) and
+    """Why a measure's command gave no exit code, in `way_values`'s words: `refused`, the record it
+    was kept from running by (`_GateRefused`); else how its own record ended (None: it has none) and
     what the run said of it."""
     if refused is not None:
         if refused.get("looked"):
-            return evolve.JUDGED
+            return way_values.JUDGED
         why = refused.get("why")
         if why == risk_judge.CAPPED_WHY:
-            return evolve.CAPPED
-        return evolve.CHANGED if why == risk_judge.CHANGED_AFTER else evolve.LIMITED
+            return way_values.CAPPED
+        return way_values.CHANGED if why == risk_judge.CHANGED_AFTER else way_values.LIMITED
     if ended == "timed_out":
-        return evolve.TIMED_OUT
+        return way_values.TIMED_OUT
     if ended in (None, "failed_to_start"):
-        return evolve.NOT_STARTED
-    return evolve.STOPPED_BY_USER if STOPPED in said else evolve.STOPPED
+        return way_values.NOT_STARTED
+    return way_values.STOPPED_BY_USER if STOPPED in said else way_values.STOPPED
 
 
-class CandidatesMixin:
-    """The part of the agent runner that measures a candidate and reads its evidence."""
+class BestWayMixin:
+    """The part of the agent runner that measures a way and reads its evidence."""
 
     async def _measure_start(
         self: "AgentRunner", child: Ctx, copy: copies.Copy, command: str
     ) -> Value:
-        """The project as it was before the candidates, measured as they are: in a worktree of its
+        """The project as it was before the ways, measured as they are: in a worktree of its
         own at the commit this one's branch (`copy`) began from, so with what the user had not
         committed. The worktree and its branch go whatever comes: its end, an error, Stop. One that
-        could not be made has no value, and no candidate is lost.
-        shortcut: a file git ignores that a candidate was given (`bring`) is not in it: a measure
+        could not be made has no value, and no way is lost.
+        shortcut: a file git ignores that a way was given (`bring`) is not in it: a measure
         that needs it fails here, which is said; bring it here too if that is met.
         shortcut: KOLONİ killed meanwhile leaves the branch, with nothing of anyone's on it, for
         the user to delete; put it on record if that is ever seen."""
         commit = copy.snapshot_sha or (copy.start[1] if copy.start else None)
         if commit is None:
-            return Value(why=evolve.NOT_STARTED)
+            return Value(why=way_values.NOT_STARTED)
         root = self.settings.runtime_root
         # (not begun with an agent's id: a start would take it for that agent's copy)
         name = copies.free(root, f"before-{child.agent_id}")
@@ -89,7 +89,7 @@ class CandidatesMixin:
             return await self._measure_in(child, made, command, OF_THE_START)
         except Exception as exc:
             log.warning("run %s: the project before was not measured: %r", child.run_id, exc)
-            return Value(why=evolve.NOT_STARTED)
+            return Value(why=way_values.NOT_STARTED)
         finally:
             gone = asyncio.ensure_future(self._start_gone(making))
             self._removing.add(gone)  # (to its end, whatever Stop comes meanwhile)
@@ -115,12 +115,12 @@ class CandidatesMixin:
         self: "AgentRunner", child: Ctx, copy: copies.Copy | None, command: str, of: str = ""
     ) -> Value:
         """`command` - the Orchestrator's, never the user's own word - run in `copy`: KOLONİ's call,
-        on the candidate's record (`of` before what it said), held to the limits and put to the
+        on the way's record (`of` before what it said), held to the limits and put to the
         judge as any command of an agent's (`_run_in_copy`), each time; never in the project. What
         it writes there is put back (`Copy.put_back`). Returns the value it printed
-        (`evolve.value_of`), or why there is none.
-        shortcut: a candidate may change in its copy what the command reads, and so what it prints:
-        said beside it as a fact (`candidates.MEASURE_NAMES`), not undone - what is measured is
+        (`way_values.value_of`), or why there is none.
+        shortcut: a way may change in its copy what the command reads, and so what it prints:
+        said beside it as a fact (`way_evidence.MEASURE_NAMES`), not undone - what is measured is
         often the very file it was to change.
         shortcut: `Command.output` keeps the first 1 MiB - a measure that prints more loses its
         last line, and so its value."""
@@ -132,13 +132,15 @@ class CandidatesMixin:
                 .limit(1)
             )
         if copy is None or message_id is None:
-            return Value(why=evolve.NO_COPY)
+            return Value(why=way_values.NO_COPY)
         off = self._off()
         if "run_command" in off or web_off_reason(command, off):
-            return Value(why=evolve.COMMANDS_OFF if "run_command" in off else evolve.WEB_OFF)
+            return Value(
+                why=way_values.COMMANDS_OFF if "run_command" in off else way_values.WEB_OFF
+            )
         moved = await asyncio.to_thread(lambda: [path for path, _kind, _state in copy.changes()])
         was, held = await asyncio.to_thread(copy.snapshot, moved)
-        # (Under its own kind of call: KOLONİ's run, never one of the candidate's - `on_the_work`.)
+        # (Under its own kind of call: KOLONİ's run, never one of the way's - `on_the_work`.)
         request = ToolCallRequest(
             f"{MEASURE_CALL}{uuid.uuid4().hex[:16]}",
             "run_command",
@@ -169,12 +171,16 @@ class CandidatesMixin:
         )
         if code is None:
             return Value(why=why_none(ended, said, refused))
-        return evolve.value_of(output) if code == 0 else Value(why=evolve.FAILED.format(code=code))
+        return (
+            way_values.value_of(output)
+            if code == 0
+            else Value(why=way_values.FAILED.format(code=code))
+        )
 
     async def _evidence(
         self: "AgentRunner", child: Ctx, commands: list[str] | None = None
     ) -> Evidence | None:
-        """KOLONİ's evidence of a candidate that finished (`candidates.evidence_of`): what it
+        """KOLONİ's evidence of a way that finished (`way_evidence.evidence_of`): what it
         changed in its copy since that was seeded (`_seeded`) - read from disk, never from its
         records nor its words - and the facts read from that change (`commands`: those of what is
         measured, a file they name among them). KOLONİ runs none of its tests: what it ran is its
@@ -192,11 +198,11 @@ class CandidatesMixin:
                 self._changes_of, child.run_id, child.agent_id, copy, seeded, moved
             )
             by = commands or []
-            measured = tuple(p for p in moved if any(evolve.names_one(one, [p]) for one in by))
+            measured = tuple(p for p in moved if any(way_values.names_one(one, [p]) for one in by))
             return await asyncio.to_thread(evidence_of, changes, False, measured)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # (no evidence is no reason to lose the candidate's work)
+        except Exception as exc:  # (no evidence is no reason to lose the way's work)
             log.warning("run %s: no evidence of %s: %r", child.run_id, child.agent_id, exc)
             return None
 

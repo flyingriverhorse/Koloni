@@ -1,5 +1,5 @@
 """What the chat's page draws of KOLONİ's own notes: a sub-agent's question to the Orchestrator,
-GitHub's checks it watches, and its measure of a candidate."""
+GitHub's checks it watches, and its measure of a way."""
 
 from datetime import datetime
 from typing import Literal

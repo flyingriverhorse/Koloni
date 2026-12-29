@@ -1,10 +1,10 @@
-"""What the API says of the ways candidates tried a job, under the sentence kept of them."""
+"""What the API says of the ways a job was tried, under the sentence kept of them."""
 
 from pydantic import BaseModel
 
 
 class MemoryWay(BaseModel):
-    """One way candidates tried a job, as KOLONİ saw it (`chat_candidates._ways`): under the
+    """One way a job was tried, as KOLONİ saw it (`best_way._ways`): under the
     sentence the Orchestrator kept of them, and none of it in the model's words."""
 
     round: int  # (of its Best way)

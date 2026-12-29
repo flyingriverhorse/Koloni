@@ -1,4 +1,4 @@
-"""Which changed files a measure's command names (`evolve.names_one`): the fact "it changed a file
+"""Which changed files a measure's command names (`way_values.names_one`): the fact "it changed a file
 the measure names" rests on it. A path or a file name the command
 gives, a module after -m, a test's node id, the program a shell or an interpreter runs, and the
 file a wrapper runs a script from - never a bare word of the command that is none of these.
@@ -6,7 +6,7 @@ Pure: the same on every platform (no disk, no shell)."""
 
 import pytest
 
-from app.teams.evolve import names_one
+from app.teams.way_values import names_one
 
 FLAG = [
     # The measure script itself, however the command gives it.

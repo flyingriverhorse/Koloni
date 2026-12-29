@@ -6,7 +6,7 @@ import type { Question, Role } from '../api/types'
 import { QuestionCard } from '../agents/QuestionCard'
 import { resetStoreForTests, useApp } from '../state/store'
 import { convState } from '../test-fixtures'
-import { bestArgs, bestWrong } from './candidates'
+import { bestArgs, bestWrong } from './bestWay'
 import { Composer } from './Composer'
 
 afterEach(() => resetStoreForTests())

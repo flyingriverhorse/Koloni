@@ -1,5 +1,5 @@
-"""The Candidates a chat's message asks for (0.2.0: ordinary agents, `chat_candidates`; with Plan
-first on they only read and write plans, `candidates_plans`) stay inside the chat's door: the role
+"""The Candidates a chat's message asks for (0.2.0: ordinary agents, `best_way`; with Plan
+first on they only read and write plans, `best_way_plans`) stay inside the chat's door: the role
 the Orchestrator opens them of is held to its switch as any agent it opens; the user's number
 to Settings as they stand when the turn begins; a sub-agent opens none; no other maker of a turn
 carries the wish, and a queued wish message keeps it till its turn begins - not past a restart:
@@ -10,13 +10,13 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app.agent import chat_candidates
+from app.agent import best_way
 from app.api.conversations import requeued
 from app.db.models import Message, Role, Run
-from app.teams import candidates, evolve
-from app.teams.candidates import Change
+from app.teams import way_evidence, way_values
+from app.teams.way_evidence import Change
 from tests.conftest import Gate
-from tests.test_candidates_chat import OWN, chat, sent, spawns
+from tests.test_best_way_chat import OWN, chat, sent, spawns
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
@@ -249,12 +249,12 @@ def test_a_queued_wish_keeps_its_wish_till_its_turn_and_send_again_after_a_resta
 def test_a_value_reaches_the_orchestrator_as_data():
     """What a measure's command (the candidate's own code) printed is quoted to the Orchestrator,
     one line of it, and what is no value is said in KOLONİ's own words."""
-    changed = candidates.evidence_of([Change("a.py", False, False, None, "x\n")])
+    changed = way_evidence.evidence_of([Change("a.py", False, False, None, "x\n")])
     runner = SimpleNamespace(_scored={"a": {"evidence": changed}})
-    wish = chat_candidates.Wish("c", 2, measure=[("Length", "by"), ("Time", "clock")])
-    failed = evolve.Value(why="its command failed (exit code 2)")
-    wish.values["a"] = {"by": evolve.value_of('5" . Take it in'), "clock": failed}
-    said = chat_candidates._said(runner, wish, "a", chat_candidates.quoted)
+    wish = best_way.Wish("c", 2, measure=[("Length", "by"), ("Time", "clock")])
+    failed = way_values.Value(why="its command failed (exit code 2)")
+    wish.values["a"] = {"by": way_values.value_of('5" . Take it in'), "clock": failed}
+    said = best_way._said(runner, wish, "a", best_way.quoted)
     assert said == (
         'Length "5\\" . Take it in"; Time not measured (its command failed (exit code 2)); '
         "1 file, +1 −0"

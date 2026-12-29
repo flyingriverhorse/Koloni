@@ -1,5 +1,5 @@
 """An agent's working copy kept aside where its work is over and nothing takes it in by itself -
-a candidate not picked, a turn stopped -
+a way not picked, a turn stopped -
 `AsideMixin`: kept as a kept copy is, for the user's Take in or Discard."""
 
 from typing import TYPE_CHECKING

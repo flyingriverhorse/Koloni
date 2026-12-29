@@ -159,7 +159,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     def _at_work_open(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the tools beside the turn's agents are this agent's - offered
         (`_at_work_offered`) and taken (`_at_work_call`) alike: the Orchestrator at its own work -
-        not a sub-agent, an answer, a discussion or a plan turn (but one that opens candidates).
+        not a sub-agent, an answer, a discussion or a plan turn (but one that opens ways).
         Those about agents (`OF_AGENTS`) go by `_opens_agents` too; update_plan and git's
         pr_comments hold to more where they are called."""
         if ctx.depth or ctx.answering or ctx.discussion:

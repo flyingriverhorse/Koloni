@@ -1,14 +1,14 @@
-"""The user's candidates with Plan first on (0.2.0): a `/best` message in a chat that plans
+"""The user's ways with Plan first on (0.2.0): a `/best` message in a chat that plans
 first is a plan turn (`Run.plan_turn`) whose Orchestrator may open agents (`opens`) - its
-candidates, each answering with a plan (`chat_candidates`). Nothing of the project, its git or
+ways, each answering with a plan (`best_way`). Nothing of the project, its git or
 `.koloni/` changes in that turn: every agent of it may call only an allow-list (`allowed`) - a
-candidate the plan turn's tools and its own reads, the Orchestrator those and the tools that open,
+way the plan turn's tools and its own reads, the Orchestrator those and the tools that open,
 see, answer and stop agents (never one of an earlier message: `_message_unknown`); every other
 tool is refused before it runs (`refuses`, in `_refuse_call`) and never offered (`offered`), a
-tool added later too; a candidate may read the web too (`WEB_READS`). No MCP server of KOLONİ's.
+tool added later too; a way may read the web too (`WEB_READS`). No MCP server of KOLONİ's.
 A CLI at work with tools of its own is held to reading as a read-only role is on it - its own
 tools asked of KOLONİ (`_approve`), not through `refuses` -, and one KOLONİ cannot hold so is no
-candidate (`held`). The Orchestrator's own answer is the turn's plan, which waits for the user's
+way (`held`). The Orchestrator's own answer is the turn's plan, which waits for the user's
 approval as any plan's does (`_take_plan`)."""
 
 from dataclasses import replace
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
 
-# What a plan's candidate is told before its first step.
+# What a plan's agent is told before its first step.
 TOLD = (
     "KOLONİ: several agents work on this job, each its own way, and Plan first is on: write a plan"
     " only. Read and search the project as much as you need, but change nothing - you have no tool"
@@ -43,33 +43,33 @@ EARLIER_AGENT = (
 # The turn's allow-list (`allowed`). Every agent's own reads, no role's: what a call of its own
 # printed (show, recall_output), the files the user's message brought (read_attachment), a skill.
 OWN_READS = ("show", "recall_output", "read_attachment", "use_skill")
-# Besides, for the Orchestrator: opening its candidates, seeing, answering and stopping them, and
-# saying what it looks for in their plans (`chat_candidates.looks`).
+# Besides, for the Orchestrator: opening its ways, seeing, answering and stopping them, and
+# saying what it looks for in their plans (`best_way.looks`).
 OPENS = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent", "try_ways")
-# And for a candidate whose role has them: the web tools that only read (never http_request: it
+# And for a way whose role has them: the web tools that only read (never http_request: it
 # can POST). Each keeps its own cards and rules, as for any agent.
 WEB_READS = ("web_search", "read_page")
 
 
 def lead_tools(runner: "AgentRunner", run_id: str, tools: list[str]) -> list[str]:
     """A plan turn's Orchestrator's tools (`_lead_tools`, as the turn begins): the plan turn's
-    (`PLAN_TOOLS`) - and spawn_agent where its message asked for candidates (`chat_candidates`),
+    (`PLAN_TOOLS`) - and spawn_agent where its message asked for ways (`best_way`),
     the one way a plan turn opens agents: such a turn is kept (`of`), with message_agent to answer
-    a candidate's question (`lead_questions`). Its web reads too (`WEB_READS`), never offered it
-    nor called (`allowed`). A candidate's tools are its role's within the plan turn's reads
+    a way's question (`lead_questions`). Its web reads too (`WEB_READS`), never offered it
+    nor called (`allowed`). A way's tools are its role's within the plan turn's reads
     (`_caps`), so it may read the web where its role has them."""
-    from app.agent import PLAN_TOOLS, chat_candidates  # (it imports this module)
+    from app.agent import PLAN_TOOLS, best_way  # (it imports this module)
 
-    opens = chat_candidates.of_run(runner, run_id) is not None and "spawn_agent" in tools
+    opens = best_way.of_run(runner, run_id) is not None and "spawn_agent" in tools
     if opens:
         runner.__dict__.setdefault("_plans_turns", set()).add(run_id)
-    # (message_agent: a candidate's question - its ask_user - is the Orchestrator's to answer)
+    # (message_agent: a way's question - its ask_user - is the Orchestrator's to answer)
     kept = ("spawn_agent", "message_agent", *WEB_READS) if opens else ()
     return [tool for tool in tools if tool in PLAN_TOOLS or tool in kept]
 
 
 def of(runner: "AgentRunner", run_id: str) -> bool:
-    """Whether `run_id` is a plan turn that opens the user's candidates (`lead_tools`), till it is
+    """Whether `run_id` is a plan turn that opens the user's ways (`lead_tools`), till it is
     over (`forget`)."""
     return run_id in runner.__dict__.get("_plans_turns", ())
 
@@ -80,8 +80,8 @@ def forget(runner: "AgentRunner", run_id: str) -> None:
 
 
 def allowed(runner: "AgentRunner", ctx: "Ctx") -> tuple[str, ...] | None:
-    """The tools an agent of a turn of plans' candidates may call - an allow-list, so a tool added
-    to KOLONİ later is refused here until it is put on it: a candidate the plan turn's
+    """The tools an agent of a turn of plans' agents may call - an allow-list, so a tool added
+    to KOLONİ later is refused here until it is put on it: a way the plan turn's
     (`PLAN_TOOLS`), its own reads (`OWN_READS`) and the web's (`WEB_READS`); the Orchestrator the
     first two and `OPENS`. None: no such turn."""
     from app.agent import PLAN_TOOLS  # (it imports this module)
@@ -94,13 +94,13 @@ def allowed(runner: "AgentRunner", ctx: "Ctx") -> tuple[str, ...] | None:
 
 def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> list[dict]:
     """The tool schemas an agent is offered, as `_offered` built them - in a turn of plans'
-    candidates, only those of its allow-list (`allowed`)."""
+    ways, only those of its allow-list (`allowed`)."""
     tools = allowed(runner, ctx)
     return schemas if tools is None else [s for s in schemas if s["function"]["name"] in tools]
 
 
 def _unheld(runner: "AgentRunner", child: "Ctx", provider) -> bool:
-    """Whether the candidate's CLI cannot be held to reading. A CLI at work with tools
+    """Whether the way's CLI cannot be held to reading. A CLI at work with tools
     of its own (`_cannot_be_held`) is held as a read-only role is on it: started read-only
     (`team.reads_only`: Codex's sandbox, Copilot's view tool, agy reading), or asking KOLONİ before
     each tool of its own (`asks`: Claude Code, native agy) - its writes and commands then refused
@@ -111,7 +111,7 @@ def _unheld(runner: "AgentRunner", child: "Ctx", provider) -> bool:
 
 
 def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
-    """A sub-agent as it starts in a turn of plans' candidates: no MCP server of KOLONİ's, the plan
+    """A sub-agent as it starts in a turn of plans' agents: no MCP server of KOLONİ's, the plan
     turn's tools alone (`PLAN_TOOLS`) and the web's that read (`WEB_READS`), where its role has
     them, told it writes a plan (`TOLD`) - on a CLI that works with tools of its own, held to
     reading as a read-only role is (`_unheld`). Or why it cannot start: a CLI KOLONİ cannot hold
@@ -137,7 +137,7 @@ def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
 
 
 def refuses(runner: "AgentRunner", ctx: "Ctx", tool: str) -> str | None:
-    """Why an agent of a turn of plans' candidates may not call `tool` - any not on its
+    """Why an agent of a turn of plans' agents may not call `tool` - any not on its
     allow-list (`allowed`), whatever it was offered or its role holds: checked first thing in
     `_refuse_call`, before anything is asked, run or dispatched (git, the notebook, MCP).
     None: it may, or it is no such turn."""

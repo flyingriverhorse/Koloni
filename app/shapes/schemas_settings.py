@@ -61,8 +61,8 @@ class AppSettingsOut(Out):
     spawn_max_depth: int
     spawn_max_agents: int
     discussion_budget: int | None
-    # The most candidates the Orchestrator may open when a chat asks for Candidates (and a number
-    # the user types may ask); an Evolve's rounds in all.
+    # Of a chat's Best way: the most ways the Orchestrator may open (and a number the user types may
+    # ask); its rounds in all, at most.
     candidates_most: int
     evolve_rounds: int
     # Memory and web: the user's own SearXNG (None: none), what is tried after it; whether a

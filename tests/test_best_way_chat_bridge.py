@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from app.agent.native_mixin import COLLABORATION_TOOLS
 from tests.conftest import Gate
 from tests.kept_helpers import OWN
-from tests.test_chat_candidates import chat, needs_git
+from tests.test_best_way import chat, needs_git
 from tests.test_chat_flow import text
 
 # A CLI working with tools of its own, as the bridge sees it (no process is started here).

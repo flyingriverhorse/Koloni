@@ -8,18 +8,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import AgentRunner, chat_candidates
-from app.agent.candidates_mixin import why_none
+from app.agent import AgentRunner, best_way
+from app.agent.best_way_mixin import why_none
 from app.executors.base import StartError
 from app.executors.host import HostExecutor
 from app.judge import risk_judge
 from app.shell import foreground
 from app.shell.command_runner import CommandRunner
 from tests.conftest import Gate
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
-from tests.test_chat_candidates import back, chat, coder, measured, said, send
+from tests.test_best_way import back, chat, coder, measured, said, send
 from tests.test_chat_flow import text
 from tests.test_take_in_scenarios import git, needs_git
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.turn_helpers import judge_says
 
 pytestmark = needs_git
@@ -93,8 +93,8 @@ def test_a_measure_that_needs_the_web_is_named_where_it_is_off(
 def test_a_candidate_with_no_copy_is_not_measured(copies, known):
     # (It wrote nothing; or, None on record, in the project itself: what it changed is not known.)
     child, runner = SimpleNamespace(agent_id="a"), SimpleNamespace(_copies=copies)
-    wish = chat_candidates.Wish("c", 2, measure=[("Length", MEASURE)])
-    evidence = asyncio.run(chat_candidates.measured(runner, child, wish))["evidence"]
+    wish = best_way.Wish("c", 2, measure=[("Length", MEASURE)])
+    evidence = asyncio.run(best_way.measured(runner, child, wish))["evidence"]
     assert (evidence is not None and evidence["nothing"]) == known
     assert not wish.values and not wish.before
 

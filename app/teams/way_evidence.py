@@ -1,18 +1,18 @@
-"""KOLONİ's evidence of each candidate of a chat's `/best`: what it changed in
+"""KOLONİ's evidence of each way of a chat's `/best`: what it changed in
 its copy since that copy was seeded - facts code reads from the change, never from what an agent
 says. Kept with its values (`AgentRunner._scored`) and said in KOLONİ's order and a round's note
-(`said`). Pure: what reads the files is `CandidatesMixin._evidence`. KOLONİ runs no test of a
-candidate's (since 0.2.1): what a candidate ran is its own report's, and KOLONİ's record of its
+(`said`). Pure: what reads the files is `BestWayMixin._evidence`. KOLONİ runs no test of a
+way's (since 0.2.1): what a way ran is its own report's, and KOLONİ's record of its
 commands under it (`ledger.did`), which its opener reads as it reads any agent's.
 
 The facts (`facts_of`) are by a file's NAME alone and claim no more than "it changed <file>": the
 test files it changed and deleted (`proof.is_test`, any language), a file that steers the tests
-(`STEERING`) or that a measure's command names (`measured`: `evolve.names_one`), a file named like a
-secret (never read), and an added line that reads like orders to a model (`injection.scan`, a
-mark). Whether such a change weakened a test or moved a value in the candidate's favour is a
+(`STEERING`) or that a measure's command names (`measured`: `way_values.names_one`), a file named
+like a secret (never read), and an added line that reads like orders to a model (`injection.scan`, a
+mark). Whether such a change weakened a test or moved a value in the way's favour is a
 judgement: the Orchestrator's, or the user's - it reads the facts and the change. No fact puts a
-candidate out (`gate`: it finished, it changed something), and KOLONİ puts none before another.
-Nothing a candidate chose is said in these words but a plain path or file name of its own (`_plain`)
+way out (`gate`: it finished, it changed something), and KOLONİ puts none before another.
+Nothing a way chose is said in these words but a plain path or file name of its own (`_plain`)
 and its name as `shown_name` says it: every reason is a constant of KOLONİ's."""
 
 import fnmatch
@@ -25,7 +25,7 @@ from app.checked.proof import NO_TESTS, is_test, kind_of
 from app.judge import injection
 from app.workspace import secret_in_project, unified_diff
 
-# The facts, in KOLONİ's own words, said beside the candidate: (one file, many).
+# The facts, in KOLONİ's own words, said beside the way: (one file, many).
 TESTS_CHANGED = ("it changed a test file: {names}", "it changed {n} test files: {names}")
 TESTS_DELETED = ("it deleted a test file: {names}", "it deleted {n} test files: {names}")
 STEERS = (
@@ -78,7 +78,7 @@ NAMED_MOST = 5  # (paths said in one fact; "and N more" past them)
 ORDERS_LINES = 200
 ORDERS_FILES = 25
 LOOKED = " (KOLONİ looked at the first {lines} added lines of each {files})"
-# Why a candidate is out (`gate`): never an option.
+# Why a way is out (`gate`): never an option.
 NOT_FINISHED = "it did not finish"
 CHANGED_NOTHING = "it changed nothing"
 OUT = "{name} is out: {why}"
@@ -89,7 +89,7 @@ SHOWN_MOST = 64
 
 
 class Change(NamedTuple):
-    """One file a candidate's copy holds otherwise than when it was seeded: whether it was there
+    """One file a way's copy holds otherwise than when it was seeded: whether it was there
     then and is gone now, and its text then and now - None where it is not read (no such file,
     binary, a secret, too big, or what it held then not known): its lines are not counted."""
 
@@ -108,7 +108,7 @@ class Change(NamedTuple):
 
 
 class Evidence(TypedDict):
-    """KOLONİ's evidence of one candidate. `changed`: files, and code lines added and removed -
+    """KOLONİ's evidence of one way. `changed`: files, and code lines added and removed -
     tests and documents apart, but where it changed no code every file's (None: not all read).
     `new_tests`: test files it made. `facts`: the sentences of `facts_of`. `nothing`: it changed
     nothing."""
@@ -151,7 +151,7 @@ def _plain(path: str) -> bool:
 
 def _named(path: str) -> str:
     """A path as KOLONİ's fact says it: whole where plain, else its file's own name where that is
-    (the folder is the candidate's choice), else `HELD_BACK`."""
+    (the folder is the way's choice), else `HELD_BACK`."""
     path = unicodedata.normalize("NFC", path.replace("\\", "/"))
     name = PurePosixPath(path).name
     return path if _plain(path) else name if _plain(name) else HELD_BACK
@@ -196,7 +196,7 @@ def evidence_of(
     nothing: bool = False,
     measured: tuple[str, ...] = (),
 ) -> Evidence:
-    """A candidate's evidence from what it changed (`changes`). `nothing`: it changed nothing.
+    """A way's evidence from what it changed (`changes`). `nothing`: it changed nothing.
     `measured`: the changed files a measure's command names."""
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     # (a job of texts or tests alone: live, a new notice of 13 lines was said as "+0 −0")
@@ -215,8 +215,8 @@ def evidence_of(
 
 
 def said(evidence: Evidence | None) -> str:
-    """KOLONİ's own line on a candidate - "2 files, +18 −3; new test files: 1", "changed nothing" -
-    with its facts. "" for none (a candidate that stopped: it has no evidence)."""
+    """KOLONİ's own line on a way - "2 files, +18 −3; new test files: 1", "changed nothing" -
+    with its facts. "" for none (a way that stopped: it has no evidence)."""
     if not evidence:
         return ""
     if evidence["nothing"]:
@@ -233,8 +233,8 @@ def said(evidence: Evidence | None) -> str:
     return "; ".join(parts + evidence["facts"])
 
 
-class Candidate(NamedTuple):
-    """One candidate of a round as the gate sees it: its agent's name, whether it finished and
+class Way(NamedTuple):
+    """One way of a round as the gate sees it: its agent's name, whether it finished and
     KOLONİ's evidence of it (None: none made)."""
 
     name: str
@@ -242,7 +242,7 @@ class Candidate(NamedTuple):
     evidence: Evidence | None
 
 
-def gate(one: Candidate) -> str | None:
+def gate(one: Way) -> str | None:
     """Why `one` is out - it did not finish, or it changed nothing -; None: it passes. KOLONİ's
     facts alone (`Evidence`): no evidence says nothing of it, and passes."""
     found = one.evidence
@@ -251,17 +251,17 @@ def gate(one: Candidate) -> str | None:
     return CHANGED_NOTHING if found and found["nothing"] else None
 
 
-def outs(cands: list[Candidate]) -> list[str]:
-    """Each candidate that is out, and why (`OUT`)."""
+def outs(cands: list[Way]) -> list[str]:
+    """Each way that is out, and why (`OUT`)."""
     return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]
 
 
 def shown_name(name: str, at: int) -> str:
-    """An agent's name as KOLONİ's sentences about candidates say it - the card, its options, the
+    """An agent's name as KOLONİ's sentences about ways say it - the card, its options, the
     tool result, a row's why, a round's note, the Checked row: NFC, letters and digits of any
     script, spaces, "-" and "_", at most `SHOWN_MOST` characters, no word that reads as KOLONİ, not
     a card's own word ("Stop"), nothing that reads as orders; else the stand-in of its
-    position, "candidate 2" - never one string for two."""
+    position, "way 2" - never one string for two."""
     name = unicodedata.normalize("NFC", name)
     plain = (
         0 < len(name) <= SHOWN_MOST
@@ -281,6 +281,6 @@ def _folded(text: str) -> str:
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
-def shown(cands: list[Candidate]) -> list[Candidate]:
+def shown(cands: list[Way]) -> list[Way]:
     """`cands` with their names as KOLONİ says them (`shown_name`)."""
     return [one._replace(name=shown_name(one.name, at)) for at, one in enumerate(cands)]

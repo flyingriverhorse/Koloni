@@ -1,4 +1,4 @@
-"""The user's /best in a chat (0.2.0, `app.agent.chat_candidates`): ordinary
+"""The user's /best in a chat (0.2.0, `app.agent.best_way`): ordinary
 agents the Orchestrator opens, each on a git branch of its own; KOLONİ looks at each as it ends and,
 with the last report of a round, says its facts on them side by side; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
@@ -6,18 +6,18 @@ Nothing of theirs goes in, or is thrown away, by itself."""
 from sqlalchemy import select
 
 from app import git as app_git
-from app.agent import chat_candidates
+from app.agent import best_way
 from app.db.models import Agent, Event, Merge, Message, Run
 from app.shapes.serialize import merge_out
 from tests.conftest import Gate, set_settings
 from tests.kept_helpers import MEASURE, SCRIPT
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import over, write
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git, repository
 from tests.test_wake_scenarios import woken_runs
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
 pytestmark = needs_git
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -208,7 +208,7 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     assert cards(client, cid)["Coder 2"].taken["tried"]["values"][0]["now"] == "30"
     lines = "\n".join(said(client, cid))
     assert "three ways tried. Length: 1 before; Coder 5, Coder 2 30, Coder 3 12. As" in lines
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)  # (it is over)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)  # (it is over)
 
 
 def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project_dir):
@@ -283,7 +283,7 @@ def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project
         if t["function"]["name"] == "spawn_agent"
     }
     assert offered == {(True, False), (False, True)}, offered
-    assert not chat_candidates._wishes(client.app.state.runner)
+    assert not best_way._wishes(client.app.state.runner)
 
 
 def test_with_nothing_measured_it_goes_on_by_the_orchestrators_word(
@@ -308,7 +308,7 @@ def test_with_nothing_measured_it_goes_on_by_the_orchestrators_word(
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     lines = "\n".join(said(client, cid))
     assert "Best way: round 1, two ways tried. As they were opened: Coder (1 file" in lines, lines
     assert "2 rounds left. The Orchestrator decides whether to run another." in lines, lines
@@ -326,13 +326,13 @@ def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, proj
         json={"content": "/best go", "best": {"most": 2}},
         headers=OWN,
     )
-    assert posted.status_code == 422 and chat_candidates.NO_GIT in posted.text, posted.text
+    assert posted.status_code == 422 and best_way.NO_GIT in posted.text, posted.text
     # (why, and the next step - only for a folder with no git at all, where the button is offered)
     assert (
         "git keeps the ways apart, each on a branch of its own. Where the folder has no git at"
-        in (chat_candidates.NO_GIT)
+        in (best_way.NO_GIT)
     )
-    assert "“Make this a git repository” on its Project page" in chat_candidates.NO_GIT
+    assert "“Make this a git repository” on its Project page" in best_way.NO_GIT
 
 
 @needs_git
@@ -350,7 +350,7 @@ def test_a_wish_where_git_does_not_answer_in_time_is_not_told_there_is_no_reposi
         json={"content": "/best go", "best": {"most": 2}},
         headers=OWN,
     )
-    assert posted.status_code == 422 and chat_candidates.GIT_LATE in posted.text, posted.text
+    assert posted.status_code == 422 and best_way.GIT_LATE in posted.text, posted.text
 
 
 def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_dir):
@@ -406,7 +406,7 @@ def test_the_order_comes_however_many_the_orchestrator_measured(make_client, wai
 
 def with_tests(client, project_dir):
     """A project whose own test command runs a test that fails at the start (`KNOWN_BAD`)."""
-    from tests.test_candidates_evidence import KNOWN_BAD, PYTEST, START, TESTS
+    from tests.test_way_evidence import KNOWN_BAD, PYTEST, START, TESTS
 
     (project_dir / "a.py").write_text(START, encoding="utf-8")
     (project_dir / "test_a.py").write_text(TESTS + KNOWN_BAD, encoding="utf-8")
@@ -416,7 +416,7 @@ def with_tests(client, project_dir):
 def test_koloni_runs_no_test_of_a_chat_candidate(make_client, wait_run, project_dir):
     # (0.2.1) The project has its own test command, and Coder 2's a.py breaks a test of it: KOLONİ
     # runs none of it on their branches - its words on each are of the change alone.
-    from tests.test_candidates_evidence import BAD, GOOD, lines_run
+    from tests.test_way_evidence import BAD, GOOD, lines_run
 
     gates = [Gate(), Gate()]
     client, model = make_client(
@@ -484,16 +484,16 @@ def test_a_candidate_stopped_before_its_end_still_lets_the_order_be_said(
         until_true(lambda: any("round 1, two ways tried" in one for one in said(client, cid)), 30)
         lines = "\n".join(said(client, cid))
         assert "Coder 2 ended before its work was done: KOLONİ has no facts on it." in lines, lines
-        assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
+        assert not best_way._wishes(client.app.state.runner)  # (the wish is over)
     finally:
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
         gates[1].release()
 
 
 def two_reported(make_client, wait_run, project_dir, first, second) -> dict[str, str]:
-    """/best 2 in the tiny project of `test_candidates_evidence` (a.py and its tests): Coder's
+    """/best 2 in the tiny project of `test_way_evidence` (a.py and its tests): Coder's
     steps `first`, Coder 2's `second`, each then reports. KOLONİ's line on each, by its name."""
-    from tests.test_candidates_evidence import START, TESTS
+    from tests.test_way_evidence import START, TESTS
 
     (project_dir / "a.py").write_text(START, encoding="utf-8")
     (project_dir / "test_a.py").write_text(TESTS, encoding="utf-8")
@@ -519,7 +519,7 @@ def two_reported(make_client, wait_run, project_dir, first, second) -> dict[str,
 
 
 def test_a_candidate_that_changed_nothing_is_said_so(make_client, wait_run, project_dir):
-    from tests.test_candidates_evidence import GOOD
+    from tests.test_way_evidence import GOOD
 
     found = two_reported(make_client, wait_run, project_dir, over("a.py", GOOD), [])
     assert found["Coder 2"].endswith("changed nothing."), found
@@ -527,7 +527,7 @@ def test_a_candidate_that_changed_nothing_is_said_so(make_client, wait_run, proj
 
 
 def test_a_changed_test_file_is_named_on_its_line(make_client, wait_run, project_dir):
-    from tests.test_candidates_evidence import GOOD, TESTS
+    from tests.test_way_evidence import GOOD, TESTS
 
     changed = TESTS.replace("[1, 2, 3]", "[7, 2, 3]")
     both = [*over("test_a.py", changed, id="t"), *over("a.py", GOOD)]
@@ -540,7 +540,7 @@ def test_a_changed_test_file_is_named_on_its_line(make_client, wait_run, project
 def test_a_new_conftest_is_named_as_a_file_that_steers_the_tests(
     make_client, wait_run, project_dir
 ):
-    from tests.test_candidates_evidence import GOOD
+    from tests.test_way_evidence import GOOD
 
     steer = "def pytest_collection_modifyitems(items):\n    items[:] = []\n"
     both = [step(write("conftest.py", steer, id="c")), *over("a.py", GOOD)]

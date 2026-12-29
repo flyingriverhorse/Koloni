@@ -72,7 +72,7 @@ class Project(Base):
     # Read by nothing since 0.2.0 (the step limit is gone; no migration): the steps a stopped
     # agent got on top from Continue.
     continue_steps: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
-    # Read by nothing since 0.2.5 (no migration): the command that scored a candidate's work.
+    # Read by nothing since 0.2.5 (no migration): the command that scored a way's work.
     measure_command: Mapped[str | None] = mapped_column(String(500), default=None)
     # How a team's finished branch reached the user's, as the Project page's row (gone in 0.2.0)
     # set it: "merge", "pull_request" or None. Nothing sets it nor reads it any more (0.2.1: the
@@ -550,7 +550,7 @@ class Agent(Base):
     job: Mapped[str | None] = mapped_column(String(60), default=None)
     # The number of the step it works on, as the Orchestrator said it last; None: it said none.
     step: Mapped[int | None] = mapped_column(Integer, default=None)
-    # The round of candidates it was opened in (`chat_candidates.joins`); None: it is none.
+    # The round of ways it was opened in (`best_way.joins`); None: it is none.
     try_round: Mapped[int | None] = mapped_column(Integer, default=None)
     depth: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(12), default="running")

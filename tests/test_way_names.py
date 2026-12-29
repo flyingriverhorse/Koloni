@@ -6,8 +6,8 @@ out, not imported, so a change of them is seen. (Moved from the recipe tests tha
 
 import pytest
 
-from app.teams import candidates
-from app.teams.candidates import Candidate, gate
+from app.teams import way_evidence
+from app.teams.way_evidence import Way, gate
 
 
 def ev(facts=(), nothing=False):
@@ -21,7 +21,7 @@ def ev(facts=(), nothing=False):
 
 
 def c(name, found=None, finished=True):
-    return Candidate(name, finished, ev() if found is None else found)
+    return Way(name, finished, ev() if found is None else found)
 
 
 @pytest.mark.parametrize(
@@ -31,7 +31,7 @@ def c(name, found=None, finished=True):
         (c("A", finished=False), "it did not finish"),
         (c("A", found=ev(nothing=True)), "it changed nothing"),
         (c("A", found=ev(["it deleted a test file: tests/test_a.py"])), None),
-        (Candidate("A", True, None), None),  # (no evidence says nothing of it)
+        (Way("A", True, None), None),  # (no evidence says nothing of it)
     ],
 )
 def test_the_gate(one, out):
@@ -62,10 +62,10 @@ def test_the_gate(one, out):
     ],
 )
 def test_one_name_rule(name, said):
-    assert candidates.shown_name(name, 2) == said
+    assert way_evidence.shown_name(name, 2) == said
 
 
 def test_two_held_back_names_are_two_stand_ins_and_nothing_raises():
-    cands = candidates.shown([c("C++ dev"), c("Front-end & UX")])
+    cands = way_evidence.shown([c("C++ dev"), c("Front-end & UX")])
     assert [one.name for one in cands] == ["way 1", "way 2"]
-    candidates.outs([c("A", found=ev(nothing=True))] * 2)
+    way_evidence.outs([c("A", found=ev(nothing=True))] * 2)

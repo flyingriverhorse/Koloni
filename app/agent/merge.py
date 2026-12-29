@@ -685,7 +685,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     that is not the project's is shown against that alone, as a conflict
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
-    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
+    its ref). A way's copy no pick took in (`left` on its agent's record) stays, no card.
     A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays. A branch
     whose worktree goes here goes too, still at the commit it began from, as where an agent ends
     with nothing written, or at the one its merge took in (`_drop_empty`). (What a close or a

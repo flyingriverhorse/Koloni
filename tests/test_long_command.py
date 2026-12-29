@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import AgentRunner, chat_candidates, long_command_mixin, recover_interrupted
+from app.agent import AgentRunner, best_way, long_command_mixin, recover_interrupted
 from app.agent.ctx import Ctx
 from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks
@@ -176,17 +176,17 @@ def test_an_evolve_waits_for_the_command_its_orchestrator_left_running(
     client, provider, _ = native_app([slow(), {"say": "I decide when the tests are done."}])
     cid, run_id, command = begins(client, provider, project_dir, wait_run)
     runner = client.app.state.runner
-    wish = chat_candidates.Wish(cid, 2, rounds=3, runs={run_id})
+    wish = best_way.Wish(cid, 2, rounds=3, runs={run_id})
     wish.opened, wish.done, wish.deciding = ["one"], {"one": True}, True
-    chat_candidates._wishes(runner)[run_id] = wish
-    client.portal.call(chat_candidates.ends, runner, run_id)
-    assert chat_candidates._wishes(runner) == {run_id: wish}
+    best_way._wishes(runner)[run_id] = wish
+    client.portal.call(best_way.ends, runner, run_id)
+    assert best_way._wishes(runner) == {run_id: wish}
     native_app.rescript([{"say": "They passed: done."}])
     if how == "ends":
         slow.go()
     else:  # (it wakes no answer: the last one's words stand)
         assert client.post(f"/api/commands/{command['id']}/stop", headers=OWN).status_code < 300
-    until_true(lambda: not chat_candidates._wishes(runner), 30)
+    until_true(lambda: not best_way._wishes(runner), 30)
     with client.app.state.session_factory() as session:
         said = [one.content for one in session.query(Message).filter_by(role="koloni")]
     why = "They passed: done" if how == "ends" else "I decide when the tests are done"

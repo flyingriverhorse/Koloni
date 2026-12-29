@@ -52,7 +52,7 @@ class MessageIn(BaseModel):
     now: bool = False
     # The level the page's box showed as Send was pressed: a chat above it takes nothing (409).
     shown_level: PermissionMode | None = None
-    # The app's own page only (it fans out agent runs): the turn's Orchestrator opens candidates.
+    # The app's own page only (it fans out agent runs): the turn's Orchestrator opens ways.
     best: BestWish | None = None
     # Where the page wrote `content` around the user's words (Fix it): those words alone, "" for
     # none - the request the fix rounds read (`Message.typed`); from no page, read as none.
