@@ -359,6 +359,7 @@ export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
         words={words}
         before={told?.before}
         after={told?.after}
+        found={!!agent.findings?.length}
         to={titleOf(reader?.name || 'Agent')}
         of={`${titleOf(agent.name || agent.role_name)}’s report`}
       />

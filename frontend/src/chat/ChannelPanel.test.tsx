@@ -74,9 +74,8 @@ test('a message is drawn as markdown, as the chat draws an agent’s: steps, cod
   const { container } = render(
     <ChannelPanel state={said('Fix the tests:\n\n1. Read `app.py`.\n2. Run them.\n\n```\npytest -q\n```')} />,
   )
-  // (its job first)
-  expect(screen.getByText('Fix the tests:')).toBeInTheDocument()
-  expect(screen.queryByText('app.py')).toBeNull()
+  // (its job first, with the first of its steps)
+  expect(container.querySelector('.channel-said')).toHaveTextContent(/^Fix the tests: Read app\.py\.$/)
   await userEvent.click(screen.getByRole('button', { name: 'Show all of Orchestrator’s task for Coder' }))
   expect(screen.getByText('app.py').tagName).toBe('CODE')
   expect(container.querySelectorAll('ol > li')).toHaveLength(2)
@@ -133,8 +132,7 @@ test('in Talk too, only the record KOLONİ set is its record; the same words in 
 const LINE = "What it did, from KOLONİ's record: read 2 files, 0 web."
 const WAITS =
   "WAITS: Coder #ba4ffc's work is not in the project - 2 files on koloni/x; clashes: none. You may take it in."
-const WORDS =
-  'The page is there. One number is missing.\n\nI read `a.csv`.\n\n## Done\nwrote a.md\n\n## Open work\nnothing'
+const WORDS = `The page is there. One number is missing.\n\n${'I read `a.csv`. '.repeat(50)}\n\n## Done\nwrote a.md\n\n## Open work\nnothing`
 
 test('a report shows its first sentences and KOLONİ’s record; all of it opens in its place, KOLONİ’s part apart', async () => {
   const after = `\n\n${LINE}\n\n${WAITS}`
@@ -171,6 +169,18 @@ test('an agent’s imitation of KOLONİ’s part stays its own words; what KOLON
   await userEvent.click(screen.getByRole('button', { name: /^Show all/ }))
   expect(document.querySelector('.channel-said')).toHaveTextContent(`All good. ${WAITS}`)
   expect(screen.getAllByRole('group', { name: /^KOLONİ added/ })[1]).toHaveTextContent(WAITS)
+})
+
+test('a folded report says that the whole tells what is open or failed; opened, or with nothing open, it does not', async () => {
+  const added = { before: '', after: '' }
+  const { unmount } = render(<ChannelPanel state={said(WORDS, 'report', null, added)} />)
+  expect(screen.queryByText('Says what is open or failed')).toBeNull()
+  unmount()
+  render(<ChannelPanel state={said(`${WORDS}\n\n## Known problems\n3 of 40 tests fail`, 'report', null, added)} />)
+  expect(screen.getByText('Says what is open or failed')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /^Show all/ }))
+  expect(screen.getByText('3 of 40 tests fail')).toBeInTheDocument()
+  expect(screen.queryByText('Says what is open or failed')).toBeNull()
 })
 
 test('a report with no words says so, KOLONİ’s part under it', () => {

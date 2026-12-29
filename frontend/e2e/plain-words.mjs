@@ -30,7 +30,8 @@ exit 0
 nothing
 
 ## Known problems
-- \`invoices/2026-10.csv\` is not valid UTF-8 (byte 0x92 at 1184); it was skipped`
+- \`invoices/2026-10.csv\` is not valid UTF-8 (byte 0x92 at 1184); it was skipped
+- the numbers were not called: whether each still answers is unknown. Two of them stand on invoices from before the spring, and one of those has moved since`
 
 const NOTE = 'The suppliers are in **suppliers.md**. The bakery has no phone number yet.'
 const HOURS = 'Your opening hours are on a page of their own now, a line for each day. Nothing is missing.'

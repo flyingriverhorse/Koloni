@@ -1895,6 +1895,11 @@ fieldset.choice > label .choice-note {
   border-left: 2px solid var(--border);
 }
 
+.said-left {
+  margin: 0;
+  font-size: var(--text-note);
+}
+
 .koloni-added-head {
   font-size: var(--text-meta);
   color: var(--muted);

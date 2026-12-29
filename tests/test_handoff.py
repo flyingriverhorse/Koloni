@@ -68,6 +68,8 @@ def test_what_a_report_is_asked_for_keeps_each_fact_under_the_headings():
     at = [asked.index(f"`## {one}`") for one in handoff.HEADINGS]
     rule = asked.index("All that is missing, failed or unknown stands under these two, also when")
     assert at == sorted(at) and at[-1] < rule
+    # A checker's findings are read from their own section alone (`_findings`).
+    assert "Where findings are asked for, each goes where that says" in asked
     told = handoff.parse(
         "The page is there. The March numbers are missing.\n\n"
         "## Done\nwrote a.md\n## Open work\nthe March numbers\n## Known problems\nnone"

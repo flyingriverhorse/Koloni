@@ -30,6 +30,7 @@ test('Talk and an agent’s window show the short of what agents write; the whol
   await expect(report).toContainText('The number of the bakery is missing')
   await expect(report).toContainText('from KOLONİ’s record')
   await expect(report).not.toContainText(/WAITS|Known problems/)
+  await expect(report).toContainText('Says what is open or failed')
 
   // Opened by the keyboard, all of it in the same place: nothing above it moves, and KOLONİ's part stands apart.
   const more = report.getByRole('button', { name: 'Show all of Coder’s report' })

@@ -20,8 +20,9 @@ It has two tabs:
 
 - **Chat**: your conversation with the Orchestrator.
 - **Talk**: what the agents say to each other, and the notes they leave for every agent at work, such as "Coder →
-  everyone · note", in the order of time. A task shows the job in a few words and a report its first sentences.
-  **Show all** opens the whole in the same place, as it was written. What KOLONİ wrote for the agent that reads it stands
+  everyone · note", in the order of time. A task shows the job in a few words and a long report its first sentences;
+  where its end tells of open work or a problem, a line under them says so. **Show all** opens the whole in the same
+  place, as it was written. What KOLONİ wrote for the agent that reads it stands
   there too, apart, under **KOLONİ added for the Orchestrator**; what it says before a report, such as that the agent
   changed no file, is never folded. Any other long message shows its first 12 lines.
 

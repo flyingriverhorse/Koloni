@@ -514,6 +514,18 @@ test('an agent that goes on from an earlier turn says so, and has its earlier wo
   expect(links.some(link => link.textContent?.includes('Working on turn three.'))).toBe(false)
 })
 
+test('a checker whose report is its findings alone did not end without a report', () => {
+  const rev = agent('r', 'completed', {
+    id: 'rev',
+    role_name: 'Reviewer',
+    report: '## Findings\n- No test | kind: test | role: Coder | blocking',
+    findings: [{ what: 'No test', kind: 'test', role: 'Coder', blocking: true }],
+  })
+  open(convState({ runs: [run('r', 'completed')], agents: [rev] }), 'rev')
+  expect(screen.getByText('No test')).toBeInTheDocument()
+  expect(screen.queryByText('It ended without a report.')).toBeNull()
+})
+
 test('a link that ended without a report says so; an agent that started clean has no earlier work', async () => {
   const s = chained()
   s.agents = s.agents.map(a => (a.id === 'coder-t1' ? { ...a, report: null, status: 'failed' as const } : a))
@@ -1138,15 +1150,13 @@ test('K-inspector: a Reviewer’s report is on top and whole, its findings liste
   render(<AgentWindow state={s} agentId="rev" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />)
   const own = screen.getByRole('region', { name: 'Agent window' })
   const report = screen.getByText('Report').nextElementSibling as HTMLElement
-  // the node's own line, then each finding with where it went; the report's prose, all of it a press away, its Findings lines not twice
+  // the node's own line, then each finding with where it went; the report's prose, its Findings lines not twice
   expect(report).toHaveTextContent('2 suggestions → Coder ×2')
   expect(
     within(report)
       .getAllByRole('listitem')
       .map(li => li.textContent),
   ).toEqual(['Name the magic number (code, suggestion) → Coder', 'Add a docstring (docs, suggestion) → Coder'])
-  expect(within(report).queryByRole('heading', { name: 'Summary' })).toBeNull()
-  await userEvent.click(within(report).getByRole('button', { name: 'Show all of Reviewer’s report' }))
   expect(within(report).getByRole('heading', { name: 'Summary' })).toBeInTheDocument()
   expect(report).toHaveTextContent('The review found nothing blocking.')
   expect(report).not.toHaveTextContent('kind: code')
@@ -1455,7 +1465,7 @@ test('a step’s rows opened while its command ran stay open once it has stopped
 })
 
 test('a report in the panel and the window opens whole in its place, what KOLONİ added to it apart', async () => {
-  const words = 'It is done.\n\n[the docs](https://example.com)'
+  const words = `It is done.\n\n${'[the docs](https://example.com) '.repeat(25)}\n\n## Open work\nnothing`
   const after = '\n\nWAITS: Coder’s work is not in the project.'
   const s = convState({
     runs: [run('r', 'completed')],
@@ -1485,10 +1495,10 @@ test('a report in the panel and the window opens whole in its place, what KOLON�
       )
     }
     expect(screen.getByText('It is done.')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'the docs' })).toBeNull()
+    expect(screen.queryAllByRole('link', { name: 'the docs' })).toEqual([])
     expect(screen.queryByText(/WAITS/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Show all of Coder’s report' }))
-    expect(screen.getByRole('link', { name: 'the docs' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'the docs' })).toHaveLength(25)
     expect(screen.getByRole('group', { name: 'KOLONİ added for the Orchestrator' })).toHaveTextContent(
       'WAITS: Coder’s work is not in the project.',
     )
