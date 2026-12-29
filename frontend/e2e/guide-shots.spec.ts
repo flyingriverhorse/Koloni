@@ -197,26 +197,35 @@ async function video(browser: Browser, name: string, flow: (page: Page, poster: 
 }
 
 // (First of all: no folder is open yet and nothing is written.)
-test('First steps: Local does not answer, Claude Code is offered', async ({ page, request }) => {
-  type Provider = { id: string; name: string; base_url: string }
+test('First steps: Claude Code is ready, a folder is next', async ({ page, request }) => {
+  type Provider = { id: string; name: string }
   const local = ((await (await request.get('/api/providers')).json()) as Provider[]).find(one => one.name === 'Local')!
-  const serve = async (base_url: string) =>
-    expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { base_url } })).ok()).toBe(true)
-  const claude = await request.post('/api/providers', {
+  const added = await request.post('/api/providers', {
     headers: OWN,
     data: { name: 'Claude Code', kind: 'claude_cli' },
   })
-  expect(claude.ok()).toBe(true)
-  await serve('http://127.0.0.1:9/v1') // (nothing listens there)
+  expect(added.ok()).toBe(true)
+  const claude = (await added.json()) as Provider
+  const makeDefault = async (id: string) =>
+    expect((await request.post(`/api/providers/${id}/default`, { headers: OWN })).ok()).toBe(true)
+  await makeDefault(claude.id)
   try {
     await page.addInitScript(() => localStorage.removeItem('koloni-first-steps'))
+    // (Where a new folder would be made is this computer's own.)
+    await page.route(
+      url => url.pathname === '/api/first-steps',
+      async route => {
+        const response = await route.fetch()
+        await route.fulfill({ response, json: { ...(await response.json()), make_in: 'C:\\Users\\me\\Documents' } })
+      },
+    )
     await page.goto(LINK)
     const steps = page.getByRole('region', { name: 'First steps' })
-    await expect(steps.getByRole('button', { name: 'Use Claude Code for new chats' })).toBeVisible({ timeout: 20_000 })
+    await expect(steps.getByRole('button', { name: 'Make me an empty one' })).toBeVisible({ timeout: 20_000 })
     await cropped(page, 'first-steps', [steps], 8)
   } finally {
-    await serve(local.base_url)
-    await request.delete(`/api/providers/${(await claude.json()).id}`, { headers: OWN })
+    await makeDefault(local.id)
+    await request.delete(`/api/providers/${claude.id}`, { headers: OWN })
   }
 })
 
