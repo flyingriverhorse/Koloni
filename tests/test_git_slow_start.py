@@ -242,4 +242,4 @@ def test_a_git_that_runs_out_after_the_look_does_not_end_the_turn(
         make_client, repo, [step(edit("two", "TWO-agent")), text("A done")]
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["runs"][0]["status"] == "succeeded", snap["runs"]
+    assert snap["runs"][0]["status"] == "completed", snap["runs"]
