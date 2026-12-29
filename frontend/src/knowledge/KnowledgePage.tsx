@@ -57,8 +57,8 @@ function CodeNotScanned({ onScan }: { onScan: () => Promise<void> }) {
       <h3>This project’s code</h3>
       <p className="muted">Read on this computer, no model</p>
       <p className="source-why">
-        What each file defines, who calls it and which tests go with it. Agents look here before they search the files.
-        Free: no model reads it.
+        What each file defines, who calls it and which tests go with it. Agents can look it up here instead of searching
+        the files. The scan is free: no model reads your code for it.
       </p>
       <div>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={scan}>
