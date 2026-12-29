@@ -330,8 +330,6 @@ export function ModelsPage(props: Props) {
   const [moved, setMoved] = useState(picked ? 1 : 0)
   useEffect(() => {
     if (!moved) return
-    // (In one column it stands under the providers: its start is brought up, not only its title's edge.)
-    bringUp(pane.current)
     const setup = pane.current?.querySelector<HTMLElement>('.provider-panel:not([hidden]) .cli-setup')
     ;(setup ?? pane.current?.querySelector<HTMLElement>('h2'))?.focus()
   }, [moved])
@@ -340,7 +338,7 @@ export function ModelsPage(props: Props) {
       dirty.current = false
       setChosen(next)
       if (focus) setMoved(n => n + 1)
-      else bringUp(pane.current)
+      else if (pane.current && pane.current.offsetTop > 0 && isUnder(pane.current)) pane.current.scrollIntoView?.()
     }
     if (dirty.current) confirm.ask('Leave without saving what you typed?', 'Leave without saving', go)
     else go()
@@ -646,7 +644,7 @@ export function ModelsPage(props: Props) {
             {reserve()}
             <CatalogueLine {...cat} canUpdate={!!props.onUpdateCatalogue} canKeep={!!props.onKeepFresh} />
           </div>
-          <aside ref={pane} className="mp-reading" aria-labelledby="mp-reading-title">
+          <aside ref={pane} className={readingClass(picked)} aria-labelledby="mp-reading-title">
             {confirm.shown()}
             <Onward onward={onward} />
             {reading()}
@@ -668,11 +666,11 @@ const Onward = ({ onward }: Pick<Props, 'onward'>) =>
 const canRead = (p: Provider, avail: Availability | null | undefined) =>
   p.enabled !== false && READ_NOW.includes(p.kind) && !p.base_url && avail?.installed !== false
 
+/** What the first steps ask for stands first where all is one column, not under every provider. */
+const readingClass = (picked = '') => (/^(new|server):/.test(picked) ? 'mp-reading mp-asked' : 'mp-reading')
+
 /** Whether the reading side stands under the frames (a narrow page), not beside them. */
 const isUnder = (pane: HTMLElement) => pane.offsetLeft === (pane.previousElementSibling as HTMLElement).offsetLeft
-const bringUp = (pane: HTMLElement | null) => {
-  if (pane && pane.offsetTop > 0 && isUnder(pane)) pane.scrollIntoView?.()
-}
 
 /** Where sizes and prices come from, or why updating it failed; Update catalogue, and Keep the catalogue fresh. */
 function CatalogueLine({
