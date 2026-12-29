@@ -631,7 +631,8 @@ function ThinkingCard({ lead, values, set, takes, known, levelsFrom, named, reti
       {!lead && <SetEarlier values={values} set={set} />}
       {!effort && !lead && (
         <span className="choice-note">
-          It picks Low for reading or summarizing, Medium for normal code, High for hard bugs or design.
+          It picks Low for reading or summarizing, Medium for normal code, High for hard bugs, design, testing or
+          checking.
         </span>
       )}
       <span className="choice-note">

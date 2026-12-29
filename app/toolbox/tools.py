@@ -361,9 +361,10 @@ def spawn_schema(roles, team=()) -> dict:
     properties["effort"] = {
         "type": "string",
         "enum": list(EFFORTS),
-        "description": "Optional: how hard its model thinks: low for easy reading or summaries, "
-        "medium for normal code, high for a hard bug or a design; say why in why. The user's most "
-        "for its role holds. Left out: its role's own, else medium.",
+        "description": "How hard its model thinks: low for easy reading or summaries, medium for "
+        "normal code, high for a hard bug, a design, or testing or checking work; say why in why. "
+        "The user's most for its role holds. Left out: its role's own, else high to check, "
+        "medium for the rest.",
     }
     properties["findings_from"] = {
         "type": "string",

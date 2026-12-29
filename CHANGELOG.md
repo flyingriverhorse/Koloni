@@ -30,6 +30,7 @@ How to write an entry (every release looks the same):
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).
+- **Agents**: a Tester or Reviewer, or a role of your own that checks work, thinks at High where its level is **Auto** and the Orchestrator picks none. It was Medium, where a small model could stop with most of its cases untested. The role's **most** still holds ([docs](docs/agents/roles.md#how-hard-it-thinks)).
 
 ### Fixed
 
