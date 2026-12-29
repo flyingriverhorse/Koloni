@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.judge.risk_judge import ordinary
-from app.shell.commands import harm_class, harms
+from app.shell.commands import harms
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -74,7 +74,7 @@ def test_a_test_runners_own_verbose_flag_is_ordinary_as_its_other_options():
 
 def test_a_harm_on_the_same_line_always_stands_first():
     """The list's reasons come before the judge: a delete asked for its help is still one."""
-    assert harms("rm --help") and harm_class("git --version; cat .env") == "always"
+    assert harms("rm --help") and harms("git --version; cat .env")
 
 
 def test_at_full_auto_the_judge_is_asked_of_a_probe(

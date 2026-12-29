@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from app.judge.push_judge import config_digest, pushes
-from app.shell.commands import harm_class, harms
+from app.shell.commands import harms
 from app.shell.push_forms import unread_push
 from tests.conftest import scaled
 from tests.fakes import Script
@@ -44,7 +44,7 @@ UNREAD = [
 
 @pytest.mark.parametrize("line", UNREAD)
 def test_a_push_kolonis_gates_do_not_read_is_asked_at_every_level(line):
-    assert harm_class(line, False) == "always" and "does not read" in harms(line, False), line
+    assert "does not read" in harms(line, False), line
     assert pushes(line), line  # (the check of your words lets none go: `JudgeMixin._judged`)
 
 

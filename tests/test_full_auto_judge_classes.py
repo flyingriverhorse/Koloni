@@ -378,7 +378,7 @@ def model_told(client, cid):
 def test_a_force_push_the_push_question_says_no_to_is_refused_and_told_why(
     measured, wait_run, pushed
 ):
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 
     client, _lead, judged, executor = measured(
         [cmd(FORCE), text("left it")], [your_push_it("no")], []

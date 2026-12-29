@@ -5,7 +5,7 @@ turn, on a KOLONİ result, and as the answer to its question."""
 from datetime import datetime
 
 from app.agent import push_words
-from app.agent.lead_questions import users_answers
+from app.agent.lead_questions import answers_at
 from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON, GOES_ON_HERE, MAY_GO_ON
 from app.judge import push_ask
 from app.judge.push_ask import Said
@@ -29,7 +29,7 @@ def timeline(client, cid) -> list[tuple[str, bool, bool]]:
     """The user's words as the push question reads them: each text, whether it may ask, and
     whether it is marked as said aloud."""
     with client.app.state.session_factory() as session:
-        return [(one.text, one.asks, one.aloud) for one in push_words.timeline(session, cid)]
+        return [(one.text, one.asks, one.aloud) for one in push_words.read(session, cid, "")[0]]
 
 
 def test_a_spoken_message_is_marked_and_the_orchestrator_told(make_client, wait_run, project_dir):
@@ -179,7 +179,7 @@ def test_a_spoken_answer_asks_only_with_what_was_not_heard_over_a_reading(
         ("and push the tag too", False, False),
     ]
     with client.app.state.session_factory() as session:
-        asked = push_ask.prompt({"branch": "main"}, push_words.timeline(session, cid))
-        assert users_answers(session, [run_id]).strip() == "yes, push it"
+        asked = push_ask.prompt({"branch": "main"}, push_words.read(session, cid, "")[0])
+        assert [one.strip() for _at, one in answers_at(session, [run_id])] == ["yes, push it"]
     assert "[said aloud] yes, push it\n" in asked and ANSWERED_BY_VOICE not in asked
     assert "[can only take back] and push the tag too\n" in asked

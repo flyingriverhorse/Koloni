@@ -210,7 +210,6 @@ def test_a_message_queued_before_a_restart_is_not_sent_until_the_user_sends_it(t
     [
         {"by_user": False},  # (KOLONİ's own turn, or one asked from no page of the app)
         {"unattended": True},  # (a trigger's)
-        {"compare_id": "k"},  # (one side of a comparison)
         {"started_at": now()},  # (it ran)
         {"status": "queued"},  # (sent again already, and waiting)
     ],

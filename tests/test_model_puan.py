@@ -33,7 +33,6 @@ def _row(role="Coder", provider="Fast", model="deep", agents=6, taken_in=4, step
         "input_tokens": None,
         "output_tokens": None,
         "changes": {"taken": 0, "rejected": 0},
-        "compared": {"chosen": 0, "not_chosen": 0},
         "rediscovery": None,
         "taken_in": taken_in,
         "turned_down": 0,

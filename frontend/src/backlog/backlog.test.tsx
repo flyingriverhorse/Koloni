@@ -931,12 +931,6 @@ test('the stories, each a plain list of its tasks: a word only where one is at w
   expect(screen.queryByRole('button', { name: 'Add a task to Login düzelt' })).toBeNull()
 })
 
-test('a task whose push the night parked says so, on its row and in its panel', async () => {
-  render(<BacklogPage {...page()} backlog={[task({ title: 'one' })]} pushes={new Set(['one'])} />)
-  expect(row('one')).toHaveTextContent('push waits for you')
-  expect(await open('one')).toHaveTextContent('Its push waits for you in its chat.')
-})
-
 test('a story opened: its state, chat, tasks and notebook; Esc or Close shuts it, the focus back on its name', async () => {
   const props = page()
   render(<BacklogPage {...props} backlog={TREE_TASKS} stories={STORIES} chats={{ c1: 'Auth work' }} />)

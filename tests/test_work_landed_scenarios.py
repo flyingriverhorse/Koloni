@@ -239,10 +239,10 @@ def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
 
     from app.agent.merge import landed
 
-    def card(path, branch=None, status="pending", taken=None):
+    def card(path, branch=None, taken=None):
         one = {"path": path, "state": "ready", "kind": "modify"}
         return SimpleNamespace(
-            status=status,
+            status="interrupted",
             branch=branch,
             taken=taken,
             files=[one],
@@ -263,17 +263,18 @@ def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
         return landed(found, "run")
 
     branch = {"name": "koloni/coder-3f2a91"}
-    assert said(card("a.py", branch)) == (
+    waits = {"waits": True}
+    assert said(card("a.py", branch, waits)) == (
         "Not in the project yet: a.py waits on its card on Work - Merge puts it in."
     )
-    assert said(card("a.py", branch), card("b.py", branch)) == (
+    assert said(card("a.py", branch, waits), card("b.py", branch, waits)) == (
         "Not in the project yet: a.py and b.py wait on their card on Work - Merge puts them in."
     )
     assert said(card("a.py")) == (
         "Not in the project yet: a.py waits on Work - Take in to apply it."
     )
     # (a kept branch's card shows Take in, as the page does - unless the Orchestrator's take_in waits)
-    kept = card("a.py", branch, status="interrupted")
+    kept = card("a.py", branch)
     assert said(kept).endswith("Take in to apply it.")
 
 

@@ -419,30 +419,3 @@ def test_migration_0037_and_back(tmp_path):
         ) == 0
         assert "check_state" not in [row[1] for row in conn.execute("PRAGMA table_info(merges)")]
         assert conn.execute("SELECT id, status FROM merges").fetchall() == [("m", "applied")]
-
-
-def test_a_kept_copy_is_not_told_to_press_run_which_its_card_has_not():
-    # B-355's note is for a card that can run the check; a kept copy's cannot.
-    from types import SimpleNamespace
-
-    from app.agent import _check_is_over
-
-    # (slice 3b: the card's Run the test is gone; its note on a card stored before still goes)
-    note = "below Full auto it runs only when you say: press Run the test before you Take in"
-    merge = SimpleNamespace(check={"command": "pytest", "state": "not_run", "note": note})
-    _check_is_over(merge)
-    assert merge.check == {"command": "pytest", "state": "not_run", "note": None}
-
-
-def test_a_kept_copy_stored_before_take_in_was_its_word_loses_the_old_note_too():
-    from types import SimpleNamespace
-
-    from app.agent import _check_is_over
-    from app.agent.merge import CHECK_PRESS_RUN_WAS
-
-    assert CHECK_PRESS_RUN_WAS.endswith("before you Apply")
-    merge = SimpleNamespace(
-        check={"command": "pytest", "state": "not_run", "note": CHECK_PRESS_RUN_WAS}
-    )
-    _check_is_over(merge)
-    assert merge.check == {"command": "pytest", "state": "not_run", "note": None}

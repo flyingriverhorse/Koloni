@@ -26,7 +26,7 @@ export function ToolRun({ calls, state, children, live = false }: Props) {
   const open = calls.some(call => opened.has(call.id)) || (live && !shut.has(calls[0].id))
   const { what, marks, status } = runHead(calls, state)
   const [label, color] = RUN_MARKS[status]
-  // "1 failed", "2 rejected", "3 refused by the judge", "4 parked": what did not end well is never folded away.
+  // "1 failed", "2 rejected", "3 refused by the judge": what did not end well is never folded away.
   const marked = marks.map(([end, count]) => `${count} ${RUN_MARKS[end][0]}`)
   return (
     <div className="tool-run">

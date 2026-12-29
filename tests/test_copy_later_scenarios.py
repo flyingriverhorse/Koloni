@@ -95,14 +95,13 @@ def test_an_agent_that_only_reads_leaves_nothing_to_take_in(
     assert snap["merges"] == [] and worktrees(settings_env, project_dir) == []  # (gone with it)
 
 
-def interrupted(settings_env, project_dir, branch=None):
+def interrupted(settings_env, project_dir, branch):
     """A turn whose Coder's card is waiting when the app is closed - its copy holds AGENTS.md, a
     file that steers agents, asked about at Auto-edit; returns the conversation's id. `branch`: a
     test's monkeypatch, in a module run as the app runs (take_in on) - the project is made a git
     repository first, the Coder works on a branch of its own, and its finished work waits on its
     card as kept, for a take_in or the user's Merge (0.2.0)."""
-    if branch is not None:
-        git_project(project_dir, branch)
+    git_project(project_dir, branch)
     app_ = create_app(
         load_settings(settings_env),
         model=ScriptedModel(
@@ -127,10 +126,8 @@ def interrupted(settings_env, project_dir, branch=None):
             == 200
         )
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-        if branch is None:
-            until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
-        else:  # (a worktree made and its commit: git's own time, as `start(repo=True)` waits)
-            until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], timeout=20)
+        # (a worktree made and its commit: git's own time, as `start(repo=True)` waits)
+        until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], timeout=20)
     return cid
 
 
