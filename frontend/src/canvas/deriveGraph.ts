@@ -3,7 +3,7 @@ import { failureText } from '../agents/failure'
 import { isOwnSubAgent } from '../agents/ownWork'
 import type { Agent, Run, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
-import { isBeside, isBesideCall, pendingMerge } from '../changes/copies'
+import { isBeside, isBesideCall } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
 import { asksSecret, skillOf, toolSummary } from '../chat/toolSummary'
@@ -264,8 +264,6 @@ const heldBySecret = (agent: Agent, state: ConvState) =>
 /** Whether this agent waits for the user's decision on something it asked for. */
 function asks(agent: Agent, state: ConvState): boolean {
   return (
-    // What it changed in its working copy waits to be taken into the project.
-    pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||
     heldBySecret(agent, state) ||
     wonders(agent, state)

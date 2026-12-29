@@ -37,11 +37,6 @@ export function copyLine(state: Seen, agent: Agent): string | null {
   return owner.copy?.on_branch ? `works on branch ${owner.copy.on_branch}` : 'works in its own copy'
 }
 
-/** The changes of an agent that wait for your decision, if any do. */
-export function pendingMerge(state: Pick<ConvState, 'merges'>, agentId: string): Merge | null {
-  return state.merges.find(m => m.agent_id === agentId && m.status === 'pending') ?? null
-}
-
 /**
  * Its working copy was kept on disk (its turn broke off, or it holds files that were not taken): still yours to decide -
  * take what it holds into the project, or delete the folder. Not a turn that waits for you.
@@ -51,13 +46,12 @@ export const isKept = (merge: Merge) =>
   (merge.status === 'kept' || merge.status === 'interrupted') && merge.kept_in != null
 
 /**
- * How an agent's own working copy stands, by what you have to do about it: its work is finished and waits for your Take
- * in, it was kept, or the agent is still at work in it. Null: no copy of its own, or nothing left to do with it. One answer
+ * How an agent's own working copy stands, by what you have to do about it: it was kept for you to take in or discard, or
+ * the agent is still at work in it. Null: no copy of its own, or nothing left to do with it. One answer
  * for the Workspace's Changes and for Where the work is, so the two never disagree.
  */
-export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'waits' | 'kept' | 'at work' | null {
+export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'kept' | 'at work' | null {
   if (agent.copy?.state !== 'own') return null
-  if (pendingMerge(state, agent.id)) return 'waits'
   if (state.merges.some(m => m.agent_id === agent.id && isKept(m))) return 'kept'
   return AT_WORK.has(agent.status) ? 'at work' : null
 }
@@ -69,12 +63,9 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record (made, put in without one, or a pull request - not one an old card only offered: nothing is drawn of that). */
+/** A merge that has a card to show: its copy was kept, or what was taken of it has a commit on record (made, put in without one, or a pull request - not one an old card only offered: nothing is drawn of that). */
 export const hasCard = (merge: Merge) =>
-  merge.status === 'pending' ||
-  isKept(merge) ||
-  (merge.commit != null && merge.commit.state !== 'not_offered') ||
-  merge.taken?.by === 'orchestrator'
+  isKept(merge) || (merge.commit != null && merge.commit.state !== 'not_offered') || merge.taken?.by === 'orchestrator'
 
 /** What is shown as a card for an agent (`hasCard`). */
 export function cardMerges(state: Pick<ConvState, 'merges'>, agentId: string): Merge[] {

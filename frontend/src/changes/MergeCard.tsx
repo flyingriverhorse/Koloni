@@ -56,22 +56,13 @@ function FileRow({ file }: { file: MergeFile }) {
   )
 }
 
-/** Where a kept copy is and that Discard deletes it, or what the working copy holds: in sight. (A branch's: behind its ⓘ.) */
-function copyNote(merge: Merge, name: string, kept: boolean, branch: boolean) {
-  if (branch) return null
-  return (
-    <div className="muted cmd-approval-note">
-      {kept ? (
-        <>
-          Its working copy is kept in <span className="mono cmd-approval-path">{merge.kept_in}</span>. Discard deletes
-          that folder.
-        </>
-      ) : (
-        `${name} made these in a working copy of its own. Until you decide it holds these files: another agent that wants one waits.`
-      )}
-    </div>
-  )
-}
+/** Where a kept copy is and that Discard deletes it: in sight. (A branch's: behind its ⓘ.) */
+const copyNote = (merge: Merge) => (
+  <div className="muted cmd-approval-note">
+    Its working copy is kept in <span className="mono cmd-approval-path">{merge.kept_in}</span>. Discard deletes that
+    folder.
+  </div>
+)
 
 type Branch = NonNullable<Merge['branch']>
 
@@ -90,21 +81,16 @@ function filesOf(files: MergeFile[]) {
   return { ready, byHand, applied, refused, ignored, leftOut, open: ready.length }
 }
 
-/** K-dal-takim: a line's work on a git branch of its own, merged whole - not while anything clashes or is in the way.
- * k-al-dal: a finished branch waits on a kept card too, and is merged from there. */
-function branchOf(merge: Merge, kept: boolean) {
-  const branch = kept && !merge.taken?.waits ? null : (merge.branch ?? null)
+/** K-dal-takim: a line's finished work on a git branch of its own, merged whole - not while anything clashes or is in
+ * the way. None of a branch kept over a crash: its files are taken in from its copy. */
+function branchOf(merge: Merge) {
+  const branch = merge.taken?.waits ? (merge.branch ?? null) : null
   const inTheWay = branch ? branch.conflicts.length + branch.dirty.length + (branch.note ? 1 : 0) : 0
   return { branch, inTheWay }
 }
 
 /** The card's heading: what Take in or Merge would do, and of how many files. */
-function kickerOf(
-  name: string,
-  kept: boolean,
-  branch: Branch | null,
-  { open, applied, byHand }: ReturnType<typeof filesOf>,
-) {
+function kickerOf(name: string, branch: Branch | null, { open, applied, byHand }: ReturnType<typeof filesOf>) {
   // The copy was kept on disk: no agent is at work and no file is held. Why it was kept is not
   // on record - its turn broke off, or it holds files that were not taken - so the heading says
   // only what the files say: whether some of it is in the project.
@@ -115,11 +101,9 @@ function kickerOf(
   // (G55: a branch's files are what it changes - whether they merge is git's to say, at Merge)
   return branch
     ? `Merge ${branch.name} into ${branch.into ?? "the project's branch"}? · ${files(open + byHand.length)}`
-    : !kept
-      ? `Take in ${name}'s work? · ${files(open)}`
-      : open > 0
-        ? `${before} — take in what it had changed? · ${files(open)}`
-        : `${before} — nothing ${applied.length > 0 ? 'more ' : ''}of it can be taken in from here`
+    : open > 0
+      ? `${before} — take in what it had changed? · ${files(open)}`
+      : `${before} — nothing ${applied.length > 0 ? 'more ' : ''}of it can be taken in from here`
 }
 
 const ON_TOP =
@@ -370,13 +354,12 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   const now = useApp(s => s.gitBranch)
   // N11: its agent as the screen calls it, whatever name it is given - the Lead is the Orchestrator.
   const name = titleOf(given)
-  const kept = isKept(merge)
-  if (merge.status !== 'pending' && !kept) return decided(merge, name)
+  if (!isKept(merge)) return decided(merge, name)
   const got = filesOf(merge.files)
   const { ready, byHand, open } = got
   const shown = Object.fromEntries([...ready, ...byHand].flatMap(f => (f.shown ? [[f.path, f.shown]] : [])))
   const look = worthALook(merge.files)
-  const { branch, inTheWay } = branchOf(merge, kept)
+  const { branch, inTheWay } = branchOf(merge)
 
   /** Over the files: that it did not finish, the branch it was made on, what else Take in takes, what a merge waits for, what is worth a look. */
   const heads = () => (
@@ -469,7 +452,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
 
   return (
     <DecisionCard
-      kicker={kickerOf(name, kept, branch, got)}
+      kicker={kickerOf(name, branch, got)}
       // (A branch's Merge and Open pull request are their own acts: what reaches git, not a copy taken in.)
       approve={approve}
       others={approve ? others : []}
@@ -488,7 +471,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
       {groups()}
       {notOffered(got)}
       {branch && branchParts(branch)}
-      {copyNote(merge, name, kept, !!branch)}
+      {!branch && copyNote(merge)}
     </DecisionCard>
   )
 }

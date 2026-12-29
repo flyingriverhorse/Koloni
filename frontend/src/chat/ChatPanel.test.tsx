@@ -913,7 +913,7 @@ test.each([true, false])('a merge or copy moves above the box only after work en
         id: 'copy',
         run_id: 'r',
         agent_id: 'kid',
-        status: 'pending',
+        status: 'kept',
         files: [
           {
             path: 'a.txt',
@@ -926,13 +926,14 @@ test.each([true, false])('a merge or copy moves above the box only after work en
             note: null,
           },
         ],
-        kept_in: null,
+        kept_in: 'C:/koloni/kept',
         commit: null,
         created_at: '2026-10-05T10:00:00Z',
         decided_at: null,
         branch: branch
           ? { name: 'koloni/coder', into: 'main', conflicts: [], dirty: [], note: null, pr_offered: true }
           : null,
+        taken: branch ? { waits: true, by: null, said: null } : null,
       },
     ],
   })

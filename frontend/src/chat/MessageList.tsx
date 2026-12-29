@@ -13,7 +13,6 @@ import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
 import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { SpawnRow } from '../agents/SpawnRow'
-import { isReadyCard } from '../agents/teamRun'
 import type {
   Agent,
   Attachment,
@@ -36,7 +35,7 @@ import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
 import { linksIn } from './attachments'
 import { ChangeActions } from '../changes/ChangeActions'
-import { hasCard, pendingMerge } from '../changes/copies'
+import { hasCard } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
@@ -728,26 +727,6 @@ export function MessageList({
   const todoOf = (run: Run | undefined) => (run?.task_id ? backlog.find(task => task.id === run.task_id) : undefined)
 
   /**
-   * B-128: a Take in that met a clash waits on the Lead's card - under the Ready for you its turn's last Take in answered,
-   * not only in the inspector (an earlier Take in's card is over).
-   */
-  const clashOf = (call: ToolCall) => {
-    const tookIn = state.questions
-      .filter(
-        q => q.run_id === call.run_id && (q.answer === 'Take in' || q.answer === 'Fix the findings') && isReadyCard(q),
-      )
-      .reduce<Question | null>((last, q) => (last && last.created_at > q.created_at ? last : q), null)
-    return tookIn?.tool_call_id === call.id
-      ? state.merges.find(
-          m =>
-            m.run_id === call.run_id &&
-            m.status === 'pending' &&
-            state.agents.some(a => a.id === m.agent_id && a.depth === 0),
-        )
-      : undefined
-  }
-
-  /**
    * A question put in a call: the Orchestrator's own one line in its turn (0.1.5: its card is over the message box), and
    * once over what was asked and answered; KOLONİ's and a Ready for you card as their cards.
    */
@@ -763,29 +742,11 @@ export function MessageList({
     )
   }
 
-  /** The questions put in a call, one after another, and the Lead's card where a Take in met a clash. */
-  const questionCards = (call: ToolCall, asks: Question[]) => {
-    const clash = clashOf(call)
-    return (
-      <Fragment key={call.id}>
-        {asks.map(askRow)}
-        {clash &&
-          (heldLine(held, clash.id) ?? (
-            <MergeCard
-              merge={clash}
-              {...mergeSaid(state, clash)}
-              onDecide={(...said) => onDecideMerge(clash.id, ...said)}
-            />
-          ))}
-      </Fragment>
-    )
-  }
-
   /** A call that opened an agent: its row, what it asks, and what the agents under it wait on you for. */
   const agentCall = (call: ToolCall, child: Agent, question: ReactNode) => {
     return (
       <Fragment key={call.id}>
-        <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
+        <SpawnRow agent={child} onSelect={onSelectAgent} />
         {question}
         <SubtreeRequests held={held} root={child} state={state} on={on} />
       </Fragment>
@@ -868,7 +829,7 @@ export function MessageList({
     const asks = state.questions.filter(q => q.tool_call_id === call.id)
     const asked = asks[0]
     const pending = asks.some(q => q.status === 'pending')
-    const question = asked && questionCards(call, asks)
+    const question = asked && <Fragment key={call.id}>{asks.map(askRow)}</Fragment>
     if (child) return { stands: true, folds: false, node: agentCall(call, child, question) }
     const discussion = state.discussions.find(d => d.tool_call_id === call.id)
     if (discussion) return { stands: true, folds: false, node: discussionCall(call, discussion) }
@@ -878,7 +839,7 @@ export function MessageList({
     // Leave asked for a tool of an MCP server: the call keeps its row, with what it
     // was given and what came back, and the question stands under it.
     const leave = call.origin !== 'cli' && call.name !== 'ask_user'
-    if (question && !leave) return { stands: true, folds: !pending && !clashOf(call), node: question }
+    if (question && !leave) return { stands: true, folds: !pending, node: question }
     if (commands.length) return commandCall(call, commands)
     return toolCallRow(call, { question, asked, pending, change })
   }

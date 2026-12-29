@@ -520,8 +520,6 @@ def goes_unjudged(client, pid, cid, run_id, wait_run, pushed, why):
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and sent_on_word(pushed), ran
     assert (ran["judged"]["unjudged"], ran["judged"]["quote"]) == (why, ""), ran
-    said_ = risk_judge_mixin.NOT_LOOKED_PUSH.format(why=why)
-    assert said_.endswith("it went on the Orchestrator's own reading of the user's words")
     row = row_of(client, pid, ran["id"])
     assert row.what == (
         f"Pushed {BRANCH} to origin - KOLONİ's judge could not look at this push ({why}): it went "

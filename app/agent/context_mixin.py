@@ -124,7 +124,7 @@ PLAIN_READS_PROMPT = (
 # With "Answer in" set, every agent is told to write in it (`kept.write_in`, in the Orchestrator's
 # place of LANGUAGE_PROMPT) - all but what KOLONİ reads off its answer, kept in English.
 # "Nothing" is said in English words (`summary.NO_FINDINGS`): told exactly.
-# shortcut: what is read off free words in English (`handoff._ERROR`) goes unseen in another
+# shortcut: what is read off free words in English (`summary.FAILS`) goes unseen in another
 # language. Add that language's words where a missed one is met.
 KEPT_ENGLISH = (
     "`## Findings`, a finding's `| kind: <kind> | role: <role> | blocking` (or `| suggestion`) "

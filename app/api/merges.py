@@ -65,8 +65,7 @@ async def _decide(
 ) -> dict:
     """Pass the user's decision on a Take in card on - a kept card's, carried out here. 409 for a
     file that is not as the card showed it (nothing is taken in and it is shown again), and where
-    the card is no longer waiting for a decision. A card from before 0.2.0
-    that is still "pending" is no longer waited for: 409.
+    the card is no longer waiting for a decision.
     `unseen`: Discard all's (`_waiting_decided`)."""
     merge = _to_decide(session, merge_id)
     card = {one["path"]: one for one in merge.files}

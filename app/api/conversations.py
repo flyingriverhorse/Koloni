@@ -280,7 +280,7 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
         if run.status not in TERMINAL or (run.plan or {}).get("status") == "proposed"
     }
     for table, status in (
-        (Merge, ("pending", "interrupted")),
+        (Merge, ("interrupted",)),
         (Question, ("pending",)),
         (Command, ("proposed",)),
         (WebRequest, ("proposed",)),
@@ -693,8 +693,8 @@ def _copy_waits(session: Session, runs) -> bool:
             select(Merge.id)
             .where(
                 Merge.run_id.in_(runs),
-                (Merge.status == "pending")
-                | ((Merge.status == "interrupted") & Merge.kept_in.is_not(None)),
+                Merge.status == "interrupted",
+                Merge.kept_in.is_not(None),
             )
             .limit(1)
         )

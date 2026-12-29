@@ -28,9 +28,11 @@ const merge = (over: Partial<Merge> = {}): Merge => ({
   id: 'g1',
   run_id: 'r',
   agent_id: 'coder',
-  status: 'pending',
+  status: 'kept',
   files: [file('a.txt', { kind: 'new' })],
-  kept_in: null,
+  kept_in: 'C:/koloni/kept',
+  // (a finished branch's card)
+  ...(over.branch && { taken: { waits: true, by: null, said: null } }),
   commit: null,
   created_at: '2026-10-13T10:00:00Z',
   decided_at: null,

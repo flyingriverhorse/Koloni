@@ -72,20 +72,18 @@ export function waitingOf(conv: ConvState): Waiting[] {
       : []),
     // (A card with a file to take in is ready to take in; one whose files are all to copy by hand, or not taken, waits
     // only for a look and a Discard: a card to answer.)
-    ...conv.merges
-      .filter(m => m.status === 'pending' || keptToTake(m))
-      .map(m => ({
-        // (G55: a waiting branch's card is ready to merge whatever its files say - git decides)
-        kind:
-          (m.branch && m.taken?.waits) || m.files.some(f => f.state === 'ready')
-            ? ('ready' as const)
-            : ('decision' as const),
-        key: m.id,
-        agentId: m.agent_id,
-        current: over,
-        what: 'merge' as const,
-        item: m,
-      })),
+    ...conv.merges.filter(keptToTake).map(m => ({
+      // (G55: a waiting branch's card is ready to merge whatever its files say - git decides)
+      kind:
+        (m.branch && m.taken?.waits) || m.files.some(f => f.state === 'ready')
+          ? ('ready' as const)
+          : ('decision' as const),
+      key: m.id,
+      agentId: m.agent_id,
+      current: over,
+      what: 'merge' as const,
+      item: m,
+    })),
   ]
   return rows.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))
 }

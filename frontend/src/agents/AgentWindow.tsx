@@ -2,7 +2,6 @@ import { Robot, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Agent, ProjectMemory, Provider } from '../api/types'
-import { pendingMerge } from '../changes/copies'
 import { useAsk } from '../memory/useAsk'
 import { ranOn } from '../shell/modelName'
 import { placed } from '../shell/move'
@@ -33,9 +32,8 @@ export type { AgentAsks } from './agentParts'
 export { withoutFindings } from './agentParts'
 export { CompactNow, when } from './AgentDetails'
 
-/** How it stands, as its header says it: a lead as its turn does, and not "done" while its changes wait for your decision. */
+/** How it stands, as its header says it: a lead as its turn does. */
 export function agentState(state: ConvState, agent: Agent): [label: string, color: string] {
-  if (pendingMerge(state, agent.id)) return ['changes wait for your decision', 'var(--warn)']
   const run = state.runs.find(r => r.id === agent.run_id)
   // The lead carries its turn: how the turn ended is how it ended.
   return AGENT_STATUS[
@@ -133,12 +131,7 @@ export function AgentStory({
       <Fold title="Sub-agents" count={children.length || 'none'} open={open.kids} onToggle={fold('kids')}>
         {children.length === 0 && <p className="muted">No sub-agents.</p>}
         {children.map(child => (
-          <SpawnRow
-            key={child.id}
-            agent={child}
-            onSelect={onSelectAgent}
-            asks={pendingMerge(state, child.id) !== null}
-          />
+          <SpawnRow key={child.id} agent={child} onSelect={onSelectAgent} />
         ))}
       </Fold>
       <AgentDetails

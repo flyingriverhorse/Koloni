@@ -142,7 +142,7 @@ function DetailsTable({
 
 /** What of these answers is left for you, in words ('': nothing). */
 function leftIn(state: ConvState, ids: string[]): string {
-  const merges = state.merges.filter(m => ids.includes(m.run_id) && (m.status === 'pending' || isKept(m))).length
+  const merges = state.merges.filter(m => ids.includes(m.run_id) && isKept(m)).length
   // (a server it started keeps running after it: slice 42b)
   const serving = state.commands.some(c => ids.includes(c.run_id) && c.keep_running && c.status === 'running')
   return leftOpen(merges, serving)

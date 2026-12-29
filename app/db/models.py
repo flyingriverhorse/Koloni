@@ -706,9 +706,9 @@ class OwnRequest(Base):
 
 class Merge(Base):
     """An agent's working copy on its way into the project: the files it changed, each with how it
-    ended. "pending" while the user is asked; afterwards "applied", "rejected" (turned down),
-    "discarded" (nothing was taken and nobody was asked: a turn nobody watched, or one stopped) or
-    "interrupted" (it broke off, and the copy is kept on disk: `app.agent.kept_on_record`)."""
+    ended. "interrupted" while it waits to be decided, its copy kept on disk
+    (`app.agent.kept_on_record`); afterwards "applied", "rejected" (turned down) or "discarded"
+    (nothing was taken). "pending" is only a row from before 0.2.0: the next start settles it."""
 
     __tablename__ = "merges"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -718,10 +718,7 @@ class Merge(Base):
     # [{"path", "kind", "state", "diff", "additions", "deletions", "note"}]
     files: Mapped[list] = mapped_column(JSON)
     kept_in: Mapped[str | None] = mapped_column(String, default=None)  # (a kept copy's folder)
-    # How the agent's own tests went, each part's runner narrowed to them, on what was about to
-    # be taken: {"command", "state": "not_run" | "running" | "passed" | "failed", "exit_code",
-    # "output", and "stale" once the files moved after it ran}. None: the agent wrote or changed
-    # no test file - nothing of its own to check.
+    # How the agent's own tests went on a card from before 0.2.0: written and read by nothing now.
     check: Mapped[dict | None] = mapped_column("check_state", JSON, default=None)
     # The commit of what was taken: {"state": "offered" | "committed" | "not_offered" (with
     # why as its message), "message", "sha", "holds": `git show --stat` of a made commit}.

@@ -142,8 +142,6 @@ test('a turn with a working copy that was kept and is not decided yet says so - 
   // decided, or one whose folder is gone: nothing is kept any more
   expect(rows({ status: 'applied', kept_in: null })[0].kept).toBe(false)
   expect(rows({ status: 'interrupted', kept_in: null })[0].kept).toBe(false)
-  // a card of a turn at work is that turn waiting for you
-  expect(rows({ status: 'pending', kept_in: null })[0].kept).toBe(false)
 })
 
 test('the turn drawn is the newest one the user started, until they pick another', () => {

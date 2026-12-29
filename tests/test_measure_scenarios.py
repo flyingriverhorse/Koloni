@@ -278,9 +278,8 @@ def test_a_chat_is_at_work_until_only_the_user_is_waited_for():
     assert not measure.at_work(done)
     assert measure.at_work({**done, "commands": [{"status": "running", "keep_running": False}]})
     assert not measure.at_work({**done, "commands": [{"status": "running", "keep_running": True}]})
-    # A card, an agent's work kept for a word, one kept that holds nothing, one that went in.
+    # An agent's work kept for a word, one kept that holds nothing, one that went in.
     merges = [
-        ("pending", None, []),
         ("kept", "x", ["a.py"]),
         ("kept", "y", []),
         ("applied", None, []),
@@ -288,7 +287,7 @@ def test_a_chat_is_at_work_until_only_the_user_is_waited_for():
     names = ("status", "kept_in", "files")
     kept = {**done, "merges": [dict(zip(names, one, strict=True)) for one in merges]}
     assert not measure.at_work(kept)
-    assert waits(kept) == ["work to take in"] * 2
+    assert waits(kept) == ["work to take in"]
     secret = {"name": "ask_secret", "status": "pending", "started_at": "now", "agent_id": "a"}
     waits_on = {**lead, "status": "waiting"}  # (with nothing left to do: its second call waits)
     asks = snapshot(runs=[run("waiting_approval")], agents=[waits_on], tool_calls=[secret])

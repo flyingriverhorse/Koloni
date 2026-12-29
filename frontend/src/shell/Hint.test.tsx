@@ -278,7 +278,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       render(
         <>
           <MergeCard merge={kept} name="Coder" onDecide={vi.fn()} />
-          <MergeCard merge={{ ...kept, id: 'h', status: 'pending', kept_in: null }} name="Tester" onDecide={vi.fn()} />
         </>,
       )
       // And nothing folded on these cards says what reaches further, is deleted, runs, is sent or spent.
@@ -287,10 +286,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
           /every chat|from now on|asks again|delete|discard|runs?|sen[dt]s?|spen[dt]|pay|always/i,
         )
     },
-    [
-      /Discard deletes that folder\./,
-      /Tester made these in a working copy of its own\. Until you decide it holds these files/,
-    ],
+    [/Discard deletes that folder\./],
   ],
 ]
 

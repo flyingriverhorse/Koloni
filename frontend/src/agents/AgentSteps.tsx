@@ -1,7 +1,7 @@
 import { Markdown } from '../chat/Markdown'
 import type { Agent } from '../api/types'
 import { titleOf } from './agentStatus'
-import { BESIDE, isBeside, pendingMerge } from '../changes/copies'
+import { BESIDE, isBeside } from '../changes/copies'
 import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
 import { callWaits } from '../claims/claims'
@@ -98,14 +98,7 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
           {callsOf(message.id).map(call => {
             const child = state.agents.find(a => a.tool_call_id === call.id)
             if (child) {
-              return (
-                <SpawnRow
-                  key={call.id}
-                  agent={child}
-                  onSelect={onSelectAgent}
-                  asks={pendingMerge(state, child.id) !== null}
-                />
-              )
+              return <SpawnRow key={call.id} agent={child} onSelect={onSelectAgent} />
             }
             if (subAgents.has(call.id)) {
               return <OwnSubAgentBlock key={call.id} state={state} call={call} onOpenChange={onOpenChange} />

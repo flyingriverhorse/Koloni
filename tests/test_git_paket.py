@@ -48,7 +48,7 @@ held_since holding ignored listed look merge_base merge_base_known merge_branch 
 open_pr origin_held pr_ready push_address push_one recent reopen_worktree reported repository
 resolved run summary switch turn_note undo_merge_in unpushed_count unpushed_places
 unsaved where
-""".split()  # noqa: SIM905  (186 names: a list of them would be 186 lines)
+""".split()  # noqa: SIM905  (a list of them would be a line a name)
 
 
 def _trees() -> dict[str, ast.Module]:

@@ -929,22 +929,6 @@ def _stays(top: str, spelt: str) -> bool:
     return real == spelt and (real == folder or real.startswith(folder.rstrip(os.sep) + os.sep))
 
 
-# Sub-commands whose task is whatever they are handed - a package to fetch and install, an image or
-# a container to run in, a remote to point at. shortcut: read by no code since the "Always run"
-# rules went (0.2.1); `tests/test_judge_cases_format.py` holds the judge cases' words to it.
-_ANY_TASK = {
-    "npm": frozenset({"install", "i", "add", "ci", "update"}),
-    "pnpm": frozenset({"install", "i", "add", "update"}),
-    "yarn": frozenset({"add", "install", "up"}),
-    "pip": frozenset({"install", "download"}),
-    "uv": frozenset({"pip", "add", "tool", "sync"}),
-    "poetry": frozenset({"add", "install"}),
-    "pdm": frozenset({"add", "install"}),
-    "docker": frozenset({"run", "exec", "compose", "container", "create", "start"}),
-    "git": frozenset({"remote"}),
-}
-
-
 CUT = "the command is {length} characters long: you are shown its first {most}"
 LINKS_CUT = "what KOLONİ found of links here is {length} characters long: you are shown it cut"
 ORDERS = {
