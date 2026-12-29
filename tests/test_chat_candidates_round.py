@@ -339,7 +339,7 @@ def test_a_round_forgotten_to_be_asked_for_is_said_so_and_can_be_asked_for_then(
         said(client, cid)
     )
     _first, second = orders(client, cid)
-    assert TWO in second and "Coder 3 made it 40." in second, second
+    assert TWO in second and "Coder 3 40." in second, second
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Coder 2"], rounds["Coder 3"]) == ([1, None], [1, 2], [2])
 
@@ -851,9 +851,9 @@ def test_a_later_round_of_one_candidate_ends_with_it(make_client, wait_run, proj
     )
     assert rounds_of(client, cid)["Coder"] == [1, 2]
     _first, second = orders(client, cid)
-    assert second.startswith("Best way: round 2, one way tried. Length: 1 before"), second
+    assert second.startswith("Best way: round 2, one way tried."), second
     if finishes:
-        assert "Coder made it 40." in second and "1 round left" in second, second
+        assert "Length: 1 before; Coder 40." in second and "1 round left" in second, second
         assert ENDED.format(n=2) in lines(client, cid), lines(client, cid)
     else:
         assert "Coder is out" in second and "it ends here" in second, second
