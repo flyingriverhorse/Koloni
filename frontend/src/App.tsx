@@ -19,6 +19,7 @@ import { MergeCard } from './changes/MergeCard'
 import { DiffView } from './changes/DiffView'
 import { AskAboutThis } from './chat/AskAboutThis'
 import { ChatPanel } from './chat/ChatPanel'
+import { startOf } from './chat/levels'
 import { Inspector } from './inspector/Inspector'
 import { ConversationList } from './shell/ConversationList'
 import { GitStartSaid } from './shell/GitStartSaid'
@@ -32,6 +33,7 @@ import { MemoryPage } from './memory/MemoryPage'
 import type { Have } from './models/AddProvider'
 import { paidOf } from './models/cards'
 import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
+import { leadOn } from './models/ModelPicker'
 import { ModelsPage } from './models/ModelsPage'
 import { answeredOf, onlySeeded, pickModel, showFirstSteps, useFirstRun } from './shell/firstRun'
 import { ALL_SAMPLES, FirstSteps } from './shell/FirstSteps'
@@ -56,7 +58,7 @@ import { OPEN_CANVAS, askOrchestrator, leavePage, useScm } from './git/scm'
 import { BranchButton, GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
-import { loadSettings } from './state/settings'
+import { loadSettings, useSettings } from './state/settings'
 import { scopeOf, useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -142,13 +144,6 @@ const makeDefaultAndRead = async (providerId: string) => {
   await useApp.getState().makeDefaultProvider(providerId)
   await useApp.getState().loadFirstRun()
 }
-/** ...the name of the model a CLI runs by itself: its own list read, as the Models page reads it, and then kept with it. */
-const nameModel = (providerId: string) => {
-  const { availability, loadProviders } = useApp.getState()
-  availability(providerId)
-    .then(loadProviders)
-    .catch(() => {}) // (not told: the row does without)
-}
 /** ...their folder: the open chat's, or a new chat's where it has a turn. */
 const workIn = async (project: Project) => {
   await useApp.getState().setFolder(project.id)
@@ -201,6 +196,7 @@ export function App() {
   const tabs = useApp(s => s.tabs)
   const noneOpen = useApp(s => s.noneOpen)
   const health = useApp(s => s.health)
+  const appSettings = useSettings(s => s.settings)
   const barReadings = useApp(readingsOf)
   const barCannot = useApp(cannotOf)
   const connection = useApp(s => s.connection)
@@ -1076,11 +1072,13 @@ export function App() {
         answered={answered}
         turn={conv ? conv.runs.length > 0 : conversations.some(c => !c.archived_at) ? undefined : false}
         again={stepsAgain}
-        providers={providers}
         pinned={!!providerOpen}
-        model={conv?.conversation.model_id ?? null}
+        on={leadOn(
+          providers,
+          startOf(conv?.conversation, appSettings, providers),
+          roles.find(role => role.name === 'Lead'),
+        )}
         onPickModel={pickModel}
-        onNameModel={nameModel}
         onModels={place => go('models', place)}
         onHave={have}
         onUse={makeDefaultAndRead}

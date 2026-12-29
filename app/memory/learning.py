@@ -225,7 +225,8 @@ def learner(
 ) -> tuple[Provider, str | None]:
     """The model it learns (and answers a question) with: its "learn with", else that of the
     Orchestrator asked to learn it (`lead`, written as a "learn with" is), else the Orchestrator's
-    of a new chat (`would_run`). LearnError says why there is none."""
+    provider of a new chat, on the model its agents run on (`would_run`). LearnError says why there
+    is none."""
     chosen = row.learn_with or lead
     try:
         if chosen:
@@ -235,7 +236,8 @@ def learner(
             allowed(provider, chosen["model_id"])
             model = chosen["model_id"]
         else:
-            would = would_run(session, find_role(session, LEAD), None)
+            # (As an agent's: it reads up to hundreds of pages, and nobody picked a dear model.)
+            would = would_run(session, find_role(session, LEAD), None, sub=True)
             if would.refused:
                 raise LearnError(str(would.refused))
             provider, model = would.provider, would.model_id

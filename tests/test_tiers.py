@@ -593,8 +593,9 @@ def test_b193_a_cli_named_no_model_runs_its_lists_balanced_one_not_its_own_defau
 
 def test_on_a_new_install_the_chats_own_model_is_the_strongest_and_its_agents_as_ever(make_client):
     """The owner, 29 Dec 2026: a strong model as the Orchestrator, cheaper ones for what it opens."""
-    from app.db.models import Flag, new_chat
+    from app.db.models import Flag, ProjectKnowledge, new_chat
     from app.llm.providers import FRESH
+    from app.memory.learning import learner
     from app.teams.roles import find_role
     from app.teams.team import would_run
 
@@ -631,6 +632,10 @@ def test_on_a_new_install_the_chats_own_model_is_the_strongest_and_its_agents_as
     assert models(default_model="mine") == ("mine", "mine")
     assert models(models=listed[:2]) == ("claude-sonnet", "claude-sonnet")
     assert models(models=[]) == (None, None)  # (the CLI's own default, as it marks it)
+    assert models(models=listed) == ("claude-fable", "claude-sonnet")
+    with client.app.state.session_factory() as session:
+        # A source with no "Learn with" is read as an agent reads: up to hundreds of pages.
+        assert learner(session, ProjectKnowledge())[1] == "claude-sonnet"
 
 
 def test_only_the_leads_own_pick_leaves_out_who_its_tier_passed_over(make_client):

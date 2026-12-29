@@ -79,7 +79,7 @@ opens that page and keeps nothing of it. Both times it says where the address le
 
 | Setting | What it holds |
 |---|---|
-| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's; on a new installation the cheaper one its agents run on |
 | **Pages at most** | 500 unless you change it, 1,000 at most |
 | **Code files at most** | A repository or a folder: 100 a learning. 0 writes no guide to its code |
 | **Stop at … files or … MB** | A repository or a folder: no more is read. The same for every source |

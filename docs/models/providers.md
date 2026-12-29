@@ -198,7 +198,7 @@ Where you picked no model, a chat runs on its provider's **Default model**. With
 - **Where KOLONİ was used before this rule**, the chat stays on the list's **Balanced** model, or the nearest to it.
 - **With an empty list**, as on the first day, KOLONİ names none and the CLI runs its own default. Neither Claude Code nor
   Codex says which of its models is the strongest, but each marks one as its default. The first steps and the model's button
-  name that one, once the CLI's own list was read.
+  name that one, once the CLI's own list was read. Where your Codex settings use a profile, it stays unknown.
 
 An agent's model is the first of these that can be used:
 

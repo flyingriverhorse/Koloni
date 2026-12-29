@@ -114,9 +114,9 @@ def carried(
     where a fresh agent of its role, given no tier, runs: never the conversation's model for a
     tier the user since emptied."""
     tier = tier_carried(role, past)
-    would = would_run(session, role, conversation, tools=tools, tier=tier)
+    would = would_run(session, role, conversation, tools=tools, tier=tier, sub=True)
     if tier is not None and would.source != "tier":
-        return would_run(session, role, conversation, tools=tools), None
+        return would_run(session, role, conversation, tools=tools, sub=True), None
     return would, tier
 
 

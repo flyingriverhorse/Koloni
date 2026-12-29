@@ -7,6 +7,7 @@ import shlex
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx2
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import delete, select
@@ -15,7 +16,7 @@ import app.api.projects as projects
 from app.config import load_settings
 from app.db.models import Conversation, Flag, Provider
 from app.llm import catalog, terminal
-from app.llm.model_client import ModelUnavailable, OpenAICompatClient
+from app.llm.model_client import OpenAICompatClient
 from app.llm.providers import FRESH, seed_providers
 from app.main import create_app
 from app.workspace import opening
@@ -200,19 +201,28 @@ def test_only_the_first_start_of_a_new_database_is_recorded_as_new(fresh):
         assert session.get(Flag, FRESH) is None  # (its chats are there)
 
 
-def test_another_programs_page_at_locals_address_is_no_model(fresh, clis, monkeypatch):
-    async def takes_it(self):
-        return None
-
-    async def unreadable(self):
-        raise ModelUnavailable("model server sent an unreadable response")
-
-    monkeypatch.setattr(OpenAICompatClient, "reach", takes_it)
-    monkeypatch.setattr(OpenAICompatClient, "info", unreadable)
+@pytest.mark.parametrize(
+    "status,page,first",
+    [
+        (200, "<html>", "Claude Code"),  # another program's page
+        (404, "", "Claude Code"),
+        (503, '{"error": {"message": "Loading model"}}', "Local"),  # llama-server, loading
+        (401, "", "Local"),  # (its key is asked for)
+    ],
+)
+def test_only_an_address_with_no_model_server_loses_local_the_default(
+    fresh, clis, monkeypatch, status, page, first
+):
+    served = httpx2.MockTransport(lambda request: httpx2.Response(status, text=page))
+    monkeypatch.setattr(
+        OpenAICompatClient,
+        "_client",
+        lambda self, timeout, connect=5.0: httpx2.AsyncClient(transport=served),
+    )
     add(fresh, "Claude Code", "claude_cli")
     clis["claude_cli"] = True
     assert steps(fresh)["only_seeded"] is False
-    assert order(fresh)[0] == "Claude Code"
+    assert order(fresh)[0] == first
 
 
 # --- the sign-in in a terminal -------------------------------------------------------------------

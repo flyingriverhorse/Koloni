@@ -325,9 +325,9 @@ async def read(
                 listed, windows = listed if isinstance(listed, tuple) else (listed, {})
                 rows, default = _rows(provider.kind, listed), _marked(provider.kind, listed)
                 if provider.kind == "codex_cli":  # (its settings file's model runs before it)
-                    # shortcut: with a profile there, which may name another, the marked one is
-                    # said; read the profile if a name is ever seen wrong.
-                    default = codex_model({"CODEX_HOME": str(home)} if home else None) or default
+                    # (With a profile there, "": which one runs is not known, so none is named.)
+                    named = codex_model({"CODEX_HOME": str(home)} if home else None, profiled="")
+                    default = default if named is None else named or None
             except Exception:  # (not found, too old, says something else: today's sentence)
                 log.info("%s did not list its models", LABELS[provider.kind], exc_info=True)
                 rows = []

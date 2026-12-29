@@ -4,7 +4,7 @@ import { errorText } from '../api/client'
 import type { FirstRun, FolderBrowse, Health, Provider } from '../api/types'
 import type { Have } from '../models/AddProvider'
 import { paidOf } from '../models/cards'
-import { runsOn } from '../models/ModelPicker'
+import { type leadOn, useOwnDefault } from '../models/ModelPicker'
 import { Commands } from '../models/Setup'
 import { onlySeeded, unreachable } from './firstRun'
 import { FolderBrowser } from './FolderBrowser'
@@ -48,15 +48,12 @@ interface Props {
   turn: boolean | undefined
   /** Asked for again: shown even when done or hidden before, until it is hidden again. */
   again: boolean
-  providers: Provider[]
   /** The open chat runs on a provider chosen for it: another default would change nothing for it, so none is offered. */
   pinned: boolean
-  /** The model picked for the open chat; null: none. */
-  model: string | null
+  /** What the Orchestrator runs on there: the chat's or a new chat's choice, or its role's own. */
+  on: Pick<ReturnType<typeof leadOn>, 'used' | 'usedModel'>
   /** Opens where the chat's model is picked. */
   onPickModel: () => void
-  /** A CLI's own list read, for the name of the model it runs by itself; no model is asked. */
-  onNameModel: (providerId: string) => void
   /** Opens a provider's setup (`setup:<id>`), its settings (its id), or what `have` leads to. */
   onModels: (place: string) => void
   onHave: (have: Have) => void
@@ -125,29 +122,26 @@ const paidWith = (provider: Provider | undefined) =>
     : { subscription: PLAN, 'API key': ', with your own key', 'this machine': ', on this computer' }[paidOf(provider)]
 
 /** The model the Orchestrator runs on there, as far as it is known; null: a CLI's own default nobody has named yet. */
-const modelOf = ({ health, model, providers }: Props) => {
-  const at = providers.find(one => one.id === health?.provider_id)
+const modelOf = ({ health, on: { used, usedModel } }: Props) => {
   // (/health names what a server lists or the CLI's settings say; "claude default" is no name.)
-  const told = health?.model_id && !/^\w+ default$/.test(health.model_id) ? health.model_id : null
-  return model ?? runsOn(at) ?? told ?? at?.own_default ?? null
+  const said = health?.provider_id === used?.id ? health?.model_id : null
+  const told = said && !/^\w+ default$/.test(said) ? said : null
+  return usedModel ?? told ?? used?.own_default ?? null
 }
 
 /** The first step done: which model runs, on what, and where another is picked. */
 function ModelReady(p: Props & { asking: boolean; onAsk: () => void }) {
-  const { health, pinned, asking, onAsk, onPickModel, onNameModel } = p
-  const id = health!.provider_id!
+  const { health, pinned, asking, onAsk, onPickModel } = p
+  const { used } = p.on
   const name = modelOf(p)
-  const provider = p.providers.find(one => one.id === id)
-  const paid = paidWith(provider)
-  const unnamed = !name && provider?.kind.endsWith('_cli')
-  useEffect(() => {
-    if (unnamed) onNameModel(id)
-  }, [unnamed, id, onNameModel])
+  const paid = paidWith(used)
+  useOwnDefault(used, name)
   return (
     <>
       <p>
         <b>{health!.provider_name} is ready.</b> {pinned ? 'This chat runs' : 'New chats run'} on{' '}
         {name ? <b>{modelName(name)}</b> : 'its own default model'}
+        {used && used.id !== health!.provider_id && ` (${used.name})`}
         {paid}.{' '}
         <button type="button" className="link-btn" onClick={onPickModel}>
           Change

@@ -7,6 +7,7 @@ import contextlib
 import re
 from pathlib import Path
 
+import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -65,16 +66,19 @@ async def _state(request: Request, session: Session, provider: Provider) -> tupl
 
 
 async def _answers(request: Request, provider: Provider) -> bool:
-    """Whether a model answers at a local server's address, as /health reads it: another program's
-    page there is none."""
+    """Whether a model server is at a local server's address: nobody there, or another program's
+    page, is none. One still loading (503), busy or asking for a key (401) is one."""
     client = request.app.state.providers.client(provider, provider.default_model)
     if not isinstance(client, OpenAICompatClient):
         return True
     try:
         await client.reach()
-        await client.info()
-    except ModelUnavailable:
-        return False
+        await client.models()
+    except ModelUnavailable as exc:
+        why = exc.__context__
+        if isinstance(why, httpx2.HTTPStatusError):
+            return why.response.status_code != 404  # (no /models here: another program's)
+        return isinstance(why, httpx2.ReadTimeout)
     return True
 
 

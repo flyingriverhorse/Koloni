@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { FirstRun, Health, Provider } from '../api/types'
+import { leadOn } from '../models/ModelPicker'
+import { useApp } from '../state/store'
 import { FirstSteps } from './FirstSteps'
 
 type State = Health['state']
@@ -24,6 +26,7 @@ const told = (providers: FirstRun['providers'], over: Partial<FirstRun> = {}): F
   ...over,
 })
 const READY = reads('ready')
+const CHAT = { provider_id: null, model_id: null }
 
 const steps = (over: Partial<Parameters<typeof FirstSteps>[0]> = {}) => {
   const props = {
@@ -35,11 +38,9 @@ const steps = (over: Partial<Parameters<typeof FirstSteps>[0]> = {}) => {
     answered: false,
     turn: false,
     again: false,
-    providers: [provider('p-cli', 'Claude Code'), provider('p-local', 'Local', { kind: 'openai_compat' })],
     pinned: false,
-    model: null,
+    on: leadOn([provider('p-cli', 'Claude Code')], CHAT, null),
     onPickModel: vi.fn(),
-    onNameModel: vi.fn(),
     onModels: vi.fn(),
     onHave: vi.fn(),
     onUse: vi.fn(async () => {}),
@@ -60,15 +61,14 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const first = () => screen.getAllByRole('listitem')[0]
 
 test('a ready CLI is said with its model and what pays for it; Change picks a model, the other asks the one question', async () => {
-  const { onHave, onPickModel, onNameModel } = steps({
+  const { onHave, onPickModel } = steps({
     health: reads('ready', { model_id: 'claude default' }),
-    providers: [provider('p-cli', 'Claude Code', { own_default: 'claude-opus-5-5' })],
+    on: leadOn([provider('p-cli', 'Claude Code', { own_default: 'claude-opus-5-5' })], CHAT, null),
   })
   expect(first()).toHaveTextContent(
     'Done: Claude Code is ready. New chats run on claude-opus-5-5, with your own plan. Change' +
       'A strong model uses a small plan up faster. Use something else',
   )
-  expect(onNameModel).not.toHaveBeenCalled()
   expect(screen.getByText('Where should the work happen?').closest('li')).toHaveAttribute('aria-current', 'step')
   await userEvent.click(button('Change'))
   expect(onPickModel).toHaveBeenCalled()
@@ -92,15 +92,33 @@ test.each<[string, Partial<Provider>, string | null, string | null, string]>([
   ]
   steps({
     health: reads('ready', { model_id: health }),
-    providers: [provider('p-cli', 'Claude Code', { models, ...over })],
-    model,
+    on: leadOn(
+      [provider('p-cli', 'Claude Code', { models, ...over })],
+      { ...CHAT, provider_id: 'p-cli', model_id: model },
+      null,
+    ),
   })
   expect(first()).toHaveTextContent(`run on ${said}, with your own plan`)
 })
 
+test.each<[string, Parameters<typeof leadOn>[1], Parameters<typeof leadOn>[2]]>([
+  ['Settings’ for new chats', { provider_id: 'p-codex', model_id: 'astra' }, null],
+  [
+    'the Orchestrator’s role’s own',
+    { provider_id: 'p-cli', model_id: 'opus' },
+    { provider_id: 'p-codex', model_id: 'astra' },
+  ],
+])('the model named is %s, and whose it is', (_, start, lead) => {
+  const both = [provider('p-cli', 'Claude Code'), provider('p-codex', 'Codex', { kind: 'codex_cli' })]
+  steps({ health: reads('ready', { model_id: 'mine' }), on: leadOn(both, start, lead) })
+  expect(first()).toHaveTextContent('Claude Code is ready. New chats run on astra (Codex), with your own plan.')
+})
+
 test('a CLI that nobody has named a model of is asked for it, and said without one until then', () => {
-  const { onNameModel } = steps({ health: reads('ready', { model_id: 'claude default' }) })
-  expect(onNameModel).toHaveBeenCalledWith('p-cli')
+  const availability = vi.fn(async () => ({}) as never)
+  useApp.setState({ health: READY, availability, loadProviders: vi.fn(async () => {}) })
+  steps({ health: reads('ready', { model_id: 'claude default' }) })
+  expect(availability).toHaveBeenCalledWith('p-cli')
   expect(first()).toHaveTextContent('New chats run on its own default model, with your own plan.')
 })
 

@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError, api as client } from '../api/client'
-import type { Effort, ModelFacts, Provider } from '../api/types'
+import type { Effort, Health, ModelFacts, Provider } from '../api/types'
 import { useApp } from '../state/store'
 import { ModelPicker, runsOn } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
@@ -313,6 +313,35 @@ test('on a new install a chat with no model named runs the list’s strongest on
   expect(screen.getByRole('button', { name: 'Model: Claude Code’s own default (claude-opus-5-5)' })).toHaveTextContent(
     /^claude-opus-5-5 · Claude Code$/,
   )
+})
+
+test('a CLI’s own default nobody knows is read once, again after a restart, and only of a CLI that marks one', async () => {
+  const availability = vi.fn(async () => ({}) as never)
+  const loadProviders = vi.fn(async () => {})
+  const cli = provider({ id: 'p-own', name: 'Codex', kind: 'codex_cli', base_url: null })
+  const before = useApp.getState()
+  onTestFinished(() => useApp.setState(before, true))
+  useApp.setState({ availability, loadProviders, health: null })
+  const picker = (over: Partial<Provider> = {}) => (
+    <ModelPicker providers={[{ ...cli, ...over }]} providerId={null} modelId={null} onSave={vi.fn()} />
+  )
+  const { rerender } = render(picker())
+  expect(availability).not.toHaveBeenCalled() // (how it stands is not read yet)
+  act(() => useApp.setState({ health: { state: 'ready', provider_id: 'p-own' } as Health }))
+  await waitFor(() => expect(loadProviders).toHaveBeenCalledTimes(1))
+  render(picker()) // (another chat's button: still not known)
+  expect(availability).toHaveBeenCalledTimes(1)
+  rerender(picker({ own_default: 'astra' }))
+  rerender(picker())
+  expect(availability).toHaveBeenCalledTimes(2)
+  const never: Partial<Provider>[] = [
+    { id: 'p-copilot', kind: 'copilot_cli' },
+    { id: 'p-agy', kind: 'agy_cli' },
+    { id: 'p-served', base_url: 'http://127.0.0.1:1/v1' },
+    { id: 'p-named', default_model: 'mine' },
+  ]
+  never.forEach(one => render(picker(one)))
+  expect(availability).toHaveBeenCalledTimes(2)
 })
 
 test('a small model picked for the chat has one quiet line beside it, and is saved all the same', async () => {

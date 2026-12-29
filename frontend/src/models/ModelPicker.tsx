@@ -144,6 +144,40 @@ export function nowOf(providers: Provider[], providerId: string | null, modelId:
   return { used, usedModel, rest, label: rest }
 }
 
+/** The same for the Orchestrator itself: on its role's own provider and model, where it has one, as the server does (`resolved`). */
+export function leadOn(
+  providers: Provider[],
+  start: { provider_id: string | null; model_id: string | null },
+  lead: Props['lead'],
+) {
+  const own = providers.find(p => p.id === lead?.provider_id)
+  const at = own?.id ?? start.provider_id
+  return nowOf(providers, at, (own && lead?.model_id) || (at === start.provider_id ? start.model_id : null))
+}
+
+// How each CLI stood as this page asked it for its list: once, and again only after a sign-in or a restart of KOLONİ.
+const asked = new Map<string, string>()
+
+/**
+ * Where a CLI's own default would be called unknown, its list is read, which marks it: the server keeps that in memory
+ * alone. Only the two CLIs that mark one, on their own account; no model is asked.
+ */
+export function useOwnDefault(p: Provider | undefined, model: string | null) {
+  const marks = p && !model && !p.base_url && (p.kind === 'claude_cli' || p.kind === 'codex_cli') ? p.id : null
+  const known = !!p?.own_default
+  const stands = useApp(s => s.health && (s.health.provider_id === marks ? s.health.state : 'not read'))
+  useEffect(() => {
+    if (!marks || !stands) return
+    if (known) return void asked.delete(marks)
+    if (asked.get(marks) === stands) return
+    asked.set(marks, stands)
+    const { availability, loadProviders } = useApp.getState()
+    availability(marks)
+      .then(loadProviders)
+      .catch(() => {}) // (not told: the name stays unknown)
+  }, [marks, known, stands])
+}
+
 /**
  * The model whose levels are shown: the one the Lead runs on - its role's own, else the one picked here.
  * shortcut: with "Lead model: automatic" the turn's own pick is not known here; it shows the picked one.
@@ -273,6 +307,7 @@ export function ModelPicker({
   const [error, setError] = useState<string | null>(null)
 
   const { used, usedModel, rest, label } = nowOf(providers, providerId, modelId)
+  useOwnDefault(used, usedModel)
   const lastPick = usePicked(used?.name, usedModel)
   const words = buttonWords(label, lastPick)
   const picked = providers.find(p => p.id === provider) ?? providers[0]

@@ -883,15 +883,16 @@ Source = Literal["role", "tier", "conversation", "default"]
 
 
 def resolved(
-    session: Session, role: Role | None, conversation: Conversation | None
+    session: Session, role: Role | None, conversation: Conversation | None, sub: bool = False
 ) -> tuple[Provider, str | None, Source]:
     """The provider and model for an agent, and where that comes from: (provider, model, source).
     It is its role's choice ("role"), else the conversation's ("conversation"), else the first
     provider ("default"). A choice whose provider is gone counts as no choice. With no conversation:
     the Models page's first. Raises OwnStop where no provider is set up. (Between the role's own
     model and the conversation's comes the role's tier, which is read off the team guide:
-    `app.teams.team.would_run`, which is what everything that opens an agent asks.)"""
-    lead = role is not None and role.name == LEAD
+    `app.teams.team.would_run`, which is what everything that opens an agent asks.) `sub`: it is
+    opened as a sub-agent, which in the Orchestrator's role too is an agent (`stand_in`)."""
+    lead = role is not None and role.name == LEAD and not sub
 
     def unnamed(provider: Provider) -> str | None:
         return provider.default_model or (

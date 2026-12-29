@@ -132,6 +132,10 @@ def test_the_model_a_cli_marks_as_its_own_default_is_told_once_its_list_was_read
     (tmp_path / "config.toml").write_text('model = "mine"', encoding="utf-8")
     marks(client, codex, again=True)
     assert default(codex) == "mine"
+    # A profile may name another: unknown, rather than a name that may be wrong.
+    (tmp_path / "config.toml").write_text('model = "mine"\nprofile = "p"', encoding="utf-8")
+    marks(client, codex, again=True)
+    assert default(codex) is None
 
 
 @pytest.mark.anyio
