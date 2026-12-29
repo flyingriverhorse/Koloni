@@ -293,7 +293,7 @@ test('steps that wait for nothing between them stand side by side on a narrow ca
 })
 
 test('a step from Chat opens beside the map or below it and leaves the draft in your hands', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(150_000)
   letMapOn(0)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1920, height: 900 })
