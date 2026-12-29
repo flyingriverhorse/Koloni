@@ -424,7 +424,7 @@ def scan(
         f"# This project's code\n\nKOLONİ scanned {len(files)} files of it ({symbols} "
         "symbols), with no model: a line for each file - what it defines (at which line), "
         "imports and is imported by, and its tests, found by name. Ask recall who "
-        "calls a name or where it is defined.\n"
+        "calls a name you write in backticks, or where it is defined.\n"
     )
     for at, rel in enumerate(files):
         line = "\n- " + section(rel, found)
