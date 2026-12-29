@@ -120,7 +120,9 @@ def test_a_site_is_read_by_its_llms_txt_first_only_under_the_path_given(monkeypa
 
     assert read(record) == [f"{SITE}/pay/start.md", f"{SITE}/pay/webhooks"]
     # `/payout` is not under `/pay`: a path is held at a part's end.
-    assert skipped(record) == {f"{SITE}/payout/x.md": "outside /pay"}
+    # (The address given is no page there: tried first, and said.)
+    none = {f"{SITE}/pay": "HTTP 404"}
+    assert skipped(record) == {f"{SITE}/payout/x.md": "outside /pay", **none}
     # The list is the site's own: neither its sitemap nor a page's links are read past it.
     assert f"{SITE}/sitemap.xml" not in site.asked and f"{SITE}/pay/deeper" not in site.asked
     # The guide, its parts and what was read, in the project's .koloni/knowledge/pay/.
@@ -167,7 +169,7 @@ def test_with_no_list_of_its_own_its_sitemap_is_read(monkeypatch, project_dir):
 
     record, _asked = learn(project_dir, known())
 
-    assert read(record) == [f"{SITE}/pay/a", f"{SITE}/pay"]
+    assert read(record) == [f"{SITE}/pay", f"{SITE}/pay/a"]  # (the page given first)
     assert skipped(record) == {f"{SITE}/payout/b": "outside /pay"}
     assert f"{SITE}/payout/b" not in site.asked
 
@@ -239,7 +241,7 @@ def test_a_site_that_leads_to_its_first_page_is_read_by_its_sitemap(monkeypatch,
         },
     )
     record, _asked = learn(project_dir, known(f"{SITE}/"))
-    assert read(record) == list(pages.values())
+    assert read(record) == [f"{SITE}/", pages["setup"]]  # (its first page once)
 
 
 def test_with_neither_its_links_are_followed_under_its_path_and_robots_txt_is_obeyed(
@@ -282,7 +284,8 @@ def test_a_page_that_redirects_outside_the_path_is_not_kept(monkeypatch, project
     record, asked = learn(project_dir, known())
 
     assert read(record) == [f"{SITE}/pay/a"]
-    assert skipped(record) == {f"{SITE}/pay/old": "it redirects outside /pay"}
+    none = {f"{SITE}/pay": "HTTP 404"}  # (the address given is no page there)
+    assert skipped(record) == {f"{SITE}/pay/old": "it redirects outside /pay", **none}
     assert "not the documents" not in asked[0][1]["content"]
 
 
@@ -304,7 +307,7 @@ def test_a_learning_stops_at_its_page_limit(monkeypatch, project_dir):
     record, _asked = learn(project_dir, known(max_pages=2))
 
     assert read(record) == [f"{SITE}/pay/0", f"{SITE}/pay/1"]
-    assert skipped(record) == {} and record["unread"] == 2
+    assert skipped(record) == {f"{SITE}/pay": "HTTP 404"} and record["unread"] == 2
     assert f"{SITE}/pay/2" not in site.asked
 
 

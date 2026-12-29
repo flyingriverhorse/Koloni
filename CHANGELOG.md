@@ -30,9 +30,11 @@ How to write an entry (every release looks the same):
 
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
+- **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).
 
 ### Fixed
 
+- **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](docs/tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
 - **Chat**: **See** on a source just learned opens that source, also when Sources was open already.
@@ -43,6 +45,12 @@ How to write an entry (every release looks the same):
 - **Canvas**: on the map of the steps, a step keeps its number and its agents when the Orchestrator writes it in other words and sends no numbers, as Claude Code does with haiku. Before, it became a new step and its agents fell off it.
 - **Canvas**: on the map of the steps, up to three steps that wait for nothing between them stand side by side on a narrow canvas too. Before, they stood one under the other and read as a series ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Chat**: steps listed for a plan you have not approved are no longer shown as "0 of 6 done" before its card is there, or after it was stopped or turned down.
+- **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
+- **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](docs/use/plan-first.md#the-document)).
+- **Agents**: the window of an agent whose work was taken in and committed no longer says "Waits for you". Its commit and **Undo** are still there.
+- **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](docs/knowledge.md#a-site)).
+- **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
+- **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 
 ## [0.2.4] - 2026-12-29
 

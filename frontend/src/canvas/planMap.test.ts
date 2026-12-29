@@ -263,6 +263,9 @@ test('done: its files, else its findings, else the first words of its report, el
         fileChange('b', 'w', { agent_id: 'Coder', path: 'a.py', additions: 40, deletions: 0 }),
         fileChange('c', 'w', { agent_id: 'Coder', path: 'b.py', additions: 2, deletions: 0, status: 'in_copy' }),
         fileChange('d', 'w', { agent_id: 'Coder', path: 'c.py', status: 'rejected' }),
+        // (K172: a trial page it deleted again)
+        fileChange('e', 'w', { agent_id: 'Coder', path: 'trial.html', kind: 'create' }),
+        fileChange('f', 'w', { agent_id: 'Coder', path: 'trial.html', kind: 'delete', tool_call_id: null }),
       ],
     },
   )
