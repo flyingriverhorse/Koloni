@@ -373,3 +373,26 @@ test('the tabs with no room are in a "+N" list, which says how many of them wait
   resize(OPEN_W + ADD_W + MORE_W + TAB_W)
   expect(screen.getByRole('button', { name: '1 more open project, 1 waiting' })).toBeInTheDocument()
 })
+
+test('"Close the others" closes every tab but the one in front, in the bar and in the list, and leaves the focus on it', async () => {
+  const resize = measured()
+  const on = tabs()
+  resize(OPEN_W + ADD_W + MORE_W + TAB_W)
+  await userEvent.click(screen.getByRole('button', { name: /^1 more open project/ }))
+  const close = screen.getByRole('button', { name: 'Close the others' })
+  expect(close).toHaveAttribute('title', 'Close every tab but this one, their chats stay')
+  await userEvent.click(close)
+  expect(on.onClose.mock.calls).toEqual([['none'], ['q']])
+  on.again({ tabs: ['p'] })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('tab')).toHaveFocus()
+})
+
+test('with no tab in front "Close the others" closes them all', async () => {
+  const resize = measured()
+  const on = tabs({ openTab: null })
+  resize(ADD_W + MORE_W)
+  await userEvent.click(screen.getByRole('button', { name: /^3 more open projects/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Close the others' }))
+  expect(on.onClose.mock.calls).toEqual([['p'], ['none'], ['q']])
+})
