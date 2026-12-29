@@ -2485,10 +2485,10 @@ LOOKED_CHARS = 1_000  # characters of a part: eight fit in 8 000
 
 
 def _terms(text: str) -> set[str]:
-    """A text's words as `_words` takes them, a name's parts too (set_alias: set, alias)."""
+    """A text's words as `_words` takes them, a name's parts too (set_alias: set, alias), İ as i."""
     return {
         word.removesuffix("s") if len(word) > 3 else word
-        for word in re.findall(r"[a-z0-9çğıöşü]{3,}", text.casefold())
+        for word in re.findall(r"[a-z0-9çğıöşü]{3,}", text.casefold().replace("\u0307", ""))
         if word not in STOP_WORDS
     }
 

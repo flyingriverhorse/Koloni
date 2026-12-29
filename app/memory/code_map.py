@@ -23,7 +23,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from app.memory import knowledge
+from app.memory import _STOP_WORDS, knowledge
 from app.workspace import koloni, project_files
 from app.workspace.project_view import MAX_TOTAL_BYTES, UNREAD_FOLDERS
 from app.workspace.views import Refused
@@ -96,6 +96,10 @@ PY_IMPORT = re.compile(r"\s*(?:from\s+(\.*[\w.]*)\s+)?import(?=[\s(])\s*\(?\s*([
 CALL = re.compile(r"([A-Za-z_$][\w$]*)\s*\(")
 NAME = re.compile(r"[A-Za-z_$][\w$]*")
 WORD = re.compile(r"`([^`\n]{1,200})`|([\w$./-]+(?:\(\))?)")
+# A word that reads as code, not as a word of a language: a_name, aName, a.name, a/path, call().
+CODE_LIKE = re.compile(r"[_./]|\(\)$|[a-z][A-Z]")
+# Words any text has ("did", "who", "nasıl"): none says what a question is about (`asked_of`).
+COMMON = knowledge._terms(_STOP_WORDS)
 
 
 # --- the scan -------------------------------------------------------------------------------
@@ -527,12 +531,22 @@ def _read(root: str, where: str, _stamp: int) -> dict | None:
     )
 
 
-def named(text: str, found: dict) -> tuple[list[str], list[str]]:
+def asked_of(question: str, strict: bool) -> tuple[set[str], int]:
+    """The words of a question that a part is found by, and how many of them it has at least: one -
+    or (`strict`) two, or the only one there is, those any text has (`COMMON`) not counted."""
+    asked = knowledge._terms(question) - (COMMON if strict else set())
+    return asked, 2 if strict and len(asked) > 1 else 1
+
+
+def named(text: str, found: dict, strict: bool = False) -> tuple[list[str], list[str]]:
     """The names defined in the scanned code, and its files, that a question names: in backticks or
-    as any word."""
+    as any word (`strict`: as one that reads as code - "what name did they choose" is not about a
+    function `name`)."""
     defined = _defined(found["files"])
     names, files = [], []
     for quoted, word in WORD.findall(text):
+        if strict and not quoted and not CODE_LIKE.search(word.rstrip(".,:;")):
+            continue
         word = (quoted or word).strip().removesuffix("()").rstrip(".,:;")
         if word.casefold().endswith(PYTHON + SCRIPT) or "/" in word:
             files += [rel for rel in found["files"] if rel == word or rel.endswith(f"/{word}")]
@@ -572,17 +586,19 @@ def _of(name: str, found: dict) -> tuple[list[str], list[str], list[str], int, s
     )
 
 
-def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]]:
+def lookup(
+    root: str, question: str, where: str = WHERE, strict: bool = False
+) -> list[tuple[str, str]]:
     """What the scan says of a question: for each name it names, where it is defined, its callers
     (file:line) and its tests; for each file it names, its line; with neither, the files' lines
     that share most of its words (at most three). Each under the place it is about, at most
     `knowledge.MOST_LOOKED_UP` parts of `knowledge.LOOKED_CHARS` characters; [] where there is no
-    readable scan. `where`: as `graph`'s."""
+    readable scan. `where`: as `graph`'s; `strict`: as `named`'s and `asked_of`'s."""
     found = graph(root, where)
     if found is None:
         return []
     try:
-        names, files = named(question, found)
+        names, files = named(question, found, strict)
         parts = []
         for name in names:
             defs, callers, tests, more, maybe = _of(name, found)
@@ -598,7 +614,7 @@ def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]
             )
         parts += [(rel, section(rel, found)) for rel in files]
         if not parts:  # (a question in words: the files whose line shares most of them)
-            asked = knowledge._terms(question)
+            asked, least = asked_of(question, strict)
             scored = sorted(
                 (
                     (-len(asked & knowledge._terms(line)), rel, line)
@@ -607,7 +623,7 @@ def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]
                 ),
                 key=lambda one: one[:2],
             )
-            parts = [(rel, line) for score, rel, line in scored[:3] if score]
+            parts = [(rel, line) for score, rel, line in scored[:3] if -score >= least]
     except BROKEN:
         return []
     return [

@@ -128,7 +128,7 @@ def test_a_question_finds_who_calls_a_name_and_where_it_is(project_dir):
 
     root = _project(project_dir)
     code_map.scan(root, CODE)
-    found = knows.looked_up(root, [CODE], "who calls foo?")
+    found = knows.looked_up(root, [CODE], "who calls `foo`?")
     assert found.startswith(knows.LOOKED)
     assert (
         "Code · pkg/util.py:4\n`foo` is defined at pkg/util.py:4\ncallers 1: pkg/main.py:6\n"

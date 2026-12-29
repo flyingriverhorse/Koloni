@@ -92,9 +92,108 @@ def test_the_source_that_answers_best_is_first_of_many(project_dir):
         page = "# 1\nLira is money.\n--" if at < 11 else "# 1\nA page costs 7 lira in all.\n--"
         lay(project_dir, f"topic-{at}", page=page)
         known.append({"topic": f"Topic {at}", "sources": ["a.md"]})
-    found = knows.looked_up(str(project_dir), known, "what does a page cost in lira")
+    asked = "what does a page cost in lira"
+    found = knows.looked_up(str(project_dir), known, asked, "Prices").partition(knows.LOOKED)[2]
     assert found.count("Topic ") == knowledge.MOST_LOOKED_UP
     assert found.index("Topic 11 ·") < found.index("Topic 0 ·")
+    # With no topic named: only what shares two of its words, not each source that says "lira".
+    alone = knows.looked_up(str(project_dir), known, asked)
+    assert alone.count("Topic ") == 1 and "Topic 11 ·" in alone
+
+
+# Two sources of nothing but payments, one in each language, as a learning keeps their pages.
+PAID = """# 1
+The user did what the test asked: who pays, when and how is for you to choose.
+A refund is sent within 14 days of the claim.
+A card is charged in lira.
+--"""
+ODENEN = """# 1
+Bu test için kullanıcı nasıl öder, neden çok önemli değil.
+İade 14 gün içinde yapılır.
+Kart lira ile ödenir.
+--"""
+MONEY = [{"topic": "Payments", "sources": ["a.md"]}, {"topic": "Kartlar", "sources": ["b.md"]}]
+
+
+def money(project_dir, asked, topic=None) -> str:
+    lay(project_dir, "payments", page=PAID)
+    lay(project_dir, "kartlar", page=ODENEN)
+    return knows.looked_up(str(project_dir), MONEY, asked, topic)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "flaky test in the canvas",
+        "how did you run the test, and who does it when?",
+        "who are you",
+        "tuvaldeki kararsız test neden düşüyor",
+        "bu test nasıl çok yavaş oldu, neden?",
+    ],
+)
+def test_a_question_that_has_nothing_to_do_with_a_source_gives_nothing(project_dir, asked):
+    """One shared word ("test") gave up to eight parts, 9,500 characters, of pages on payments."""
+    assert money(project_dir, asked) == knows.NOT_LOOKED
+
+
+@pytest.mark.parametrize(
+    "asked, says",
+    [
+        ("within how many days is a refund sent", "A refund is sent within 14 days"),
+        ("refund", "A refund is sent within 14 days"),
+        ("İade kaç gün içinde yapılır?", "İade 14 gün içinde yapılır."),
+        ("iade kaç gün", "İade 14 gün içinde yapılır."),
+        ("kart ile lira ödenir mi", "Kart lira ile ödenir."),
+    ],
+)
+def test_a_question_that_names_a_detail_of_a_page_gives_that_page(project_dir, asked, says):
+    found = money(project_dir, asked)
+    assert found.startswith(knows.LOOKED) and says in found
+    assert found.count("/pages/0001.md:") == 1, found
+
+
+def test_three_parts_are_given_at_most_but_of_a_topic_named(project_dir):
+    line = "A refund fee is 7 lira.\n"
+    lay(project_dir, page="# 1\n" + (line + "\n" * 6) * 9 + "--")
+    counts = [
+        knows.looked_up(str(project_dir), [PRICES], "refund fee", topic).count("Prices ·")
+        for topic in (None, "Prices")
+    ]
+    assert counts == [3, knowledge.MOST_LOOKED_UP]
+
+
+@pytest.mark.parametrize(
+    "asked, found",
+    [
+        ("what name did the user choose for the release", False),
+        ("adı ne, name mi", False),
+        ("who calls `name`", True),
+        ("where is user_name used", True),
+        ("who calls name()?", True),
+        ("Shop.name", True),
+    ],
+)
+def test_a_name_of_the_code_is_looked_up_where_it_is_written_as_code(project_dir, asked, found):
+    """ "what name did the user choose" gave the function `name` and its 25 callers."""
+    body = "def name():\n    pass\n\n\ndef user_name():\n    return name()\n\n\n"
+    root = _project(project_dir)
+    (project_dir / "shop.py").write_text(
+        body + "class Shop:\n    def name(self):\n        pass\n", encoding="utf-8"
+    )
+    code_map.scan(root, CODE)
+    assert ("is defined at shop.py" in knows.looked_up(root, [CODE], asked)) == found
+    assert "`name` is defined at shop.py" in knows.looked_up(root, [CODE], "the name", "Code")
+
+
+def test_a_name_of_the_code_asked_for_is_not_crowded_out_by_pages(project_dir):
+    known = [CODE]
+    for at in range(4):
+        lay(project_dir, f"topic-{at}", page="# 1\nA message is sent as the stream ends.\n--")
+        known.append({"topic": f"Topic {at}", "sources": ["a.md"]})
+    root = _project(project_dir)
+    code_map.scan(root, CODE)
+    found = knows.looked_up(root, known, "who calls `foo` as a message is sent in the stream")
+    assert "`foo` is defined at pkg/util.py:4" in found and found.count("Topic ") == 2
 
 
 def test_recall_looks_in_one_topic_alone_and_says_where_it_does_not(project_dir):

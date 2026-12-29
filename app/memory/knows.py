@@ -27,8 +27,8 @@ PAGES = (
 )
 RECALLS = " recall searches them too."
 RECALLS_CODE = (
-    " recall also says, from KOLONİ's scan of the project's code, where a name is defined and who "
-    "calls it."
+    " recall also says, from KOLONİ's scan of the project's code, where a name you write in "
+    "backticks is defined and who calls it."
 )
 # Only to one that may open agents: a task once said "no rule known", and its agent, who had the
 # guide, obeyed (live, 28 Dec 2026).
@@ -37,10 +37,11 @@ HAND_ON = (
     "in the task of the agent you open, with the guide's path."
 )
 LOOKED = (
-    "From what the project has learned, the parts that hold most of the question's words, each "
-    "under its topic, page and line: name the page and line beside what you use of it."
+    "From what the project has learned, parts that share words with the question, each under its "
+    "topic, page and line: name the page and line beside what you use of it."
 )
-NOT_LOOKED = "Nothing the project has learned has the question's words."
+NOT_LOOKED = "Nothing the project has learned shares enough of the question's words."
+UNASKED = 3  # parts given at most to a question that names no topic
 # A topic named that is none of its knowledge (an old name's), or has nothing for it.
 NO_TOPIC = (
     "The project has learned nothing named {topic}: looked in all it has learned instead "
@@ -127,14 +128,15 @@ def looked_up(root: str, known: list[dict], question: str, topic: str | None = N
     of the code's scan, found for a question - or of the one named `topic` - framed as data. Only
     their own pages are read: a topic is matched by name, never a path. A topic of none of them,
     or with nothing for the question, is looked for in all of them, with a note that says so
-    (`NO_TOPIC`, `NOTHING_UNDER`): a model may guess a topic."""
-    note = ""
-    if topic is not None and topic.strip():
-        named = [one for one in known if one["topic"].casefold() == topic.strip().casefold()]
-        if named and ((parts := _found(root, named, question)) or named == known):
-            return _answer(parts)
-        said = NOTHING_UNDER if named else NO_TOPIC
-        note = said.format(topic=web._line(topic, 80), topics=_topics(known)) + "\n"
+    (`NO_TOPIC`, `NOTHING_UNDER`): a model may guess a topic. With none named, the question may be
+    about nothing learned: at most `UNASKED` parts, each near to it (`code_map.asked_of`)."""
+    if topic is None or not topic.strip():
+        return _answer(_found(root, known, question, strict=True)[:UNASKED])
+    named = [one for one in known if one["topic"].casefold() == topic.strip().casefold()]
+    if named and ((parts := _found(root, named, question)) or named == known):
+        return _answer(parts)
+    said = NOTHING_UNDER if named else NO_TOPIC
+    note = said.format(topic=web._line(topic, 80), topics=_topics(known)) + "\n"
     return note + _answer(_found(root, known, question))
 
 
@@ -154,43 +156,53 @@ def _topics(known: list[dict]) -> str:
     return said + (f" and {more} more" if more > 0 else "")
 
 
-def _found(root: str, known: list[dict], question: str) -> list[tuple[str, str]]:
+def _found(
+    root: str, known: list[dict], question: str, strict: bool = False
+) -> list[tuple[str, str]]:
     """The parts found for `question` in each knowledge (`_parts_of`), taken in turn: the first of
     each, then the second of each - before all, those of the knowledge whose best part shares the
-    most of its words.
+    most of its words (`strict`: that says where a name of the code asked for is).
     shortcut: each knowledge ranked on its own (their weights are not comparable); rank all parts
     together if one knowledge's crowd out a better one's."""
-    asked = knowledge._terms(question)
-    found = [_parts_of(root, one, question) for one in known]
+    asked, _least = code_map.asked_of(question, strict)
+    found = [_parts_of(root, one, question, strict) for one in known]
     found.sort(
         key=lambda parts: max(
-            (len(asked & knowledge._terms(part)) for _at, part in parts), default=0
+            (
+                (strict and part.startswith("`"), len(asked & knowledge._terms(part)))
+                for _at, part in parts
+            ),
+            default=(False, 0),
         ),
         reverse=True,
     )
     return [one for one in chain.from_iterable(zip_longest(*found)) if one is not None]
 
 
-def _parts_of(root: str, one: dict, question: str) -> list[tuple[str, str]]:
+def _parts_of(root: str, one: dict, question: str, strict: bool) -> list[tuple[str, str]]:
     """The parts found for `question` in one knowledge (`knowledge.lookup`; the code's by
     `code_map.lookup`), each with its topic and path in the project. For a repository: its code
-    scan's parts first, by its files in the clone, then its pages'."""
+    scan's parts first, by its files in the clone, then its pages'. `strict`: a page's parts too
+    have as many of its words as `code_map.asked_of` says."""
     if knowledge.is_code(one):
         return [
-            (f"{one['topic']} · {where}", part) for where, part in code_map.lookup(root, question)
+            (f"{one['topic']} · {where}", part)
+            for where, part in code_map.lookup(root, question, strict=strict)
         ]
     folder = knowledge.folder_of(one)
     scanned = (
         [
             (f"{one['topic']} · {knowledge.kept_file(root, one, where)}", part)
-            for where, part in code_map.lookup(root, question, f"{folder}/{knowledge.KEPT}")
+            for where, part in code_map.lookup(root, question, f"{folder}/{knowledge.KEPT}", strict)
         ]
         if knowledge.is_repo(one)
         else []
     )
+    asked, least = code_map.asked_of(question, strict)
     return scanned + [
         (f"{one['topic']} · {knowledge.told_at(root, one)}/{where}", part)
         for where, part in knowledge.lookup(root, one, question)
+        if not strict or len(asked & knowledge._terms(part)) >= least
     ]
 
 

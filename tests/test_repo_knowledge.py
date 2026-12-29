@@ -358,7 +358,7 @@ def test_learning_keeps_its_code_as_text_and_writes_the_docs_guide_then_the_code
     assert all(one.endswith((".md", ".json", ".gitignore")) for one in everything), everything
     assert "code/graph.json" in everything
     # The scan answers where a name is defined and who calls it, by the file kept to read.
-    told = knows.looked_up(str(project_dir), [kept()], "who calls pay?")
+    told = knows.looked_up(str(project_dir), [kept()], "who calls `pay`?")
     assert f"{(KEPT / 'files').as_posix()}/core.py.md:4" in told and "main.py:5" in told
     assert "How the code works" in (knowledge.guide(str(project_dir), kept()) or "")
     # What it keeps is out of the project's git.

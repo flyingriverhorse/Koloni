@@ -141,8 +141,9 @@ the guide first and to put what decides the job in their task. With more than te
 counted.
 
 With **Recall** an agent searches the project's memory, earlier messages and the pages of everything the project has
-learned. It gets the parts that hold most of the question's words, each with its page and line, marked as data. Once the project's code
-is scanned, **Recall** also says where a name is defined and who calls it.
+learned. It gets at most three parts that share two words or more with its question, or up to eight where it names a topic, each with
+its page and line, marked as data. Once the project's code is scanned, **Recall** also says where a name is defined and who calls it, if
+the agent writes the name as code.
 
 To have a source learned again, ask the Orchestrator, or press **Learn again**.
 
