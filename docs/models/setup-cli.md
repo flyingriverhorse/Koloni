@@ -8,7 +8,7 @@ you. Read [Subscription rules](subscription-rules.md) first.
 
 1. Open **Models** and press **Add a provider**.
 2. Pick **Claude Code**, **Codex**, **GitHub Copilot** or, under **Experimental**, **agy**.
-3. Press **Add provider**. The rest is under **More settings (optional)**: KOLONİ finds the CLI on your PATH, and **How it
+3. Press **Add provider**. The rest is under **More settings (optional)**: KOLONİ finds the CLI by itself, and **How it
    runs** stands at the choice marked "(recommended)".
 4. It goes on at the **Setup** box. It says what is still missing and gives the command to install it or
    sign in. Run that command in your own terminal.
@@ -50,8 +50,10 @@ many are done ("1 of 2 done").
 **Check again** looks for the CLI and asks it about its sign-in. It runs no model. On a model server of your own there
 is no sign-in row, as none is used.
 
-- **Still "Not installed" right after you installed it?** Restart KOLONİ, or write the command's full path in **Path to
-  the command**.
+- **Just installed it?** Press **Check again**. KOLONİ need not be restarted: it looks on your `PATH`, on Windows also as a
+  new terminal would see it, and in `~/.local/bin`, where Claude Code's installer puts it.
+- **Still "Not installed"?** Write the command's full path in **Path to the command**. `where.exe claude` (Windows) or
+  `which claude`, in a terminal where the CLI runs, shows it.
 - **To see the steps again**, click **✓ Ready**.
 - **When an answer fails** because the CLI is not installed or not signed in, **Open Setup** under the error opens this
   box. The button may be missing for Copilot and agy, whose words for this KOLONİ has not tried.
