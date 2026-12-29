@@ -14,6 +14,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
+- **Chat** › Talk and an agent's window show the short of what agents write to each other: a task's job and a report's first sentences. **Show all** opens the whole in the same place. What KOLONİ wrote for the Orchestrator stands there under a heading of its own, no longer as if the agent had said it. Messages from before this version stay as they were ([docs](use/chat-and-canvas.md#the-chat)).
+- **Agents**: a report begins with two or three plain sentences: what came out, and what is missing or failed. The technical part follows ([docs](agents/roles.md)).
+- **Chat** › Notes: your notes and the agents' come first. KOLONİ's own note of where the work stood stands under them, folded, and the tab no longer counts it. Bold text, lists and code in a note are drawn as in the chat ([docs](use/chat-and-canvas.md#the-chat)).
 
 ### Fixed
 

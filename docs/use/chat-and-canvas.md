@@ -19,8 +19,11 @@ chat** (or Esc) folds it to one line that says how many messages are unread and 
 It has three tabs:
 
 - **Chat**: your conversation with the Orchestrator.
-- **Talk**: what the agents say to each other. A long message shows its first 12 lines, with **Show all**.
-- **Notes**: a shared notebook. You and the agents leave notes there, and new agents get them.
+- **Talk**: what the agents say to each other. A task shows the job in a few words and a report its first sentences.
+  **Show all** opens the whole in the same place, as it was written. What KOLONİ wrote for the agent that reads it stands
+  there too, apart, under **KOLONİ added for the Orchestrator**. Any other long message shows its first 12 lines.
+- **Notes**: a shared notebook. You and the agents leave notes there, and new agents get them. KOLONİ's own note of where
+  the work stood as an answer ended is for the next answer: it stands under the others, folded, and is not counted.
 
 ### Writing a message
 
@@ -366,7 +369,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
 
 ### An agent's window { #an-agents-window }
 
-From the top: its report; **What it did**, told in a few plain steps you can unfold; its **Changes**, **Earlier work** and
+From the top: what it was asked and its report, each in short, with **Show all** for the whole of it as in
+[Talk](#the-chat); **What it did**, told in a few plain steps you can unfold; its **Changes**, **Earlier work** and
 **Sub-agents**; and **Details**, folded: its model and who chose it, how full its context is, its tools, **Copy raw** and
 **Every step as recorded**.
 

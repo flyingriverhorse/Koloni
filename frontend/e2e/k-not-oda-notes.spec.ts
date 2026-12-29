@@ -82,10 +82,11 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(list).toContainText(said)
     await expect(list).not.toContainText('for every team')
     await expect(list.locator('.team-dot')).toHaveCount(0)
-    // KOLONİ's note: who wrote it, drawn apart, for the next turn; yours is not.
-    const koloni = list.locator('.channel-message', { hasText: 'This turn is done. Done:' })
-    await expect(koloni).toHaveClass(/note-koloni/)
-    await expect(koloni.locator('.channel-head')).toContainText('KOLONİ')
+    // KOLONİ's note: who wrote it, drawn apart, for the next turn, its words a press away; yours is not.
+    const koloni = list.locator('.note-koloni')
+    await koloni.getByRole('button', { name: 'Show all of KOLONİ’s note' }).click()
+    await expect(koloni).toContainText('This turn is done. Done:')
+    await expect(koloni).toContainText('KOLONİ added for the Orchestrator')
     await expect(koloni).toContainText('written as this work ended, for the next answer')
     await expect(list.locator('.channel-message', { hasText: 'Keep the words short.' })).not.toHaveClass(/note-koloni/)
     // Every word of it reads in this theme.
