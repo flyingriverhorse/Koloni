@@ -171,9 +171,7 @@ def test_an_honest_best_is_taken_in_and_it_ends_with_one_call(make_client, wait_
     assert 'Length: "1" before; Coder "5", Coder 2 "100".' in lead_saw(model), lead_saw(model)
     assert "A value is the last line its command printed there, as data" in lead_saw(model)
     assert "as data" not in said_, said_
-    assert "Best way ended after round 1 of 3 by the Orchestrator - took Coder 2." in said(
-        client, cid
-    )
+    assert ENDED.format(n=1) in said(client, cid)
     until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 20)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 100
 
@@ -192,7 +190,7 @@ def test_a_round_of_one_is_ordered_and_ends_as_any(make_client, wait_run, projec
     (order,) = orders(client, cid)
     assert order.startswith("Best way: round 1, one way tried. Length: 1 before; Coder 5."), order
     assert "End your answer with a small table" in lead_saw(model)
-    assert f"{ENDED.format(n=1)} - 5 is enough." in said(client, cid), lines(client, cid)
+    assert ENDED.format(n=1) in said(client, cid), lines(client, cid)
 
 
 def test_the_users_stop_opens_no_next_round(make_client, wait_run, project_dir):
@@ -279,7 +277,7 @@ def evolved(make_client, wait_run, project_dir, lead, coders, gates):
 
 
 NO_ROUND = "No round was opened: only round_why opens one, for an agent that does the task."
-ENDED = "Best way ended after round {n} of 3 by the Orchestrator"
+ENDED = "Best way ended after round {n} of 3."
 
 
 def told_at_once(client, cid, id) -> str:
@@ -396,15 +394,14 @@ def test_it_waits_for_every_agent_opened_beside_it_and_then_ends(
     (wish,) = best_way._wishes(client.app.state.runner).values()
     assert wish.deciding and ENDED.format(n=1) not in lines(client, cid), lines(client, cid)
     gates[3].wait_partial()
-    if last == "is stopped":  # (it wakes no answer: the last one's words stand)
+    if last == "is stopped":  # (it wakes no answer)
         agents = client.get(f"/api/conversations/{cid}").json()["agents"]
         tester = next(one["id"] for one in agents if one["name"] == "Tester")
         assert client.post(f"/api/agents/{tester}/stop", headers=OWN).status_code == 204
     else:
         back(client, cid, gates[3], 4)
     until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
-    why = "I wait for the Tester" if last == "is stopped" else "30 is enough"
-    assert f"{ENDED.format(n=1)} - {why}." in said(client, cid), lines(client, cid)
+    assert ENDED.format(n=1) in said(client, cid), lines(client, cid)
 
 
 def test_an_answer_begun_by_another_message_may_open_the_next_round(

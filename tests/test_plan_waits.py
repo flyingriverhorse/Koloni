@@ -316,7 +316,7 @@ def test_a_round_over_while_a_plan_waits_goes_on_in_the_answer_that_reads_it(
     line = (
         "Best way: round 2 of 3 opened by the Orchestrator - one more try."
         if goes_on
-        else "Best way ended after round 1 of 3 by the Orchestrator - It is long enough."
+        else "Best way ended after round 1 of 3."
     )
     until_true(lambda: line in said(client, cid), 60)
     # (the second round wrote nothing, so no score tells it: it is over, never silent)

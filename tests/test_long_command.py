@@ -184,13 +184,12 @@ def test_an_evolve_waits_for_the_command_its_orchestrator_left_running(
     native_app.rescript([{"say": "They passed: done."}])
     if how == "ends":
         slow.go()
-    else:  # (it wakes no answer: the last one's words stand)
+    else:  # (it wakes no answer)
         assert client.post(f"/api/commands/{command['id']}/stop", headers=OWN).status_code < 300
     until_true(lambda: not best_way._wishes(runner), 30)
     with client.app.state.session_factory() as session:
         said = [one.content for one in session.query(Message).filter_by(role="koloni")]
-    why = "They passed: done" if how == "ends" else "I decide when the tests are done"
-    assert f"Best way ended after round 1 of 3 by the Orchestrator - {why}." in said, said
+    assert "Best way ended after round 1 of 3." in said, said
 
 
 def test_a_turn_koloni_stops_takes_its_long_command_with_it(

@@ -121,7 +121,8 @@ tells you.
 
 The new round starts from your project as it is then, with the best way in it if it was taken. What it looks for and what is measured
 stay the same, and "before" is now the value of the way that was taken in. The chat says why: "Best way: round 2 of 4 opened by the
-Orchestrator - Coder 2 is fast, but it lost the filter." Or it ends: "Best way ended after round 1 of 4 by the Orchestrator - …"
+Orchestrator - Coder 2 is fast, but it lost the filter." Or it ends: "Best way ended after round 1 of 4." The answer above that
+line says why.
 
 No value ends it by itself. These end it without a decision: the last round Settings allows, a round in which none finished with a
 change, **Stop everything**, and an answer that was stopped or failed. To go on, send `/best` again.
