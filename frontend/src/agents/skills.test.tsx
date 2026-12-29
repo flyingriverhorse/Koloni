@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest'
 import type { Skill, SkillFound, SkillPreview, SkillRecordRow } from '../api/types'
 import { agent } from '../test-fixtures'
 import { SkillsSection } from '../tools/Skills'
+import { addressOf, READY_SKILLS } from '../tools/skillList'
 import { ScriptsLeave, SkillShown } from './SkillApproval'
 import { SkillBars } from './SkillWindow'
 import { LeftOut } from './AgentDetails'
@@ -214,6 +215,14 @@ test('a ready skill is read from GitHub and shown, then added', async () => {
   expect(a.onAddSkill).toHaveBeenCalledWith({ github: 'https://github.com/o/s@abc' }, false, 'sum', false)
 })
 
+test('each ready skill is read from where it is kept', () => {
+  const at = Object.fromEntries(READY_SKILLS.map(ready => [ready.name, addressOf(ready)]))
+  expect(at['frontend-design']).toBe(
+    'https://github.com/anthropics/claude-plugins-official/tree/main/plugins/frontend-design/skills/frontend-design',
+  )
+  expect(at.ponytail).toBe('https://github.com/DietrichGebert/ponytail/tree/main/skills/ponytail')
+})
+
 test('a ready skill that cannot be read says why and adds nothing; Cancel puts it away', async () => {
   const a = actions()
   a.onPreviewSkill.mockRejectedValueOnce(new Error('GitHub could not be reached'))
@@ -234,7 +243,7 @@ test('the search finds the ready skills and those on the shelf, and says when th
   const props = { adding: false, onAdding: vi.fn(), ...actions() }
   const { rerender } = render(<SkillsSection skills={[kept]} {...props} wanted="review" />)
   const offers = () => screen.queryAllByRole('button', { name: /^Add / }).map(button => button.ariaLabel)
-  expect(offers()).toEqual(['Add Requesting code review', 'Add Receiving code review'])
+  expect(offers()).toEqual(['Add Ponytail review', 'Add Requesting code review', 'Add Receiving code review'])
   rerender(<SkillsSection skills={[kept]} {...props} wanted="the test first" />)
   expect(offers()).toEqual([])
   await userEvent.click(screen.getByRole('button', { name: 'Show Test driven development' }))
