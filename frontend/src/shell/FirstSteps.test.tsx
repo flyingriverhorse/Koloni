@@ -61,9 +61,12 @@ test('a ready CLI is said with what pays for it, and Change asks the one questio
   expect(first()).toHaveTextContent('Done: Claude Code is ready. New chats run on it, with your own plan. Change')
   expect(screen.getByText('Where should the work happen?').closest('li')).toHaveAttribute('aria-current', 'step')
   await userEvent.click(button('Change'))
+  // One thing at a time: the next step waits, and is there again once the way is chosen.
   expect(screen.getByText('What do you already have?')).toBeInTheDocument()
+  expect(screen.queryByText('Where should the work happen?')).toBeNull()
   await userEvent.click(button(/^An API key/))
   expect(onHave).toHaveBeenCalledWith('key')
+  expect(screen.getByText('Where should the work happen?')).toBeInTheDocument()
 })
 
 test('a signed-out CLI does not tick: its terminal is offered, and its command once that was pressed', async () => {
@@ -119,6 +122,16 @@ test('nothing there but the server KOLONİ put there: the question alone, and no
   steps({ health: local, told: told([stands('p-local', 'Local', 'down')], { only_seeded: true }) })
   expect(first()).toHaveTextContent('What do you already have?')
   expect(first()).not.toHaveTextContent('Local')
+})
+
+test('a CLI there whose sign-in cannot be told leads to where it is made the default', async () => {
+  const { onModels } = steps({
+    health: local,
+    told: told([stands('p-agy', 'agy', 'unknown'), stands('p-local', 'Local', 'down')], { only_seeded: true }),
+  })
+  expect(first()).toHaveTextContent('To do: agy is installed. Whether it is signed in could not be checked.')
+  await userEvent.click(button('Open its settings'))
+  expect(onModels).toHaveBeenCalledWith('setup:p-agy')
 })
 
 test.each<[State, string]>([

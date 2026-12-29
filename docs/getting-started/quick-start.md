@@ -60,6 +60,8 @@ step says what it found:
 - **"Claude Code is installed, but not signed in."** Press **Open a terminal to sign in**. A window opens with Claude Code's
   own sign-in already typed in (Codex works the same). You sign in there yourself; KOLONİ never does it for you. Come back
   to the page, and the step is done. Where no window can be opened, the command stands there with **Copy**.
+- **"agy is installed. Whether it is signed in could not be checked."** KOLONİ cannot tell agy's sign-in. To use it all the
+  same, press **Open its settings**, then **Make default**.
 - **"What do you already have?"** Nothing was found. Pick one:
     - **A subscription** (Claude, ChatGPT, GitHub Copilot or Google): pick your plan's program and press **Add provider**.
       Its **Setup** box shows the command for what is missing.

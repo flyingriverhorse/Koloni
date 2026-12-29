@@ -228,9 +228,12 @@ function NotReady(way: Way) {
       <>
         <p>
           {name} is installed. Whether it is signed in could not be checked
-          {way.byDefault ? ': your first message will show it.' : '.'}
+          {way.byDefault
+            ? ': your first message will show it.'
+            : '. To use it all the same, make it the default in its settings.'}
         </p>
         <div className="first-step-ways">
+          {!way.byDefault && place(`setup:${health.provider_id}`, 'Open its settings')}
           <Do go={onLook}>Check again</Do>
           {other}
         </div>
@@ -249,9 +252,8 @@ function NotReady(way: Way) {
 }
 
 /** The first step: the model the agents run on. */
-function ModelStep(p: Props) {
-  const { health, told, pinned } = p
-  const [asking, setAsking] = useState(false)
+function ModelStep(p: Props & { asking: boolean; setAsking: (asking: boolean) => void }) {
+  const { health, told, pinned, asking, setAsking } = p
   const question = <Question {...p} />
   if (health?.state === 'ready')
     return (
@@ -259,7 +261,7 @@ function ModelStep(p: Props) {
         <p>
           <b>{health.provider_name} is ready.</b> {pinned ? 'This chat runs' : 'New chats run'} on it
           {paidWith(p.providers.find(one => one.id === health.provider_id))}.{' '}
-          <button type="button" className="link-btn" aria-expanded={asking} onClick={() => setAsking(now => !now)}>
+          <button type="button" className="link-btn" aria-expanded={asking} onClick={() => setAsking(!asking)}>
             Change
           </button>
         </p>
@@ -275,7 +277,7 @@ function ModelStep(p: Props) {
     : [health]
   if (!health.provider_id || waiting.length === 0) return question
   const other = (
-    <button type="button" className="btn btn-small" aria-expanded={asking} onClick={() => setAsking(now => !now)}>
+    <button type="button" className="btn btn-small" aria-expanded={asking} onClick={() => setAsking(!asking)}>
       Use something else
     </button>
   )
@@ -414,8 +416,28 @@ export function FirstSteps(props: Props) {
   const { health, project, folder, answered, turn, again, onHidden, onSaysProvider } = props
   const [hidden, setHidden] = useState(stored)
   const ready = health?.state === 'ready'
+  // Another model is being asked for: the step after it waits, folded. Of the model as it stood then: once it is another,
+  // or ready, the question is over.
+  const stands = `${health?.provider_id} ${health?.state}`
+  const [askedAt, setAskedAt] = useState<string | null>(null)
+  const asking = askedAt === stands
   const steps = [
-    { key: 'model', done: ready, title: 'An AI model', body: <ModelStep {...props} /> },
+    {
+      key: 'model',
+      done: ready,
+      title: 'An AI model',
+      body: (
+        <ModelStep
+          {...props}
+          asking={asking}
+          setAsking={now => setAskedAt(now ? stands : null)}
+          onHave={have => {
+            setAskedAt(null)
+            props.onHave(have)
+          }}
+        />
+      ),
+    },
     {
       key: 'folder',
       done: project,
@@ -467,7 +489,7 @@ export function FirstSteps(props: Props) {
               {/* (The model's own words say how it stands, done too: Change is there.) */}
               {step.key === 'model' ? (
                 step.body
-              ) : at === current ? (
+              ) : at === current && !asking ? (
                 <>
                   <p className="first-step-ask">{step.ask}</p>
                   {step.body}
