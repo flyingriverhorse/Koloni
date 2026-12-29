@@ -264,8 +264,8 @@ class SkillsMixin:
         """The command a skill's script runs as, and whether it has the user's leave to run
         without asking: the skill's, for a script that is still what was copied.
         The facts are what the judge is told where it has no leave - the skill changed since it was
-        copied, its user keeps each run looked at (S7 of the security re-check), or an agent added
-        it as the user asked (`_skill_given`: the script is shown then too), or the user lets it run
+        copied, or, with the script shown: its user keeps each run looked at (S7 of the security
+        re-check), an agent added it as the user asked (`_skill_given`), or the user lets it run
         unasked and the agent hands it arguments (`SKILL_ARGS`: judged as any command). The leave
         holds only where the user gave it for the skill's scripts, no arguments are given, no file
         of the skill has changed since it was copied, and web is not off for a script whose line
@@ -306,14 +306,14 @@ class SkillsMixin:
         if ticked and given:
             facts.append(context_fact("skill_args", SKILL_ARGS, skill.name))
             shown = _script_shown(skill, script)
-        if not skill.scripts_run_unasked:
-            words = self._skill_words(ctx, skill) if same else None
+        if same and not skill.scripts_run_unasked:
+            words = self._skill_words(ctx, skill)
             facts.append(
-                context_fact("skill", SKILL_ASKED, skill.name)
+                context_fact("skill_look", SKILL_ASKED, skill.name)
                 if words is None
                 else _skill_given(skill, words)
             )
-            shown = _script_shown(skill, script) if words is not None else None
+            shown = _script_shown(skill, script)
         whole = bool(given) or os.path.isabs(run[0])  # (a shell reads a quoted path as text)
         argv = skills.script_argv(skill.folder, script, run, given) if whole else None
         box = skill.name if same and not skill.scripts_run_unasked else None

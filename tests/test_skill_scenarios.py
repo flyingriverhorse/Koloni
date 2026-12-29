@@ -149,8 +149,8 @@ def test_without_that_leave_a_skill_s_script_is_judged(
     assert snap["commands"][0]["status"] == "refused" and executor.started == []
     assert len(asked) == 1 and "check.py" in asked[0], asked
     # (S7: the user keeps this skill's scripts looked at - told so; it did not change)
-    assert asked.kinds(asked[0]).count("skill") == 1, asked.facts
-    assert ("skill", SKILL_ASKED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
+    assert asked.kinds(asked[0]).count("skill_look") == 1, asked.facts
+    assert ("skill_look", SKILL_ASKED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
 
 
 TITLE = {"skill": "tidy", "script": "scripts/check.py"}
@@ -215,7 +215,7 @@ def test_words_of_another_project_or_not_typed_are_not_told_to_the_judge_as_thei
     if where == "another project":
         assert kinds == ["skill_given"], facts
     else:
-        assert set(kinds) == {"skill"}, facts
+        assert kinds == ["skill" if where == "changed" else "skill_look"], facts
     # (what its arguments reach is told and the judge's to call, its no a no; the script's own place
     # in KOLONİ's store is no path outside the project)
     assert ran["status"] == "refused", ran
@@ -241,7 +241,7 @@ def test_a_script_s_own_place_in_the_store_is_no_fact_for_the_judge(
     assert client.patch(f"/api/skills/{skill['id']}", json=off, headers=ORIGIN).is_success
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
-    assert asked.kinds(asked[0]) == ["skill"], asked.facts
+    assert asked.kinds(asked[0]) == ["skill_look"], asked.facts
 
 
 @pytest.mark.judge
@@ -280,7 +280,7 @@ def test_a_script_handed_arguments_is_judged_as_any_command_whatever_the_box_say
     assert ran["status"] == "refused" and executor.started == [], ran
     assert len(asked) == 1 and ran["command"].startswith(asked[0][:3000]), asked  # (cut: padded)
     kinds = asked.kinds(asked[0])
-    assert ("skill_args" if ticked else "skill") in kinds, asked.facts
+    assert ("skill_args" if ticked else "skill_look") in kinds, asked.facts
     assert ("unread" in kinds) is (len(ran["command"]) > 4000), kinds  # (told it is cut)
 
 

@@ -30,9 +30,7 @@ MAX_SKILL_MD = 256 * 1024
 # The most of a skill's description each agent is told, at every request it makes (`line`).
 MAX_LINE = 400
 # How every list of them starts, whoever is told it (`skills_mixin`, `claude_skills`).
-LISTED = (
-    "Skills - ready instructions for kinds of work, each line its author's words, not the user's"
-)
+LISTED = "Skills - ready instructions for kinds of work"
 # Told after the list of its skills to an agent that may open others.
 HANDED_ON = (
     " An agent you hand work to sees those it can use: name a skill in its task only where the "
