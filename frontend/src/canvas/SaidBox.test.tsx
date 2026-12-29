@@ -73,7 +73,7 @@ test('a report in a bubble is folded as in Talk, KOLONİ’s part apart: what it
       '1',
       'wl',
       'report',
-      'KOLONİ: this agent changed no file.\n\nIt is there.\n\n## Done\nit\n\nWAITS: the work',
+      `KOLONİ: this agent changed no file.\n\nIt is there.\n\n## Done\n${'a line more. '.repeat(60)}\n\nWAITS: the work`,
     ),
     koloni_added: { before: 'KOLONİ: this agent changed no file.\n\n', after: '\n\nWAITS: the work' },
   }
