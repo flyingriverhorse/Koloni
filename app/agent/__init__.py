@@ -2272,13 +2272,10 @@ class AgentRunner(
         `git.Refused` as `git.commit_branch`."""
         found = await asyncio.to_thread(copy.changes)
         # (Since the snapshot it began from: the user's own uncommitted work is not theirs.)
-        own = (
-            await asyncio.to_thread(
-                git.committed_since, copy.root, copy.snapshot_sha or copy.start[1]
-            )
-            if (copy.start)
-            else []
-        )
+        own: list[str] = []
+        if copy.start:
+            began = copy.snapshot_sha or copy.start[1]
+            own = await asyncio.to_thread(git.committed_since, copy.root, began)
         changed = sorted(
             {path for path, _kind, state in found if state not in ("left_out", "refused")}
             | {
