@@ -1,7 +1,7 @@
 // Candidates from the chat (0.2.0): "/candidates 2 try it, c1e" is sent as typed, the wish with it (no dialog). The
 // Orchestrator opens two Coders as ordinary agents, each on a git branch of its own; KOLONİ measures each as it ends
-// and, with the last report, says its order of them; the woken answer takes Coder 2's work in - c1e.py in the project -
-// and the other waits on its card. More's Evolve puts /evolve in the box. KOLONİ's lines read at 4.5 in both themes.
+// and, with the last report, says its order of them - with no measure command its facts, as here in light; the woken
+// answer takes Coder 2's work in - c1e.py in the project - and the other waits on its card. More's Evolve puts /evolve in the box. KOLONİ's lines read at 4.5 in both themes.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
@@ -10,7 +10,7 @@ import { OWN, contrasts, messageBox, openFreshConversation, repoProject, shot } 
 test.use({ viewport: { width: 1440, height: 900 } })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`in the ${theme} theme: /candidates 2 opens two Coders on branches, KOLONİ's order, one taken in; Evolve, from the menu, fills the box`, async ({
+  test(`in the ${theme} theme: /candidates 2 opens two Coders on branches, KOLONİ's word on both, one taken in; Evolve, from the menu, fills the box`, async ({
     page,
   }) => {
     test.setTimeout(90_000)
@@ -22,6 +22,14 @@ for (const theme of ['light', 'dark'] as const)
       headers: OWN,
     })
     expect(patched.ok()).toBe(true)
+    if (theme === 'dark') {
+      const { conversation } = await (await page.request.get(`/api/conversations/${cid}`)).json()
+      const measured = await page.request.patch(`/api/projects/${conversation.project_id}`, {
+        data: { measure_command: 'echo 50' },
+        headers: OWN,
+      })
+      expect(measured.ok()).toBe(true)
+    }
     const chat = page.getByRole('region', { name: 'Chat' })
 
     // The `/` menu offers it, with Settings' number; the message goes as typed, the wish with it.
@@ -36,10 +44,12 @@ for (const theme of ['light', 'dark'] as const)
     expect(body.content).toBe('/candidates 2 try it, c1e')
     expect(body.candidates).toEqual({ kind: 'candidates', most: 2 })
 
-    // Each measured as it ends, then KOLONİ's order; the Orchestrator takes one in, the other waits on its card.
+    // Each measured as it ends, then KOLONİ's word on both; the Orchestrator takes one in, the other waits on its card.
     await expect(chat.getByText(/^KOLONİ measured Coder's work on its branch/)).toBeVisible({ timeout: 40_000 })
     await expect(chat.getByText(/^KOLONİ measured Coder 2's work on its branch/)).toBeVisible({ timeout: 40_000 })
-    const order = chat.getByText(/^KOLONİ's order of the 2 candidates/)
+    const order = chat.getByText(
+      theme === 'dark' ? /^KOLONİ's order of the 2 candidates/ : /^KOLONİ's facts on the 2 candidates/,
+    )
     await expect(order).toBeVisible({ timeout: 40_000 })
     expect((await order.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     if (process.env.KOLONI_SHOTS) await shot(order, `54-candidates-order-${theme}`)

@@ -6,7 +6,8 @@ import { MessageList } from './MessageList'
 
 // KOLONİ's own lines that stay in sight beside an answer's fold (`UNFOLDED`): a push not sent (`push_ask.NOT_PUSHED`),
 // a force push that dropped commits of the remote's branch (`DROPPED_LINE`), and what the candidates at work are
-// compared by, which the user may change while they work (`chat_candidates.STARTED`, `LOOKS`, `LOOKS_NOW`).
+// compared by, which the user may change while they work (`chat_candidates.STARTED`, `LOOKS`, `LOOKS_NOW`), and KOLONİ's
+// word on a round of them (`ORDER`, `UNORDERED`, `ONE_OF_ROUND`).
 
 const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
 
@@ -31,6 +32,9 @@ test.each([
   'Evolve started by the Orchestrator.',
   'The Orchestrator looks for: 1. "tags can be added". Write here to add or change one.',
   'What it looks for now: 1. "tags can be added"; 2. "it works on a phone".',
+  "KOLONİ's order of the 2 candidates - by score, then the smaller change, then the one opened first: 1. Coder 2 (score 30).",
+  "KOLONİ's facts on the 2 candidates, as they were opened: Coder (1 file, +3 −0); Coder 2 (1 file, +1 −0).",
+  'This round had 1 candidate: KOLONİ has no order to give for one.',
 ])('KOLONİ’s line stays in sight beside the fold: %s', line => {
   const state = done()
   const said: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }
