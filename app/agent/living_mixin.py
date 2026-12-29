@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, exists, func, literal_column, or_, select, update
+from sqlalchemy import Select, and_, exists, func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
@@ -978,24 +978,28 @@ class LivingMixin:
         answer now. KOLONİ may have been restarted while it waited (`_wake_due` is empty then): the
         record says which wait - none of an agent the user stopped, nor one an answer they stopped
         left for their next message."""
-        sender = aliased(Agent)
         with self._factory() as session:
             cid = session.get_one(Run, run_id).conversation_id
-            came = session.scalars(
-                _waiting(select(Message.run_id))
-                .outerjoin(sender, sender.id == Message.from_agent_id)
-                .where(
-                    Message.conversation_id == cid,
-                    not_left(),
-                    # (KOLONİ's own word that the user stopped one has the Orchestrator as sender)
-                    or_(
-                        KOLONIS_END,
-                        (sender.id != Message.agent_id) & (sender.status != "cancelled"),
-                    ),
-                )
-            )
+            came = session.scalars(self._to_wake(cid).where(not_left()))
             self._wake_due |= {(cid, one) for one in came}
         self.wake_held(cid)
+
+    def _to_wake(self: "AgentRunner", cid: str) -> Select:
+        """The turns of the chat for which a report waits that may wake an answer: none of an agent
+        the user stopped."""
+        sender = aliased(Agent)
+        return (
+            _waiting(select(Message.run_id))
+            .outerjoin(sender, sender.id == Message.from_agent_id)
+            .where(
+                Message.conversation_id == cid,
+                # (KOLONİ's own word that the user stopped one has the Orchestrator as sender)
+                or_(
+                    KOLONIS_END,
+                    (sender.id != Message.agent_id) & (sender.status != "cancelled"),
+                ),
+            )
+        )
 
     def leave_held(self: "AgentRunner", cid: str, run_id: str) -> None:
         """`wake_held` at the end of an answer the user stopped (`run_id`): it starts none. What

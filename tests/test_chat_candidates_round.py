@@ -30,6 +30,7 @@ from tests.test_chat_candidates import (
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import over
 from tests.test_outlive_scenarios import until_true
+from tests.test_plain_chat_scenarios import say
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
@@ -378,6 +379,156 @@ def test_a_round_forgotten_to_be_asked_for_is_said_so_and_can_be_asked_for_then(
     assert second.startswith(ORDER_OF_2) and "best 40" in second, second
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Coder 2"], rounds["Coder 3"]) == ([1, None], [1, 2], [2])
+
+
+@pytest.mark.parametrize("first", ["with", "without"])
+def test_of_two_opened_in_one_reply_the_one_that_opened_no_round_is_told_so(
+    make_client, wait_run, project_dir, first
+):
+    # (The round the other opened was open by the time the words of this one were made.)
+    gates = [Gate() for _ in range(4)]
+    both = [*spawns(1, 2), *spawns(1, 3, round_why="30 is not enough")]
+    client, cid, _model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            step(*(both if first == "without" else both[::-1])),
+            *(text("at work"), text("one back"), text("40 is enough")),
+        ],
+        {
+            "Coder": coder(5, gates[0]) + coder(12, gates[2]),
+            "Coder 2": coder(30, gates[1]) + coder(40, gates[3]),
+        },
+        gates,
+    )
+    # (Once the round is open, each joins it, as in the first.)
+    told = [NO_ROUND in told_at_once(client, cid, id) for id in ("s2", "s3")]
+    assert told == [first == "without", False], told
+    rounds = rounds_of(client, cid)
+    joined = [1, None] if first == "without" else [1, 2]
+    assert (rounds["Coder"], rounds["Coder 2"]) == (joined, [1, 2]), rounds
+
+
+@pytest.mark.parametrize("last", ["reports", "fails", "is stopped"])
+def test_an_evolve_waits_for_every_agent_opened_beside_it_and_then_ends(
+    make_client, wait_run, project_dir, last
+):
+    # (The first report woke an answer that ended "I wait for the Tester": the evolve was over.)
+    gates = [Gate() for _ in range(4)]
+
+    async def broken(on_delta):
+        await gates[3].step(text(""))(on_delta)
+        raise RuntimeError("the model broke")
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(opened(2), text("at work"), text("one back")),
+                *(step(*spawns(1, 2), a_tester()), text("one mends, one looks")),
+                *(text("I wait for the Tester"), text("30 is enough")),
+            ],
+            "Coder": [*coder(5, gates[0]), gates[2].step(text("nothing to mend"))],
+            "Coder 2": coder(30, gates[1]),
+            "Tester": [broken if last == "fails" else gates[3].step(text("it works"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for at, gate in enumerate(gates[:3], 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    (wish,) = chat_candidates._wishes(client.app.state.runner).values()
+    assert wish.deciding and ENDED.format(n=1) not in lines(client, cid), lines(client, cid)
+    gates[3].wait_partial()
+    if last == "is stopped":  # (it wakes no answer: the last one's words stand)
+        agents = client.get(f"/api/conversations/{cid}").json()["agents"]
+        tester = next(one["id"] for one in agents if one["name"] == "Tester")
+        assert client.post(f"/api/agents/{tester}/stop", headers=OWN).status_code == 204
+    else:
+        back(client, cid, gates[3], 4)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    why = "I wait for the Tester" if last == "is stopped" else "30 is enough"
+    assert f"{ENDED.format(n=1)} - {why}." in said(client, cid), lines(client, cid)
+
+
+def test_an_answer_begun_by_another_message_may_open_the_next_round(
+    make_client, wait_run, project_dir
+):
+    """(A CLI's tools stay as they were at its answer's start: before the order reached it.)"""
+    gates, held = [Gate() for _ in range(4)], Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                *(opened(2), text("at work"), text("one back")),
+                held.step(step(call("list_dir", {"path": "."}, "look"))),
+                step(*spawns(2, 2, round_why="30 is not enough")),
+                *(text("round 2 at work"), text("one back"), text("40 is enough")),
+            ],
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(30, gates[1]) + coder(20, gates[3]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=2)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    run_id = say(client, cid, "what is in here?")
+    held.wait_partial()
+    gates[1].release()
+    until_true(lambda: chat_candidates.waits(client.app.state.runner, cid), 30)
+    held.release()
+    wait_run(client, cid, run_id, 60)
+    assert "Evolve: round 2 of 2 opened by the Orchestrator - 30 is not enough." in (
+        said(client, cid)
+    )
+    assert all("round_why" in one[0] for one in offered(model) if one)
+    for at, gate in enumerate(gates[2:], 2):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+
+
+def test_an_evolves_first_round_of_one_candidate_ends_with_it(make_client, wait_run, project_dir):
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [opened(1), text("one at work"), text("30 is enough")],
+            "Coder": coder(30, gate),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    gate.wait_partial()
+    back(client, cid, gate, 1)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    (first,) = [one for one in said(client, cid) if "Evolve round 1 of 3 (/evolve)" in one]
+    assert first.startswith("This round had 1 candidate") and "best 30" in first, first
+    assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
+
+
+def test_where_only_a_tester_was_opened_the_chat_says_it_is_no_candidate(
+    make_client, wait_run, project_dir
+):
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(a_tester()), text("a Tester looks"), text("it holds")],
+            "Tester": [gate.step(text("it works"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    gate.wait_partial()
+    back(client, cid, gate, 1)
+    line = (
+        "Candidates were not opened in this answer: an agent that only looks at work, or gets no "
+        "branch of its own, is none."
+    )
+    until_true(lambda: line in said(client, cid), 20)
 
 
 @pytest.mark.parametrize("finishes", [True, False])

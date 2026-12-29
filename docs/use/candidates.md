@@ -112,8 +112,9 @@ count, put them in your measure command.
       work is none, whenever it is opened: a Tester, a Reviewer, a Security reviewer, or a role of yours in the category **Check** that cannot write
       files. It opens no round and is not measured.
     - After a round of an `/evolve`, only an agent the Orchestrator opens for another round opens one. One it opens to mend what it took
-      in is an ordinary agent: no round, and not measured.
-    - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round. A later round
+      in is an ordinary agent: no round, and not measured. An `/evolve` waits for such agents: it ends once they are done and the
+      Orchestrator has opened no other round.
+    - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round. A round
       of an `/evolve` ends with that one.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
@@ -214,7 +215,8 @@ Nothing is changed or measured meanwhile, so the project need not be a git repos
 ## When it does not start
 
 Your `/candidates`, `/evolve`, the buttons or [your own words](#in-words) start it. An agent's message or a To-do task never does. If the
-Orchestrator opened none, the chat says "Candidates were not opened in this answer".
+Orchestrator opened none, the chat says "Candidates were not opened in this answer", also where it opened only agents that look
+at the work.
 
 A command's message is not sent, and the box says why, where the table says so. Asked for in words, the Orchestrator is told the
 same and tells you.

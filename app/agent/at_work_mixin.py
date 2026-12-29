@@ -167,8 +167,7 @@ class AtWorkMixin:
         Orchestrator's own tools (`_lead_offered`) at its own work (`_at_work_open`) - a CLI's too,
         over MCP (not one that is handed none of KOLONİ's tools); and, for the same agent as
         `background`, run_command's `background` and `quiet_minutes` where command_output and
-        stop_command are its (`_serving_not`); and in a turn whose message asked for candidates,
-        spawn_agent's `round_why` (`_wish_open`)."""
+        stop_command are its (`_serving_not`)."""
         if self._background_offered(ctx):
             goes_on = self._goes_on(ctx)
             for one in (s["function"] for s in schemas):
@@ -187,8 +186,6 @@ class AtWorkMixin:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
                 run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
-        if self._wish_open(ctx):
-            chat_candidates.offered(self, ctx, [s["function"] for s in schemas])
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Whether this run_command runs in the background (`_command_later`): asked with

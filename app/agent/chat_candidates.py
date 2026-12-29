@@ -216,7 +216,7 @@ STEERED = (
 # Said with every score KOLONİ tells: the order's, and one alone's (`ONLY_ONE`).
 OWN_SCORE = "A score is printed by the candidate's own code on its own branch."
 # Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
-# a candidate opened later joins the round. A later round of an `/evolve` ends with it (`_order`).
+# a candidate opened later joins the round. A round of an `/evolve` ends with it (`_order`).
 ONLY_ONE = (
     "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give for "
     "one. Its work waits on its card."
@@ -313,6 +313,11 @@ KEPT_TOLD = " KOLONİ put each way's score, place and branch under it, from its 
 FAILED, STOPPED_WAY = "it failed", "it was stopped before its end"  # (`Wish.ways`: why not)
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Candidates were not opened in this answer: the Orchestrator answered without them."
+# ... where it opened others (`joins`).
+OTHERS_OPENED = (
+    "Candidates were not opened in this answer: an agent that only looks at work, or gets no "
+    "branch of its own, is none."
+)
 
 
 @dataclass
@@ -333,7 +338,7 @@ class Wish:
     role: str = ""
     stopped: bool = False  # (one of them cancelled with its turn: no next round)
     deciding: bool = False  # (a round done, another allowed: the Orchestrator's word, `NEXT_ROUND`)
-    over: set[str] = field(default_factory=set)  # (its turns ended before it was deciding)
+    apart: set[str] = field(default_factory=set)  # (opened while deciding, no round: `no_round`)
     keeps: bool = False  # (its Orchestrator has `remember`: `KEEP`)
     ways: list[dict] = field(default_factory=list)  # (each round's, as measured: `_ways`)
     heads: set[str] = field(default_factory=set)  # (the turns that began it, once it has an order)
@@ -443,7 +448,7 @@ def beside(runner: "AgentRunner", cid: str) -> str | None:
     """What an answer to another message of the user's is told of the chat's round at work; None:
     none is."""
     wish = at_work_in(runner, cid)
-    if wish is None:
+    if wish is None or wish.deciding:
         return None
     names = ", ".join(_shown(runner, wish, one) for one in wish.opened)
     return BESIDE.format(names=names, change=CHANGE.format(list=_told_list(wish)))
@@ -577,16 +582,6 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
     return WISH_TOLD.format(how=how, count=count, first=first)
 
 
-def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
-    """`_at_work_offered`'s part in a turn whose message asked for candidates: an `/evolve`'s
-    spawn_agent takes `round_why`, in round 1 too - a CLI's tools stay as they were at its
-    answer's start, and a round's order may reach that answer."""
-    wish = of_run(runner, ctx.run_id)
-    for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
-        if wish is not None and wish.kind == "evolve":
-            spawn["parameters"]["properties"]["round_why"] = ROUND_WHY
-
-
 def _only_looks(session: Session, name: str) -> bool:
     """Whether a role looks at work and does none: one of the Check category - those whose agents
     report findings (`_tells_findings`) - with no tool that writes a file. (A Tester has commands,
@@ -609,6 +604,9 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     wish = of_run(runner, ctx.run_id)
     if wish is None or ctx.depth:
         return child
+    why = _why((args or {}).get("round_why"))
+    if wish.deciding:
+        wish.apart.add(child.agent_id)
     if not wish.plans and (
         child.agent_id not in runner._on_branch or not can_change_things(child.tools)
     ):
@@ -617,8 +615,9 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         if not wish.plans and _only_looks(session, child.role):
             return child
     if wish.deciding:
-        if not (why := _why((args or {}).get("round_why"))):
+        if not why:
             return child
+        wish.apart.discard(child.agent_id)
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
@@ -639,11 +638,11 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
 
 
 def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
-    """`said` to the Orchestrator of an agent of its as it begins, and - an `/evolve` waits for its
-    word on another round - that this one opened none: it may have forgotten `round_why`."""
+    """`said` to the Orchestrator of an agent of its as it begins, and - opened while an `/evolve`
+    waited for its word on another round - that this one opened none (`Wish.apart`): it may have
+    forgotten `round_why`."""
     wish = of_run(runner, child.run_id)
-    waits = wish is not None and wish.deciding and child.depth == 1
-    return f"{said} {NO_ROUND}".strip() if waits else said
+    return f"{said} {NO_ROUND}".strip() if wish and child.agent_id in wish.apart else said
 
 
 def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, said: object) -> None:
@@ -759,11 +758,11 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     if finished:
         _on_card(runner, wish, child.agent_id, line)
     told = f"\n\n{line}"
-    # (However many the Orchestrator opened - no gate on the user's number -, two at least; a later
-    # round ends with one too: the evolve waits for its order.)
+    # (However many the Orchestrator opened - no gate on the user's number -, two at least; a round
+    # of an evolve ends with one too: the evolve waits for its order.)
     if not all(one in wish.done for one in wish.opened):
         return told
-    if len(wish.opened) >= 2 or wish.round > 1:
+    if len(wish.opened) >= 2 or wish.kind == "evolve":
         return told + "\n\n" + _order(runner, wish, child.run_id)
     scored = runner._scored.get(child.agent_id) or {}
     alone = ONLY_ONE
@@ -903,11 +902,6 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     wish.deciding = deciding
     if not deciding:
         _close(runner, wish)
-        return said
-    with runner._factory() as session:  # (none of these read the order: none decides - `ends`)
-        wish.over = set(
-            session.scalars(select(Run.id).where(Run.id.in_(wish.runs), Run.status.in_(TERMINAL)))
-        )
     return said
 
 
@@ -1086,16 +1080,14 @@ def _close(runner: "AgentRunner", wish: Wish) -> None:
 
 def ends(runner: "AgentRunner", run_id: str) -> None:
     """A turn ended: where it was a wish's message's and opened none of them, the chat says so and
-    the wish is let go (a later round's answer that opened none: the next answer may) - as it is
-    with Plan first on whatever it opened: its candidates were waited for in that answer."""
+    the wish is let go - as it is with Plan first on whatever it opened: its candidates were waited
+    for in that answer. One that waits for the Orchestrator's word on another round is let go once
+    nothing of it goes on (`_goes_on`), by what its last answer said."""
     deciding = of_run(runner, run_id)
-    if (
-        deciding is not None
-        and deciding.deciding
-        and run_id not in deciding.over
-        and not _unread(runner, deciding)
-    ):
-        status, words = _answer_of(runner, run_id)
+    if deciding is not None and deciding.deciding:
+        if _goes_on(runner, deciding, run_id):
+            return
+        status, words = _answer_of(runner, deciding)
         line = (
             EVOLVE_ENDED.format(n=deciding.round, rounds=deciding.rounds, why=_why(words))
             if status == "completed"
@@ -1106,32 +1098,62 @@ def ends(runner: "AgentRunner", run_id: str) -> None:
         return
     wish = _wishes(runner).get(run_id)
     if wish is not None and wish.round == 1 and not wish.opened:
-        runner._koloni_line(wish.cid, run_id, NOT_OPENED)
+        with runner._factory() as session:
+            others = session.scalar(
+                select(Agent.id).where(Agent.run_id == run_id, Agent.depth == 1).limit(1)
+            )
+        runner._koloni_line(wish.cid, run_id, OTHERS_OPENED if others else NOT_OPENED)
         _close(runner, wish)
     elif wish is not None and wish.plans:
         _close(runner, wish)
 
 
-def _unread(runner: "AgentRunner", wish: Wish) -> bool:
-    """Whether a report of the wish's turns waits to be read - left for one that ended, or held
-    for an answer at work (`_wake_due`): the answer it wakes reads the round's order and decides,
-    not the one that ends now."""
-    if any(cid == wish.cid and run in wish.runs for cid, run in runner._wake_due):
+def _goes_on(runner: "AgentRunner", wish: Wish, run_id: str) -> bool:
+    """Whether another answer may still give the Orchestrator's word, not the one of `run_id` that
+    ends: an agent of the wish's turns is at work (live, "I wait for the Tester" ended an evolve),
+    its report waits, or the answer that report woke has begun. The last of those agents ends its
+    turn as well (`_ended_living`): stopped, with no report to wake one, it is looked at here."""
+    if any(runner._living.get(one) for one in wish.runs) or _unread(runner, wish):
         return True
     with runner._factory() as session:
-        return any(
-            one.run_id in wish.runs for one in runner._waiting_notes(session, wish.cid, None)
+        return (
+            session.scalar(
+                select(Run.id)
+                .where(
+                    Run.id.in_(wish.runs) | Run.woken_by.in_(wish.runs),
+                    Run.id != run_id,
+                    Run.status.not_in(TERMINAL),
+                )
+                .limit(1)
+            )
+            is not None
         )
 
 
-def _answer_of(runner: "AgentRunner", run_id: str) -> tuple[str, str | None]:
-    """How the turn `run_id` ended, and the Orchestrator's last words in it: the why of an evolve
+def _unread(runner: "AgentRunner", wish: Wish) -> bool:
+    """Whether a report of the wish's turns waits to be read - left for one that ended, or held
+    for an answer at work (`_wake_due`): the answer it wakes reads the round's order and decides,
+    not the one that ends now. Not of an agent the user stopped: it wakes none."""
+    if any(cid == wish.cid and run in wish.runs for cid, run in runner._wake_due):
+        return True
+    with runner._factory() as session:
+        return not wish.runs.isdisjoint(session.scalars(runner._to_wake(wish.cid)))
+
+
+def _answer_of(runner: "AgentRunner", wish: Wish) -> tuple[str, str | None]:
+    """How the wish's last turn ended, and the Orchestrator's last words in it: the why of an evolve
     it ended (one stopped or failed decided nothing: `EVOLVE_CUT`)."""
     with runner._factory() as session:
-        return session.get_one(Run, run_id).status, session.scalar(
+        run = session.scalars(
+            select(Run)
+            .where(Run.id.in_(wish.runs))
+            .order_by(literal_column("runs.rowid").desc())
+            .limit(1)
+        ).one()
+        return run.status, session.scalar(
             select(Message.content)
             .join(Agent, Agent.id == Message.agent_id)
-            .where(Message.run_id == run_id, Message.role == "assistant", Agent.depth == 0)
+            .where(Message.run_id == run.id, Message.role == "assistant", Agent.depth == 0)
             .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
             .limit(1)
         )

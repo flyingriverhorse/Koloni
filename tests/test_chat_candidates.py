@@ -266,14 +266,18 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     # ...and each agent's own record says the round, which the Canvas reads.
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Coder 2"]) == ([1, 2], [1, 2]) and {*rounds["Lead"]} == {None}
-    # spawn_agent takes round_why all through the evolve (a CLI's tools stay as at its start).
-    offered = [
-        "round_why" in t["function"]["parameters"]["properties"]
-        for one in model.tool_args
-        for t in one
+    # spawn_agent takes round_why in the Orchestrator's every answer (a CLI's tools stay as at its
+    # start), and no other agent's.
+    offered = {
+        (
+            "round_why" in t["function"]["parameters"]["properties"],
+            "Your name here is" in str(sent[0]),
+        )
+        for sent, given in zip(model.calls, model.tool_args, strict=True)
+        for t in given
         if t["function"]["name"] == "spawn_agent"
-    ]
-    assert offered and all(offered), offered
+    }
+    assert offered == {(True, False), (False, True)}, offered
     assert not chat_candidates._wishes(client.app.state.runner)
 
 
