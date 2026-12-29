@@ -49,8 +49,9 @@ HEADINGS = ("Done", "Open work", "Known problems")
 REPORT_PROMPT = (
     "Begin the report, before anything else, with two or three plain sentences for somebody who "
     "reads no code: what came out, and what is missing or failed. No file names, code or technical "
-    "words in them. After them be as technical as the work needs: facts, commands, exit codes, "
-    "paths. End with three headings, each on a line of its own starting with ##: `## Done` "
+    "words in them. After them be as technical as the work needs: facts, commands and their "
+    "results, paths. End with three headings, each on a line of its own starting with ##: "
+    "`## Done` "
     "(what you did, and what you installed on this computer, 1-3 lines), `## Open work` (what is "
     "left or was not done; `nothing` where nothing is), `## Known problems` (errors met, what was "
     "not tested, what is unknown, each fault you saw outside your task - you do not mend those). "

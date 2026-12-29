@@ -62,7 +62,7 @@ def test_a_report_without_headings_gives_only_its_first_line():
 def test_what_a_report_is_asked_for_keeps_each_fact_under_the_headings():
     asked = handoff.REPORT_PROMPT
     assert asked.startswith("Begin the report, before anything else, with two or three plain")
-    assert "commands, exit codes, paths" in asked
+    assert "commands and their results, paths" in asked
     # The next agent and a pull request are given the headings alone (`parse`): a thing missing that
     # only the first sentences said would reach neither.
     at = [asked.index(f"`## {one}`") for one in handoff.HEADINGS]
