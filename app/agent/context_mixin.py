@@ -133,8 +133,8 @@ KEPT_ENGLISH = (
     "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
     "`| fixed:`, `| disputed:`, "
     + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
-    + " and the `nothing` under them, `Say:`, and the keys of JSON and StructuredOutput; for "
-    "nothing found write exactly `Findings: none`"
+    + ", `Say:`, and the keys of JSON and StructuredOutput; for nothing "
+    "found write exactly `Findings: none`"
 )
 
 ASK_PROMPT = (
