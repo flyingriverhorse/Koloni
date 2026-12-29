@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.memory import knowledge
+from app.memory import kept_pages, knowledge
 from app.toolbox import web
 from tests.conftest import scaled
 from tests.kept_helpers import OWN
@@ -214,7 +214,7 @@ def test_an_llms_full_txt_over_the_byte_cap_gives_way_to_the_sites_pages(monkeyp
     )
 
 
-def test_many_sections_leave_the_map_and_their_list_in_what_a_question_is_asked_with(
+def test_many_sections_leave_the_map_in_what_a_question_is_asked_with_and_not_their_list(
     monkeypatch, project_dir
 ):
     big = 50_000  # (some seventy slices, all written: a click past its cap)
@@ -235,8 +235,8 @@ def test_many_sections_leave_the_map_and_their_list_in_what_a_question_is_asked_
     record, _asked = deep(project_dir, kept)
     many = len(record["sections"])
     assert many > 60
-    told = knowledge.asked_of(str(project_dir), kept, "nothing of it")[0]["content"]
-    assert f"## What it offers\n- part {many + 1}" in told and "## Sections\n- guide/" in told
+    told = kept_pages.asked_of(str(project_dir), kept, "nothing of it")[0]["content"]
+    assert f"## What it offers\n- part {many + 1}" in told and "- guide/" not in told
     assert len(told) < 2 * knowledge.MAX_BRIEF
 
 

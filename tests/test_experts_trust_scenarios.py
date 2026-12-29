@@ -14,7 +14,7 @@ Contract:
 import asyncio
 import json
 
-from app.memory import knowledge
+from app.memory import kept_pages, knowledge
 from tests.test_experts_answering_scenarios import found_before
 from tests.test_experts_research_scenarios import searcher
 from tests.test_experts_scenarios import MD, OPEN, SITE, Site, asker, known, learn
@@ -252,8 +252,8 @@ def test_documents_of_another_major_version_are_warned_of(monkeypatch, project_d
     assert record["version"] == {"project": "1.4.2", "docs": "2"}
     assert knowledge.version_warning(record) == "docs are for v2, the project has v1.4.2"
     assert (
-        "Its docs are for v2, the project has v1.4.2: say so with each answer"
-        in (knowledge.asked_of(str(project_dir), known(), "refunds?")[0]["content"])
+        "Its docs are for v2, the project has v1.4.2: say so in your answer"
+        in (kept_pages.asked_of(str(project_dir), known(), "refunds?")[0]["content"])
     )
     assert knowledge.version_warning({"version": {"project": "2.3", "docs": "2"}}) is None
     # On the Sources page too.
