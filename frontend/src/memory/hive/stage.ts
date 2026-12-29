@@ -97,4 +97,3 @@ export function makeStage(
     },
   }
 }
-export type Stage = ReturnType<typeof makeStage>

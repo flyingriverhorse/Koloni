@@ -3,18 +3,7 @@ import { agent, command, convState, fileChange, question, run, toolCall, userMes
 import type { FileChange, Message, Run } from '../api/types'
 import { type AgentData, deriveGraph } from './deriveGraph'
 import { filesOf } from './stepRecord'
-import {
-  currentTurn,
-  frontTurn,
-  oneTurn,
-  startsNewTurn,
-  turnOf,
-  turnRows,
-  type TurnRow,
-  when,
-  workOf,
-  workText,
-} from './turns'
+import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnRows, type TurnRow, when, workOf, workText } from './turns'
 
 test('timestamps show the local day only after midnight, even within one batch', () => {
   const at = new Date(2026, 9, 5, 23, 59)
@@ -154,8 +143,6 @@ test('a turn with a working copy that was kept and is not decided yet says so - 
   // decided, or one whose folder is gone: nothing is kept any more
   expect(rows({ status: 'applied', kept_in: null })[0].kept).toBe(false)
   expect(rows({ status: 'interrupted', kept_in: null })[0].kept).toBe(false)
-  // a card of a turn at work is that turn waiting for you
-  expect(rows({ status: 'pending', kept_in: null })[0].kept).toBe(false)
 })
 
 test('the turn drawn is the newest one the user started, until they pick another', () => {
@@ -215,43 +202,6 @@ test('one turn’s graph has that turn’s nodes and lines and no other’s', ()
   // a turn a trigger started begins at the trigger's message
   expect(oneTurn(whole, 'n').nodes.map(n => n.id)).toEqual(['request:n', 'agent:n'])
   expect(oneTurn(whole, null)).toEqual({ nodes: [], edges: [] })
-})
-
-test('a comparison’s two sides are one turn: one row, one “You”, the two Leads under it', () => {
-  const sides = convState({
-    runs: [
-      run('x', 'completed'),
-      run('s1', 'completed', { compare_id: 'cmp' }),
-      run('s2', 'running', { compare_id: 'cmp' }),
-    ],
-    messages: [
-      userMessage('x', 'before'),
-      userMessage('s1', 'compare it'),
-      { ...userMessage('s2', 'compare it'), id: 'm-s2' },
-    ],
-    agents: [agent('x', 'completed'), agent('s1', 'completed'), agent('s2')],
-  })
-  const rows = turnRows(sides)
-  expect(rows.map(r => r.runId)).toEqual(['x', 's1'])
-  // (at work while either side is)
-  expect(rows[1]).toMatchObject({ text: 'compare it', ended: 'working' })
-  // Its work is both sides'.
-  const opened = convState({
-    ...sides,
-    agents: [...sides.agents, agent('s2', 'completed', { id: 'k2', depth: 1 })],
-    fileChanges: [fileChange('f', 's1'), fileChange('g', 's2', { path: 'b.py' })],
-  })
-  expect(turnRows(opened)[1]).toMatchObject({ agents: 1, files: 2 })
-  const own = oneTurn(deriveGraph(sides), currentTurn(rows, 's2'))
-  expect(own.nodes.map(n => n.id)).toEqual(['request:s1', 'agent:s1', 'agent:s2'])
-  expect(own.edges.map(e => e.id)).toEqual(['request:s1>agent:s1', 'request:s1>agent:s2'])
-  // The later side picked, with a turn after it: the comparison's turn, not the newest.
-  const later = convState({
-    ...sides,
-    runs: [...sides.runs, run('y', 'completed')],
-    messages: [...sides.messages, userMessage('y', 'after')],
-  })
-  expect(currentTurn(turnRows(later), turnOf(later, 's2'))).toBe('s1')
 })
 
 test('a turn with a secret’s card open waits for you, its agent at work', () => {

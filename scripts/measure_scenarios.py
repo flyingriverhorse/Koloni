@@ -337,7 +337,6 @@ def project_facts(folder: Path, first: str) -> dict:
 # What of a chat waits for the user (as the page's `waiting.ts` has it): the snapshot's list, the
 # status that says so, its name.
 WAITS = (
-    ("merges", "pending", "work to take in"),
     ("questions", "pending", "a question"),
     ("commands", "proposed", "a command to allow"),
     ("file_changes", "proposed", "a change to allow"),
@@ -359,7 +358,7 @@ def waiting(snapshot: dict) -> list[tuple[str, dict]]:
         *(
             ("work to take in", one)
             for one in snapshot["merges"]
-            if one["status"] != "pending" and one["kept_in"] and one["files"]
+            if one["kept_in"] and one["files"]
         ),
         *(
             ("a plan", one)

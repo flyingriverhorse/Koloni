@@ -321,7 +321,7 @@ def asked_of(make_client, project_dir, who, mode, request, before=()):
     def settled(s):
         return (
             any(c["status"] == "proposed" for c in s["file_changes"])
-            or any(c["status"] in ("proposed", "parked") for c in s["commands"])
+            or any(c["status"] == "proposed" for c in s["commands"])
             or any(c["status"] == "pending" and c["name"] != "spawn_agent" for c in s["tool_calls"])
             or s["runs"][-1]["status"] in ("completed", "failed", "cancelled")
         )
@@ -385,7 +385,7 @@ def switched(make_client, wait_run, project_dir, who):
         client,
         cid,
         lambda s: (
-            any(c["status"] in ("proposed", "parked") for c in s["commands"])
+            any(c["status"] == "proposed" for c in s["commands"])
             or s["runs"][-1]["status"] in ("completed", "failed", "cancelled")
         ),
         timeout=60,
@@ -500,7 +500,7 @@ def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
     def settled(s):
         return (
             any(c["status"] == "proposed" for c in s["file_changes"])
-            or any(c["status"] in ("proposed", "parked") for c in s["commands"])
+            or any(c["status"] == "proposed" for c in s["commands"])
             or any(c["status"] == "pending" and c["name"] != "spawn_agent" for c in s["tool_calls"])
             or s["runs"][-1]["status"] in ("completed", "failed", "cancelled")
         )

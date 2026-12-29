@@ -6,7 +6,6 @@ an earlier turn, and what the opener is told of how it ended (candidates: `candi
 
 import asyncio
 import contextlib
-import logging
 import re
 import tempfile
 from collections.abc import Callable, Coroutine
@@ -14,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, literal_column, or_, select
+from sqlalchemy import func, literal_column, select
 
 from app import git
 from app import memory as kept
@@ -46,7 +45,6 @@ from app.agent.words import (
 )
 from app.api.usage import over_limit, past_its_limit
 from app.checked import ledger
-from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -97,9 +95,6 @@ from app.workspace import project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
-
-log = logging.getLogger("app.agent")
-
 
 CLI_TEMP = _path_in_text(tempfile.gettempdir(), _SLASH + r"koloni-cli-[A-Za-z0-9_]+")
 
@@ -1145,19 +1140,13 @@ class SpawnMixin(OpenHereMixin):
         return child, paid
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
-        """The sub-agents a turn's allowance (`spawn_max_agents`) counts: not a look KOLONİ opened
-        itself before 0.2.0 (on record in an older chain). (One declined on its card before 0.2.1
-        is of an earlier turn: a restart ended every turn it could be in.)"""
-        looks = ledger.calls_named(PROOF_CALL)
+        """The sub-agents a turn's allowance (`spawn_max_agents`) counts. (One declined on its card
+        before 0.2.1 is of an earlier turn: a restart ended every turn it could be in.)"""
         return (
             session.scalar(
                 select(func.count())
                 .select_from(Agent)
-                .where(
-                    Agent.run_id == run_id,
-                    Agent.depth > 0,
-                    or_(Agent.tool_call_id.is_(None), Agent.tool_call_id.not_in(looks)),
-                )
+                .where(Agent.run_id == run_id, Agent.depth > 0)
             )
             or 0
         )

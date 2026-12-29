@@ -167,7 +167,7 @@ def test_a_project_notes_knowledge_of_0_1_9_is_not_listed(client, project_dir):
     with client.app.state.session_factory() as session:
         row = ProjectKnowledge(
             project_id=pid,
-            topic=project_notes.TOPIC,
+            topic="Project notes",
             sources=[knowledge.NOTES],
             max_pages=1000,
             removed=[],

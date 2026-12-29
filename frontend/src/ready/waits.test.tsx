@@ -317,12 +317,11 @@ const taking: Merge = {
   id: 'k',
   run_id: 'r',
   agent_id: 'r',
-  status: 'pending',
+  status: 'kept',
   files: [
     { path: 'a.txt', kind: 'new', state: 'ready', whole: false, diff: '', additions: 1, deletions: 0, note: null },
   ],
   kept_in: 'C:/koloni/kept',
-  check: null,
   commit: null,
   created_at: at(1),
   decided_at: null,
@@ -482,16 +481,16 @@ test('every kind of card that waited on the page before waits here, by turns, wi
     id: 'g',
     run_id: 'r',
     agent_id: 'r',
-    status: 'pending',
+    status: 'kept',
     files: [
       { path: 'a.txt', kind: 'new', state: 'ready', whole: false, diff: '', additions: 1, deletions: 0, note: null },
     ],
-    kept_in: null,
-    check: null,
+    kept_in: 'C:/koloni/kept',
     commit: null,
     created_at: at(1),
     decided_at: null,
     branch,
+    taken: { waits: true, by: null, said: null },
   }
   const other = (id: string, over: Partial<ConvState>) =>
     convState({ conversation: { ...conversation, id, title: `Chat ${id}` }, ...over })

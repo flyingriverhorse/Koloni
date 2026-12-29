@@ -172,7 +172,7 @@ def test_a_link_git_tracks_anew_is_seen_once_the_index_changes(repo, outside):
 
 
 def test_the_list_and_a_lead_stay_under_the_commands_own_limit():
-    # (`LEADS_UNASKED` holds them to it: a longer list would card every line of the folder)
+    # (past it the judge is shown the list cut: `risk_judge.look_facts`)
     cut = len(" …cut; ")
     most = len(link_reads.LISTED) + link_reads.MOST_SHOWN * (link_reads.SHOWN_CHARS + cut)
     most += len("; and 99999 more") + 1 + link_reads.LEAD_CHARS + cut

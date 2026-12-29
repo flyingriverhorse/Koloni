@@ -434,7 +434,7 @@ export function CanvasView({
 }: Props) {
   const conversationId = state?.conversation.id
   const rows = useMemo(() => (state ? turnRows(state) : []), [state])
-  // (A comparison's later side is picked as the turn it is drawn in.)
+  // (An answer a report woke is picked as the turn it is drawn in.)
   const current = currentTurn(rows, state && turnId ? turnOf(state, turnId) : frontTurn(rows))
   // The topic of the message drawn: of the user's own, it is renamed from Recent.
   const topicId = state?.runs.find(run => run.id === current)?.topic_id

@@ -283,11 +283,7 @@ def _decide(client, runner, dice, picks, met: list):
         except RuntimeError:  # it changed while it was read from this thread
             return []
 
-    sent = [
-        client.post(f"/api/merges/{one}/{'approve' if dice.random() < 0.7 else 'reject'}")
-        for one in some(runner._merge_decisions)
-    ]
-
+    sent = []
     for one in some(runner._answers):
         with client.app.state.session_factory() as session:
             asked = session.get(Question, one)

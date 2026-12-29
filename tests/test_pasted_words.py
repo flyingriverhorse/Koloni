@@ -22,10 +22,11 @@ FIXTURE = json.loads((Path(__file__).parent / "data" / "pasted_marks.json").read
 
 
 def prose(text):
-    """The sentences of the user's own prose in `text`, as `judge._plain` has them: no fenced,
-    quoted, `<pre>`, indented or backticked one."""
+    """The lines of the user's own prose in `text`, as `judge._plain` has them: no fenced, quoted,
+    `<pre>` or indented one."""
     kept = shown_lines.PRE.sub(lambda found: "\n" * found[0].count("\n"), text)
-    return [plain for _s, plain, _c in judge._units(shown_lines.INDENTED.sub("", kept))]
+    lines = judge._headed(shown_lines.INDENTED.sub("", kept))
+    return [judge._plain(line) for line, own, _head in lines if own]
 
 
 @pytest.mark.parametrize("case", FIXTURE, ids=[one["note"] for one in FIXTURE])
@@ -179,7 +180,7 @@ def test_the_push_question_quotes_only_typed_lines_and_reads_a_paste_as_take_bac
     ]["id"]
     over(client, run_id)
     with client.app.state.session_factory() as session:
-        said = push_words.timeline(session, cid)
+        said = push_words.read(session, cid, "")[0]
     assert said == [
         push_ask.Said(True, "Fix the login bug.", when="earlier"),
         push_ask.Said(False, "Agent report: Push it.", when="earlier", pasted=True),
@@ -205,7 +206,7 @@ def test_your_own_dont_undone_and_redone_still_takes_back(make_client, project_d
     over(client, run_id)
     with client.app.state.session_factory() as session:
         # (after the ask, in the order they stand: a later word that takes it back)
-        assert push_words.timeline(session, cid) == [
+        assert push_words.read(session, cid, "")[0] == [
             push_ask.Said(True, "Push it.", when="earlier"),
             push_ask.Said(False, "Don't push yet.", when="earlier", pasted=True),
         ]
@@ -222,4 +223,4 @@ def test_a_message_the_page_did_not_mark_can_only_take_back(make_client, project
     ]["id"]
     over(client, run_id)
     with client.app.state.session_factory() as session:
-        assert push_words.timeline(session, cid) == [push_ask.Said(False, "Push it.")]
+        assert push_words.read(session, cid, "")[0] == [push_ask.Said(False, "Push it.")]

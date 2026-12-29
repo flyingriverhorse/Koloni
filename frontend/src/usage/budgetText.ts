@@ -21,14 +21,6 @@ export const SEVERAL = 'Your prices are in more than one currency: the budget is
 export const inNearest = (budget: Budget) =>
   several(budget) ? ` in ${budget.currency} (held for each currency on its own)` : ''
 
-/** Where the budget is set, the currency it is in now: " - now USD"; with several, each named. */
-export const nowIn = (spend: Budget | null) =>
-  spend && several(spend)
-    ? ` - now ${spend.currencies.join(' and ')}, the budget held for each on its own`
-    : spend?.currency
-      ? ` - now ${spend.currency}`
-      : ''
-
 /** What the budget's meter in the top bar and the bell's note say at 80%: and, over it, what that means for the next message.
  *  A spend known only in part is the least it was: what is left is then the most. */
 export function budgetWarning(budget: Budget) {

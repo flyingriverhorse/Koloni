@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app.workspace import Workspace, WorkspaceError, opened, outside_folder
+from app.workspace import Workspace, WorkspaceError, opened
 from tests.conftest import set_settings
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
@@ -63,7 +63,7 @@ def pending(client, cid, name="read_file"):
 def test_a_folder_that_holds_a_secret_is_not_listed_nor_walked_into(home, project_dir):
     for holder in (home, home.parent, home / ".config"):
         with pytest.raises(WorkspaceError, match="never opened"):
-            outside_folder(str(holder))
+            opened(str(holder))
     # and should one get on a list by another way, a search in it does not go in there
     (home.parent / "shared.txt").write_text("SECRETLINE too, but not a secret")
     ws = Workspace(project_dir, also=[home.parent])

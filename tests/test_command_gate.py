@@ -3,7 +3,7 @@
 Round 2 cured over-asks by narrowing what recognised a harm, and each narrow recogniser failed
 open where it missed: commands 650e22a asked about ran with no card. `command_gate.json` holds
 each line's verdict as 650e22a gave it - the reviewers' probe lines, the briefs' lines and the
-command tests' strings - and HEAD must give at least that: `harm_class` (none < soft < always),
+command tests' strings - and HEAD must give at least that: a harm where it had one (`harms`),
 a card from `copy_reason` in a copy with links, `installs()`, `web_off_reason` with
 http_request off (review round 4). A line meant to go down (an
 over-ask cured) is in its `allow`, with why; a known regression still open, in its `xfail`; a
@@ -24,7 +24,6 @@ from app.shell import commands, web_reach
 from app.workspace import copies
 
 GATE = json.loads(Path(__file__).with_name("command_gate.json").read_text(encoding="utf-8"))
-RANK = {"": 0, "soft": 1, "always": 2}
 
 
 def spellings(path: str) -> dict[str, str]:
@@ -68,14 +67,14 @@ def tokens(tmp_path: Path) -> dict[str, str]:
     return {**found, "<la_rel>": rel, "<la_rel|fwd>": rel.replace("\\", "/"), "<la>": local}
 
 
-def verdict(line: str, tmp_path: Path) -> tuple[int, bool, bool, bool]:
+def verdict(line: str, tmp_path: Path) -> tuple[bool, bool, bool, bool]:
     project, runtime = tmp_path / "proj", tmp_path / "runtime"
     own = copies.folders(runtime)[0] / "a" / "tree"
     card = commands.copy_reason(
         line, True, str(project), runtime, own, ".", [str(project), str(tmp_path / "wt" / "x")]
     )
     return (
-        RANK[commands.harm_class(line)],
+        bool(commands.harms(line)),
         bool(card),
         bool(commands.installs(line)),
         bool(web_reach.web_off_reason(line, ["http_request"])),
@@ -91,9 +90,18 @@ def test_no_command_is_asked_less_than_650e22a_asked_it(tmp_path, monkeypatch):
         if win32 and sys.platform != "win32" or template in GATE["allow"]:
             continue
         line = re.sub(r"<[a-z_]+(?:\|[a-z]+)?>", lambda m: values.get(m[0], m[0]), template)
-        harm = max(harm, 1) if template in GATE["up"] else harm  # (meant to go up: harm at least)
+        harm = harm or template in GATE["up"]  # (meant to go up)
         now = verdict(line, tmp_path)
-        if now[0] < harm or card and not now[1] or install and not now[2] or web and not now[3]:
+        if (
+            harm
+            and not now[0]
+            or card
+            and not now[1]
+            or install
+            and not now[2]
+            or web
+            and not now[3]
+        ):
             below.append(template)
     xfail = set(GATE["xfail"])
     regressed = [line for line in below if line not in xfail]
@@ -150,9 +158,7 @@ def test_a_judged_line_is_never_ordinary():
 def test_a_runners_programs_own_words_are_no_harm_and_run_no_other_program():
     # (k-okuyucu-3 round 4: `uv run ruff format .` is ruff's - no harm, nor another program run)
     asked = [
-        line
-        for line in GATE["own_words"]
-        if commands.harm_class(line) or commands.runs_another(line)
+        line for line in GATE["own_words"] if commands.harms(line) or commands.runs_another(line)
     ]
     assert not asked, "\n".join(asked)
 
