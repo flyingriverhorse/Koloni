@@ -30,7 +30,7 @@ import { openWork } from '../ready/ready'
 import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
-import { candidatesArgs } from './candidates'
+import { bestArgs } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
 import { type Start, startOf, whoLooks } from './levels'
 import { Earlier } from './Earlier'
@@ -534,7 +534,7 @@ export function ChatPanel(panel: PanelProps) {
         judge={appSettings?.full_auto_judge}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         ownCheck={whoLooks(chosen)}
-        candidates={candidatesHere(conv, roles, opensNone, appSettings)}
+        best={bestHere(conv, roles, opensNone, appSettings)}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open the Work page.
         waits={{ count: elsewhere, onOpen: () => openWork() }}
         model={modelPicker(conv, providers, roles, start)}
@@ -557,19 +557,19 @@ function spokenOf() {
   return { spoken: { style: style.trim() } }
 }
 
-/** The wish a message's `/candidates` or `/evolve` asks for, as the field the server takes; {} for any other message. */
+/** The wish a message's `/best` asks for, as the field the server takes; {} for any other message. */
 function wishOf(content: string) {
-  const wish = candidatesArgs(content)
-  return wish ? { candidates: wish } : {}
+  const best = bestArgs(content)
+  return best ? { best } : {}
 }
 
 /**
- * Where a message's Candidates may be asked for, and Settings' bounds to say: not in a plain chat (each works in a copy of
+ * Where a message's `/best` may be asked for, and Settings' bounds to say: not in a plain chat (each works in a copy of
  * the folder), nor where the chat's Orchestrator opens no agents (the Lead role has no spawn_agent, or `opensNone`: it
  * is off on the Tools page) - as the server refuses them; what the page cannot know (a CLI that cannot open agents),
  * the server's refusal says. Settings not read yet: no number said.
  */
-function candidatesHere(conv: ConvState | null, roles: Role[], opensNone: boolean, settings: AppSettings | null) {
+function bestHere(conv: ConvState | null, roles: Role[], opensNone: boolean, settings: AppSettings | null) {
   const lead = roles.find(role => role.name === 'Lead')
   return {
     off: !conv?.conversation.project_id

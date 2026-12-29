@@ -1,7 +1,7 @@
 """What the user says to a turn and its agents while they work: a message (`MessageIn`, with
 what is asked of its spoken answer) and a word to one agent (`TellIn`)."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
@@ -22,20 +22,19 @@ class SpokenIn(BaseModel):
     style: str = Field("", max_length=300)
 
 
-class CandidatesWish(BaseModel):
-    """The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
+class BestWish(BaseModel):
+    """The user's wish for the best way (`/best`): the Orchestrator picks the role
     and the models, and how many unless `most` - the user's own number, never changed by it.
     Unknown fields are refused."""
 
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["candidates", "evolve"]
     most: int | None = Field(None, ge=2, le=5, strict=True)
 
 
 class MessageIn(BaseModel):
     """A message the user sends to a chat: its `content` (empty only with attachments) and,
     optionally, a spoken answer, the topic it goes on in, attachments, whether to send it
-    into the turn at work (`now`), and the user's wish for candidates (`candidates`)."""
+    into the turn at work (`now`), and the user's wish for the best way (`best`)."""
 
     content: str
     # Asked for: the lead ends its answer with a line to say aloud, taken off into `spoken`.
@@ -54,7 +53,7 @@ class MessageIn(BaseModel):
     # The level the page's box showed as Send was pressed: a chat above it takes nothing (409).
     shown_level: PermissionMode | None = None
     # The app's own page only (it fans out agent runs): the turn's Orchestrator opens candidates.
-    candidates: CandidatesWish | None = None
+    best: BestWish | None = None
     # Where the page wrote `content` around the user's words (Fix it): those words alone, "" for
     # none - the request the fix rounds read (`Message.typed`); from no page, read as none.
     typed: str | None = Field(None, max_length=20_000)

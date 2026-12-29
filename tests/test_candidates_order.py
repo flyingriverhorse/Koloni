@@ -1,4 +1,4 @@
-"""KOLONİ's gate and order of the chat's candidates (`/candidates`, `/evolve`): one that did not
+"""KOLONİ's gate and order of the chat's candidates (`/best`): one that did not
 finish or changed nothing is out; the rest go by what KOLONİ measured alone - the score, then the
 smaller change, then the one opened first -, told the Orchestrator as fact, which picks; no fact of a
 change (a test file changed, a file that steers the tests) moves one. A candidate's name is said as

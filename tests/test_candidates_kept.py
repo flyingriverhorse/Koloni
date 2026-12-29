@@ -1,4 +1,4 @@
-"""What a chat's /candidates and /evolve found out stays in the project's memory (0.2.3): the
+"""What a chat's /best found out stays in the project's memory (0.2.3): the
 Orchestrator is asked once, with the last order, for one sentence of its own, and KOLONİ puts what it
 measured of each way under it (`chat_candidates.tried`, `around.Around.ways`)."""
 
@@ -52,7 +52,7 @@ def test_the_sentence_is_asked_for_once_and_koloni_puts_its_own_facts_under_it(
         make_client, wait_run, project_dir, [also, keeps(), text("kept"), text("a later chat")]
     )
     saw = lead_saw(model)
-    assert saw.count(f"Before your last message, {ASKED}") == 1
+    assert saw.count(f"{chat_candidates.KEEP_IF_OVER} {ASKED}") == 1
     assert not any(ASKED in line for line in said(client, cid))  # (the user is not told of it)
     assert "KOLONİ put each way's score, place and branch under it" in saw
     pid = client.get("/api/projects").json()[0]["id"]
@@ -170,7 +170,7 @@ def test_an_evolves_sentence_has_every_round_and_its_candidates_keep_none(
     )
     cid = chat(client, project_dir)
     set_settings(client, evolve_rounds=2)
-    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    wait_run(client, cid, send(client, cid, 2), 30)
     for at, gate in enumerate(gates[:2], 1):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -204,9 +204,7 @@ def test_an_evolves_sentence_has_every_round_and_its_candidates_keep_none(
 
 
 def test_no_place_is_said_without_a_score_and_equal_scores_are_tied():
-    _said, _notes, wish = round_of(
-        "candidates", {"A": (62, []), "B": (None, []), "C": (62, None), "D": (10, [])}
-    )
+    _said, _notes, wish = round_of({"A": (62, []), "B": (None, []), "C": (62, None), "D": (10, [])})
     assert [(one["name"], one["place"], one["tied"]) for one in wish.ways] == [
         ("A", 1, True),
         ("C", 2, True),
@@ -220,6 +218,6 @@ def test_no_place_is_said_without_a_score_and_equal_scores_are_tied():
 def test_it_is_asked_only_of_one_that_can_keep_it_and_not_after_a_stop():
     for keeps_, stopped, asked in ((True, False, True), (False, False, False), (True, True, False)):
         wish_said, _notes, _wish = round_of(
-            "candidates", {"A": (62, []), "B": (10, [])}, keeps=keeps_, stopped=stopped
+            {"A": (62, []), "B": (10, [])}, keeps=keeps_, stopped=stopped
         )
         assert (chat_candidates.KEEP[7:60] in wish_said) is asked, (keeps_, stopped)

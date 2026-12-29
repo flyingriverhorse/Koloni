@@ -1,4 +1,4 @@
-"""Candidates and Evolve in the user's plain words (0.2.3): try_ways starts, in the answer at work,
+"""Best way in the user's plain words (0.2.3): try_ways starts, in the answer at work,
 the round their command starts - the same checks, the same wish. The model reads the words; KOLONİ
 holds which answer may start it, and how many."""
 
@@ -44,21 +44,20 @@ from tests.test_take_in_scenarios import needs_git
 from tests.test_wake_scenarios import settled
 
 
-def ways(kind="candidates", count=None, id="w"):
-    return call("try_ways", {"kind": kind, **({"count": count} if count is not None else {})}, id)
+def ways(count=None, id="w"):
+    return call("try_ways", {"count": count} if count is not None else {}, id)
 
 
 @needs_git
-@pytest.mark.parametrize("kind", ["candidates", "evolve"])
 @pytest.mark.parametrize("by", ["command", "words"])
 def test_started_in_words_it_is_the_round_the_command_starts(
-    make_client, wait_run, project_dir, by, kind
+    make_client, wait_run, project_dir, by
 ):
     gates = [Gate(), Gate()]
     client, model = make_client(
         {
             "Lead": [
-                *([step(ways(kind, 2))] if by == "words" else []),
+                *([step(ways(2))] if by == "words" else []),
                 opened(2),
                 *[text("at work"), text("one back"), text("both back")],
             ],
@@ -68,12 +67,10 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     )
     cid = in_git(client, project_dir)
     set_settings(client, evolve_rounds=3)
-    run_id = say(client, cid, "try it two ways") if by == "words" else send(client, cid, kind, 2)
+    run_id = say(client, cid, "try it two ways") if by == "words" else send(client, cid, 2)
     snap = wait_run(client, cid, run_id, 30)
     (wish,) = chat_candidates._wishes(client.app.state.runner).values()
-    assert (wish.kind, wish.most, wish.rounds, wish.plans, len(wish.opened)) == (
-        *(kind, 2, 3 if kind == "evolve" else 1, False, 2),
-    )
+    assert (wish.most, wish.rounds, wish.plans, len(wish.opened)) == (2, 3, False, 2)
     if by == "words":
         ((status, result),) = said_by(snap, "try_ways")
         assert status == "succeeded" and "2 (the user's number)" in result, result
@@ -83,11 +80,10 @@ def test_started_in_words_it_is_the_round_the_command_starts(
         back(client, cid, gate, at)
     assert "1. Coder 2 (score 30" in lead_saw(model)
     lines = said(client, cid)
-    what = "Evolve" if kind == "evolve" else "Candidates"
-    assert lines.count(f"{what} started by the Orchestrator.") == (by == "words")
-    assert any(line.startswith("KOLONİ's order of the 2 candidates") for line in lines), lines
+    assert lines.count("Best way started by the Orchestrator.") == (by == "words")
+    assert any(line.startswith("Best way: round 1, two ways tried.") for line in lines), lines
     assert all(card.taken["measured"] for card in cards(client, cid).values())
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner))  # (an evolve's too)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
 
 
 def in_a_woken_answer(make_client, wait_run, project_dir, lead, *sizes, **settings):
@@ -119,8 +115,8 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
         wait_run,
         project_dir,
         [
-            *[step(ways("candidates", 2)), opened(2), text("at work"), text("one back")],
-            *[keeps(), step(ways("candidates", 2, "w2")), text("kept, and no other after all")],
+            *[step(ways(2)), opened(2), text("at work"), text("one back")],
+            *[keeps(), step(ways(2, "w2")), text("kept, and no other after all")],
         ],
         *(5, 30),
     )
@@ -129,8 +125,11 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
     assert (status, again) == ("succeeded", "succeeded"), (result, then)
     assert "with spawn_agent" in result, result
     lines = said(client, cid)
-    assert lines.count("Candidates started by the Orchestrator.") == 2, lines
-    assert sum(line.startswith("KOLONİ's order of the 2 candidates") for line in lines) == 1, lines
+    assert lines.count("Best way started by the Orchestrator.") == 2, lines
+    # (The second ended the first, whose round waited for that word.)
+    (at,) = [at for at, line in enumerate(lines) if line.startswith("Best way: round 1, two ")]
+    ended = "Best way ended after round 1 of 4 by the Orchestrator."
+    assert lines[at + 1 :][:2] == [ended, "Best way started by the Orchestrator."], lines
     # The answer the first report woke is told of the round, as its own turns are.
     assert "candidates are at work" in str(model.calls_of["Lead"][5]), lines
     # What was kept has KOLONİ's own record of the ways under it.
@@ -146,35 +145,33 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
 def test_a_round_of_one_that_is_done_makes_way_for_the_next_jobs(
     make_client, wait_run, project_dir
 ):
-    """One candidate alone has no order, and its round stays open for another: the next job's is a
-    round of its own, not "wait for its report"."""
+    """One candidate alone is done, and its round stays open for another: the next job's ends it and
+    is a round of its own, not "wait for its report"."""
     client, _model, cid = in_a_woken_answer(
         make_client,
         wait_run,
         project_dir,
         [
-            *[step(ways("candidates", 2)), opened(1), text("one at work")],
-            *[step(ways("candidates", 2, "w2")), opened(2), text("two at work")],
+            *[step(ways(2)), opened(1), text("one at work")],
+            *[step(ways(2, "w2")), opened(2), text("two at work")],
             *[text("one back"), text("done")],
         ],
         *(5, 12, 40),
     )
     _first, (status, result) = said_by(settled(client, cid, 30), "try_ways")
-    assert status == "succeeded" and result.startswith("Candidates started: "), result
-    order = [line for line in said(client, cid) if line.startswith("KOLONİ's order of")]
-    assert len(order) == 1 and "order of the 2 candidates" in order[0], order
+    assert status == "succeeded" and result.startswith("Best way started: "), result
+    order = [line for line in said(client, cid) if line.startswith("Best way: round 1, ")]
+    assert ["one way tried" in order[0], "two ways tried" in order[1]] == [True, True], order
 
 
 @needs_git
-def test_an_evolve_an_answer_a_report_woke_started_has_its_next_round(
-    make_client, wait_run, project_dir
-):
+def test_one_an_answer_a_report_woke_started_has_its_next_round(make_client, wait_run, project_dir):
     client, _model, cid = in_a_woken_answer(
         make_client,
         wait_run,
         project_dir,
         [
-            *[step(ways("evolve", 2)), opened(2), text("round 1 at work"), text("one back")],
+            *[step(ways(2)), opened(2), text("round 1 at work"), text("one back")],
             *[step(*spawns(2, 2, round_why="12 is far from 80")), text("round 2 at work")],
             *[text("one back"), text("done")],
         ],
@@ -182,19 +179,20 @@ def test_an_evolve_an_answer_a_report_woke_started_has_its_next_round(
         evolve_rounds=2,
     )
     lines = said(client, cid)
-    assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80." in lines, lines
-    assert "Evolve round 2 of 2 (/evolve): best 40, before the evolve " in "\n".join(lines), lines
+    assert "Best way: round 2 of 2 opened by the Orchestrator - 12 is far from 80." in lines, lines
+    (second,) = [line for line in lines if line.startswith("Best way: round 2, two ways tried.")]
+    assert "At the start " in second and "Coder made it 40" in second, lines
     assert not chat_candidates._wishes(client.app.state.runner)
 
 
 @needs_git
-def test_with_no_measure_command_evolve_has_its_rounds(make_client, wait_run, project_dir):
-    client, _model = make_client([step(ways("evolve")), text("Shall I?")])
+def test_with_no_measure_command_it_has_its_rounds(make_client, wait_run, project_dir):
+    client, _model = make_client([step(ways()), text("Shall I?")])
     cid = in_git(client, project_dir, measure=None)
     snap = wait_run(client, cid, say(client, cid, "keep at it until it is fast"), 30)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and "up to 4 rounds" in result, result
-    assert said(client, cid)[0] == "Evolve started by the Orchestrator."
+    assert said(client, cid)[0] == "Best way started by the Orchestrator."
     # (it opened none after all: the chat says so, as after the command)
     until_true(lambda: chat_candidates.NOT_OPENED in said(client, cid))
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
@@ -204,14 +202,13 @@ def test_with_no_measure_command_evolve_has_its_rounds(make_client, wait_run, pr
 @pytest.mark.parametrize(
     ("args", "why"),
     [
-        ({"kind": "compare"}, "kind: candidates or evolve"),
-        ({"kind": "candidates", "count": 1}, "count: a whole number, 2 or more"),
-        ({"kind": "candidates", "count": True}, "count: a whole number, 2 or more"),
-        ({"kind": "candidates", "count": "3"}, "count: a whole number, 2 or more"),
-        ({"kind": "candidates", "count": 4}, chat_candidates.ABOVE_SETTINGS.format(n=4, most=3)),
+        ({"count": 1}, "count: a whole number, 2 or more"),
+        ({"count": True}, "count: a whole number, 2 or more"),
+        ({"count": "3"}, "count: a whole number, 2 or more"),
+        ({"count": 4}, chat_candidates.ABOVE_SETTINGS.format(n=4, most=3)),
     ],
 )
-def test_a_wrong_kind_or_number_starts_nothing(make_client, wait_run, project_dir, args, why):
+def test_a_wrong_number_starts_nothing(make_client, wait_run, project_dir, args, why):
     client, _model = make_client([step(call("try_ways", args, "w")), text("Well.")])
     cid = in_git(client, project_dir)
     snap = wait_run(client, cid, say(client, cid), 30)
@@ -222,7 +219,7 @@ def test_a_wrong_kind_or_number_starts_nothing(make_client, wait_run, project_di
 
 @needs_git
 def test_a_second_start_in_one_answer_starts_nothing(make_client, wait_run, project_dir):
-    client, _model = make_client([step(ways()), step(ways("evolve", id="w2")), text("Well.")])
+    client, _model = make_client([step(ways()), step(ways(id="w2")), text("Well.")])
     cid = in_git(client, project_dir)
     snap = wait_run(client, cid, say(client, cid), 30)
     ((first, _), (second, result)) = said_by(snap, "try_ways")
@@ -317,7 +314,7 @@ def test_the_work_of_an_approved_plan_may_start_it(make_client, wait_run, projec
     assert any(m["content"].startswith(PLAN_GO) for m in snap["messages"] if m["run_id"] == work)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and "with spawn_agent" in result, result
-    assert "Candidates started by the Orchestrator." in said(client, cid)
+    assert "Best way started by the Orchestrator." in said(client, cid)
 
 
 def test_an_orchestrator_that_opens_no_agents_is_refused_as_the_command_is(
@@ -336,7 +333,7 @@ def test_an_orchestrator_that_opens_no_agents_is_refused_as_the_command_is(
 
 @needs_git
 def test_two_in_one_step_start_one_round(make_client, wait_run, project_dir):
-    both = step(ways("candidates", 2, "w1"), ways("evolve", 2, "w2"))
+    both = step(ways(2, "w1"), ways(2, "w2"))
     client, _model = make_client([both, text("x")])
     cid = in_git(client, project_dir)
     snap = wait_run(client, cid, say(client, cid), 30)
@@ -349,14 +346,11 @@ def test_two_in_one_step_start_one_round(make_client, wait_run, project_dir):
 
 
 @needs_git
-@pytest.mark.parametrize("kind", ["candidates", "evolve"])
-def test_called_after_the_users_own_command_it_is_a_quiet_yes(
-    make_client, wait_run, project_dir, kind
-):
-    # Live (26 Dec 2026): luna and fusion call it after /candidates, and the chat showed a failure.
-    client, _model = make_client([step(ways(kind, 2)), text("x")])
+def test_called_after_the_users_own_command_it_is_a_quiet_yes(make_client, wait_run, project_dir):
+    # Live (26 Dec 2026): luna and fusion call it after the command, and the chat showed a failure.
+    client, _model = make_client([step(ways(2)), text("x")])
     cid = in_git(client, project_dir)
-    snap = wait_run(client, cid, send(client, cid, kind, 2), 30)
+    snap = wait_run(client, cid, send(client, cid, 2), 30)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded", result
     assert "open 2 (the user's number) of it at once with spawn_agent" in result, result
@@ -369,7 +363,6 @@ def test_every_cli_has_it_and_is_told_why_not(chat, kind, native):  # noqa: F811
     assert chat.stand.record()["stdin"].count(told) == 1
     if (kind, native) != ("claude", True):  # (its stand-in makes no call to KOLONİ's server)
         way = "koloni" if kind == "codex" else "call"
-        args = {"kind": "candidates"}
-        chat.stand.plan([{way: "try_ways", "args": args}, {"say": "It cannot be."}])
+        chat.stand.plan([{way: "try_ways", "args": {}}, {"say": "It cannot be."}])
         ((status, result),) = said_by(chat("try it two ways"), "try_ways")
         assert status == "failed" and chat_candidates.NO_GIT in result, result

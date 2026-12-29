@@ -145,7 +145,7 @@ class PlanningMixin:
                 schemas.append(AGREE_FIRST_SCHEMA)
                 if self._opens_agents(ctx):
                     schemas.append(TRY_WAYS_SCHEMA)
-                    # (in every such answer, for an evolve begun or read later in it: a CLI's tools
+                    # (in every such answer, for a round begun or read later in it: a CLI's tools
                     # stay as they were at its start)
                     for one in (s["function"] for s in schemas):
                         if one["name"] == "spawn_agent":

@@ -609,7 +609,7 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c1', 'read_file', { path: 'hello.py' })
     return say('It prints hi.')
   }
-  // Plan first with /candidates (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
+  // Plan first with /best (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     /, pl1\b/.test(String(messages[1]?.content))
@@ -650,13 +650,13 @@ function nextStep(all, tools = [], model = '') {
     return last.role === 'user'
       ? toolCall(`cc1ew${messages.length}`, 'write_file', { path: 'c1e.py', content: 'x'.repeat(messages.length) })
       : say('Wrote c1e.py.')
-  // ...and its Orchestrator (0.2.0): told the user asked for candidates, it opens two Coders in the background, each on a
-  // branch of its own; an answer a report wakes waits for KOLONİ's order - its facts, with no score -, then takes Coder 2 in.
+  // ...and its Orchestrator (0.2.0): told the user asked for the best way, it opens two Coders in the background, each on a
+  // branch of its own; an answer a report wakes waits for KOLONİ's order, then takes Coder 2 in.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     messages.some(m => m.role === 'user' && /try it, c1e/.test(String(m.content)))
   ) {
-    const ordered = messages.findLastIndex(m => /KOLONİ's (order of|facts on) the 2 candidates/.test(String(m.content)))
+    const ordered = messages.findLastIndex(m => /Best way: round 1, two ways tried/.test(String(m.content)))
     if (ordered >= 0)
       return messages.slice(ordered).some(m => m.tool_calls?.length)
         ? say('Took in Coder 2.')

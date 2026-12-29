@@ -29,7 +29,7 @@ from tests.test_claude_native import (  # noqa: F401  (a fixture)
 from tests.test_plan_candidates import offered_to
 from tests.test_spawn import call, role_id, step
 
-WISH = {"kind": "candidates", "most": 2}
+WISH = {"most": 2}
 PLAN = "I take Coder's plan: greet."
 REPORTED = "1 of 1 plan candidates reported: Coder."
 # KOLONİ's write_file over the bridge, which a plan's candidate is never given.
@@ -41,9 +41,9 @@ def opens_one(role="Coder"):
 
 
 def planned(client, project_dir, wait_run, mode):
-    """A Plan first chat at `mode` whose /candidates turn ran to its end: the chat then."""
+    """A Plan first chat at `mode` whose /best turn ran to its end: the chat then."""
     cid = chat(client, project_dir, mode=mode, measure=None, plan_first=True)
-    run_id = sent(client, cid, "/candidates 2 fix the greeting", WISH)
+    run_id = sent(client, cid, "/best 2 fix the greeting", WISH)
     snap = wait_run(client, cid, run_id, 60)
     run = next(one for one in snap["runs"] if one["id"] == run_id)
     assert run["status"] == "completed", run["error"]
@@ -155,7 +155,7 @@ def test_a_plan_candidate_is_offered_the_webs_reads_and_never_http_request(
         session.add(Role(name="surveyor", tools=tools))
         session.commit()
     cid = chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
-    run_id = sent(client, cid, "/candidates 2 fix the greeting with the surveyor", WISH)
+    run_id = sent(client, cid, "/best 2 fix the greeting with the surveyor", WISH)
     snap = wait_run(client, cid, run_id, 60)
     offered = offered_to(model, "surveyor")
     assert offered, [t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]

@@ -1,4 +1,4 @@
-"""KOLONİ's evidence of each candidate of a chat's `/candidates` or `/evolve`: what it changed in
+"""KOLONİ's evidence of each candidate of a chat's `/best`: what it changed in
 its copy since that copy was seeded - facts code reads from the change, never from what an agent
 says. Kept with its score (`AgentRunner._scored`) and said in KOLONİ's order and a round's note
 (`said`). Pure: what reads the files is `CandidatesMixin._evidence`. KOLONİ runs no test of a

@@ -1,4 +1,4 @@
-"""A candidate of the user's `/candidates` or `/evolve` (`chat_candidates`), measured as it ends:
+"""A candidate of the user's `/best` (`chat_candidates`), measured as it ends:
 the project's measure command run in its own copy (`_measure`), once for them all on the project as
 it was before them (`_measure_start`), and KOLONİ's evidence of what each changed (`_evidence`) -
 `CandidatesMixin`."""

@@ -1,7 +1,7 @@
 """A message's wish for candidates at send (`post_message`): it fans out agent runs, so it is taken
 only from the app's own page, never read from the message's text, and refused - before anything is
 written - where it cannot run. The runner holds it (`chat_candidates`), never the message's words;
-with Plan first on, `/candidates` is a plan turn whose candidates write the plans
+with Plan first on, `/best` is a plan turn whose candidates write the plans
 (`candidates_plans`)."""
 
 from sqlalchemy import func, select
@@ -16,7 +16,7 @@ from tests.test_chat_flow import text
 from tests.test_outlive_scenarios import until_true
 from tests.test_take_in_scenarios import needs_git
 
-WISH = {"kind": "candidates", "most": None}
+WISH = {"most": None}
 
 
 def counted(client):
@@ -66,19 +66,19 @@ def test_refused_without_a_folder_with_now_or_an_orchestrator_that_opens_no_agen
 def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_run, project_dir):
     client, _model = make_client({"Lead": [text("done")] * 6})
     cid = git_chat(client, project_dir)
-    above = send(client, cid, wish={"kind": "candidates", "most": 4})
+    above = send(client, cid, wish={"most": 4})
     assert (above.status_code, above.json()["detail"]) == (
         422,
         "You asked for 4: Settings › Limits and money allows 3 - change it there",
     )
     for wrong in (1, 6, "3", True, 3.5):  # (the field's own bounds: 2 to 5, a whole number)
-        assert send(client, cid, wish={"kind": "candidates", "most": wrong}).status_code == 422
-    assert send(client, cid, wish={"kind": "other", "most": None}).status_code == 422
-    assert send(client, cid, wish={"kind": "evolve", "most": 2, "role": "Coder"}).status_code == 422
+        assert send(client, cid, wish={"most": wrong}).status_code == 422
+    for more in ({"role": "Coder"}, {"kind": "evolve"}):  # (nothing is taken and left out)
+        assert send(client, cid, wish={"most": 2, **more}).status_code == 422
     assert (
         client.patch("/api/settings", json={"candidates_most": 5}, headers=OWN).status_code == 200
     )
-    run_id = sent(client, cid, wish={"kind": "candidates", "most": 4})
+    run_id = sent(client, cid, wish={"most": 4})
     wait_run(client, cid, run_id)
     # (Taken: its answer opened none of them, and the chat says so - as the turn is let go.)
     until_true(lambda: chat_candidates.NOT_OPENED in said(client, cid), 10)
@@ -88,14 +88,12 @@ def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_ru
 def test_the_wish_is_no_word_of_the_message(make_client, wait_run, project_dir):
     client, _model = make_client({"Lead": [text("done")] * 3})
     cid = git_chat(client, project_dir)
-    posted = send(client, cid, "/evolve make it fast", {"kind": "evolve", "most": 2})
+    posted = send(client, cid, "/best make it fast", {"most": 2})
     assert posted.status_code == 201, posted.text
     wait_run(client, cid, posted.json()["run"]["id"])
     # The message reads as typed: nothing of the wish is put in its words.
     snap = client.get(f"/api/conversations/{cid}").json()
-    assert [m["content"] for m in snap["messages"] if m["role"] == "user"] == [
-        "/evolve make it fast"
-    ]
+    assert [m["content"] for m in snap["messages"] if m["role"] == "user"] == ["/best make it fast"]
 
 
 def test_a_plan_first_chat_has_its_candidates_write_plans_in_a_plan_turn(
@@ -107,16 +105,13 @@ def test_a_plan_first_chat_has_its_candidates_write_plans_in_a_plan_turn(
     assert posted.status_code == 201, posted.text
     # (0.2.0: a plan turn as any message's there)
     assert posted.json()["run"]["plan_turn"] is True
-    evolve = send(client, cid, wish={"kind": "evolve", "most": None})
-    # (/evolve is measured, never planned: it still needs a repository)
-    assert evolve.status_code == 422 and chat_candidates.NO_GIT in evolve.text, evolve.text
     plain = send(client, cid, "plan this")
     assert plain.json()["run"]["plan_turn"] is True  # (a message with no wish is, as ever)
 
 
-def test_candidates_and_evolve_are_reserved_command_names(make_client):
+def test_best_is_a_reserved_command_name(make_client):
     client, _model = make_client({})
-    for name in ("candidates", "Evolve", "CANDIDATES"):
+    for name in ("best", "BEST"):
         made = client.post("/api/own-commands", json={"name": name, "template": "t"}, headers=OWN)
         assert made.status_code == 422, made.text
         assert made.json()["detail"] == f"/{name} is the message box's own command"

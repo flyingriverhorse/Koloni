@@ -176,7 +176,7 @@ def test_an_evolve_waits_for_the_command_its_orchestrator_left_running(
     client, provider, _ = native_app([slow(), {"say": "I decide when the tests are done."}])
     cid, run_id, command = begins(client, provider, project_dir, wait_run)
     runner = client.app.state.runner
-    wish = chat_candidates.Wish(cid, "evolve", 2, rounds=3, runs={run_id})
+    wish = chat_candidates.Wish(cid, 2, rounds=3, runs={run_id})
     wish.opened, wish.done, wish.deciding = ["one"], {"one": True}, True
     chat_candidates._wishes(runner)[run_id] = wish
     client.portal.call(chat_candidates.ends, runner, run_id)
@@ -190,7 +190,7 @@ def test_an_evolve_waits_for_the_command_its_orchestrator_left_running(
     with client.app.state.session_factory() as session:
         said = [one.content for one in session.query(Message).filter_by(role="koloni")]
     why = "They passed: done" if how == "ends" else "I decide when the tests are done"
-    assert f"Evolve ended after round 1 of 3 by the Orchestrator - {why}." in said, said
+    assert f"Best way ended after round 1 of 3 by the Orchestrator - {why}." in said, said
 
 
 def test_a_turn_koloni_stops_takes_its_long_command_with_it(

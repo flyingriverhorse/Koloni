@@ -6011,6 +6011,16 @@ export interface components {
             refused?: ("changed" | "not_sound") | null;
         };
         /**
+         * BestWish
+         * @description The user's wish for the best way (`/best`): the Orchestrator picks the role
+         *     and the models, and how many unless `most` - the user's own number, never changed by it.
+         *     Unknown fields are refused.
+         */
+        BestWish: {
+            /** Most */
+            most?: number | null;
+        };
+        /**
          * BoardAgent
          * @description An agent whose work is going on, as the project's board shows it.
          */
@@ -6196,21 +6206,6 @@ export interface components {
             name: string;
             /** On */
             on: boolean;
-        };
-        /**
-         * CandidatesWish
-         * @description The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
-         *     and the models, and how many unless `most` - the user's own number, never changed by it.
-         *     Unknown fields are refused.
-         */
-        CandidatesWish: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "candidates" | "evolve";
-            /** Most */
-            most?: number | null;
         };
         /**
          * CatalogueFillIn
@@ -9279,7 +9274,7 @@ export interface components {
          * MessageIn
          * @description A message the user sends to a chat: its `content` (empty only with attachments) and,
          *     optionally, a spoken answer, the topic it goes on in, attachments, whether to send it
-         *     into the turn at work (`now`), and the user's wish for candidates (`candidates`).
+         *     into the turn at work (`now`), and the user's wish for the best way (`best`).
          */
         MessageIn: {
             /**
@@ -9287,12 +9282,12 @@ export interface components {
              * @default []
              */
             attachments: string[];
+            best?: components["schemas"]["BestWish"] | null;
             /**
              * By Voice
              * @default false
              */
             by_voice: boolean;
-            candidates?: components["schemas"]["CandidatesWish"] | null;
             /** Content */
             content: string;
             /**
@@ -11830,7 +11825,7 @@ export interface components {
         };
         /**
          * TriedOut
-         * @description One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
+         * @description One way of the user's /best, as KOLONİ measured it: the score its measure
          *     command printed (None: none), and its round of how many there may be. `before`: the project's
          *     score before them, where it was measured; `why`: of the one taken in, the Orchestrator's reason
          *     in its own words - masked, on one line, cut: model text, never markup.

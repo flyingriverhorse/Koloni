@@ -1,4 +1,4 @@
-"""Plan first with /candidates (0.2.0): the message's turn is a plan turn whose Orchestrator opens
+"""Plan first with /best (0.2.0): the message's turn is a plan turn whose Orchestrator opens
 the candidates as ordinary agents that only read - no branch, no copy, nothing written - and waits
 for them in the same answer; KOLONİ says who reported, ranks and picks nothing. The Orchestrator's
 own answer is the ONE plan, proposed as any Plan-first turn's, and approved as any plan. No
@@ -18,7 +18,7 @@ from tests.test_spawn import call, names, step
 from tests.test_take_in_scenarios import needs_git
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-WISH = {"kind": "candidates", "most": 2}
+WISH = {"most": 2}
 PLAN = "I take Coder 2's plan, the fuller one:\n1. Validate the form.\n2. Show the error."
 REPORTED = "2 of 2 plan candidates reported: Coder, Coder 2."
 APPROVED = "Go ahead: carry out the approved plan below."
@@ -39,7 +39,7 @@ def planning(client, project_dir):
 
 
 def asked(client, cid):
-    return sent(client, cid, "/candidates 2 fix the login form", WISH)
+    return sent(client, cid, "/best 2 fix the login form", WISH)
 
 
 def files(project_dir):
@@ -129,7 +129,7 @@ def test_plan_candidates_need_no_repository(make_client, wait_run, project_dir):
     )
     assert not (project_dir / ".git").exists()
     cid = chat(client, project_dir, mode="full_auto", measure=None)
-    refused = send(client, cid, "/candidates 2 fix it", WISH)
+    refused = send(client, cid, "/best 2 fix it", WISH)
     assert refused.status_code == 422 and "git repository" in refused.text, refused.text
     patched = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
     assert patched.status_code == 200, patched.text

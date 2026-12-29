@@ -1,4 +1,4 @@
-"""What the tries of a /candidates or an /evolve are judged by (`Wish.looks_for`): the Orchestrator
+"""What the ways of a /best are judged by (`Wish.looks_for`): the Orchestrator
 writes it from the user's message with try_ways, KOLONİ says it in the chat and gives it to each
 candidate, and the user's next words may change it while they work."""
 
@@ -34,7 +34,7 @@ GIVEN_NOW = (
 
 def ways(looks_for=LIST, id="w", **more):
     given = {} if looks_for is None else {"looks_for": looks_for}
-    return call("try_ways", {"kind": "candidates", **given, **more}, id)
+    return call("try_ways", {**given, **more}, id)
 
 
 def wishes(client):
@@ -68,7 +68,7 @@ def test_the_list_is_said_in_the_chat_and_given_to_each_candidate(
     snap = wait_run(client, cid, run_id, 90)
     (wish,) = wishes(client)  # (after the command too: one round, started once)
     assert (wish.looks_for, len(wish.opened)) == (LIST, 2)
-    begins = "Candidates started by the Orchestrator. It" if by == "words" else "The Orchestrator"
+    begins = "Best way started by the Orchestrator. It" if by == "words" else "The Orchestrator"
     assert said(client, cid) == [
         f"{begins} looks for: {TOLD}. Write here to add or change one.",
     ]
@@ -77,7 +77,7 @@ def test_the_list_is_said_in_the_chat_and_given_to_each_candidate(
     assert "first call try_ways" not in result, result
     if by == "command":  # (asked for with the user's words, before anything is opened)
         first = str(model.calls_of["Lead"][0][-1]["content"])
-        assert "first call try_ways with kind candidates and looks_for" in first, first
+        assert "first call try_ways with looks_for" in first, first
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -94,14 +94,14 @@ def test_left_out_the_round_starts_and_the_list_is_asked_for_in_the_answer(
     cid = chat(client, project_dir)
     snap = wait_run(client, cid, say(client, cid), 90)
     (_, first), (_, second), (_, third) = said_by(snap, "try_ways")
-    assert first.startswith("Candidates started: ")
-    assert first.count("first call try_ways with kind candidates and looks_for") == 1, first
+    assert first.startswith("Best way started: ")
+    assert first.count("first call try_ways with looks_for") == 1, first
     assert "first call try_ways" not in second and second.endswith(
         ". The chat says now what you look for."
     ), second
     assert third.startswith("The round is open") and "The chat says now" not in third, third
     assert said(client, cid)[:2] == [
-        "Candidates started by the Orchestrator.",
+        "Best way started by the Orchestrator.",
         f"The Orchestrator looks for: {TOLD}. Write here to add or change one.",
     ]
 

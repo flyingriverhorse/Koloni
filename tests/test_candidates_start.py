@@ -30,7 +30,7 @@ pytestmark = needs_git
 
 
 def at_work(make_client, wait_run, project_dir, script=None, **more):
-    """/candidates 2, both Coders at their report; the client, the chat, the wish, the gates."""
+    """/best 2, both Coders at their report; the client, the chat, the wish, the gates."""
     gates = [Gate(), Gate()]
     client, _model = make_client(
         {
@@ -127,9 +127,9 @@ def test_the_step_is_given_why_one_was_taken_and_the_score_before(
         back(client, cid, gate, at)
     until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 60)
     tried = {name: merge_out(card)["taken"]["tried"] for name, card in cards(client, cid).items()}
-    assert tried["Coder"] == {"score": 5, "round": 1, "rounds": 1, "before": 1}
+    assert tried["Coder"] == {"score": 5, "round": 1, "rounds": 4, "before": 1}
     kept = {"why": "in the other, typing a date erased <b>its</b> day"} if type(why) is str else {}
-    assert tried["Coder 2"] == {"score": 30, "round": 1, "rounds": 1, "before": 1, **kept}
+    assert tried["Coder 2"] == {"score": 30, "round": 1, "rounds": 4, "before": 1, **kept}
     # take_in takes it in every answer (a CLI's tools stay as at its start), never as required.
     offers = take_ins(model)
     assert all("why" in one["properties"] and one["required"] == ["agent"] for one in offers)
@@ -150,7 +150,7 @@ def test_two_that_end_together_and_later_rounds_measure_it_once():
     async def none(_child):
         return None
 
-    wish = chat_candidates.Wish("chat", "evolve", None, opened=["a", "b", "c"])
+    wish = chat_candidates.Wish("chat", None, opened=["a", "b", "c"])
     copy = SimpleNamespace(names={}, base={})
     runner = SimpleNamespace(
         _chat_wishes={"run": wish},
@@ -193,7 +193,7 @@ def test_the_judges_no_and_a_worktree_git_would_not_make_lose_no_candidate(
     assert wish.start is not None and wish.start["why"] == evolve.JUDGED, wish.start
     until_true(lambda: not left(client, project_dir), 60)
     # (none has a score, the refused start neither: they are said as they were opened)
-    assert any("facts on the 2 candidates" in one for one in said(client, cid)), said(client, cid)
+    assert any("As they were opened: " in one for one in said(client, cid)), said(client, cid)
 
 
 def test_one_that_cannot_be_made_is_not_known(make_client, wait_run, project_dir, monkeypatch):
@@ -208,7 +208,7 @@ def test_one_that_cannot_be_made_is_not_known(make_client, wait_run, project_dir
     client, cid, wish, gates = at_work(make_client, wait_run, project_dir)
     ordered(client, gates)
     assert wish.start is not None and wish.start["score"] is None
-    assert any("order of the 2 candidates" in one for one in said(client, cid))
+    assert any(", two ways tried" in one for one in said(client, cid))
 
 
 def test_with_no_measure_command_no_worktree_is_made(

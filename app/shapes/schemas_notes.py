@@ -52,7 +52,7 @@ class CiWatchOut(BaseModel):
 
 
 class TriedOut(BaseModel):
-    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
+    """One way of the user's /best, as KOLONİ measured it: the score its measure
     command printed (None: none), and its round of how many there may be. `before`: the project's
     score before them, where it was measured; `why`: of the one taken in, the Orchestrator's reason
     in its own words - masked, on one line, cut: model text, never markup."""

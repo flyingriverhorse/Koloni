@@ -87,7 +87,7 @@ if __name__ == "__main__":
         print(f"order {n}: {order['paid']:.2f} paid", flush=True)
         time.sleep(0.5)
 `,
-  // (what /candidates' measure reads: how often a search reads a product's name - the fewer, the higher)
+  // (what /best's measure reads: how often a search reads a product's name - the fewer, the higher)
   'measure.py': `"""How little a search reads, from 0 to 100."""
 from search import find
 
@@ -273,11 +273,11 @@ Missing: an empty cart is charged 4.90\u00a0€ for delivery, and no test covers
   ],
 }
 
-const CANDIDATES = '/candidates 3 make the search faster'
-/** `/candidates`' round: three Coders at once, then - with KOLONİ's order - the best one taken in. */
+const BEST = '/best 3 make the search faster'
+/** `/best`'s round: three Coders at once, then - with KOLONİ's order - the best one taken in. */
 function round(messages) {
   const texts = messages.map(m => String(m.content))
-  const ordered = texts.findLastIndex(text => text.includes("KOLONİ's order of the 3 candidates"))
+  const ordered = texts.findLastIndex(text => text.includes('Best way: round 1, three ways tried'))
   if (ordered >= 0)
     return messages.slice(ordered).some(m => m.tool_calls?.length)
       ? 'I took in Coder 2’s: it reads each name once, and its change is small. The other two wait on their cards.'
@@ -291,7 +291,7 @@ function round(messages) {
 /** The next step in one of the guide's pictures - its calls `[name, arguments]`, or what is said -; null: none of them. */
 export function guide(messages) {
   const asked = messages.map(m => (m.role === 'user' ? String(m.content) : ''))
-  if (asked.some(text => text.startsWith(CANDIDATES))) return round(messages)
+  if (asked.some(text => text.startsWith(BEST))) return round(messages)
   if (asked.some(text => text.startsWith(FASTER))) {
     const name = /Your name here is (Coder(?: \d)?)\./.exec(String(messages[0].content))?.[1]
     const [text, said] = FASTER_BY[name] ?? FASTER_BY.Coder

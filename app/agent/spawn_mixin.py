@@ -787,9 +787,7 @@ class SpawnMixin(OpenHereMixin):
             self._on_branch[child.agent_id] = on_branch
         elif on_branch or self._gets_branch(child):  # (step 6: every agent it opens is on one)
             self._branch_unasked(child, on_branch)  # (a named one refused: one of its own)
-        child = chat_candidates.joins(
-            self, ctx, child, args
-        )  # (a candidate of the user's /candidates)
+        child = chat_candidates.joins(self, ctx, child, args)  # (a candidate of the user's /best)
         self._hand_files(ctx, handed_files, child.agent_id)
         if handed:
             self._channel(ctx, handed[0], child.agent_id, "findings", handed[1])
@@ -1259,7 +1257,7 @@ class SpawnMixin(OpenHereMixin):
                 )
                 looked = moved
             except asyncio.CancelledError:
-                # (A candidate of the user's /candidates cancelled before it was measured - the
+                # (A candidate of the user's /best cancelled before it was measured - the
                 # turn's Stop, Stop everything: its round's order is still said, without it.)
                 chat_candidates.after(self, child, False, stopped=True)
                 raise
@@ -1283,7 +1281,7 @@ class SpawnMixin(OpenHereMixin):
         looked: str,
     ) -> tuple[str, str]:
         """`_see_through`'s result, once its work is over: what the call that opened it says."""
-        # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)
+        # (A candidate of the user's /best: KOLONİ's measure - the last, its order.)
         looked += chat_candidates.after(self, child, status == "completed")
         counted = self._sign_of(child.agent_id)
         if counted and error and counted.split(": ", 1)[1] in error:

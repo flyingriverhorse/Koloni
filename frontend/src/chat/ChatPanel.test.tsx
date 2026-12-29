@@ -559,7 +559,7 @@ test('under the message box: the model, the level and Send; no More (Voice is Th
   expect(screen.getByRole('button', { name: 'Model: Local · m' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
-  // (No More since 0.2.3: Candidates and Evolve are in the `/` menu.)
+  // (No More since 0.2.3: Best way is in the `/` menu.)
   for (const name of ['More', 'Candidates', 'Evolve', 'Sub-agents'])
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   // A chat with a folder has no settings of its own under the box (0.1.11): its rules are on the Project page.
@@ -567,7 +567,7 @@ test('under the message box: the model, the level and Send; no More (Voice is Th
   expect(screen.queryByRole('button', { name: /^Runs without asking/ })).toBeNull()
 })
 
-test('/candidates and /evolve are off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
+test('/best is off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
   const lead = (tools: string[]) => ({ id: 'Lead', name: 'Lead', tools }) as unknown as Role
   const plainChat = { ...state, conversation: { ...state.conversation, project_id: null } }
   const none =
@@ -584,13 +584,11 @@ test('/candidates and /evolve are off with why in a plain chat or for an Orchest
       builtinTools: [{ name: 'spawn_agent', on }],
     })
     const shown = render(<ChatPanel />)
-    for (const name of ['candidates', 'evolve']) {
-      await userEvent.clear(screen.getByLabelText('Message'))
-      await userEvent.type(screen.getByLabelText('Message'), `/${name}`)
-      const option = screen.getByRole('option', { name: new RegExp(`^/${name}`) })
-      expect(option).toHaveAttribute('aria-disabled', 'true')
-      expect(option).toHaveTextContent(why)
-    }
+    await userEvent.clear(screen.getByLabelText('Message')) // (the box keeps what was typed)
+    await userEvent.type(screen.getByLabelText('Message'), '/best')
+    const option = screen.getByRole('option', { name: /^\/best/ })
+    expect(option).toHaveAttribute('aria-disabled', 'true')
+    expect(option).toHaveTextContent(why)
     shown.unmount()
   }
 })

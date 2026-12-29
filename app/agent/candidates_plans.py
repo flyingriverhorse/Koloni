@@ -1,4 +1,4 @@
-"""The user's candidates with Plan first on (0.2.0): a `/candidates` message in a chat that plans
+"""The user's candidates with Plan first on (0.2.0): a `/best` message in a chat that plans
 first is a plan turn (`Run.plan_turn`) whose Orchestrator may open agents (`opens`) - its
 candidates, each answering with a plan (`chat_candidates`). Nothing of the project, its git or
 `.koloni/` changes in that turn: every agent of it may call only an allow-list (`allowed`) - a

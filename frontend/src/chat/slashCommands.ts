@@ -24,22 +24,10 @@ export interface SlashCommand {
 }
 
 /** The commands' names: a role of one of these names is left out, not shown as a second one. */
-const COMMANDS = [
-  'new',
-  'stop',
-  'model',
-  'mode',
-  'plan',
-  'spec',
-  'grill',
-  'explain',
-  'onboarding',
-  'candidates',
-  'evolve',
-]
+const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'spec', 'grill', 'explain', 'onboarding', 'best']
 
 /** Those that take words after their name: such a message is the built-in's, never an own command's of that name. */
-const WITH_WORDS = ['plan', 'spec', 'grill', 'explain', 'onboarding', 'candidates', 'evolve']
+const WITH_WORDS = ['plan', 'spec', 'grill', 'explain', 'onboarding', 'best']
 
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
@@ -56,8 +44,8 @@ export interface SlashOn {
   fresh: boolean
   startTopic: () => void
   model: boolean
-  /** A message's Candidates: why they cannot be asked for here (null: they can), Settings' bounds to say. */
-  candidates: { off: string | null; most: number | null; rounds: number | null }
+  /** A message's `/best`: why it cannot be asked for here (null: it can), Settings' bounds to say. */
+  best: { off: string | null; most: number | null; rounds: number | null }
   planFirst: PlanFirst
   onPlanFirst?: (to: PlanFirst) => void
   /** Where the buttons it presses are. */
@@ -85,7 +73,7 @@ function builtIn(on: SlashOn, closed: string | null): SlashCommand[] {
     planCommand(on, 'plan'),
     planCommand(on, 'spec'),
     ...talks(on, closed),
-    ...wishes(on, closed),
+    bestWay(on, closed),
   ]
 }
 
@@ -123,28 +111,18 @@ function talks(on: SlashOn, closed: string | null): SlashCommand[] {
   }))
 }
 
-/** `/candidates` and `/evolve`: each puts its name in the box, the task written after it (and a number, the user's own). */
-function wishes(on: SlashOn, closed: string | null): SlashCommand[] {
-  const { off, most, rounds } = on.candidates
-  const plan = on.planFirst === 'plan' ? '; not planned first, even with Plan first on' : ''
+/** `/best`: puts its name in the box, the task written after it (and a number, the user's own). */
+function bestWay(on: SlashOn, closed: string | null): SlashCommand {
+  const { off, most, rounds } = on.best
+  const what =
+    on.planFirst === 'plan'
+      ? 'Have several plans written side by side, one of them proposed to you'
+      : `Have the best way found: several side by side, compared with your project as it is, then another round where it is worth one${rounds ? `, up to ${rounds} rounds` : ''}`
   // (Settings not read yet: no number said rather than a wrong one)
   const runs = most
-    ? `(each is an agent run; at most ${most} - Settings › Limits and money)`
-    : '(each is an agent run; Settings › Limits and money says how many at most)'
-  return [
-    {
-      name: 'candidates',
-      what: `Try it several ways - the Orchestrator picks the role and the models; the best one goes on ${runs}${plan}`,
-      off: closed ?? off,
-      fill: '/candidates ',
-    },
-    {
-      name: 'evolve',
-      what: `Try it several ways, round after round${rounds ? `, up to ${rounds} rounds` : ''} ${runs}${plan}`,
-      off: closed ?? off,
-      fill: '/evolve ',
-    },
-  ]
+    ? `(each way is an agent run; at most ${most} - Settings › Limits and money)`
+    : '(each way is an agent run; Settings › Limits and money says how many at most)'
+  return { name: 'best', what: `${what} ${runs}`, off: closed ?? off, fill: '/best ' }
 }
 
 /** The user's own command (slice 53): its text filled in with what follows its name; a role's, as that role's chip. */

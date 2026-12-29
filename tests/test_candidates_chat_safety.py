@@ -20,8 +20,8 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 
-WISH = {"kind": "candidates", "most": 2}
-TOLD = "the user asked for /candidates in this message"
+WISH = {"most": 2}
+TOLD = "the user asked for the best way (/best) in this message"
 
 
 def writers(role, *sizes):
@@ -164,7 +164,7 @@ def test_the_users_number_is_held_to_settings_as_they_stand_when_the_turn_begins
     cid = chat(client, project_dir, measure=None, plan_first=True)
     first = sent(client, cid, "first")
     gate.wait_partial()
-    run_id = sent(client, cid, wish={"kind": "candidates", "most": 5})  # (taken: Settings say 5)
+    run_id = sent(client, cid, wish={"most": 5})  # (taken: Settings say 5)
     most = client.patch("/api/settings", json={"candidates_most": 2}, headers=OWN)
     assert most.status_code == 200, most.text
     gate.release()
@@ -204,13 +204,13 @@ def test_no_other_maker_of_a_turn_carries_the_wish(make_client, wait_run, projec
     wait_run(client, cid, run_id)
     with runner._factory() as session:
         wish_turn = session.get_one(Run, run_id)
-        word = Message(conversation_id=cid, run_id=run_id, role="user", content="/candidates 2 x")
+        word = Message(conversation_id=cid, run_id=run_id, role="user", content="/best 2 x")
         session.add(word)
         session.flush()
         (again,) = requeued(session, wish_turn, [word], [None])
         assert again.id not in runner.__dict__.get("_chat_wishes", {})
         session.rollback()
-    later = sent(client, cid, "/candidates 2 again")
+    later = sent(client, cid, "/best 2 again")
     wait_run(client, cid, later)
     assert TOLD not in last_told(model)
 

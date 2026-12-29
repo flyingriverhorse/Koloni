@@ -1,4 +1,4 @@
-"""Score the chat's candidates with the project's measure command (`/candidates`, `/evolve`):
+"""Score the chat's candidates with the project's measure command (`/best`):
 this module reads a score from the command's output (`score_of`), says it (`number`) and tells
 whether the command names a file a candidate changed (`names_one`). Pure: what runs the command
 and what is done with its score live in `app.agent`."""
@@ -8,8 +8,6 @@ import re
 from pathlib import PurePosixPath
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-# What KOLONİ's note of a round of `/evolve` starts with (`chat_candidates.ROUND`).
-ROUND_RESULT = "Evolve round "
 
 
 def _last(output: str) -> str:

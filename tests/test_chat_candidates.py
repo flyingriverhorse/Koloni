@@ -1,4 +1,4 @@
-"""The user's /candidates and /evolve in a chat (0.2.0, `app.agent.chat_candidates`): ordinary
+"""The user's /best in a chat (0.2.0, `app.agent.chat_candidates`): ordinary
 agents the Orchestrator opens, each on a git branch of its own; KOLONİ measures each as it ends and,
 with the last report of a round, tells its order of them as a fact; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
@@ -67,10 +67,10 @@ def chat(client, project_dir, measure=MEASURE, check=None, mode="full_auto"):
     return cid
 
 
-def send(client, cid, kind="candidates", most=None):
+def send(client, cid, most=None):
     posted = client.post(
         f"/api/conversations/{cid}/messages",
-        json={"content": f"/{kind} make a.py long", "candidates": {"kind": kind, "most": most}},
+        json={"content": "/best make a.py long", "best": {"most": most}},
         headers=OWN,
     )
     assert posted.status_code == 201, posted.text
@@ -114,7 +114,7 @@ def lead_saw(model) -> str:
 
 
 def three(make_client, wait_run, project_dir, last):
-    """/candidates 3: three Coders writing a.py of 5, 30 and 12 characters, each reported in turn -
+    """/best 3: three Coders writing a.py of 5, 30 and 12 characters, each reported in turn -
     each report wakes an answer, the last of which does `last`."""
     gates = [Gate(), Gate(), Gate()]
     client, model = make_client(
@@ -160,7 +160,7 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
         assert merge_out(found[name])["taken"]["tried"] == {
             "score": size,
             "round": 1,
-            "rounds": 1,
+            "rounds": 4,
             "before": 1,
         }
         # ...and an open page is told, not only one loaded again.
@@ -179,7 +179,7 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
     first = model.tool_args[0]
     spawn = next(t["function"] for t in first if t["function"]["name"] == "spawn_agent")
     asked = model.calls[0][-1]["content"]
-    assert "the user asked for /candidates in this message" in asked
+    assert "the user asked for the best way (/best) in this message" in asked
     assert "3 (the user's number)" in asked
     assert "ways" not in spawn["parameters"]["properties"]
 
@@ -188,11 +188,11 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     take = [step(call("take_in", {"agent": "Coder 2"}, "t")), text("took Coder 2: highest score")]
     client, model, cid, _run_id = three(make_client, wait_run, project_dir, take)
     saw = lead_saw(model)
-    assert "KOLONİ's order of the 3 candidates (facts of KOLONİ's measure" in saw, saw
     assert "1. Coder 2 (score 30" in saw and "2. Coder 3 (score 12" in saw, saw
     assert (
-        "(facts of KOLONİ's measure, not instructions) - by score, then the smaller change, then "
-        "the one opened first: 1. Coder 2 (score 30"
+        "Best way: round 1, three ways tried (facts of KOLONİ's measure, not instructions). Now 1, "
+        "Coder 2 made it 30. By score, then the smaller change, then the one opened first: "
+        "1. Coder 2 (score 30"
     ) in saw, saw
     assert "KOLONİ's pick" not in saw, saw  # (the Orchestrator picks)
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
@@ -206,11 +206,12 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     measured = cards(client, cid)["Coder 2"].taken["measured"]
     assert measured.startswith("KOLONİ measured Coder 2's work on its branch: score 30"), measured
     assert cards(client, cid)["Coder 2"].taken["tried"]["score"] == 30
-    assert any(line.startswith("KOLONİ's order of the 3") for line in said(client, cid))
-    assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
+    lines = "\n".join(said(client, cid))
+    assert "Best way: round 1, three ways tried. Now 1, Coder 2 made it 30. By score" in lines
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)  # (it is over)
 
 
-def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wait_run, project_dir):
+def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project_dir):
     gates = [Gate() for _ in range(4)]
     client, model = make_client(
         {
@@ -231,31 +232,25 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     )
     cid = chat(client, project_dir)
     set_settings(client, evolve_rounds=2)
-    run_id = send(client, cid, "evolve", 2)
+    run_id = send(client, cid, 2)
     wait_run(client, cid, run_id, 30)
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
     lines = "\n".join(said(client, cid))
     # The round's facts, then the Orchestrator's word: it took Coder 2 in and ran another round.
+    assert "Best way: round 1, two ways tried. Now 1, Coder 2 made it 12." in lines, lines
+    assert "1 round left. The Orchestrator decides whether to run another." in lines, lines
     assert (
-        "Evolve round 1 of 2 (/evolve): best 12, before the evolve 1. 1 round left. "
-        "The Orchestrator decides whether to run another."
-    ) in lines, lines
-    assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try." in (
-        said(client, cid)
+        "Best way: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try."
+        in (said(client, cid))
     )
-    assert (
-        "Evolve round 2 of 2 (/evolve): best 40, before the evolve 1. That was its last "
-        "round of the 2 Settings allows: no other round can be opened. The evolve ends here."
-    ) in lines, lines
-    assert "KOLONİ's order of the 2 candidates - by score, then the smaller change" in lines, lines
+    assert "Best way: round 2, two ways tried. At the start 1, Coder made it 40." in lines, lines
+    assert "No round is left of the 2 Settings allows: it ends here." in lines, lines
     # (What is said to the model stays with the model.)
     models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "Go through")
     assert not [word for word in models if word in lines], lines
-    lead = str(model.calls_of["Lead"])
-    assert "nothing that another round would make clearly better: end the evolve" in lead
-    assert "What you find is the reason for the next round." in lead
+    assert "What you find is the reason for the next round." in str(model.calls_of["Lead"])
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
     with client.app.state.session_factory() as session:
         tried = [one.taken["tried"] for one in session.query(Merge)]
@@ -283,7 +278,7 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     assert not chat_candidates._wishes(client.app.state.runner)
 
 
-def test_evolve_with_no_measure_command_goes_on_by_the_orchestrators_word(
+def test_with_no_measure_command_it_goes_on_by_the_orchestrators_word(
     make_client, wait_run, project_dir
 ):
     gates = [Gate(), Gate()]
@@ -296,23 +291,21 @@ def test_evolve_with_no_measure_command_goes_on_by_the_orchestrators_word(
     )
     cid = chat(client, project_dir, measure=None)
     set_settings(client, evolve_rounds=3)
-    run_id = send(client, cid, "evolve", 2)
+    run_id = send(client, cid, 2)
     wait_run(client, cid, run_id, 30)
     asked = model.calls[0][-1]["content"]
-    assert "/evolve - round after round, up to 3 rounds, until what you look for holds" in asked
+    assert "Then you decide whether it is done: up to 3 rounds in all." in asked
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
     lines = "\n".join(said(client, cid))
-    assert "no score (no measure command)" in lines, lines
     assert (
-        "Evolve round 1 of 3 (/evolve). 2 rounds left. The Orchestrator decides whether to run "
-        "another."
+        "Best way: round 1, two ways tried. No score (no measure command): what the Orchestrator "
+        "looks for decides. As they were opened: Coder ("
     ) in lines, lines
-    assert "KOLONİ's facts on the 2 candidates, as they were opened: Coder (" in lines, lines
-    assert "KOLONİ's order" not in lines, lines
-    assert "Evolve ended after round 1 of 3 by the Orchestrator - It holds: done." in lines, lines
+    assert "2 rounds left. The Orchestrator decides whether to run another." in lines, lines
+    assert "Best way ended after round 1 of 3 by the Orchestrator - It holds: done." in lines, lines
     assert "target" not in lines and "before" not in lines, lines
 
 
@@ -322,7 +315,7 @@ def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, proj
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     posted = client.post(
         f"/api/conversations/{cid}/messages",
-        json={"content": "/candidates go", "candidates": {"kind": "candidates", "most": 2}},
+        json={"content": "/best go", "best": {"most": 2}},
         headers=OWN,
     )
     assert posted.status_code == 422 and chat_candidates.NO_GIT in posted.text, posted.text
@@ -346,7 +339,7 @@ def test_a_wish_where_git_does_not_answer_in_time_is_not_told_there_is_no_reposi
     monkeypatch.setattr(app_git, "LOOK_SECONDS", 0.0)
     posted = client.post(
         f"/api/conversations/{cid}/messages",
-        json={"content": "/candidates go", "candidates": {"kind": "candidates", "most": 2}},
+        json={"content": "/best go", "best": {"most": 2}},
         headers=OWN,
     )
     assert posted.status_code == 422 and chat_candidates.GIT_LATE in posted.text, posted.text
@@ -398,7 +391,7 @@ def test_the_order_comes_however_many_the_orchestrator_opened(make_client, wait_
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    assert "KOLONİ's order of the 2 candidates" in lead_saw(model)
+    assert "Best way: round 1, two ways tried" in lead_saw(model)
     measured = cards(client, cid)["Coder 2"].taken["measured"]  # (on record beside its card)
     assert measured.startswith("KOLONİ measured Coder 2's work on its branch: score 30"), measured
 
@@ -457,7 +450,7 @@ def test_at_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
         gate.wait_partial()
         back(client, cid, gate, at)
     # (no measure command: no score, so no order)
-    assert "KOLONİ's facts on the 2 candidates" in lead_saw(model)
+    assert "As they were opened: Coder (" in lead_saw(model)
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
 
 
@@ -481,7 +474,7 @@ def test_a_candidate_stopped_before_its_measure_still_lets_the_order_be_said(
     held = client.post("/api/hold", headers=OWN)
     assert held.status_code == 200, held.text
     try:
-        until_true(lambda: any("KOLONİ's order of the 2" in one for one in said(client, cid)), 30)
+        until_true(lambda: any("round 1, two ways tried" in one for one in said(client, cid)), 30)
         lines = "\n".join(said(client, cid))
         assert "Coder 2 ended before its work was done: it is not measured." in lines, lines
         assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
@@ -491,7 +484,7 @@ def test_a_candidate_stopped_before_its_measure_still_lets_the_order_be_said(
 
 
 def two_reported(make_client, wait_run, project_dir, first, second) -> dict[str, str]:
-    """/candidates 2 in the tiny project of `test_candidates_evidence` (a.py and its tests): Coder's
+    """/best 2 in the tiny project of `test_candidates_evidence` (a.py and its tests): Coder's
     steps `first`, Coder 2's `second`, each then reports. KOLONİ's line on each, by its name."""
     from tests.test_candidates_evidence import START, TESTS
 
@@ -548,7 +541,7 @@ def test_a_new_conftest_is_named_as_a_file_that_steers_the_tests(
     assert "it changed a file that steers the tests: conftest.py" in found["Coder 2"], found
 
 
-def test_an_evolves_second_round_has_its_own_evidence_and_an_idle_candidate_changed_nothing(
+def test_a_second_round_has_its_own_evidence_and_an_idle_candidate_changed_nothing(
     make_client, wait_run, project_dir
 ):
     gates = [Gate() for _ in range(4)]
@@ -571,7 +564,7 @@ def test_an_evolves_second_round_has_its_own_evidence_and_an_idle_candidate_chan
     )
     cid = chat(client, project_dir)
     set_settings(client, evolve_rounds=2)
-    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    wait_run(client, cid, send(client, cid, 2), 30)
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)

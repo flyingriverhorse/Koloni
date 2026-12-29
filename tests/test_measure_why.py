@@ -29,7 +29,7 @@ MEASURE = f"{sys.executable} measure.py"
 
 
 def line_of(make_client, wait_run, project_dir, measure=MEASURE, script=None):
-    """KOLONİ's line on the one candidate of a /candidates 2 (the Orchestrator opened one)."""
+    """KOLONİ's line on the one candidate of a /best 2 (the Orchestrator opened one)."""
     gate = Gate()
     client, _model = make_client(
         {

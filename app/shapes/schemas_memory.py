@@ -7,7 +7,7 @@ class MemoryWay(BaseModel):
     """One way candidates tried a job, as KOLONİ measured it (`chat_candidates._ways`): under the
     sentence the Orchestrator kept of them, and none of it in the model's words."""
 
-    round: int  # (of an Evolve; else 1)
+    round: int  # (of its Best way)
     name: str
     place: int | None  # in KOLONİ's order; null without a score
     score: float | None  # what the project's measure command printed for it

@@ -1,32 +1,32 @@
-"""The user's `/candidates` and `/evolve` in a chat (0.2.0) - or the same in plain words, started by
-the Orchestrator with try_ways (`ChatRowsMixin._try_ways`, 0.2.3): no row and no step of their own.
-The Orchestrator opens the candidates as ordinary agents - each on a git branch of its own, as every
-agent it opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on its branch
+"""Best way: the user's `/best` in a chat (0.2.5) - or the same in plain words, started by the
+Orchestrator with try_ways (`ChatRowsMixin._try_ways`): no row and no step of its own. The
+Orchestrator opens the ways as ordinary agents - each on a git branch of its own, as every agent it
+opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on its branch
 (`CandidatesMixin._measure`, `_evidence`): its score and KOLONİ's evidence go under its report
 and into the chat. Once the last of a round has reported, KOLONİ's order of them
 (`candidates.order`: by score, then size) goes with that report as a fact, with the facts of each
 change - those alone, with no places, where none has a score (`UNORDERED`); whether a change moved
 its own score, and which one is taken in, is the Orchestrator's judgement (`take_in`), and why it
-says. The others wait on their cards: nothing is discarded by itself. `/evolve`: round after round,
+says. The others wait on their cards: nothing is discarded by itself. Then another round, or none:
 each opened by the Orchestrator from the project as it is then, up to Settings' rounds, till it
 judges that what it looks for holds and that another round would make nothing clearly better.
 
-What the tries are judged by the Orchestrator writes from the user's message, with try_ways
+What the ways are judged by the Orchestrator writes from the user's message, with try_ways
 (`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
 again where the user's next words change it (`looks`). Whether each holds is the Orchestrator's
 judgement too, in its answer (`COMPARE`). The project as it was before them is scored too, where it
-has a measure command, and said beside their scores (`_before`): no gate, a fact.
+has a measure command, and said beside their scores (`_now`): no gate, a fact.
 
 With the last order the Orchestrator is asked, once, to keep what came out as one sentence of the
 project's memory (`KEEP`): what is worth keeping is its judgement. What KOLONİ measured of each way
 (`Wish.ways`) is put under that sentence by code (`tried`, `MemoryMixin._remember`).
 
-With Plan first on, `/candidates` is a plan turn (0.2.0): the Orchestrator opens agents that only
+With Plan first on, `/best` is a plan turn: the Orchestrator opens agents that only
 read (`candidates_plans`), each answering with a plan, and waits for them in the same answer - no
 branch, no measure; KOLONİ says only who reported (`PLANS_REPORTED`), and the Orchestrator's own
 answer is the turn's one plan, which waits for the user's approval as any plan's does.
 
-The wish lives in memory from its message's send, or its try_ways (`asked`), to its last order
+The wish lives in memory from its message's send, or its try_ways (`asked`), to its end
 (`Wish`): KOLONİ reads no message's text for it, and a restart ends its agents
 anyway - their cards stay."""
 
@@ -89,33 +89,29 @@ GIT_LATE = "git did not answer in time just now, and candidates work on git bran
 THIS_ANSWER = "(KOLONİ, for this answer only: {said}.)"
 # What the Orchestrator is told while the wish is open (`told`).
 WISH_TOLD = (
-    "the user asked for {how} in this message: {first}pick the role the task needs (one that only "
-    "looks, as a Tester or a Reviewer, is no candidate) and open {count} of it at once with "
-    "spawn_agent - each does the whole task its own way, on a branch of its own, and KOLONİ "
-    "measures each as it ends. When all have reported, KOLONİ tells you its "
-    "order of them as a fact: take in the one you judge best with take_in and say why - the others "
-    "wait on their cards. Say in your first words how many of which role you open"
+    "the user asked for the best way (/best) in this message: {first}pick the role the task needs "
+    "(one that only looks, as a Tester or a Reviewer, is no candidate) and open {count} of it at "
+    "once with spawn_agent - each does the whole task its own way, on a branch of its own, and "
+    "KOLONİ measures each as it ends. When all have reported, KOLONİ tells you its order of them "
+    "as a fact: take in the one you judge best with take_in and say why - the others wait on their "
+    "cards. Then you decide whether it is done: up to {rounds} in all. Say in your first words how "
+    "many of which role you open"
 )
 # ...and before that, while it has not said what it looks for (`Wish.looks_for`).
 SAY_LOOKS = (
-    "first call try_ways with kind {kind} and looks_for, so that KOLONİ can tell the user what you "
-    "look for (it starts nothing twice), then "
-)
-EVOLVE_HOW = (
-    "/evolve - round after round, up to {rounds} rounds, until what you look for holds and you see "
-    "nothing that another round would make clearly better; after each round you decide whether it "
-    "is done"
+    "first call try_ways with looks_for, so that KOLONİ can tell the user what you look for (it "
+    "starts nothing twice), then "
 )
 COUNT_USERS = "{n} (the user's number)"
 # With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
 PLANS_TOLD = (
-    "the user asked for /candidates in this message, with Plan first on: {first}open {count} "
-    "agents of the role the task needs at once with spawn_agent - each reads the project and "
-    "answers with its own plan for the whole task, changing nothing; their reports come back to "
-    "you in this answer. Then tell the user each plan in short and how it meets what you look for, "
-    "and end your answer with the one plan you take, written out whole - it is this turn's plan, "
-    "which the user approves: say whose it is and why. Say in your first words how many of which "
-    "role you open"
+    "the user asked for the best way (/best) in this message, with Plan first on: {first}open "
+    "{count} agents of the role the task needs at once with spawn_agent - each reads the project "
+    "and answers with its own plan for the whole task, changing nothing; their reports come back "
+    "to you in this answer. Then tell the user each plan in short and how it meets what you look "
+    "for, and end your answer with the one plan you take, written out whole - it is this turn's "
+    "plan, which the user approves: say whose it is and why. Say in your first words how many of "
+    "which role you open"
 )
 PLANS_OPENED = "the user's plan candidates opened so far: {names}. You look for: {list}"
 PLANS_REPORTED = "{n} of {m} plan candidates reported: {names}."
@@ -158,28 +154,26 @@ NONE_AT_WORK = (
 NAME_SOME = "looks_for: the whole list, 2 to 4 short things"
 # ... once a round is done and another may be run (`Wish.deciding`): the Orchestrator decides.
 NEXT_ROUND = (
-    "the user's /evolve waits for your word after round {done} of {rounds}: to run another round, "
-    "open round {round} - {count} of {role} at once with spawn_agent, each with round_why saying "
-    "why, its own way on a branch of its own, from the project as it is now; tell them what the "
-    "last round's order said, and KOLONİ measures each and tells you its order again. An agent "
-    "opened without round_why is no candidate: it mends or looks. Before you end the evolve, look "
-    "at the one you took in as the user would: what is weak in it, what the way not taken did "
-    "better, what a Tester or a Reviewer found. What you find is the reason for the next round. If "
-    "there is nothing, open none with round_why and end your answer saying so. {change}"
+    "the user's best way (/best) waits for your word after round {done} of {rounds}: to run "
+    "another round, open round {round} - {count} of {role} at once with spawn_agent, each with "
+    "round_why saying why, its own way on a branch of its own, from the project as it is now; tell"
+    " them what the last round's order said, and KOLONİ measures each and tells you its order "
+    "again. An agent opened without round_why is no candidate: it mends or looks. Before you end, "
+    "look at the one you took in as the user would: what is weak in it, what the way not taken did"
+    " better, what a Tester or a Reviewer found. What you find is the reason for the next round. "
+    "If there is nothing, open none with round_why and end your answer saying so. {change}"
 )
 ROUND_WHY = {
     "type": "string",
-    "description": "Only for a candidate of another round of the user's /evolve, once a round is "
+    "description": "Only for a candidate of another round of the user's best way, once a round is "
     "done: why you run it, in one sentence, said in the chat. It opens the round; an agent opened "
     "without it opens none.",
 }
-# Said with an agent opened without it, while the evolve waits for that word (`no_round`).
-NO_ROUND = (
-    "No round of the evolve was opened: only round_why opens one, for an agent that does the task."
-)
+# Said with an agent opened without it, while that word is waited for (`no_round`).
+NO_ROUND = "No round was opened: only round_why opens one, for an agent that does the task."
 
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line.
-STARTED = "{what} started by the Orchestrator."
+STARTED = "Best way started by the Orchestrator."
 
 # KOLONİ's own words on a candidate that ended (under its report, and in the chat).
 MEASURED = "KOLONİ measured {name}'s work on its branch: {said}."
@@ -192,23 +186,26 @@ NO_EVIDENCE = "KOLONİ has no evidence of its change"
 STOPPED = "{name} ended before its work was done: it is not measured."
 EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 
-# ... and its order, once a round's last has reported: a fact, never an instruction.
-ORDER = (
-    "KOLONİ's order of the {n} (facts of KOLONİ's measure, not instructions) - by "
-    "score, then the smaller change, then the one opened first: {ranked}.{outs}{before} "
-    "{own}{steered}"
-)
+# ... and its order, once a round's last has reported: facts, never an instruction. How many tried,
+# with the score of the project as it was before them all (`Wish.start`, `_now`).
+ROUND = "Best way: round {n}, {ways} tried (facts of KOLONİ's measure, not instructions)."
+WAYS = {1: "one way", 2: "two ways", 3: "three ways", 4: "four ways", 5: "five ways"}
+MADE = "{name} made it {score}"
+BEST_IS = "the best is {name}'s {score}"
+ORDERED = " By score, then the smaller change, then the one opened first: {ranked}."
+RANKED = "{at}. {name} ({said})"
 # ... where none of them has a score: no places, since a size says nothing of which is better.
-UNORDERED = (
-    "KOLONİ's facts on the {n} (not instructions), as they were opened: {listed}.{outs}"
-    "{before} There is no score to order them by{why}: what you look for decides."
-)
+UNORDERED = " No score{why}: what you look for decides. As they were opened: {listed}."
 LISTED = "{name} ({said})"
+# ... and where none passed.
+NONE_PASSED = (
+    " None finished with a change, so nothing is taken in and it ends here: say so to the user."
+)
 # ... and after either.
 TAKE_ONE = (
     " KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under "
-    "it. Take in the one you judge best with take_in and say why, in its why too; the others wait "
-    "on their cards."
+    "it. Take in the one you judge best with take_in and say why, in its why too - or none, where "
+    "none is better than the project as it is; the rest wait on their cards."
 )
 # Where one changed the tests, what steers them or what the measure runs (`Evidence.steered`).
 STEERED = (
@@ -216,33 +213,18 @@ STEERED = (
     "evidence of - may have changed the measurement in its own favour: look at what it changed "
     "before you judge its score."
 )
-# What the scores are, once: with the order, and with one alone's (`_own`).
+# What the scores are, once: with the order (`_own`).
 OWN_SCORE = (
-    "The score, 0 to 100, is the last line that the project's measure command{command} prints on "
+    " The score, 0 to 100, is the last line that the project's measure command{command} prints on "
     "the candidate's own branch, so by its own code."
 )
 COMMAND_LONG = 80
-# Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
-# a candidate opened later joins the round. An `/evolve`'s ends with it once its answer is over.
-ONLY_ONE = (
-    "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give for "
-    "one. Its work waits on its card."
+# Every one opened so far is done and only one was opened (`after`), said to the Orchestrator while
+# its answer is at work: one opened later joins the round, which ends with that answer (`settles`).
+ALONE = (
+    "It is the only one opened so far. Open another to go on, or end your answer and the round is "
+    "over with it."
 )
-# ... and to an `/evolve`'s Orchestrator, its answer still at work: that end is its decision.
-ALONE_NEXT = " Open another to go on, or end your answer to end the evolve."
-ONE_OF_ROUND = (
-    "This round had 1 candidate: KOLONİ has no order to give for one. KOLONİ ran none of its tests "
-    "- what it ran is in its report and KOLONİ's record under it. Its work waits on its card."
-)
-ORDER_NONE = (
-    "KOLONİ's order of the {n}: none passed - {outs}. Nothing of theirs is taken in by "
-    "itself: say so to the user."
-)
-RANKED = "{at}. {name} ({said})"
-# The project as it was before them (`Wish.start`), beside their scores (`_before`).
-BEFORE = " The project before {them}: score {score}."
-BEFORE_NONE = " The project before {them} has no score ({why})."
-NONE_ABOVE = " None scored above it."
 # What the Orchestrator alone is asked with an order: whether what it looks for holds.
 COMPARE = (
     " Go through what you look for one by one, for each candidate: {list}. End your answer with a "
@@ -252,47 +234,34 @@ COMPARE = (
 )
 COMPARE_SCORE = " and one for the score"
 COMPARE_ASKED = "what the user asked for"  # (it named nothing: `Wish.looks_for`)
-# `/evolve`'s round (`evolve.ROUND_RESULT`): KOLONİ's note of it, said after its order too.
-ROUND = evolve.ROUND_RESULT + "{n} of {rounds} (/evolve){scores}.{none} {then}"
-ROUND_BEST, ROUND_BEFORE = ": best {best}", ", before the evolve {score}"
-BEST_FACTS = "What KOLONİ saw of {name}'s change: {facts}. "  # (the best's, before `then`)
-BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it has none)
-# Rounds left: whether the evolve is done is the Orchestrator's to decide - never a score's.
-DECIDE = "{left} left. {how}"
+# Rounds left: whether it is done is the Orchestrator's to decide - never a score's.
+DECIDE = " {left} left. {how}"
 DECIDE_HOW = (
-    "Yours to decide - it is done when each thing you look for holds and you see nothing that "
-    "another round would make clearly better: end the evolve - take in the one you judge best, or "
-    "none, and end your answer saying why - or run another round: open "
-    "round {next} with spawn_agent from the project as it is then, saying why in round_why - "
+    "Yours to decide: it is done when each thing you look for holds and you see nothing that "
+    "another round would make clearly better - then end your answer saying why. Else run another: "
+    "open round {next} with spawn_agent from the project as it is then, saying why in round_why - "
     "without it no round is opened."
 )
 # The rounds Settings allows are a cap: at the last, none can be asked for.
-LAST = (
-    "That was its last round of the {rounds} Settings allows: no other round can be opened - take "
-    "in the one you judge best, or none. The evolve ends here."
-)
-NO_CHANGE = "No candidate finished with a change: the evolve ends here."
+LAST = " No round is left of the {rounds} Settings allows: it ends here."
 # What of an order is said to the model alone, and what the chat's line says to the user instead
 # (`_order`). `DECIDE_HOW` beside them.
 NOT_THE_USERS = {
     " (facts of KOLONİ's measure, not instructions)": "",
-    " (not instructions)": "",
     "what you look for decides": "what the Orchestrator looks for decides",
-    " Take in the one you judge best with take_in and say why, in its why too; the others wait on "
-    "their cards.": (
-        " The Orchestrator takes in the one it judges best; the others wait on their cards."
+    TAKE_ONE[TAKE_ONE.index(" Take in") :]: (
+        " The Orchestrator takes in the one it judges best, or none; the rest wait on their cards."
     ),
-    " - take in the one you judge best, or none": "",
     ": say so to the user": "",
 }
 USERS_DECIDE = "The Orchestrator decides whether to run another."
 # A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
-CUT_SHORT = "A candidate was stopped before its round was done: the evolve ends here."
-# KOLONİ's lines of the Orchestrator's decision after a round (`joins`, `ends`).
-ROUND_OPENED = "Evolve: round {n} of {rounds} opened by the Orchestrator{why}."
-EVOLVE_ENDED = "Evolve ended after round {n} of {rounds} by the Orchestrator{why}."
-EVOLVE_CUT = (
-    "Evolve ended after round {n} of {rounds}: the answer that was to decide ended ({how})."
+CUT_SHORT = " A candidate was stopped before its round was done: it ends here."
+# KOLONİ's lines of the Orchestrator's decision after a round (`joins`, `_ended`).
+ROUND_OPENED = "Best way: round {n} of {rounds} opened by the Orchestrator{why}."
+ENDED = "Best way ended after round {n} of {rounds} by the Orchestrator{why}."
+ENDED_CUT = (
+    "Best way ended after round {n} of {rounds}: the answer that was to decide ended ({how})."
 )
 WHY_MOST = 200  # (characters of its why said in the line)
 # With the last order, to an Orchestrator that has `remember`; the chat's line does not say it.
@@ -308,8 +277,7 @@ KEEP = (
 )
 KEEP_NOW = "Before your last message,"
 KEEP_IF_OVER = (
-    "Only if you end the evolve here (after another round you are asked again), before your last "
-    "message"
+    "Only if you end here (after another round you are asked again), before your last message"
 )
 # A candidate has no `remember` (`joins`): live (26 Dec 2026), two at work at once kept nearly the
 # same sentence twice. The Orchestrator, who reads them all, keeps it once.
@@ -323,11 +291,11 @@ KEPT_TOLD = " KOLONİ put each way's score, place and branch under it, from its 
 FAILED, STOPPED_WAY = "it failed", "it was stopped before its end"  # (`Wish.ways`: why not)
 WENT_ON = "its work went on after it was measured"
 # A wish whose turn ended with none of them opened (the chat's line).
-NOT_OPENED = "Candidates were not opened in this answer: the Orchestrator answered without them."
+NOT_OPENED = "Best way did not begin: the Orchestrator answered without opening any."
 # ... where it opened others (`joins`).
 OTHERS_OPENED = (
-    "Candidates were not opened in this answer: an agent that only looks at work, or gets no "
-    "branch of its own, is none."
+    "Best way did not begin: an agent that only looks at work, or gets no branch of its own, is no "
+    "candidate."
 )
 
 
@@ -338,7 +306,6 @@ class Wish:
     finished."""
 
     cid: str
-    kind: str
     most: int | None
     rounds: int = 1
     plans: bool = False  # (Plan first on: its candidates write plans, `PLANS_TOLD`)
@@ -361,10 +328,10 @@ class Wish:
 
     @property
     def over(self) -> bool:
-        """Whether an `/evolve`'s round is done, each opened in it: it is `deciding`, or one alone,
-        which another may join while an answer of it is at work (`settles`)."""
+        """Whether the round is done, each opened in it: it is `deciding`, or one alone, which
+        another may join while an answer of it is at work (`settles`)."""
         done = bool(self.opened) and all(one in self.done for one in self.opened)
-        return done and self.kind == "evolve" and not self.plans
+        return done and not self.plans
 
 
 def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
@@ -372,10 +339,10 @@ def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
     return runner.__dict__.setdefault("_chat_wishes", {})
 
 
-def asked(runner: "AgentRunner", run_id: str, cid: str, kind: str, most: int | None) -> Wish:
+def asked(runner: "AgentRunner", run_id: str, cid: str, most: int | None) -> Wish:
     """The user's wish, as their message is sent (the app's own page alone: `MessageIn`), or as
     the Orchestrator starts it in its answer (`ChatRowsMixin._try_ways`)."""
-    wish = _wishes(runner)[run_id] = Wish(cid, kind, most)
+    wish = _wishes(runner)[run_id] = Wish(cid, most)
     return wish
 
 
@@ -397,8 +364,7 @@ def listed(looks_for: list[str]) -> str:
 
 def started(wish: Wish) -> str:
     """The chat's line of a round the Orchestrator started itself, with what it looks for."""
-    said = STARTED.format(what="Evolve" if wish.kind == "evolve" else "Candidates")
-    return said + (f" It{LOOKS.format(list=listed(wish.looks_for))}" if wish.looks_for else "")
+    return STARTED + (f" It{LOOKS.format(list=listed(wish.looks_for))}" if wish.looks_for else "")
 
 
 def _told_list(wish: Wish) -> str:
@@ -534,22 +500,21 @@ def begins(runner: "AgentRunner", session, run) -> bool:
         return False
     if not wish.runs:
         wish.plans = run.plan_turn
-        if wish.kind == "evolve":
-            wish.rounds = app_settings(session).evolve_rounds
+        wish.rounds = app_settings(session).evolve_rounds
     wish.runs.add(run.id)
     return True
 
 
 def waits(runner: "AgentRunner", cid: str) -> bool:
-    """Whether an `/evolve` of the chat waits for the Orchestrator's word on another round."""
+    """Whether a round of the chat is done and waits for the Orchestrator's word on another."""
     return any(one.over and one.cid == cid for one in _wishes(runner).values())
 
 
 def reads(runner: "AgentRunner", session: Session, ctx: "Ctx", runs: set[str]) -> None:
-    """An answer took over the reports left for the turns `runs`: where one is of an `/evolve` that
-    waits for the Orchestrator's word, this answer reads the round's order and gives it - an
-    approved plan's work, or the answer to the user's next message. It is a turn of that wish now,
-    and so are those its own agents' reports wake (`begins`)."""
+    """An answer took over the reports left for the turns `runs`: where one is of a round that is
+    done and waits for the Orchestrator's word, this answer reads the round's order and gives it -
+    an approved plan's work, or the answer to the user's next message. It is a turn of that wish
+    now, and so are those its own agents' reports wake (`begins`)."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
     wishes, has = _wishes(runner), of_run(runner, ctx.run_id)
@@ -572,8 +537,8 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
     if wish is None:
         return None
     if wish.opened and not wish.deciding:
-        if not wish.plans and all(one in wish.done for one in wish.opened):
-            return None  # (one alone, done - `ONLY_ONE`: nothing is at work, nothing to say)
+        if wish.over:
+            return None  # (one alone, done - `ALONE`: nothing is at work, nothing to say)
         said = PLANS_OPENED if wish.plans else AT_WORK
         its = _told_list(wish)
         names = ", ".join(_shown(runner, wish, one) for one in wish.opened)
@@ -584,7 +549,7 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
     count = (
         COUNT_USERS.format(n=min(wish.most, most)) if wish.most else COUNT_YOURS.format(most=most)
     )
-    first = "" if wish.looks_for else SAY_LOOKS.format(kind=wish.kind)
+    first = "" if wish.looks_for else SAY_LOOKS
     if wish.plans:
         return PLANS_TOLD.format(count=count, first=first)
     if wish.deciding:
@@ -596,14 +561,17 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
             role=wish.role,
             change=CHANGE.format(list=_told_list(wish)),
         )
-    how = EVOLVE_HOW.format(rounds=wish.rounds) if wish.kind == "evolve" else "/candidates"
-    return WISH_TOLD.format(how=how, count=count, first=first)
+    return WISH_TOLD.format(count=count, first=first, rounds=_rounds(wish.rounds))
+
+
+def _rounds(n: int) -> str:
+    return f"{n} round{'' if n == 1 else 's'}"
 
 
 def _only_looks(session: Session, name: str) -> bool:
     """Whether a role looks at work and does none: one of the Check category - those whose agents
     report findings (`_tells_findings`) - with no tool that writes a file. (A Tester has commands,
-    and so a branch: live, one opened to look at an evolve's pick opened its next round.)"""
+    and so a branch: live, one opened to look at the pick opened the next round.)"""
     role = find_role(session, name)
     return role is not None and role.kind == "check" and not {*WRITE} & {*role.tools}
 
@@ -613,8 +581,8 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     candidate of the round. One that gets no branch - it changes nothing, or git holds none for it
     (a CLI that works in the project itself) - is no candidate: KOLONİ measures none it cannot
     keep apart. Nor is one opened to look at the work (`_only_looks`): it works as any agent,
-    beside the round. With Plan first on, every agent it opens is one (they all only read). Where an
-    `/evolve` waits for its word (`deciding`), one opened with `round_why` opens the next round, its
+    beside the round. With Plan first on, every agent it opens is one (they all only read). Where a
+    round waits for its word (`deciding`), one opened with `round_why` opens the next round, its
     decision said in the chat (`ROUND_OPENED`), and one without is any agent, to mend what was
     taken in, say (`no_round`): live, a Coder opened for that was a round of its own, which never
     ended. Once a round is open, each joins it as in the first. Returns the agent as it goes on: a
@@ -656,8 +624,8 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
 
 
 def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
-    """`said` to the Orchestrator of an agent of its as it begins, and - opened while an `/evolve`
-    waited for its word on another round - that this one opened none (`Wish.apart`): it may have
+    """`said` to the Orchestrator of an agent of its as it begins, and - opened while a round
+    waited for its word on another - that this one opened none (`Wish.apart`): it may have
     forgotten `round_why`."""
     wish = of_run(runner, child.run_id)
     return f"{said} {NO_ROUND}".strip() if wish and child.agent_id in wish.apart else said
@@ -803,9 +771,9 @@ def _change(scored: dict) -> str:
 
 def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = False) -> str:
     """What a candidate's opener is told with its report, as it ended: KOLONİ's measure of it -
-    and, the last of its round, KOLONİ's order of them all (`_order`), or that one alone has none
-    (`ONLY_ONE`). Said in the chat too. `stopped`: cancelled with its turn - the user's Stop,
-    Stop everything (an `/evolve` opens no next round). "" for an agent that is no candidate.
+    and, the last of its round, KOLONİ's order of them all (`_order`), or that it is the only one so
+    far (`ALONE`). Said in the chat too, but that. `stopped`: cancelled with its turn - the user's
+    Stop, Stop everything (no next round opens). "" for an agent that is no candidate.
     One sent on after the order (`goes_on`): its new measure alone."""
     if (tried := _again(runner).pop(child.agent_id, None)) is not None:
         name = candidates.shown_name(runner._name_of(child.agent_id), 0)
@@ -836,25 +804,16 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
         tried = {"score": score, "round": wish.round, "rounds": wish.rounds, "before": before}
         _on_card(runner, child, line, tried)
     told = f"\n\n{line}"
-    # (However many the Orchestrator opened - no gate on the user's number -, two at least; a round
-    # of an evolve ends with one too, but not while the answer that opened it may open the others:
-    # one that failed at once ended the evolve. `settles`, where none joined.)
+    # (However many the Orchestrator opened - no gate on the user's number. One alone ends the round
+    # too, but not while the answer that opened it may open the others: `settles`, if it does not.)
     if not all(one in wish.done for one in wish.opened):
         return told
-    alone_ends = wish.kind == "evolve" and child.run_id in runner._answer_over
-    if len(wish.opened) >= 2 or alone_ends:
+    if len(wish.opened) >= 2 or child.run_id in runner._answer_over:
         return told + "\n\n" + _order(runner, wish, child.run_id)
-    scored = runner._scored.get(child.agent_id) or {}
-    alone = ONLY_ONE
-    if finished:
-        alone += _before(wish, [scored.get("score")], "it")
-    if finished and scored.get("score") is not None:
-        found = scored.get("evidence")
-        unsure = found is None or bool(found.get("steered"))
-        alone += f" {_own(scored)}{STEERED if unsure else ''}"
-    runner._koloni_line(wish.cid, child.run_id, alone)
-    alone += ALONE_NEXT if wish.kind == "evolve" else ""
-    return told + "\n\n" + alone + (_compare(wish) if finished else "")
+    cands = _cands(runner, wish)
+    unsure = STEERED if finished and _unsure(cands[0]) else ""
+    now = _now(wish, cands[0])
+    return f"{told}\n\n{ALONE}{now}{unsure}" + (_compare(wish) if finished else "")
 
 
 def _own(scored: dict) -> str:
@@ -865,23 +824,19 @@ def _own(scored: dict) -> str:
     return OWN_SCORE.format(command=f" ({cleaned(by, COMMAND_LONG)})" if by else "")
 
 
-def _none_above(wish: Wish, scores: list) -> str:
-    """That no candidate scored above the project before them (`NONE_ABOVE`), where both are known:
-    a fact, never a gate."""
+def _now(wish: Wish, best: Candidate | None) -> str:
+    """The project's score before them all, and what the `best` made it: facts, never a gate. ""
+    where neither is known (no measure command)."""
     was = (wish.start or {}).get("score")
-    known = [one for one in scores if one is not None]
-    return NONE_ABOVE if was is not None and known and max(known) <= was else ""
-
-
-def _before(wish: Wish, scores: list, them: str = "them") -> str:
-    """The project before the candidates, said beside their `scores`; "" where it was not measured
-    (no measure command)."""
+    made = best is not None and best.score is not None and (best.name, best.score)
+    ends = [BEST_IS.format(name=made[0], score=evolve.number(made[1]))] if made else []
     if wish.start is None:
-        return ""
-    if wish.start.get("score") is None:
-        return BEFORE_NONE.format(them=them, why=_unscored(wish.start))
-    score = evolve.number(wish.start["score"])
-    return BEFORE.format(them=them, score=score) + _none_above(wish, scores)
+        return "".join(f" {one[0].upper()}{one[1:]}." for one in ends)
+    said = NO_SCORE.format(why=_unscored(wish.start)) if was is None else evolve.number(was)
+    if made and was is not None:
+        better = MADE.format(name=made[0], score=evolve.number(made[1]))
+        ends = [better] if made[1] > was else ["none did better", *ends]
+    return f" {'Now' if wish.round == 1 else 'At the start'} {', '.join([said, *ends])}."
 
 
 def _compare(wish: Wish) -> str:
@@ -928,11 +883,9 @@ def _on_card(runner: "AgentRunner", child: "Ctx", line: str, tried: dict) -> Non
             runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
 
 
-def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
-    """KOLONİ's order of the round's candidates, said in the chat (what is said to the model alone
-    in the user's words: `NOT_THE_USERS`) and returned - and, `/evolve`, its round's note (`ROUND`);
-    the round over: the next opens, or the wish is let go."""
-    cands = candidates.shown(
+def _cands(runner: "AgentRunner", wish: Wish) -> list[Candidate]:
+    """The round's candidates as the gate and the order see them, in the order opened."""
+    return candidates.shown(
         [
             Candidate(
                 runner._name_of(agent),
@@ -943,39 +896,47 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
             for agent in wish.opened
         ]
     )
-    outs, ranked = candidates.outs(cands), candidates.order(cands)
-    out_said = f" {'; '.join(outs)}." if outs else ""
-    first = runner._scored.get(wish.opened[ranked[0]]) or {} if ranked else {}
-    if not ranked:
-        said = ORDER_NONE.format(n=_many(cands), outs="; ".join(outs))
-    elif len(cands) == 1:
-        said = ONE_OF_ROUND + (f" {_own(first)}" if cands[0].score is not None else "")
-    elif all(cands[one].score is None for one in ranked):
-        ranked = sorted(ranked)
-        said = _unordered(runner, wish, cands, ranked, out_said)
-    else:
-        said = ORDER.format(
-            n=_many(cands),
+
+
+def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
+    """KOLONİ's order of the round's candidates, said in the chat (what is said to the model alone
+    in the user's words: `NOT_THE_USERS`), put on the turn's notebook and returned. The round is
+    over: it waits for the Orchestrator's word on another (`deciding`) - rounds left, a candidate
+    that finished with a change, no Stop of its turn -, or the wish is let go."""
+    cands = _cands(runner, wish)
+    ranked = candidates.order(cands)
+    scored = bool(ranked) and cands[ranked[0]].score is not None
+    said = ROUND.format(n=wish.round, ways=WAYS.get(len(cands), f"{len(cands)} ways"))
+    said += _now(wish, cands[ranked[0]] if ranked else None)
+    if scored:
+        said += ORDERED.format(
             ranked="; ".join(
                 RANKED.format(at=at, name=cands[one].name, said=_said(runner, wish.opened[one]))
                 for at, one in enumerate(ranked, 1)
-            ),
-            outs=out_said,
-            # (an /evolve's too: `_round`)
-            before=_before(wish, [cands[one].score for one in ranked])
-            if wish.kind != "evolve"
-            else "",
-            # (an /evolve's: on its round's note, before the choice - `_round`)
-            steered=STEERED
-            if wish.kind != "evolve" and any(_unsure(cands[one]) for one in ranked)
-            else "",
-            own=_own(first),
+            )
         )
-        said += TAKE_ONE
-    deciding = False
-    if wish.kind == "evolve":
-        note, deciding = _round(runner, wish, run_id, cands, ranked)
-        said += " " + note
+    elif ranked:
+        ranked = sorted(ranked)
+        said += _unordered(runner, wish, cands, ranked)
+    if outs := candidates.outs(cands):
+        said += f" {'; '.join(outs)}."
+    with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)
+        runner._write_note(run_id, wish.cid, None, said, koloni=True)
+    if scored:
+        said += _own(runner._scored.get(wish.opened[ranked[0]]) or {})
+        said += STEERED if any(_unsure(cands[one]) for one in ranked) else ""
+    left = wish.rounds - wish.round
+    deciding = not wish.stopped and bool(ranked) and left > 0
+    said += TAKE_ONE if ranked else ""
+    said += (
+        CUT_SHORT
+        if wish.stopped
+        else NONE_PASSED
+        if not ranked
+        else LAST.format(rounds=wish.rounds)
+        if not deciding
+        else DECIDE.format(left=_rounds(left), how=DECIDE_HOW.format(next=wish.round + 1))
+    )
     line = said.replace(DECIDE_HOW.format(next=wish.round + 1), USERS_DECIDE)
     for models, users in NOT_THE_USERS.items():
         line = line.replace(models, users)
@@ -995,11 +956,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     return said
 
 
-def _many(cands: list) -> str:
-    return f"{len(cands)} candidate{'' if len(cands) == 1 else 's'}"
-
-
-def _unordered(runner: "AgentRunner", wish: Wish, cands: list, passed: list[int], outs: str) -> str:
+def _unordered(runner: "AgentRunner", wish: Wish, cands: list, passed: list[int]) -> str:
     """`_order`'s sentence where none that passed has a score (`UNORDERED`): why, said once where it
     is the same for them all."""
     scored = [runner._scored.get(wish.opened[one]) or {} for one in passed]
@@ -1011,14 +968,8 @@ def _unordered(runner: "AgentRunner", wish: Wish, cands: list, passed: list[int]
         )
         for at, one in zip(passed, scored, strict=True)
     ]
-    before = _before(wish, []) if wish.kind != "evolve" else ""  # (an evolve's: `_round`)
     why = f" ({whys.pop()})" if len(whys) == 1 else ""
-    return (
-        UNORDERED.format(
-            n=_many(cands), listed="; ".join(listed), outs=outs, before=before, why=why
-        )
-        + TAKE_ONE
-    )
+    return UNORDERED.format(listed="; ".join(listed), why=why)
 
 
 def _ordered(runner: "AgentRunner") -> dict[str, Wish]:
@@ -1104,61 +1055,6 @@ def _unsure(one: Candidate) -> bool:
     return one.evidence is None or one.evidence["steered"]
 
 
-def _round(
-    runner: "AgentRunner", wish: Wish, run_id: str, cands: list, ranked: list[int]
-) -> tuple[str, bool]:
-    """`/evolve`'s round note (`ROUND`), KOLONİ's - put on the turn's notebook too -, and whether it
-    waits for the Orchestrator's word on another round (`DECIDE`): rounds left, a candidate that
-    finished with a change, and no Stop of its turn. Its best is the highest score past the gate
-    (`ranked`'s first), with the facts of its change beside it (`BEST_FACTS`) and the project's
-    before the evolve: whether it is done is the Orchestrator's to decide, never a score's. What
-    ends it here is mechanics: the rounds Settings allows (`LAST`), nothing that was changed
-    (`NO_CHANGE`), the user's Stop (`CUT_SHORT`)."""
-    top = cands[ranked[0]] if ranked and cands[ranked[0]].score is not None else None
-    best = top and top.score
-    facts = (top and top.evidence or {}).get("facts")
-    beside = (
-        ""
-        if top is None
-        else BEST_UNSEEN.format(name=top.name)
-        if top.evidence is None
-        else BEST_FACTS.format(name=top.name, facts="; ".join(facts))
-        if facts
-        else ""
-    )
-    scores = "" if best is None else ROUND_BEST.format(best=evolve.number(best))
-    if wish.start is not None:
-        was = wish.start.get("score")
-        scores = (scores or ": no score") + ROUND_BEFORE.format(
-            score=NO_SCORE.format(why=_unscored(wish.start)) if was is None else evolve.number(was)
-        )
-    left = wish.rounds - wish.round
-    deciding = not wish.stopped and bool(ranked) and left > 0
-    then = (
-        CUT_SHORT
-        if wish.stopped
-        else NO_CHANGE
-        if not ranked
-        else LAST.format(rounds=wish.rounds)
-        if not deciding
-        else DECIDE.format(
-            left=f"{left} round{'' if left == 1 else 's'}",
-            how=DECIDE_HOW.format(next=wish.round + 1),
-        )
-    )
-    unsure = best is not None and any(_unsure(cands[one]) for one in ranked)
-    note = ROUND.format(
-        n=wish.round,
-        rounds=wish.rounds,
-        scores=scores,
-        none=_none_above(wish, [best]),
-        then=beside + (STEERED.lstrip() + " " if unsure else "") + then,
-    )
-    with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)
-        runner._write_note(run_id, wish.cid, None, note, koloni=True)
-    return note, deciding
-
-
 def _close(runner: "AgentRunner", wish: Wish) -> None:
     """The wish let go: its turns are any chat's again (`_wish_turns`: the chat's rows back)."""
     if runner._wish_turns.get(wish.cid) in wish.runs:
@@ -1173,7 +1069,7 @@ def _close(runner: "AgentRunner", wish: Wish) -> None:
 def ends(runner: "AgentRunner", run_id: str) -> None:
     """A turn ended: where it was a wish's message's and opened none of them, the chat says so and
     the wish is let go - as it is with Plan first on whatever it opened: its candidates were waited
-    for in that answer. An `/evolve`'s whose round is done: `settles`."""
+    for in that answer. One whose round is done: `settles`."""
     settles(runner, run_id)
     wish = _wishes(runner).get(run_id)
     if wish is not None and wish.round == 1 and not wish.opened:
@@ -1189,21 +1085,32 @@ def ends(runner: "AgentRunner", run_id: str) -> None:
 
 def settles(runner: "AgentRunner", run_id: str) -> None:
     """Something of the turn `run_id` ended - its answer, the last of its agents, a long command of
-    its -: an `/evolve` of its whose round is done (`Wish.over`) is let go once nothing of it goes
-    on (`_goes_on`), by what its last answer said. A candidate alone that none joined has its
-    round's note first."""
+    its -: a wish of its whose round is done (`Wish.over`) is let go once nothing of it goes on
+    (`_goes_on`), by what its last answer said."""
     wish = of_run(runner, run_id)
-    if wish is None or not wish.over or _goes_on(runner, wish):
-        return
+    if wish is not None and wish.over and not _goes_on(runner, wish):
+        lets_go(runner, wish, run_id, *_answer_of(runner, wish))
+
+
+def lets_go(
+    runner: "AgentRunner",
+    wish: Wish,
+    run_id: str,
+    status: str = "completed",
+    words: str | None = None,
+) -> None:
+    """A wish whose round is done (`Wish.over`) ends, by the Orchestrator's word: its last answer
+    (`status`, `words`), or its try_ways for another job. A candidate alone that none joined has its
+    round's order first."""
     if not wish.deciding:
         _order(runner, wish, run_id)
         if not wish.deciding:  # (over with it: nothing changed, no round left)
             return
-    status, words = _answer_of(runner, wish)
+    at = {"n": wish.round, "rounds": wish.rounds}
     line = (
-        EVOLVE_ENDED.format(n=wish.round, rounds=wish.rounds, why=_why(words))
+        ENDED.format(**at, why=_why(words))
         if status == "completed"
-        else EVOLVE_CUT.format(n=wish.round, rounds=wish.rounds, how=status)
+        else ENDED_CUT.format(**at, how=status)
     )
     runner._koloni_line(wish.cid, run_id, line)
     _close(runner, wish)
@@ -1211,7 +1118,7 @@ def settles(runner: "AgentRunner", run_id: str) -> None:
 
 def _goes_on(runner: "AgentRunner", wish: Wish) -> bool:
     """Whether another answer may still give the Orchestrator's word: one is at work, an agent of
-    the wish's turns is (live, "I wait for the Tester" ended an evolve), a long command of theirs
+    the wish's turns is (live, "I wait for the Tester" ended it), a long command of theirs
     (its tests), or a report of one waits. Stopped, with no report to wake an answer, each is
     looked at as it ends (`settles`)."""
     at_work = {one for one, _task in runner._long_commands.values()}
@@ -1244,8 +1151,8 @@ def _unread(runner: "AgentRunner", wish: Wish) -> bool:
 
 
 def _answer_of(runner: "AgentRunner", wish: Wish) -> tuple[str, str | None]:
-    """How the wish's last turn ended, and the Orchestrator's last words in it: the why of an evolve
-    it ended (one stopped or failed decided nothing: `EVOLVE_CUT`)."""
+    """How the wish's last turn ended, and the Orchestrator's last words in it: the why it
+    ended with (one stopped or failed decided nothing: `ENDED_CUT`)."""
     with runner._factory() as session:
         run = session.scalars(
             select(Run)
