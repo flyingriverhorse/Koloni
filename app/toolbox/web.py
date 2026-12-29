@@ -18,6 +18,7 @@ import html
 import http.client
 import ipaddress
 import json
+import logging
 import os
 import re
 import shutil
@@ -36,6 +37,8 @@ from html.parser import HTMLParser
 from urllib.parse import SplitResult, parse_qs, quote, unquote_plus, urlencode, urljoin, urlsplit
 
 from app.llm.model_client import ModelUnavailable
+
+log = logging.getLogger(__name__)
 
 # For one whole exchange: connecting, the handshake, the headers and the body together.
 TIMEOUT = 30.0
