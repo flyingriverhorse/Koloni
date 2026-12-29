@@ -623,7 +623,9 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
         '- "Local" (OpenAI-compatible server, API, on this computer). The user\'s note: "Free; small jobs."'
         in model.calls[0][0]["content"]
     )
-    assert "127.0.0.1" not in str(model.tool_args[0]) + str(model.calls[0])
+    assert local["base_url"] and local["base_url"] not in str(model.tool_args[0]) + str(
+        model.calls[0]
+    )
     assert {"provider", "model"} <= set(spawn["parameters"]["properties"])
     assert TEAM_PROMPT in model.calls[0][0]["content"]
 

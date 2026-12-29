@@ -134,7 +134,8 @@ TOOL_SCHEMAS = [
                 "end by itself, such as a dev server (npm run dev, vite, flask run): it keeps "
                 "running, with no timeout, and the tool answers once it prints the address it "
                 "serves on (or after a few seconds). The page is shown to the user beside the "
-                "chat, under Preview. At most three in a conversation; only on this machine.",
+                "chat, under Preview. At most three in a conversation; only on this machine: "
+                "python -m http.server needs --bind 127.0.0.1. A plain HTML file needs no server.",
             },
         },
         ["command"],
