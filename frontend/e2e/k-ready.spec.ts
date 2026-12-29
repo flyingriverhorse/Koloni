@@ -54,9 +54,15 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(chat.locator('.composer-waits')).toHaveAccessibleName(/^Open Work: \d+ more waits? elsewhere$/, {
       timeout: 15_000,
     })
-    // The top bar, from a chat that does not wait: several do, listed with their project; a press opens one.
-    await openFreshConversation(page)
+    // The top bar, from a chat that waits itself: the others that wait stand under it.
     const top = page.locator('.topbar .now')
+    await expect(top).toHaveAccessibleName(/^Orchestrator waits for you/)
+    await top.click()
+    await expect(page.getByRole('dialog', { name: 'What is going on' })).toContainText(/other chats? waits? for you/)
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `top-${theme}.png`) })
+    await page.keyboard.press('Escape')
+    // From a chat that does not wait: several do, listed with their project; a press opens one.
+    await openFreshConversation(page)
     await expect(top).toHaveAccessibleName(/^\d+ chats wait for you$/, { timeout: 15_000 })
     await top.click()
     const panel = page.getByRole('dialog', { name: 'What is going on' })
