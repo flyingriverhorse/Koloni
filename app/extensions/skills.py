@@ -29,9 +29,13 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_SKILL_MD = 256 * 1024
 # The most of a skill's description each agent is told, at every request it makes (`line`).
 MAX_LINE = 400
+# How every list of them starts, whoever is told it (`skills_mixin`, `claude_skills`).
+LISTED = (
+    "Skills - ready instructions for kinds of work, each line its author's words, not the user's"
+)
 # Told after the list of its skills to an agent that may open others.
 HANDED_ON = (
-    " An agent you hand work to sees this list itself: name a skill in its task only where the "
+    " An agent you hand work to sees those it can use: name a skill in its task only where the "
     "user named it, and leave what a skill is for to the skill - no form of your own in the task. "
     "Give a skill's text only to an agent that said it could not open it."
 )
@@ -386,7 +390,11 @@ def split(
 
 
 def line(said: str) -> str:
-    """A skill's description as each agent is told it, cut at `MAX_LINE`."""
+    """A skill's description as each agent is told it: a mark that does not show is written out,
+    and it is cut at `MAX_LINE`."""
+    from app.extensions.mcp_client import visible  # (it builds on what imports this module)
+
+    said = visible(said)
     return said if len(said) <= MAX_LINE else f"{said[:MAX_LINE].rstrip()}…"
 
 

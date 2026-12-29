@@ -88,7 +88,7 @@ function section(skills: Skill[], a = actions(), over: Partial<ComponentProps<ty
 const jar = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}( |$)`) })
 const panel = () => document.querySelector<HTMLElement>('.open-panel')!
 
-test('each jar says who read its skill lately: a bee and a name for each role, more than two and more than six in words; turned off, or not read yet', async () => {
+test('each jar says who read its skill lately: a bee and a name for each role, more than two and more than six in words; turned off, or not read lately', async () => {
   const names = ['Coder', 'Tester', 'Debugger', 'Writer', 'Lead', 'Reviewer', 'Researcher', 'Architect']
   const records = [
     ...names.map((role_name, at) => row({ skill: 'all', role_name, agents: 9 - at })),
@@ -112,7 +112,7 @@ test('each jar says who read its skill lately: a bee and a name for each role, m
   expect(jar('Two')).toHaveAccessibleName('Two Orchestrator, Writer')
   expect(jar('All')).toHaveAccessibleName('All Coder and 7 more')
   expect(bees('All')).toBe(6)
-  expect(jar('Release notes')).toHaveAccessibleName('Release notes Not read yet')
+  expect(jar('Release notes')).toHaveAccessibleName('Release notes Not read lately')
   expect(bees('Release notes')).toBe(0)
   // turned off it is empty: no honey, no bee
   expect(jar('Off')).toHaveAccessibleName('Off Turned off')
@@ -158,7 +158,7 @@ test('a jar opens its panel: what it is for, where from, its text, its scripts�
   const free = tidy.getByRole('radio', { name: 'Run without asking' })
   expect(free).toBeChecked()
   expect(free).toHaveAccessibleDescription(
-    /^Saying yes to this is agreeing to run them\..* go to the judge too, told so\.$/,
+    /^Saying yes to this is agreeing that every agent with Run commands may run them\..* go to the judge too, told so\.$/,
   )
   expect(tidy.getByText('scripts/check.py')).toBeInTheDocument()
   await userEvent.click(tidy.getByRole('radio', { name: 'A second model looks at each run first' }))
@@ -347,7 +347,7 @@ test('a skill is shown with its text, files, size, licence and scripts, and its 
   expect(screen.getByText('.env')).toBeInTheDocument()
   // (0.2.1: no command card - its scripts without that leave, or once changed, go to the judge)
   expect(screen.getByLabelText('Run the scripts of tidy without asking')).toHaveAccessibleDescription(
-    'Saying yes to this is agreeing to run them. Any other command goes to Full auto’s judge as before, and once a ' +
+    'Saying yes to this is agreeing that every agent with Run commands may run them. Any other command goes to Full auto’s judge as before, and once a ' +
       'file of the skill has changed since it was added its scripts go to the judge too, told so.',
   )
   await userEvent.click(screen.getByText('Show scripts/check.py'))

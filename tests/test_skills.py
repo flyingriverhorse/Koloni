@@ -448,6 +448,19 @@ def test_a_very_long_description_is_told_cut(make_client, tmp_path):
     assert line.endswith("…") and len(line) <= len("tidy: …") + skills.MAX_LINE
 
 
+def test_the_list_says_whose_words_its_lines_are_and_writes_out_what_does_not_show(
+    make_client, tmp_path
+):
+    client, _model = make_client([])
+    hidden = SKILL_MD.replace("Keep changes", "Keep\u200b \u202echanges")
+    add(client, folder_of(tmp_path / "tidy", {"SKILL.md": hidden}))
+    runner, ctx = client.app.state.runner, Ctx("r", "c", str(tmp_path), "a", "Coder", (), 1)
+    for has in ({"use_skill"}, ()):
+        told = runner._skills_told(ctx, has)
+        assert told.startswith(f"\n\n{skills.LISTED}")
+        assert "\n- tidy: Keep\\u200b \\u202echanges small and plain." in told, told
+
+
 def test_an_agent_without_use_skill_is_told_the_names_and_what_to_say(make_client, tmp_path):
     client, _model = make_client([])
     add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD}))

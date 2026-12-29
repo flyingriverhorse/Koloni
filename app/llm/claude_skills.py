@@ -9,7 +9,7 @@ import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from app.extensions.skills import HANDED_ON, RUNS_AS_IT_LOADS, front, line
+from app.extensions.skills import HANDED_ON, LISTED, RUNS_AS_IT_LOADS, front, line
 from app.llm.model_client import OwnStop
 
 log = logging.getLogger(__name__)
@@ -20,9 +20,8 @@ log = logging.getLogger(__name__)
 PLUGIN = "koloni"
 # What the instructions of a Claude Code given its skills as its own say of them.
 SKILLS_OWN = (
-    "\n\nSkills - ready instructions for kinds of work - are skills of your own here, named "
-    f"{PLUGIN}:<name>. Before work of a kind one is for, load it with your Skill tool and follow "
-    "it; leave the others alone."
+    f"\n\n{LISTED} - are skills of your own here, named {PLUGIN}:<name>. Before work of a kind one "
+    "is for, load it with your Skill tool and follow it; leave the others alone."
 )
 # KOLONİ's tools for skills, not offered to one that has them as its own.
 SKILL_TOOLS = ("use_skill", "run_skill_script")

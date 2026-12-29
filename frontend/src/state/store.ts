@@ -656,7 +656,8 @@ export const useApp = create<AppStore>()((set, get) => {
   /** What an event of the open conversation says changed elsewhere: read again. */
   function readAgainOn(type: string) {
     // A skill was added (by you, or an agent on Full auto's judge's word).
-    if (type === 'skill.created') void Promise.all([get().loadSkills()]).catch(() => {})
+    const { loadSkills } = get()
+    if (type === 'skill.created') void loadSkills().catch(() => {})
     // The project's memory changed, here or in another conversation: if it is on
     // screen it is read again. (By type: from elsewhere the event has no id.)
     if (type === 'memory.changed' && get().memory) void get().loadMemory()

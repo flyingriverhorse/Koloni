@@ -30,7 +30,7 @@ export function readersOf(rows: SkillRecordRow[]): [role: string, jobs: number][
 /** The last 30 days in a line: who read it, and in how many jobs. */
 export function lately(rows: SkillRecordRow[]) {
   const readers = readersOf(rows)
-  if (readers.length === 0) return 'Not read in the last 30 days.'
+  if (readers.length === 0) return 'Not read lately.'
   const jobs = readers.reduce((all, [, many]) => all + many, 0)
   return `Read in ${count(jobs, 'job')} in the last 30 days: ${readers.map(([role, many]) => `${role} ${many}`).join(', ')}.`
 }

@@ -46,7 +46,7 @@ export function Shelf({ skills, rows, open, fresh, onSettled, onOpen }: Props) {
   const edge = (readers: string[]) =>
     readers.length > 2
       ? `${readers[0]} and ${readers.length - 1} more`
-      : readers.join(', ') || (Array.isArray(rows) ? 'Not read yet' : '')
+      : readers.join(', ') || (Array.isArray(rows) ? 'Not read lately' : '')
   if (skills.length === 0)
     return (
       <div className="shelf">

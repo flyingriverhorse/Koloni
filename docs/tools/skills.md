@@ -17,7 +17,7 @@ Each jar is a skill, with its name on the label. The colour of the honey only te
 | You see | It means |
 |---|---|
 | A bee, and a role's name under the jar | An agent in that role read the skill in the last 30 days. More than six bees are said in words |
-| "Not read yet" | No agent read it in the last 30 days |
+| "Not read lately" | No agent read it in the last 30 days |
 | An empty jar | It is turned off: no agent sees it |
 
 Press a jar to open its panel: what the skill is for, where it came from, who read it and in how many jobs, **Read it** for
@@ -43,6 +43,10 @@ For a skill of your own:
 4. Its jar opens, and every agent sees it.
 
 KOLONİ keeps its own copy, which no agent writes. Secrets, links and special files are not copied.
+
+!!! note "Skills in your project's `.claude/skills`"
+    KOLONİ's agents do not use them. To have one used, add its folder to the shelf as above. Only a Claude Code run
+    **Native** with [**Use my own Claude Code setup**](../models/setup-cli.md#your-own-claude-code-setup) on loads them itself.
 
 ## Who reads a skill { #giving-a-skill-to-roles }
 
@@ -71,7 +75,7 @@ Files ending in `.py`, `.js`, `.mjs`, `.cjs`, `.sh` or `.ps1` are scripts. No ca
 
 | The script | What happens |
 |---|---|
-| **Run without asking** is chosen | It runs |
+| **Run without asking** is chosen | It runs, for every agent with **Run commands** |
 | **A second model looks at each run first** is chosen | Full auto's judge looks at each run, and refuses it unless your words ask for that script |
 | A file of the skill changed since you added it | The judge looks, told so |
 | An agent runs it with arguments | The judge looks, as at any command. [What never runs](../use/permissions.md#what-never-runs) holds |

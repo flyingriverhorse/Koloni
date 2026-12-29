@@ -52,7 +52,7 @@ test('a skill added on the Tools page is open to every agent, its jar says who r
   // Kept: its jar, open, read by no one yet; its SKILL.md beside its files - the .env was not copied.
   const jar = skills.getByRole('button', { name: /^Tidy/ })
   await expect(jar).toHaveAttribute('aria-expanded', 'true')
-  await expect(jar).toContainText('Not read yet')
+  await expect(jar).toContainText('Not read lately')
   const panel = skills.getByRole('region', { name: 'Keep changes small.' })
   await panel.getByRole('button', { name: 'Read it' }).click()
   await expect(panel.getByText(/Write the least code that works\./)).toBeVisible()
@@ -78,7 +78,7 @@ test('a skill added on the Tools page is open to every agent, its jar says who r
   await expect(chat.getByText('The skill is read.')).toBeVisible()
   await rail(page, 'Tools').click()
   await page.getByRole('tab', { name: /^Skills/ }).click()
-  await expect(skills.getByRole('button', { name: /^Plain/ })).toContainText('Not read yet')
+  await expect(skills.getByRole('button', { name: /^Plain/ })).toContainText('Not read lately')
   await expect(jar).toContainText('Orchestrator')
   await jar.click()
   await expect(panel.getByText(/Read in 1 job in the last 30 days: Orchestrator 1\./)).toBeVisible()

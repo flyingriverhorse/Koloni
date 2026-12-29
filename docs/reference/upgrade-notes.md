@@ -90,7 +90,8 @@ each reads it when its work is of that kind ([Skills](../tools/skills.md)). Look
   everywhere.
 - A skill that no role had is turned off. Turn it on if you want it used.
 - The scripts of a skill set to **Run without asking** now run so for every agent with **Run commands**. Where that is too
-  much, choose **A second model looks at each run first** in its panel.
+  much, choose **A second model looks at each run first** in its panel. That is chosen for you where no role that had the
+  skill could run commands.
 - Which role had which skill is not kept. Write it down before you update if you want to know it later.
 
 ??? note "The roles that are gone"
@@ -121,7 +122,7 @@ each reads it when its work is of that kind ([Skills](../tools/skills.md)). Look
 | 0260 | Gives the built-in Orchestrator, Planner, Coder, Reviewer, Security reviewer and Docs writer new wording: how each tries what it says, and what it hands back. Keeps any wording you changed. |
 | 0261 | Gives the built-in Coder, Debugger and the other roles that write and run commands the web tiles, as an empty web tile now holds on a CLI run Native too. Keeps the tools of a role you changed. |
 | 0262 | Deletes 25 ready roles, and the MLflow and Databricks experts with their knowledge, each only where you left it as it came. One you changed becomes a role of your own. Gives the built-in Coder, Tester and Researcher what those knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. Takes the tool that made roles from every role. |
-| 0263 | Turns off each skill that no role had, and forgets which role had which. |
+| 0263 | Turns off each skill that no role had, and forgets which role had which. The scripts of a skill whose roles could not run commands no longer run without a look. |
 
 ### 0.2.3
 

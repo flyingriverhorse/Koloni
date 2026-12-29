@@ -807,10 +807,11 @@ button:hover .jar-top {
   align-items: center;
   width: calc(100px * var(--jar));
   height: calc(62px * var(--jar));
-  padding: 0 3px;
+  padding: 0 2px;
   background: var(--jar-paper);
   color: var(--jar-ink);
-  font-size: var(--text-note);
+  /* (A small jar's 11px: "development" stays on one line.) */
+  font-size: calc(8px + 4px * var(--jar));
   font-weight: var(--weight-title);
   line-height: 1.2;
 }
@@ -820,10 +821,11 @@ button:hover .jar-top {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 
-/* Under it, on the board's edge: who knows it, or how it stands. */
+/* Under it, on the board's edge: who read it lately, or how it stands. */
 .jar-edge {
   position: absolute;
   inset: auto 0 0;
@@ -845,7 +847,7 @@ button:hover .jar-top {
   text-underline-offset: 4px;
 }
 
-/* One added a moment ago is filled; a role taught it a moment ago sends its bee. */
+/* One added a moment ago is filled. */
 .jar-poured {
   transform-origin: 65px 162px;
   animation: jar-poured 1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
@@ -1203,6 +1205,7 @@ button:hover .jar-top {
     --jar: 0.76;
     --jar-wide: 108px;
     --row: 220px;
+    max-height: none; /* (only the page scrolls) */
     gap: 0;
     padding: 0;
   }
