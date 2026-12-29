@@ -133,6 +133,8 @@ class PlanningMixin:
             if self._by_words(session, ctx):
                 schemas.append(AGREE_FIRST_SCHEMA)
                 schemas += [TRY_WAYS_SCHEMA] if self._opens_agents(ctx) else []
+        if candidates_plans.of(self, ctx.run_id):  # (to say what it looks for in the plans)
+            schemas.append(TRY_WAYS_SCHEMA)
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The agree_first tool: `way` "plan" puts `plan` on the approval card (`_plan_on_card`),

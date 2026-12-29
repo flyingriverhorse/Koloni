@@ -43,8 +43,9 @@ EARLIER_AGENT = (
 # The turn's allow-list (`allowed`). Every agent's own reads, no role's: what a call of its own
 # printed (show, recall_output), the files the user's message brought (read_attachment), a skill.
 OWN_READS = ("show", "recall_output", "read_attachment", "use_skill")
-# Besides, for the Orchestrator: opening its candidates, seeing, answering and stopping them.
-OPENS = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")
+# Besides, for the Orchestrator: opening its candidates, seeing, answering and stopping them, and
+# saying what it looks for in their plans (`chat_candidates.looks`).
+OPENS = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent", "try_ways")
 # And for a candidate whose role has them: the web tools that only read (never http_request: it
 # can POST). Each keeps its own cards and rules, as for any agent.
 WEB_READS = ("web_search", "read_page")

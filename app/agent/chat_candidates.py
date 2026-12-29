@@ -11,6 +11,11 @@ itself. `/evolve`: round after round, each opened by the Orchestrator from the p
 then, up to Settings' rounds and the target - one round where the project has no measure command
 (nothing tells a round better).
 
+What the tries are judged by the Orchestrator writes from the user's message, with try_ways
+(`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
+again where the user's next words change it (`looks`). Whether each holds is the Orchestrator's
+judgement too, in its answer.
+
 With the last order the Orchestrator is asked, once, to keep what came out as one sentence of the
 project's memory (`KEEP`): what is worth keeping is its judgement. What KOLONİ measured of each way
 (`Wish.ways`) is put under that sentence by code (`tried`, `MemoryMixin._remember`).
@@ -35,12 +40,14 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent.ctx import TERMINAL
+from app.agent.words import KoloniWord
 from app.db.models import Agent, Conversation, Merge, Message, Project, Role, Run, project_of
 from app.db.settings_models import app_settings
 from app.shapes.serialize import merge_out
 from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
 from app.teams.roles import ALL_TOOLS, LEAD, WRITE, can_change_things, tools_off
+from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -72,11 +79,16 @@ NO_GIT = (
 THIS_ANSWER = "(KOLONİ, for this answer only: {said}.)"
 # What the Orchestrator is told while the wish is open (`told`).
 WISH_TOLD = (
-    "the user asked for {how} in this message: pick the role the task needs and open {count} of "
-    "it at once with spawn_agent - each does the whole task its own way, on a branch of its own, "
-    "and KOLONİ measures each as it ends. When all have reported, KOLONİ tells you its order of "
-    "them as a fact: take in the one you judge best with take_in and say why - the others wait on "
-    "their cards. Say in your first words how many of which role you open"
+    "the user asked for {how} in this message: {first}pick the role the task needs and open "
+    "{count} of it at once with spawn_agent - each does the whole task its own way, on a branch of "
+    "its own, and KOLONİ measures each as it ends. When all have reported, KOLONİ tells you its "
+    "order of them as a fact: take in the one you judge best with take_in and say why - the others "
+    "wait on their cards. Say in your first words how many of which role you open"
+)
+# ...and before that, while it has not said what it looks for (`Wish.looks_for`).
+SAY_LOOKS = (
+    "first call try_ways with kind {kind} and looks_for, so that KOLONİ can tell the user what you "
+    "look for (it starts nothing twice), then "
 )
 EVOLVE_HOW = (
     "/evolve - round after round, up to {rounds} rounds, toward a score of {target}; after each "
@@ -86,22 +98,53 @@ ONE_ROUND = "/evolve - one round only: the project has no measure command"
 COUNT_USERS = "{n} (the user's number)"
 # With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
 PLANS_TOLD = (
-    "the user asked for /candidates in this message, with Plan first on: open {count} agents of "
-    "the role the task needs at once with spawn_agent - each reads the project and answers with "
-    "its own plan for the whole task, changing nothing; their reports come back to you in this "
-    "answer. Then tell the user each plan in short, and end your answer with the one plan you "
-    "take, written out whole - it is this turn's plan, which the user approves: say whose it is "
-    "and why. Say in your first words how many of which role you open"
+    "the user asked for /candidates in this message, with Plan first on: {first}open {count} "
+    "agents of the role the task needs at once with spawn_agent - each reads the project and "
+    "answers with its own plan for the whole task, changing nothing; their reports come back to "
+    "you in this answer. Then tell the user each plan in short and how it meets what you look for, "
+    "and end your answer with the one plan you take, written out whole - it is this turn's plan, "
+    "which the user approves: say whose it is and why. Say in your first words how many of which "
+    "role you open"
 )
-PLANS_OPENED = "the user's plan candidates opened so far: {names}"
+PLANS_OPENED = "the user's plan candidates opened so far: {names}. You look for: {list}"
 PLANS_REPORTED = "{n} of {m} plan candidates reported: {names}."
 PLANS_NONE = "None of the {m} plan candidates reported."
 PLANS_STOPPED = " {names} ended before its plan was done."
 COUNT_YOURS = "2 to {most}"
 AT_WORK = (
     "the user's candidates are at work ({names}): KOLONİ tells you its order of them once all "
-    "have reported - open no more of them now"
+    "have reported - open no more of them now. {change}"
 )
+# ... in an answer to another message of the user's, meanwhile (`beside`).
+BESIDE = "candidates of an earlier message are at work ({names}). {change}"
+CHANGE = (
+    "You look for: {list}. If the user adds to that or changes it, call try_ways with change true "
+    "and looks_for, the whole list as it is then; else leave it"
+)
+NO_LIST = "(not said yet)"
+# What the Orchestrator looks for, in the chat: after `STARTED`, after the user's own command, and
+# changed (`looks`).
+LOOKS = " looks for: {list}. Write here to add or change one."
+LOOKS_NOW = "What it looks for now: {list}."
+LOOKS_MOST, LOOKS_LONG = 5, 160  # (things, characters of each)
+# ... and as a candidate is given it (`joins`), and one at work as it changes.
+LOOKED_FOR = "KOLONİ: you are one of the user's candidates. They are compared by: {list}. {how}"
+LOOKED_NOW = (
+    "KOLONİ: what the user's candidates are compared by has changed. It is now: {list}. {how}"
+)
+LOOKED_WORK = (
+    "Do the job so that each holds, and say for each in your report what you did and how you "
+    "checked it, or that you did not check it."
+)
+LOOKED_PLAN = "Say for each in your plan how it is met."
+SAID_LOOKS = " The chat says now what you look for."
+NOT_REACHED = " {names} could not be told: the work there goes on by the list before."
+AS_IT_WAS = "What you look for is as it was: nothing is changed."
+NONE_AT_WORK = (
+    "no candidates are at work in this chat, so there is no list to change: to start a round, call "
+    "try_ways without change"
+)
+NAME_SOME = "looks_for: the whole list, 2 to 4 short things"
 # ... once a round is done and another may be run (`Wish.deciding`): the Orchestrator decides.
 NEXT_ROUND = (
     "the user's /evolve waits for your word after round {done} of {rounds}: to run another round, "
@@ -261,6 +304,7 @@ class Wish:
     ways: list[dict] = field(default_factory=list)  # (each round's, as measured: `_ways`)
     heads: set[str] = field(default_factory=set)  # (the turns that began it, once it has an order)
     about: str | None = None  # (the subject of the sentence kept of it: `tried`)
+    looks_for: list[str] = field(default_factory=list)  # (the Orchestrator's own: `criteria`)
 
 
 def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
@@ -268,10 +312,103 @@ def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
     return runner.__dict__.setdefault("_chat_wishes", {})
 
 
-def asked(runner: "AgentRunner", run_id: str, cid: str, kind: str, most: int | None) -> None:
+def asked(runner: "AgentRunner", run_id: str, cid: str, kind: str, most: int | None) -> Wish:
     """The user's wish, as their message is sent (the app's own page alone: `MessageIn`), or as
     the Orchestrator starts it in its answer (`ChatRowsMixin._try_ways`)."""
-    _wishes(runner)[run_id] = Wish(cid, kind, most)
+    wish = _wishes(runner)[run_id] = Wish(cid, kind, most)
+    return wish
+
+
+def criteria(said: object) -> list[str]:
+    """What the Orchestrator says it looks for (try_ways' `looks_for`), as KOLONİ says it on: each
+    on one line, masked and cut (`waiting.cleaned`), `LOOKS_MOST` of them at most."""
+    from app.agent.waiting import cleaned  # (it imports the agent's modules)
+
+    found = said.splitlines() if isinstance(said, str) else said if isinstance(said, list) else []
+    lines = [cleaned(one, LOOKS_LONG).rstrip(" .;") for one in found if isinstance(one, str)]
+    return list(dict.fromkeys(filter(None, lines)))[:LOOKS_MOST]
+
+
+def listed(looks_for: list[str]) -> str:
+    """The list on one line, numbered (a line of KOLONİ's in the chat is one paragraph)."""
+    return "; ".join(f"{at}. {one}" for at, one in enumerate(looks_for, 1))
+
+
+def started(wish: Wish) -> str:
+    """The chat's line of a round the Orchestrator started itself, with what it looks for."""
+    said = STARTED.format(what="Evolve" if wish.kind == "evolve" else "Candidates")
+    return said + (f" It{LOOKS.format(list=listed(wish.looks_for))}" if wish.looks_for else "")
+
+
+def _told_list(wish: Wish) -> str:
+    """... and as a model reads it: each one `quoted()`, words of the Orchestrator's."""
+    return listed([quoted(one) for one in wish.looks_for]) or NO_LIST
+
+
+def _looked(wish: Wish, words: str) -> str:
+    """The list as a candidate is given it (`LOOKED_FOR`, `LOOKED_NOW`)."""
+    return words.format(list=_told_list(wish), how=LOOKED_PLAN if wish.plans else LOOKED_WORK)
+
+
+def at_work_in(runner: "AgentRunner", cid: str) -> Wish | None:
+    """The chat's round whose candidates are at work, or about to be opened, or which waits for
+    the Orchestrator's word (`deciding`) - the newest; None: none is."""
+    for one in reversed(_wishes(runner).values()):
+        done = one.opened and all(agent in one.done for agent in one.opened)
+        if one.cid == cid and one.runs and (one.deciding or not done):
+            return one
+    return None
+
+
+async def looks(runner: "AgentRunner", wish: Wish, run_id: str, said: object) -> str:
+    """The Orchestrator's list (`criteria`) put on an open round, said in the chat and to its
+    candidates at work - not to one that is done. Returns what the Orchestrator is told of it;
+    "" where it named nothing, or the same."""
+    found = criteria(said)
+    if not found or found == wish.looks_for:
+        return ""
+    line = LOOKS_NOW if wish.looks_for else f"The Orchestrator{LOOKS}"
+    wish.looks_for = found
+    runner._koloni_line(wish.cid, run_id, line.format(list=listed(found)))
+    words, missed = KoloniWord(_looked(wish, LOOKED_NOW)), []
+    working = [one for one in wish.opened if one not in wish.done]
+    with runner._factory() as session:
+        begun = set(
+            session.scalars(
+                select(Agent.id).where(Agent.id.in_(working), Agent.started_at.is_not(None))
+            )
+        )
+    for agent in working:
+        if (child := runner._ctxs.get(agent)) is None:
+            continue  # (it is ending)
+        # (as KOLONİ's word, not by message_agent: a CLI at work with tools of its own is out of
+        # its reach in an answer after the one that opened it - `_reachable`)
+        if agent not in begun:
+            runner._nudge(child, words)
+        elif await runner.steer(child, words):
+            missed.append(_shown(runner, wish, agent))
+    return SAID_LOOKS + (NOT_REACHED.format(names=", ".join(missed)) if missed else "")
+
+
+async def changed(runner: "AgentRunner", ctx: "Ctx", said: object) -> str:
+    """try_ways with `change`: only the list of the chat's round at work is put anew (`looks`).
+    ToolError where none is, or the list names nothing."""
+    wish = at_work_in(runner, ctx.cid)
+    if wish is None:
+        raise ToolError(NONE_AT_WORK)
+    if not criteria(said):
+        raise ToolError(NAME_SOME)
+    return (await looks(runner, wish, ctx.run_id, said)).strip() or AS_IT_WAS
+
+
+def beside(runner: "AgentRunner", cid: str) -> str | None:
+    """What an answer to another message of the user's is told of the chat's round at work; None:
+    none is."""
+    wish = at_work_in(runner, cid)
+    if wish is None:
+        return None
+    names = ", ".join(_shown(runner, wish, one) for one in wish.opened)
+    return BESIDE.format(names=names, change=CHANGE.format(list=_told_list(wish)))
 
 
 def refused(
@@ -384,15 +521,18 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
         if not wish.plans and all(one in wish.done for one in wish.opened):
             return None  # (one alone, done - `ONLY_ONE`: nothing is at work, nothing to say)
         said = PLANS_OPENED if wish.plans else AT_WORK
-        return said.format(names=", ".join(_shown(runner, wish, one) for one in wish.opened))
+        its = _told_list(wish)
+        names = ", ".join(_shown(runner, wish, one) for one in wish.opened)
+        return said.format(names=names, list=its, change=CHANGE.format(list=its))
     with runner._factory() as session:
         most = app_settings(session).candidates_most
     # (The user's number held to Settings as they stand now: they may be lower than at send.)
     count = (
         COUNT_USERS.format(n=min(wish.most, most)) if wish.most else COUNT_YOURS.format(most=most)
     )
+    first = "" if wish.looks_for else SAY_LOOKS.format(kind=wish.kind)
     if wish.plans:
-        return PLANS_TOLD.format(count=count)
+        return PLANS_TOLD.format(count=count, first=first)
     if wish.deciding:
         return NEXT_ROUND.format(
             done=wish.round, round=wish.round + 1, rounds=wish.rounds, count=count, role=wish.role
@@ -404,7 +544,7 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
             if wish.rounds > 1
             else ONE_ROUND
         )
-    return WISH_TOLD.format(how=how, count=count)
+    return WISH_TOLD.format(how=how, count=count, first=first)
 
 
 def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
@@ -442,6 +582,8 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     wish.opened.append(child.agent_id)
     runner._set_agent(child.cid, child.agent_id, try_round=wish.round)
     wish.role = wish.role or child.role
+    if wish.looks_for:
+        runner._nudge(child, _looked(wish, LOOKED_FOR))
     if wish.plans or not wish.keeps or "remember" not in child.tools:
         return child
     tools = tuple(tool for tool in child.tools if tool != "remember")

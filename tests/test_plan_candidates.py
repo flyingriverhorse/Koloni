@@ -255,7 +255,8 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "recall",
     )
     own_reads = ("show", "recall_output", "read_attachment", "use_skill")  # (no script of one)
-    opens = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")
+    # (try_ways: to say what it looks for in the plans - the round is open, it starts none)
+    opens = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent", "try_ways")
     web = ("web_search", "read_page")  # (never http_request: it can POST)
     assert (plan_tools, own_reads, opens, web) == (
         PLAN_TOOLS,
