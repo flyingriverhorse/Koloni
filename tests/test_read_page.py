@@ -322,3 +322,26 @@ async def test_a_cli_s_reading_says_what_to_do_where_it_could_not_open_the_page(
     Net(monkeypatch)
     head = (await app.toolbox.web.read_page(URL, "q")).split("\n")[0]
     assert "if it says it could not open the page, try http_request, if you have it" in head
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("patience", "asked"), [(-1.0, ["slow"]), (60.0, ["slow", "next"])])
+async def test_after_one_cli_took_too_long_no_other_is_asked(monkeypatch, patience, asked):
+    """Each has 120 s of its own: three in a row held an agent for over four minutes."""
+    seen = []
+
+    class One:
+        def __init__(self, label, said):
+            self.label, self.said = label, said
+
+        async def read(self, url, question):
+            seen.append(self.label)
+            if self.said is None:
+                raise ModelUnavailable("no answer in its time")
+            return self.said
+
+    monkeypatch.setattr(app.toolbox.web, "READ_PATIENCE", patience)
+    monkeypatch.setattr(app.toolbox.web, "readers", lambda: [One("slow", None), One("next", "ok")])
+    read = await app.toolbox.web.cli_read(URL, "what?")
+    assert seen == asked
+    assert read == (("next", "ok") if len(asked) == 2 else None)

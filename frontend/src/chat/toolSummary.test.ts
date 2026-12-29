@@ -49,12 +49,31 @@ test('a deletion names the file', () => {
   expect(toolSummary({ name: 'delete_file', arguments: '{"path":"old.txt"}' })).toBe('delete_file old.txt')
 })
 
+test('a CLI’s own tool says what it read or searched for', () => {
+  const own = (name: string, args: unknown) => toolSummary({ name, arguments: JSON.stringify(args), origin: 'cli' })
+  expect(own('claude__WebFetch', { url: 'https://example.com/news?p=2', prompt: 'What is new?' })).toBe(
+    'read example.com/news?p=2',
+  )
+  expect(own('claude__WebSearch', { query: 'coffee prices' })).toBe('searched the web for "coffee prices"')
+  expect(own('web_search', { query: '' })).toBe('searched the web')
+  expect(own('claude__Read', { file_path: 'C:\\work\\site\\shop\\cart.py' })).toBe('read shop/cart.py')
+  expect(own('agy__view_file', { AbsolutePath: '/work/a.py' })).toBe('read work/a.py')
+  expect(own('claude__Grep', { pattern: 'total', path: 'src' })).toBe('searched for "total"')
+  expect(own('claude__ToolSearch', { query: 'select:x' })).toBe('looked up its own tools')
+  // not known, or without its target: its name, without the CLI's
+  expect(own('claude__TodoWrite', {})).toBe('TodoWrite')
+  expect(own('claude__Read', {})).toBe('Read')
+  // KOLONİ's own page reader too; a user's MCP tool of the same name is not taken for the CLI's
+  expect(toolSummary({ name: 'read_page', arguments: '{"url":"http://a.example/x"}' })).toBe('read a.example/x')
+  expect(own('files__Read', { path: 'a.py' })).toBe('files · Read a.py')
+})
+
 test('a tool of an MCP server the user connected is shown as server · tool', () => {
   expect(toolName({ name: 'rea__analyze_binary' })).toBe('rea · analyze_binary')
   expect(toolSummary(tc('rea__analyze_binary', '{"path":"a.exe"}'))).toBe('rea · analyze_binary a.exe')
   expect(toolSummary(tc('rea__scan__all', '{oops'))).toBe('rea · scan__all')
   // a CLI's own tool has a name of the CLI's making, and KOLONİ's own tools have no server
-  expect(toolName({ name: 'claude__Read', origin: 'cli' })).toBe('claude__Read')
+  expect(toolName({ name: 'claude__Read', origin: 'cli' })).toBe('Read')
   expect(toolName({ name: 'read_file' })).toBe('read_file')
   expect(toolName({ name: 'Not_A_Server__tool' })).toBe('Not_A_Server__tool')
 })

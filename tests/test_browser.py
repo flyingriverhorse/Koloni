@@ -8,6 +8,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -1454,3 +1455,25 @@ def test_a_file_put_at_the_path_meanwhile_is_not_written_over(
     said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
     assert said == "not saved at page.png: a file is already there - name another; "
     assert (project_dir / "page.png").read_bytes() == b"THEIRS"
+
+
+@pytest.mark.anyio
+async def test_a_long_page_says_how_much_of_it_was_read_and_how_the_rest_is(monkeypatch):
+    """Told only that the text goes on, a model said it had read the whole article."""
+    text = {"now": "word " * 20_000}
+
+    async def answer(value):
+        return value
+
+    one = browser.Browser.__new__(browser.Browser)
+    monkeypatch.setattr(one, "where", lambda: answer("https://a.example/ - A"), raising=False)
+    monkeypatch.setattr(one, "_eval", lambda _js: answer(text["now"]), raising=False)
+    monkeypatch.setattr(one, "_call", lambda _name: answer({}), raising=False)
+    said = await one.read()
+    assert len(said) <= browser.MAX_READ
+    read = said.count("word")
+    first, whole = re.search(r"first (\d+) of the (\d+) characters", said).groups()
+    assert int(whole) == 100_000 and int(first) // 5 <= read <= int(first) // 5 + 1
+    assert "http_request, if you have it" in said and "read only the beginning" in said
+    text["now"] = "a short page"
+    assert "[cut" not in await one.read()

@@ -225,9 +225,9 @@ class TakeInMixin(TakeInWaysMixin):
         )
 
     def _git_holds(self: "AgentRunner", run_id: str) -> bool:
-        """Whether git could hold a branch as the turn began (`_git_start`): a repository's top
-        folder with a commit, on a branch."""
-        seen = self._git_at.get(run_id)
+        """Whether git could hold a branch as the turn began (`_git_start`), or as read since
+        (`_git_seen`): a repository's top folder with a commit, on a branch."""
+        seen = self._git_seen(run_id)
         return bool(seen and seen["branch"] and seen["head"])
 
     def _branch_unasked(self: "AgentRunner", ctx: Ctx, named: str | None = None) -> None:

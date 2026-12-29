@@ -447,8 +447,11 @@ def before():
     told["description"] = told["description"].replace(
         "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
     )
-    # That a role has no tool to write files (K101, 0.2.3), guide or not.
-    told["description"] += " (changes no files)"
+    # What each role can do, by its tools (0.2.5), guide or not.
+    told["description"] = told["description"].replace(
+        "code.\n", "code. (can only change files (in part))\n"
+    )
+    told["description"] += " (can only read files (in part))"
     # Who makes a role (0.2.4): a last line, guide or not.
     told["description"] += f"\n{ROLES_BY_THE_USER}"
     # When a message is for (S3, 0.2.0): a sentence more, each.
@@ -620,7 +623,9 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
         '- "Local" (OpenAI-compatible server, API, on this computer). The user\'s note: "Free; small jobs."'
         in model.calls[0][0]["content"]
     )
-    assert "127.0.0.1" not in str(model.tool_args[0]) + str(model.calls[0])
+    assert local["base_url"] and local["base_url"] not in str(model.tool_args[0]) + str(
+        model.calls[0]
+    )
     assert {"provider", "model"} <= set(spawn["parameters"]["properties"])
     assert TEAM_PROMPT in model.calls[0][0]["content"]
 

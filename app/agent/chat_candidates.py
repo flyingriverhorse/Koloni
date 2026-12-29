@@ -65,6 +65,7 @@ NO_GIT = (
     "Candidates need the project to be a git repository (its top folder, a commit, on a branch): "
     "each candidate works on a git branch of its own"
 )
+GIT_LATE = "git did not answer in time just now, and candidates work on git branches: try again"
 
 # How what the wish asks (`told`) is said in the answer (`ChatRowsMixin._wish_told`), not on
 # spawn_agent: live (26 Dec 2026), Claude Code loads that tool's description once it reaches for it,
@@ -293,17 +294,21 @@ def refused(
     if not plans and {*WRITE, "run_command"} <= tools_off(session):
         return NO_WORK
     # (Not on a branch, N candidates would write in one folder: none is opened that way.)
-    return None if plans or _branches(session, conversation) else NO_GIT
+    try:
+        return None if plans or _branches(session, conversation) else NO_GIT
+    except git.NotInTime:
+        return GIT_LATE
 
 
 def _branches(session: Session, conversation: Conversation) -> bool:
     """Whether git would hold each candidate's branch: a folder that is a repository's top with a
     commit, on a branch (as the turn's start reads it: `_git_start`) - a chat set to a part too:
-    its candidates work on branches of the whole project, their commands in the part (K2)."""
+    its candidates work on branches of the whole project, their commands in the part (K2).
+    `git.NotInTime` where git did not say in time."""
     project = project_of(session, conversation)
     if project is None or not (Path(project.root_path) / ".git").exists():
         return False
-    seen = git.where(Path(project.root_path))
+    seen = git.looked(Path(project.root_path))
     return bool(seen and seen["branch"] and seen["head"])
 
 

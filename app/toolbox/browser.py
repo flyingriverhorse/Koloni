@@ -94,6 +94,11 @@ THEMES = ("light", "dark")
 # shortcut: a longer fade is caught half way; the agent takes another picture.
 REDRAWN = 0.4
 MAX_READ = 20_000
+# (Told only "[cut: the page's text goes on]", luna said it had read a whole article, 29 Dec 2026.)
+CUT = (
+    "\n[cut: these are only the first {} of the {} characters of the page's text. Read the rest "
+    "with http_request, if you have it; else say that you read only the beginning.]"
+)
 MAX_CONSOLE = 100
 LOAD_WAIT = 10.0
 # For a question a call said OK to: a page may ask it only once its server has answered.
@@ -1325,9 +1330,9 @@ class Browser:
                 lines.append(f"{role}: {name}" + (f" = {value!r}" if value else ""))
         head = f"{await self.where()}\n\n"
         outline = "\n".join(lines)[: MAX_READ // 3]
-        room = MAX_READ - len(head) - len(outline) - 40
+        room = MAX_READ - len(head) - len(outline) - len(CUT) - 20
         if len(text) > room:
-            text = text[:room] + "\n[cut: the page's text goes on]"
+            text = text[:room] + CUT.format(room, len(text))
         return f"{head}{text}\n\nOutline:\n{outline}" if outline else f"{head}{text}"
 
     async def window(self, width: object, theme: object) -> None:

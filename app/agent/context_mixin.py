@@ -38,6 +38,7 @@ from app.agent.words import (
     AGAIN_PROMPT,
     AS_UNDERSTOOD,
     BRIEF_PROMPT,
+    EACH_ASKED,
     FAULTS_YOURS,
     FINDING_KINDS,
     FROM,
@@ -49,7 +50,6 @@ from app.agent.words import (
     NAMED_FOLDERS,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
-    REVIEW_YOURS,
     TALK_PROMPT,
     TEAM_PROMPT,
     TESTS_YOURS,
@@ -178,7 +178,7 @@ NOTE_PROMPT = (
     "post_note: what was done, and where."
 )
 FINDINGS_PROMPT = (
-    "End your report with a section `## Findings`, one line per finding: "
+    f"{EACH_ASKED} End your report with a section `## Findings`, one line per finding: "
     "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
     f"of {', '.join(FINDING_KINDS)} and role is the one of these that should take it: "
     "{roles}. Mark blocking only what must change before the work is done - a bug, what was asked "
@@ -191,8 +191,8 @@ FINDINGS_PROMPT = (
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
-    "Hand your report in with StructuredOutput. `report` is your report in words, with no "
-    "finding in it: each finding goes in `findings` only - what it is, its kind (one of "
+    f"{EACH_ASKED} Hand your report in with StructuredOutput. `report` is your report in words, "
+    "with no finding in it: each finding goes in `findings` only - what it is, its kind (one of "
     f"{', '.join(FINDING_KINDS)}), the role of these that should take it: {{roles}}, and "
     "`blocking`: true only for what must change before the work is done - a bug, what was asked "
     "and not done, a security problem or a test or command that fails (both always blocking); "
@@ -1385,7 +1385,7 @@ class ContextMixin:
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
             system += "\n\n" + looked_at(TESTS_YOURS, has)  # (then whose review, with agents)
-            system += f"\n\n{REVIEW_YOURS}" if "spawn_agent" in has else ""
+            system += self._review_told(session, ctx) if "spawn_agent" in has else ""
             system += f"\n\n{FAULTS_YOURS}" if "add_task" in has else ""
         return system
 
