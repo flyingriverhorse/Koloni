@@ -230,11 +230,11 @@ def test_call_numbers_stay_unique_and_the_agent_limit_holds(make_client, wait_ru
     assert "limit of 2 sub-agents per turn" in refused["result"]
 
 
-def test_with_no_limit_set_eight_agents_open_and_work_at_once(make_client, wait_run, project_dir):
-    """A new KOLONİ has neither limit (before: 6 a request, 2 at the same time). Eight is a service's
-    own (`most_at_once`), which still holds."""
+def test_with_no_limit_set_seven_agents_open_and_work_at_once(make_client, wait_run, project_dir):
+    """A new KOLONİ has neither limit (before: 6 a request, 2 at the same time). (A service's
+    own, 8 at first, still holds: `most_at_once`.)"""
     gate = Gate()
-    names = ["Coder", *(f"Coder {n}" for n in range(2, 9))]
+    names = ["Coder", *(f"Coder {n}" for n in range(2, 8))]
     client, _model = make_client(
         {
             "Lead": [

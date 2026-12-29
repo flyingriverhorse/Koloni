@@ -100,8 +100,8 @@ class SlotsMixin:
         """Lend the turn's place of a CLI opener whose sub-agents work while its CLI goes on
         (`_run_from_cli`): it stays at work in KOLONİ's count and on its provider (`_placed`: the
         processes that run), but its place among the turn's agents at once (the app's
-        `spawn_max_parallel`, `_slots`) is theirs - as `_handing_over` gave it, without being
-        `waiting`. Taken back when the last of them is back, where the turn has a place free
+        `spawn_max_parallel`, where set: `_slots`) is theirs - as `_handing_over` gave it, without
+        being `waiting`. Taken back when the last of them is back, where the turn has a place free
         (`_take_slot_back`); else at its next `_give`.
         shortcut: where none was free then, each such opener - nested, or beside another - may
         keep the turn one over that setting until it next gives up its place (its turn
@@ -431,8 +431,8 @@ class SlotsMixin:
         for it there.
         shortcut: it does not wait for room in KOLONİ or on its provider - a provider let
         work at one at once gets one request more while it answers; it may then go on with its
-        own work so too until its next wait, one over the app's `spawn_max_parallel` as
-        `_lend_slot` says.
+        own work so too until its next wait, one over the app's `spawn_max_parallel`
+        (where set) as `_lend_slot` says.
         Make it wait there if a local server is seen refusing it."""
         turn = contextlib.nullcontext() if ctx.in_turn else self._turn_of(ctx.agent_id)
         settling = self._settling.setdefault(ctx.agent_id, asyncio.Lock())
