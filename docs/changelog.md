@@ -18,6 +18,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
 - **Chat**: **See** on a source just learned opens that source, also when Sources was open already.
