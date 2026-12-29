@@ -312,7 +312,7 @@ def test_with_nothing_measured_it_goes_on_by_the_orchestrators_word(
     lines = "\n".join(said(client, cid))
     assert "Best way: round 1, two ways tried. As they were opened: Coder (1 file" in lines, lines
     assert "2 rounds left. The Orchestrator decides whether to run another." in lines, lines
-    assert "Best way ended after round 1 of 3 by the Orchestrator - It holds: done." in lines, lines
+    assert "Best way ended after round 1 of 3." in lines, lines
     assert "before" not in lines and "measure" not in lines, lines
     assert all(one.taken["tried"]["values"] == [] for one in cards(client, cid).values())
 

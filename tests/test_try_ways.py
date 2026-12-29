@@ -128,7 +128,7 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
     assert lines.count("Best way started by the Orchestrator.") == 2, lines
     # (The second ended the first, whose round waited for that word; the sentence was kept before.)
     (at,) = [at for at, line in enumerate(lines) if line.startswith("Best way: round 1, two ")]
-    ended = "Best way ended after round 1 of 4 by the Orchestrator."
+    ended = "Best way ended after round 1 of 4."
     after = [line for line in lines[at + 1 :] if not line.startswith("Learned: ")]
     assert after[:2] == [ended, "Best way started by the Orchestrator."], lines
     # The answer the first report woke is told of the round, as its own turns are.

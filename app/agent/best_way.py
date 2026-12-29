@@ -43,7 +43,7 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent.ctx import TERMINAL
 from app.agent.words import KoloniWord
-from app.db.models import Agent, Conversation, Merge, Message, Role, Run, project_of
+from app.db.models import Agent, Conversation, Merge, Role, Run, project_of
 from app.db.settings_models import app_settings
 from app.shapes.serialize import merge_out
 from app.teams import way_evidence, way_values
@@ -253,7 +253,8 @@ USERS_DECIDE = "The Orchestrator decides whether to run another."
 CUT_SHORT = " One was stopped before its round was done: it ends here."
 # KOLONİ's lines of the Orchestrator's decision after a round (`joins`, `_ended`).
 ROUND_OPENED = "Best way: round {n} of {rounds} opened by the Orchestrator{why}."
-ENDED = "Best way ended after round {n} of {rounds} by the Orchestrator{why}."
+# (With no why: the Orchestrator's answer, which says it, stands right above.)
+ENDED = "Best way ended after round {n} of {rounds}."
 ENDED_CUT = (
     "Best way ended after round {n} of {rounds}: the answer that was to decide ended ({how})."
 )
@@ -1156,33 +1157,23 @@ def ends(runner: "AgentRunner", run_id: str) -> None:
 def settles(runner: "AgentRunner", run_id: str) -> None:
     """Something of the turn `run_id` ended - its answer, the last of its agents, a long command of
     its -: a wish of its whose round is done (`Wish.over`) is let go once nothing of it goes on
-    (`_goes_on`), by what its last answer said."""
+    (`_goes_on`), by how its last answer ended."""
     wish = of_run(runner, run_id)
     if wish is not None and wish.over and not _goes_on(runner, wish):
-        lets_go(runner, wish, run_id, *_answer_of(runner, wish))
+        lets_go(runner, wish, run_id, _last_ended(runner, wish))
 
 
-def lets_go(
-    runner: "AgentRunner",
-    wish: Wish,
-    run_id: str,
-    status: str = "completed",
-    words: str | None = None,
-) -> None:
+def lets_go(runner: "AgentRunner", wish: Wish, run_id: str, status: str = "completed") -> None:
     """A wish whose round is done (`Wish.over`) ends, by the Orchestrator's word: its last answer
-    (`status`, `words`), or its try_ways for another job. A way alone that none joined has its
-    round's order first."""
+    (`status`: one stopped or failed decided nothing, `ENDED_CUT`), or its try_ways for another
+    job. A way alone that none joined has its round's order first."""
     if not wish.deciding:
         _order(runner, wish, run_id)
         if not wish.deciding:  # (over with it: nothing changed, no round left)
             return
     at = {"n": wish.round, "rounds": wish.rounds}
-    line = (
-        ENDED.format(**at, why=_why(words))
-        if status == "completed"
-        else ENDED_CUT.format(**at, how=status)
-    )
-    runner._koloni_line(wish.cid, run_id, line)
+    line = ENDED if status == "completed" else ENDED_CUT
+    runner._koloni_line(wish.cid, run_id, line.format(**at, how=status))
     _close(runner, wish)
 
 
@@ -1224,20 +1215,8 @@ def _unread(runner: "AgentRunner", wish: Wish) -> bool:
         return not wish.runs.isdisjoint(session.scalars(runner._to_wake(wish.cid)))
 
 
-def _answer_of(runner: "AgentRunner", wish: Wish) -> tuple[str, str | None]:
-    """How the wish's last turn ended, and the Orchestrator's last words in it: the why it
-    ended with (one stopped or failed decided nothing: `ENDED_CUT`)."""
+def _last_ended(runner: "AgentRunner", wish: Wish) -> str:
+    """How the wish's last turn ended: its status."""
+    last = select(Run.status).where(Run.id.in_(wish.runs))
     with runner._factory() as session:
-        run = session.scalars(
-            select(Run)
-            .where(Run.id.in_(wish.runs))
-            .order_by(literal_column("runs.rowid").desc())
-            .limit(1)
-        ).one()
-        return run.status, session.scalar(
-            select(Message.content)
-            .join(Agent, Agent.id == Message.agent_id)
-            .where(Message.run_id == run.id, Message.role == "assistant", Agent.depth == 0)
-            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-            .limit(1)
-        )
+        return session.scalars(last.order_by(literal_column("runs.rowid").desc()).limit(1)).one()
