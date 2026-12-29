@@ -258,7 +258,6 @@ function startOf(knowledge: Knowledge | null, typed?: string) {
   return {
     sources: typed ?? (knowledge?.sources ?? []).join('\n'),
     pages: String(knowledge?.max_pages ?? 500),
-    usd: String(knowledge?.max_usd ?? 0.5),
     withModel: chosen ? `${chosen.provider_id} ${chosen.model_id}` : OWN,
     weekly: knowledge?.weekly ?? false,
     codeFiles: String(knowledge?.max_code_files ?? 100),
@@ -269,17 +268,14 @@ function startOf(knowledge: Knowledge | null, typed?: string) {
 /** A page cap as typed (1 to 1000); null: not valid. */
 const maxPagesOf = (pages: string) =>
   /^\d{1,4}$/.test(pages.trim()) && Number(pages) >= 1 && Number(pages) <= 1000 ? Number(pages) : null
-/** What a learning may spend as typed (over 0, at most 100 USD); null: not valid. */
-const maxUsdOf = (usd: string) => (Number(usd) > 0 && Number(usd) <= 100 ? Number(usd) : null)
 
-/** The form as it is sent; null while there is no source, or a limit or the code cap is not valid. */
+/** The form as it is sent; null while there is no source, or the page or the code cap is not valid. */
 function sentOf(
   knowledge: Knowledge | null,
   kinds: boolean | undefined,
   form: {
     listed: string[]
     pages: string
-    usd: string
     code: { max_code_files: number } | null
     withModel: string
     weeklyOffered: boolean
@@ -288,15 +284,13 @@ function sentOf(
     searches: boolean
   },
 ): Sent | null {
-  const { listed, pages, usd, code, withModel, weeklyOffered, weekly, searchSet, searches } = form
+  const { listed, pages, code, withModel, weeklyOffered, weekly, searchSet, searches } = form
   const maxPages = maxPagesOf(pages)
-  const maxUsd = maxUsdOf(usd)
   const [provider_id, ...model] = withModel.split(' ')
-  return listed.length > 0 && maxPages !== null && maxUsd !== null && code !== null
+  return listed.length > 0 && maxPages !== null && code !== null
     ? {
         sources: listed,
         max_pages: maxPages,
-        max_usd: maxUsd,
         learn_with: withModel === OWN ? null : { provider_id, model_id: model.join(' ') },
         removed: knowledge?.removed ?? [],
         weekly: weeklyOffered && weekly,
@@ -332,8 +326,8 @@ function CodeCap({
         onChange={e => onChange(e.target.value)}
       />
       <span id={`${id}-code-note`} className="muted">
-        The most central first; Learn more goes on with the next ones. It holds where no price does (a CLI, a plan). 0:
-        no guide to its code - its docs’ guide and the free scan only.
+        The most central first; Learn more goes on with the next ones. 0: no guide to its code - its docs’ guide and the
+        free scan only.
       </span>
     </>
   )
@@ -384,7 +378,6 @@ export function Sources({
   const start = startOf(knowledge, typedBefore)
   const [sources, setSources] = useState(start.sources)
   const [pages, setPages] = useState(start.pages)
-  const [usd, setUsd] = useState(start.usd)
   const [withModel, setWithModel] = useState(start.withModel)
   const [weekly, setWeekly] = useState(start.weekly)
   const [codeFiles, setCodeFiles] = useState(start.codeFiles)
@@ -400,7 +393,6 @@ export function Sources({
   const sent = sentOf(knowledge, kinds, {
     listed,
     pages,
-    usd,
     code,
     withModel,
     weeklyOffered,
@@ -409,7 +401,7 @@ export function Sources({
     searches,
   })
   // B-365: what is typed against what was saved (the form starts anew on each save: its key).
-  const typed = JSON.stringify([listed, pages, usd, withModel, weekly, searches, codeFiles])
+  const typed = JSON.stringify([listed, pages, withModel, weekly, searches, codeFiles])
   const [saved] = useState(typed)
   useEffect(() => {
     onDirty?.(typed !== saved)
@@ -495,21 +487,6 @@ export function Sources({
           <span className="choice-note">Each search costs, and runs without asking.</span>
         </span>
       </label>
-      <div className="field">
-        <label htmlFor={`${id}-usd`}>At most this much a learning (USD)</label>
-        <input
-          id={`${id}-usd`}
-          className="input"
-          inputMode="decimal"
-          value={usd}
-          aria-describedby={`${id}-usd-note`}
-          onChange={e => setUsd(e.target.value)}
-        />
-        <span id={`${id}-usd-note`} className="muted">
-          It reads everything under its sources; this is what writing its guide may spend, held where the model’s price
-          is known. Learn again goes on from where it stopped.
-        </span>
-      </div>
       {!kinds && pageCap}
       <div className="field">
         <label htmlFor={`${id}-with`}>Learn with</label>

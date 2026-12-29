@@ -78,10 +78,10 @@ from app.executors.host import shell_name, shell_writes
 from app.llm import catalog, copilot_offers, models_dev, own_check
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
-from app.memory import earlier, knowledge, knows, models_md, project_notes
+from app.memory import earlier, models_md, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
+from app.teams.roles import DIAGRAM, WRITE, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
@@ -1092,7 +1092,7 @@ class ContextMixin:
                 if first:
                     taken_from = _led_before(session, ctx)
             else:
-                messages = self._history_sub(session, ctx, has, system, off, links)
+                messages = self._history_sub(session, ctx, has, system, links)
             self._history_told(ctx, has, messages, briefing, write_in, skills)
             messages[0]["content"] += self._off_told(session, ctx, turn, off)
             # The triggers that started turns of this conversation, by the turn.
@@ -1392,12 +1392,8 @@ class ContextMixin:
             others,
         ):
             system += f"\n\n{told}" if told else ""
+        system += self._knowledge_told(session, ctx, has)
         project_id = session.get_one(Conversation, cid).project_id
-        # A knowledge its role uses as a map: where its guide is, as a sub-agent's role is told.
-        if mapped := knows.map_of(
-            session, find_role(session, ctx.role), project_id, ctx.root, has, ctx.tools
-        ):
-            system += "\n\n" + mapped
         system += self._project_told(session.get(Project, project_id) if project_id else None)
         if told := self._map_told(ctx):
             system += "\n\n" + told
@@ -1430,7 +1426,6 @@ class ContextMixin:
         ctx: Ctx,
         has: set[str],
         system: str,
-        off: frozenset[str],
         links: list[tuple[Agent, int]],
     ) -> list[dict]:
         """A sub-agent's first messages: `system` with what only it is told, and its task."""
@@ -1449,14 +1444,7 @@ class ContextMixin:
             + (" " + ASK_NOT_REPORT if "ask_user" in ctx.tools else "")
         )
         # Only at its task, whose report is read: not in a turn on a message or a speech.
-        kind_of = find_role(session, ctx.role)
-        here = session.get_one(Conversation, ctx.cid).project_id
-        if (known := knows.known_here(session, kind_of, here)) is not None:
-            # Its guide as it is now - learned again a step ago, it is this one.
-            known = known if "web_search" not in off else {**known, "search_answering": False}
-            system += "\n\n" + knowledge.brief(ctx.root, known, LEARN in ctx.tools, ctx.tools)
-        if mapped := knows.map_of(session, kind_of, here, ctx.root, has, ctx.tools):
-            system += "\n\n" + mapped
+        system += self._knowledge_told(session, ctx, has)
         if about := self._about.get(ctx.agent_id):
             system += "\n\n" + about
         # One that writes and runs code runs the tests near its change; one that writes and has a

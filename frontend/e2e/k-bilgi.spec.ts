@@ -64,8 +64,8 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// KOLONİ's own guide: one click adds it - its source names only KOLONİ's docs/ - and nothing is learned until Learn, which
-// asks for a model as any knowledge's does (it costs model calls).
+// KOLONİ's own guide: one click adds it - its source names only KOLONİ's docs/ - and nothing is learned until Learn (it
+// costs model calls), which no role's use and no model chosen hold back.
 test('KOLONİ’s own guide is added in one click and learns only on Learn', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openFreshConversation(page)
@@ -84,8 +84,5 @@ test('KOLONİ’s own guide is added in one click and learns only on Learn', asy
   expect(kept.knowledge.sources).toEqual(['koloni-guide:'])
   expect(kept.state.learning).toBe(false)
   expect(kept.state.learned).toBeNull()
-  // No role uses it and it names no model: Learn says to choose one, and nothing starts.
-  await guide.getByRole('button', { name: 'Learn', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('choose a model')
-  await expect(guide).toContainText('not learned')
+  await expect(guide.getByRole('button', { name: 'Learn', exact: true })).toBeEnabled()
 })

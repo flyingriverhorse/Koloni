@@ -111,7 +111,8 @@ Removing never deletes a record: it stays in **History**. There is no button tha
 2. **Found when asked.** With **Recall** an agent opens what was tried behind a sentence and which others it is connected
    to, and finds older ones, earlier messages and the memory of linked projects. When the Orchestrator does, the chat says **From memory: …**, and
    **See** shows what it read.
-3. **Sources given to a role.** Documents and repositories that only that role looks in ([Knowledge](knowledge.md)).
+3. **Sources.** Every agent is told which documents and repositories the project has learned, and where their guides are
+   ([Knowledge](knowledge.md)).
 
 If a sentence changes or is removed while an agent works with it, the agent is told. What an agent got is in its window
 under **Details** › **Every step as recorded**: **Given from memory** and **Looked up in memory**.
