@@ -8231,11 +8231,6 @@ export interface components {
              * @default 500
              */
             max_pages: number;
-            /**
-             * Max Usd
-             * @default 0.5
-             */
-            max_usd: number;
             /** Removed */
             removed?: string[];
             /** Search Answering */
@@ -8426,8 +8421,6 @@ export interface components {
             model: string;
             /** Pages */
             pages: components["schemas"]["LearnedPage"][];
-            /** Short */
-            short?: number | null;
             /** Symbols */
             symbols?: number | null;
             /**
@@ -8446,7 +8439,7 @@ export interface components {
         /**
          * LearnedCode
          * @description What a repository's code came to - its files scanned (no model) and their
-         *     names, its code files ranked for the guide, those in it, those read and left for the money,
+         *     names, its code files ranked for the guide, those in it, those read and left for the next,
          *     and what stopped the reading (None: nothing - all of them are in).
          */
         LearnedCode: {

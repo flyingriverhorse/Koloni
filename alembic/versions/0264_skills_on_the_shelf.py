@@ -8,15 +8,15 @@ could not run at all before, and now every agent with Run commands has them.
 Going back gives every role each skill that is on, which is what the agents had until then. Lost is
 which roles had which skill, and what this switched off: it stays off.
 
-Revision ID: 0263
-Revises: 0262
+Revision ID: 0264
+Revises: 0263
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0263"
-down_revision = "0262"
+revision = "0264"
+down_revision = "0263"
 branch_labels = None
 depends_on = None
 

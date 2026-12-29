@@ -1,68 +1,29 @@
-"""Migration 0263 (0.2.4): skills are every agent's. One no role had is switched off, so that nothing
-starts by itself; the scripts of one that no role could run are looked at first."""
+"""Migration 0263 (0.2.4): a knowledge has no money limit of its own. Its other settings stay; going
+back gives it the old default."""
 
-import importlib.util
-import json
 import sqlite3
-from pathlib import Path
 
 from alembic import command
 
 from tests.test_migration_0002 import _config
 
-# Read off the migration itself: it is renumbered when the slices are merged.
-MIGRATION = next(Path(__file__).parents[1].glob("alembic/versions/*_skills_on_the_shelf.py"))
-_spec = importlib.util.spec_from_file_location("skills_on_the_shelf", MIGRATION)
-assert _spec and _spec.loader
-M = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(M)
-AT = "2026-12-29 00:00:0"
+AT = "2026-12-28 10:00:00"
 
 
-def _on(conn) -> dict[str, int]:
-    return dict(conn.execute("SELECT name, enabled FROM skills"))
-
-
-def _unasked(conn) -> set[str]:
-    return {name for (name,) in conn.execute("SELECT name FROM skills WHERE scripts_run_unasked")}
-
-
-def _skills(conn) -> dict[str, list]:
-    return {name: json.loads(held) for name, held in conn.execute("SELECT name, skills FROM roles")}
-
-
-def test_a_skill_a_role_had_is_every_agents_and_one_no_role_had_is_off_and_back(tmp_path):
-    db = tmp_path / "old.db"
-    cfg = _config(db)
-    command.upgrade(cfg, M.down_revision)
+def test_the_money_limit_goes_and_comes_back_as_the_old_default(tmp_path):
+    db = tmp_path / "x.db"
+    command.upgrade(_config(db), "0262")
     with sqlite3.connect(db) as conn:
-        # (a role switched off had it too; "gone": a skill deleted since)
-        roles = {
-            "Coder": (1, ["run_command"], ["tidy", "gone"]),
-            "Mine": (0, ["read_file"], ["tidy", "mine", "off"]),
-            "Plain": (1, ["run_command"], []),
-        }
-        for name, (on, tools, held) in roles.items():
-            conn.execute(
-                "INSERT INTO roles (id, name, description, instructions, tools, builtin, enabled, "
-                "skills, created_at, updated_at) VALUES (?, ?, '', '', ?, 0, ?, ?, ?, ?)",
-                (name, name, json.dumps(tools), on, json.dumps(held), f"{AT}0", f"{AT}0"),
-            )
-        for at, (name, on) in enumerate((("tidy", 1), ("mine", 1), ("off", 0), ("Tidy2", 1))):
-            conn.execute(
-                "INSERT INTO skills (id, name, description, source, text, folder, files, size, "
-                "scripts, hashes, scripts_run_unasked, enabled, created_at) "
-                "VALUES (?, ?, '', '', '', '', '[]', 0, '[]', '{}', 1, ?, ?)",
-                (name, name, on, f"{AT}{at}"),
-            )
-    command.upgrade(cfg, M.revision)
+        conn.execute(
+            "INSERT INTO knowledge (id, topic, sources, max_pages, max_usd, removed, weekly, "
+            "created_at) VALUES ('k', 'Pay', '[\"a.md\"]', 30, 2.5, '[]', 1, ?)",
+            (AT,),
+        )
+    command.upgrade(_config(db), "0263")
     with sqlite3.connect(db) as conn:
-        assert _on(conn) == {"tidy": 1, "mine": 1, "off": 0, "Tidy2": 0}
-        # ("mine", "off": no role that had one could run its scripts)
-        assert _unasked(conn) == {"tidy", "Tidy2"}
-        assert "skills" not in {row[1] for row in conn.execute("PRAGMA table_info(roles)")}
-        assert {name for (name,) in conn.execute("SELECT name FROM roles")} == {*roles}
-    command.downgrade(cfg, M.down_revision)
+        assert "max_usd" not in {one[1] for one in conn.execute("PRAGMA table_info(knowledge)")}
+        kept = "SELECT topic, sources, max_pages, weekly FROM knowledge WHERE id = 'k'"
+        assert conn.execute(kept).fetchall() == [("Pay", '["a.md"]', 30, 1)]
+    command.downgrade(_config(db), "0262")
     with sqlite3.connect(db) as conn:
-        assert _on(conn) == {"tidy": 1, "mine": 1, "off": 0, "Tidy2": 0}
-        assert _skills(conn) == dict.fromkeys(roles, ["tidy", "mine"])
+        assert conn.execute("SELECT max_usd FROM knowledge WHERE id = 'k'").fetchall() == [(0.5,)]

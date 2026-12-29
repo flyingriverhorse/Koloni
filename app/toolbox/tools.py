@@ -839,7 +839,7 @@ LEARN_SCHEMA = _fn(
     "learn",
     "Read your sources again and write your guide (in the project's .koloni/knowledge): only "
     "when your task or a message asks you to learn. It reads the pages and files your role "
-    "lists, within its page and money limits, and says what it read and skipped, and why.",
+    "lists, within its page limit, and says what it read and skipped, and why.",
     {
         "add": {
             "type": "array",

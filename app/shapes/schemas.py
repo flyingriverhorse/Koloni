@@ -1571,13 +1571,10 @@ class Knowledge(BaseModel):
         min_length=1, max_length=10
     )
     # A learning reads everything under its sources, at most this many pages (or files: a
-    # safety cap), and spends at most this much on writing the guide where the model's price is
-    # known (migration 0136 raised the old default, 20).
+    # safety cap; migration 0136 raised the old default, 20).
     max_pages: int = Field(500, ge=1, le=1000, strict=True)
-    max_usd: float = Field(0.5, gt=0, le=100, allow_inf_nan=False)
-    # A repository's code files new to its guide a learning reads at most, the
-    # most central first - the cap that holds where no price is known (a CLI, a plan); 0: no
-    # guide to its code, its docs' and the free scan only.
+    # A repository's code files new to its guide a learning reads at most, the most central
+    # first; 0: no guide to its code, its docs' and the free scan only.
     max_code_files: int = Field(100, ge=0, le=1000, strict=True)
     # A cheaper model it learns with; None: its own.
     learn_with: LearnWith | None = None
@@ -1970,7 +1967,7 @@ class LearnedPage(BaseModel):
 
 class LearnedCode(BaseModel):
     """What a repository's code came to - its files scanned (no model) and their
-    names, its code files ranked for the guide, those in it, those read and left for the money,
+    names, its code files ranked for the guide, those in it, those read and left for the next,
     and what stopped the reading (None: nothing - all of them are in)."""
 
     scanned: int
@@ -1997,14 +1994,10 @@ class Learned(BaseModel):
     pages: list[LearnedPage]
     # Pages and files left unread for its page limit or its tries.
     unread: int = 0
-    # How many of the pages read the guide was written from (the money limit, the size).
+    # How many of the pages read the guide was written from.
     guide_from: int
-    # Characters of the pages read that are in none of its sections yet (its money limit): what
-    # Learn more writes.
+    # Characters of the pages read that are in none of its sections yet: what Learn more writes.
     left: int = 0
-    # The money limit paid for one request only (no section and the map): what it is to be
-    # raised to at least, in USD, to read further. None: it was not short.
-    short: float | None = None
     # None: not known (no price, or a plan or a CLI).
     cost: LearnedCost | None
     # How many of the guide's entries have each label (official, single source, unsure).

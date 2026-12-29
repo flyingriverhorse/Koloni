@@ -39,7 +39,7 @@ def made(client, wait_run, root, factory) -> tuple[str, str, str]:
             conversation_id=cid,
             run_id=run_id,
         )
-        known = ProjectKnowledge(project_id=pid, topic="Pay", sources=[], max_pages=1, max_usd=1)
+        known = ProjectKnowledge(project_id=pid, topic="Pay", sources=[], max_pages=1)
         session.add_all(
             [note, known, BacklogTask(project_id=pid, title="do it", position=0, created_by="user")]
         )
@@ -155,7 +155,7 @@ def test_not_while_anything_of_it_is_at_work_or_waits(make_client, wait_run, pro
         del commands._live["c1"]
     # Its knowledge learning.
     with factory() as session:
-        row = ProjectKnowledge(project_id=pid, topic="Pay", sources=[], max_pages=1, max_usd=1)
+        row = ProjectKnowledge(project_id=pid, topic="Pay", sources=[], max_pages=1)
         session.add(row)
         session.commit()
         key = knowledge._key(str(project_dir), knows.knowledge_of(row))

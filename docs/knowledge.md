@@ -1,7 +1,8 @@
 # Sources to look things up in
 
 A knowledge is a source that KOLONİ reads once and turns into a short guide: a documentation site, a repository, a
-folder, a topic. Agents then look things up in it. **A role uses a knowledge only if you give it to the role.**
+folder, a topic. **Every agent that works in the project is told what is there** and reads it when its work touches it.
+You need not give it to a role.
 
 Open **Memory** on the left rail and press its last tab, **Sources**. What the project itself
 remembers is on the first tab ([Memory](memory.md)).
@@ -10,8 +11,10 @@ remembers is on the first tab ([Memory](memory.md)).
 
 1. Press **+ Add knowledge** and pick what it is.
 2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
-3. Press **Add and learn**, or **Add without learning** to learn later.
-4. Under **Used by:**, choose a role in **+ Role…** and press **Give** ([below](#giving-knowledge-to-a-role)).
+3. Choose the model that writes the guide in **Learn with**. Left as it is, that is the model of a role that uses it, or
+   else the Orchestrator's.
+4. Press **Add and learn**, or **Add without learning** to learn later.
+5. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
 
 | Kind | What it reads |
 |---|---|
@@ -26,14 +29,18 @@ no model reads it.
 
 ### What it may cost
 
-Learning asks a model. The cost stands beside the button.
+Learning asks a model. What it may cost stands beside the button, where the model's price is known. Before the first
+learning that is the most one press can cost. The project's own files are counted by their sizes. How much a site, a topic,
+a repository or a folder on this machine holds is not known yet, so most of those cost far less.
+
+One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
+on from there. A learning nobody pressed writes at most 5, or as many as the guide already has.
 
 | Setting | What it holds |
 |---|---|
-| **At most this much a learning (USD)** | 0.5 unless you change it. **Only where the model's price is known**: not on a CLI or a plan |
 | **At most this many pages (a safety cap)** | 500 unless you change it (under **More**) |
 | **At most this many code files a learning** | 100 for a repository or a folder; 0 writes no guide to its code (under **More**) |
-| **Learn with** | The model that writes the guide. At first, the model of a role that uses it. With no such role and no model picked, learning stops and says so |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's, or that of a role that uses it |
 | **Learn again weekly** | Web sources only |
 
 Reading stops after 10 minutes. What a learning spends counts toward your monthly budget; over it, **Learn** asks you
@@ -42,8 +49,10 @@ first.
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. The guide can be wrong: try it with
-**Try it**, which asks a question as an agent would.
+what is ready to use, short examples, pitfalls. A part the pages have nothing for is left out. The documents need not be
+about code, and the topic is only a name. Each entry is marked as official, from a single source, or unsure. A file you give counts as official
+too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: try it with **Try it**, which
+asks a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
@@ -77,13 +86,19 @@ take it away. For **Full**, open the role's **Knowledge** tab on the Agents page
 
 | Choice | What the role gets |
 |---|---|
-| **Map** | It is told of the guide, and reads it when its work touches it |
+| **Map** | It is told of this guide first, and **Look up** or **Recall** searches its pages for it |
 | **Full** | The guide itself at each step (a CLI: once, as it starts), **up to 12,000 characters**. The rest it looks up. Each step costs more |
 
 A role is **Full** in one knowledge of a project; choosing another turns the first to **Map**. Both ticks **Look up** on the
 role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
 
 ## How agents look things up
+
+An agent is told the topic, where the guide is, and that the pages it was written from lie beside it. It opens them as it opens
+any file, also from a working copy of its own; it cannot change them from there. One that may open no files, or runs on a
+model that takes no tools, is told nothing. An agent that may open others is told to read
+the guide first and to put what decides the job in their task. With more than ten knowledges, ten are named and the rest
+counted.
 
 With **Recall** an agent searches the project's memory, earlier messages and the pages of its role's knowledge. It gets the parts that
 hold most of the question's words, each with its page and line, marked as data. A role with **Look up** and no
