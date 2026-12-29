@@ -188,7 +188,7 @@ _BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
     r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|pushd|sl|set-location|push-location)"
-    r"(?:\s+(?:-\w+|/d))*\s+((?:\$\{[^\s{}]*\}|[^\s;&|()<>{}])+)"
+    r"(?:\s+(?:-\w+|/d))*\s+((?:\$\{[^\s;&|()<>]*|[^\s;&|()<>{}])+)"
 )
 # A part that takes a folder whole: a recursive copy, read, search, archive, change or delete, a
 # move - of a folder that holds a runtime root, a fact for the judge (`holders`), never a limit:
@@ -205,10 +205,19 @@ _WHOLE = re.compile(
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
 _HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
-# sh's default for a variable with no value: `${XDG_DATA_HOME:-$HOME/.local/share}`; and a word that
-# is a variable alone (`echo $VIRTUAL_ENV`).
-_DEFAULTED = re.compile(r"\$\{(\w+):?-([^{}]*)\}")
+# sh's default for a variable with no value: `${XDG_DATA_HOME:-$HOME/.local/share}` (`-`, `:=`, `=`
+# too); and a word that is a variable alone (`echo $VIRTUAL_ENV`).
+_DEFAULTED = re.compile(r"\$\{(\w+):?[-=]([^{}]*)\}")
 _BARE_VARIABLE = re.compile(r"(?i)[\"']?(?:%\w+%|\$\{?(?:env:)?\w+\}?)[\"']?")
+# A variable a line reads (not cmd's: it fills a line in before it runs), and what makes it one the
+# line gives a value (`_gives_anew`).
+_READ_VARIABLE = re.compile(r"(?i)\$\{?(?:env:)?(\w+)")
+_GIVEN = re.compile(r"(?i)\}?\s*\+?=|\s+in\b")
+# PowerShell's path of two halves: `(Join-Path $env:UV_TOOL_DIR 'koloni-agent\x')`.
+_JOINED = re.compile(
+    r"(?i)\(\s*join-path\s+(?:-path\s+)?([^\s()]+)\s+(?:-childpath\s+)?"
+    r"('[^'\n]*'|\"[^\"\n]*\"|[^\s()]+)\s*\)"
+)
 # A variable as each shell reads it, anywhere in a line: cmd's (cut too: `%X:~0,-9%`), PowerShell's,
 # sh's (with what it does to it: `${X:-y}`, `${X%/*}`).
 _AS_VARIABLE = (
@@ -340,12 +349,27 @@ def _spellings(word: str, own: str) -> list[str]:
 
 def _filled(path: str) -> str:
     """A word with the folder each variable in it names in its place (`commands._expanded`:
-    `$env:LOCALAPPDATA\\KOLONI`, `%APPDATA%\\uv`, `$XDG_DATA_HOME/x`); as it is without one."""
+    `$env:LOCALAPPDATA\\KOLONI`, `%APPDATA%\\uv`, `$XDG_DATA_HOME/x`); as it is without one. A
+    default in a default is read from the inside out (`${X:-${HOME}/x}`), four deep."""
     if not re.search(r"[$%]", path):
         return path
-    return _expanded(
-        _DEFAULTED.sub(lambda f: f"${{{f[1]}}}" if os.environ.get(f[1]) else f[2], path)
-    )
+    for _depth in range(4):
+        path = _expanded(
+            _DEFAULTED.sub(lambda f: f"${{{f[1]}}}" if os.environ.get(f[1]) else f[2], path)
+        )
+        if not _DEFAULTED.search(path):
+            break
+    return path
+
+
+def _joined(line: str) -> str:
+    """A line with each `(Join-Path a b)` written as the path it makes."""
+
+    def one(found: re.Match[str]) -> str:
+        path = "/".join(half.strip("\"'") for half in found.groups())
+        return f' "{path}" ' if re.search(r"\s", path) else f" {path} "
+
+    return _JOINED.sub(one, line)
 
 
 def _unread_code(line: str) -> str:
@@ -382,17 +406,26 @@ def _variable_held(text: str) -> bool:
 def _tail_held(text: str, roots: tuple[str, ...]) -> bool:
     """Whether a variable that holds a folder above a runtime root stands before the rest of the way
     to a held folder there: `Join-Path $env:LOCALAPPDATA 'KOLONI\\runtime\\data\\x'`,
-    `os.environ['XDG_DATA_HOME'] + '/KOLONI/runtime/data/x'`."""
+    `os.environ['XDG_DATA_HOME'] + '/KOLONI/runtime/data/x'`.
+    shortcut: words alone that say both, in this order, are read so too (a commit's message on where
+    the database lies); leave such a text out if one is refused."""
+    return any(_spelt_in(after, tails) for after, _above, tails in _after_variables(text, roots))
+
+
+def _after_variables(
+    text: str, places: tuple[str, ...]
+) -> Iterator[tuple[str, str, tuple[str, ...]]]:
+    """What follows, in a text, each variable that holds a folder above one of `places`, with that
+    folder (`/` at its end) and the rest of the way from there to each."""
     text = _slashed(text)
     for name, value in os.environ.items():
         if name in _SHELLS_OWN or name.casefold() not in text or not os.path.isabs(value):
             continue
         said = re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", text)
         above = _plain(value) + "/"
-        tails = tuple(root.removeprefix(above) for root in roots if root.startswith(above))
-        if said and tails and _spelt_in(text[said.end() :], tails):
-            return True
-    return False
+        tails = tuple(one.removeprefix(above) for one in places if one.startswith(above))
+        if said and tails:
+            yield text[said.end() :], above, tails
 
 
 def _places(
@@ -640,8 +673,16 @@ def code_at(path: str, runtime: Path | None = None) -> str | None:
 
 def _code_in(code: str, runtime: Path | None) -> bool:
     """Whether KOLONİ's code folder is spelt out in code a line hands an interpreter
-    (`_unread_code`): what that does there KOLONİ cannot read as only a read."""
+    (`_unread_code`), or named by a variable and the rest of the way (`_after_variables`): what that
+    does there KOLONİ cannot read as only a read."""
     text = _slashed(code)
+    for after, above, tails in _after_variables(code, _code()):
+        for tail in tails:
+            # (a path, never a bare word that is the folder's name)
+            rest = rf"(?<![\w./-])(/?)({re.escape(tail)}(?:/[^\s'\"`,;)]*)?)(?![\w.-])"
+            for found in re.finditer(rest, after):
+                if "/" in found[0] and code_at(above + found[2], runtime) is not None:
+                    return True
     return any(
         code_at(found[0], runtime) is not None
         for top in (*_code(), *_catalogues(runtime))
@@ -665,8 +706,20 @@ _REPLACES = re.compile(
 def _hands_on(line: str) -> bool:
     """Whether a line that looks at KOLONİ's code may do more with what it read or named: a pipe
     into anything but a filter (`ls <checkout>/app | xargs rm`), or a value filled in as it runs
-    (`; rm $_`; not `$?`, a number)."""
-    return bool(re.search(r"\$(?!\?)", line)) or _piped_on(line)
+    (`; rm $_`; not `$?`, a number; nor a folder of this machine's by its variable, `$HOME/x`, but
+    where the line may give that one another value: its name stands there by itself too)."""
+    return bool(re.search(r"\$(?!\?)", _filled(line))) or _gives_anew(line) or _piped_on(line)
+
+
+def _gives_anew(line: str) -> bool:
+    """Whether a line may give a variable it reads another value: `read HOME; rm $HOME`."""
+    names = {found[1] for found in _READ_VARIABLE.finditer(line)}
+    rest = _READ_VARIABLE.sub(
+        lambda found: found[0] if _GIVEN.match(line, found.end()) else " ", line
+    )
+    return bool(names) and bool(
+        re.search(rf"(?i)(?<!\w)(?:{'|'.join(map(re.escape, names))})(?!\w)", rest)
+    )
 
 
 def _piped_on(line: str) -> bool:
@@ -685,11 +738,11 @@ def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
     for word, spelt, rel in words:
         if glob.has_magic(word) or glob.has_magic(rel):
             return False
-        path = spelt.translate(_UNMARKS)
+        path = _filled(spelt.translate(_UNMARKS))
         if not (os.path.isabs(path) or ".." in re.split(r"[\\/]", path)):
             below = False  # (a word of a line at work there: as it stands)
             continue
-        if re.search(r"[=@,{]", word):
+        if re.search(r"[=@,{]", _filled(word)):
             return False  # (an option's value, a list: `--output=<checkout>/x` is no plain path)
         part = part.replace(word, f'"{_AS_FOLDER}/{rel}"' if rel else f'"{_AS_FOLDER}"', 1)
         below = below and rel.split("/")[0] not in ("", ".git")  # (its config may hold a token)
@@ -734,7 +787,8 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     folder spelt in code the line hands an interpreter, as the data folder is read there. The
     folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
     Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`) - nor one that is
-    a variable alone (`echo $VIRTUAL_ENV`)."""
+    a variable alone (`echo $VIRTUAL_ENV`), unless it is taken whole (`grep -r x $X`)."""
+    line = _joined(line)
     if _code_in(_unread_code(line), runtime):
         return True
     configured = _configured(runtime)
@@ -758,7 +812,8 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
         if rel is None or _CD.match(part):
             continue
         named = not rel and spelt != "." and not re.search(r"[\\/]", spelt)
-        named = named or bool(_BARE_VARIABLE.fullmatch(word))
+        if _BARE_VARIABLE.fullmatch(word):
+            named = not _WHOLE.search(part)
         if named and not (_REPLACES.match(part) or harms(part, False)):
             continue
         parts.setdefault(part, []).append((word, spelt, rel))

@@ -5,7 +5,7 @@ import pytest
 
 import app.main as main
 from app.computer import worker
-from app.config import load_settings
+from app.config import REPO_ROOT, load_settings
 from app.executors.host import command_env
 
 
@@ -101,3 +101,14 @@ def test_a_pythonhome_the_user_set_stays(monkeypatch, tmp_path, uvs):
         monkeypatch.setenv(UVS, uvs)
     load_settings()
     assert command_env()["PYTHONHOME"] == "my-python"
+
+
+def test_no_agents_process_gets_kolonis_own_virtual_env(monkeypatch, tmp_path):
+    # (an agent's `uv pip install` in a project would change KOLONİ's own packages)
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(tmp_path))
+    for own, stays in ((REPO_ROOT / ".venv", False), (tmp_path / ".venv", True)):
+        monkeypatch.setenv("VIRTUAL_ENV", str(own))
+        load_settings()
+        assert ("VIRTUAL_ENV" in command_env()) is stays
+    monkeypatch.delenv("VIRTUAL_ENV")
+    load_settings()  # (none set: nothing to take out)

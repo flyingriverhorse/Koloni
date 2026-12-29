@@ -142,6 +142,14 @@ def drop_uvs_home() -> None:
         del os.environ["PYTHONHOME"], os.environ["UV_INTERNAL__PYTHONHOME"]
 
 
+def drop_own_venv() -> None:
+    """Takes a VIRTUAL_ENV that is KOLONİ's own (started from its activated `.venv`, or by `uv
+    run`) out of what its children get: to an agent's `uv pip install` in a project it says that
+    KOLONİ's own packages are the ones to change. Any other stays."""
+    if Path(os.environ.get("VIRTUAL_ENV") or os.sep).is_relative_to(REPO_ROOT):
+        del os.environ["VIRTUAL_ENV"]
+
+
 def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None = None) -> Settings:
     """The `Settings` of this start, from `env` (the process environment unless given) and the
     checkout at `repo_root` (`REPO_ROOT` unless given).
@@ -156,7 +164,8 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
     `mcp_base()` for each runtime folder). A value that is not a number in the numeric ones
     raises ValueError, but for KOLONI_SEARCH_SECONDS, which falls back to its default
     (`_seconds`). When `env` is the process environment, KOLONI_PAGE_KEY is read once and taken
-    out of it: no agent's process inherits it. Nor uv's PYTHONHOME (`drop_uvs_home`)."""
+    out of it: no agent's process inherits it. Nor uv's PYTHONHOME (`drop_uvs_home`), nor
+    KOLONİ's own VIRTUAL_ENV (`drop_own_venv`)."""
     env = os.environ if env is None else env
     root = repo_root or REPO_ROOT
     runtime = Path(env.get("KOLONI_RUNTIME_ROOT") or (root / "runtime" if repo_root else RUNTIME))
@@ -166,6 +175,7 @@ def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None =
         # Read once and taken out: no agent's process inherits it.
         os.environ.pop("KOLONI_PAGE_KEY", None)
         drop_uvs_home()
+        drop_own_venv()
     return Settings(
         port=port,
         runtime_root=runtime,

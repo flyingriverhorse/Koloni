@@ -60,7 +60,8 @@ koloni
 
 KOLONİ starts and opens in your browser, as [below](#install-and-start). Type `koloni` again each time you want to start
 it. You already have uv? The second line is enough, with plain `uv` where yours is in another folder.
-`--managed-python` has uv bring its own Python: one from the Microsoft Store would keep your data somewhere else.
+`--managed-python` has uv bring its own Python: one from the Microsoft Store may keep your data somewhere else (we have
+not tried it).
 
 - **Your data** is in a folder of its own, which no update or uninstall touches: `%LOCALAPPDATA%\KOLONI\runtime` on
   Windows, `~/.local/share/KOLONI/runtime` on macOS and Linux. KOLONİ prints the folder as it starts. A
@@ -69,7 +70,9 @@ it. You already have uv? The second line is enough, with plain `uv` where yours 
 - **You ran KOLONİ from its source folder before?** Take in or discard the agents' open work there, then
   [export everything](../backup-and-update.md#export-everything) with the keys and stop it. Start `koloni` and
   [restore](../backup-and-update.md#restore) that file. Do not copy `runtime/` by hand: your skills would still be read
-  from the old folder. Delete the exported file afterwards: it holds your keys.
+  from the old folder. A `catalog.local.json` of yours is not in the export: copy it from the source folder to the new
+  data folder. The old page link stops working: use the one `koloni` opens. Once everything is there, delete the exported
+  file and the old `runtime/`: both hold your keys in plain text.
 - **To update**, stop KOLONİ first (Ctrl+C), then run the second line again with the new version's number in both places.
   `uv tool upgrade` finds nothing new for a KOLONİ installed this way. If KOLONİ was still running on Windows, the install
   stops halfway and the running one is broken from then on: stop it and run the line again. Your data is not touched.
