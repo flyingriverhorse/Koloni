@@ -113,7 +113,7 @@ and then plans and decides in your place. Skills written for Claude Code's own w
 
 ## How a skill did
 
-The panel says who read it: "Read in 4 jobs in the last 30 days: Coder 3, Writer 1".
+The panel says who read it: "Read in 4 jobs in the last 30 days: Coder 3, Worker 1".
 
 **How it did** shows each model and role that read it, with **Taken in**, **Cost** and **Steps** once there are 5 jobs or
 more.

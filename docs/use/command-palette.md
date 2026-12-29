@@ -5,7 +5,8 @@ go and Esc to close.
 
 It finds:
 
-- **Pages**: Canvas, Chats, Work › Agents’ work, Work › To-do, Agents, Models, Tools, Memory, Knowledge, Usage, Settings.
+- **Pages**: Canvas, Chats, Work › Agents’ work, Work › To-do, Agents, Models, Tools, Memory, Memory › Sources
+  (Knowledge), Usage, Settings.
 - **Conversations**, by title.
 - **Roles**, **Models** and **Tool servers**.
 - **Settings**: each section, and each setting inside one, in plain words as in [Find a setting](../settings.md#find-a-setting):

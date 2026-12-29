@@ -9,7 +9,8 @@ of every other chat. A click on a cell or a row opens the chat. What a chat asks
 *The Chats page: what matters now in the comb, every other chat in the list.*
 
 Reloading the page opens the chat you were in. If that chat is gone, or you open KOLONİ in a new tab, you start on the
-newest chat outside the archive.
+newest chat outside the archive. If you had closed the last [project tab](chat-and-canvas.md#tabs-above-the-canvas), the Canvas
+stays empty until you open a chat.
 
 ## Now: the comb { #now }
 
@@ -101,4 +102,5 @@ row; on a touch screen it is always there. To archive several, press **Select**,
 **Cancel** ends it. Archived chats stand last in the list, folded under **Archived**. An archived chat that waits for you or
 is at work still has its cell; use **Select** to bring it back.
 
-Only archived chats can be deleted. **Delete selected** asks first: "This cannot be undone in KOLONİ."
+Only archived chats can be deleted. **Delete selected** asks first: "This cannot be undone in KOLONİ." When no chat
+is left, you see the empty Canvas, with **Open a project** and **Chats**.

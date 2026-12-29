@@ -99,9 +99,8 @@ KOLONİ's own words, as they appear on screen.
   in](../use/workspace.md#taking-work-in).
 
 **Knowledge**
-: The Memory page's **Sources** tab: topics read once from
-  web pages or project files into pages and a guide that every agent is told of. See
-  [Sources](../knowledge.md).
+: What the project has learned from sites, repositories, folders, files and topics: pages, and a guide that every
+  agent is told of. It is on the Memory page's **Sources** tab. See [Sources](../knowledge.md).
 
 **Learned**
 : A short sentence an agent wrote with its **Remember** tool when it found out something that lasts: "Learned: …" in

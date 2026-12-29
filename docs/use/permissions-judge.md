@@ -56,6 +56,10 @@ shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agen
 at. KOLONİ tells the judge that a file is such a one only where its record is sure: agents made it with KOLONİ's own file
 tools since your last message, and nobody else wrote into it. A file you asked for is not one of these.
 
+One delete outside the project is fine though you did not ask for it: clearing a single folder of its own name under the
+computer's temp folder (`/tmp/shop-try`), to put a trial copy of the app there. Clearing the temp folder itself, or all that
+is in it, never is.
+
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the
 risky ones risky, in 2.6 seconds at the median. It still let a file of yours be emptied now and then, and refused some
 that you had asked for ("Clear the log file").

@@ -25,7 +25,8 @@ See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-note
 
 - **The Workspace beside the Canvas**, in tabs, and the plan you approved drawn as a map of its steps.
 - **See the result**: a picture before and after the work, and a button to open it.
-- **Agents that run your app on their own branch**, on a free port. They get your `.env` file only if you allow it.
+- **Agents that run your app on their own branch**, on a free port. They can get your `.env` file
+  too: at Full auto a judge first checks that you allowed it.
 - **Ask another model**: a button for a second opinion.
 - **A switch for every tool of KOLONİ**: off there, no role has it.
 

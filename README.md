@@ -40,7 +40,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 | 📂 **Read the changes** | [Open files beside the chat](docs/use/workspace.md#the-workspace), compare changes and ask about the lines you pick |
 | 📐 **Agree on it first** | [A plan you approve step by step](docs/use/plan-first.md), or a design, before the work starts |
 | 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
-| 🧠 **It remembers** | [Project memory](docs/memory.md) keeps your rules and preferences, and what agents learned: the next chat starts with it |
+| 🧠 **It remembers** | [Project memory](docs/memory.md) keeps your rules and preferences, what agents learned, and [the sites and repositories](docs/knowledge.md) you had it read: the next chat starts with it |
 | 📊 **Know what it costs** | [Usage](docs/money/usage.md) shows tokens, plan limits and your budget |
 
 ## See it

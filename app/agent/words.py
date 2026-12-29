@@ -329,7 +329,12 @@ LOOK_AT_WINDOW = (  # (told where it can use the computer: `looked_at`)
     "in each answer's picture what is wrong. Nobody needs to be asked for this: it is the program "
     "the user asked for. Touch no other window of theirs, and close it after. "
 )
+# The first sentence: luna wrote a letter to print as .md, and made a deck in the user's online
+# ChatGPT workspace with Codex's own connector instead of in the project (29 Dec 2026).
 LOOK_AT_IT = (
+    "What the user will print, show or send on is a file in the project, never something in an "
+    "online service they did not name, and of a kind they open with a double click: a page "
+    "(.html) or a PDF, not .md. "
     "Where what you changed can be seen or used, look at it yourself before you say it is done: "
     "neither reading the code nor passing tests is looking. "
     + LOOK_AT_PAGE

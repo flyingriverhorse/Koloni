@@ -245,11 +245,8 @@ test('the Agents page: the cells in their frames, the Reviewer read beside them'
   const panel = page.getByRole('complementary', { name: 'Role Reviewer' })
   await expect(panel.getByRole('button', { name: /^Read files/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Reviewer, on\./ })).toHaveAccessibleName(/last on /)
-  // (Its frame from its bar on, under the search and the filters, which stay on top.)
-  await page.getByRole('region', { name: 'Check', exact: true }).evaluate(el => {
-    el.style.scrollMarginTop = '100px'
-    el.scrollIntoView()
-  })
+  await page.setViewportSize({ width: 1440, height: 1180 }) // (all of it, from the Orchestrator's row on top)
+  await page.mouse.move(2, 2) // (on nothing)
   await picture(page, 'agents-page')
 })
 
@@ -1135,7 +1132,8 @@ test('an approved plan’s steps on the canvas: three at work, then one sent bac
     await expect(canvas.locator('.edge-arc')).toHaveText('2 findings', { timeout: 30_000 })
     await expect(canvas.locator('.plan-step-run')).toHaveCount(1) // (the one that asked is back)
     await settled(page)
-    await cropped(page, 'canvas-steps-back', await canvas.locator('.react-flow__node, .edge-arc').all())
+    // (a small margin: what stands above the map is not in it)
+    await cropped(page, 'canvas-steps-back', await canvas.locator('.react-flow__node, .edge-arc').all(), 4)
     letMapOn(6)
     await expect(canvas).toContainText(/All 6 done, in /, { timeout: 30_000 })
   } finally {

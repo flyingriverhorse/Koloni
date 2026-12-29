@@ -23,7 +23,7 @@ Instructions for the agent.
 | `name` (required) | Letters, digits, `.`, `_` and `-`, starting with a letter or digit, at most 64 |
 | `description` | At most 1,024 characters are kept |
 | `license` | Used if the folder has no `LICENSE` or `COPYING` file |
-| `allowed-tools` | KOLONİ maps these to its groups of tools, and shows which roles lack them |
+| `allowed-tools` | KOLONİ maps these to its groups of tools and to MCP servers. An agent without one of them is not given the skill. A name KOLONİ does not know keeps it from no agent |
 
 At most 200 files and 5 MiB in all; `SKILL.md` at most 256 KiB; a `.zip` at most 25 MiB. Secret files are not copied. See
 [Skills](../tools/skills.md).

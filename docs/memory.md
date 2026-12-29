@@ -100,7 +100,7 @@ Removing never deletes a record: it stays in **History**. There is no button tha
 
 ## How memory reaches an agent { #the-three-ways-memory-reaches-an-agent }
 
-[![Memory: an agent writes down what it learned, you write or correct sentences; a sentence whose lines changed is not given at the start; and the ways memory reaches an agent](diagrams/memory.svg)](diagrams/memory.svg)
+[![Memory: an agent writes down what it learned, you write or correct sentences; a sentence whose lines changed is not given at the start; Sources hold what was learned from outside; and the ways memory reaches an agent](diagrams/memory.svg)](diagrams/memory.svg)
 
 *What an agent learned, and how the next one gets it.*
 
@@ -110,7 +110,8 @@ Removing never deletes a record: it stays in **History**. There is no button tha
    Each is told how many more there are.
 2. **Found when asked.** With **Recall** an agent opens what was tried behind a sentence and which others it is connected
    to, and finds older ones, earlier messages and the memory of linked projects. When the Orchestrator does, the chat says **From memory: …**, and
-   **See** shows what it read.
+   **See** shows what it read. Recall also searches the pages of everything under **Sources**. Once the project's code is
+   scanned there, it says where a name written in backticks is defined and who calls it.
 3. **Sources.** Every agent is told which documents and repositories the project has learned, and where their guides are
    ([Knowledge](knowledge.md)).
 

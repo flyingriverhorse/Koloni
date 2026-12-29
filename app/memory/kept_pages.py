@@ -4,7 +4,6 @@ place in learned.json's list or by its address, never by a path."""
 
 import functools
 import json
-import re
 import unicodedata
 
 from app.memory import knowledge
@@ -12,7 +11,7 @@ from app.toolbox import web
 from app.workspace import koloni
 
 TITLE_CHARS = 120
-_MARKS = re.compile(r"^[\s#>*_`=\-]+|[\s#*_`]+$")  # (markdown's, around a title's words)
+_MARKS = "#*_` \t\xa0"  # (markdown's, around a title's words)
 
 
 def _folded(text: str) -> str:
@@ -45,7 +44,8 @@ def _listed(root: str, known: dict) -> list[tuple[str, str | None]]:
 def _title(text: str | None) -> str | None:
     """The first line of a page's text that has a word in it, without markdown's marks."""
     for line in (text or "").splitlines():
-        if named := _MARKS.sub("", line):
+        # (no regex: over a page's long run of "#" one took minutes)
+        if named := line.strip().lstrip(_MARKS + ">=-").rstrip(_MARKS):
             return named[:TITLE_CHARS]
     return None
 
