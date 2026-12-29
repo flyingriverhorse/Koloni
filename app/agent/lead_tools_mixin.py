@@ -159,6 +159,17 @@ def _proposed_steps(session, cid: str, plan: str) -> tuple[list[dict], list[dict
     return _steps_of(run.plan.get("proposed") or plan), sent
 
 
+def _as_sent(session, ctx: Ctx) -> dict[int, dict]:
+    """In an approved plan's work, its steps as the Orchestrator had sent them with it
+    (`plan_list.as_sent`); {} in any other."""
+    message = work_message(session, ctx.run_id)
+    if message is None:
+        return {}
+    plan = approved_text(message)
+    card, sent = _proposed_steps(session, ctx.cid, plan)
+    return plan_list.as_sent(_steps_of(plan, whole=True), card, sent)
+
+
 class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, PlanningMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
@@ -298,6 +309,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             before, points, approved = self._list_so_far(session, runs)
             on_steps = select(Agent.id).where(Agent.run_id.in_(runs), Agent.step.is_not(None))
             begun = plan_list.begun((*given, *before)) or session.scalar(on_steps.limit(1))
+            if approved:
+                given = plan_list.in_plans_words(given, _as_sent(session, ctx), approved)
         # (Nobody goes by its numbers yet: a list sent anew has its own.)
         if self._plans(ctx) or not (approved or begun):
             before = []
@@ -424,17 +437,21 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         the Orchestrator says it works on. None said for one it opens now: the one step left that
         is meant for its role, or the one step in progress, if there is just one - seen live, three
         of a step's agents stood beside the map, and the step read "By the Orchestrator". It is
-        told which (`_step_said`)."""
+        told which (`_step_said`). A number the step had before the plan was approved, where that
+        step is meant for its role and the one of that number now is not, is none said."""
         if ctx.depth:
             return
-        step = plan_list.number(args.get("step"))
+        step, role = plan_list.number(args.get("step")), title_of(agent.role)
+        with self._factory() as session:
+            steps, _points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+            sent = _as_sent(session, ctx) if step and approved else {}
+        meant_for = {one.get("id") for one in steps if plan_list.is_for(one, role)}
+        was = next((own for own, one in sent.items() if one["id"] == step), step)
+        if was in meant_for and step not in meant_for:
+            step = None
         if step is None and opened:
-            with self._factory() as session:
-                steps, _points, _approved = self._list_so_far(
-                    session, chain_of(session, ctx.run_id)
-                )
             left = [one for one in steps if one["status"] not in plan_list.OVER]
-            meant = [one for one in left if plan_list.is_for(one, title_of(agent.role))]
+            meant = [one for one in left if one.get("id") in meant_for]
             going = [one for one in left if one["status"] == "inProgress"]
             step = next((own[0].get("id") for own in (meant, going) if len(own) == 1), None)
         if step:

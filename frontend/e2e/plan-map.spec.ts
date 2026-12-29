@@ -306,6 +306,8 @@ test('a step from Chat opens beside the map or below it and leaves the draft in 
     .filter({ hasText: 'Approve this plan?' })
     .getByRole('button', { name: /^Approve/ })
     .click({ timeout: 20_000 })
+  // (The waiting plan's map has the same boxes: the work's.)
+  await expect(page.locator('.react-flow__node-agent')).toContainText('6 steps, none started', { timeout: 20_000 })
   const box = page.locator('.plan-step').filter({ hasText: 'Tests for all of it' })
   await expect(box).toBeVisible({ timeout: 20_000 })
   await messageBox(page).fill('Keep this')

@@ -767,9 +767,79 @@ def test_what_was_sent_beside_a_plan_is_its_steps_only_where_the_numbers_are_the
     assert now == [row(n, after=[1] if n > 1 else []) for n in range(1, 5)]  # (the card's words)
     # Nothing is guessed, as on the page.
     bare = [{key: one[key] for key in ("step", "status")} for one in sent]
-    others = [[], sent[:3], [*sent, row(5)], [*sent[:3], row(5)], [*sent[:3], bare[3]], bare]
-    for other in (*others, [sent[0], sent[2], sent[1], sent[3]]):
+    others = [[], sent[:3], [*sent, row(5)], [*sent[:3], bare[3]], bare, [*sent[:3], sent[2]]]
+    lost = [*sent[:3], sent[3] | {"after": [9]}]
+    # (The card's own words, at other places than the card has them.)
+    crossed = [row(1), row(3, after=[2]), row(2, after=[1]), row(4)]
+    for other in (*others, lost, crossed):
         assert plan_list.as_proposed(card, card, card, other) == card
+        assert plan_list.as_sent(card, card, other) == {}
+
+
+# A step put between others before approval, as models send it: the old ones keep their numbers.
+PUT_IN = {1: [], 2: [], 5: [1, 2], 3: [5], 4: [3]}
+PAGES = ["Write the menu page", "Write the hours page", "Proofread", "Link them", "Try it"]
+WHO = ["Coder", "Coder", "Reviewer", "Coder", "Tester"]
+IN_PLACE = [[], [], [1, 2], [3], [4]]
+
+
+def test_steps_sent_with_other_numbers_than_the_cards_have_its_places():
+    card = [row(n) for n in range(1, 6)]
+    sent = [{**row(n, after=on), "step": f"Do {n}"} for n, on in PUT_IN.items()]
+    now = plan_list.as_proposed(card, card, card, sent)
+    assert now == [row(n, after=on) for n, on in enumerate(IN_PLACE, 1)]
+    # One left out: what waited for it waits for what it did; and which each was sent as.
+    left = [one for one in card if one["id"] != 3]
+    now = plan_list.as_proposed(left, card, card, sent)
+    assert [one["after"] for one in now] == [[], [], [1, 2], [4]]
+    assert plan_list.as_sent(card, card, sent) == dict(enumerate(sent, 1))
+
+
+@pytest.mark.parametrize("words", ["the card's", "its own"])
+def test_the_model_may_go_on_with_the_numbers_it_sent_before_the_approval(
+    make_client, wait_run, project_dir, words
+):
+    """Its number of the third step is that of the last one on the card."""
+    said = PAGES if words == "the card's" else [f"Do: {one}" for one in PAGES]
+
+    def own(*done):
+        return [
+            {"id": n, "step": one, "after": on, "who": who}
+            | {"status": "completed" if n in done else "pending"}
+            for (n, on), one, who in zip(PUT_IN.items(), said, WHO, strict=True)
+        ]
+
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": own()}, "u")),
+                text(as_left(*PAGES)),
+                step(call("update_plan", {"steps": own(1, 2)}, "v")),
+                step(call("spawn_agent", {"role": "Reviewer", "task": "a", "step": 5}, "a")),
+                step(call("spawn_agent", {"role": "Tester", "task": "b", "step": 5}, "b")),
+                step(call("update_plan", {"steps": own(1, 2, 5)}, "w")),
+                text("Done."),
+            ],
+            "Reviewer": [text("Read")],
+            "Tester": [text("Tried")],
+        }
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    work = approve(client, run_id)
+    snap = wait_run(client, cid, work)
+
+    def kept(*done):
+        return [
+            {"id": n, "step": one, "after": on, "who": who}
+            | {"status": "completed" if n in done else "pending"}
+            for n, (one, on, who) in enumerate(zip(PAGES, IN_PLACE, WHO, strict=True), 1)
+        ]
+
+    assert lists(snap, work) == [{"steps": kept(*done)} for done in ((), (1, 2), (1, 2, 3))]
+    # The number said is that of a Tester's step now: only a Tester stands there.
+    at = {one["name"]: one["step"] for one in agents_of(client, cid) if one["depth"]}
+    assert at == {"Reviewer": 3, "Tester": 5}
+    assert "“Proofread” is 3" in tool_result(model.calls_of["Lead"][-1], "v")
 
 
 def test_a_step_nobody_said_the_order_of_keeps_the_one_it_was_drawn_in():

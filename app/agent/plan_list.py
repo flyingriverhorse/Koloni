@@ -321,6 +321,56 @@ def brought_up(
     return steps, told + not_fit
 
 
+def _by_place(card: list[dict], sent: list[dict]) -> dict[int, dict]:
+    """The steps sent beside a plan by their places on its card, `after` too: a step put between
+    others has the next number, and the others keep theirs (seen live: 1, 2, 5, 3, 4). {} where
+    they are not as many, a number is missing, there twice or waited for and none of theirs, or one
+    has the words of another place: nothing is guessed. The page draws by the same (`byPlace`,
+    frontend/src/canvas/planMap.ts)."""
+    now = {one.get("id"): at["id"] for one, at in zip(sent, card, strict=False)}
+    words = [_same(one["step"]) for one in card]
+    said = [_same(one["step"]) for one in sent]
+    if (
+        not len(now) == len(sent) == len(card)
+        or None in now
+        or any(on not in now for one in sent for on in one.get("after", ()))
+        or any(one != at and one in words for one, at in zip(said, words, strict=True))
+    ):
+        return {}
+    return {
+        now[one["id"]]: one
+        | ({"after": [now[on] for on in one["after"]]} if "after" in one else {})
+        for one in sent
+    }
+
+
+def _card_in(text: list[dict], card: list[dict]) -> dict[int, int]:
+    """The number each step of the card has in the approved text (`as_proposed`)."""
+    was = {one["id"]: one for one in card}
+    ids = _known(text, was)
+    if not any(ids):
+        return {}
+    _in_place(text, was, ids)
+    return {old: one["id"] for old, one in zip(ids, text, strict=True) if old}
+
+
+def as_sent(text: list[dict], card: list[dict], sent: list[dict]) -> dict[int, dict]:
+    """The steps as the model itself sent them beside the plan, by their numbers in the approved
+    one: it may go on with its own numbers and words. {} where `as_proposed` says nothing either."""
+    now = _card_in(text, card) if _by_place(card, sent) else {}
+    return {now[at["id"]]: one for at, one in zip(card, sent, strict=False) if at["id"] in now}
+
+
+def in_plans_words(
+    given: list[dict], sent: dict[int, dict], approved: dict[int, str]
+) -> list[dict]:
+    """A call's steps, those in the words sent beside the plan (`as_sent`) in the approved ones: so
+    each is that step, whatever number it has."""
+    own = {_same(one["step"]): approved[n] for n, one in sent.items() if n in approved}
+    own |= {_same(words): words for words in approved.values()}
+    return [one | {"step": own.get(_same(one["step"]), one["step"])} for one in given]
+
+
 def as_proposed(
     steps: list[dict], text: list[dict], card: list[dict], sent: list[dict]
 ) -> list[dict]:
@@ -331,23 +381,20 @@ def as_proposed(
     (`_in_place`) - but with none in the card's words it is another plan. One that is none of the
     card's gets no order: the Orchestrator says it. What waited for one that is gone waits for what
     that did.
-    Only where the numbers of `sent` are the card's, in its order, as the page draws them
-    (`proposed`, frontend/src/canvas/planMap.ts)."""
-    was = {one["id"]: one for one in card}
-    ids = _known(text, was)
-    if [one.get("id") for one in sent] != [*was] or not any(ids):
+    Only where `sent` are the card's (`_by_place`)."""
+    numbered, at = _by_place(card, sent), _card_in(text, card)
+    if not numbered or not at:
         return steps
     # (One nobody said it of comes after those before it, where it is said of an earlier one: so
     # it was drawn, `inOrder` there.)
-    first = next((one["id"] for one in sent if "after" in one), None)
+    first = next((n for n, one in numbered.items() if "after" in one), None)
     said = {
         n: one if first is None else {"after": [*range(1, n)] if n > first else []} | one
-        for n, one in zip(was, sent, strict=True)
+        for n, one in numbered.items()
     }
-    _in_place(text, was, ids)
     kept = {one["id"] for one in steps}
     # The number each step of the card has in the approved plan.
-    now = {old: one["id"] for old, one in zip(ids, text, strict=True) if old and one["id"] in kept}
+    now = {old: own for old, own in at.items() if own in kept}
 
     def waits(ids: list[int]) -> list[int]:
         found, left, seen = [], ids, set()

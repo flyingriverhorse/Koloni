@@ -52,10 +52,50 @@ test('a plan that waits is drawn by the steps sent with it, in its card’s word
 
 test('with no steps sent, or others than the card’s, a plan that waits is its small box', () => {
   const small = ['request', 'plan', 'agent']
-  const others = [[], sentWith.slice(0, 2), [...sentWith, row(4)], [row(1), row(2), row(4)], [row(1), row(3), row(2)]]
+  const lost = row(3, 'pending', { after: [9] })
+  // (The card's own words, at other places than the card has them.)
+  const crossed = [row(1), row(3, 'pending', { step: 'test it.' }), row(2, 'pending', { step: 'Show it' })]
+  const others = [
+    [],
+    sentWith.slice(0, 2),
+    [...sentWith, row(4)],
+    [row(1), row(2), row(2)],
+    [row(1), row(2), lost],
+    crossed,
+  ]
   for (const sent of others) expect(kindsOf(planWaits(sent))).toEqual(small)
   const bare = sentWith.map(({ id: _id, ...step }) => step)
   expect(kindsOf(planWaits(bare))).toEqual(small)
+})
+
+test('a step put between others before the approval stands in its place, whatever number it was sent with', () => {
+  const plan = {
+    text: ['Menu', 'Hours', 'Proofread', 'Link them', 'Try it'].map((one, i) => `${i + 1}. ${one}`).join('\n'),
+    status: 'proposed' as const,
+    model_id: 'big',
+    strongest: false,
+  }
+  const after = new Map([
+    [1, []],
+    [2, []],
+    [5, [1, 2]],
+    [3, [5]],
+    [4, [3]],
+  ])
+  const { boxes, lines } = mapOf(
+    planWaits(
+      [...after].map(([id, on]) => row(id, 'pending', { after: on })),
+      { plan },
+    ),
+  )
+  expect(boxes.map(({ n, name, said }) => [n, name, said])).toEqual([
+    [1, 'Menu', 'Not begun'],
+    [2, 'Hours', 'Not begun'],
+    [3, 'Proofread', 'After 1 and 2'],
+    [4, 'Link them', 'After 3'],
+    [5, 'Try it', 'After 4'],
+  ])
+  expect(lines).toEqual(['W..1', 'W..2', '1..3', '2..3', '3..4', '4..5'])
 })
 
 test('who is meant for a step is said as it was written, a role with its article', () => {

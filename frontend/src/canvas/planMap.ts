@@ -1,7 +1,7 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
 import type { Agent, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
-import { isMeanwhile, planParts, planSteps } from '../chat/planText'
+import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
 import { isBeside, withoutTrials } from '../changes/copies'
@@ -571,24 +571,38 @@ function summary(of: Reading, boxes: StepData[]): string {
     : [`${done} of ${all} done`, ...now].join(', ')
 }
 
+const plainWords = (words: string) => words.trim().replace(/\s+/g, ' ').replace(/\.+$/, '').toLowerCase()
+
+/** The steps sent beside a plan by their places on its card, `after` too: a step put between others has the next number, and
+ *  the others keep theirs (seen live: 1, 2, 5, 3, 4). None where they are not as many, a number is missing, there twice or
+ *  waited for and none of theirs, or one has the words of another place: nothing is guessed. (Once approved, the server
+ *  goes by the same: `_by_place`, app/agent/plan_list.py.) */
+function byPlace(card: PlanStep[], sent: PlanRow[]): PlanRow[] {
+  const now = new Map(sent.map(({ id }, i) => [id, i + 1]))
+  const words = card.map(({ title }) => plainWords(title))
+  const elsewhere = sent.some(({ step }, i) => plainWords(step) !== words[i] && words.includes(plainWords(step)))
+  const known = sent.every(({ id, after = [] }) => id !== undefined && after.every(on => now.has(on)))
+  if (sent.length !== card.length || now.size !== card.length || !known || elsewhere) return []
+  return card.map(({ title }, i) => {
+    const { after, who } = sent[i]
+    return { id: i + 1, step: title, status: 'pending', after: after?.map(on => now.get(on)!), who }
+  })
+}
+
 /** The steps of the plan that waits on its card, as the Orchestrator sent them with it (`PLAN_MAP`, tools_at_work.py): the
- *  card's words, and of each what it waits for and who is meant for it. None where it sent none, or their numbers are not
- *  the card's, in its order: nothing is guessed. (Once approved, the server goes by the same: `as_proposed`, app/agent/plan_list.py.) */
+ *  card's words, and of each what it waits for and who is meant for it. None where it sent none that are the card's
+ *  (`byPlace`). */
 function proposed(state: ConvState): StepList[] {
-  const run = state.runs.findLast(one => one.plan)
+  const run = waitingPlan(state.runs)
   const plan = run?.plan
-  if (!run || plan?.status !== 'proposed' || (state.runs.at(-1) !== run && !isMeanwhile(state.runs, run))) return []
+  if (!run || !plan) return []
   const lead = state.agents.find(one => one.run_id === (plan.of ?? run.id) && one.depth === 0)
   const calls = state.toolCalls.filter(
     one => one.agent_id === lead?.id && showsSteps(one) && one.status === 'succeeded',
   )
   const sent = shownBy(calls.sort((a, b) => a.seq - b.seq).at(-1))?.steps ?? []
-  const card = planSteps(planParts(plan.text).plain) ?? []
-  if (!card.length || sent.length !== card.length || sent.some(({ id }, i) => id !== i + 1)) return []
-  const steps = card.map(({ title }, i): PlanRow => {
-    const { after, who } = sent[i]
-    return { id: i + 1, step: title, status: 'pending', after, who }
-  })
+  const steps = byPlace(planSteps(planParts(plan.text).plain) ?? [], sent)
+  if (!steps.length) return []
   const runIds = answersOf(state, run).map(one => one.id)
   return [{ steps, points: [], look: 'proposed', turns: false, runIds, calls: [] }]
 }
