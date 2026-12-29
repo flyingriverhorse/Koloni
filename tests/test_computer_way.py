@@ -826,7 +826,8 @@ class Part:
         return self
 
     def GetCurrentPropertyValue(self, number):  # noqa: N802
-        return number == 30058 and 0 < self.CurrentVerticalViewSize < 100
+        stands = {30047: 12.5, 30049: self.CurrentMinimum, 30050: self.CurrentMaximum}
+        return stands.get(number, number == 30058 and 0 < self.CurrentVerticalViewSize < 100)
 
     def _does(self, what):
         if self.raises:
@@ -909,6 +910,107 @@ def test_what_no_program_scrolls_is_turned_by_the_wheel_once_the_user_pauses(par
     assert fronts(machine.seen) == [OURS, USERS]
 
 
+@pytest.mark.parametrize("kind", [50015, 50016, 50003])  # (a slider, a spinner, a combo box)
+def test_the_wheel_is_not_turned_by_what_it_would_set(parts, kind):
+    """To write there or press it is asked about; to scroll is not."""
+    parts.list.CurrentVerticalViewSize = 100
+    own = parts.part(50000, "More")
+    for item in (parts.part(kind, "Amount", own), own):
+        parts.item = item
+        with pytest.raises(base.ComputerError, match="the wheel over a slider"):
+            parts.does("scroll", dy=1)
+        assert parts.did == []
+
+
+def test_a_scroll_by_an_element_out_of_sight_is_not_told_to_scroll_there(parts):
+    parts.list.CurrentVerticalViewSize, parts.words.CurrentBoundingRectangle.right = 100, 0
+    with pytest.raises(base.ComputerError, match="not on the screen: scroll by one that is"):
+        parts.does("scroll", dy=1)
+    assert parts.did == []
+
+
+def hung(reader, kind, between=None, **more):
+    """An element that notes under which limit it is asked anything, and answers all but the
+    `hangs`th time, as its program hangs."""
+    limits: list[int] = []
+
+    class Asked(Part):
+        CurrentExpandCollapseState = 0
+        hangs, late = -1, False
+        Invoke = Select = Expand = lambda self: self._does("done")
+
+        def _does(self, what):
+            if self.late:
+                raise slow()
+
+        def __getattribute__(self, name):
+            if name.startswith(("Current", "GetCurrent")):
+                limits.append(reader.one.TransactionTimeout)
+                if len(limits) - 1 == self.hangs:
+                    raise slow()
+            return super().__getattribute__(name)
+
+    one = Asked(reader, [], kind, "Tea", between=between, **more)
+    limits.clear()
+    return one, limits
+
+
+def slow():
+    exc = OSError("UIA_E_TIMEOUT")
+    exc.hresult = -2146233083  # type: ignore[attr-defined]
+    return exc
+
+
+STEPS = {
+    "a press": (50000, {}, 10000, lambda reader, one: reader.pressed(one)),
+    "a row's": (50007, {}, 10010, lambda reader, one: reader.pressed(one)),
+    "a menu's": (50011, {}, 10005, lambda reader, one: reader.pressed(one)),
+    "a slider": (50015, {"between": (0.0, 9.0)}, 0, lambda reader, one: reader.slid(one, "7")),
+    "an old one": (50015, {"value": True}, 0, lambda reader, one: reader.slid(one, "7")),
+    "a scroll": (50008, {"view": 50}, 0, lambda reader, one: reader.scrolled(OURS, one, 1)),
+    "the wheel": (50015, {}, 0, lambda reader, one: reader.wheeled(one)),
+}
+
+
+@pytest.mark.parametrize("step", STEPS)
+def test_a_program_that_hangs_is_not_waited_for_and_its_step_not_said_done(parts, step):
+    kind, more, way, does = STEPS[step]
+    reader = parts.words.reader
+    one, limits = hung(reader, kind, **more)
+    one.ways[way] = True
+    assert does(reader, one) is True
+    assert limits and {*limits} == {3000}
+    for n in range(len(limits)):
+        limits.clear()
+        type(one).hangs = n
+        if step == "a scroll":
+            assert does(reader, one) is False
+            continue
+        with pytest.raises(base.ComputerError, match="does not answer") as said:
+            does(reader, one)
+        assert "UIA" not in str(said.value)
+    assert (reader.one.AutoSetFocus, reader.one.TransactionTimeout) == (True, 1)
+    # (asked to do it, it may be slow: a button whose dialog is open)
+    type(one).hangs, one.late = -1, True
+    assert does(reader, one) is True
+
+
+def test_a_row_whose_program_hangs_as_it_is_chosen_is_not_clicked_instead(tree):
+    row = words_in(tree, ROW, ways=(10010,))
+    asks, hangs = row.GetCurrentPattern, []
+
+    def pattern(number):
+        hangs.extend([1] * (tree.reader.one.TransactionTimeout == 3000))
+        if hangs:
+            raise slow()
+        return asks(number)
+
+    row.GetCurrentPattern = pattern
+    with pytest.raises(base.ComputerError, match="does not answer"):
+        tree.press("point")
+    assert "hands" not in tree.did
+
+
 def test_a_slider_takes_a_number_in_its_range_through_its_program(parts):
     parts.item = parts.size
     assert parts.does("type", text=" 42.5 ") == "set element 1 to 42.5, the user's mouse left alone"
@@ -918,15 +1020,36 @@ def test_a_slider_takes_a_number_in_its_range_through_its_program(parts):
             parts.does("type", text=wrong)
         assert parts.did == []
     parts.size.raises = True
-    with pytest.raises(base.ComputerError, match="could not be set"):
+    with pytest.raises(base.ComputerError, match="could not be set") as said:
+        parts.does("type", text="7")
+    assert parts.did == [] and "not enabled" not in str(said.value)  # (Windows' own words)
+
+
+@pytest.mark.parametrize("more", [{"between": (0.0, 9.0), "value": True}, {"value": True}])
+def test_a_read_only_slider_is_said_to_be_so(parts, more):
+    parts.item = parts.part(50015, "Battery", **more)
+    parts.item.CurrentIsReadOnly = True
+    with pytest.raises(base.ComputerError, match="it is read-only"):
         parts.does("type", text="7")
     assert parts.did == []
 
 
+def test_the_judge_is_told_where_a_slider_stands(parts):
+    about = parts.words.reader.about
+    one = base.Target(kind="slider", name="Size", stands=about(parts.size)["stands"])
+    assert base.weighs("type", {"text": "7"}, one) == (
+        'type into the slider "Size" (now at 12.5 from 0 to 50)'
+    )
+    assert about(parts.words)["stands"] == ""
+
+
 def test_a_slider_with_no_range_is_given_its_value_and_never_typed_into(parts):
     parts.item = parts.part(50015, "Old", value=True)
-    parts.does("type", text="60")
+    parts.does("type", text=" 60 ")
     assert parts.did == [("60", "Old", False)]
+    for wrong in ("inf", "much"):
+        with pytest.raises(base.ComputerError, match="it takes a number$"):
+            parts.does("type", text=wrong)
     parts.item = parts.part(50015, "Its own")
     with pytest.raises(base.ComputerError, match="takes no number"):
         parts.does("type", text="60")
@@ -962,11 +1085,12 @@ def test_a_scroll_and_a_slider_pass_what_a_press_through_its_program_does(
     assert parts.did[0] == ("front", OURS) and machine.seen.front == OURS and machine.watched()
     machine.leads("behind")
     # (another program there since it was let through, and a window no agent uses)
-    for other in ({"path": "q"}, {"path": "p", "program": "KeePass.exe"}):
+    keeper = {"path": "p", "program": "KeePass.exe"}
+    for other, why in (({"path": "q"}, "not what it was"), (keeper, "password manager")):
         parts.judged = lambda other=other: monkeypatch.setattr(
             machine, "_target", lambda window: base.Target(window=window, browser=False, **other)
         )
-        with pytest.raises(base.ComputerError, match="not what it was|password manager"):
+        with pytest.raises(base.ComputerError, match=why):
             parts.does(op, **more)
         assert did not in parts.did and "hands" not in parts.did
         parts.judged = lambda: None

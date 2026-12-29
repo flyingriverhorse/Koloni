@@ -185,11 +185,11 @@ waited ten minutes is told to go on with something else.
 |---|---|
 | **Open windows** | Lists the open windows: program, title, place |
 | **Look at a window** | A picture of one window, covered or not, or of the whole screen. You see it under the step; the agent sees it where its model takes images |
-| **Read a window** | Its buttons, fields, menus and texts, each with a number. On Windows a slider's line says its value and range |
+| **Read a window** | Its buttons, fields, menus and texts, each with a number. On Windows a slider's line says the number it stands at and its range |
 | **Press** | An element by its number, or a point of the last picture; right click, double click and drag too |
-| **Write** | Puts text into a field, or where the keyboard is in that window. On Windows it sets a slider to a number in its range; one outside it is refused |
+| **Write** | Puts text into a field, or where the keyboard is in that window. On Windows it sets a slider to a number in its range; one outside it, and a read-only slider, are refused |
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
-| **Scroll** | On Windows scrolls the list or page an element is in, or the only one in the window, through its program. Else, and at a point of the last picture, it turns the mouse wheel. On a Mac always the wheel |
+| **Scroll** | On Windows scrolls the list or page an element is in, or the only one in the window, through its program. Else, and at a point of the last picture, it turns the mouse wheel. On a Mac always the wheel. By the number of a slider, a spinner or a combo box the wheel is refused: it could change it |
 | **Move windows** | Works in front or behind from here on; minimizes, maximizes, restores, moves, closes |
 | **Open a program** | A program by its Start menu name (on a Mac, its name in the Applications folder), a file in its own program, or an address. Only a role with **Run commands** is given it |
 

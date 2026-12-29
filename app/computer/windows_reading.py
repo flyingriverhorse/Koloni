@@ -9,7 +9,7 @@ import sys
 from collections.abc import Callable, Generator
 from typing import Any
 
-from app.computer.base import ComputerError
+from app.computer.base import WHEELED, ComputerError
 
 assert sys.platform == "win32"  # (a type checker for another system reads no further)
 
@@ -93,6 +93,10 @@ NO_READING = (
 )
 
 
+class Refused(ComputerError):
+    """A program was asked to do a step, and did not."""
+
+
 class Reader:
     """UI Automation: the elements of a window."""
 
@@ -137,11 +141,14 @@ class Reader:
         return [found.GetElement(n) for n in range(found.Length)] if found else []
 
     def about(self, item: Any) -> dict:
-        """An element as it is now: its kind, its name, whether it holds a password."""
+        """An element as it is now: its kind, its name, whether it holds a password, where a
+        slider stands."""
+        kind = item.CurrentControlType
         return {
-            "kind": KINDS.get(item.CurrentControlType, "item"),
+            "kind": KINDS.get(kind, "item"),
             "name": short(item.CurrentName or "", 120),
             "password": bool(item.CurrentIsPassword),
+            "stands": _stands(item.GetCurrentPropertyValue) if kind in SLIDES else "",
             "item": item,
         }
 
@@ -303,45 +310,50 @@ class Reader:
         offers no such way. A button that opens a dialog may answer only once that closes: it is
         not waited for. As a click does, it chooses a row and does not open it: its Invoke, by
         which Explorer opens a file, is not used. A row chosen already is left to the mouse."""
-        uia, kind = self.uia, item.CurrentControlType
-        row = kind in ROWS
-        ways = [
-            (INVOKE, uia.IUIAutomationInvokePattern, lambda one: one.Invoke()),
-            (10015, uia.IUIAutomationTogglePattern, lambda one: one.Toggle()),
-            (SELECT, uia.IUIAutomationSelectionItemPattern, lambda one: one.Select()),
-            (10005, uia.IUIAutomationExpandCollapsePattern, _opened_or_closed),
-        ]
-        if row:
-            ways = ways[2:3]
-        for number, pattern, does in ways:
-            if way := item.GetCurrentPattern(number):
-                if number == SELECT and row and item.GetCurrentPropertyValue(CHOSEN):
-                    return False
-                # (a button needs no keyboard. A row does, for the keys that come next, as a field
-                # written into.)
-                with self._through("pressed", keyboard=kind not in WHOLE):
-                    does(way.QueryInterface(pattern))
-                return True
+        uia = self.uia
+        with self._through("pressed"):
+            kind = item.CurrentControlType
+            row = kind in ROWS
+            # (a button needs no keyboard. A row does, for the keys that come next, as a field
+            # written into.)
+            self.one.AutoSetFocus = kind not in WHOLE
+            ways = [
+                (INVOKE, uia.IUIAutomationInvokePattern, lambda one: one.Invoke),
+                (10015, uia.IUIAutomationTogglePattern, lambda one: one.Toggle),
+                (SELECT, uia.IUIAutomationSelectionItemPattern, lambda one: one.Select),
+                (10005, uia.IUIAutomationExpandCollapsePattern, _opens_or_closes),
+            ]
+            for number, pattern, does in ways[2:3] if row else ways:
+                if way := item.GetCurrentPattern(number):
+                    if number == SELECT and row and item.GetCurrentPropertyValue(CHOSEN):
+                        return False
+                    _done("pressed", does(way.QueryInterface(pattern)))
+                    return True
         return False
 
     @contextlib.contextmanager
-    def _through(self, done: str, keyboard: bool = False) -> Generator[None]:
-        """Something done to an element through its program, whose answer is not waited for long.
-        Windows gives such an element the `keyboard`, which brings a program behind to the front."""
+    def _through(self, done: str) -> Generator[None]:
+        """What an element is asked, and what is done to it (`_done`), through its program: none of
+        its answers is waited for long. Windows gives such an element the keyboard, which brings a
+        program behind to the front: not here."""
         one = self.one
-        before, one.TransactionTimeout, one.AutoSetFocus = one.TransactionTimeout, 3000, keyboard
+        before, one.TransactionTimeout, one.AutoSetFocus = one.TransactionTimeout, 3000, False
         try:
             yield
-        except Exception as exc:
-            if getattr(exc, "hresult", 0) & 0xFFFFFFFF != BUSY:
-                raise ComputerError(f"it could not be {done}: {exc}") from None
+        except ComputerError:
+            raise
+        except Exception:
+            raise ComputerError(
+                f"it could not be {done}: its program does not answer, or the element is gone. "
+                "Look at the window again"
+            ) from None
         finally:
             one.TransactionTimeout, one.AutoSetFocus = before, True
 
     def scrolled(self, window: int, item: Any, dy: int) -> bool:
         """What an element is in (`item` None: the one part of the window that scrolls) moved by
         `dy` notches through its own program; False where that offers no way."""
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(Exception), self._through("scrolled"):
             part = self._scrolls(window, item)
             way = part.GetCurrentPattern(10004).QueryInterface(self.uia.IUIAutomationScrollPattern)
             rect = part.CurrentBoundingRectangle
@@ -349,10 +361,16 @@ class Reader:
             unseen = high * (100 / way.CurrentVerticalViewSize - 1)
             by = dy * min(NOTCH, high * OF_IT)
             to = way.CurrentVerticalScrollPercent + 100 * by / unseen
-            with self._through("scrolled"):
-                way.SetScrollPercent(-1, min(max(to, 0), 100))  # (-1: not sideways)
+            _done("scrolled", way.SetScrollPercent, -1, min(max(to, 0), 100))  # (-1: not sideways)
             return True
         return False
+
+    def wheeled(self, item: Any) -> bool:
+        """Whether the wheel over an element may set it, or what it is a part of (a spinner's
+        field)."""
+        with self._through("scrolled"):
+            ones = (item, self.one.ControlViewWalker.GetParentElement(item))
+            return any(one and KINDS.get(one.CurrentControlType) in WHEELED for one in ones)
 
     def _scrolls(self, window: int, item: Any) -> Any:
         one = self.one
@@ -375,29 +393,29 @@ class Reader:
         """A slider or a spinner set to a number through its own program; False for what is
         written into as a field: a spinner with no range (a page's number field may say none) and
         anything else."""
-        uia, kind, least, most = self.uia, item.CurrentControlType, 0.0, 0.0
-        way: Any = item.GetCurrentPattern(10003) if kind in SLIDES else None
-        if way:
-            way = way.QueryInterface(uia.IUIAutomationRangeValuePattern)
-            least, most = way.CurrentMinimum, way.CurrentMaximum
-        if most <= least or way.CurrentIsReadOnly:
-            if kind != SLIDER:
-                return False
-            # (an older program's says no range; the keys that write into a field would move it)
-            if not (way := item.GetCurrentPattern(10002)):
-                raise ComputerError("not written: that slider takes no number. Press it")
-            with self._through("set"):
-                way.QueryInterface(uia.IUIAutomationValuePattern).SetValue(text)
-            return True
-        try:
-            number = float(text)
-        except ValueError:
-            number = math.nan
-        if not least <= number <= most:
-            raise ComputerError(f"not written: it takes a number from {least:.12g} to {most:.12g}")
         with self._through("set"):
-            way.SetValue(number)
-        return True
+            kind, least, most = item.CurrentControlType, 0.0, 0.0
+            way: Any = item.GetCurrentPattern(10003) if kind in SLIDES else None
+            if way:
+                way = way.QueryInterface(self.uia.IUIAutomationRangeValuePattern)
+                least, most = way.CurrentMinimum, way.CurrentMaximum
+            ranged = most > least
+            if not ranged:
+                if kind != SLIDER:
+                    return False
+                # (an older program's says no range; the keys that write into a field would move it)
+                if not (way := item.GetCurrentPattern(10002)):
+                    raise ComputerError("not written: that slider takes no number. Press it")
+                way = way.QueryInterface(self.uia.IUIAutomationValuePattern)
+            if way.CurrentIsReadOnly:
+                raise ComputerError("not written: it is read-only, and takes no number")
+            number = _number(text)
+            if not math.isfinite(number) or (ranged and not least <= number <= most):
+                between = f" from {least:.12g} to {most:.12g}" if ranged else ""
+                raise ComputerError(f"not written: it takes a number{between}")
+            _done("set", way.SetValue, number if ranged else text.strip())
+            return True
+        return False
 
     def written(self, item: Any, text: str) -> bool:
         """A field given `text` through its own program; False where it takes none so."""
@@ -408,11 +426,33 @@ class Reader:
         return False
 
 
-def _opened_or_closed(one: Any) -> None:
-    if one.CurrentExpandCollapseState == 1:  # expanded
-        one.Collapse()
-    else:
-        one.Expand()
+def _opens_or_closes(one: Any) -> Callable[[], Any]:
+    return one.Collapse if one.CurrentExpandCollapseState == 1 else one.Expand  # (1: expanded)
+
+
+def _done(done: str, does: Callable[..., Any], *what: Any) -> None:
+    """A step a program is asked to do; one that is slow to answer counts as done."""
+    try:
+        does(*what)
+    except Exception as exc:
+        if getattr(exc, "hresult", 0) & 0xFFFFFFFF != BUSY:
+            raise Refused(
+                f"it could not be {done}: its program did not let it. Look at the window again"
+            ) from None
+
+
+def _number(text: str) -> float:
+    try:
+        return float(text)
+    except ValueError:
+        return math.nan
+
+
+def _stands(get: Callable[[int], Any]) -> str:
+    """Where a slider stands, by the numbers `Reader.slid` takes; "" for one that says no range."""
+    now, least, most = said = [get(one) for one in (NUMBER, LEAST, MOST)]
+    known = all(isinstance(one, int | float) and math.isfinite(one) for one in said)
+    return f"at {now:.12g} from {least:.12g} to {most:.12g}" if known and most > least else ""
 
 
 def element_line(item: Any) -> str | None:
@@ -421,18 +461,15 @@ def element_line(item: Any) -> str | None:
     kind, name = item.CachedControlType, item.CachedName or ""
     secret = bool(item.CachedIsPassword)
     value = "" if secret else item.GetCachedPropertyValue(VALUE)
-    value, between = value if isinstance(value, str) else "", ""
-    if kind in SLIDES:
-        now, least, most = (item.GetCachedPropertyValue(one) for one in (NUMBER, LEAST, MOST))
-        if most > least:
-            value, between = value or f"{now:.12g}", f", {least:.12g} to {most:.12g}"
+    value = value if isinstance(value, str) else ""
     empty = not name.strip() and not value.strip() and not secret
     if kind in LAYOUT | FRAMES and not item.CachedHasKeyboardFocus and (empty or name in LAYERS):
         return None
     line = f'{KINDS.get(kind, "item")} "{short(name, 160)}"'
     if value.strip() and value != name:
         line += f' holds "{short(value, 300)}"'
-    line += between
+    if kind in SLIDES and (stands := _stands(item.GetCachedPropertyValue)):
+        line += f", {stands}"
     if secret:
         line += ", a password field"
     if not item.CachedIsEnabled:

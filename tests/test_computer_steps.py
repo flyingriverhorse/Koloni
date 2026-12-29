@@ -426,7 +426,10 @@ def test_a_slider_is_judged_as_a_press_and_a_scroll_by_an_element_as_any(
     computer,  # noqa: F811
 ):
     """In a program of the user's that is no yes: each time, told what it sets, and to what."""
-    computer.set(elements={"5": {"kind": "slider", "name": "Amount to pay"}}, found={"Mails": 6})
+    computer.set(
+        elements={"5": {"kind": "slider", "name": "Amount to pay", "stands": "at 3 from 0 to 999"}},
+        found={"Mails": 6},
+    )
     slides = {"window": 2, "element": 5, "then": "nothing"}
     turns = [
         call("computer_scroll", {**slides, "dy": 2}, "a"),
@@ -439,7 +442,8 @@ def test_a_slider_is_judged_as_a_press_and_a_scroll_by_an_element_as_any(
     _work, _first, *sets = prompts(held)
     for prompt, number in zip(sets, ("40", "900"), strict=True):
         assert (
-            'type into the slider \\"Amount to pay\\"' in prompt and f'"text": "{number}"' in prompt
+            'type into the slider \\"Amount to pay\\" (now at 3 from 0 to 999)' in prompt
+            and f'"text": "{number}"' in prompt
         )
         assert risk_judge.GUIDANCE["button"] in prompt
     did = computer.did("scroll", "type")

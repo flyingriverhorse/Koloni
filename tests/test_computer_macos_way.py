@@ -664,6 +664,30 @@ def test_a_scroll_by_an_element_turns_the_wheel_over_it(mac):
     assert ("mouse", 5, 50, 65, 0, 1) in mac.log[:turned] and len(mac.did("wheel")) == 2
 
 
+@pytest.mark.parametrize("role", ["AXSlider", "AXIncrementor", "AXPopUpButton", "AXComboBox"])
+def test_a_scroll_by_what_the_wheel_would_set_is_refused(mac, role):
+    part = Item("AXButton", (40, 60, 20, 10), AXTitle="More")
+    held = Item(role, (40, 60, 20, 10), AXTitle="Amount")
+    part.said["AXParent"] = held
+    mac.ax(NOTES).holds(held, part)
+    one = on(mac)
+    assert len(one.read(1)) == 2
+    for element in (1, 2):  # (it, and a part of it)
+        with pytest.raises(base.ComputerError, match="the wheel over a slider"):
+            one.scroll(1, None, None, 2, element=element)
+    assert not mac.did("wheel") and mac.in_front == BROWSER
+
+
+def test_a_scroll_by_an_element_out_of_sight_is_not_told_to_scroll_there(mac):
+    item = Item("AXTable", (40, 60, 20, 10), AXTitle="Teas")
+    mac.ax(NOTES).holds(item)
+    one = on(mac)
+    one.read(1)
+    item.place = (40, 60, 0, 0)
+    with pytest.raises(base.ComputerError, match="not on the screen: scroll by one that is"):
+        one.scroll(1, None, None, 2, element=1)
+
+
 def test_an_element_is_found_by_its_name_and_one_made_anew_under_its_number(mac):
     save = Item("AXButton", AXTitle="Save", actions=["AXPress"])
     mac.ax(NOTES).holds(save, Item("AXStaticText", AXValue="Name"))

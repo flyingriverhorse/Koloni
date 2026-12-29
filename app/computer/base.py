@@ -66,6 +66,7 @@ class Target:
     kind: str = ""  # the element's kind (`KINDS`), "" where there is none or it is not known
     name: str = ""  # the words on it
     password: bool = False
+    stands: str = ""  # a slider's number and range, as far as they are known
     chooses: bool = (
         False  # a press only chooses it (a row), through its program: nothing is clicked
     )
@@ -108,6 +109,14 @@ KINDS = (
     "pane",
     "item",
 )
+
+# What the wheel over it sets, where nothing scrolls: `type` and `press` do that, and are weighed.
+WHEELED = ("slider", "spinner", "combo box")
+WHEEL_SETS = (
+    "not scrolled: the wheel over a slider, a spinner or a combo box would change it. Scroll by an "
+    "element beside it. To set it, press or drag it, or on Windows write a slider's number"
+)
+ONE_SHOWN = "scroll by one that is, in the same list or page"
 
 # --- what no agent uses, at any level --------------------------------------------------------
 
@@ -352,7 +361,9 @@ def weighs(op: str, args: dict, one: Target) -> str | None:
             return "type into a password field"
         if "\n" in args["text"] or "\r" in args["text"]:
             return f"type a line end (the Enter key) into {what}"
-        return None if one.kind in ("text field", "document", "combo box") else f"type into {what}"
+        now = one.stands and f" (now {one.stands})"
+        field = one.kind in ("text field", "document", "combo box")
+        return None if field else f"type into {what}{now}"
     if op == "window" and args.get("action") == "close":
         return "close the window: what is not saved in it may be lost"
     return None
