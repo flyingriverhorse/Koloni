@@ -15,6 +15,8 @@ interface CardProps {
   reject?: string
   /** Asked once more before the no, where it cannot be taken back: what is lost. */
   sure?: string
+  /** The no is what is to be expected here: it is the button that stands out. */
+  leansNo?: boolean
   /** Neither answer can be given right now: the card itself says what it waits for. */
   off?: boolean
   /** What the card says it waits for now: why an answer failed is shown only until this changes. */
@@ -33,6 +35,7 @@ export function DecisionCard({
   approve,
   reject = 'Reject',
   sure,
+  leansNo = false,
   off = false,
   waits,
   onDecide,
@@ -64,7 +67,7 @@ export function DecisionCard({
         {approve && (
           <button
             type="button"
-            className="btn btn-small btn-primary"
+            className={`btn btn-small${leansNo ? '' : ' btn-primary'}`}
             disabled={busy || off || confirm.asking}
             onClick={() => decide('approve')}
           >
@@ -86,7 +89,7 @@ export function DecisionCard({
         ))}
         <button
           type="button"
-          className="btn btn-small"
+          className={`btn btn-small${leansNo ? ' btn-primary' : ''}`}
           disabled={busy || off}
           onClick={() =>
             sure ? confirm.ask(sure, `${reject} it`, () => void decide('reject'), 'Keep it', true) : decide('reject')

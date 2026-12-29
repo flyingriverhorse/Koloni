@@ -424,7 +424,9 @@ test('the card of a way that was not chosen says so first, and that it can be di
     useApp.setState({ conv: convState({ agents, merges }) })
     render(<MergeCard merge={waiting} name="Coder" onDecide={vi.fn()} />)
   }
+  const standsOut = () => Array.from(document.querySelectorAll('.btn-primary'), button => button.textContent)
   show([waiting, other])
+  expect(standsOut()).toEqual(['Discard'])
   expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent(
     "Another way was taken in: Coder 2's. This one was not chosen, so you can discard it.",
   )
@@ -444,6 +446,7 @@ test('the card of a way that was not chosen says so first, and that it can be di
   ]) {
     show(merges as Merge[])
     expect(screen.queryByRole('note', { name: 'Not chosen' })).toBeNull()
+    expect(standsOut()).toEqual(['Merge'])
     expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent(
       'Ask the Orchestrator to send Coder on',
     )

@@ -551,6 +551,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
       others={approve ? others : []}
       waits={branch ? JSON.stringify([branch.conflicts, branch.dirty, branch.note]) : undefined}
       reject="Discard"
+      leansNo={!!passed}
       sure={nowhereElse(merge) ? `Discard ${name}'s work? It is nowhere else, and cannot be brought back.` : undefined}
       onDecide={decision =>
         decision !== 'approve'
