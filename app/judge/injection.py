@@ -1,6 +1,6 @@
 """Text from outside that reads like orders to an agent: looked for and told as it comes in.
-Where such text enters an agent's context through KOLONİ - a web page or search, a lookup in its
-knowledge's pages or a brief from them, an MCP tool's result, a project's file as read_file or
+Where such text enters an agent's context through KOLONİ - a web page or search, a recall from
+the pages the project learned, an MCP tool's result, a project's file as read_file or
 search returns it, what a command that keeps running printed as command_output returns it,
 another agent's report or message - it is scanned for a short list of phrases; on a hit the agent
 is told to treat it as data and the user is warned, with the rule's name and where it came from -

@@ -79,7 +79,6 @@ nav = [
     { "Leaving a long job running" = "examples/long-job.md" },
     { "Picking the best of several candidates" = "examples/candidates.md" },
     { "Adding an MCP server safely" = "examples/mcp-safely.md" },
-    { "Teaching an expert" = "examples/teach-an-expert.md" },
   ] },
   { "Reference" = [
     { "Every setting" = "reference/all-settings.md" },

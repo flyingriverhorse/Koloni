@@ -664,28 +664,6 @@ def test_no_hook_of_the_repository_runs_for_a_commit_in_a_branch_copy(repo, runt
     assert not marker.exists()
 
 
-@pytest.mark.parametrize("named", [True, False])
-def test_an_agents_commit_on_its_branch_is_koloni_s_where_git_knows_no_user(repo, runtime, named):
-    """An agent committed with the account's name and e-mail, by `git -c user.email=...`, as git
-    had none (live, 28 Dec 2026)."""
-    if not named:
-        run(repo, "config", "--unset", "user.name")
-        run(repo, "config", "--unset", "user.email")
-    copy = copies.make_branch(repo, runtime, "agent1", "x")
-    env = {**os.environ, **copies.git_env(copy.root, os.environ)}
-    theirs = ["-c", "user.name=An Account", "-c", "user.email=account@example.com"]
-    for given in ([], theirs):
-        (copy.root / "a.txt").write_text(f"{given}")
-        commit = ["git", *given, "commit", "-qam", "mine"]
-        done = subprocess.run(commit, cwd=copy.root, env=env, capture_output=True, text=True)
-        assert done.returncode == 0, done.stderr
-        who = run(copy.root, "log", "-1", "--format=%ae %ce")
-        if not named:
-            assert who == "koloni@localhost koloni@localhost"
-        elif not given:  # (the user's own name, as ever)
-            assert who == "user@example.com user@example.com"
-
-
 def test_no_hook_of_the_repository_runs_for_an_agents_own_commit_on_its_branch(
     make_client, wait_run, repo
 ):

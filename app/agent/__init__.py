@@ -33,7 +33,8 @@ What is here, by module (what other code takes from them is importable from `app
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run.
   - `candidates_mixin`: a candidate of `/candidates` measured, and its evidence.
   - `chat_rows_mixin`: what the chat calls a role, and the turns that asked for candidates.
-  - `rooms_mixin`: lookup and learn, a sub-agent's yes or no (no rooms are left).
+  - `rooms_mixin`: what an agent is told the project has learned, a turn's last answer (no rooms
+    are left).
   - a Reviewer's commands: `review_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
   - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`), `status_tool_mixin`;
     `at_work_mixin`: while its agents are at work;

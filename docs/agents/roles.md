@@ -95,7 +95,6 @@ at it as it is now, and press **Reset to default** again if you still want it.
 | **Overview** | What it can do, its model, its category; **Make a copy**, and **Reset to default** or **Delete role** |
 | **Instructions** | Its name, what it does ("The Orchestrator reads it to pick the role.") and what it is told, with **Save**. Left empty, it is told what stands under **What it does** (not the Orchestrator you talk to) |
 | **Tools** | The tools it may use, one by one. Under them, its MCP servers and skills, which you change on the **Tools** page |
-| **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
 | **Lately** | Its last jobs: the task, the model, how hard it thought, why that model, when, and how it ended. Click one to open its chat |
 
 ### What to write as instructions
@@ -223,7 +222,7 @@ one**.
 
 **Its own agent**, or, with **Run inside the CLI of the agent that opens it** ticked, a helper inside the CLI: Claude Code
 or GitHub Copilot, run **Native**, may then open the role as a sub-agent of its own. It is cheaper. In return it works
-without its skills, MCP servers, knowledge, thinking level and KOLONİ's own tools, has no place of its own on the canvas,
+without its skills, MCP servers, thinking level and KOLONİ's own tools, is not told what the project has learned, has no place of its own on the canvas,
 does not count toward the limits on sub-agents, and stops with its opener. In Copilot it runs on the opener's model. In
 Claude Code a role with web tools opens as its own agent where its opener has none. Not for the Orchestrator.
 
@@ -234,8 +233,8 @@ The most tokens one agent of the role may use ([What stops an agent](step-limits
 ## A new role
 
 1. On the **Roles** tab, press **New role**, or the one in a category's frame.
-2. Start from **Blank**, **An expert** (it carries a [knowledge](../knowledge.md#experts) and can be asked) or **A
-   copy** of a role, with its tools, model, servers, skills and knowledge.
+2. Start from **Blank**, or **A copy** of a role, with its tools, model, servers and skills. For a role that knows a topic, have
+   its [source learned](../knowledge.md): every agent of the project can read it.
 3. Give it a name. Under **What it does** say when it is to be used, such as "Checks subtitles against the script,
    before we send them out". The Orchestrator picks a role by this line. **Instructions** are for the role itself
    ([what to write](#what-to-write-as-instructions)).

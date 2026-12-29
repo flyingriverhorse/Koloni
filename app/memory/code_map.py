@@ -7,9 +7,8 @@ const …`, `function name(`, `class X`'s methods, and `name(` (`this.name(` too
 It is kept in `.koloni/knowledge/code/`: `graph.json` (each file's symbols, imports and calls with
 its time, and the edges: a name's callers by file:line, a file's imports and importers, its tests)
 and `guide.md`, a line for each file (defines …, imported by …, tests: …). A rescan reads again
-only the files whose time changed. Agents have it as any knowledge: their look-up tool answers who
-calls a name or where it is defined (`lookup`), and a role that uses it as a map has a line in its
-brief for each name or file its task names (`about`).
+only the files whose time changed. Agents have it as any knowledge: recall answers who calls a
+name or where it is defined (`lookup`).
 shortcut: calls are matched by name only (any `x.save()` is a caller of every `save`), and a name
 defined twice is both - its callers are said "maybe"; follow the imports if that is seen to
 mislead."""
@@ -420,13 +419,13 @@ def scan(
     text = (
         f"# This project's code\n\nKOLONİ scanned {len(files)} files of it ({symbols} "
         "symbols), with no model: a line for each file - what it defines (at which line), "
-        "imports and is imported by, and its tests, found by name. Ask recall (or lookup) who "
+        "imports and is imported by, and its tests, found by name. Ask recall who "
         "calls a name or where it is defined.\n"
     )
     for at, rel in enumerate(files):
         line = "\n- " + section(rel, found)
         if len(text) + len(line) > MAX_GUIDE:
-            text += f"\n- … {len(files) - at} files more: ask recall (or lookup)."
+            text += f"\n- … {len(files) - at} files more: ask recall."
             break
         text += line
     koloni.write(root, f"{WHERE}/{knowledge.GUIDE}", text)

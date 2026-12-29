@@ -75,10 +75,21 @@ you left them as they came, switched on or off.
   you do not need it.
 - Old chats keep what those agents did. The Orchestrator cannot go on with such an agent; it opens another.
 - What an expert learned stays in the project's `.koloni/knowledge/` folder, but its role and its card under **Memory** ›
-  **Sources** go: to use it again, make an [expert](../agents/roles.md#a-new-role) in that project with the same topic,
-  **MLflow** or **Databricks**.
+  **Sources** go. To use it again, have its site learned there: `mlflow.org/docs/latest` or
+  `docs.databricks.com/aws/en`.
 - A slash command of your own that opens one of them: give it another role.
 - For any other role, press **New role** on **Agents**.
+
+**There are no expert roles any more.** What a project has learned is open to every agent of it, so no role is given it
+([how](../knowledge.md#how-agents-look-things-up)).
+
+- A role you made with **An expert** stays, with its name, instructions, model and other tools. Its **Knowledge** tab and the
+  tools **Learn** and **Look up** go; **Recall** looks things up now. Tick it where such a role lacks it.
+- What was learned stays under **Memory** › **Sources**. A source with no model under **Learn with** gets the one you had
+  picked for a role that used it. With none picked there, it learns with the Orchestrator's model: look at it before you
+  press **Learn again**.
+- **Learn again weekly** and **Agents may search the web when it has no answer** are gone. Press **Learn again**, or ask the
+  Orchestrator to learn a source again.
 
 **The Orchestrator no longer makes roles.** You make them, on **Agents** ([a new role](../agents/roles.md#a-new-role)).
 Roles an agent made before stay and are your own. The page no longer marks them.
@@ -95,9 +106,12 @@ Roles an agent made before stay and are your own. The page no longer marks them.
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
     are gone. **Revert** remains.
 
-    **Knowledge**: `max_usd` is neither taken nor given any more, and `requests` is not given. A request that still sends it is refused (422).
+    **Knowledge**: `max_usd`, `weekly` and `search_answering` are neither taken nor given any more: a request that still sends
+    one is refused (422). `requests` and `used_by` are not given. `PUT` and `DELETE /api/knowledge/{knowledge_id}/roles/{role_id}` are gone.
 
-    **Roles**: `created_by_agent` is gone from the answers, and `create_role` is no tool to give a role.
+    **Roles**: `POST /api/roles/experts`, `GET /api/roles/{role_id}/knowledge` and `POST /api/roles/{role_id}/learn` are gone: use
+    `/api/projects/{project_id}/knowledge` and `/api/knowledge/{knowledge_id}`. `knows` and `created_by_agent` are gone from the
+    answers, and `create_role`, `learn` and `lookup` are no tools to give a role.
 
 #### Migrations { #024-migrations }
 
@@ -112,6 +126,7 @@ Roles an agent made before stay and are your own. The page no longer marks them.
 | 0261 | Gives the built-in Coder, Debugger and the other roles that write and run commands the web tiles, as an empty web tile now holds on a CLI run Native too. Keeps the tools of a role you changed. |
 | 0262 | Deletes 25 ready roles, and the MLflow and Databricks experts with their knowledge, each only where you left it as it came. One you changed becomes a role of your own. Gives the built-in Coder, Tester and Researcher what those knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. Takes the tool that made roles from every role. |
 | 0263 | Deletes the money limit each knowledge had for a learning. Going back gives every one 0.5 USD. |
+| 0266 | Makes an ordinary role of each expert: takes the tools **Learn** and **Look up** from every role (one left with no tool gets **Recall**) and forgets which role used which knowledge. Words you wrote stay; a description KOLONİ wrote for an expert becomes one that is true. A knowledge with no model of its own keeps the one picked for a role that used it. Deletes its two switches, learned again weekly and searching while answering. Going back gives no role its knowledge again. |
 
 ### 0.2.3
 

@@ -112,7 +112,8 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
     - **Sign off (Signed-off-by)** and **Skip the repository's commit hooks** stay on while you stay in the project, and the button's
       sentence says so.
 - Where git does not know who you are, KOLONİ asks for a name and an e-mail, and saves them for this repository alone. As whom
-  it commits is under **Say who commits here** in **All commands**.
+  it commits is under **Say who commits here** in **All commands**. Until it knows, an agent commits on its own branch as
+  KOLONİ, and one that commits in your folder is told to ask you, never to take a name from your accounts.
 - Your message stays while you stay in the project. Another project drops it.
 
 ## Fetch, pull and push

@@ -843,7 +843,8 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
           <ul>
             <li>not its own agent on the canvas</li>
             <li>stops when the agent that opened it stops</li>
-            <li>works without its skills, MCP servers, knowledge, thinking level and KOLONİ’s own tools</li>
+            <li>works without its skills, MCP servers, thinking level and KOLONİ’s own tools</li>
+            <li>is not told what the project has learned</li>
           </ul>
         </div>
       </div>

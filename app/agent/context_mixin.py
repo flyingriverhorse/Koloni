@@ -1446,7 +1446,6 @@ class ContextMixin:
             + (" " + NOTE_PROMPT if "post_note" in ctx.tools else "")
             + (" " + ASK_NOT_REPORT if "ask_user" in ctx.tools else "")
         )
-        # Only at its task, whose report is read: not in a turn on a message or a speech.
         system += self._knowledge_told(session, ctx, has)
         # One that writes and runs code runs the tests near its change; one that writes and has a
         # browser alone looks at it.

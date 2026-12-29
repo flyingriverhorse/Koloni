@@ -2,7 +2,6 @@
 
 A knowledge is a source that KOLONİ reads once and turns into a short guide: a documentation site, a repository, a
 folder, a topic. **Every agent that works in the project is told what is there** and reads it when its work touches it.
-You need not give it to a role.
 
 Open **Memory** on the left rail and press its last tab, **Sources**. What the project itself
 remembers is on the first tab ([Memory](memory.md)).
@@ -24,8 +23,8 @@ When it ends, the Orchestrator reads the result in the answer at work, or in a n
 works. A learning you stop, or KOLONİ closing, starts no answer.
 
 ??? note "More on learning from the chat"
-    - It learns with the source's own model or that of a role that uses it. With neither, as for a new source, it learns with
-      the model of the Orchestrator you ask.
+    - It learns with the source's own model (**Learn with**). With none, as for a new source, it learns with the model of the
+      Orchestrator you ask.
     - What it spends counts to your message, so to its token limit too. Your monthly budget holds it, and only you can go over
       the budget: with **Learn** in **Sources**.
     - A source the project has already is learned again under its name: only what changed is read and written. With nothing
@@ -33,8 +32,7 @@ works. A learning you stop, or KOLONİ closing, starts no answer.
     - If learning again is stopped or fails, the guide from before stays. Of a repository or a folder, the kept code may
       already be the new one.
     - **Undo** is there only for a source added by asking in this chat. If its first learning failed and you ask again, Undo
-      moves to the new line. It is refused once the guide was changed, learned again or given to a role: remove it in
-      **Sources** instead.
+      moves to the new line. It is refused once the guide was changed or learned again: remove it in **Sources** instead.
     - A folder outside the project that your message does not name is put to Full auto's judge first, as any read there is. A site or a
       topic needs the Orchestrator's own web tools on the [Tools page](tools/built-in.md#the-switches).
     - Only the Orchestrator has the tool, in an answer to your message. **Learn a source from the chat** on the Tools page
@@ -66,7 +64,7 @@ refuses it, the reason stands under the box and your words stay.
 
 | Setting | What it holds |
 |---|---|
-| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's, or that of a role that uses it |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's |
 | **Pages at most** | 500 unless you change it, 1,000 at most |
 | **Code files at most** | A repository or a folder: 100 a learning. 0 writes no guide to its code |
 | **Stop at … files or … MB** | A repository or a folder: no more is read. The same for every source |
@@ -80,14 +78,14 @@ read, so most of those cost far less. With no known price for the model, only
 "paid per token" stands there. What it spends counts toward your monthly budget; over it, **Learn** asks you first.
 
 One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
-on from there. A learning nobody pressed writes at most 5, or as many as the guide already has. Reading stops after 10
+on from there. A source learned again from the chat writes at most 5, or as many as the guide already has. Reading stops after 10
 minutes.
 
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
 what is ready to use, short examples, pitfalls. A part the pages have nothing for is left out. The documents need not be
-about code, and the topic is only a name. Each entry is marked as official, from a single source, or unsure. A file you give counts as official
+about code, and the topic is only a name. Each entry names its source and is marked as official, from a single source, or unsure. A file you give counts as official
 too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: **Ask it something** answers
 a question as an agent would.
 
@@ -121,63 +119,37 @@ Press a cell and its source opens beside the comb:
 - **Learn again**, **Settings**, **Copy to a project** and **Remove** stand on top. A source that is removed leaves its guide in the
   folder; a repository's kept code and pages are deleted.
 - **Ask it something** asks its guide a question. The model that answers is named before you ask.
-- **The guide** opens by its headings. What an agent found while answering and was told to keep is under **Found while
+- **The guide** opens by its headings. What an expert of an older version found and was told to keep is under **Found while
   answering**: **Leave this out** takes an entry out from the next learning on.
 - **Pages** has every page it read, each opened to the text KOLONİ kept of it. **Find a word in them** shows only the pages
   that have it, and **Open the original** opens the page itself. What was not read is at the end, with why. A page that a
   search found can be left out.
 
 !!! warning "Full does not mean up to date"
-    KOLONİ looks at a project's files each time. It never looks at a repository, a folder or this project's code by itself,
-    and at a site or a topic only for an expert made with **Learn again weekly**: learn or scan again.
-
-## Giving knowledge to a role
-
-Open the role's **Knowledge** tab on the Agents page:
-
-| Choice | What the role gets |
-|---|---|
-| **Map** | It is told of this guide first, and **Look up** or **Recall** searches its pages for it |
-| **Full** | The guide itself at each step (a CLI: once, as it starts), **up to 12,000 characters**. The rest it looks up. Each step costs more |
-
-A role is **Full** in one knowledge of a project; choosing another turns the first to **Map**. Both ticks **Look up** on the
-role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
+    KOLONİ looks at a project's files each time. It never looks at a site, a topic, a repository, a folder or this project's
+    code by itself: learn or scan again.
 
 ## How agents look things up
 
 An agent is told the topic, where the guide is, and that the pages it was written from lie beside it. It opens them as it opens
-any file, also from a working copy of its own; it cannot change them from there. One that may open no files, or runs on a
-model that takes no tools, is told nothing. An agent that may open others is told to read
+any file, also from a working copy of its own; it cannot change them from there. The pages are numbered files, and
+`pages/index.md` says which document is in which. An agent is also told to look there before it asks you for a number or a rule.
+One that may open no files, or runs on a model that takes no tools, is told nothing. An agent that may open others is told to read
 the guide first and to put what decides the job in their task. With more than ten knowledges, ten are named and the rest
 counted.
 
-With **Recall** an agent searches the project's memory, earlier messages and the pages of its role's knowledge. It gets the parts that
-hold most of the question's words, each with its page and line, marked as data. A role with **Look up** and no
-**Recall** searches only its knowledge.
+With **Recall** an agent searches the project's memory, earlier messages and the pages of everything the project has
+learned. It gets the parts that hold most of the question's words, each with its page and line, marked as data. Once the project's code
+is scanned, **Recall** also says where a name is defined and who calls it.
 
-## Experts
-
-An expert is a role that carries a whole knowledge and can be asked.
-
-1. **Agents** › **New role** › **An expert**.
-2. Fill in **Knows** (the topic) and its sources, and press **Create expert**.
-
-It is named "*topic* expert" and comes with reading, **Ask questions**, **Look up** and **Learn**. The Orchestrator, or another
-agent, opens it when a job needs it.
-
-**When its guide has no answer**, it may search the web if **Agents may search the web when it has no answer** was on when
-you made it, whatever its tiles say. If it was off, it asks the Orchestrator. What it finds is not added to the guide by itself.
-
-An expert can learn again by itself while it answers (never KOLONİ's own guide or a folder on this machine), from web sources only while **Web requests** is on on the [Tools
-page](tools/built-in.md). With a model paid per token it learns at most once an answer.
+To have a source learned again, ask the Orchestrator, or press **Learn again**.
 
 ## A repository
 
 Write it as `github.com/<owner>/<name>`. Only public GitHub repositories can be added.
 
 KOLONİ reads three things: its Markdown files, its most central code files for a guide to how the code works, and a
-free **code map** of its Python, JavaScript and TypeScript files. With the map agents can ask where a name is defined and who calls
-it. What they read there is marked as data, not as instructions.
+free **code map** of its Python, JavaScript and TypeScript files. With the map **Recall** says where a name is defined and who calls it. What they read there is marked as data, not as instructions.
 
 If it says that only some of its code files are in the guide, press **Learn more** to go on.
 
@@ -194,8 +166,8 @@ If it says that only some of its code files are in the guide, press **Learn more
 Write its full path, for example `C:\work\mylib`. It is learned as a repository is, with the same limits, and is
 its knowledge's only source. Nothing is written into the folder, and nothing in it is run.
 
-**Only you can add a folder**, here or by [asking for it in the chat](#ask-for-it-in-the-chat). No other agent can add or
-change one, and its expert never learns it by itself. If its path later leads to another folder, **Learn** refuses it.
+**Only you can add a folder**, here or by [asking for it in the chat](#ask-for-it-in-the-chat). No other agent can add,
+change or learn one. If its path later leads to another folder, **Learn** refuses it.
 
 These are refused: a drive's root, your home folder or one that holds it, its `AppData` (`Library` on a Mac) and its hidden folders
 (`.ssh`, `.config`), a folder named as secrets are, a link, KOLONİ's own folder, and this project.

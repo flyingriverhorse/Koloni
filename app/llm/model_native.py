@@ -2470,7 +2470,7 @@ INSIDE_FROM = (2, 1, 311)
 # A role's tools (KOLONİ's names) as Claude Code's own: never its Agent, nor KOLONİ's tools.
 # shortcut: the names are those of the constants above, not measured in an `--agents` tools
 # list (LS and NotebookRead may be gone from 2.1.311); and a role run so gets none of its skills,
-# MCP servers or expert's knowledge. Measure and give them once a live run shows the need.
+# MCP servers. Measure and give them once a live run shows the need.
 # agy's `--agent` and a Lead on an API model offer no role so; Copilot: `OwnAgents`.
 CLAUDE_OF = {
     "read_file": ("Read", "NotebookRead"),

@@ -443,7 +443,7 @@ test('89g: a role may also run inside the CLI that opens it - off until ticked, 
   )
   // ...and what of the role does not go with it there
   expect(
-    as.getByText('works without its skills, MCP servers, knowledge, thinking level and KOLONİ’s own tools'),
+    as.getByText('works without its skills, MCP servers, thinking level and KOLONİ’s own tools'),
   ).toBeInTheDocument()
   expect(as.getByText(/in GitHub Copilot CLI always/)).toBeInTheDocument()
   await userEvent.click(inside)
