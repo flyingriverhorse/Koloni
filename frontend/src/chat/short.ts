@@ -39,13 +39,15 @@ function cut(text: string, most: number): string {
   return `${said}…`
 }
 
-/** A text's lines with no code block and no empty line. */
-function outsideCode(text: string): string[] {
+const CODE = '\0'
+
+/** A text's lines, each of a code block or a table as CODE, a rule as an empty one. */
+function linesOf(text: string): string[] {
   let fenced = false
-  return text.split('\n').filter(line => {
+  return text.split('\n').map(line => {
     const fence = FENCE.test(line)
     if (fence) fenced = !fenced
-    return !fence && !fenced && line.trim() !== ''
+    return fence || fenced || TABLE.test(line) ? CODE : RULE.test(line) ? '' : line
   })
 }
 
@@ -54,9 +56,15 @@ function outsideCode(text: string): string[] {
 export function jobOf(task: string): string {
   const whole = task.trim()
   if (whole.length <= JOB && !whole.includes('\n')) return whole
-  const lines = outsideCode(whole).map(bare)
-  return cut(lines.find(line => /[\p{L}\d]\s+\S/u.test(line)) ?? lines[0] ?? whole.split('\n', 1)[0], JOB)
+  const lines = linesOf(whole).filter(line => line !== CODE && line.trim())
+  const job = lines.map(bare).find(line => /[\p{L}\d]\s+\S/u.test(line))
+  return cut(job ?? bare(lines[0] ?? whole.split('\n', 1)[0]), JOB)
 }
+
+/** A line of a paragraph. */
+const plain = (line: string) => line !== CODE && line.trim() !== '' && !APART.test(line)
+/** A line that goes on with the one above it, in a list. */
+const goesOn = (line: string) => /^\s{2}/.test(line) && !APART.test(line)
 
 /**
  * What a report opens with: its first plain paragraph, and all that stands before it as plain words - a heading, a list or
@@ -64,24 +72,23 @@ export function jobOf(task: string): string {
  * the paragraph is not in it.
  */
 export function openingOf(report: string): string {
-  const before: string[] = []
-  const said: string[] = []
-  let fenced = false
-  let left = false
-  for (const line of report.trim().split('\n')) {
-    const fence = FENCE.test(line)
-    if (fence) fenced = !fenced
-    const code = fence || fenced || TABLE.test(line)
-    if (said.length) {
-      if (code || !line.trim() || APART.test(line)) break
-      said.push(line)
-    } else if (code) left = true
-    else if (!line.trim() || RULE.test(line)) continue
-    else if (APART.test(line)) before.push(bare(line))
-    // (indented under a list: its line that goes on)
-    else if (before.length && /^\s{2}/.test(line)) before.push(`${before.pop()} ${line.trim()}`)
-    else said.push(line)
-  }
-  const words = [...before.filter(line => line && !/^done\W*$/i.test(line)), said.join('\n')].filter(Boolean)
-  return cut(`${left ? '… ' : ''}${words.join('\n\n')}`, OPENING)
+  const lines = linesOf(report.trim())
+  const start = lines.findIndex(line => plain(line) && !goesOn(line))
+  const before = start < 0 ? lines : lines.slice(0, start)
+  const rest = start < 0 ? [] : lines.slice(start)
+  const end = rest.findIndex(line => !plain(line))
+  const said = [
+    ...before
+      .filter(line => line !== CODE && !/^\W*done\W*$/i.test(line))
+      .map(line => (goesOn(line) ? ` ${line.trim()}` : `\n\n${bare(line)}`)),
+    '\n\n',
+    rest.slice(0, end < 0 ? undefined : end).join('\n'),
+  ]
+  return cut(
+    `${before.includes(CODE) ? '… ' : ''}${said
+      .join('')
+      .trim()
+      .replace(/\n{3,}/g, '\n\n')}`,
+    OPENING,
+  )
 }
