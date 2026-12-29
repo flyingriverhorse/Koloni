@@ -539,6 +539,25 @@ TALKS_PROMPT = (
     "words as an answer; name a file only as where to look. Then offer a few questions to check "
     "they followed; only if they want them, ask one at a time and say kindly what was off."
 )
+# /onboarding (0.2.5): the same way, in a project's chat. (The idea is Claude Code's
+# /team-onboarding, which writes from how one person used it; this one is of the project.)
+ONBOARDING_PROMPT = (
+    "/onboarding, or a guide for someone new to this project asked for in words: write "
+    "ONBOARDING.md at the top of the project, in the language of its README. Read the project for "
+    "it, its git log, what it has learned, its skills and tool servers and its to-do list. In it: "
+    "what this is, in three sentences; how to set it up and run it - run the commands that are "
+    "safe to run here, and say which you did not; where things are; how work goes here (branches, "
+    "tests, review); the skills, servers and learned sources this project has, none that only "
+    "this machine has; what trips people up; a small real job to begin with. What only the user "
+    "knows, ask them first, one or two things in one message. A part you have nothing true for is "
+    "left out: no placeholder, nothing made up. It may become public: no key, no personal detail, "
+    "nobody's usage, no path of this machine. Where the file is there already, never delete it or "
+    "write it anew: check each command, port, path and file it names against the project, and "
+    "edit only the lines that are wrong or missing. A line the project neither proves nor "
+    "disproves is a person's: it stays, word for word. Say in your answer what you took out. End "
+    "it with a few lines to the reader's own assistant: see what they have set up already, then "
+    "take them through the rest one step at a time. Commit it only if they ask."
+)
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it, and the
 # page: `approvedPlan`, frontend/src/chat/planText.ts).

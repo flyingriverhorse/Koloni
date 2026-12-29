@@ -39,7 +39,7 @@ It has three tabs:
 - **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
   at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
-  `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
+  [`/onboarding`](project-page.md#onboarding), `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
 - **Select text** in an answer, a file or a diff and press **Ask about this**: it is quoted in the box, with its file, lines and commit
   where it has them. Write your question under it and send.

@@ -6,6 +6,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Added
+
+- **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
+
 ### Fixed
 
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](knowledge.md)).

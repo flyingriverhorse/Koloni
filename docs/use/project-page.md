@@ -94,6 +94,30 @@ messages too, each with its project's name. Agents are given nothing of theirs a
 |---|---|
 | **This folder's rules** | Shown when the folder has `.koloni/rules.md`. Every agent that works here is given them. You read them here and change them on the Memory page |
 
+## A guide for someone new: /onboarding { #onboarding }
+
+Write **`/onboarding`** in a chat of the project, or ask in your own words: "write a guide for someone new here". The Orchestrator
+reads the project, its git log, what it has learned, its skills and tool servers and the to-do list. Then it writes `ONBOARDING.md` at the
+top of the project, in the language of your README:
+
+- what the project is, how to set it up and run it, and where things are
+- how work goes here: branches, tests, review
+- the skills, tool servers and learned sources there are
+- what trips people up, and a small real job to begin with
+
+What only you know it asks you first, a thing or two in one message. A part it has nothing true for is left out. It is told to write no
+key, no personal detail, nobody's usage and no path of your computer. KOLONİ does not enforce that, so read the file before
+you share it. It is told to commit nothing unless you ask.
+
+Write `/onboarding` again later to bring the file up to date. It is told to change only the lines that are wrong or missing, to
+keep what a person wrote, and to say what it took out. A smaller model may still write the file anew: look at the change
+before you commit it.
+
+**The one who is new** opens the project in KOLONİ, or in another assistant that reads files, and writes "read ONBOARDING.md and
+let's begin". The file ends with a few lines for that assistant: see what is set up already, then go on one step at a time.
+
+With **Plan first** on, `/onboarding` is off until you switch it off.
+
 ## Delete project { #delete-project }
 
 **Delete project…** at the foot of the page removes the project from KOLONİ: its chats with their messages, attachments and CLI
