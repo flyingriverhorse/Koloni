@@ -8,11 +8,12 @@ import os
 import sys
 import threading
 import time
+from urllib.parse import quote, unquote
 
 import pytest
 
 from tests.conftest import scaled
-from tests.test_browser import REAL, _real, chrome_waits, fake  # noqa: F401
+from tests.test_browser import REAL, _real, chrome_waits, closed_server, fake  # noqa: F401
 
 # On Linux Chrome hands a mailto: address to the `xdg-email` on PATH: a stand-in notes it. On
 # Windows and a Mac it would open the user's own mail program, so there a scheme is used that no
@@ -42,7 +43,8 @@ def contact():
             self.send_header("Content-Type", "text/html")
             self.end_headers()
             refresh = f'<meta http-equiv="refresh" content="0; url={TO}">'
-            self.wfile.write((refresh if self.path == "/refresh" else PAGE).encode())
+            probe = unquote(self.path.partition("?")[2])
+            self.wfile.write((refresh if self.path == "/refresh" else probe or PAGE).encode())
 
         def log_message(self, *args):
             pass
@@ -88,9 +90,45 @@ async def test_the_real_chrome_starts_no_program_and_says_what_the_page_tried(
         await asyncio.sleep(scaled(1))
         assert started() == "", (way, said)
         assert " launch" not in one.console(), (way, said)
-        assert "'" + TO.replace("%20", " ").replace("%0A", " ") in said, way
+        assert "ann@example.com" in said and "Hi Ann" in said and "one two" in said, (way, said)
         # The browser goes on, and so do its own pages.
         assert await one.open(contact) == f"{contact} - Contact"
+    finally:
+        await one.close()
+
+
+@REAL
+@pytest.mark.anyio
+async def test_a_frame_led_to_such_an_address_is_guarded_wherever_it_goes_next(
+    contact, closed_server, tmp_path
+):
+    """Its error page is a frame that came running, which for any other frame ends the browser."""
+    port, asked = closed_server
+    probe = (
+        f"<script>let socket = 'open'; try {{ new WebSocket('ws://127.0.0.1:{port}/') }}"
+        " catch (e) { socket = 'refused' }"
+        " parent.postMessage(typeof RTCPeerConnection + ' ' + socket, '*')</script>"
+    )
+    (tmp_path / "proj").mkdir()
+    one = await _real(tmp_path, {port})
+    try:
+        # (localhost is another site than the page's 127.0.0.1: a process of the frame's own)
+        there = contact.replace("127.0.0.1", "localhost") + "probe?" + quote(probe)
+        for goes in (there, "data:text/html," + quote(probe)):
+            await one.open(contact)
+            await one.click_at(*await one.point("#frame", None, None, None))
+            said, end = one.refused(), time.monotonic() + scaled(10)
+            while f"a {SCHEME}: address" not in said and time.monotonic() < end:
+                await asyncio.sleep(0.05)
+                said += one.refused()
+            assert not one.gone and f"a {SCHEME}: address" in said
+            seen = await one._eval(
+                "new Promise(r => { onmessage = e => r(e.data);"
+                f" document.querySelector('iframe').src = {json.dumps(goes)} }})",
+                wait=True,
+            )
+            assert seen == "undefined refused", goes
+        assert asked == [] and not one.gone
     finally:
         await one.close()
 
