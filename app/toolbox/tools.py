@@ -1116,11 +1116,11 @@ class PlannedChange:
     after: str
     # Said to the model with the result: how its old_string was found, where not exactly.
     note: str = ""
-    # An attached file no text's change holds (`_planned_save`): where KOLONİ keeps it, its bytes
-    # and those that stood there; `before` and `after` only say what each is.
+    # An attached file no text's change holds (`_planned_save`): where KOLONİ keeps it, and its
+    # bytes; `before` and `after` only say what each is.
     source: str | None = None
     data: bytes = b""
-    held: bytes | None = None
+    held: bytes | None = None  # what stood where any attached file goes
 
     @property
     def shas(self) -> tuple[str | None, str | None]:
@@ -1277,7 +1277,7 @@ def _planned_save(ws: Workspace, args: dict, path: str) -> PlannedChange:
     kind = "create" if held is None else "modify"
     before = None if held is None else attachments.record_of(held, "the file that stood here")
     if after.encode() == data and (before is None or before.encode() == held):
-        return PlannedChange(rel, kind, before, after)
+        return PlannedChange(rel, kind, before, after, held=held)
     return PlannedChange(rel, kind, before, after, "", args["source"], data, held)
 
 

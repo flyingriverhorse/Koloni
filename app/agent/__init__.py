@@ -278,8 +278,6 @@ from app.shell.command_facts import (
     IN_COPY,
     KOLONI_WRITE,
     SEARCHED,
-    SECRET_NAMED,
-    STEERS,
     context_fact,
 )
 from app.shell.command_runner import CARRY_ON as CARRY_ON
@@ -2792,7 +2790,8 @@ class AgentRunner(
                     .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
                 )
             )
-            if not (as_text and is_text):
+            # (an attached file's record is of its bytes: no text's chain, `_apply_text`)
+            if not (as_text and is_text) or any(row.after_from for row in rows):
                 try:
                     copy.put(path)
                 except OSError as exc:
@@ -3364,7 +3363,7 @@ class AgentRunner(
             ws, args = await self._plain_read(ctx, call_id, request.name, args)
         elif request.name in {*READ_TOOLS, *WRITE_TOOLS, "run_command"}:
             if request.name == SAVE_ATTACHMENT:
-                args = self._to_save(ctx, args)
+                args = await asyncio.to_thread(self._to_save, ctx, args)
             # "~" and %USERPROFILE% are the home folder, as in a chat with no folder: not a
             # folder named "~" in the project, behind a card that names ~/.codex.
             if isinstance(args.get("path"), str):
@@ -3702,20 +3701,17 @@ class AgentRunner(
                 planned = plan_write(ws, name, args)
             except AlreadyApplied as exc:  # (by the agent it waited for, or in its copy)
                 return "succeeded", str(exc)
+        # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
+        # but an instruction file alone (`standing_asks`); one outside was judged as outside.
+        # (Also before a brought file is written: an attached one's password is judged there.)
+        asks = standing_asks(standing) and copy is None and ws.granted is None  # (a CLI's: judged)
+        steers = str(standing) if asks else ""
+        await self._write_judged(ctx, call_id, name, args, planned.path, steers)
         if copy is not None and copy.is_brought(planned.path):
             done = self._write_brought(copy, planned)
             if done[0] == "succeeded":
                 self._wrote(ctx, ws, planned.path, name, known)
             return done
-        # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
-        # but an instruction file alone (`standing_asks`); one outside was judged as outside.
-        if standing_asks(standing) and copy is None and ws.granted is None:  # (a CLI's: judged)
-            facts = [context_fact("steering", STEERS, names=[str(standing)])]
-            # (one named as a secret too: asked once, both told, its text not shown - `_outside`)
-            if secret_named(str(args.get("path")), planned.path):
-                facts.insert(0, context_fact("secret", SECRET_NAMED, names=[planned.path]))
-            shown = self._tool_shown(ctx, name, planned.path, args)
-            await self._judged(ctx, call_id, name, shown, facts, args=args)
         with self._factory() as session:
             change = FileChange(
                 run_id=run_id,
@@ -3765,7 +3761,8 @@ class AgentRunner(
         with self._factory() as session:
             change = session.get_one(FileChange, change_id)
             try:
-                outcome = apply_change(session, ws, change, self.settings.runtime_root)
+                root = self.settings.runtime_root
+                outcome = apply_change(session, ws, change, root, keeps=copy is None)
             except WorkspaceError as exc:
                 outcome, failure = "failed", str(exc)
             if outcome == "applied" and copy is not None:
@@ -3789,6 +3786,9 @@ class AgentRunner(
         if outcome == "applied":
             _, added, removed = unified_diff(planned.before, planned.after, path)
             how = f"{len(planned.data):,} bytes" if planned.source else f"+{added} -{removed}"
+            if planned.held is not None:
+                how += f"; it replaced a file of {len(planned.held):,} bytes"
+                how += ": Revert puts that back" if copy is None else ""
             done = f"applied: {path} ({how}){planned.note}"
             if copy is not None and owner:
                 done += self._told_of_copy(ctx, owner)

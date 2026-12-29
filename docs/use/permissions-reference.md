@@ -126,11 +126,13 @@ the judge:
 - a write of a file that steers later answers or runs by itself ([all of
   them](../security/model.md#files-that-steer-later-turns)); `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` alone are not judged,
 - a read or a write of a secret file in the project, or a read of a file that shows a key, whatever its name,
+- [a file you attached](attachments.md#put-one-into-the-project) put into the project, where KOLONİ hid a password or a key
+  in it from the agent,
 - a read or a write of a CLI's settings for the whole computer (`~/.codex/config.toml`, `~/.claude/settings.json`).
 
 **What the judge is shown**: the tool, the path and the first 1,000 characters of what would be written, with known
-secrets and key-shaped values masked. It is told how long a longer text is. Of a secret file it is shown only the
-length. A command is different: `echo X > .env` is shown as it is written.
+secrets and key-shaped values masked. It is told how long a longer text is. Of a secret file, and of an attached file with
+a hidden password or key, it is shown only the length. A command is different: `echo X > .env` is shown as it is written.
 
 **How it ends**:
 

@@ -68,13 +68,19 @@ def _keep_before(session: Session, change: FileChange, runtime_root: Path, targe
 
 
 def apply_change(
-    session: Session, ws: Workspace, change: FileChange, runtime_root: Path | None = None
+    session: Session,
+    ws: Workspace,
+    change: FileChange,
+    runtime_root: Path | None = None,
+    keeps: bool = True,
 ) -> str:
     """Write the change if the file still has the content it was planned against.
     `runtime_root` is where KOLONİ keeps attached files: an attached file's change is written
     from there, found again by its id, never from where its record says (`attachments.path_of`).
-    Returns the change's new status, "applied" or "conflict". If the disk refuses the write, the
-    change is recorded as "failed" and the WorkspaceError is raised."""
+    `keeps`: whether what it is put over is kept (`_keep_before`) - not in a copy, whose changes go
+    in by a merge, which Revert does not take back. Returns the change's new status, "applied" or
+    "conflict". If the disk refuses the write, the change is recorded as "failed" and the
+    WorkspaceError is raised."""
     error: WorkspaceError | None = None
     if _current_sha(ws, change.path, change) != change.before_sha:
         change.status = "conflict"
@@ -89,7 +95,8 @@ def apply_change(
                 if change.kind == "create":  # (never over one made meanwhile: a failure)
                     ws.write_new(change.path, data)
                 else:
-                    _keep_before(session, change, runtime_root, ws.resolve(change.path))
+                    if keeps:
+                        _keep_before(session, change, runtime_root, ws.resolve(change.path))
                     ws.write_text(change.path, data)
             else:
                 ws.write_text(change.path, change.after_content)
@@ -141,6 +148,9 @@ def revert_change(
     change.status = "reverted"
     change.decided_at = now()
     session.commit()
+    if runtime_root and change.after_from:  # (what it was put over is back)
+        cid = session.get_one(Run, change.run_id).conversation_id
+        attachments.forget(runtime_root, cid, change.id)
 
 
 def made_by(agent_ids: list[str]) -> tuple:

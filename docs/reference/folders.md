@@ -14,7 +14,7 @@ your API keys in plain text, and `page/` the key to KOLONİ's page.
 | `data/models-before.md` | That file as it was before the last research, for its **Undo**. |
 | `data/backups/` | Copies of the database: before an upgrade and by the update script (the last five), and at the first start of a day (`daily-…`, the last three). |
 | `logs/koloni.log` | The log. It rotates at 10 MB and keeps five old files. |
-| `attachments/` | Files you attached to messages, per chat. |
+| `attachments/` | Files you attached to messages, per chat, and the files an attached one replaced in your project, until you revert the change. |
 | `skills/` | KOLONİ's copies of skills. |
 | `copies/` | Sub-agents' working copies ([below](#outside-runtime)). |
 | `cli-homes/` | The CLIs' sign-ins and sessions that are KOLONİ's own ([below](#the-clis-sessions)). |

@@ -280,8 +280,8 @@ For this browser only:
 
 !!! warning "Keep the file private either way"
 
-    A key that was ever written in a chat, in another file you attached, in an agent's output or in a command is in the
-    file, ticked or not.
+    A key that was ever written in a chat, in another file you attached, in a text file an agent wrote or put into the
+    project, in an agent's output or in a command is in the file, ticked or not.
 
 ### Restore
 

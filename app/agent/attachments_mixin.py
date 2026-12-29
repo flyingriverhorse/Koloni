@@ -27,6 +27,7 @@ from app.llm import catalog, models_dev
 from app.llm.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
 from app.llm.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
 from app.shapes.serialize import attachment_out
+from app.shell.command_facts import context_fact
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board
 from app.teams.roles import title_of
@@ -39,6 +40,11 @@ from app.workspace import attachments
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
+# What the judge is told of a file put into the project whose agent was not shown all of it.
+HIDES = (
+    "the attached file {names} holds a key or a password, which KOLONİ hid from the agent; in "
+    "the project agents can read it"
+)
 # What a model took or refused is written by one agent at a time (`_learned`).
 _LEARNING = threading.Lock()
 
@@ -212,7 +218,10 @@ class AttachmentsMixin:
         for one in files:
             got = frames.get(one.id, [])
             if one.kind == "executable":
-                shown = "Only its name and size are known: it is never read or run."
+                shown = (
+                    "Only its name and size are known: it is never read or run; to have it in the "
+                    "project, the user copies it there."
+                )
             elif one.kind == "image" and one.size > most:
                 shown = (
                     f"It is over {attachments.size_text(most)}, too big to be shown to a "
@@ -373,9 +382,10 @@ class AttachmentsMixin:
 
     def _to_save(self: "AgentRunner", ctx: Ctx, args: dict) -> dict:
         """save_attachment's arguments as `_write` takes them: `content`, what the change's record
-        has of the file (`attachments.record_of`), as a write_file's; and `source`, where KOLONİ
-        keeps its bytes. ToolError for a file the agent has not been given, and for one kept with
-        no bytes: a program, a large video."""
+        has of the file (`attachments.record_of`), as a write_file's; `source`, where KOLONİ keeps
+        its bytes; and `secret`, the judge's fact (`HIDES`) of one read_attachment hides something
+        of. ToolError for a file the agent has not been given, and for one kept with no bytes: a
+        program, a large video. Blocking."""
         name = args.get("name")
         if not isinstance(name, str) or not name.strip():
             raise ToolError("missing required argument: name")
@@ -386,9 +396,15 @@ class AttachmentsMixin:
                 f"KOLONİ has no bytes of {quoted(one.name)} to save ({one.summary}): say so to the "
                 "user, who can put it into the project folder"
             )
-        said = f"{one.kind}: {one.name} as attached in the chat"
+        said = f"{one.kind}: {quoted(one.name)} as attached in the chat"
         content = attachments.record_of(kept.read_bytes(), said)
-        return {"path": args.get("path"), "content": content, "source": str(kept)}
+        hides = attachments.hides(self.settings.runtime_root, one.conversation_id, one.id)
+        return {
+            "path": args.get("path"),
+            "content": content,
+            "source": str(kept),
+            "secret": context_fact("secret", HIDES, names=[one.name]) if hides else None,
+        }
 
     def _read_attachment(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """Read an attached file for an agent: its text from line `start`, a page at a time

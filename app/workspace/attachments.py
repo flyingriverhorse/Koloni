@@ -325,8 +325,8 @@ LISTED = (
 READ_HOW = "read one with read_attachment by its name; "
 # (Only to an agent that may: `AttachmentsMixin._may_save`.)
 SAVE_HOW = (
-    "only where the user wants one in the project, or the work needs it there, put it in with "
-    "save_attachment; "
+    "only where the user wants one in the project, or the work needs it there (not a picture that "
+    "only shows something: a fault, a sketch), put it in with save_attachment; "
 )
 NOT_SEEN = (
     "your model is not known to see {what}: say so to the user, and hand it to a role "
@@ -463,6 +463,14 @@ def text_of(runtime_root: Path, cid: str, aid: str) -> str | None:
     if found is None or not found.is_file():
         return None
     return OutputMask(()).hide(found.read_text(encoding="utf-8"))
+
+
+def hides(runtime_root: Path, cid: str, aid: str) -> bool:
+    """Whether `text_of` hides something of a file's text: a key, a password."""
+    found = _kept(runtime_root, cid, aid, ".txt")
+    if found is None or not found.is_file():
+        return False
+    return text_of(runtime_root, cid, aid) != found.read_text(encoding="utf-8")
 
 
 def forget(runtime_root: Path, cid: str, aid: str | None = None) -> None:
