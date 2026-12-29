@@ -21,7 +21,7 @@ test('a sub-agent done with no file changed says so over its report and on its r
   expect(screen.getByText('No file changed')).toBeInTheDocument()
   expect(screen.getByText(/Added subtract and two tests/)).toBeInTheDocument()
   render(<SpawnRow agent={coder} onSelect={() => {}} />)
-  expect(screen.getByRole('button', { name: /Coder/ })).toHaveTextContent('No file changed')
+  expect(screen.getByRole('button', { name: /^(?!Show all).*Coder/ })).toHaveTextContent('No file changed')
 })
 
 test('it says so with no report too', () => {

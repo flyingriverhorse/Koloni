@@ -1854,14 +1854,7 @@ fieldset.choice > label .choice-note {
   color: var(--accent);
 }
 
-.channel-body {
-  font-size: var(--text-body);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* Talk (0.1.11): what an agent wrote, in markdown as in the chat; a long one folded to its first 12 lines. */
+/* Talk and Notes: what an agent wrote, in markdown as in the chat; in Talk a long one folded to its first 12 lines. */
 .channel-said {
   min-width: 0;
   font-size: var(--text-body);
@@ -1882,6 +1875,35 @@ fieldset.choice > label .choice-note {
 .channel-more {
   align-self: flex-start;
   font-size: var(--text-note);
+}
+
+/* What KOLONİ wrote for an agent beside another's words: apart from them, under a small heading (Talk, Notes, a window). */
+.koloni-added {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--text-note);
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+
+.channel-message > .koloni-added:not(:only-child),
+.agent-report > .koloni-added {
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.koloni-added-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.koloni-words p {
+  white-space: pre-line;
 }
 
 .asked-by {
@@ -2347,14 +2369,6 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
-/* Its task folded: its first line, cut where the panel ends. */
-.agent-task-line {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .agent-meter {
   display: block;
   width: 100%;
@@ -2462,14 +2476,6 @@ fieldset.choice > label .choice-note {
 
 .agent-report {
   overflow-wrap: anywhere;
-}
-
-/* In the panel a report is a few lines, Show all under it where it is cut. */
-.agent-report-clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  overflow: hidden;
 }
 
 .agent-now {

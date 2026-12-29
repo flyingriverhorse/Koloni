@@ -1,10 +1,13 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
+import type { ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { DidBlock } from './DidBlock'
 import { recordOf } from './didLine'
 import { Markdown } from './Markdown'
 import { questionDelivery } from './questionNote'
+import { apart, KoloniAdded, Said } from './Said'
+import { jobOf, openingOf } from './short'
 
 const FOLDED_LINES = 12 // (as `.channel-said-folded`'s height)
 
@@ -60,16 +63,32 @@ function Folded({ text, plain }: { text: string; plain: boolean }) {
 }
 
 /**
- * What one agent said to another: its words, KOLONİ's record under. Talk holds no message KOLONİ writes in an agent's
- * name (the chat's `by_koloni`): words in KOLONİ's as-data wording here are the agent's, drawn as they are.
+ * What one agent said to another: its words, KOLONİ's record under. A task shows its job and a report its first sentences,
+ * the whole with Show all - and there, under a heading of its own, what KOLONİ added for its reader. Talk holds no message
+ * KOLONİ writes in an agent's name (the chat's `by_koloni`): words in KOLONİ's as-data wording here are the agent's, drawn
+ * as they are.
  */
-function Body({ content, line, plain }: { content: string; line?: string | null; plain: boolean }) {
+function Body({ message, plain, from, to }: { message: ChannelMessage; plain: boolean; from: string; to: string }) {
+  const { content, kind } = message
   // KOLONİ's record is the message's field (spawn_mixin `_see_through_*`), never its text: a line in its wording with
   // none is the agent's own words.
-  const record = recordOf(content, line)
+  const record = recordOf(content, message.record)
+  const told = apart(message)
+  if (kind === 'task') return <Said short={jobOf(content)} whole={content.trim()} of={`${from}’s task for ${to}`} />
   return (
     <>
-      <Folded text={record?.rest ?? content} plain={plain} />
+      {told ? (
+        <Said short={openingOf(told.words)} whole={told.words} of={`${from}’s ${kind}`}>
+          {told.koloni && (
+            <KoloniAdded to={to}>
+              <div className="said-plain">{told.koloni}</div>
+            </KoloniAdded>
+          )}
+        </Said>
+      ) : (
+        // (No such field: another kind of message, or a report from before KOLONİ kept its words apart.)
+        <Folded text={record?.rest ?? content} plain={plain} />
+      )}
       {record && <DidBlock line={record.line} />}
     </>
   )
@@ -111,7 +130,12 @@ export function ChannelPanel({ state }: { state: ConvState }) {
                 {new Date(message.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
-            <Body content={message.content} line={message.record} plain={asked !== null} />
+            <Body
+              message={message}
+              plain={asked !== null}
+              from={role(message.from_agent_id)}
+              to={role(message.to_agent_id)}
+            />
           </div>
         )
       })}
