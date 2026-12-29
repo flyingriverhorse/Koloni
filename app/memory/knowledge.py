@@ -2624,16 +2624,6 @@ def brief(
     return f"{told}:\n" + web.framed(text[:MAX_BRIEF], WHAT)
 
 
-# Ask it something has no tools: what the expert's search would find is looked up first.
-LOOKED_UP = (
-    "\n\nHere you have no tools: KOLONİ searched your pages for the question's words, and what "
-    "it found is below, each part under its page and line ({pages}/0001.md:12). Answer from your "
-    "guide and these parts, and name the page and line beside each answer."
-)
-NOTHING_LOOKED_UP = (
-    "\n\nHere you have no tools: KOLONİ searched your pages for the question's "
-    "words and found none of them."
-)
 MOST_LOOKED_UP = 8  # parts given for one question
 LOOKED_LINES = 6  # lines of a part, from the line found
 LOOKED_CHARS = 1_000  # characters of a part: eight fit in 8 000
@@ -2709,31 +2699,6 @@ def lookup(root: str, knowledge: dict, question: str) -> list[tuple[str, str]]:
         part = "\n".join(pages[name][at : min(at + LOOKED_LINES, len(pages[name]) - 1)])
         found.append((f"{PAGES}/{name}:{at + 1}", part[:LOOKED_CHARS]))
     return found
-
-
-def looked_up(root: str, knowledge: dict, question: str) -> str:
-    """What Ask it something is told after the brief: the parts `lookup` found, framed as data."""
-    found = lookup(root, knowledge, question)
-    if not found:
-        return NOTHING_LOOKED_UP
-    return (
-        LOOKED_UP.format(pages=PAGES)
-        + "\n"
-        + web.framed("\n\n".join(f"{where}\n{part}" for where, part in found), WHAT)
-    )
-
-
-def asked_of(root: str, knowledge: dict, question: str) -> list[dict]:
-    """A question as an expert in it is asked with no tools (Ask it something): its guide and the
-    parts `lookup` finds for the question's words."""
-    return [
-        {
-            "role": "system",
-            "content": brief(root, {**knowledge, "search_answering": False})
-            + looked_up(root, knowledge, question),
-        },
-        {"role": "user", "content": question},
-    ]
 
 
 def copy_to(root: str, to: str, knowledge: dict) -> bool:

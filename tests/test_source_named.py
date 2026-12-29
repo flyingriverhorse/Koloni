@@ -111,6 +111,7 @@ def test_a_knowledge_is_added_by_its_source_alone(client, project_dir, root):
 
 KINDS = {"code:": "code", "koloni-guide:": "guide", "repo:": "repo", "folder:": "folder"}
 KINDS |= {"research:": "topic", "https:": "site", "http:": "site"}
+KINDS |= {"notes:": None}  # (refused: the page says no kind of it)
 TYPED = json.loads(Path(__file__).with_name("typed_sources.json").read_text(encoding="utf-8"))
 
 
@@ -151,6 +152,7 @@ def _typed(client, pid, text):
             "docs.test/api/",
             "http://docs.test/api",
             "HTTPS://Docs.test/api#top",
+            "https://www.docs.test/api",
         ],
         ["stripe webhooks", "Stripe  webhooks", "research: stripe webhooks"],
         ["code:", "Code:"],
@@ -184,6 +186,37 @@ def test_a_folder_of_this_computer_is_one_however_it_is_written(
         forms += [str(lib).lower(), lib.as_posix()]
     for form in forms:
         assert _typed(client, pid, form).json()["id"] == made.json()["id"], form
+
+
+@pytest.mark.parametrize(
+    "typed, topic",
+    [
+        ("so\u00adft", "so ft"),
+        ("card\u200b fees", "card fees"),
+        ("ornek.com/a%E2%80%8Bb", "ornek.com a b"),
+        ("ornek.com/%1bend", "ornek.com end"),
+    ],
+)
+def test_a_sign_nobody_sees_is_no_part_of_a_name(client, project_dir, root, typed, topic):
+    # (It was kept, and then the project's list answered 500 for good.)
+    pid = _pid(client, project_dir)
+    made = _typed(client, pid, typed)
+    assert made.status_code == 201, made.text
+    listed = client.get(f"/api/projects/{pid}/knowledge")
+    assert [one["knowledge"]["topic"] for one in listed.json()] == [topic]
+
+
+def test_a_knowledge_that_cannot_be_shown_is_not_kept(client, project_dir, root, monkeypatch):
+    from app.api import knowledge_page
+
+    monkeypatch.setattr(
+        knowledge_page,
+        "under_a_free_name",
+        lambda _session, _pid, known, _root: known | {"topic": "a\u200bb"},
+    )
+    pid = _pid(client, project_dir)
+    assert _typed(client, pid, "docs").status_code == 422
+    assert client.get(f"/api/projects/{pid}/knowledge").json() == []
 
 
 def test_a_name_that_is_taken_is_numbered_not_refused(client, project_dir, root):

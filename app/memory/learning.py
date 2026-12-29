@@ -29,8 +29,8 @@ from app.teams.team import would_run
 from app.workspace import home_of, koloni, project_files
 from app.workspace.views import Refused
 
-# The learnings at work, held on to until they end.
-_learnings: set[asyncio.Task] = set()
+# The learnings `start` set going, each by its folder (`knowledge._key`), held on to until they end.
+_learnings: dict[str, asyncio.Task] = {}
 KINDS = (
     knowledge.CODE,
     knowledge.KOLONI_GUIDE,
@@ -95,6 +95,12 @@ def source_of(text: str, root: str) -> str:
     return text if path and not re.search(r"\s", text) else f"{knowledge.RESEARCH} {text}"
 
 
+def one_line(text: str) -> str:
+    """Words as a topic has them (`Knowledge.topic`): a sign nobody sees - a zero width space, a
+    soft hyphen, an escape - is a space."""
+    return " ".join("".join(ch if ch.isprintable() else " " for ch in text).split())
+
+
 def topic_of(source: str, root: str) -> str:
     """A name for a source (`source_of`) nobody gave one: a site's host and the page it starts at, a
     repository's or a path's own name, a topic to research as it was asked."""
@@ -111,7 +117,7 @@ def topic_of(source: str, root: str) -> str:
     else:
         path = re.split(r"[/\\]", source.rstrip("/\\"))[-1].strip()
         name = Path(root).name if path in ("", ".") else path
-    name = " ".join(name.split())
+    name = one_line(name)
     return (
         name if len(name) <= TOPIC_MOST else name[: TOPIC_MOST + 1].rsplit(" ", 1)[0][:TOPIC_MOST]
     )
@@ -119,11 +125,11 @@ def topic_of(source: str, root: str) -> str:
 
 def _compared(source: str) -> str:
     """A kept source as two are compared: the forms of one and the same are one - http or https,
-    a last / or a #part, the letter case of a site's name, of a repository, of a topic's words and,
-    on Windows, of a path."""
+    a last / or a #part, the www. and the letter case of a site's name, the letter case of a
+    repository, of a topic's words and, on Windows, of a path."""
     if knowledge._is_url(source):
         site, slash, page = knowledge._same(source).partition("://")[2].partition("/")
-        return f"{site.casefold()}{slash}{page}"
+        return f"{site.casefold().removeprefix('www.')}{slash}{page}"
     words = source.startswith((knowledge.REPO, knowledge.RESEARCH))
     return source.casefold() if words else os.path.normcase(source)
 
@@ -342,7 +348,16 @@ def _held(work, root: str, known: dict) -> asyncio.Task:
     """A learning set going, held on to until it ends. (Its end is said here, not in `work`: one
     stopped before its first step runs nothing of it, and would stand as learning for good.)"""
     task = asyncio.get_running_loop().create_task(work)
-    _learnings.add(task)
-    task.add_done_callback(_learnings.discard)
+    _learnings[key := knowledge._key(root, known)] = task
+    task.add_done_callback(lambda _over: _learnings.pop(key, None))
     task.add_done_callback(lambda _over: knowledge.end(root, known))
     return task
+
+
+def stop(root: str, known: dict) -> bool:
+    """The user's Stop of a learning, whoever started it (`start`); whether one was at work. A line
+    of a chat says it by itself (`LearnMixin._learning`).
+    shortcut: a scan of the project's code goes on in its thread and is kept; tell it, as a
+    repository's is told, if scans get long enough to be stopped."""
+    task = _learnings.get(knowledge._key(root, known))
+    return task is not None and task.cancel()

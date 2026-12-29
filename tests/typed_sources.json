@@ -11,10 +11,15 @@
   ["http://www.github.com/pallets/click", "repo"],
   ["https://github.com/pallets/click.git", "repo"],
   ["github.com/pallets/click/tree/main/docs", "repo"],
+  ["github.com/pallets/click/tree", "repo"],
+  ["https://github.com/pallets/click/tree/main/my docs", "repo"],
+  ["github.com/pallets/click/tree/main/my docs", "topic"],
   ["repo: https://github.com/pallets/click", "repo"],
   ["/home/me/lib", "folder"],
   ["~/lib", "folder"],
   ["../lib", "folder"],
+  ["..", "folder"],
+  ["..x", "topic"],
   ["Folder: /work", "folder"],
   ["docs/api.md", "file"],
   ["docs/", "file"],
@@ -30,5 +35,6 @@
   ["CI/CD for small teams", "topic"],
   ["量子计算", "topic"],
   ["Code:", "code"],
+  ["Notes:", null],
   ["koloni-guide:", "guide"]
 ]

@@ -7,7 +7,7 @@
 3858 app/agent/__init__.py
 1956 app/agent/context_mixin.py
 5614 app/shell/commands.py
-2793 app/memory/knowledge.py
+2758 app/memory/knowledge.py
 1746 app/memory/__init__.py
 5213 app/llm/model_native.py
 3749 app/shapes/schemas.py

@@ -1719,6 +1719,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/{knowledge_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Learning
+         * @description KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
+         *     guide that was there before stays as it was. 409 where it is not learning, or an agent is
+         *     learning it at its own work.
+         */
+        post: operations["stop_learning_api_knowledge__knowledge_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge/{knowledge_id}/try": {
         parameters: {
             query?: never;
@@ -1730,9 +1752,9 @@ export interface paths {
         put?: never;
         /**
          * Try It
-         * @description A question answered as an expert in it would, from its guide in the project and the parts
-         *     of its pages a search for the question's words finds (`knowledge.looked_up`: no tool, nothing
-         *     outside its folder), on the model it learns with (Usage: "KOLONİ itself").
+         * @description A question answered from its guide in the project and the parts of its pages a search for the
+         *     question's words finds (`kept_pages.asked_of`: no tool, nothing outside its folder), on the
+         *     model it learns with (Usage: "KOLONİ itself").
          */
         post: operations["try_it_api_knowledge__knowledge_id__try_post"];
         delete?: never;
@@ -15250,6 +15272,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_learning_api_knowledge__knowledge_id__stop_post: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path: {
+                knowledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -179,7 +179,7 @@ def test_a_site_says_how_many_of_its_pages_are_read(make_client, wait_run, docs,
     assert lines(over(client, cid)) == [(f"Learned {topic}, 3 pages", "learned", True)]
 
 
-@pytest.mark.parametrize("how", ["its Stop", "Stop everything"])
+@pytest.mark.parametrize("how", ["its Stop", "the page's Stop", "Stop everything"])
 @pytest.mark.parametrize("before", [False, True])
 def test_a_stopped_one_tells_nobody_and_leaves_the_guide_as_it_was(
     make_client, wait_run, docs, gate, how, before
@@ -196,8 +196,11 @@ def test_a_stopped_one_tells_nobody_and_leaves_the_guide_as_it_was(
     cid, run_id = begin(client, docs, content="learn it")
     snap = wait_run(client, cid, run_id)
     until_true(lambda: asked, 20)
-    if how == "its Stop":
+    if how != "Stop everything":
         path = f"/api/learnings/{line_id(snap)}/stop"
+        if how == "the page's Stop":
+            (row,) = rows(client, snap["conversation"]["project_id"])
+            path = f"/api/knowledge/{row.id}/stop?project_id={snap['conversation']['project_id']}"
         assert client.post(path).status_code == 403  # (only the app's own page)
         assert client.post(path, headers=OWN).status_code == 204
     else:
@@ -207,7 +210,7 @@ def test_a_stopped_one_tells_nobody_and_leaves_the_guide_as_it_was(
     snap = over(client, cid)
     assert lines(snap) == [("docs: stopped by you", "stopped", not before)]
     assert notes(snap) == [] and woken_runs(client, cid) == []
-    if how == "its Stop":
+    if how != "Stop everything":
         assert client.post(path, headers=OWN).status_code == 409
     # Nothing half-written stands as learned: no guide, or the one there was.
     assert (guide.read_text(encoding="utf-8").strip() if guide.exists() else None) == (
@@ -215,6 +218,82 @@ def test_a_stopped_one_tells_nobody_and_leaves_the_guide_as_it_was(
     )
     (row,) = rows(client)
     assert not knowledge.learning(str(docs), {"topic": row.topic, "sources": row.sources})
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_a_learning_the_page_started_is_stopped_there(make_client, docs, gate, before):
+    client, model = make_client([text("never")])
+    pid = client.post("/api/projects", json={"root_path": str(docs)}).json()["id"]
+    made = client.post(
+        f"/api/projects/{pid}/knowledge", json={"sources": ["docs"]}, headers=OWN
+    ).json()
+    at, asks = f"/api/knowledge/{made['id']}", {"project_id": pid}
+
+    def state():
+        return client.get(at, params=asks).json()["state"]
+
+    def learn():
+        assert client.post(f"{at}/learn", json=asks, headers=OWN).status_code == 202
+
+    if before:
+        teaches(model, text(GUIDE))
+        learn()
+        until_true(lambda: not state()["learning"], 20)
+        (docs / "docs" / "pay.md").write_text("refund() gives it back", encoding="utf-8")
+    was = state()["guide"]
+    asked = teaches(model, gate.step(text("## New")))
+    learn()
+    until_true(lambda: asked, 20)
+    assert client.post(f"{at}/stop", params=asks).status_code == 403  # (only the app's own page)
+    assert client.post(f"{at}/stop", params=asks, headers=OWN).status_code == 204
+    until_true(lambda: not state()["learning"], 20)
+    # What was there before stays, and it is no failure.
+    assert (state()["guide"], state()["failed"]) == (was, None) and bool(was) == before
+    assert client.post(f"{at}/stop", params=asks, headers=OWN).status_code == 409
+    # It can be learned again at once.
+    teaches(model, text("## Later"))
+    learn()
+    until_true(lambda: not state()["learning"], 20)
+    assert "## Later" in state()["guide"]
+
+
+def test_what_an_agent_learns_at_its_own_work_is_stopped_with_that_agent(client, docs):
+    pid = client.post("/api/projects", json={"root_path": str(docs)}).json()["id"]
+    made = client.post(
+        f"/api/projects/{pid}/knowledge", json={"sources": ["docs"]}, headers=OWN
+    ).json()
+    knowledge.begin(str(docs), made["knowledge"])  # (as `learn` in an agent's turn does)
+    try:
+        path = f"/api/knowledge/{made['id']}/stop"
+        said = client.post(path, params={"project_id": pid}, headers=OWN)
+        assert (said.status_code, said.json()["detail"]) == (
+            409,
+            "an agent is learning it at its own work: stop that agent",
+        )
+    finally:
+        knowledge.end(str(docs), made["knowledge"])
+
+
+def test_signs_nobody_sees_are_no_part_of_a_name(make_client, wait_run, docs):
+    # (Kept with one, the row could not be shown: the list of sources answered 500 for good.)
+    (docs / "docs" / "so­ft.md").write_text("a soft hyphen", encoding="utf-8")
+    client, model = make_client([learns("docs/so­ft.md"), text("ok"), text("x")])
+    teaches(model, text(GUIDE))
+    cid, run_id = begin(client, docs, content="learn it")
+    wait_run(client, cid, run_id)
+    over(client, cid)
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    listed = client.get(f"/api/projects/{pid}/knowledge")
+    assert listed.status_code == 200, listed.text
+    (one,) = listed.json()
+    assert one["knowledge"]["topic"] == "so ft.md"
+    # Nor may it search the web while answering: nobody ticked that.
+    assert one["knowledge"]["search_answering"] is False
+
+
+def test_a_topic_asked_for_in_the_chat_gives_no_leave_to_search_while_answering(docs):
+    known = learn_mixin._checked(None, str(docs), "research: card fees", "Card fees")
+    assert known["search_answering"] is False
 
 
 def test_one_that_fails_says_why_and_the_orchestrator_is_told(make_client, wait_run, docs):

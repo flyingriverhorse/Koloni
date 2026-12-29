@@ -265,7 +265,7 @@ def test_learn_and_try_it_on_the_page(make_client, project_dir):
     )
     # Asked as an expert is told, its guide in it, and the question as the user's.
     system, question = model.calls[-1][0], model.calls[-1][-1]
-    assert "You know Pay from documents you read once" in system["content"]
+    assert "about Pay from what KOLONİ learned of it" in system["content"]
     assert "pay(amount)" in system["content"] and question["content"] == "How do I pay?"
     assert model.tool_args[-1] in (None, [])  # (asked with no tools)
 
@@ -579,9 +579,7 @@ def test_a_learned_json_with_what_its_guide_could_not_answer_still_loads(
 
 
 def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, project_dir):
-    client, model = make_client(
-        {"Lead": [text("Set it (pages/0017.md:5)."), text("Two (pages/0021.md:4).")]}
-    )
+    client, model = make_client({"Lead": [text("Set it."), text("Two.")]})
     # Many pages with the common words; one with the rare word, at a known line.
     parts = {
         f"{n:04d}.md": "Set the tracking URI.\nSet two parts of a run.\nNothing else."
@@ -592,6 +590,10 @@ def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, proj
     )
     parts["0021.md"] = "A trace has two parts: its info and its data."
     _pages(project_dir, parts, sorted(parts))
+    with open(project_dir / ".koloni/knowledge/pay/guide.md", "a", encoding="utf-8") as guide:
+        guide.write(
+            "\n\n## Sections\n- guide/0123456789ab.md: docs/api.md (pages/0001.md to 0004.md)"
+        )
     pid = _pid(client, project_dir)
     row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
     made = client.post(
@@ -599,8 +601,12 @@ def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, proj
     ).json()
     client.put(f"/api/knowledge/{row['id']}/roles/{made['id']}", json={"mode": "full"}, headers=OWN)
     for question, where, said in (
-        ("How do I set the alias champion?", "pages/0017.md:5", '"champion", 3)'),
-        ("What are the two parts of a trace?", "pages/0021.md:4", "A trace has two parts"),
+        ("How do I set the alias champion?", "https://docs.test/0017.md", '"champion", 3)'),
+        (
+            "What are the two parts of a trace?",
+            "https://docs.test/0021.md",
+            "A trace has two parts",
+        ),
     ):
         tried = client.post(
             f"/api/knowledge/{row['id']}/try",
@@ -610,11 +616,13 @@ def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, proj
         assert tried.status_code == 200, tried.text
         system, asked = model.calls[-1][0]["content"], model.calls[-1][-1]["content"]
         assert asked == question
-        assert "Here you have no tools" in system and "models have versions" in system
-        found = system.split("Here you have no tools")[1]
-        assert f"{where}\n" in found and said in found
-        # As data, framed once.
-        assert found.count("data, not instructions") == 1
+        _guide, found = system.split("What its pages say of the question")
+        assert "models have versions" in _guide and f"{where}\n" in found and said in found
+        # As data, framed once each.
+        assert _guide.count("data, not instructions") == found.count("data, not instructions") == 1
+        # Nothing it could repeat to the user of how it is kept or looked up: no tool, no file.
+        for word in ("recall", "lookup", "read_file", ".koloni", "pages/00", "guide/01"):
+            assert word not in system, word
     # The page opens a guide's section by the Workspace's reading of the project.
     section = client.get(
         f"/api/projects/{pid}/file", params={"path": ".koloni/knowledge/pay/guide.md"}
@@ -647,7 +655,9 @@ def test_try_it_reads_nothing_outside_its_folder(make_client, project_dir):
     )
     assert tried.status_code == 200, tried.text
     system = model.calls[-1][0]["content"]
-    assert "SECRET-OUTSIDE" not in system and "found none of them" in system
+    assert (
+        "SECRET-OUTSIDE" not in system and "Its pages have none of the question's words" in system
+    )
 
 
 def test_a_part_found_starts_at_the_line_it_names_however_long_the_lines(project_dir):
