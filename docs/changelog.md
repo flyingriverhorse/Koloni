@@ -25,6 +25,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
+- **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](use/plan-first.md#the-document)).
 
 ## [0.2.4] - 2026-12-29
 
