@@ -33,7 +33,7 @@ from app.agent.words import (
     STEERS_NOTE,
     USERS_WORD_ONLY,
 )
-from app.checked import ledger, request_kept
+from app.checked import request_kept
 from app.db.models import (
     Agent,
     Command,
@@ -1257,7 +1257,7 @@ NO_COPY = ("too_big", "no_branch", "failed")
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
     a command wrote is on no record."""
-    ran = Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own()
+    ran = Command.run_id == run_id, Command.started_at.is_not(None)
     on = Command.agent_id == Agent.id
     copies_of = session.scalars(select(Agent.copy).join(Command, on).where(*ran))
     return any(copy is None or copy.get("state") in NO_COPY for copy in copies_of)

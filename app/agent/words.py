@@ -646,7 +646,6 @@ STOP_DONE_UNSEEN = (
     "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
-STOP_KOLONIS = "{name} is KOLONİ's own, not one you opened"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 # (Before 0.2.1 also: its opening card waited for the user - "Reject it there".)

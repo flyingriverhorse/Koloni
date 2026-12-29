@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from app.agent.words import AGENT_TERMINAL
 from app.api.deps import get_session
-from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -82,10 +81,7 @@ def _at_work(session: Session, project_id: str) -> list[dict]:
             "status": agent.status,
             "model_id": agent.model_id,
             "started_at": agent.started_at,
-            "stoppable": agent.depth == 0
-            or call is not None
-            and call.name == "spawn_agent"
-            and not call.provider_call_id.startswith(PROOF_CALL),
+            "stoppable": agent.depth == 0 or call is not None and call.name == "spawn_agent",
         }
         for agent, cid, title, call, asked in found
         if agent.depth or agent.run_id not in led

@@ -280,22 +280,13 @@ class TakeInMixin(TakeInWaysMixin):
     def _opened_by_lead(self: "AgentRunner", owner: Ctx) -> bool:
         """Whether an agent was opened by its turn's Orchestrator's own call - spawn_agent, or
         message_agent going on with an earlier turn's agent: its facts go to the Orchestrator,
-        which can take its work in. Not an agent KOLONİ opens by
-        itself (`PROOF_CALL`: its fix ladder, a reviewer's fixer - the Orchestrator's answer is
-        over by then), nor one a sub-agent opened (its opener hears its facts): no branch at
-        their spawn - their line's first write makes one (`_line_on_branch`)."""
-        from app.checked.proof import PROOF_CALL
-
+        which can take its work in. Not one a sub-agent opened (its opener hears its facts): no
+        branch at its spawn - its line's first write makes one (`_line_on_branch`)."""
         with self._factory() as session:
             agent = session.get(Agent, owner.agent_id)
             above = agent and agent.parent_agent_id and session.get(Agent, agent.parent_agent_id)
             call = agent and agent.tool_call_id and session.get(ToolCall, agent.tool_call_id)
-            return bool(
-                above
-                and above.depth == 0
-                and call
-                and not call.provider_call_id.startswith(PROOF_CALL)
-            )
+            return bool(above and above.depth == 0 and call)
 
     async def _waits_aside(
         self: "AgentRunner",
