@@ -160,6 +160,15 @@ function Chats({
 const listOf = (now: Now, projects: Project[], onOpen: (conversationId: string) => void) =>
   now.elsewhere && now.elsewhere.length > 1 ? <Chats chats={now.elsewhere} projects={projects} onOpen={onOpen} /> : null
 
+/** Under the open chat's own state: the others that wait. */
+const othersOf = ({ others }: Now, projects: Project[], onOpen: (conversationId: string) => void) =>
+  others && (
+    <>
+      <p>{others.length === 1 ? '1 other chat waits' : `${others.length} other chats wait`} for you</p>
+      <Chats chats={others} projects={projects} onOpen={onOpen} />
+    </>
+  )
+
 /** Whether Work has all of what waits: it shows the open project's chats alone. */
 const onWorkToo = (now: Now, conv: ConvState | null, projectId: string | null) =>
   projectId !== null &&
@@ -177,6 +186,7 @@ function NowPanel({
   onGo,
   onWork,
   list,
+  others,
 }: {
   now: Now
   conv: ConvState | null
@@ -188,6 +198,7 @@ function NowPanel({
   /** Work has it too. */
   onWork: boolean
   list?: ReactNode
+  others?: ReactNode
 }) {
   const run = conv && shownRun(conv)
   return (
@@ -210,6 +221,7 @@ function NowPanel({
           </button>
         </div>
       )}
+      {others}
       {run?.started_at && <Spent now={now} conv={conv} run={run} />}
       {stop && (
         // (At the right: the question that takes its place has the one that stops at the left, not under this press.)
@@ -336,6 +348,7 @@ function StateButton({
               onGo={go}
               onWork={onWorkToo(now, conv, projectId)}
               list={listOf(now, projects, pick)}
+              others={othersOf(now, projects, pick)}
             />
           )}
         </div>

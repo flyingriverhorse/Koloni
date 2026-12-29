@@ -14,6 +14,7 @@ import pytest
 from app.executors import host
 from app.executors.base import StartError
 from app.executors.host import HostExecutor, program_argv
+from tests.conftest import scaled
 
 pytestmark = pytest.mark.anyio
 
@@ -104,7 +105,7 @@ async def run(command: str, cwd, timeout: float = 20):
     async def drain():
         return "".join([chunk async for chunk in running])
 
-    output, code = await asyncio.wait_for(asyncio.gather(drain(), running.wait()), timeout)
+    output, code = await asyncio.wait_for(asyncio.gather(drain(), running.wait()), scaled(timeout))
     return output, code
 
 

@@ -14,6 +14,8 @@ export interface Now {
   look: Look
   words: string
   elsewhere: { id: string; title: string; project_id: string | null }[] | null
+  /** Said of the open chat: the other chats that wait for your word too. */
+  others?: Now['elsewhere']
 }
 
 const upper = (words: string) => words.replace(/^./, first => first.toUpperCase())
@@ -112,6 +114,10 @@ function nowElsewhere(board: Board | null, openId: string | undefined): Now | nu
 export const goesOn = (own: Now | null) =>
   !!own && (own.look === 'wait' || own.look === 'run' || own.words === 'Queued')
 
+/** The open chat's own state, with the other chats that wait. */
+const withOthers = (own: Now, other: Now | null): Now =>
+  other?.look === 'wait' ? { ...own, others: other.elsewhere } : own
+
 /**
  * The state the top bar says: the open chat's while something of it waits or works, else what waits or works in another
  * chat - and only then how the open chat's last answer ended. Never "Done" while anything goes on: what the server counts as
@@ -125,8 +131,8 @@ export function nowOf(
   { fresh, read }: { fresh: boolean; read: boolean },
 ): Now {
   const own = nowIn(conv)
-  if (own && goesOn(own)) return own
   const other = nowElsewhere(board, conv?.conversation.id)
+  if (own && goesOn(own)) return withOthers(own, other)
   if (other) return other
   if (fresh && hold && hold.running > 0) return { look: 'run', words: 'At work in another chat', elsewhere: [] }
   if (hold?.held && own?.words !== 'Stopped') return { look: 'off', words: 'Held', elsewhere: null }
