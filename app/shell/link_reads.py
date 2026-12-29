@@ -23,7 +23,8 @@ from typing import NamedTuple
 
 from app import git
 from app.shell import read_edges
-from app.shell.commands import _harm, _joined_words, _read_spellings, standing_asked
+from app.shell.commands import _harm, _read_spellings, standing_asked
+from app.shell.quoting import _joined_words
 from app.workspace import SECRET_FOLDERS, SECRET_PAIRS, far_or_device, secret_in_project
 
 # Tracked links followed at most, and for how long: past either the rest are listed by what they

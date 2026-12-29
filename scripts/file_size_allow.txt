@@ -6,8 +6,8 @@
 # app/, frontend/src/, scripts/
 3845 app/agent/__init__.py
 1954 app/agent/context_mixin.py
-5614 app/shell/commands.py
-2613 app/memory/knowledge.py
+5609 app/shell/commands.py
+2603 app/memory/knowledge.py
 1746 app/memory/__init__.py
 5209 app/llm/model_native.py
 3683 app/shapes/schemas.py
