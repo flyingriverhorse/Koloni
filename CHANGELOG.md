@@ -27,6 +27,9 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](docs/agents/roles.md#the-page)).
+- **Agents**: a page or two is now for a Tester to try as well, not only big work that shows on the screen. A small edit needs nobody else ([docs](docs/agents/roles.md#the-roles)).
+- **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](docs/agents/roles.md#the-roles)).
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
 - **Chat** › Talk and an agent's window show the short of what agents write to each other: a task's job and a report's opening, with whatever it says went wrong. **Show all** opens the whole in the same place. What KOLONİ wrote for the Orchestrator stands there under a heading of its own, no longer as if the agent had said it. The panel of a step on the map does the same. In Talk, reports from before this version stay as they were ([docs](docs/use/chat-and-canvas.md#the-chat)).
@@ -35,6 +38,11 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
+- **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](docs/agents/roles.md#the-roles)).
+- **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
+- **Chat**: a step a CLI took with its own tool says what it did, such as "read example.com/news" or "searched the web for …", not only the tool's name.
+- **Browser**: where a page is too long to be read at once, the agent is told how much of it it has and how to read the rest. Before, a model could say it had read a whole article of which it had seen the beginning.
 - **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](docs/tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
@@ -43,6 +51,7 @@ How to write an entry (every release looks the same):
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer nothing goes out by a push command or its git tool, as before: ask for the push in a new message.
 - **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](docs/use/plan-first.md#the-document)).
 - **Agents**: the window of an agent whose work was taken in and committed no longer says "Waits for you". Its commit and **Undo** are still there.

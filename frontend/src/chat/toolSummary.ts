@@ -1,3 +1,4 @@
+import { ownTool } from '../agents/ownWork'
 import type { Agent, ToolCall } from '../api/types'
 
 /**
@@ -65,10 +66,14 @@ type Named = Pick<ToolCall, 'name'> & { origin?: ToolCall['origin'] }
 /**
  * A call's tool as it is shown. A tool of an MCP server the user connected is on record as
  * `server__tool` (app/extensions/mcp_client.py) and shown as `server · tool`. A CLI's own tool (origin
- * "cli") has a name of that CLI's making: it is left as it is here.
+ * "cli") has a name of that CLI's making, shown without the CLI's (`claude__Read`: Read).
  */
 export function toolName(call: Named): string {
-  const mcp = call.origin === 'cli' ? null : /^([a-z][a-z0-9-]{0,15})__(.+)$/.exec(call.name)
+  if (call.origin === 'cli') {
+    const own = ownTool(call.name)
+    return own.server ? `${own.server} · ${own.tool}` : own.tool
+  }
+  const mcp = /^([a-z][a-z0-9-]{0,15})__(.+)$/.exec(call.name)
   return mcp ? `${mcp[1]} · ${mcp[2]}` : call.name
 }
 
@@ -91,6 +96,48 @@ export function toolSummary(call: Summed): string {
 }
 
 type Args = Record<string, unknown>
+
+/** What a CLI's own tool does, by its name: Claude Code's, Copilot's, agy's, Codex's (`toolRuns.OWN_KINDS` counts by them). */
+const OWN_DOES: Record<string, 'page' | 'web' | 'file' | 'search' | 'tools'> = {
+  WebFetch: 'page',
+  web_fetch: 'page',
+  WebSearch: 'web',
+  web_search: 'web',
+  Read: 'file',
+  NotebookRead: 'file',
+  view: 'file',
+  view_file: 'file',
+  Glob: 'search',
+  Grep: 'search',
+  glob: 'search',
+  grep: 'search',
+  grep_search: 'search',
+  ToolSearch: 'tools',
+}
+
+/** What was read or searched for, in words, by a CLI's own tool or KOLONİ's read_page: "read example.com/news"; null for any other call. */
+function lookedUp(call: Summed, args: Args): string | null {
+  const own = call.origin === 'cli' ? ownTool(call.name) : null
+  const does = call.name === 'read_page' ? 'page' : own && !own.server ? OWN_DOES[own.tool] : undefined
+  const first = (...keys: string[]) =>
+    keys.map(key => args[key]).find((value): value is string => typeof value === 'string' && value.trim() !== '')
+  if (does === 'web') {
+    const query = first('query')
+    return query ? `searched the web for "${query}"` : 'searched the web'
+  }
+  if (does === 'tools') return 'looked up its own tools'
+  if (does === 'search') {
+    const pattern = first('pattern', 'Query', 'query')
+    return pattern ? `searched for "${pattern}"` : null
+  }
+  if (does === 'page') return read(first('url')?.replace(/^https?:\/\//, ''))
+  // (Its last two names: a CLI gives the whole path, and the open row shows it.)
+  if (does === 'file')
+    return read(first('file_path', 'notebook_path', 'path', 'AbsolutePath')?.split(/[\\/]/).slice(-2).join('/'))
+  return null
+}
+
+const read = (what: string | undefined) => (what ? `read ${what}` : null)
 
 /**
  * The skill a call opened (`use_skill`, or Claude Code's own Skill tool on one KOLONİ gave it, `koloni:<name>`), with
@@ -139,9 +186,9 @@ const aside = (call: Summed): string | null =>
     ? 'run_command · in a temporary copy'
     : null
 
-/** KOLONİ's own look or test run aside, a question not asked, or a skill. */
+/** KOLONİ's own look or test run aside, a question not asked, a skill, or what was read or searched for. */
 const ownOrNotAsked = (call: Summed, args: Args): string | null =>
-  kolonisLook(call, args) ?? aside(call) ?? notAsked(call, args) ?? skillCall(call)
+  kolonisLook(call, args) ?? aside(call) ?? notAsked(call, args) ?? skillCall(call) ?? lookedUp(call, args)
 
 /** A call's arguments; null where they are not an object. */
 export function argsOf(given: string): Args | null {

@@ -38,8 +38,10 @@ KOLONİ comes with seven roles. As they come, those marked ✎ can change files,
 You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
 such as a translator that knows your words, press [**New role**](#a-new-role). The Orchestrator makes none.
 
-After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
-start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
+What you can see on the screen, be it only a page or two, is for a Tester: the Orchestrator is told to have it tried
+from start to end, as the person it is made for would. A Reviewer reads any other big change. A small edit needs
+neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
+does it itself, or tells you that it was not checked. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
 nothing is wrong that the people it is made for, or someone misusing it, could meet. An unlikely case is left, and named
 in the answer or on the To-do list. A later look keeps to what was mended: what it finds new beside what you asked for is
 named the same way. What is only a matter of taste may stay. All this takes longer: say so where you want it quick.
@@ -65,7 +67,9 @@ six-sided cell, in the frame of its category: **Plan**, **Build** and **Check**,
 | **Open agents** | Open sub-agents |
 
 A lit side: it can. A dotted one: with a part of those tools. An empty one: it cannot. The same is said in words when you
-open the role, and to a screen reader on each cell. A tool switched off on the [Tools page](../tools/built-in.md) lights
+open the role, and to a screen reader on each cell. The Orchestrator reads the same sides beside each role when it picks
+one, also for a plan, such as "can only read files, run commands". What you switch here it reads in its next answer. For
+**Use a screen** it reads "open pages" for the browser and "use the computer" for your computer. A tool switched off on the [Tools page](../tools/built-in.md) lights
 no side: no role can use it, and the side says **off on the Tools page**.
 
 In the cell stand the role's name, the first words of what it does, and the model it last ran on, or the rule you set
@@ -136,7 +140,7 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
   ([Tiles on a Native CLI](#tiles-on-a-native-cli)).
 - **Writing means a branch.** A role that can write files or run commands works on a branch of its own. One that can do
   neither looks at the work where it is, and so do the built-in **Reviewer** and **Security reviewer**, their commands
-  too. Beside a role that cannot write files the Orchestrator reads "changes no files" when it picks one.
+  too.
 - **The Orchestrator** comes with every tool. To have it hand every change on, untick **Write files**, **Edit files**
   and **Diagram pictures** on its **Tools** tab. It is then told not to make the change through a command.
 - **A sub-agent has its own role's tools**, also those its opener lacks. MCP servers differ: an agent has none its

@@ -7,7 +7,15 @@ import json
 import pytest
 
 from app.agent.spawn_mixin import CHECK_BESIDE
-from app.agent.words import FAULTS_YOURS, LOOK_AT_IT, OWN_TESTS, REVIEW_YOURS, looked_at
+from app.agent.words import (
+    BRIEF_PROMPT,
+    CAN_OPEN_PAGES,
+    FAULTS_YOURS,
+    LOOK_AT_IT,
+    OWN_TESTS,
+    REVIEW_YOURS,
+    looked_at,
+)
 from app.computer import base as computer
 from app.memory import knows
 from app.teams.roles import RAN
@@ -154,6 +162,20 @@ def test_the_orchestrator_is_told_to_look_and_what_it_has_no_tool_for_is_not_sai
     assert "![Before](.koloni/browser/shots/" in told and "![After](.koloni/browser/shots/" in told
     assert "one sentence per file" in told and "in backticks" in told
     assert [one for one in (REVIEW_YOURS, FAULTS_YOURS) if one not in told] == [word] * bool(word)
+    # which of its roles can try a page, by what each has now: no Reviewer among them
+    who = CAN_OPEN_PAGES.partition("{roles}")[0]
+    can = told.partition(who)[2].partition(".")[0].split(", ")
+    assert ("Tester" in can) == (off != "spawn_agent") and "Reviewer" not in can, can
+
+
+def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_open():
+    assert (
+        "what shows on the screen, be it a page or two, once it is in the project, used by a "
+        in (REVIEW_YOURS)
+    )
+    assert "A small edit needs neither" in REVIEW_YOURS and "wrong or unchecked" in REVIEW_YOURS
+    assert "says it did not check, is still open" in BRIEF_PROMPT
+    assert "give it to a role that can" in BRIEF_PROMPT
 
 
 @pytest.mark.parametrize("role", ["Coder", "Lead"])
