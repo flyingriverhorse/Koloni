@@ -8,10 +8,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
+from sqlalchemy import delete, select
 
 import app.api.projects as projects
 from app.config import load_settings
+from app.db.models import Conversation, Flag, Provider
 from app.llm import catalog, terminal
+from app.llm.model_client import ModelUnavailable, OpenAICompatClient
+from app.llm.providers import FRESH, seed_providers
 from app.main import create_app
 from app.workspace import opening
 from tests.keyed import NO_ORIGIN, OWN, TestClient
@@ -146,6 +151,70 @@ def test_an_install_with_a_message_and_a_local_that_answers_keep_their_default(
     assert order(client)[0] == "Local"
 
 
+def switch(client, name, enabled):
+    pid = next(one["id"] for one in client.get("/api/providers").json() if one["name"] == name)
+    changed = client.patch(f"/api/providers/{pid}", json={"enabled": enabled}, headers=OWN)
+    assert changed.status_code == 200, changed.text
+
+
+def test_a_local_switched_off_is_no_question_and_gives_no_default_away(fresh, clis):
+    switch(fresh, "Local", False)
+    told = steps(fresh)  # (nothing else is on)
+    assert (told["providers"], told["only_seeded"]) == ([], False)
+    mine = {
+        "name": "Mine",
+        "kind": "openai_compat",
+        "base_url": "http://127.0.0.1:9/v1",
+        "default_model": "m",
+    }
+    assert fresh.post("/api/providers", json=mine, headers=OWN).status_code == 201
+    add(fresh, "Claude Code", "claude_cli")
+    clis["claude_cli"] = True
+    assert steps(fresh)["only_seeded"] is False
+    assert order(fresh) == ["Local", "Mine", "Claude Code"]
+
+
+def test_an_install_from_before_is_never_taken_for_a_new_one(fresh, clis):
+    """Its chats may all be deleted and its Local as it was put there: no run says nothing."""
+    add(fresh, "Claude Code", "claude_cli")
+    clis["claude_cli"] = True
+    with fresh.app.state.session_factory() as session:
+        session.delete(session.get_one(Flag, FRESH))  # (a database of before the record)
+        session.commit()
+    assert steps(fresh)["only_seeded"] is False
+    assert order(fresh)[0] == "Local"
+
+
+def test_only_the_first_start_of_a_new_database_is_recorded_as_new(fresh):
+    settings = fresh.app.state.settings
+    with fresh.app.state.session_factory() as session:
+        session.delete(session.get_one(Flag, FRESH))
+        session.commit()
+        seed_providers(session, settings, lambda name: None)
+        assert session.get(Flag, FRESH) is None  # (providers are there: nothing is put there)
+        session.execute(delete(Provider))
+        session.add(Conversation())
+        session.commit()
+        seed_providers(session, settings, lambda name: None)
+        assert session.scalar(select(Provider.name)) == "Local"
+        assert session.get(Flag, FRESH) is None  # (its chats are there)
+
+
+def test_another_programs_page_at_locals_address_is_no_model(fresh, clis, monkeypatch):
+    async def takes_it(self):
+        return None
+
+    async def unreadable(self):
+        raise ModelUnavailable("model server sent an unreadable response")
+
+    monkeypatch.setattr(OpenAICompatClient, "reach", takes_it)
+    monkeypatch.setattr(OpenAICompatClient, "info", unreadable)
+    add(fresh, "Claude Code", "claude_cli")
+    clis["claude_cli"] = True
+    assert steps(fresh)["only_seeded"] is False
+    assert order(fresh)[0] == "Claude Code"
+
+
 # --- the sign-in in a terminal -------------------------------------------------------------------
 
 
@@ -232,6 +301,24 @@ def test_a_new_folder_is_made_where_the_page_said_and_never_over_one(fresh, monk
         assert make(name).status_code == 422, name
     assert make("other", NO_ORIGIN).status_code == 403
     assert [one.name for one in documents.iterdir()] == ["my app"]
+
+
+def test_a_folder_that_could_not_be_opened_leaves_none_and_its_name_free(fresh, monkeypatch):
+    from app.api import first_run
+
+    (Path.home() / "Documents").mkdir(parents=True)
+    made = Path.home() / "Documents" / "shop"
+
+    def refuses(*_):
+        assert made.is_dir()
+        raise HTTPException(422, "it leads to a network path")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(first_run, "create_project", refuses)
+        at = "/api/first-steps/folder"
+        assert fresh.post(at, json={"name": "shop"}, headers=OWN).status_code == 422
+        assert not made.exists()
+    assert fresh.post(at, json={"name": "shop"}, headers=OWN).status_code == 201
 
 
 def test_the_home_folder_is_said_to_be_no_project_before_it_is_pressed(fresh):

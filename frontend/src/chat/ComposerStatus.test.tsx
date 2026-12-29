@@ -92,6 +92,8 @@ test('"is ready" is said only where the model is: else what is missing, which le
   act(() => void useApp.setState({ health: null }))
   expect(line()).toHaveTextContent(/^Orchestrator$/)
   act(() => void health('signed_out'))
+  expect(line()).toHaveTextContent(/^Orchestrator$/) // (the providers are still being read)
+  act(() => useApp.setState({ firstRun: { providers: [], only_seeded: false, make_in: '' } }))
   expect(line()).toHaveTextContent(/^Claude Code is not signed in$/)
   expect(line()).not.toHaveClass('composer-status-ready')
   await userEvent.click(screen.getByRole('button'), { advanceTimers: vi.advanceTimersByTime })

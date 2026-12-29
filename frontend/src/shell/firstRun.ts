@@ -27,9 +27,10 @@ export const onlySeeded = (health: Health | null, told: FirstRun | null) =>
 // shortcut: known by the server's words (llm/model_client.py), as `nextStep` knows it.
 export const unreachable = (health: Health) => !!health.error?.startsWith('model server unreachable')
 
-/** Why nothing can run on it, in a few words; null: it is ready, or not read yet. */
-export function missingOf(health: Health | null, told: FirstRun | null): string | null {
-  if (!health || health.state === 'ready') return null
+/** Why nothing can run on it, in a few words; null: it is ready, or not read yet - before a first answer the first
+ *  steps' reading too: /health alone would name a server KOLONİ put there, or one about to be replaced. */
+export function missingOf(health: Health | null, told: FirstRun | null, answered: boolean): string | null {
+  if (!health || health.state === 'ready' || (!told && !answered)) return null
   if (onlySeeded(health, told)) {
     const out = told?.providers.find(one => one.state === 'signed_out')
     return out ? `${out.name} is not signed in` : 'No AI model yet'
@@ -60,12 +61,19 @@ export const showFirstSteps = () => {
 
 /**
  * How the providers stand, until one is ready and a message was answered: read as the page opens, whenever it is looked at
- * again (a sign-in ends in another window) and as a provider changes. After that /health alone says it, and starts nothing.
+ * again (a sign-in ends in another window) and as a provider changes. After a first answer only while a sign-in may be what
+ * is missing, and once where the first steps are asked for: a server that is down is read by /health, which starts nothing.
  * Answers whether the open folder is empty, for the first job's samples.
  */
 export function useFirstRun(answered: boolean): boolean {
   const ready = useApp(s => s.ready)
-  const unready = useApp(s => !answered || (s.health !== null && s.health.state !== 'ready'))
+  const unready = useApp(
+    s =>
+      !answered ||
+      s.health?.state === 'signed_out' ||
+      s.health?.state === 'unknown' ||
+      (s.stepsAgain && s.firstRun === null),
+  )
   const providers = useApp(s =>
     s.providers
       .map(one => `${one.id} ${one.updated_at}`)

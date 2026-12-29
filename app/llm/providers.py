@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import levels
 from app.config import Settings, is_local
-from app.db.models import Conversation, OwnRequest, Provider, Role
+from app.db.models import Conversation, Flag, OwnRequest, Provider, Role
 from app.executors.host import find_cli
 from app.levels import ELEVATED, FULL_ACCESS
 from app.llm import own_models
@@ -814,6 +814,8 @@ def find_provider(session: Session, name: str) -> Provider | None:
 # Set once a default was taken - by the user, or by KOLONİ on a fresh install (`first_run`): KOLONİ
 # never takes one again.
 DEFAULT_CHOSEN = "default_chosen"
+# Set as a new install's first providers are put there; an install from before it never has it.
+FRESH = "seeded_fresh"
 
 
 def is_seeded(provider: Provider, settings: Settings) -> bool:
@@ -843,6 +845,9 @@ def seed_providers(
     alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
+    # (Chats there: an older install whose providers were all deleted, not a new one.)
+    if session.scalar(select(Conversation.id).limit(1)) is None:
+        session.merge(Flag(name=FRESH, value=""))
     session.add(
         Provider(
             name="Local",

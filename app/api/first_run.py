@@ -3,6 +3,7 @@ CLI's sign-in in a terminal, and a new, empty folder to work in. The user's, fro
 page."""
 
 import asyncio
+import contextlib
 import re
 from pathlib import Path
 
@@ -19,7 +20,14 @@ from app.db.models import Flag, Provider, Run
 from app.llm import standing, terminal
 from app.llm.limits import cli_home
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient
-from app.llm.providers import CLI_NAMES, DEFAULT_CHOSEN, allowed, is_seeded, list_providers
+from app.llm.providers import (
+    CLI_NAMES,
+    DEFAULT_CHOSEN,
+    FRESH,
+    allowed,
+    is_seeded,
+    list_providers,
+)
 from app.shapes.schemas import ProjectIn, ProjectOut
 from app.shapes.schemas_first import FirstStepsOut, NewFolderIn, State
 from app.workspace import not_a_project
@@ -57,27 +65,34 @@ async def _state(request: Request, session: Session, provider: Provider) -> tupl
 
 
 async def _answers(request: Request, provider: Provider) -> bool:
-    """Whether anything answers at a local server's address, whatever it says."""
+    """Whether a model answers at a local server's address, as /health reads it: another program's
+    page there is none."""
     client = request.app.state.providers.client(provider, provider.default_model)
     if not isinstance(client, OpenAICompatClient):
         return True
     try:
         await client.reach()
+        await client.info()
     except ModelUnavailable:
         return False
     return True
 
 
-def _only_seeded(session: Session, settings: Settings, *ran) -> bool:
-    """No default was ever taken and it is the local server KOLONİ put there, on an install with
-    no run - or, given `ran`, with none like that. With none at all it is a fresh one."""
+def _only_seeded(session: Session, settings: Settings, *ran) -> Provider | None:
+    """The default, where it is still the local server KOLONİ put there, switched on, and none was
+    ever taken - on an install recorded as new (`FRESH`: no run is no sign of one, its chats may be
+    deleted) with no run, or, given `ran`, with none like that."""
     first = next(iter(list_providers(session)), None)
-    return (
+    if (
         first is not None
+        and first.enabled is not False
         and is_seeded(first, settings)
+        and session.get(Flag, FRESH) is not None
         and session.get(Flag, DEFAULT_CHOSEN) is None
         and session.scalar(select(Run.id).where(*ran).limit(1)) is None
-    )
+    ):
+        return first
+    return None
 
 
 def _take(session: Session, settings: Settings, provider_id: str) -> None:
@@ -127,8 +142,8 @@ async def first_steps(request: Request, session: Session = Depends(get_session))
         )
     )
     # (A message that failed was no use of it: the page then still asks what the user has.)
-    seeded = _only_seeded(session, settings, Run.status == "completed")
-    seeded = seeded and not await _answers(request, rows[0])
+    first = _only_seeded(session, settings, Run.status == "completed")
+    seeded = first is not None and not await _answers(request, first)
     ready = next((p for p in rows if p.kind in CLI_NAMES and stands[p.id][0] == "ready"), None)
     if seeded and ready:
         _take(session, settings, ready.id)
@@ -186,4 +201,9 @@ def new_folder(
         raise HTTPException(409, f"{folder} is there already: give another name.") from None
     except OSError as exc:
         raise HTTPException(422, f"{folder} could not be made: {exc.strerror or exc}") from None
-    return create_project(ProjectIn(root_path=str(folder)), request, response, session)
+    try:
+        return create_project(ProjectIn(root_path=str(folder)), request, response, session)
+    except HTTPException:
+        with contextlib.suppress(OSError):
+            folder.rmdir()  # (only an empty one goes: the name is free for another try)
+        raise

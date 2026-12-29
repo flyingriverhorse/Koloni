@@ -364,7 +364,7 @@ export function Composer({
   // which does not show the level, in a line of its own.
   const unasked = permissionMode !== null
   // Until a first message was answered, what that means is a sentence, not a warning nobody explained yet.
-  const calm = useCalm(permissionMode, projectId)
+  const calm = useCalm(permissionMode)
   return (
     <div className={compact ? 'composer composer-compact' : 'composer'} {...drop}>
       <Notes
@@ -644,11 +644,11 @@ function PastedNote({
 }
 
 /** Full auto in a sentence, until a first message was answered; null: then, and at another level. */
-const useCalm = (mode: PermissionMode | null, projectId: string | null) =>
+const useCalm = (mode: PermissionMode | null) =>
   useApp(s =>
     mode !== 'full_auto' || answeredOf(s)
       ? null
-      : `Full auto: agents work ${projectId ? 'in this folder ' : ''}without asking each time.`,
+      : 'Full auto: agents change files and run commands on this computer without asking each time.',
   )
 
 /** Over the box: files dropped on it, an error, the month's budget asked about, a reading that failed, Full auto's warning, where the message goes. */

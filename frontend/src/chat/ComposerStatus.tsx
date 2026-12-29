@@ -1,7 +1,7 @@
 import { Stop } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { LiveFacts } from '../agents/LiveFacts'
-import { leadHealth, missingOf, showFirstSteps } from '../shell/firstRun'
+import { answeredOf, leadHealth, missingOf, showFirstSteps } from '../shell/firstRun'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { type ChatStatus, statusOf } from './statusLine'
@@ -30,7 +30,7 @@ interface Props {
 export function ComposerStatus({ conv, opening = false, compact, running, onStop, model }: Props) {
   const status = statusOf(conv)
   const health = useApp(leadHealth)
-  const missing = useApp(s => missingOf(health, s.firstRun))
+  const missing = useApp(s => missingOf(health, s.firstRun, answeredOf(s)))
   if (compact) return null
   const ready = status.tone === 'ready' && health?.state === 'ready'
   return (

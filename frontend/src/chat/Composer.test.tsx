@@ -154,6 +154,13 @@ test('the level shows its short name; its button and tooltip say it in full, and
   )
 })
 
+test('before a first answer Full auto is a calm sentence that still says commands run on this computer', () => {
+  render(<Composer {...props} />)
+  expect(
+    screen.getByText('Full auto: agents change files and run commands on this computer without asking each time.'),
+  ).toBeInTheDocument()
+})
+
 // --- topics (slice 18b) ------------------------------------------------------------------------
 
 // (No line above the box: "New topic" stands beside the model, and says in its tooltip where the message goes.)

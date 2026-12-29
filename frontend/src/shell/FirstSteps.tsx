@@ -4,7 +4,7 @@ import { errorText } from '../api/client'
 import type { FirstRun, FolderBrowse, Health, Provider } from '../api/types'
 import type { Have } from '../models/AddProvider'
 import { paidOf } from '../models/cards'
-import { Copy } from '../models/RunIt'
+import { Commands } from '../models/Setup'
 import { onlySeeded, unreachable } from './firstRun'
 import { FolderBrowser } from './FolderBrowser'
 
@@ -193,10 +193,7 @@ function SignedOut({ health, told, other, onSignIn, onModels }: Way) {
       {how && (opened || !how.terminal) && (
         <div>
           {opened && <p className="muted">No window came up? Run this in your own terminal:</p>}
-          <div className="cli-setup-cmd">
-            <code className="mono">{how.command}</code>
-            <Copy text={how.command} />
-          </div>
+          <Commands told={how} />
         </div>
       )}
     </>

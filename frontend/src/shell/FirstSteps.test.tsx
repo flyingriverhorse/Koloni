@@ -89,6 +89,19 @@ test('where no terminal can be opened, the command stands there to copy', () => 
   expect(button(/^Copy/)).toBeInTheDocument()
 })
 
+test('where Command Prompt needs another command than PowerShell, each says which it is for', () => {
+  const claude = stands('p-cli', 'Claude Code', 'signed_out', false)
+  const sign_in = {
+    command: "& 'C:\\a b\\claude.exe' auth login",
+    cmd: '"C:\\a b\\claude.exe" auth login',
+    terminal: false,
+  }
+  steps({ health: reads('signed_out'), told: told([{ ...claude, sign_in }]) })
+  expect(first()).toHaveTextContent(`PowerShell${sign_in.command}`)
+  expect(first()).toHaveTextContent(`Command Prompt${sign_in.cmd}`)
+  expect(button('Copy the Command Prompt command')).toBeInTheDocument()
+})
+
 test('a terminal that is refused says why beside the button, which can be pressed again', async () => {
   steps({
     health: reads('signed_out'),

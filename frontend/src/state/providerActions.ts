@@ -138,7 +138,8 @@ export function providerActions(
       // (That its history began with nothing in it is no news; why it did not begin is.)
       const git = project.git_start && !project.git_start.includes(' committed 0 files ') ? project.git_start : null
       const said = git ? { project: project.id, said: git } : null
-      set(s => ({ projects: [...s.projects, project], gitSaid: said }))
+      // (One listed already, whose folder was deleted by hand and is made again, is answered as it is.)
+      set(s => ({ projects: [...s.projects.filter(one => one.id !== project.id), project], gitSaid: said }))
       return project
     },
 
