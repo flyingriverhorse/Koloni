@@ -22,7 +22,7 @@ from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import read_record
-from tests.test_board import read_by, written
+from tests.test_board import read_by
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_model_cli import gone
@@ -1159,7 +1159,7 @@ def test_a_note_on_the_notebook_reaches_a_session_with_its_next_result(
         "noted: 1 other agent at work sees this at its next step, if it takes one. "
     )
     by = {x["name"]: x["id"] for x in snap["agents"]}
-    theirs, its = written(snap)
+    theirs, its = snap["board_posts"]
     assert sorted(read_by(snap, theirs)) == sorted([by["Reviewer"], by["Lead"]])
     assert (its["agent_id"], read_by(snap, its)) == (by["Reviewer"], [by["Lead"]])
 
@@ -1208,7 +1208,7 @@ def test_a_session_answering_or_speaking_is_not_handed_the_notebook(
     assert "print('hi')" in read and "shared notebook" not in read
     assert "tabs, not spaces" not in seen["stdin"]
     by = {x["name"]: x["id"] for x in snap["agents"]}
-    (note,) = written(snap)
+    (note,) = snap["board_posts"]
     assert by["Reviewer"] not in read_by(snap, note)
     assert not [
         m for m in snap["messages"] if m["board_post_id"] and m["agent_id"] == by["Reviewer"]

@@ -25,7 +25,7 @@ from tests.keyed import TestClient
 from tests.test_agent_talk import in_project
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import read_record
-from tests.test_board import read_by, written
+from tests.test_board import read_by
 from tests.test_chat_flow import text
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
@@ -1460,7 +1460,7 @@ def test_a_native_agent_that_asks_koloni_for_nothing_never_reads_the_notebook(
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     by = {x["name"]: x["id"] for x in snap["agents"]}
-    (note,) = written(snap)
+    (note,) = snap["board_posts"]
     # the record does not say it read what it was never given
     assert read_by(snap, note) == [by["Lead"]]
     assert not [m for m in snap["messages"] if m["board_post_id"] and m["agent_id"] == by["Coder"]]
