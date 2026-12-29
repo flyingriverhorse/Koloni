@@ -124,7 +124,7 @@ change. If it cannot be written, because `.koloni` is a link, say, the chat says
 A small **Plan** node beside your message says how the plan stands: "being written", "proposed", "approved" or "rejected". Click it to
 read the plan in the Inspector.
 
-While a plan of several steps waits for your yes, its steps stand there as a faded map instead: what goes side by side, what
+While a plan of several steps waits for your yes, its steps stand there as a map instead, in dashed boxes: what goes side by side, what
 waits for what, and who is meant for each. The Orchestrator sends that map with its plan. Where it sent none, or one whose
 numbers are not those of the card's steps, you see the **Plan** node. A step you uncheck on the card stays on the map until you approve.
 

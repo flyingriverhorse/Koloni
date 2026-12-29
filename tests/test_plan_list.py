@@ -422,6 +422,7 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, pro
         }
     )
     cid, run_id = begin(client, project_dir)
+    until_true(lambda: len(model.calls_of.get("Lead", [])) > 4, 20)  # (two agents opened by then)
     held.wait_partial()
     at = {one["name"]: one["step"] for one in agents_of(client, cid)}
     assert at == {"Lead": None, "Coder": 1, "Scout": 2}
@@ -783,9 +784,10 @@ def test_a_step_nobody_said_the_order_of_keeps_the_one_it_was_drawn_in():
     assert plan_list.as_proposed(card[:2], card, card, card) == card[:2]
 
 
+@pytest.mark.parametrize("numbered", [True, False])
 @pytest.mark.parametrize("by", ["Plan first", "agree_first"])
 def test_a_list_sent_anew_before_the_card_has_its_own_numbers(
-    make_client, wait_run, project_dir, by
+    make_client, wait_run, project_dir, by, numbered
 ):
     """Found by a review: merged by its words into the first, a step put in took the number 4, the
     others kept theirs, and the tests stood before the work."""
@@ -796,12 +798,15 @@ def test_a_list_sent_anew_before_the_card_has_its_own_numbers(
     ]
     first = [one | {"id": n} for n, one in enumerate((whole[0], *whole[2:]), 1)]
     first = [one | {"after": [one["id"] - 1] if one["id"] > 1 else []} for one in first]
+    said = [first, whole]
+    if not numbered:  # (as haiku sends them)
+        said = [[{k: v for k, v in one.items() if k != "id"} for one in steps] for steps in said]
     plan = as_left(*words)
     card = [step(call("agree_first", {"way": "plan", "plan": plan}, "a")), text("On its card.")]
     client, model = make_client(
         [
-            step(call("update_plan", {"steps": first}, "u")),
-            step(call("update_plan", {"steps": whole}, "v")),
+            step(call("update_plan", {"steps": said[0]}, "u")),
+            step(call("update_plan", {"steps": said[1]}, "v")),
             *([text(plan)] if by == "Plan first" else card),
             text("Done."),
         ]

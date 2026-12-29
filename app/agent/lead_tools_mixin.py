@@ -299,7 +299,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             on_steps = select(Agent.id).where(Agent.run_id.in_(runs), Agent.step.is_not(None))
             begun = plan_list.begun((*given, *before)) or session.scalar(on_steps.limit(1))
         # (Nobody goes by its numbers yet: a list sent anew has its own.)
-        if self._plans(ctx) or not (approved or begun or all("id" not in one for one in given)):
+        if self._plans(ctx) or not (approved or begun):
             before = []
         if plan_list.nobodys(given, before, approved):
             raise ToolError(plan_list.NO_IDS.format(steps=plan_list.told(before)))
