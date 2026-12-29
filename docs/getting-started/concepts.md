@@ -116,5 +116,5 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 ## Next
 
-- [Which way to work](../agents/which-way.md): the Orchestrator alone, a role you name, candidates or a discussion.
+- [Which way to work](../agents/which-way.md): the Orchestrator alone, a role you name, the best of several ways or a discussion.
 - [Glossary](../reference/glossary.md): every word KOLONİ uses on screen.

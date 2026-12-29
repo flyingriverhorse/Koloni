@@ -205,7 +205,7 @@ test('all tries including earlier rounds keep their own model, times, files, mea
             looked_for: 3,
             misses: [{ number: 2, what: 'Offline', why: 'asks a server' }],
           },
-        } as never),
+        }),
         decided_at: at(8),
       },
     ],

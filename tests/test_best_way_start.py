@@ -1,4 +1,4 @@
-"""The project as it was before the candidates, measured once with the same command
+"""The project as it was before the ways, measured once with the same command
 (`Wish.before`): in a worktree of its own at the commit their branches began from, which goes
 whatever comes."""
 
@@ -8,23 +8,23 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import chat_candidates
-from app.agent.candidates_mixin import OF_THE_START
+from app.agent import best_way
+from app.agent.best_way_mixin import OF_THE_START
 from app.checked.ledger import MEASURE_CALL
 from app.db.models import ToolCall
 from app.git import Refused
 from app.shapes.serialize import merge_out
-from app.teams import evolve
-from app.teams.evolve import Value
+from app.teams import way_values
+from app.teams.way_values import Value
 from app.workspace import copies
 from tests.conftest import Gate
 from tests.kept_helpers import MEASURE
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
-from tests.test_chat_candidates import OWN, back, cards, chat, coder, measured, opened, said, send
+from tests.test_best_way import OWN, back, cards, chat, coder, measured, opened, said, send
 from tests.test_chat_flow import text
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.turn_helpers import judge_says
 
 pytestmark = needs_git
@@ -47,7 +47,7 @@ def at_work(make_client, wait_run, project_dir, script=None, opens=measured):
     wait_run(client, cid, send(client, cid, most=2), 90)
     for gate in gates:
         gate.wait_partial()
-    (wish,) = chat_candidates._wishes(client.app.state.runner).values()
+    (wish,) = best_way._wishes(client.app.state.runner).values()
     return client, cid, wish, gates
 
 
@@ -55,7 +55,7 @@ def ordered(client, gates):
     """Both report at once; their order is said."""
     for gate in gates:
         gate.release()
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 60)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 60)
 
 
 def measures(client) -> list[ToolCall]:
@@ -89,14 +89,14 @@ def test_the_start_is_measured_once_with_what_the_user_had_not_committed(
 ):
     (project_dir / "a.py").write_text("x", encoding="utf-8")
     later = project_dir / "a.py"
-    posted = chat_candidates.asked
+    posted = best_way.asked
 
     def then_changed(*given, **more):
         later.write_text("x" * 7, encoding="utf-8")  # (the user's own, not committed)
         return posted(*given, **more)
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(chat_candidates, "asked", then_changed)
+        patch.setattr(best_way, "asked", then_changed)
         client, cid, wish, gates = at_work(make_client, wait_run, project_dir)
     ordered(client, gates)
     assert wish.before == {MEASURE: Value("7")}, wish.before
@@ -107,20 +107,55 @@ def test_the_start_is_measured_once_with_what_the_user_had_not_committed(
     assert later.read_text(encoding="utf-8") == "x" * 7
 
 
+SHORT = {"number": 1, "why": "it is\n only 5. "}
+MISSED = {"number": 1, "what": "a.py is long", "why": "it is only 5"}
+
+
 @pytest.mark.parametrize(
-    ("given", "kept"),
+    ("given", "its", "other"),
     [
         (
-            {"why": "in the other,\n typing a date erased <b>its</b> day. ", "holds": [2, 1, 2]},
-            {"why": "in the other, typing a date erased <b>its</b> day", "holds": [1, 2]},
+            {
+                "why": "in the other,\n typing a date erased <b>its</b> day. ",
+                "judged": [
+                    {"agent": "coder  2", "misses": []},
+                    {"agent": "Coder", "misses": [SHORT]},
+                ],
+            },
+            {
+                "why": "in the other, typing a date erased <b>its</b> day",
+                "looked_for": 1,
+                "misses": [],
+            },
+            {"looked_for": 1, "misses": [MISSED]},
         ),
-        ({}, {}),
-        ({"why": 7, "holds": [0, "1", True, 9]}, {}),
-        ({"holds": "all"}, {}),
+        ({}, {}, {}),
+        # (Said of one alone: nothing is known of the other. A number that is none of them, or no
+        # list: not said, never "all hold".)
+        (
+            {"judged": [{"agent": "Coder", "misses": [{"number": 1}]}]},
+            {},
+            {"looked_for": 1, "misses": [{**MISSED, "why": None}]},
+        ),
+        (
+            {
+                "why": 7,
+                "judged": [
+                    {"agent": "Coder", "misses": [SHORT, {"number": 9, "why": "x"}]},
+                    {"agent": "Coder 2", "misses": "none"},
+                    {"agent": "Nobody", "misses": []},
+                    {"agent": 3},
+                    "Coder",
+                ],
+            },
+            {},
+            {},
+        ),
+        ({"judged": "all hold"}, {}, {}),
     ],
 )
-def test_the_step_is_given_why_one_was_taken_what_holds_and_the_value_before(
-    make_client, wait_run, project_dir, given, kept
+def test_the_cards_have_why_one_was_taken_what_each_misses_and_the_values(
+    make_client, wait_run, project_dir, given, its, other
 ):
     gates = [Gate(), Gate()]
     take = step(call("take_in", {"agent": "Coder 2", **given}, "t"))
@@ -139,12 +174,12 @@ def test_the_step_is_given_why_one_was_taken_what_holds_and_the_value_before(
     until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 60)
     tried = {name: merge_out(card)["taken"]["tried"] for name, card in cards(client, cid).items()}
     value = {"what": "Length", "before": "1"}
-    assert tried["Coder"] == {"values": [{**value, "now": "5"}], "round": 1, "rounds": 4}
-    its = {"values": [{**value, "now": "30"}], "round": 1, "rounds": 4}
-    assert tried["Coder 2"] == {**its, **kept}
+    of = {"round": 1, "rounds": 4}
+    assert tried["Coder"] == {"values": [{**value, "now": "5"}], **of, **other}
+    assert tried["Coder 2"] == {"values": [{**value, "now": "30"}], **of, **its}
     # take_in takes it in every answer (a CLI's tools stay as at its start), never as required.
     offers = take_ins(model)
-    assert all({"why", "holds"} <= {*one["properties"]} for one in offers)
+    assert all({"why", "judged"} <= {*one["properties"]} for one in offers)
     assert all(one["required"] == ["agent"] for one in offers)
 
 
@@ -162,7 +197,7 @@ def test_two_that_end_together_and_later_rounds_measure_it_once():
     async def none(_child, _commands):
         return None
 
-    wish = chat_candidates.Wish("chat", None, opened=["a", "b", "c"], measure=[("Length", "by")])
+    wish = best_way.Wish("chat", None, opened=["a", "b", "c"], measure=[("Length", "by")])
     copy = SimpleNamespace(names={}, base={})
     runner = SimpleNamespace(
         _copies=dict.fromkeys("abc", copy),
@@ -174,7 +209,7 @@ def test_two_that_end_together_and_later_rounds_measure_it_once():
 
     async def ends(*agents):
         children = [SimpleNamespace(agent_id=one) for one in agents]
-        await asyncio.gather(*(chat_candidates.measured(runner, one, wish) for one in children))
+        await asyncio.gather(*(best_way.measured(runner, one, wish) for one in children))
 
     asyncio.run(ends("a", "b"))
     assert asked == ["a"] and wish.before == {"by": Value("91")}
@@ -200,7 +235,7 @@ def test_the_judges_no_and_a_worktree_git_would_not_make_lose_no_candidate(
     judge_says(monkeypatch, "refuse", only=[MEASURE])
     client, cid, wish, gates = at_work(make_client, wait_run, project_dir)
     ordered(client, gates)
-    assert wish.before[MEASURE] == Value(why=evolve.JUDGED), wish.before
+    assert wish.before[MEASURE] == Value(why=way_values.JUDGED), wish.before
     until_true(lambda: not left(client, project_dir), 60)
     assert any("As they were opened: " in one for one in said(client, cid)), said(client, cid)
 
@@ -216,7 +251,7 @@ def test_one_that_cannot_be_made_is_not_known(make_client, wait_run, project_dir
     monkeypatch.setattr(copies, "make_branch", refused)
     client, cid, wish, gates = at_work(make_client, wait_run, project_dir)
     ordered(client, gates)
-    assert wish.before[MEASURE] == Value(why=evolve.NOT_STARTED)
+    assert wish.before[MEASURE] == Value(why=way_values.NOT_STARTED)
     assert any(", two ways tried" in one for one in said(client, cid))
 
 

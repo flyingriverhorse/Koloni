@@ -6,11 +6,10 @@ opened two."""
 import json
 
 from tests.conftest import Gate, set_settings
-from tests.test_candidates_chat import offered
-from tests.test_candidates_chat_bridge import sent
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
-from tests.test_chat_candidates import OWN, back, coder, opened, repository, send, spawns
-from tests.test_chat_candidates import chat as in_git
+from tests.test_best_way import OWN, back, coder, opened, repository, send, spawns
+from tests.test_best_way import chat as in_git
+from tests.test_best_way_chat import offered
+from tests.test_best_way_chat_bridge import sent
 from tests.test_chat_flow import text
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_session_resume import (
@@ -21,6 +20,7 @@ from tests.test_session_resume import (
 from tests.test_spawn import role_id, step
 from tests.test_spec_and_plan import WAYS
 from tests.test_take_in_scenarios import needs_git
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
 pytestmark = needs_git
 ASKED = "the user asked for the best way (/best) in this message"

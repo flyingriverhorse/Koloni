@@ -1,9 +1,9 @@
-"""The value a measure's command prints (`evolve.value_of`): shown as it is, never read as a
+"""The value a measure's command prints (`way_values.value_of`): shown as it is, never read as a
 number."""
 
 import pytest
 
-from app.teams.evolve import NOTHING_SAID, READS_AS_ORDERS, VALUE_LONG, Value, value_of
+from app.teams.way_values import NOTHING_SAID, READS_AS_ORDERS, VALUE_LONG, Value, value_of
 
 
 @pytest.mark.parametrize(

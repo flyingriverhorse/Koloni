@@ -106,7 +106,7 @@ class Around:
 
     @cached_property
     def _ways(self) -> dict[str, dict[str, list[dict]]]:
-        """By answer that said KOLONİ's facts of candidates under a sentence it kept ("Learned: …",
+        """By answer that said KOLONİ's facts of ways under a sentence it kept ("Learned: …",
         `Message.blocks`): each sentence it kept, by id, with those facts."""
         runs = {one.run_id for one in self._records if one.run_id and one.kind == "tried"}
         said = self._session.execute(
@@ -123,7 +123,7 @@ class Around:
         return {run: kept_ for run, kept_ in found.items() if any(kept_.values())}
 
     def ways(self, record: Memory) -> list[dict]:
-        """The candidates a sentence speaks of, as KOLONİ measured them; [] for none. One the user
+        """The ways a sentence speaks of, as KOLONİ measured them; [] for none. One the user
         said is still true, or corrected, stands in the place of the agent's: it has its facts."""
         said, one = self._ways.get(record.run_id or ""), record
         while said and one.id not in said:

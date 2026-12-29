@@ -28,11 +28,12 @@ they deleted.
 
 ## Version by version
 
-Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3 and 0.2.4. What a later version
+Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4 and 0.2.5. What a later version
 took back is left out.
 
 | Version | What needs you |
 |---|---|
+| [0.2.5](#025) | `/candidates` and `/evolve` are `/best` now. Look at your saved commands that use them, and at a **Measure command** you had set: it is no longer run. |
 | [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
@@ -44,6 +45,17 @@ took back is left out.
 | [0.1.10](#0110) | **Copy the database yourself first**: triggers and more are deleted. |
 | [0.1.8](#018) | Qoder is no longer run. |
 | 0.1.1 to 0.1.7, 0.1.9 | Nothing. |
+
+### 0.2.5
+
+**`/candidates` and `/evolve` are gone: use [`/best`](../use/best-way.md).** A message that still begins with one of them is sent as
+plain text. Change your own commands that use them. For what `/evolve` did, say how far to go: "until it takes under a second".
+
+**The project's Measure command is gone**, and is no longer run. What is measured is said with each `/best`, and the Orchestrator
+picks the command. To have it use yours, name it in the message, or put it into the project's rules. Over the API, a `PATCH` of a
+project with `measure_command` is refused, and a way's `taken.tried` carries `values` in place of `score`.
+
+**The command that measures is judged as any command of an agent's is**, at the level of the chat.
 
 ### 0.2.4
 
@@ -483,7 +495,7 @@ Coming from 0.1.13, keep [a copy of the database](#a-copy-of-your-own) from befo
   commands that named it by its exact name follow. Look at a command that spells it another way: it opens the role that
   kept the name.
 - **Compare (`/compare`) is gone.** An open comparison can still be decided. To try a task several ways, use
-  [candidates](../use/candidates.md).
+  [`/best`](../use/best-way.md).
 
 ### 0.1.11
 

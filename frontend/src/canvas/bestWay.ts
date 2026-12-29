@@ -26,20 +26,14 @@ export interface Crew extends Pick<CrewData, 'round'> {
   ids: string[]
 }
 
-/** shortcut: `looked_for` and `misses` are typed here until the server's own `TriedOut` has them (branch k-en-iyi); take
- *  that one then. */
-type Tried = NonNullable<NonNullable<Merge['taken']>['tried']> & {
-  looked_for?: number | null
-  /** What of it does not hold; null: not said. */
-  misses?: { number: number; what: string; why?: string | null }[] | null
-}
+type Tried = NonNullable<Merge['taken']>['tried']
 
 /** One thing KOLONİ measured of a way, as it stood at one time ("Search time", "1.8 s"). */
 export interface Stood {
   what: string
   value: string
 }
-export const stood = (tried: Tried | null | undefined, when: 'before' | 'now'): Stood[] =>
+export const stood = (tried: Tried | undefined, when: 'before' | 'now'): Stood[] =>
   (tried?.values ?? []).flatMap(one => (one[when] ? [{ what: one.what, value: one[when] }] : []))
 export const told = (all: Stood[]) => all.map(({ what, value }) => `${what}: ${value}`)
 
@@ -49,7 +43,7 @@ export interface Holds {
   whole: string
   misses: string[]
 }
-export function holdsOf(tried: Tried | null | undefined): Holds | null {
+export function holdsOf(tried: Tried | undefined): Holds | null {
   const of = tried?.looked_for
   if (!of || !tried.misses) return null
   const holds = of - tried.misses.length

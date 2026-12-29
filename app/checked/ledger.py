@@ -42,7 +42,7 @@ KEPT = ("applied", "in_copy")
 # (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what was
 # run on that work takes it (`on_the_work`). An old chat's rows are read so still.
 ASIDE_CALL = "koloni_proof_aside_"
-# KOLONİ's measure of a candidate (`_measure`), on record under it: no run of its (`on_the_work`).
+# KOLONİ's measure of a way (`_measure_in`), on record under it: no run of its (`on_the_work`).
 MEASURE_CALL = "koloni_measure_"
 # The tools that read one file, by the argument that names it: KOLONİ's own and Claude Code's.
 # shortcut: Codex reads with commands, Copilot's and agy's reads are not named here; add them by

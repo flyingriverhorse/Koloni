@@ -1,12 +1,12 @@
 """Candidates from the chat, through the real runner with the fake model: only the wish field of
 the app's own page (`MessageIn.candidates`) starts them, never words; the chat's teams sit out the
-wish's turn. The runs themselves: `tests/test_chat_candidates.py` and, with Plan first on,
-`tests/test_plan_candidates.py`; the helpers here are shared by the suite's tests of a recipe's
+wish's turn. The runs themselves: `tests/test_best_way.py` and, with Plan first on,
+`tests/test_best_way_plans.py`; the helpers here are shared by the suite's tests of a recipe's
 pick."""
 
 import time
 
-from app.agent import chat_candidates
+from app.agent import best_way
 from tests.kept_helpers import SCRIPT
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -107,7 +107,7 @@ def test_a_message_that_says_candidates_in_words_starts_none(make_client, wait_r
     cid = chat(client, project_dir)
     run_id = sent(client, cid, "/best 2 x")
     wait_run(client, cid, run_id)
-    assert not chat_candidates._wishes(client.app.state.runner)
+    assert not best_way._wishes(client.app.state.runner)
     assert "for this answer only" not in str(model.calls[0])
 
 

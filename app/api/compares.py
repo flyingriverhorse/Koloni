@@ -1,5 +1,5 @@
 """One message to two models side by side - the comparisons of old chats, read and decided: none
-is started any more (a message's Candidates are the way to try a task several ways). Each side
+is started any more (`/best` is the way to try a task several ways). Each side
 is a turn of the conversation on a model of the user's choosing, at work in a
 working copy of its own (`app.copies`): nothing of either reaches the project. When a side
 is over, what it changed is kept as a kept copy is (`AgentRunner._set_aside`); the user's

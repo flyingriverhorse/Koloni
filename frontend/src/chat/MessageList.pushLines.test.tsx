@@ -6,7 +6,7 @@ import { MessageList } from './MessageList'
 
 // KOLONİ's own lines that stay in sight beside an answer's fold (`UNFOLDED`): a push not sent (`push_ask.NOT_PUSHED`),
 // a force push that dropped commits of the remote's branch (`DROPPED_LINE`), and what the ways at work are
-// compared by, which the user may change while they work (`chat_candidates.STARTED`, `LOOKS`, `LOOKS_NOW`), and KOLONİ's
+// compared by, which the user may change while they work (`best_way.STARTED`, `LOOKS`, `LOOKS_NOW`), and KOLONİ's
 // word on a round of them (`ROUND`) or that none was opened (`NOT_OPENED`, `OTHERS_OPENED`).
 
 const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }

@@ -6,11 +6,11 @@ repository is needed: they change nothing. (An older chat's row of the 0.1.12 pi
 `runs.teams` in 0.2.1.) The texts asserted are written out, not imported, so a change of them is
 seen."""
 
-from app.agent import PLAN_TOOLS, candidates_plans
+from app.agent import PLAN_TOOLS, best_way_plans
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Message
 from tests.test_background_spawn import tool_result
-from tests.test_candidates_chat import chat, send, sent
+from tests.test_best_way_chat import chat, send, sent
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
@@ -22,7 +22,7 @@ WISH = {"most": 2}
 PLAN = "I take Coder 2's plan, the fuller one:\n1. Validate the form.\n2. Show the error."
 REPORTED = "2 of 2 plans reported: Coder, Coder 2."
 APPROVED = "Go ahead: carry out the approved plan below."
-# A plan candidate's own reads beside the plan turn's tools (`candidates_plans.OWN_READS`), and
+# A plan candidate's own reads beside the plan turn's tools (`best_way_plans.OWN_READS`), and
 # the web's that only read (`WEB_READS`).
 READS = {*PLAN_TOOLS, "show", "recall_output", "read_attachment", "web_search", "read_page"}
 
@@ -229,7 +229,7 @@ def registry():
     found |= set(ALL_TOOLS) | set(tools_at_work.AT_WORK_TOOLS)
     # (Dispatched through constants, not by a literal name: `_tool_call_4`'s.)
     found |= set(tools.SERVING_TOOLS) | set(BROWSER_TOOLS)
-    for source in Path(candidates_plans.__file__).parent.glob("*.py"):
+    for source in Path(best_way_plans.__file__).parent.glob("*.py"):
         code = source.read_text(encoding="utf-8")
         found |= set(re.findall(r'request\.name == "(\w+)"', code))
         for listed in re.findall(r"request\.name in \(([^)]*)\)", code):
@@ -267,9 +267,9 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
     web = ("web_search", "read_page")  # (never http_request: it can POST)
     assert (plan_tools, own_reads, opens, web) == (
         PLAN_TOOLS,
-        candidates_plans.OWN_READS,
-        candidates_plans.OPENS,
-        candidates_plans.WEB_READS,
+        best_way_plans.OWN_READS,
+        best_way_plans.OPENS,
+        best_way_plans.WEB_READS,
     )
     reads = {*plan_tools, *own_reads}
     walked = registry()
@@ -279,13 +279,13 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
     # it, a tool added need not raise it.)
     assert len(walked) >= 56 and {"git", "take_in", "write_file", "run_command"} <= walked
     for ctx, allowed in ((lead, reads | set(opens)), (candidate, reads | set(web))):
-        assert set(candidates_plans.allowed(runner, ctx)) == allowed, ctx.role
+        assert set(best_way_plans.allowed(runner, ctx)) == allowed, ctx.role
         for tool in walked - allowed:
-            assert candidates_plans.refuses(runner, ctx, tool), (ctx.role, tool)
+            assert best_way_plans.refuses(runner, ctx, tool), (ctx.role, tool)
         for tool in allowed:
-            assert candidates_plans.refuses(runner, ctx, tool) is None, (ctx.role, tool)
+            assert best_way_plans.refuses(runner, ctx, tool) is None, (ctx.role, tool)
     # (Any other turn - a plain plan turn too: nothing is refused here.)
-    assert candidates_plans.refuses(runner, Ctx("r2", "c", ".", "l", "Lead", (), 0), "git") is None
+    assert best_way_plans.refuses(runner, Ctx("r2", "c", ".", "l", "Lead", (), 0), "git") is None
 
 
 def git_now(repo):

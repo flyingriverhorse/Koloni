@@ -139,8 +139,8 @@ A plan with no list of steps has a **Plan** node beside the Orchestrator instead
 
 ### Several plans to choose from { #several-plans }
 
-With Plan first on, `/candidates` has several agents write a plan each. See
-[Candidates](candidates.md#with-plan-first-on-the-candidates-write-plans).
+With Plan first on, `/best` has several agents write a plan each. See
+[Best way](best-way.md#with-plan-first-on-the-ways-are-plans).
 
 ## Say it in words { #in-words }
 
@@ -170,7 +170,7 @@ command is kept, and the chat says "Reports wait: a plan waits for your word."
 - **Write a new message instead**, and they go into its answer. With Plan first on, they wait for
   your word on the plan.
 
-An `/evolve` round that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
+A round of `/best` that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
 opened before the plan work on; one that asks the Orchestrator something meanwhile is told to go on without an answer.
 
 **What KOLONİ cannot hold here:**

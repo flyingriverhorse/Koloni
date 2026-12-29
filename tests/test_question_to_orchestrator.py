@@ -13,7 +13,7 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import select
 
-from app.agent import candidates_plans, lead_questions
+from app.agent import best_way_plans, lead_questions
 from app.agent.context_mixin import ASK_NOT_REPORT
 from app.agent.ctx import Ctx
 from app.agent.lead_questions import LEAD_ANSWER
@@ -21,7 +21,7 @@ from app.agent.push_words import TOLD, timeline
 from app.db.models import Agent, Message, Question
 from app.judge import injection
 from app.teams.team import quoted
-from tests import test_plan_candidates as plans
+from tests import test_best_way_plans as plans
 from tests.conftest import answer_question, scaled
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
@@ -1165,7 +1165,7 @@ def test_a_plan_turn_does_not_go_on_with_an_earlier_messages_agent(
     planned = plans.asked(client, cid)
     snap = wait_run(client, cid, planned, 60)
     went = result_of(snap, "g1")
-    refused = candidates_plans.EARLIER_AGENT.format(name="Reviewer")
+    refused = best_way_plans.EARLIER_AGENT.format(name="Reviewer")
     assert went["status"] != "succeeded" and refused in str(went["result"]), went
     assert [a["name"] for a in snap["agents"]].count("Reviewer") == 1
 
@@ -1383,7 +1383,7 @@ def test_a_plan_turn_does_not_direct_an_earlier_messages_agent_still_at_work(
     planned = plans.asked(client, cid)
     snap = wait_run(client, cid, planned, 60)
     went = result_of(snap, "m1")
-    refused = candidates_plans.EARLIER_AGENT.format(name="Coder")
+    refused = best_way_plans.EARLIER_AGENT.format(name="Coder")
     assert went["status"] != "succeeded" and refused in str(went["result"]), went
     holder["go"] = True
     settled(client, cid)

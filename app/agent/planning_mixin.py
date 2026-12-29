@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app.agent import asks_open, candidates_plans, plan_document
-from app.agent.chat_candidates import ROUND_WHY
+from app.agent import asks_open, best_way_plans, plan_document
+from app.agent.best_way import ROUND_WHY
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
@@ -58,8 +58,8 @@ HELD = (
 # -, each with its own cards and rules as ever, and the plan's own two. A list of what it may use:
 # a tool added later is not in it unasked.
 PLAN_READS = asks_open.WHILE_ASKED | {
-    *candidates_plans.OWN_READS,
-    *candidates_plans.WEB_READS,
+    *best_way_plans.OWN_READS,
+    *best_way_plans.WEB_READS,
     *("command_output", "view_image", "browser_read", "browser_console", "browser_screenshot"),
     *("agree_first", "update_plan"),
 }
@@ -150,7 +150,7 @@ class PlanningMixin:
                     for one in (s["function"] for s in schemas):
                         if one["name"] == "spawn_agent":
                             one["parameters"]["properties"]["round_why"] = ROUND_WHY
-        if candidates_plans.of(self, ctx.run_id):  # (to say what it looks for in the plans)
+        if best_way_plans.of(self, ctx.run_id):  # (to say what it looks for in the plans)
             schemas.append(TRY_WAYS_SCHEMA)
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:

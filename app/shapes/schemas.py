@@ -1180,7 +1180,7 @@ class MergeTakenOut(BaseModel):
     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-    of a candidate."""
+    of a way."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
@@ -1294,7 +1294,7 @@ class AgentOut(Out):
     task: str | None
     job: str | None = None  # the short name its opener gave the job
     step: int | None = None  # the number of the step it works on, as the Orchestrator said it
-    try_round: int | None = None  # the round of candidates it was opened in; null: it is none
+    try_round: int | None = None  # the round of ways it was opened in; null: it is none
     depth: int
     status: AgentStatus
     report: str | None

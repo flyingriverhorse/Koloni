@@ -1,17 +1,17 @@
 """A message's wish for candidates at send (`post_message`): it fans out agent runs, so it is taken
 only from the app's own page, never read from the message's text, and refused - before anything is
-written - where it cannot run. The runner holds it (`chat_candidates`), never the message's words;
+written - where it cannot run. The runner holds it (`best_way`), never the message's words;
 with Plan first on, `/best` is a plan turn whose candidates write the plans
-(`candidates_plans`)."""
+(`best_way_plans`)."""
 
 from sqlalchemy import func, select
 
-from app.agent import chat_candidates
+from app.agent import best_way
 from app.db.models import Message, Role, Run
 from tests.keyed import NO_ORIGIN
-from tests.test_candidates_chat import OWN, chat, send, sent
-from tests.test_chat_candidates import chat as git_chat
-from tests.test_chat_candidates import said
+from tests.test_best_way import chat as git_chat
+from tests.test_best_way import said
+from tests.test_best_way_chat import OWN, chat, send, sent
 from tests.test_chat_flow import text
 from tests.test_outlive_scenarios import until_true
 from tests.test_take_in_scenarios import needs_git
@@ -49,16 +49,16 @@ def test_refused_without_a_folder_with_now_or_an_orchestrator_that_opens_no_agen
     no_folder = send(client, plain, wish=WISH)
     assert (no_folder.status_code, no_folder.json()["detail"]) == (
         422,
-        chat_candidates.NEEDS_A_FOLDER,
+        best_way.NEEDS_A_FOLDER,
     )
     now = send(client, cid, wish=WISH, now=True)
-    assert (now.status_code, now.json()["detail"]) == (422, chat_candidates.NOT_NOW)
+    assert (now.status_code, now.json()["detail"]) == (422, best_way.NOT_NOW)
     with client.app.state.runner._factory() as session:
         lead = session.scalars(select(Role).where(Role.name == "Lead")).one()
         lead.tools = [tool for tool in lead.tools if tool != "spawn_agent"]
         session.commit()
     no_spawn = send(client, cid, wish=WISH)
-    assert (no_spawn.status_code, no_spawn.json()["detail"]) == (422, chat_candidates.NO_SPAWN)
+    assert (no_spawn.status_code, no_spawn.json()["detail"]) == (422, best_way.NO_SPAWN)
     assert counted(client) == before
 
 
@@ -81,7 +81,7 @@ def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_ru
     run_id = sent(client, cid, wish={"most": 4})
     wait_run(client, cid, run_id)
     # (Taken: its answer opened none of them, and the chat says so - as the turn is let go.)
-    until_true(lambda: chat_candidates.NOT_OPENED in said(client, cid), 10)
+    until_true(lambda: best_way.NOT_OPENED in said(client, cid), 10)
 
 
 @needs_git

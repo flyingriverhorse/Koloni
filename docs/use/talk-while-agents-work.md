@@ -36,7 +36,7 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
     | this answer takes no message now (it writes a plan) | the answer writes a plan ([Plan first](plan-first.md)) |
     | this answer takes no message now (your click started it, not a message of yours) | the answer **Change and redo** started |
     | this answer takes no message now (not one you started) | the answer was not started from your own page |
-    | this answer takes no message now (a comparison) | a side of an old comparison ([Compare is gone](candidates.md#compare-is-gone)) |
+    | this answer takes no message now (a comparison) | a side of an old comparison ([Compare is gone](best-way.md#compare-is-gone)) |
     | it is for another topic | you wrote into another topic, or started a new one |
 
 ### With a CLI as the Orchestrator
@@ -66,7 +66,7 @@ A sub-agent's question goes to the Orchestrator, not to you
 
 ??? note "What does not answer a question"
     - These stay messages of their own, and the question stays open: a message with files, with a role picked for it, with
-      `/candidates` or `/evolve`, for a new or another topic, sent on over the budget, or longer than 4,000 characters.
+      `/best`, for a new or another topic, sent on over the budget, or longer than 4,000 characters.
     - Pasted text answers too, but is marked as pasted. A line with any pasted text in it never counts as your word for a
       push: type that on a line of its own.
     - A role you switched off is not opened because its name stands in a paste. Its name typed by you counts.
@@ -157,7 +157,7 @@ wakes either while **Stop everything** holds, in an archived chat, or after a re
 just before KOLONİ closed.
 
 ??? note "When an answer still waits for its agents"
-    - an answer that writes a plan (its candidates, with `/candidates`),
+    - an answer that writes a plan (its agents, with `/best`),
     - an agent that works in the project itself: git can hold no branch for it, or it is a Reviewer that looks at the
       work there,
     - an agy Orchestrator that only reads.
@@ -272,7 +272,7 @@ data, with secrets masked.
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
 | **agree_first** | Puts its plan or design on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
-| **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
+| **try_ways** | Starts a Best way, where [you asked for it](best-way.md#in-words) |
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |

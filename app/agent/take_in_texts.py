@@ -56,11 +56,32 @@ TAKE_IN_SCHEMA = _fn(
             "description": "Optional, where you chose between several ways: why this one, in one "
             "plain sentence in the user's language.",
         },
-        "holds": {
+        "judged": {
             "type": "array",
-            "items": {"type": "integer"},
-            "description": "Optional, with why: the numbers of the things you look for that hold "
-            "in it, as you judge it.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "agent": {"type": "string", "description": "A way, by its agent's name."},
+                    "misses": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "number": {"type": "integer"},
+                                "why": {
+                                    "type": "string",
+                                    "description": "In a few words, in the user's language.",
+                                },
+                            },
+                            "required": ["number", "why"],
+                        },
+                    },
+                },
+                "required": ["agent", "misses"],
+            },
+            "description": "Optional, where you chose between several ways: each of them, not only "
+            "this one, and by its number each thing you look for that does not hold in it, as you "
+            "judge it; [] where all hold.",
         },
     },
     ["agent"],

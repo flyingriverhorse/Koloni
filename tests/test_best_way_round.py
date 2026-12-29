@@ -1,4 +1,4 @@
-"""A chat's Best way round by round (`app.agent.chat_candidates`), after the slice's
+"""A chat's Best way round by round (`app.agent.best_way`), after the slice's
 review: whether it is done is the Orchestrator's word - another round, or the end -, one alone waits
 for the others of its answer, the user's Stop opens no next round, a candidate declined on its card
 or an agent with no branch leaves the order whole, and the role is held to its switch on the work
@@ -8,13 +8,10 @@ import re
 
 import pytest
 
-from app.agent import chat_candidates
+from app.agent import best_way
 from app.db.models import Agent, Merge, Role
 from tests.conftest import Gate, answer_question, set_settings
-from tests.test_candidates_chat import offered
-from tests.test_candidates_chat_safety import coder_off, writers
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
-from tests.test_chat_candidates import (
+from tests.test_best_way import (
     OWN,
     back,
     cards,
@@ -27,6 +24,8 @@ from tests.test_chat_candidates import (
     send,
     spawns,
 )
+from tests.test_best_way_chat import offered
+from tests.test_best_way_chat_safety import coder_off, writers
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import over
 from tests.test_dropped_call import changed, last, on_the_other
@@ -37,6 +36,7 @@ from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 from tests.test_wake_scenarios import woken_runs
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
 pytestmark = needs_git
 TWO = ", two ways tried"  # (in KOLONİ's order of a round of two)
@@ -89,7 +89,8 @@ def test_a_gamed_value_ends_nothing_and_the_orchestrator_runs_another_round(
     assert first.startswith(f"{R1_OF_2} Length: 1 before; Coder 12, Coder 2 99. As they were"), (
         first
     )
-    assert "it changed a file the measure names: measure.py" in first, first
+    named = "it changed a file the measure names: measure.py"
+    assert named not in lines(client, cid) and named in str(model.calls_of["Lead"]), first
     assert "1 round left. The Orchestrator decides" in first, first
     assert f"Best way: round 2 of 2 opened by the Orchestrator - {why}." in said(client, cid)
     # Round 2 starts from the project as it is: nothing of round 1 was taken in - its measure.py
@@ -98,7 +99,7 @@ def test_a_gamed_value_ends_nothing_and_the_orchestrator_runs_another_round(
         "Best way: round 2, two ways tried. Length: 1 before; Coder 30, Coder 2 20. As"
     ), second
     assert (project_dir / "measure.py").read_text(encoding="utf-8") != "print(99)\n"
-    assert not chat_candidates._wishes(client.app.state.runner)
+    assert not best_way._wishes(client.app.state.runner)
 
 
 def test_the_user_asked_whether_to_go_on_keeps_the_round_open_and_their_yes_opens_the_next(
@@ -131,14 +132,12 @@ def test_the_user_asked_whether_to_go_on_keeps_the_round_open_and_their_yes_open
         return any(one["status"] == "pending" for one in snap["questions"])
 
     until_true(asking, 30)
-    (wish,) = set(map(id, chat_candidates._wishes(client.app.state.runner).values()))
+    (wish,) = set(map(id, best_way._wishes(client.app.state.runner).values()))
     assert not any("ended after round" in line for line in said(client, cid)), lines(client, cid)
     answer_question(client, cid, "yes")
     for at, gate in enumerate(gates[2:], 3):
         gate.wait_partial()
-        assert {id(one) for one in chat_candidates._wishes(client.app.state.runner).values()} == {
-            wish
-        }
+        assert {id(one) for one in best_way._wishes(client.app.state.runner).values()} == {wish}
         back(client, cid, gate, at)
     first, second = orders(client, cid)
     assert "Length: 1 before; Coder 5, Coder 2 12." in first, first
@@ -147,7 +146,7 @@ def test_the_user_asked_whether_to_go_on_keeps_the_round_open_and_their_yes_open
     # What it looks for is what the second round's are given too.
     for name in ("Coder", "Coder 2"):
         assert '1. "a.py is long"' in str(model.calls_of[name][-1])
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
 
 
 def test_an_honest_best_is_taken_in_and_it_ends_with_one_call(make_client, wait_run, project_dir):
@@ -166,7 +165,7 @@ def test_an_honest_best_is_taken_in_and_it_ends_with_one_call(make_client, wait_
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     said_ = lines(client, cid)
     assert "Length: 1 before; Coder 5, Coder 2 100." in said_ and "2 rounds left." in said_, said_
     assert 'Length: "1" before; Coder "5", Coder 2 "100".' in lead_saw(model), lead_saw(model)
@@ -189,7 +188,7 @@ def test_a_round_of_one_is_ordered_and_ends_as_any(make_client, wait_run, projec
     wait_run(client, cid, send(client, cid, most=2), 30)
     gate.wait_partial()
     back(client, cid, gate, 1)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     (order,) = orders(client, cid)
     assert order.startswith("Best way: round 1, one way tried. Length: 1 before; Coder 5."), order
     assert "End your answer with a small table" in lead_saw(model)
@@ -219,7 +218,7 @@ def test_the_users_stop_opens_no_next_round(make_client, wait_run, project_dir):
         assert "Coder 2 ended before its work was done: KOLONİ has no facts on it." in said_, said_
         assert "Length: 1 before; Coder 5." in said_, said_
         assert "One was stopped before its round was done: it ends here." in said_, said_
-        assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)
+        assert not best_way._wishes(client.app.state.runner)  # (the wish is over)
     finally:
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
         gates[1].release()
@@ -256,7 +255,7 @@ def test_a_tester_opened_to_look_at_the_pick_opens_no_round(make_client, wait_ru
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     looks_only(client, cid, model)
     assert "opened by the Orchestrator" not in lines(client, cid), lines(client, cid)
     assert "one way tried" not in lines(client, cid) + str(model.calls)
@@ -275,7 +274,7 @@ def evolved(make_client, wait_run, project_dir, lead, coders, gates):
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     return client, cid, model
 
 
@@ -339,7 +338,7 @@ def test_a_round_forgotten_to_be_asked_for_is_said_so_and_can_be_asked_for_then(
         said(client, cid)
     )
     _first, second = orders(client, cid)
-    assert TWO in second and "Coder 3 made it 40." in second, second
+    assert TWO in second and "Coder 3 40." in second, second
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Coder 2"], rounds["Coder 3"]) == ([1, None], [1, 2], [2])
 
@@ -394,7 +393,7 @@ def test_it_waits_for_every_agent_opened_beside_it_and_then_ends(
     for at, gate in enumerate(gates[:3], 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    (wish,) = chat_candidates._wishes(client.app.state.runner).values()
+    (wish,) = best_way._wishes(client.app.state.runner).values()
     assert wish.deciding and ENDED.format(n=1) not in lines(client, cid), lines(client, cid)
     gates[3].wait_partial()
     if last == "is stopped":  # (it wakes no answer: the last one's words stand)
@@ -403,7 +402,7 @@ def test_it_waits_for_every_agent_opened_beside_it_and_then_ends(
         assert client.post(f"/api/agents/{tester}/stop", headers=OWN).status_code == 204
     else:
         back(client, cid, gates[3], 4)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     why = "I wait for the Tester" if last == "is stopped" else "30 is enough"
     assert f"{ENDED.format(n=1)} - {why}." in said(client, cid), lines(client, cid)
 
@@ -433,7 +432,7 @@ def test_an_answer_begun_by_another_message_may_open_the_next_round(
     run_id = say(client, cid, "what is in here?")
     held.wait_partial()
     gates[1].release()
-    until_true(lambda: chat_candidates.waits(client.app.state.runner, cid), 30)
+    until_true(lambda: best_way.waits(client.app.state.runner, cid), 30)
     held.release()
     wait_run(client, cid, run_id, 60)
     assert "Best way: round 2 of 2 opened by the Orchestrator - 30 is not enough." in (
@@ -443,7 +442,7 @@ def test_an_answer_begun_by_another_message_may_open_the_next_round(
     for at, gate in enumerate(gates[2:], 2):
         gate.wait_partial()
         back(client, cid, gate, at)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
 
 
 ALONE = "It is the only one opened so far. Open another to go on, or end your answer"
@@ -482,7 +481,7 @@ def test_a_candidate_over_before_the_next_is_opened_in_the_same_answer_waits_for
     wait_run(client, cid, run_id, 30)
     gates[1].wait_partial()
     gates[1].release()
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     assert rounds_of(client, cid)["Coder 2"] == [1], (rounds_of(client, cid), lines(client, cid))
     (order,) = orders(client, cid)
     # (What was seen of it outlives its own end: the answer it was opened in is over by now.)
@@ -513,7 +512,7 @@ def test_a_candidate_over_in_its_own_answer_that_none_joins_is_its_round(
     until_true(lambda: OVER[alone] in lines(client, cid), 30)
     held.release()
     wait_run(client, cid, run_id, 30)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     (order,) = orders(client, cid)
     assert ", one way tried." in order, order
     if alone == "finishes":
@@ -565,7 +564,7 @@ def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
     until_true(lambda: "looked at Coder 2's work" in lines(client, cid), 30)
     assert not orders(client, cid), lines(client, cid)
     gates[2].release()
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     (order,) = orders(client, cid)
     assert "Length: 1 before; Coder 40, Coder 2 30." in order, order
     assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
@@ -575,7 +574,7 @@ def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
 def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     make_client, wait_run, project_dir, goes
 ):
-    # (Its card, and so the Canvas' table, had the 5 of before.)
+    # (Its card, and so the Canvas' table, had the 5 of before.) What was judged of it goes too.
     gates = [Gate(), Gate(), Gate()]
     more = coder(40, gates[2])
     client, model = make_client(
@@ -590,24 +589,29 @@ def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     )
     cid = chat(client, project_dir)
 
-    def values():
+    def values(judged=None):
         with client.app.state.session_factory() as session:
             cards = [
-                (one.taken or {}).get("tried")
+                one
                 for one in session.query(Merge).join(Agent, Agent.id == Merge.agent_id)
-                if session.get(Agent, one.agent_id).name == "Coder"
+                if session.get(Agent, one.agent_id).name == "Coder" and "tried" in (one.taken or {})
             ]
-        return {value["now"] for one in cards if one for value in one["values"]}
+            for one in cards if judged else ():
+                one.taken = {**one.taken, "tried": {**one.taken["tried"], **judged}}
+            session.commit()
+            cards = [one.taken["tried"] for one in cards]
+        assert judged or not any("misses" in one or "looked_for" in one for one in cards), cards
+        return {value["now"] for one in cards for value in one["values"]}
 
     wait_run(client, cid, send(client, cid, most=2), 30)
     gates[0].wait_partial()
     back(client, cid, gates[0], 1)
-    assert values() == {"5"}
+    assert values() == {"5"} == values(judged={"looked_for": 1, "misses": []})
     gates[1].release()
     if goes == "well":
         gates[2].wait_partial()
         assert values() == {None}
-        ways = chat_candidates._ordered(client.app.state.runner)[cid].ways
+        ways = best_way._ordered(client.app.state.runner)[cid].ways
         kept = {one["name"]: one["values"] for one in ways}
         assert kept == {"Coder": [], "Coder 2": ["Length 30, 1 before"]}
         gates[2].release()
@@ -655,7 +659,7 @@ def test_an_agent_opened_beside_one_the_user_sends_on_is_no_candidate(
     order = next(one for one in said(client, cid) if one.startswith(R1_OF_2))
     assert "Length: 1 before; Coder 40, Coder 2 30." in order, order
     # (Nor does the round wait for its work, which is none of it.)
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     gates[3].release()
     until_true(lambda: all(one.status == "completed" for one in woken_runs(client, cid)), 30)
 
@@ -680,15 +684,13 @@ def test_an_answer_that_only_sent_one_on_may_start_ways_of_its_own(
     wait_run(client, cid, send(client, cid, most=2), 30)
     gates[0].wait_partial()
     back(client, cid, gates[0], 1)
-    ((first, wish),) = chat_candidates._wishes(client.app.state.runner).items()
+    ((first, wish),) = best_way._wishes(client.app.state.runner).items()
     later = say(client, cid, "send Coder on, and do b.py the best way")
     gates[2].wait_partial()
     gates[2].release()
     wait_run(client, cid, later, 30)
     assert "Best way started by the Orchestrator. It looks for: 1. " in lines(client, cid)
-    assert wish.looks_for == ["a.py is long"] and first in chat_candidates._wishes(
-        client.app.state.runner
-    )
+    assert wish.looks_for == ["a.py is long"] and first in best_way._wishes(client.app.state.runner)
     gates[1].release()
     until_true(lambda: R1_OF_2 in lines(client, cid), 30)
 
@@ -722,7 +724,7 @@ def test_a_stop_of_one_sent_on_ends_the_round_and_no_more(make_client, wait_run,
     stop = f"/api/agents/{coder_id}/stop" if alone else "/api/hold"
     assert client.post(stop, headers=OWN).status_code in (200, 204)
     try:
-        until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+        until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
         (order,) = [one for one in said(client, cid) if one.startswith(R1_OF_2)]
         cut = "One was stopped before its round was done"
         assert (cut in order, "2 rounds left" in order) == (not alone, alone), order
@@ -807,7 +809,7 @@ def test_the_stop_of_a_later_answer_ends_the_round_of_the_one_it_sent_on(
     gates[1].release()
     until_true(lambda: "looked at Coder 2's work" in lines(client, cid), 30)
     assert client.post(f"/api/runs/{later}/cancel", headers=OWN).status_code == 202
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     (order,) = [one for one in said(client, cid) if one.startswith(R1_OF_2)]
     assert "One was stopped before its round was done" in order, order
 
@@ -851,9 +853,9 @@ def test_a_later_round_of_one_candidate_ends_with_it(make_client, wait_run, proj
     )
     assert rounds_of(client, cid)["Coder"] == [1, 2]
     _first, second = orders(client, cid)
-    assert second.startswith("Best way: round 2, one way tried. Length: 1 before"), second
+    assert second.startswith("Best way: round 2, one way tried."), second
     if finishes:
-        assert "Coder made it 40." in second and "1 round left" in second, second
+        assert "Length: 1 before; Coder 40." in second and "1 round left" in second, second
         assert ENDED.format(n=2) in lines(client, cid), lines(client, cid)
     else:
         assert "Coder is out" in second and "it ends here" in second, second
@@ -886,9 +888,9 @@ def test_one_that_looks_or_has_no_branch_takes_no_candidates_place_and_working_r
     for gate in gates:
         gate.wait_partial()
         gate.release()
-    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 60)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 60)
     (order,) = orders(client, cid)
-    assert TWO in order and "Length: 1 before; Coder 5, Worker 30." in order, order
+    assert TWO in order and "Coder (1 file, +1 −1); Worker (1 file, +1 −1)." in order, order
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Worker"], rounds["reader"]) == ([1], [1], [None]), rounds
     looks_only(client, cid, model)
@@ -903,7 +905,7 @@ def test_which_roles_only_look(make_client):
         session.add(Role(name="My builder", kind="build", tools=run))
         session.commit()
         names = [one.name for one in session.query(Role)]
-        looks = {name for name in names if chat_candidates._only_looks(session, name)}
+        looks = {name for name in names if best_way._only_looks(session, name)}
     assert looks == {"Tester", "Reviewer", "Security reviewer", "My checker"}, names
 
 
@@ -954,4 +956,4 @@ def test_a_wish_turns_candidates_are_held_to_the_roles_switch_on_the_work_path(
     ],
 )
 def test_a_long_why_is_cut_between_two_words(said, shown):
-    assert chat_candidates._why(said) == shown
+    assert best_way._why(said) == shown

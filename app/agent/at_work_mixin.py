@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select, update
 
-from app.agent import candidates_plans, chat_candidates, lead_questions
+from app.agent import best_way, best_way_plans, lead_questions
 from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
@@ -153,7 +153,7 @@ class AtWorkMixin:
         # `LimitsMixin`'s: since when nothing of each agent's work moved by its own clock
         # (`_agent_moved`).
         self._agent_stamps: dict[str, datetime] = {}
-        # The chat -> its turn whose message asked for candidates, while it runs
+        # The chat -> its turn whose message asked for ways, while it runs
         # (`ChatRowsMixin._wish_begins`).
         self._wish_turns: dict[str, str] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
@@ -620,7 +620,7 @@ class AtWorkMixin:
         """`_see_through_run`'s work."""
         async with self._working(child, queued=True):
             self._set_agent(ctx.cid, child.agent_id, status="running", started_at=now())
-            child, why = candidates_plans.held(self, child)  # (a plan's candidate only reads)
+            child, why = best_way_plans.held(self, child)  # (a plan's agent only reads)
             if why:
                 return "failed", why
             try:
@@ -631,7 +631,7 @@ class AtWorkMixin:
                 if child.agent_id not in self._stopped_one:
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
-            await chat_candidates.measures(self, child, ended)
+            await best_way.measures(self, child, ended)
             return ended, error
 
     def _background_offered(self: "AgentRunner", ctx: Ctx) -> bool:
@@ -661,7 +661,7 @@ class AtWorkMixin:
         False: no such call, it runs as any other."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
             return False
-        if candidates_plans.of(self, ctx.run_id):
+        if best_way_plans.of(self, ctx.run_id):
             return None
         try:
             asked = parse_arguments(request.arguments)

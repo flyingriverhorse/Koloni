@@ -13,7 +13,7 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.agent import chat_candidates
+from app.agent import best_way
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
 from app.agent.living_mixin import USERS_STOP
 from app.agent.summary import _became, _hand_on
@@ -309,9 +309,9 @@ class MemoryMixin:
                     checked_how=checked,
                 )
                 told = learned.told(session, note, ctx.folder)
-                # (KOLONİ's own facts of the candidates it speaks of, by code: `around.Around.ways`)
-                ways = chat_candidates.tried(self, session, ctx, asked.kind, asked.about_key)
-                told += chat_candidates.KEPT_TOLD if ways else ""
+                # (KOLONİ's own facts of the ways it speaks of, by code: `around.Around.ways`)
+                ways = best_way.tried(self, session, ctx, asked.kind, asked.about_key)
+                told += best_way.KEPT_TOLD if ways else ""
                 # (a Windows path as it is written: not each `\\` twice)
                 line = "Learned: " + quoted(note.text).replace("\\\\", "\\")
                 note_id = note.id
@@ -464,7 +464,7 @@ class MemoryMixin:
                 self._reply_turn_start(ctx, target, kind)
                 self._in_reply.add(target.agent_id)
                 status, error = await self._run_child(turn)
-                await chat_candidates.measures(self, turn, status)
+                await best_way.measures(self, turn, status)
             reply = self._last_text(
                 target.agent_id, final_only=status == "completed", after=inbound_id
             )
@@ -490,7 +490,7 @@ class MemoryMixin:
                 )
             if kind == "continue" and not began:  # (cut in line for its place: over, as it was)
                 self._set_agent(ctx.cid, target.agent_id, status=previous)
-            self._candidate_cut(ctx, target)
+            self._way_cut(ctx, target)
             raise
         finally:
             self._in_reply.discard(target.agent_id)
@@ -507,18 +507,18 @@ class MemoryMixin:
         done_well = status == "completed"
         status, result = self._reply_turn_result(ctx, target, kind, status, error, reply, found)
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
-        # (A candidate sent on: KOLONİ's new measure of it, and the round's order it held up.)
-        looked = chat_candidates.after(self, target, done_well)
+        # (A way sent on: KOLONİ's new measure of it, and the round's order it held up.)
+        looked = best_way.after(self, target, done_well)
         return status, result + became + _hand_on(found) + looked
 
-    def _candidate_cut(self: "AgentRunner", ctx: Ctx, target: Ctx) -> None:
-        """A candidate whose work was cut (`chat_candidates.after`). By the turn's Stop, or by Stop
+    def _way_cut(self: "AgentRunner", ctx: Ctx, target: Ctx) -> None:
+        """A way whose work was cut (`best_way.after`). By the turn's Stop, or by Stop
         everything past its answer (`stop_living`, which halts none), its round is over. Stopped
         alone, or its CLI let go of the call it hung on, the round goes on: its opener is told what
         came of it."""
         why = self._stopped_one.get(target.agent_id)
         every = why == USERS_STOP and target.agent_id not in self._halted or self._turn_ends(ctx)
-        looked = chat_candidates.after(self, target, False, stopped=every)
+        looked = best_way.after(self, target, False, stopped=every)
         if looked and not every:
             self._send(ctx, ctx, looked.strip(), delivered=False, koloni=True)
 
@@ -549,7 +549,7 @@ class MemoryMixin:
         """`_reply_turn`, in its place: it is at work - going on, with its copy given back
         first where one is kept for it."""
         if kind == "continue":
-            chat_candidates.goes_on(self, target, target.agent_id)
+            best_way.goes_on(self, target, target.agent_id)
             self._set_agent(ctx.cid, target.agent_id, status="running", error=None, ended_at=None)
             # (Only its own: a sub-agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id

@@ -41,7 +41,7 @@ KOLONİ's own words, as they appear on screen.
 **Best way**
 : `/best` before a message: the Orchestrator has several agents of one role each do the whole task their own way, each on
   a branch of its own, and takes in the one it judges best. It may run another round, or ask you first. See [Best
-  way](../use/candidates.md).
+  way](../use/best-way.md).
 
 **Branch (an agent's) and its card**
 : Each agent the Orchestrator opens works on a git branch of its own, `koloni/coder-3f2a91`, in a folder of its
@@ -289,7 +289,8 @@ Still met in old chats and in the [upgrade notes](upgrade-notes.md):
 | Word | What it was |
 |---|---|
 | **Always run** | Until 0.2.1, a button on a command's card that kept a rule for that chat. A page's scripts still have an **Always run in this chat** of their own ([Workspace](../use/workspace.md)). |
-| **Compare** | Until 0.1.12, one message to two models side by side. Now: [Candidates](../use/candidates.md). |
+| **Candidates**, **Evolve** | Until 0.2.5, one task tried several ways, once or round after round. Now: [Best way](../use/best-way.md). |
+| **Compare** | Until 0.1.12, one message to two models side by side. Now: choose the other model in the chat's model picker and ask again. |
 | **Room** | Until 0.1.10, several agents at work in one working copy. Now: a [discussion](../agents/discussions.md), or sub-agents. |
 | `run_checks` | Until 0.2.1, KOLONİ's own run of the tests and an answer's **Checked** section. Now the Orchestrator runs the project's tests and says what ran. |
 
