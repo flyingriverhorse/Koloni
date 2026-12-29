@@ -62,7 +62,7 @@ Now both are empty, and the Orchestrator decides how many a job needs.
 
 - If yours was exactly 6 or exactly 2, the update takes that limit off, also where you had chosen that number yourself. Set
   it again in Settings › **Limits and money** if you want it. Any other number stays.
-- Each provider's own limit still holds: at first 3 agents at the same time on a CLI and 8 on a service.
+- Each provider's own limit still holds: [At most this many agents at once](../models/providers.md#the-provider-window).
 - Nothing else limits what one answer spends at first. **Tokens one message's work may take**, on the same page, does.
 
 **Change and redo** is gone from **Decided for you**. Such an answer has only **OK**: to change it, write what you want in its chat.

@@ -356,7 +356,7 @@ function Team({ values }: PictureProps) {
             At most <b>{times(per, 'sub-agent')}</b>
           </>
         )}
-        {(per !== null || most !== null) && (
+        {most !== null && (
           <>
             , <b>{together}</b> at the same time
           </>

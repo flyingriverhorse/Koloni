@@ -214,8 +214,9 @@ its [Limits](models/limits.md) tab.
 | **A background agent runs at most** | A last resort: a background agent is stopped after this long however it goes. Its work is kept. 1 to 72 hours. Empty: no limit. | 8 |
 
 - Messages you send with **Send now** count in **Agents at the same time** and **Sub-agents per request**. Each provider
-  has its own limit on agents too, which holds with these two empty: at first 3 at the same time on a CLI and 8 on a
-  service, in all chats together ([At most this many agents at once](models/providers.md#the-provider-window)).
+  has its own limit on agents too, which holds with these two empty, in all chats together
+  ([At most this many agents at once](models/providers.md#the-provider-window)). Where agents wait for it, an
+  Orchestrator goes before the sub-agents.
 - A background agent is one that works on after the Orchestrator's answer, such as work you
   [leave running](automation/overnight.md).
 - **Stuck after** does not run out while a command or model step is under way. For a CLI run Native, the hours are the only clock.

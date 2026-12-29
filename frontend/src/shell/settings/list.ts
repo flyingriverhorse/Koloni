@@ -410,7 +410,7 @@ const LIMITS: Setting[] = [
     says: () => 'In one answer. Agents on a CLI spend your subscription together.',
     // (Above 8 it is said, not refused: the user may take the risk, 25 Oct.)
     note: value => Number(value) > 8 && 'This may strain this computer and your subscription.',
-    more: 'In one answer, over all providers. Empty, only each provider’s own limit holds, in its window: 3 at the same time for a CLI and 8 for a service until you change it.',
+    more: 'In one answer, over all providers. Empty, only each provider’s own limit holds, set in its window.',
     doc: GUIDE.settingsLimits,
     control: 'number',
     numbers: { low: 1, high: 32, empty: 'No limit' },

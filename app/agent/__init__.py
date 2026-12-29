@@ -765,7 +765,7 @@ class AgentRunner(
         # run id -> the places for agents at work at the same time; who holds one
         self._slots: dict[str, asyncio.Semaphore] = {}
         self._placed: set[str] = set()
-        # The agents waiting for room, in the order they came: their project, or their
+        # The agents waiting for room, in the order they stand: their project, or their
         # provider, has as many at work as the user lets it (`max_agents`, `max_running`).
         self._line_up: list[tuple[Ctx, asyncio.Future[None]]] = []
         # agent id -> how many words of the user's (a decision, an answer) it waits for

@@ -390,7 +390,7 @@ test('with no limit the fields say so, and the picture names no number that is n
   expect(team()!.querySelectorAll('.st-at-work')).toHaveLength(3)
   await write('Agents at the same time', '')
   await write('Sub-agents per request', '4')
-  expect(team()).toHaveTextContent(/^At most 4 sub-agents, 4 at the same time\./)
+  expect(team()).toHaveTextContent(/^At most 4 sub-agents\. A dot/)
 })
 
 test('a cell of the picture goes to its setting, a folded one’s fold open; looking at a row lights its cell', async () => {

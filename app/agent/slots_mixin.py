@@ -33,6 +33,14 @@ def turn_places(session) -> asyncio.Semaphore:
     return asyncio.Semaphore(app_settings(session).spawn_max_parallel or sys.maxsize)
 
 
+def _stands(line: list[Ctx], ctx: Ctx) -> int:
+    """Where in line an agent that comes now stands: an Orchestrator before every sub-agent (one
+    chat's many would keep another's answer waiting), else last."""
+    if ctx.depth:
+        return len(line)
+    return next((at for at, one in enumerate(line) if one.depth), len(line))
+
+
 class SlotsMixin:
     """The agent runner's part that decides which agents hold a place to work now."""
 
@@ -55,7 +63,7 @@ class SlotsMixin:
             self._set_agent(ctx.cid, ctx.agent_id, status="queued")
         await slots.acquire()
         came: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-        self._line_up.append((ctx, came))
+        self._line_up.insert(_stands([one for one, _came in self._line_up], ctx), (ctx, came))
         try:
             self.let_in()
             if not came.done():
@@ -172,7 +180,7 @@ class SlotsMixin:
         return {"provider": ctx.provider, "at_work": at_work, "most": most}
 
     def _fit(self: "AgentRunner", line: list[Ctx], most: int | None, each: dict) -> list[bool]:
-        """For each of these agents, in the order they came: whether there is room for
+        """For each of these agents, in the order they stand in line: whether there is room for
         it now in KOLONİ and on its provider. Counted from who holds a place - there is
         no second count - and from the room kept for those before it.
 
@@ -180,7 +188,7 @@ class SlotsMixin:
         limit - unless KOLONİ's agents on its provider, at work or keeping a place, already
         are as many as the provider lets work (when one of them leaves, both come free at
         once) - and a place on its provider only once KOLONİ has room for it. So nobody
-        who came later takes what it waits for; those waiting for one provider never keep
+        behind it takes what it waits for; those waiting for one provider never keep
         more of KOLONİ than that provider can use; and an agent KOLONİ has no room for keeps
         nobody off its provider."""
         count: Counter = Counter()
@@ -212,15 +220,16 @@ class SlotsMixin:
             most, each = self._limits([*waiting, ctx])
         except Exception:
             return True
-        return not self._fit([*waiting, ctx], most, each)[-1]
+        at = _stands(waiting, ctx)
+        return not self._fit([*waiting[:at], ctx, *waiting[at:]], most, each)[at]
 
     def let_in(self: "AgentRunner") -> None:
-        """Give the agents waiting for room their places, in the order they came, as far
-        as there is room now: whenever an agent leaves its place, and when the user
-        changes a limit. (No await between looking and placing: nobody slips in.)
+        """Give the agents waiting for room their places, in the order they stand in line
+        (`_stands`), as far as there is room now: whenever an agent leaves its place, and when
+        the user changes a limit. (No await between looking and placing: nobody slips in.)
 
         An agent that has to stay in line keeps room for itself (`_fit` says which):
-        nobody who came later takes what it waits for. (Without that, an agent under
+        nobody behind it takes what it waits for. (Without that, an agent under
         two limits never found both free at once - whenever one had room, a later agent
         took it.) Whoever needs none of that room goes in at once.
 
