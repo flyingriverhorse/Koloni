@@ -17,7 +17,7 @@ from app import git
 from app.db.models import FileChange, Message, Run, ToolCall
 from app.db.work_words import sent_into_work
 from app.shell.command_facts import context_fact
-from app.shell.commands import deletes as deletes_files
+from app.shell.command_facts import deletes as deletes_files
 from app.shell.commands import only_reads
 from app.toolbox.tools import WRITE_TOOLS
 from app.workspace import MAX_WRITE_BYTES, sha256_text

@@ -29,6 +29,8 @@ from app.shell.commands import (
     _as_read,
     _commands_in,
     _outside,
+    _readings,
+    _reasons,
     _sets_identity,
     _stops_by_name,
     _stops_koloni,
@@ -138,6 +140,12 @@ def too_long(command: str) -> list[tuple[str, str]]:
     if len(command) <= MOST_READ:
         return []
     return [("unread", TOO_LONG.format(length=len(command), most=MOST_READ))]
+
+
+def deletes(command: str) -> bool:
+    """Whether a part of a line deletes files, as far as `harms` reads it."""
+    reasons = (said for line in _readings(command) for said in _reasons(line, False))
+    return any(said.startswith("Deletes") for said in reasons)
 
 
 def look_cut(what: str) -> tuple[str, str]:
