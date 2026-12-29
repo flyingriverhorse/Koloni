@@ -134,7 +134,18 @@ def where(project: Path) -> dict | None:
     shortcut: a project in a subfolder of a repository shows no git, as it is offered no
     commit (`repository`); read the repository above it if users of monorepos miss it."""
     try:
-        return core._where(project, *core._looking(project))
+        return core.looked(project)
+    except core.NotInTime:
+        return None
+
+
+def looked(project: Path, seconds: float | None = None) -> dict | None:
+    """`where`, but `NotInTime` where git did not answer in time (`seconds`, else LOOK_SECONDS):
+    whether the project shows git is not known then, and None says it shows none."""
+    try:
+        return core._where(project, *core._looking(project, seconds=seconds))
+    except core.NotInTime:
+        raise
     except core.Refused:
         return None
 

@@ -1466,12 +1466,12 @@ class AgentRunner(
     def _no_branch_here(self, ctx: Ctx) -> str | None:
         """Why this agent may not name the git branch one works on (spawn_agent's `on_branch`);
         None where it may - the Orchestrator of a turn not on a branch already, where git holds one
-        (`_git_holds`)."""
+        (`_git_holds`), or did not answer yet (`_spawn_where` looks again)."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
-        seen = self._git_at.get(ctx.run_id)
-        if seen is None:
-            return f"the project is not the top folder of a git repository: {NO_BRANCH_ASK}"
+        if not (seen := self._git_seen(ctx.run_id)):
+            no = f"the project is not the top folder of a git repository: {NO_BRANCH_ASK}"
+            return None if self._git_unread(ctx.run_id) else no
         if not seen["branch"]:
             return f"HEAD is detached (on no branch): {NO_BRANCH_ASK}"
         return None if seen["head"] else f"the project has no commit yet: {NO_BRANCH_ASK}"
@@ -1553,7 +1553,7 @@ class AgentRunner(
         )
         # And the branch it was made on, for its Take in card. shortcut: the branch as the turn
         # began (`_git_start`); an agent's own switch earlier in it is not seen.
-        if made is not None and (seen := self._git_at.get(ctx.run_id)):
+        if made is not None and (seen := self._git_seen(ctx.run_id)):
             where["branch"] = seen["branch"] or None
         if made is not None and made.branch:  # (the git map names its agent)
             # (And where it was made from, and - opened again - where it stopped: `_branch_again`.)
@@ -2995,7 +2995,7 @@ class AgentRunner(
         """Why a command in a working copy is asked at every level (`copy_reason`): `own` its
         tree (None: not made yet), `cwd` where in it the command runs (None: not known) - beside
         the project's worktrees as git listed them as the turn began (`_git_start`)."""
-        seen = self._git_at.get(ctx.run_id) or {}
+        seen = self._git_seen(ctx.run_id) or {}
         return copy_reason(
             command,
             linked,

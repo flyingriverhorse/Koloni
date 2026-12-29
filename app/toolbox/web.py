@@ -18,6 +18,7 @@ import html
 import http.client
 import ipaddress
 import json
+import logging
 import os
 import re
 import shutil
@@ -36,6 +37,8 @@ from html.parser import HTMLParser
 from urllib.parse import SplitResult, parse_qs, quote, unquote_plus, urlencode, urljoin, urlsplit
 
 from app.llm.model_client import ModelUnavailable
+
+log = logging.getLogger(__name__)
 
 # For one whole exchange: connecting, the handshake, the headers and the body together.
 TIMEOUT = 30.0
@@ -260,14 +263,28 @@ async def cli_search(query: str, agy: bool = False) -> tuple[str, list[dict]] | 
 readers: Callable[[], list] = list
 
 
+# After this long with no page read, no other CLI is asked: each has 120 s, and a page three of them
+# were asked for one after the other came after 4 min 24 s (29 Dec 2026).
+READ_PATIENCE = 45.0
+
+
 async def cli_read(url: str, question: str) -> tuple[str, str] | None:
     """Ask a CLI the user has set up (Claude Code, Codex; Copilot last) to read the page at `url`
     for `question`: which one answered, and what its model made of the page. None when there is
-    none, or none answered with the page read and nothing else done (`model_cli_read._Reads`)."""
+    none, none answered with the page read and nothing else done (`model_cli_read._Reads`), or
+    READ_PATIENCE is over when one gives up."""
+    began = time.monotonic()
     for client in await asyncio.to_thread(readers):
-        with contextlib.suppress(Exception):
+        why = "no page read"
+        try:
             if said := await client.read(url, question):
                 return client.label, said
+        except Exception as exc:
+            why = type(exc).__name__
+        spent = time.monotonic() - began
+        log.info("%s read no page (%s), %.0f s so far", client.label, why, spent)
+        if spent > READ_PATIENCE:
+            break
     return None
 
 

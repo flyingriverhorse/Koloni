@@ -111,7 +111,7 @@ test('a CLI’s own tools are counted by what they do, without the name they are
   const names = ['claude__Glob', 'claude__Read', 'claude__Read', 'claude__TodoWrite', 'sonarqube__scan']
   const calls = names.map((name, i) => toolCall(`${i}`, 'r', name, 'succeeded', '{}', { origin: 'cli' }))
   expect(runHead(calls, { commands: [], fileChanges: [] }).what).toBe(
-    'Read 2 files, searched 1 time, TodoWrite ×1, sonarqube__scan ×1',
+    'Read 2 files, searched 1 time, TodoWrite ×1, sonarqube · scan ×1',
   )
 })
 
