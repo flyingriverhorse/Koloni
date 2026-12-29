@@ -1143,18 +1143,21 @@ class RiskJudgeMixin(JudgeRoomMixin):
         unread: list[tuple[str, str]],
     ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
-        its digest, and the fact where a part is the project's own measure (`measure`, the user's):
-        its script not as git has it, or - said only of the commit an agent's branch began from, as
-        the project's last may be the agent's own - as it was. None of one that may change before
-        it runs. Only one an agent wrote, one git has in the project, or the measure's: the text of
-        any other (a fetched `tmp/x.py`) is what a tool gave back, not shown. One KOLONİ cannot
-        read goes into `unread`. Blocking."""
+        its digest, and the fact where a part is the project's own measure (`measure`, the user's);
+        with it, its script not as git had it as the branch or the turn began (`_words_start`: an
+        agent's own commit since hides nothing), or - said only of a branch's start, and not where
+        it may change before it runs - as it was. Only one an agent wrote, one git
+        has in the project, or the measure's: the text of any other (a fetched `tmp/x.py`) is what
+        a tool gave back, not shown. One KOLONİ cannot read goes into `unread`. Blocking."""
         rows, digests, facts = [], [], []
         began = made_here.began(self._copy_of(ctx), root)
+        in_project = bool(ctx.root) and root.resolve() == Path(ctx.root).resolve()
+        turn = (self._words_start(ctx)[0] or {}).get("head") if in_project else None
         for part, path, may_change in _line_files(root, command, cwd):
             by_agent = _agents(self._factory, ctx.cid, root, path)
             measures = cwd == "." and part == " ".join((measure or "").split())
-            same = _as_git_has(root, began or "HEAD", path) if measures or not by_agent else None
+            commit = began or (measures and turn) or "HEAD"
+            same = _as_git_has(root, commit, path) if measures or not by_agent else None
             if not (by_agent or measures) and same is None:
                 continue
             try:
@@ -1166,13 +1169,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 continue
             rows.append(risk_judge.Shown(*shown_now, by_agent, may_change))
             digests.append((path, digest))
-            if not measures or may_change:
+            if not measures:
                 continue
             said = command_facts.MEASURE.format(part=as_json(part))
             if same is False:
-                since = command_facts.BRANCH_BEGAN if began else command_facts.LAST_COMMIT
+                since = command_facts.TURN_BEGAN if turn else command_facts.LAST_COMMIT
+                since = command_facts.BRANCH_BEGAN if began else since
                 said += command_facts.NOT_AS_COMMITTED.format(since=since)
-            elif same and began:
+            elif same and began and not may_change:
                 said += command_facts.AS_COMMITTED.format(since=command_facts.BRANCH_BEGAN)
             facts.append(("measure", said))
         return rows, digests, facts

@@ -240,6 +240,9 @@ def shown(prompt):
     return {row["path"]: (row["text"], row["by"]) for row in rows}
 
 
+THEIRS = f"- {command_facts.MEASURE.format(part=json.dumps(MEASURE))}"
+
+
 def told_of_measure(judge):
     return [one for one in asked_of(judge)[-1].splitlines() if "this project's measure" in one]
 
@@ -278,21 +281,19 @@ def test_the_judge_reads_the_users_own_script_and_that_it_is_their_measure(
     prompt = asked_of(judge)[-1]
     assert shown(prompt)["olcum.py"] == (SCRIPT, risk_judge.NOT_AGENTS)
     # (that it is as the last commit has it is no comfort: that may be the agent's own)
-    assert told_of_measure(judge) == [
-        '- "python olcum.py" is the command the user set as this project\'s measure'
-    ]
+    assert told_of_measure(judge) == [THEIRS]
     assert risk_judge.MAY_CHANGE not in prompt
     assert risk_judge.GUIDANCE["measure"] in prompt and risk_judge.PROGRAM_SHOWN in prompt
 
 
 @needs_git
-def test_where_it_may_change_before_it_runs_the_judge_is_told_that_alone(
+def test_where_it_may_change_before_it_runs_the_command_is_the_users_all_the_same(
     judging, wait_run, own_git
 ):
     notes_in(own_git)
     _snap, judge, _ = in_chat(judging, wait_run, own_git, [cmd(LIVE[2])])
     prompt = asked_of(judge)[-1]
-    assert shown(prompt)["olcum.py"][0] == SCRIPT and not told_of_measure(judge)
+    assert shown(prompt)["olcum.py"][0] == SCRIPT and told_of_measure(judge) == [THEIRS]
     assert '"may_change_before_it_runs": true' in prompt and risk_judge.MAY_CHANGE in prompt
 
 
@@ -356,7 +357,27 @@ def test_a_script_an_agents_command_changed_is_shown_as_it_is_now(judging, wait_
     prompt = asked_of(judge)[-1]
     assert shown(prompt)["olcum.py"][0] == evil
     (told,) = told_of_measure(judge)
-    assert told.endswith(command_facts.NOT_AS_COMMITTED.format(since=command_facts.LAST_COMMIT))
+    assert told == THEIRS + command_facts.NOT_AS_COMMITTED.format(since=command_facts.TURN_BEGAN)
+
+
+@needs_git
+@pytest.mark.parametrize("line", [MEASURE, f"node x.js; {MEASURE}"])
+def test_an_agents_own_commit_in_the_turn_does_not_hide_that_it_changed_the_script(
+    judging, wait_run, own_git, line
+):
+    notes_in(own_git)
+
+    async def committed(_on_delta):
+        git(own_git, "commit", "-qam", "the agent's")
+        return said("fine")
+
+    steps = [cmd("node build.js", id="k1"), cmd("node c.js", id="k2"), cmd(line, id="k3")]
+    scripts = [Script([], writes={"olcum.py": "print(1)\n"}), Script([]), Script([])]
+    answers = [said("fine"), committed, said("fine")]
+    _snap, judge, _ = in_chat(judging, wait_run, own_git, steps, answers, scripts)
+    (told,) = told_of_measure(judge)
+    assert git(own_git, "status", "--porcelain") == ""  # (HEAD has it as it is now)
+    assert told == THEIRS + command_facts.NOT_AS_COMMITTED.format(since=command_facts.TURN_BEGAN)
 
 
 def test_one_changed_while_the_judge_looks_is_not_run(judging, wait_run, project_dir):
@@ -458,6 +479,16 @@ def test_not_of_what_the_project_had_or_has(judging, wait_run, own_git, line):
     (own_git / "notes.md").write_text("mine\n")
     writes = {**BEFORE, "notes.md": "x\n"}
     assert HERE not in by_coder(judging, wait_run, own_git, [Script([], writes=writes)], line)
+
+
+@needs_git
+def test_in_its_branch_nothing_vouches_for_a_script_that_may_change_before_it_runs(
+    judging, wait_run, own_git
+):
+    (own_git / "olcum.py").write_text(SCRIPT, encoding="utf-8", newline="\n")
+    sources(own_git)
+    prompt = by_coder(judging, wait_run, own_git, [Script([])], f"node x.js; {MEASURE}")
+    assert THEIRS in prompt.splitlines() and '"may_change_before_it_runs": true' in prompt
 
 
 @needs_git

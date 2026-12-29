@@ -228,7 +228,8 @@ SKILL_ARGS = (
 MEASURE = "{part} is the command the user set as this project's measure"
 AS_COMMITTED = "; its script holds what git has of it in {since}"
 NOT_AS_COMMITTED = "; its script does not hold what git has of it in {since}"
-BRANCH_BEGAN, LAST_COMMIT = "the commit this agent's branch began from", "the last commit"
+BRANCH_BEGAN = "the commit this agent's branch began from"
+TURN_BEGAN, LAST_COMMIT = "the commit this turn began from", "the last commit"
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
