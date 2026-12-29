@@ -142,7 +142,7 @@ def test_a_renamed_test_file_reads_as_deleted_and_new_as_the_guide_says():
         Change("tests/test_new.py", False, False, None, TEST_FILE),
     ]
     assert candidates.said(candidates.evidence_of(moved)) == (
-        "2 files, +0 −0; new test files: 1; it deleted a test file: tests/test_old.py"
+        "2 files, +6 −6; new test files: 1; it deleted a test file: tests/test_old.py"
     )
 
 

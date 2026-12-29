@@ -205,9 +205,9 @@ def evidence_of(
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`). `nothing`: it changed nothing.
     `measured`: the changed files the measure command names."""
-    code = [one for one in changes if kind_of(one.path) not in NO_TESTS]
-    # (a job of texts alone: live, a new notice of 13 lines was said as "+0 −0")
-    code = [one for one in code if not is_test(one.path)] if code else changes
+    code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
+    # (a job of texts or tests alone: live, a new notice of 13 lines was said as "+0 −0")
+    code = code or changes
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     facts, steered = facts_of(changes, measured)
     return {
