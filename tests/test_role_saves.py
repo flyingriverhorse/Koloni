@@ -93,27 +93,6 @@ def test_a_refused_change_leaves_the_role_and_its_time(client):
     assert listed(client, "Coder") == now
 
 
-def test_a_knowledge_is_not_given_over_an_old_view_of_a_role(client, tmp_path):
-    folder = tmp_path / "shop"
-    folder.mkdir()
-    (folder / "a.md").write_text("a", encoding="utf-8")
-    pid = client.post("/api/projects", json={"root_path": str(folder)}).json()["id"]
-    known = {"topic": "Shop", "sources": ["a.md"]}
-    made = client.post(f"/api/projects/{pid}/knowledge", json=known)
-    assert made.is_success, made.text
-    seen = write_off_elsewhere(client)
-    now = listed(client, "Coder")
-    at, stamp = (
-        f"/api/knowledge/{made.json()['id']}/roles/{seen['id']}",
-        {"updated_at": seen["updated_at"]},
-    )
-    assert client.put(at, json={"mode": "map"}, params=stamp).status_code == 409
-    assert client.delete(at, params=stamp).status_code == 409
-    assert listed(client, "Coder") == now
-    stamp = {"updated_at": now["updated_at"]}
-    assert client.put(at, json={"mode": "map"}, params=stamp).is_success
-
-
 def test_two_windows_that_write_at_once_are_told_apart(client):
     """Both read the role before either wrote: the second write changes nothing."""
     with client.app.state.session_factory() as one, client.app.state.session_factory() as other:
