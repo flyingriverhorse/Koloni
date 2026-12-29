@@ -104,7 +104,6 @@ function CodeLimits({
 export function SourceSettings({
   kind,
   known,
-  roles = false,
   providers,
   changed,
   onChange,
@@ -112,8 +111,6 @@ export function SourceSettings({
   kind: Kind
   /** The source as it is kept; null: a new one. */
   known: Knowledge | null
-  /** A role uses it: its model learns it where none is chosen. */
-  roles?: boolean
   providers: Provider[]
   changed: Changed
   onChange: (changed: Changed) => void
@@ -133,7 +130,7 @@ export function SourceSettings({
             change({ learn_with: provider_id ? { provider_id, model_id: model.join(' ') } : null })
           }}
         >
-          <option value="">{roles ? 'the model of a role that uses it' : 'the Orchestrator’s model'}</option>
+          <option value="">the Orchestrator’s model</option>
           {modelChoices(providers).map(one => (
             <option key={one.value} value={one.value} disabled={one.off}>
               {one.label}

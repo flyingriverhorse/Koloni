@@ -720,10 +720,6 @@ export function App() {
       categories={categories}
       // (The store's own category methods, by their names.)
       categoryActions={useApp.getState()}
-      knowledgeActions={useApp.getState()}
-      knowledge={knowledge ?? undefined}
-      onOpenKnowledge={() => setView('knowledge')}
-      projectId={projectId}
       onActivity={useApp.getState().roleActivity}
       onHistory={useApp.getState().roleHistory}
       onOpenConversation={async id => {

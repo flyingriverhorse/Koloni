@@ -49,11 +49,8 @@ const item = (id: string, topic: string, source: string, state: Partial<Knowledg
     max_pages: 500,
     max_code_files: 100,
     learn_with: null,
-    weekly: true,
-    search_answering: true,
     removed: ['https://mlflow.org/docs/gone'],
   },
-  used_by: [],
   state: { ...LEARNED, ...state },
 })
 const UNLEARNED = { learned: null, guide: null, stale: 'no guide yet' }
@@ -98,7 +95,6 @@ const typed = (source: string, own: object = {}) => ({
   topic: '',
   sources: [source],
   learn_with: null,
-  search_answering: false,
   ...own,
 })
 const held = new ApiError(409, "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it")

@@ -31,7 +31,6 @@ export const role = (over: Partial<Role>): Role => ({
   mcp: [],
   skills: [],
   inside_cli: false,
-  knows: [],
   created_at: 't',
   updated_at: 't0',
   ...over,

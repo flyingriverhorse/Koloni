@@ -311,7 +311,7 @@ test('the panel’s tabs go with the arrow keys, the chosen one alone in the Tab
     within(panel('Coder'))
       .getAllByRole('tab')
       .map(one => one.textContent),
-  ).toEqual(['Overview', 'Instructions', 'Tools', 'Knowledge', 'Lately'])
+  ).toEqual(['Overview', 'Instructions', 'Tools', 'Lately'])
   expect(tab('Lately')).toHaveAttribute('tabindex', '-1')
   tab('Overview').focus()
   await userEvent.keyboard('{ArrowRight}')

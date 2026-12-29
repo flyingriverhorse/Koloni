@@ -3,8 +3,6 @@ import { flushSync } from 'react-dom'
 import { errorText } from '../api/client'
 import type {
   Category,
-  Knowledge,
-  KnowledgeItem,
   ModelWindow,
   Provider,
   RecordRow,
@@ -22,13 +20,11 @@ import { ORCHESTRATOR, titleOf } from './agentStatus'
 import { canSwitch, drawn, kindName, NEW_ROLE, openerId } from './chart'
 import { draftRole, hasDraft, type Making, madeFrom, type Start, typeWords, useRoleDrafts } from './drafts'
 import { HistoryTab } from './HistoryTab'
-import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
 import { NewRole } from './NewRole'
 import type { WindowsProps } from './ReadsAnswer'
 import { Hex, LitDefs, RoleFace } from './RoleFace'
 import { type CategoryActions, RoleHive } from './RoleHive'
 import { type PanelTab, RolePanel } from './RolePanel'
-import { EXPERT_TOOLS, ROLE_TOOLS } from './roleTools'
 import { EMPTY, type RoleValues } from './roleValues'
 import type { Words } from './RoleWords'
 import { type Here, SIDES, sideOf } from './sides'
@@ -63,8 +59,6 @@ export interface Props {
   /** The roles' categories (slice 63b), and what changes them. */
   categories?: Category[]
   categoryActions?: CategoryActions
-  /** The folder open now: an expert's knowledge is kept in it. */
-  projectId?: string | null
   /** Who is at work and where each role last ran, a role's latest jobs, and the History tab's days. Each throws ApiError. */
   onActivity?: () => Promise<RolesActivity>
   onJobs?: (roleId: string) => Promise<RoleJobs>
@@ -80,11 +74,6 @@ export interface Props {
   groups?: readonly string[]
   /** The MCP servers switched off there: given to no agent. */
   serversOff?: string[]
-  /** K-bilgi: what makes an expert, and gives a role a knowledge. */
-  knowledgeActions?: KnowledgeActions
-  /** K-bilgi: the open project's Knowledge page (a role's Knowledge tab turns each on or off), and where it opens. */
-  knowledge?: KnowledgeItem[]
-  onOpenKnowledge?: () => void
 }
 
 // One array for "no providers": a new one at each render would read the roles' models again each time.
@@ -190,11 +179,10 @@ function LeadRow({
 
 const STARTS: [Start, string][] = [
   ['blank', 'Blank'],
-  ['expert', 'An expert'],
   ['copy', 'A copy'],
 ]
 
-/** What a new role starts from: nothing, a knowledge, or a role that is there. */
+/** What a new role starts from: nothing, or a role that is there. */
 function StartFrom({
   start,
   copyId,
@@ -240,43 +228,26 @@ function StartFrom({
   )
 }
 
-const inOrder = (tools: string[]) => JSON.stringify([...tools].sort())
-
-/** Makes a role; a copy is given then what a new role is not made with - its servers, skills and knowledge. Each is
- *  tried by itself, and what was refused is said: the role is there either way. */
+/** Makes a role; a copy is given then what a new role is not made with - its servers and skills. Each is tried by
+ *  itself, and what was refused is said: the role is there either way. */
 async function makeRole(
   values: RoleValues,
   copy: Role | undefined,
-  {
-    onCreate,
-    onPatch,
-    knowledgeActions,
-    knowledge,
-  }: Pick<Props, 'onCreate' | 'onPatch' | 'knowledgeActions' | 'knowledge'>,
+  { onCreate, onPatch }: Pick<Props, 'onCreate' | 'onPatch'>,
 ): Promise<{ made: Role; left: string[] }> {
   const made = await onCreate(values)
-  let now = made
   const left: string[] = []
-  const tryIt = async (what: string, work: () => Promise<Role> | undefined) => {
+  const tryIt = async (what: string, work: () => Promise<Role>) => {
     try {
-      now = (await work()) ?? now
+      await work()
     } catch (err) {
       left.push(`${what} (${errorText(err)})`)
     }
   }
   if (copy?.mcp.length) await tryIt('its servers', () => onPatch(made.id, { mcp: copy.mcp }))
   if (copy?.skills.length) await tryIt('its skills', () => onPatch(made.id, { skills: copy.skills }))
-  for (const one of copy?.knows ?? [])
-    await tryIt(knowledge?.find(item => item.id === one.knowledge_id)?.knowledge.topic ?? 'a knowledge', () =>
-      knowledgeActions?.useKnowledge?.(one.knowledge_id, made.id, one.mode),
-    )
-  // (A knowledge ticks the tools it needs with it: the role keeps the tools it was made with, and no other.)
-  if (inOrder(now.tools) !== inOrder(made.tools))
-    await tryIt('its tools as you picked them', () => onPatch(made.id, { tools: made.tools }))
   return { made, left }
 }
-
-const EXPERT_MAY = EXPERT_TOOLS.map(name => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name).join(', ')
 
 /** What the page reads beside the roles: as it opens, and again as what it stands on changes. */
 function useReadings({ roles, providers = NO_PROVIDERS, onRecord, onRoleModels, onActivity, onWindows }: Props) {
@@ -378,29 +349,10 @@ function MakeRole({
   onCancel: () => void
   panel: Ref<HTMLElement>
 } & WindowsProps) {
-  const { roles, providers = NO_PROVIDERS, categories = NO_CATEGORIES, projectId, knowledgeActions } = page
+  const { roles, providers = NO_PROVIDERS, categories = NO_CATEGORIES } = page
   const from = madeFrom(making)
   const draft = useRoleDrafts(s => s.made[from])
   const copy = making.start === 'copy' ? roles.find(role => role.id === making.copyId) : undefined
-  // K-bilgi: an expert's knowledge is the project's (its Knowledge page); the role uses it in full.
-  async function createExpert(name: string, knowledge: Knowledge) {
-    if (!projectId || !knowledgeActions?.createExpert)
-      throw new Error('Open a folder first: knowledge is kept in a project.')
-    // (One request: the role, its knowledge and the role using it, or none of them.)
-    const made = await knowledgeActions.createExpert(
-      {
-        ...EMPTY,
-        name,
-        // (The server knows these words: app/memory/knows.py EXPERT_DESCRIPTION, kept in step.)
-        description: `Knows ${knowledge.topic}: carries its guide and answers from its sources.`,
-        tools: EXPERT_TOOLS,
-        // (An expert advises: a category of planning where there is one.)
-        kind: categories.find(one => one.key === 'plan')?.key ?? making.kind,
-      },
-      knowledge,
-    )
-    onMade(made, [])
-  }
   return (
     <aside ref={panel} tabIndex={-1} className="ag-read" aria-label="New role">
       <button type="button" className="link-btn ag-back" onClick={onClose}>
@@ -420,36 +372,27 @@ function MakeRole({
         onStart={start => onMaking({ start })}
         onCopyOf={copyId => onMaking({ copyId })}
       />
-      {making.start === 'expert' ? (
-        <>
-          <ExpertForm providers={providers} onCreate={createExpert} onCancel={onCancel} />
-          <p className="muted">
-            <b>It may:</b> {EXPERT_MAY}. Change that afterwards on its Tools tab.
-          </p>
-        </>
-      ) : (
-        (making.start === 'blank' || copy) && (
-          <NewRole
-            // (Keyed by what it copies: another picked fills the form again.)
-            key={copy?.id}
-            copyOf={copy}
-            kind={making.kind}
-            draft={draft}
-            onDraft={next => draftRole(from, next)}
-            categories={categories}
-            providers={providers}
-            here={page.here}
-            onModels={page.onModels}
-            onFacts={page.onFacts}
-            windows={windows}
-            onSayWindow={onSayWindow}
-            onCreate={async values => {
-              const { made, left } = await makeRole(values, copy, page)
-              onMade(made, left)
-            }}
-            onCancel={onCancel}
-          />
-        )
+      {(making.start === 'blank' || copy) && (
+        <NewRole
+          // (Keyed by what it copies: another picked fills the form again.)
+          key={copy?.id}
+          copyOf={copy}
+          kind={making.kind}
+          draft={draft}
+          onDraft={next => draftRole(from, next)}
+          categories={categories}
+          providers={providers}
+          here={page.here}
+          onModels={page.onModels}
+          onFacts={page.onFacts}
+          windows={windows}
+          onSayWindow={onSayWindow}
+          onCreate={async values => {
+            const { made, left } = await makeRole(values, copy, page)
+            onMade(made, left)
+          }}
+          onCancel={onCancel}
+        />
       )}
     </aside>
   )
@@ -581,12 +524,6 @@ export function AgentsPage(props: Props) {
           onHistory={() => {
             setView('history')
             setHistoryOf(current.name)
-          }}
-          knowledge={{
-            projectId: props.projectId ?? null,
-            actions: props.knowledgeActions,
-            items: props.knowledge,
-            onOpen: props.onOpenKnowledge,
           }}
           typed={typed[current.id] ?? NOTHING}
           onType={next => typeWords(current.id, next)}

@@ -215,7 +215,7 @@ function Settings({
   /** Whether it was saved: what was refused stays typed. */
   onSave: (changed: Changed) => Promise<boolean>
 }) {
-  const { knowledge, state, used_by } = item
+  const { knowledge, state } = item
   const [changed, setChanged] = useState<Changed>({})
   const save = (event: FormEvent) => {
     event.preventDefault()
@@ -226,7 +226,6 @@ function Settings({
       <SourceSettings
         kind={kindOf(knowledge.sources[0])}
         known={knowledge}
-        roles={used_by.length > 0}
         providers={providers}
         changed={changed}
         onChange={setChanged}

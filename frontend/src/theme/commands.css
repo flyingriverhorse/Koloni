@@ -1268,20 +1268,6 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-kicker);
 }
 
-/* K-skill-uyum: a skill's tile - its name opens its window, its box gives it; one it cannot run is faded. */
-.skill-tile {
-  cursor: auto;
-}
-
-.skill-tile .tool-tile-name input {
-  margin-left: auto;
-  accent-color: var(--c);
-}
-
-.skill-tile .tool-tile-line {
-  overflow-wrap: anywhere;
-}
-
 .tool-extra .no {
   color: var(--del);
 }
@@ -2888,17 +2874,6 @@ fieldset.choice > label .choice-note {
 .composer-budget > span {
   flex: 1;
   min-width: 12em;
-}
-
-/* K-uzman: an expert's chip - what it knows. */
-.chip-knows {
-  margin-left: 4px;
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--tool-team) 55%, transparent);
-  border-radius: 99px;
-  color: var(--tool-team);
-  font-size: var(--text-meta);
-  white-space: nowrap;
 }
 
 .knowledge-copy {

@@ -4,7 +4,6 @@ import {
   CursorClick,
   Eye,
   Globe,
-  GraduationCap,
   Hammer,
   type Icon,
   MagnifyingGlass,
@@ -29,16 +28,12 @@ const ICONS: Record<string, Icon> = {
   'Security reviewer': ShieldCheck,
 }
 
-export type Faced = Pick<Role, 'name' | 'builtin' | 'knows'>
+export type Faced = Pick<Role, 'name' | 'builtin'>
 /** (A built-in whose name a role of yours has bears " (built-in)".) */
-const iconOf = ({ name, builtin, knows }: Faced): Icon | undefined =>
-  builtin
-    ? ICONS[name.replace(/ \(built-in(?: \d+)?\)$/, '')]
-    : knows?.some(one => one.mode === 'full')
-      ? GraduationCap
-      : undefined
+const iconOf = ({ name, builtin }: Faced): Icon | undefined =>
+  builtin ? ICONS[name.replace(/ \(built-in(?: \d+)?\)$/, '')] : undefined
 
-/** A role's face: KOLONİ's own an icon, an expert a graduation cap, any other its letter (a mark: its name is beside it). */
+/** A role's face: KOLONİ's own an icon, any other its letter (a mark: its name is beside it). */
 export function RoleFace({ role, size = 22 }: { role: Faced; size?: number }) {
   const Face = iconOf(role)
   return Face ? (

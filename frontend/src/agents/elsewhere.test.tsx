@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { KnowledgeItem, Role } from '../api/types'
+import type { Role } from '../api/types'
 import { numberOf } from './Answer'
 import { answer, open, panel, provider, role, show } from './testPage'
 
@@ -57,30 +57,6 @@ test('a reset over a role changed elsewhere writes nothing and says so; pressed 
   await waitFor(() => expect(kept.now[0].tools).toEqual(coder.tools))
   await userEvent.click(await undo())
   await waitFor(() => expect(kept.now[0].tools).toEqual(['read_file']))
-})
-
-test('a knowledge given over a role changed elsewhere, taken back, does not either', async () => {
-  const page: { now?: ReturnType<typeof show> } = {}
-  const useKnowledge = vi.fn(async (_id: string, roleId: string, mode: 'full' | 'map' | null, seen?: string) => {
-    const { kept, write } = page.now!
-    const one = kept.now.find(role => role.id === roleId)!
-    if (seen !== one.updated_at) throw new (await import('../api/client')).ApiError(409, 'changed')
-    return write(roleId, {
-      knows: mode ? [{ knowledge_id: 'k1', mode, topic: 'Pay', project_id: 'p1' }] : [],
-      tools: mode ? [...one.tools, 'lookup'] : one.tools,
-    })
-  })
-  const item = { id: 'k1', project_id: 'p1', knowledge: { topic: 'Pay' }, used_by: [], state: { learned: null } }
-  page.now = show([coder], {
-    projectId: 'p1',
-    knowledge: [item as unknown as KnowledgeItem],
-    knowledgeActions: { useKnowledge },
-  })
-  await open('Coder', 'Knowledge')
-  page.now.elsewhere('c', READS)
-  await userEvent.click(screen.getByRole('switch', { name: 'Knowledge Pay' }))
-  await userEvent.click(await undo())
-  await waitFor(() => expect(page.now!.kept.now[0]).toMatchObject({ knows: [], tools: ['read_file'] }))
 })
 
 test('the same field changed elsewhere is left as it is there, and said; what was typed stays', async () => {
@@ -164,23 +140,6 @@ test('a new role filled in stays through Close and another page; Cancel throws i
   expect(second.onCreate).toHaveBeenCalledTimes(1)
   await newRole()
   expect(form().getByLabelText('Name')).toHaveValue('')
-})
-
-test('an expert’s topic and sources typed stay too', async () => {
-  const first = show([lead, coder])
-  await newRole()
-  await userEvent.click(form().getByRole('button', { name: 'An expert' }))
-  await userEvent.type(form().getByLabelText('Knows'), 'Stripe')
-  await userEvent.type(form().getByLabelText('Sources'), 'docs')
-  first.unmount()
-  show([lead, coder])
-  expect(form().getByLabelText('Knows')).toHaveValue('Stripe')
-  expect(form().getByLabelText('Sources')).toHaveValue('docs')
-  await userEvent.click(form().getByRole('button', { name: 'Cancel' }))
-  await newRole()
-  await userEvent.click(form().getByRole('button', { name: 'An expert' }))
-  expect(form().getByLabelText('Knows')).toHaveValue('')
-  expect(form().getByLabelText('Sources')).toHaveValue('')
 })
 
 test('a role dropped on another category is said and taken back while another role is read', async () => {

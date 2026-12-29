@@ -96,7 +96,7 @@ function WhoReading({ view, usage, row, when }: Pick<Props, 'view' | 'usage' | '
         <p className="usage-note">{usage ? 'Nothing ran in this period.' : NOT_KNOWN}</p>
       )}
       {view.id === 'koloni' && (
-        <p className="usage-note">Requests in no message, such as the day in words or an expert’s guide.</p>
+        <p className="usage-note">Requests in no message, such as the day in words or a guide learned.</p>
       )}
     </>
   )

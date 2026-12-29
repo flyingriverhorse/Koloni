@@ -19,7 +19,6 @@ import type {
   Knowledge,
   KnowledgeIn,
   KnowledgeItem,
-  KnowsMode,
   Limits,
   PermissionMode,
   FileChange,
@@ -315,12 +314,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** Its guide copied into another of the user's projects; a guide's section read. */
   copyKnowledge(knowledgeId: string, toProjectId: string, replace?: boolean): Promise<void>
   knowledgeFile(path: string): Promise<ProjectFile>
-  /** Ask it something: answered as an expert in it would, from its guide here. */
+  /** Ask it something: answered from its guide and pages here. */
   tryKnowledge(knowledgeId: string, question: string): Promise<string>
-  /** A new expert at once: the role, its knowledge in the open project, the role using it in full. */
-  createExpert(role: RoleValues, knowledge: Knowledge): Promise<Role>
-  /** A role uses it in full, as a map, or (null) no more; the roles are read again. */
-  useKnowledge(knowledgeId: string, roleId: string, mode: KnowsMode | null, seen?: string): Promise<Role>
   /** The MCP servers the user connected: read when the Tools page opens. */
   mcpServers: McpServer[]
   loadMcpServers(): Promise<void>
@@ -1263,17 +1258,6 @@ export const useApp = create<AppStore>()((set, get) => {
     tryKnowledge: async (knowledgeId, question) =>
       (await api.post<{ answer: string }>(`/knowledge/${knowledgeId}/try`, { project_id: get().projectId, question }))
         .answer,
-    async createExpert(role, knowledge) {
-      const made = await api.post<Role>('/roles/experts', { project_id: get().projectId, role, knowledge })
-      await Promise.all([get().loadKnowledge(), get().loadRoles()])
-      return made
-    },
-    async useKnowledge(knowledgeId, roleId, mode, seen) {
-      const at = `/knowledge/${knowledgeId}/roles/${roleId}${sinceSeen(seen)}`
-      const after = await (mode ? api.put<Role>(at, { mode }) : api.delete<Role>(at))
-      await Promise.all([get().loadKnowledge(), get().loadRoles()])
-      return after
-    },
 
     ownCommands: [],
 

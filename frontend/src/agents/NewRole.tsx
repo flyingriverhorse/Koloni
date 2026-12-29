@@ -111,11 +111,7 @@ export function NewRole({
       </div>
       <section>
         <h3>It may</h3>
-        <SixSides
-          role={{ name: values.name, builtin: false, knows: null, tools: values.tools }}
-          here={here}
-          onTools={onTools}
-        />
+        <SixSides role={{ name: values.name, builtin: false, tools: values.tools }} here={here} onTools={onTools} />
         <details className="more">
           <summary>Pick tools one by one</summary>
           <ToolTiles tools={values.tools} here={here} onTools={onTools} />

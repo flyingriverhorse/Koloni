@@ -66,7 +66,6 @@ const role: Role = {
   mcp: [],
   skills: ['tidy'],
   inside_cli: false,
-  knows: [],
   created_at: 't',
   updated_at: 't',
 }

@@ -1,16 +1,6 @@
 import { type CSSProperties, type ReactNode, type Ref, useState } from 'react'
 import { errorText } from '../api/client'
-import type {
-  Category,
-  Colour,
-  KnowledgeItem,
-  KnowsMode,
-  Provider,
-  Role,
-  RoleJobs,
-  RoleModel,
-  Skill,
-} from '../api/types'
+import type { Category, Colour, Provider, Role, RoleJobs, RoleModel, Skill } from '../api/types'
 import type { LoadFacts, Takes } from '../models/levels'
 import type { LoadModels } from '../models/ModelNameInput'
 import { useConfirm } from '../shell/Confirm'
@@ -18,7 +8,6 @@ import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { titleOf } from './agentStatus'
 import { canSwitch, kindColour, kindName } from './chart'
-import { type KnowledgeActions, KnowledgeTab } from './KnowledgeTab'
 import { Lately, useJobs } from './Lately'
 import { ModelCards } from './ModelCards'
 import type { WindowsProps } from './ReadsAnswer'
@@ -27,7 +16,7 @@ import { CategoryForm } from './RoleHive'
 import { ROLE_TOOLS, TOOL_GROUPS } from './roleTools'
 import { backFrom, type RoleChange } from './roleValues'
 import { RoleWords, type Words } from './RoleWords'
-import { type Here, toolsBack } from './sides'
+import type { Here } from './sides'
 import { SixSides } from './SixSides'
 import { cannotRun } from './SkillWindow'
 import { ToolTiles } from './ToolTiles'
@@ -35,7 +24,7 @@ import { type PatchRole, type ReadRole, useRoleSaves } from './useRoleSaves'
 
 export type { RoleChange } from './roleValues'
 
-const TABS = ['Overview', 'Instructions', 'Tools', 'Knowledge', 'Lately'] as const
+const TABS = ['Overview', 'Instructions', 'Tools', 'Lately'] as const
 export type PanelTab = (typeof TABS)[number]
 /** The Category list's last line: a new one, made and the role put in it. */
 const NEW_CATEGORY = '+new'
@@ -78,8 +67,6 @@ interface Props extends Omit<WindowsProps, 'atWork'> {
   onJobs?: (roleId: string) => Promise<RoleJobs>
   onHistory: () => void
   onOpenConversation?: (conversationId: string) => void
-  /** Its Knowledge tab (K-bilgi): the folder open now, its knowledge, what gives a role one, and the Knowledge page. */
-  knowledge?: { projectId: string | null; actions?: KnowledgeActions; items?: KnowledgeItem[]; onOpen?: () => void }
   /** Its words typed and not saved (`useRoleDrafts`). */
   typed: Partial<Words>
   onType: (next: (was: Partial<Words>) => Partial<Words>) => void
@@ -92,7 +79,7 @@ interface Props extends Omit<WindowsProps, 'atWork'> {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 const labels = (names: string[]) => names.map(name => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name)
-/** The tools a change moved that did not name them itself (a reset, a knowledge): never moved unsaid. */
+/** The tools a reset moved: never moved unsaid. */
 function toolsMoved(after: Role, before: Role): string {
   const on = labels(after.tools.filter(name => !before.tools.includes(name)))
   const off = labels(before.tools.filter(name => !after.tools.includes(name)))
@@ -392,38 +379,6 @@ function ToolsSum({
   )
 }
 
-/** A knowledge given, changed or taken away. The server ticks the tools it needs with it: said, and taken back too. */
-function knowledgeSaver(saves: Saves, actions: KnowledgeActions | undefined, onPatch: Props['onPatch']) {
-  const useIt = actions?.useKnowledge
-  if (!useIt) return undefined
-  const { role } = saves
-  const modeIn = (one: Role, id: string) => one.knows?.find(k => k.knowledge_id === id)?.mode ?? null
-  return (item: KnowledgeItem, mode: KnowsMode | null) => {
-    const word = { full: 'Full', map: 'Map', off: 'off' }[mode ?? 'off']
-    saves.save(
-      now => {
-        const others = (now.knows ?? []).filter(one => one.knowledge_id !== item.id)
-        const own = { knowledge_id: item.id, topic: item.knowledge.topic, project_id: item.project_id }
-        return { knows: mode ? [...others, { ...own, mode }] : others }
-      },
-      (after, before) => `${item.knowledge.topic}: ${word}, saved.${toolsMoved(after, before)}`,
-      now => useIt(item.id, role.id, mode, now.updated_at),
-      async (before, after, latest) => {
-        const ids = new Set([...(before.knows ?? []), ...(after.knows ?? [])].map(one => one.knowledge_id))
-        const moved = [...ids].filter(id => modeIn(before, id) !== modeIn(after, id))
-        // (One in full puts another out of full: that one goes back last.)
-        moved.sort((a, b) => Number(modeIn(before, a) === 'full') - Number(modeIn(before, b) === 'full'))
-        let now = latest
-        for (const id of moved) now = await useIt(id, role.id, modeIn(before, id), now.updated_at)
-        // (By the tools it had as the Undo came: those the server ticks with a knowledge given back are not kept.)
-        const tools = toolsBack(before.tools, after.tools, latest.tools)
-        const same = JSON.stringify([...now.tools].sort()) === JSON.stringify([...tools].sort())
-        return same ? now : onPatch(role.id, { tools }, now.updated_at)
-      },
-    )
-  }
-}
-
 /** What is to be known of it before its tabs: at work, off, or that it could not run now. */
 function RoleNotes({
   role,
@@ -454,7 +409,7 @@ function RoleNotes({
 const tabId = (one: PanelTab) => `role-tab-${one.toLowerCase()}`
 
 /** The arrow keys go from tab to tab, the chosen one alone in the Tab order (the tabs pattern). */
-function Tabs({ tabs, tab, name, onTab }: { tabs: PanelTab[]; tab: PanelTab; name: string; onTab: Props['onTab'] }) {
+function Tabs({ tab, name, onTab }: { tab: PanelTab; name: string; onTab: Props['onTab'] }) {
   return (
     <div
       className="tabs ag-tabs"
@@ -463,12 +418,12 @@ function Tabs({ tabs, tab, name, onTab }: { tabs: PanelTab[]; tab: PanelTab; nam
       onKeyDown={e => {
         const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
         if (!by) return
-        const next = tabs[(tabs.indexOf(tab) + by + tabs.length) % tabs.length]
+        const next = TABS[(TABS.indexOf(tab) + by + TABS.length) % TABS.length]
         onTab(next)
         document.getElementById(tabId(next))?.focus()
       }}
     >
-      {tabs.map(one => (
+      {TABS.map(one => (
         <button
           key={one}
           id={tabId(one)}
@@ -486,16 +441,14 @@ function Tabs({ tabs, tab, name, onTab }: { tabs: PanelTab[]; tab: PanelTab; nam
   )
 }
 
-/** A role read: what it can do, its model, words, tools and knowledge, and what it did last. Each change is saved at
+/** A role read: what it can do, its model, words and tools, and what it did last. Each change is saved at
  *  once and can be taken back; only its words have a Save. */
 export function RolePanel(props: Props) {
-  const { role: saved, categories, tab: asked, onTab, onPatch, knowledge, working = 0, here, providers, runs } = props
+  const { role: saved, categories, tab, onTab, onPatch, working = 0, here, providers, runs } = props
   const saves = useRoleSaves(saved, onPatch, props.onRead)
   const { role } = saves
   const isLead = !canSwitch(role)
   const jobs = useJobs(saved, isLead ? undefined : props.onJobs, working)
-  const tabs = TABS.filter(one => one !== 'Knowledge' || knowledge)
-  const tab = tabs.includes(asked) ? asked : 'Overview'
   const title = titleOf(role.name)
   const atWork = new Set(
     typeof jobs === 'object'
@@ -537,15 +490,6 @@ export function RolePanel(props: Props) {
         <ToolTiles tools={role.tools} here={here} onTools={saves.moveTools} />
         <GivenThere {...props} role={role} />
       </>
-    ),
-    Knowledge: () => (
-      <KnowledgeTab
-        role={role}
-        projectId={knowledge?.projectId ?? null}
-        items={knowledge?.items}
-        onUse={knowledgeSaver(saves, knowledge?.actions, onPatch)}
-        onOpenKnowledge={knowledge?.onOpen}
-      />
     ),
     Lately: () =>
       isLead ? (
@@ -592,7 +536,7 @@ export function RolePanel(props: Props) {
       </div>
       <p className="muted">{role.description}</p>
       <RoleNotes role={role} runs={runs} working={working} providers={providers} onOpenModels={props.onOpenModels} />
-      <Tabs tabs={tabs} tab={tab} name={title} onTab={onTab} />
+      <Tabs tab={tab} name={title} onTab={onTab} />
       {saves.error && (
         <div role="alert" className="alert">
           {saves.error}

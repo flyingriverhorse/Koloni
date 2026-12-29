@@ -11,7 +11,7 @@ export function SixSides({
   now = false,
   onTools,
 }: {
-  role: Pick<Role, 'name' | 'builtin' | 'knows' | 'tools'>
+  role: Pick<Role, 'name' | 'builtin' | 'tools'>
   here: Here
   /** An agent of it is at work. */
   now?: boolean

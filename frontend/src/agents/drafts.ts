@@ -3,7 +3,7 @@ import type { RoleValues } from './roleValues'
 import type { Words } from './RoleWords'
 
 /** What a new role starts from. */
-export type Start = 'blank' | 'expert' | 'copy'
+export type Start = 'blank' | 'copy'
 
 /** A new role being made: the kind of work it is added in, and what it starts from. */
 export interface Making {
@@ -19,11 +19,9 @@ interface RoleDrafts {
   making: Making | null
   /** By what it starts from (`madeFrom`): a new role filled in and not made. */
   made: Record<string, RoleValues>
-  /** An expert not made: what it knows, and its sources. */
-  expert: { topic: string; sources: string }
 }
 
-const NONE: RoleDrafts = { typed: {}, making: null, made: {}, expert: { topic: '', sources: '' } }
+const NONE: RoleDrafts = { typed: {}, making: null, made: {} }
 
 /** What is typed on the Agents page and not saved: kept here, as the chats' drafts are in theirs, so that it is still there
  *  after another page was looked at. Gone once it is saved or cancelled, or the app is closed. */
@@ -46,9 +44,7 @@ export const typeWords = (roleId: string, next: (was: Partial<Words>) => Partial
 export const draftRole = (from: string, next: ((was: RoleValues | undefined) => RoleValues) | null) =>
   useRoleDrafts.setState(({ made }) => ({
     made: next ? { ...made, [from]: next(made[from]) } : without(made, from),
-    ...(from === 'expert' && !next ? { expert: NONE.expert } : {}),
   }))
 
 /** Whether anything was typed in it. */
-export const hasDraft = ({ made, expert }: RoleDrafts, making: Making) =>
-  making.start === 'expert' ? !!(expert.topic || expert.sources) : madeFrom(making) in made
+export const hasDraft = ({ made }: RoleDrafts, making: Making) => madeFrom(making) in made
