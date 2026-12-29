@@ -179,7 +179,7 @@ from app.agent.review_mixin import ReviewMixin
 from app.agent.risk_judge_mixin import RiskJudgeMixin
 from app.agent.rooms_mixin import RoomsMixin
 from app.agent.skills_mixin import Script, SkillsMixin
-from app.agent.slots_mixin import SlotsMixin
+from app.agent.slots_mixin import SlotsMixin, turn_places
 from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
@@ -1277,7 +1277,7 @@ class AgentRunner(
             # task's turn too, which is its chat's.
             would = would_run(session, lead, conversation, tools=t.lead_tools)
             wanted, moved = self._lead_model(session, t, would)
-            self._slots[run_id] = asyncio.Semaphore(app_settings(session).spawn_max_parallel)
+            self._slots[run_id] = turn_places(session)
             # The lead of a topic's later turn goes on from the lead before it.
             before = topics.previous_lead(session, run)
             self._forget_other_topics(run)  # (Copilot's and Codex's of other topics)

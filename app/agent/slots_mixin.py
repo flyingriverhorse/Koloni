@@ -6,6 +6,7 @@ up while an agent waits (`_step_aside`, `_settle`).
 
 import asyncio
 import contextlib
+import sys
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +27,12 @@ if TYPE_CHECKING:
 LOOK_AGAIN = 1.0
 
 
+def turn_places(session) -> asyncio.Semaphore:
+    """A turn's places for agents at work at the same time: as many as the user set
+    (`spawn_max_parallel`), else more than there can be agents."""
+    return asyncio.Semaphore(app_settings(session).spawn_max_parallel or sys.maxsize)
+
+
 class SlotsMixin:
     """The agent runner's part that decides which agents hold a place to work now."""
 
@@ -34,11 +41,11 @@ class SlotsMixin:
     async def _take(
         self: "AgentRunner", ctx: Ctx, queued: bool = False, shown: bool = True
     ) -> None:
-        """Take one of the turn's places for agents at work, waiting for a free one -
-        and then for room in KOLONİ (all its chats together, where the user has set how many
-        agents may be at work at once) and on its provider (the user's number, else its kind's:
-        `most_at_once`): until there is, it is `queued`, the lead too, and its model is asked
-        nothing. `shown`: False for a place taken
+        """Take one of the turn's places for agents at work, waiting for a free one
+        (`spawn_max_parallel`, where set) - and then for room in KOLONİ (all its chats together,
+        where the user has set how many agents may be at work at once) and on its provider (the
+        user's number, else its kind's: `most_at_once`): until there is, it is `queued`, the
+        lead too, and its model is asked nothing. `shown`: False for a place taken
         after the agent's work is over (`_assess`): the agent's record says
         how its work ended, and standing in line here does not change that."""
         if ctx.agent_id in self._placed:

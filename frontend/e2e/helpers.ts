@@ -159,8 +159,8 @@ const APP_DEFAULTS = {
   longest_command: 0,
   canary: true,
   spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
+  spawn_max_agents: null,
+  spawn_max_parallel: null,
   // (a new KOLONİ's are the Orchestrator after 5 minutes; the specs written before 0.1.11 wait for the user's word)
   when_away: 'waits',
   away_minutes: 10,
