@@ -288,11 +288,11 @@ def outs(cands: list[Candidate]) -> list[str]:
     return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]
 
 
-def shown_name(name: str, at: int, words: tuple[str, ...] = ()) -> str:
+def shown_name(name: str, at: int) -> str:
     """An agent's name as KOLONİ's sentences about candidates say it - the card, its options, the
     tool result, a row's why, a round's note, the Checked row: NFC, letters and digits of any
     script, spaces, "-" and "_", at most `SHOWN_MOST` characters, no word that reads as KOLONİ, not
-    a card's own word (`words`, Stop), nothing that reads as orders; else the stand-in of its
+    a card's own word ("Stop"), nothing that reads as orders; else the stand-in of its
     position, "candidate 2" - never one string for two."""
     name = unicodedata.normalize("NFC", name)
     plain = (
@@ -300,7 +300,7 @@ def shown_name(name: str, at: int, words: tuple[str, ...] = ()) -> str:
         and all(char.isalnum() or char in " -_" for char in name)
         and name.strip() == name
         and not any(_folded(word) == "koloni" for word in name.split())
-        and _folded(name) not in {_folded(word) for word in ("Stop", *words)}
+        and _folded(name) != "stop"
         and not STAND_IN.fullmatch(name)
         and not injection.scan(name)
     )
@@ -313,6 +313,6 @@ def _folded(text: str) -> str:
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
-def shown(cands: list[Candidate], words: tuple[str, ...] = ()) -> list[Candidate]:
+def shown(cands: list[Candidate]) -> list[Candidate]:
     """`cands` with their names as KOLONİ says them (`shown_name`)."""
-    return [one._replace(name=shown_name(one.name, at, words)) for at, one in enumerate(cands)]
+    return [one._replace(name=shown_name(one.name, at)) for at, one in enumerate(cands)]

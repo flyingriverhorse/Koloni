@@ -32,8 +32,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-NO_MEASURE = evolve.NO_MEASURE
-MEASURE_TAIL = 10  # (lines)
 # Before what the start's run said, on its record under the candidate: it is no run of its work.
 OF_THE_START = "(KOLONİ ran this on the project as it was before the candidates.)\n"
 GONE_TRIES = 20  # (half a second apart: `_start_gone`)
@@ -108,7 +106,7 @@ class CandidatesMixin:
             return await self._measure_in(child, made, OF_THE_START)
         except Exception as exc:
             log.warning("run %s: the project before was not measured: %r", child.run_id, exc)
-            return {"score": None, "line": None, "exit_code": None, "why": None}
+            return {"score": None, "why": None}
         finally:
             gone = asyncio.ensure_future(self._start_gone(making))
             self._removing.add(gone)  # (to its end, whatever Stop comes meanwhile)
@@ -136,8 +134,8 @@ class CandidatesMixin:
         """The project's measure command run in `copy` - KOLONİ's call, on the candidate's record
         (`of` before what it said), asked about as any command of its own is
         (`self.commands.run`'s card, the level, the rules; never in the project). What it writes
-        there is put back (`Copy.put_back`). Returns its score (None: none), the line
-        it was read from, its exit code, why there is none, the command, and its last lines.
+        there is put back (`Copy.put_back`). Returns its score (None: none), why there is
+        none, and the command.
         shortcut: a candidate may change in its copy what the command reads (a test, the
         measure script) and so print 100 - as an agent may with its tests for the check; read
         the command's files from the project if that is ever seen.
@@ -154,14 +152,9 @@ class CandidatesMixin:
                 .limit(1)
             )
         if not command or copy is None or message_id is None:
-            return {
-                "score": None,
-                "line": None,
-                "exit_code": None,
-                "why": NO_MEASURE if not command else evolve.NO_COPY,
-            }
+            return {"score": None, "why": evolve.NO_COPY if command else evolve.NO_MEASURE}
         if web_off_reason(command, self._off()):
-            return {"score": None, "line": None, "exit_code": None, "why": evolve.WEB_OFF}
+            return {"score": None, "why": evolve.WEB_OFF}
         moved = await asyncio.to_thread(lambda: [path for path, _kind, _state in copy.changes()])
         was, held = await asyncio.to_thread(copy.snapshot, moved)
         # (Under its own kind of call: KOLONİ's run, never one of the candidate's - `on_the_work`.)
@@ -194,7 +187,6 @@ class CandidatesMixin:
             ended_at=now(),
         )
         score = evolve.score_of(output) if code == 0 else None
-        line = next((one.strip() for one in reversed(output.splitlines()) if one.strip()), None)
         why = (
             None
             if score is not None
@@ -204,16 +196,7 @@ class CandidatesMixin:
             if code is not None
             else why_none(ended, said, refused)
         )
-        # (Its last lines, for a next round's candidates - `MEASURED_SO_FAR`.)
-        tail = "\n".join(output.rstrip().splitlines()[-MEASURE_TAIL:])[-MEASURE_TAIL * 150 :]
-        return {
-            "score": score,
-            "line": line and line[:200],
-            "exit_code": code,
-            "why": why,
-            "by": command,
-            "tail": tail or None,
-        }
+        return {"score": score, "why": why, "by": command}
 
     async def _evidence(self: "AgentRunner", child: Ctx) -> Evidence | None:
         """KOLONİ's evidence of a candidate that finished (`candidates.evidence_of`): what it
@@ -226,11 +209,11 @@ class CandidatesMixin:
         if copy is None or seeded is None:
             return None
         try:
-            moved = await asyncio.to_thread(copy.moved_since, seeded[0])
+            moved = await asyncio.to_thread(copy.moved_since, seeded)
             if not moved or await self._changed_nothing(copy):
                 return evidence_of([], nothing=True)
             changes, measured = await asyncio.to_thread(
-                changes_of, self, child, copy, seeded[0], moved
+                changes_of, self, child, copy, seeded, moved
             )
             return await asyncio.to_thread(evidence_of, changes, False, measured)
         except asyncio.CancelledError:

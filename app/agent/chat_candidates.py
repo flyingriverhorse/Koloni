@@ -756,9 +756,9 @@ async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
         wrote = child.agent_id in runner._copies
         nothing = None if wrote else evidence_of([], nothing=True)
         why = evolve.NO_COPY if wrote else evolve.NOTHING
-        return {"score": None, "line": None, "exit_code": None, "why": why, "evidence": nothing}
+        return {"score": None, "why": why, "evidence": nothing}
     start = {copy.names.get(key, key): digest for key, digest in copy.base.items()}
-    runner._seeded.setdefault(child.agent_id, (start, start))
+    runner._seeded.setdefault(child.agent_id, start)
     if wish is not None:
         async with wish.starting:
             # (not in a later round: what it began from may have an earlier one's work in it)

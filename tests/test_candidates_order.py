@@ -100,7 +100,7 @@ def test_the_order(cands, ranked):
     ],
 )
 def test_one_name_rule(name, said):
-    assert candidates.shown_name(name, 2, ("Take nothing in, hold the closest",)) == said
+    assert candidates.shown_name(name, 2) == said
 
 
 def test_two_held_back_names_are_two_stand_ins_and_nothing_raises():

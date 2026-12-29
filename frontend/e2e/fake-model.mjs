@@ -444,24 +444,6 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
-  // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
-  // the letter whose change is the longest 90, any other 60 - the same first, whatever the letters.
-  if (/^KOLONİ asks you to compare \d+ (candidates|plans)/.test(String(messages[0].content))) {
-    const parts = String(messages[0].content)
-      .split('\n\nAnswer with one JSON')[0]
-      .split(/\n\nCandidate ([A-Z])\n/)
-    const shown = Object.fromEntries(parts.slice(1).flatMap((one, at) => (at % 2 ? [] : [[one, parts[at + 2]]])))
-    const most = Math.max(...Object.values(shown).map(one => one.length))
-    const each = value => Object.fromEntries(Object.keys(shown).map(letter => [letter, value(letter)]))
-    return say(
-      JSON.stringify({
-        scores: each(letter => (shown[letter].length === most ? 90 : 60)),
-        why: each(() => 'It does what was asked.'),
-        // A gap named, so an Evolve runs its rounds; a brief saying JUDGE-NOTHING-MISSING gets "nothing missing" (the stop).
-        misses: each(() => (String(messages[0].content).includes('JUDGE-NOTHING-MISSING') ? [] : ['a gap'])),
-      }),
-    )
-  }
   // The guide's pictures: a small shop's sentences (guide-shop.mjs).
   const pictured = guide(messages) ?? planMap(messages)
   if (pictured)
