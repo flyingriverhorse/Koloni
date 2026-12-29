@@ -21,6 +21,9 @@ export function paidOf(provider: Provider): Paid {
   return provider.base_url && LOCAL.test(provider.base_url) ? 'this machine' : 'API key'
 }
 
+/** Whether each token of it is paid for: not a CLI, a plan, or a server on this machine. */
+export const tokenPaid = (provider: Provider) => paidOf(provider) === 'API key' && !provider.plan
+
 /** What a card's gauge shows: the share filled (null: none known), the value and the words after it. */
 export interface Reading {
   share: number | null

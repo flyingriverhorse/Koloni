@@ -249,6 +249,16 @@ for (const [name, theme] of [
     expect(usage.match(/\n\.usage-hot \{[^}]*\}/)?.[0]).not.toMatch(/color/)
   })
 
+  test(`what is written on the comb of the sources reads, on wax, on honey and on its wall, in the ${name} theme`, () => {
+    for (const bg of ['--wax', '--wax-honey'])
+      for (const fg of ['--honey-ink', '--wax-ink'])
+        expect(ratio(theme[fg], theme[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    // (One never learned has no wax: its name and its line are on the wall, its dashed edge seen.)
+    for (const fg of ['--text', '--muted'])
+      expect(ratio(theme[fg], theme['--shelf-wall']), `${fg} on the wall`).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(theme['--wax-chosen'], theme['--shelf-wall']), 'the chosen one on the wall').toBeGreaterThanOrEqual(3)
+  })
+
   test(`the glass of the jar in Settings is seen, in the ${name} theme`, () => {
     expect(ratio(theme['--glass'], theme['--shelf'])).toBeGreaterThanOrEqual(3)
   })

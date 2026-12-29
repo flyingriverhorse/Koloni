@@ -195,7 +195,7 @@ test('0.1.0-ui: the texts the user named are gone from the Tools and Knowledge t
   await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
   expect(panel).not.toHaveTextContent('+ Add knowledge on the Knowledge page')
   expect(panel).not.toHaveTextContent('A switch turns it on (as a map) or off and saves at once.')
-  expect(within(panel).getByRole('button', { name: 'on Knowledge →' })).toBeInTheDocument()
+  expect(within(panel).getByRole('button', { name: 'Memory › Sources →' })).toBeInTheDocument()
 })
 
 test('a tool switched off on the Tools page is said to be, and the role keeps it (slice 61)', async () => {

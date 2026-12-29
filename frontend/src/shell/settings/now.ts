@@ -1,7 +1,15 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { api, errorText } from '../../api/client'
-import type { AdvisorOut, AnswerLanguage, AppSettings, Budget, JudgeOut, Provider } from '../../api/types'
+import type {
+  AdvisorOut,
+  AnswerLanguage,
+  AppSettings,
+  Budget,
+  JudgeOut,
+  KnowledgeLearner,
+  Provider,
+} from '../../api/types'
 import { useSettings } from '../../state/settings'
 import { useApp } from '../../state/store'
 import { useVoice } from '../../voice/voice'
@@ -16,6 +24,8 @@ export interface Own {
   '/judge': JudgeOut
   '/unattended': { stuck_minutes: number; turn_hours: number | null }
   '/knowledge-limits': { max_files: number; max_mb: number }
+  /** What a source added now learns with, where none is chosen for it. */
+  '/knowledge-learner': KnowledgeLearner
 }
 export type OwnPath = keyof Own
 

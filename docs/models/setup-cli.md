@@ -114,7 +114,7 @@ new chats on it begin: **Same as Settings**, **Full auto** or **Full access**.
     - As a session, Codex's own patch tool and agy's own tools cannot be taken off their lists. KOLONİ refuses each use,
       and they work with KOLONİ's tools instead (agy 1.4.9 or newer). Codex as a session on a model server of your own
       is not yet measured.
-    - Where KOLONİ asks Codex with no tools at all (a judge's question, a knowledge guide's **Try it**), Codex may list
+    - Where KOLONİ asks Codex with no tools at all (a judge's question, **Ask it something** on a source), Codex may list
       MCP resources with a tool of its own. KOLONİ answers that there are none, up to three times. Any other tool of its
       own ends the session.
     - The checks were measured on Claude Code 2.1.353, Codex 0.179.0 and Copilot 1.0.129 (Copilot on Windows only), not

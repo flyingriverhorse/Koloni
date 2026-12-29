@@ -5,9 +5,9 @@ import { OWN, contrasts, dropKnowledge, e2eProject, openFreshConversation, shot 
 import { PROJECT_DIR } from './paths.mjs'
 
 // K-uzman part 2: an expert that researches a topic. Its learning is laid down as one would have left it - the e2e's
-// app reads only public addresses, and a search would leave this machine - and its row on the Knowledge page shows it
+// app reads only public addresses, and a search would leave this machine - and its source on Memory's page shows it
 // (K-bilgi E): each entry's label beside its source, what was kept from answering, the version the documents are of,
-// and the pages the search found, one of which is taken off its list. What a spec makes it takes away.
+// and the pages the search found, one of which is left out. What a spec makes it takes away.
 const KEPT = path.join(PROJECT_DIR, '.koloni', 'knowledge', 'hooks')
 const SOURCES = ['research: pay webhooks']
 const FOUND = 'https://blog.example.com/pay-webhooks'
@@ -31,10 +31,10 @@ test.afterEach(async ({ request }) => {
 })
 
 const lowContrast = async (page: Page) =>
-  (await page.locator('.knowledge-page').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
+  (await page.locator('.source-panel').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`a researching expert's Knowledge page row shows its labels, the version warning and the pages found (${theme})`, async ({
+  test(`a researching expert's source shows its labels, the version warning and the pages found (${theme})`, async ({
     page,
   }) => {
     test.setTimeout(60_000)
@@ -88,37 +88,26 @@ for (const theme of ['light', 'dark'] as const) {
     await openFreshConversation(page)
     await page.getByRole('button', { name: 'Memory', exact: true }).click()
     await page.getByRole('tab', { name: /^Sources/ }).click()
-    const hooks = page.locator('.knowledge-card').filter({ hasText: 'Hooks expert' })
-    await hooks.getByRole('button', { name: /Hooks/ }).click()
-    const panel = page.locator('.knowledge-page')
-    await hooks.getByRole('tab', { name: 'Settings' }).click()
-
-    await expect(panel.getByLabel('Sources')).toHaveValue('research: pay webhooks')
-    await expect(panel.getByLabel(/Learn again weekly/)).not.toBeChecked()
-    // (Not said when it was made: an expert of a topic to research may search while answering.)
-    await expect(panel.getByLabel(/Agents may search the web/)).toBeChecked()
-    await hooks.getByRole('tab', { name: 'Guide' }).click()
-    await expect(panel.getByText(/Entries: 2 official, 1 single source, 1 unsure/)).toBeVisible()
-    await expect(panel.getByText('Version: docs are for v2, the project has v1.4.2.')).toBeVisible()
-    await hooks.getByRole('tab', { name: /^Pages/ }).click()
-    await expect(panel.getByText('Pages: 2 read, 1 skipped')).toBeVisible()
-    await panel.getByText('Found while answering: 1, each a single source').click()
-    await expect(panel.getByRole('button', { name: 'Remove Retries back off exponentially' })).toBeVisible()
-    await hooks.getByRole('tab', { name: 'Guide' }).click()
-    await expect(panel.locator('.knowledge-guide')).toContainText(
-      'Webhooks are retried for 3 days · https://docs.example.com/v2/hooks · official',
-    )
+    await page.getByRole('button', { name: 'Hooks, 2 pages, learned' }).click()
+    const hooks = page.getByRole('article', { name: 'Hooks' })
+    await expect(hooks).toContainText('Looked for on the web: pay webhooks')
+    await expect(hooks).toContainText('Its entries: 2 official, 1 single source, 1 unsure.')
+    await expect(hooks).toContainText('Version: docs are for v2, the project has v1.4.2.')
+    await expect(hooks).toContainText('Webhooks are retried for 3 days · https://docs.example.com/v2/hooks · official')
     await shot(page, `k-uzman-research-${theme}`)
     expect(await lowContrast(page)).toEqual([])
+    await hooks.getByRole('button', { name: 'Found while answering' }).click()
+    await expect(hooks).toContainText('Retries back off exponentially')
+    await hooks.getByRole('tab', { name: 'Pages 2' }).click()
+    await hooks.getByRole('button', { name: '1 not read' }).click()
+    await expect(hooks).toContainText('forum.example.com/t/1: robots.txt asks not to')
 
-    // A page the search found, taken off its list: kept with the knowledge, and the guide is old until it learns again.
-    await hooks.getByRole('tab', { name: /^Pages/ }).click()
-    await panel.getByRole('button', { name: `Remove ${FOUND}` }).click()
-    await expect(panel.getByText('Removed: Learn again to leave it out of the guide.')).toBeVisible()
-    await hooks.getByRole('tab', { name: 'Guide' }).click()
-    await expect(panel.getByText(/old: a page was removed from its sources since/)).toBeVisible()
-    await hooks.getByRole('tab', { name: /^Pages/ }).click()
-    await expect(panel.getByRole('button', { name: `Remove ${FOUND}` })).toHaveCount(0)
+    // A page the search found, left out: kept with the source, and the guide is old until it learns again.
+    await hooks.getByRole('button', { name: 'blog.example.com/pay-webhooks' }).click()
+    await hooks.getByRole('button', { name: 'Leave this page out' }).click()
+    await expect(hooks).toContainText('Left out from the next learning on.')
+    await expect(hooks).toContainText('A page was removed from its sources since it was learned.')
+    await expect(page.getByRole('button', { name: 'Hooks, changed' })).toBeVisible()
     const kept = (await (await page.request.get(`/api/knowledge/${kid}?project_id=${pid}`)).json()) as {
       knowledge: { removed: string[] }
     }

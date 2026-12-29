@@ -47,6 +47,8 @@ interface Props {
   onPart?: (sources: boolean) => void
   /** How many sources may be old, on their part's tab; null while they are read. */
   old?: number | null
+  /** KOLONİ's own guide added to the sources; left out where it is there already. */
+  onOwnGuide?: () => Promise<void>
   /** The other projects Search deeper and Recall also look in, by name; and the way to change them. */
   linked?: string[]
   onLinked?: () => void
@@ -76,9 +78,10 @@ function Seldom({
   onFailed,
   onReload,
   onExport,
+  onOwnGuide,
   onLinked,
   linked = [],
-}: Pick<Props, 'onReload' | 'onExport' | 'onLinked' | 'linked'> & {
+}: Pick<Props, 'onReload' | 'onExport' | 'onOwnGuide' | 'onLinked' | 'linked'> & {
   memory: ProjectMemory
   onHistory: () => void
   /** Why the last of these did not work; null once one is started. */
@@ -103,6 +106,11 @@ function Seldom({
       name: 'Export',
       why: 'What the project learned, as a Markdown file to read. A copy: editing it does not change the memory.',
       act: start(onExport),
+    },
+    onOwnGuide && {
+      name: 'Add KOLONİ’s own guide',
+      why: 'How KOLONİ works, for agents to look up when you ask about it. It is learned when you press Learn.',
+      act: start(onOwnGuide),
     },
     onLinked && {
       name: 'Linked projects…',

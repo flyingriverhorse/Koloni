@@ -53,12 +53,21 @@ test('a learning at work stands in sight after its answer, with how far it is an
 
 test('learned: See opens its card, Undo takes it out, and a refusal is said', async () => {
   const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(409, 'Pay was changed since'))
+  vi.spyOn(api, 'get').mockResolvedValue({ id: 'k1' })
   const onSource = shown(line('Learned Pay, 24 pages', 'learned', true))
   await userEvent.click(screen.getByRole('button', { name: 'See Pay' }))
   expect(onSource).toHaveBeenCalledWith('k1')
   await userEvent.click(screen.getByRole('button', { name: 'Undo learning Pay' }))
   expect(post).toHaveBeenCalledWith('/learnings/l1/undo')
   expect(await screen.findByRole('alert')).toHaveTextContent('Pay was changed since')
+})
+
+test('See of a source removed since says so, and opens no other', async () => {
+  vi.spyOn(api, 'get').mockRejectedValue(new ApiError(404, 'knowledge not found'))
+  const onSource = shown(line('Learned Pay, 24 pages', 'learned'))
+  await userEvent.click(screen.getByRole('button', { name: 'See Pay' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Pay was removed from Memory › Sources')
+  expect(onSource).not.toHaveBeenCalled()
 })
 
 test.each([

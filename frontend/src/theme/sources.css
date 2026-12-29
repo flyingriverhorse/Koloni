@@ -1,0 +1,770 @@
+/* Memory › Sources: one box to learn with, a comb with a cell for each source, and what the chosen one holds. */
+
+.knowledge-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* The one box. */
+.learn-box-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 54px;
+  padding: 0 7px 0 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.learn-box-in:hover {
+  border-color: var(--border-strong);
+}
+
+.learn-box-in:focus-within {
+  border-color: var(--accent);
+}
+
+.learn-box-in > svg {
+  flex: none;
+}
+
+.learn-box-in input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-section);
+  text-overflow: ellipsis;
+}
+
+.learn-box-in input::placeholder,
+.source-ask-in input::placeholder,
+.source-find::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* What is to be done next, filled: the one such button on the page. */
+.knowledge-page .btn-primary {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  font-weight: var(--weight-title);
+}
+
+.knowledge-page .btn-primary:hover:not(:disabled) {
+  background: var(--accent-fill);
+  filter: brightness(1.06);
+}
+
+.learn-box .btn-primary {
+  height: 40px;
+  padding: 0 22px;
+}
+
+.learn-box .btn-primary:disabled {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: var(--weight-strong);
+  opacity: 1;
+}
+
+.learn-box > .alert {
+  margin: 10px 0 0;
+}
+
+.learn-box-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 26px;
+  padding: 11px 19px 0;
+  color: var(--muted);
+}
+
+.learn-box-under b {
+  color: var(--text);
+  font-weight: var(--weight-title);
+}
+
+.learn-box-under > .link-btn {
+  margin-left: auto;
+}
+
+.source-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  color: var(--muted);
+}
+
+.learn-box-under .source-settings {
+  flex-basis: 100%;
+}
+
+.source-settings > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.source-setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.source-setting :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.source-setting input {
+  width: 76px;
+}
+
+.source-setting option {
+  background: var(--surface);
+}
+
+/* The comb and the chosen one. */
+.sources-two {
+  display: grid;
+  gap: 24px;
+}
+
+/* (Its cells' own height, and a strip over them for + and −: there they stay under the finger as the height changes.) */
+.source-desk {
+  position: relative;
+  height: max(360px, calc(var(--comb-tall, 0px) + 44px));
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--shelf-wall);
+}
+
+/* (The page scrolls under a finger or the wheel here; where it stands still, below, both are the comb's.) */
+.source-pile {
+  position: absolute;
+  inset: 44px 0 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.source-pulling,
+.source-pulling * {
+  cursor: grabbing !important;
+}
+
+.source-comb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.source-empty-cells {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.source-empty-cells path {
+  fill: none;
+  stroke: var(--wax-line);
+  stroke-width: 2;
+}
+
+.source-cell {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--honey-ink);
+  text-align: center;
+  cursor: inherit;
+}
+
+.source-cell:hover {
+  z-index: 2;
+  scale: 1.035;
+}
+
+.source-cell[aria-pressed='true'] {
+  z-index: 3;
+  scale: 1.06;
+}
+
+.source-cell-wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.source-cell > :not(.source-cell-wall) {
+  position: relative;
+}
+
+.source-wax {
+  fill: var(--wax);
+}
+
+.source-honey {
+  fill: var(--wax-honey);
+}
+
+.source-rim {
+  fill: none;
+  stroke: var(--wax-rim);
+  stroke-width: 3.4;
+}
+
+.source-glint {
+  fill: none;
+  stroke: var(--wax-glint);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.source-mark {
+  width: 22px;
+  height: 22px;
+  color: var(--wax-ink);
+}
+
+.source-name {
+  display: -webkit-box;
+  width: 80%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--text-subsection);
+  font-weight: var(--weight-title);
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.source-said {
+  color: var(--wax-ink);
+  font-size: var(--text-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.source-comb-many .source-name {
+  font-size: var(--text-body);
+}
+
+.source-comb-many .source-mark {
+  width: 19px;
+  height: 19px;
+}
+
+.source-cell[aria-pressed='true'] .source-rim {
+  stroke: var(--wax-chosen);
+  stroke-width: 5;
+}
+
+/* The focus ring, round the cell's own shape: apart from the rim, so that a chosen one shows it too. */
+.source-focus {
+  display: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 18;
+}
+
+.source-cell:focus-visible {
+  z-index: 4;
+  outline: none;
+}
+
+.source-cell:focus-visible .source-focus {
+  display: inline;
+}
+
+.source-cell:focus-visible .source-wax {
+  stroke: var(--shelf-wall);
+  stroke-width: 11;
+  paint-order: stroke;
+}
+
+/* Never learned: no wax yet, its edge dashed. */
+.source-cell-off {
+  color: var(--text);
+}
+
+.source-cell-off :is(.source-mark, .source-said) {
+  color: var(--muted);
+}
+
+.source-cell-off .source-wax {
+  fill: var(--shelf-wall);
+}
+
+.source-cell-off .source-rim {
+  stroke: var(--muted);
+  stroke-dasharray: 6 5;
+  stroke-width: 2;
+}
+
+.source-cell .bee {
+  width: 30px;
+  height: 23px;
+}
+
+.source-cell .bee-body {
+  fill: var(--accent-fill);
+}
+
+.source-cell .bee-wing {
+  fill: var(--honey-ink);
+}
+
+.source-zoom {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  display: flex;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.source-zoom button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-section);
+  cursor: pointer;
+}
+
+.source-zoom button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.source-zoom button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* (In a strip of its own under the cells.) */
+.source-tip {
+  position: absolute;
+  bottom: 7px;
+  left: 16px;
+  display: none;
+  color: var(--muted);
+  font-size: var(--text-note);
+  pointer-events: none;
+}
+
+.source-none {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 120px);
+  margin: 0;
+  padding: 12px 22px;
+  border-radius: 12px;
+  background: var(--shelf-wall);
+  color: var(--muted);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.source-none b {
+  display: block;
+  color: var(--text);
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+/* What the chosen one says. */
+.source-panel {
+  min-width: 0;
+  min-height: 420px;
+  padding: 22px 32px 26px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.source-panel > p,
+.source-panel > div > p {
+  margin: 0;
+}
+
+.source-panel > .alert {
+  margin: 8px 0;
+}
+
+.source-does {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 24px;
+}
+
+.source-does .link-btn {
+  font-weight: var(--weight-strong);
+}
+
+.source-does .btn {
+  padding: 4px 12px;
+}
+
+.source-does .link-btn:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* (What the button beside it costs: nearer to it than the next.) */
+.source-cost {
+  margin-left: -10px;
+}
+
+.source-remove {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.source-panel > .source-settings {
+  margin-top: 14px;
+}
+
+.source-panel h3 {
+  margin: 26px 0 5px;
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.source-panel h3:first-child {
+  margin-top: 0;
+}
+
+.source-panel h4 {
+  margin: 22px 0 6px;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.source-changed {
+  color: var(--warn);
+  font-weight: var(--weight-title);
+}
+
+.source-panel .source-at-work {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.source-panel > .source-why {
+  max-width: 52ch;
+  margin: 20px 0 22px;
+}
+
+.source-ask {
+  margin-top: 14px;
+}
+
+.source-ask-in {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.source-ask-in:focus-within {
+  border-color: var(--accent);
+}
+
+.source-ask-in input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.source-ask-in .link-btn {
+  font-weight: var(--weight-strong);
+}
+
+.source-ask-in .link-btn:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.source-ask p {
+  margin: 8px 2px 0;
+}
+
+.source-tabs {
+  gap: 22px;
+  margin-top: 18px;
+  padding: 0;
+}
+
+.source-tabs .tab[aria-selected='true'] {
+  font-weight: var(--weight-title);
+}
+
+.source-rows,
+.source-skipped {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.source-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-heading);
+  text-align: left;
+  cursor: pointer;
+}
+
+.source-row:hover > span:first-child {
+  color: var(--accent);
+}
+
+.source-row[aria-expanded='true'] {
+  font-weight: var(--weight-title);
+}
+
+.source-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.source-row > span + span {
+  color: var(--muted);
+  font-size: var(--text-body);
+  font-weight: var(--weight-body);
+}
+
+.source-page-rows .source-row {
+  padding: 9px 0;
+  font-size: var(--text-subsection);
+}
+
+.source-page-rows .source-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-page-rows .source-row > span + span {
+  max-width: 45%;
+}
+
+.source-open {
+  max-width: 68ch;
+  padding: 0 0 14px;
+}
+
+.source-text {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+}
+
+.source-text mark {
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: inherit;
+}
+
+.source-page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 8px 0 0;
+}
+
+.source-page-links a {
+  text-decoration: none;
+}
+
+.source-page-links a:hover {
+  text-decoration: underline;
+}
+
+.source-skipped li {
+  padding: 3px 0;
+}
+
+.source-find {
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.source-find:focus {
+  border-color: var(--accent);
+}
+
+.source-foot {
+  margin: 16px 0 0;
+  font-size: var(--text-note);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .source-cell {
+    transition: scale 0.16s ease;
+  }
+
+  .source-eased {
+    transition: transform 0.2s ease;
+  }
+
+  .source-open {
+    animation: source-opens 0.2s ease-out;
+  }
+
+  .source-cell .bee-wing,
+  .source-at-work .bee-wing {
+    animation: bee-wings 0.14s linear infinite alternate;
+  }
+
+  @keyframes source-opens {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .learn-box-in {
+    gap: 8px;
+    padding-left: 12px;
+  }
+
+  .learn-box .btn-primary {
+    padding: 0 14px;
+  }
+
+  /* (Under the one cell, not over it.) */
+  .source-none {
+    right: 92px;
+    bottom: 6px;
+    left: 8px;
+    width: auto;
+    max-width: none;
+    padding: 6px 8px;
+    translate: none;
+  }
+
+  .source-panel {
+    padding: 22px 18px 16px;
+  }
+}
+
+/* Where the window has the room the page stands still, the comb and the panel fill it side by side, and only the
+   panel scrolls. */
+@media (min-width: 1001px) and (min-height: 600px) {
+  .knowledge-page {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .sources-two {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 240px;
+  }
+
+  .source-desk {
+    height: auto;
+  }
+
+  .source-pile {
+    top: 0;
+    touch-action: none;
+  }
+
+  .source-zoom {
+    top: auto;
+    right: 12px;
+    bottom: 12px;
+    display: grid;
+  }
+
+  /* (No tip without a wheel to zoom with.) */
+  @media (hover: hover) {
+    .source-pile {
+      bottom: 32px;
+    }
+
+    .source-tip {
+      display: block;
+    }
+  }
+
+  .source-panel {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}

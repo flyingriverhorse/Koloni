@@ -1529,6 +1529,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge-learner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * New Ones Learner
+         * @description The model a source added now learns with where none is chosen for it, for the page to say
+         *     before Learn whether that is paid per token; `name` is None where no model can.
+         */
+        get: operations["new_ones_learner_api_knowledge_learner_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge-limits": {
         parameters: {
             query?: never;
@@ -1631,6 +1652,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/{knowledge_id}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pages
+         * @description The pages its last learning read, each by its place in `learned.pages` with its title;
+         *     `find`: only those with these words in their address or their text.
+         */
+        get: operations["list_pages_api_knowledge__knowledge_id__pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/{knowledge_id}/pages/{at}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Page
+         * @description The text KOLONİ kept of one page its last learning read, named by its place in
+         *     `learned.pages` and never by a path; `text` is None where none was kept (a copied guide).
+         */
+        get: operations["read_page_api_knowledge__knowledge_id__pages__at__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge/{knowledge_id}/roles/{role_id}": {
         parameters: {
             query?: never;
@@ -1656,6 +1719,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/{knowledge_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Learning
+         * @description KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
+         *     guide that was there before stays as it was. 409 where it is not learning, an agent is
+         *     learning it at its own work, or it is the scan of the project's code.
+         */
+        post: operations["stop_learning_api_knowledge__knowledge_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge/{knowledge_id}/try": {
         parameters: {
             query?: never;
@@ -1667,9 +1752,9 @@ export interface paths {
         put?: never;
         /**
          * Try It
-         * @description A question answered as an expert in it would, from its guide in the project and the parts
-         *     of its pages a search for the question's words finds (`knowledge.looked_up`: no tool, nothing
-         *     outside its folder), on the model it learns with (Usage: "KOLONİ itself").
+         * @description A question answered from its guide in the project and the parts of its pages a search for the
+         *     question's words finds (`kept_pages.asked_of`: no tool, nothing outside its folder), on the
+         *     model it learns with (Usage: "KOLONİ itself").
          */
         post: operations["try_it_api_knowledge__knowledge_id__try_post"];
         delete?: never;
@@ -3701,7 +3786,8 @@ export interface paths {
         put?: never;
         /**
          * Add Knowledge
-         * @description Add a knowledge to the project; 422 says why not.
+         * @description Add a knowledge to the project; 422 says why not. With an empty `topic` its source is read as
+         *     it was typed and named by KOLONİ; one the project has already is given back as it is.
          */
         post: operations["add_knowledge_api_projects__project_id__knowledge_post"];
         delete?: never;
@@ -8305,6 +8391,17 @@ export interface components {
             to_project_id: string;
         };
         /**
+         * KnowledgeLearner
+         * @description The model a new source learns with ("<provider> · <model>"), and whether it is paid per
+         *     token.
+         */
+        KnowledgeLearner: {
+            /** Name */
+            name: string | null;
+            /** Per Token */
+            per_token: boolean;
+        };
+        /**
          * KnowledgeOut
          * @description A knowledge on the project's Knowledge page, and how it stands there.
          */
@@ -8317,6 +8414,27 @@ export interface components {
             state: components["schemas"]["KnowledgeStateOut"];
             /** Used By */
             used_by: components["schemas"]["KnowledgeUser"][];
+        };
+        /**
+         * KnowledgePageOut
+         * @description A page a knowledge's last learning read: its place in `learned.pages`, and its title - the
+         *     first line of the text kept of it (None: no text kept).
+         */
+        KnowledgePageOut: {
+            /** At */
+            at: number;
+            /** Title */
+            title: string | null;
+        };
+        /**
+         * KnowledgePageText
+         * @description What KOLONİ kept of one of those pages: whose it is, and its text (None: none kept).
+         */
+        KnowledgePageText: {
+            /** Source */
+            source: string;
+            /** Text */
+            text: string | null;
         };
         /**
          * KnowledgeStateOut
@@ -8340,8 +8458,6 @@ export interface components {
             learning: boolean;
             /** Per Token */
             per_token?: boolean | null;
-            /** Requests */
-            requests?: number | null;
             /** Stale */
             stale: string | null;
             /** Version Warning */
@@ -14763,6 +14879,26 @@ export interface operations {
             };
         };
     };
+    new_ones_learner_api_knowledge_learner_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeLearner"];
+                };
+            };
+        };
+    };
     tree_limits_api_knowledge_limits_get: {
         parameters: {
             query?: never;
@@ -14987,6 +15123,74 @@ export interface operations {
             };
         };
     };
+    list_pages_api_knowledge__knowledge_id__pages_get: {
+        parameters: {
+            query: {
+                project_id: string;
+                find?: string;
+            };
+            header?: never;
+            path: {
+                knowledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgePageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_page_api_knowledge__knowledge_id__pages__at__get: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path: {
+                knowledge_id: string;
+                at: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgePageText"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     use_knowledge_api_knowledge__knowledge_id__roles__role_id__put: {
         parameters: {
             query?: {
@@ -15047,6 +15251,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_learning_api_knowledge__knowledge_id__stop_post: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path: {
+                knowledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -1,80 +1,238 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { expect, type Page, test } from './fixtures'
-import { OWN, contrasts, dropKnowledge, dropRole, e2eProject, openFreshConversation, shot } from './helpers'
+import { OWN, contrasts, dropKnowledge, e2eProject, openFreshConversation, shot } from './helpers'
+import { PROJECT_DIR } from './paths.mjs'
 
-// K-bilgi part 1: the project's Knowledge page from the rail - a card for each knowledge,
-// a card opened to its tabs, and "+ Add knowledge" in one window that adds to this project. What a spec makes it takes away.
+// Memory › Sources: one box that adds a source and learns it, a comb with a cell for each (the project's
+// code always), and beside it what the chosen one holds. What a spec makes it takes away.
+const DOCS = path.join(PROJECT_DIR, 'docs-bilgi')
+const KEPT = path.join(PROJECT_DIR, '.koloni', 'knowledge', 'prices-md')
+
 test.afterEach(async ({ request }) => {
-  await dropRole(request, 'MLflow expert')
+  await dropKnowledge(request, 'prices.md')
   await dropKnowledge(request, 'MLflow')
-  await dropKnowledge(request, 'Tomli')
   await dropKnowledge(request, 'KOLONİ guide')
+  rmSync(DOCS, { recursive: true, force: true })
+  rmSync(KEPT, { recursive: true, force: true })
 })
 
 const lowContrast = async (page: Page, where: string) =>
   (await page.locator(where).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
+const comb = (page: Page) => page.getByRole('group', { name: 'What KOLONİ has learned' })
+
+/** A source that is not learned yet, beside the cell of the project's code. */
+async function addMlflow(page: Page) {
+  const data = { topic: 'MLflow', sources: ['docs/'], learn_with: null }
+  const pid = await e2eProject(page)
+  expect((await page.request.post(`/api/projects/${pid}/knowledge`, { headers: OWN, data })).ok()).toBe(true)
+}
+
+async function openSources(page: Page) {
+  await openFreshConversation(page)
+  await page.getByRole('button', { name: 'Memory', exact: true }).click()
+  await page.getByRole('tab', { name: /^Sources/ }).click()
+}
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the Knowledge page lists, opens a row and adds knowledge (${theme})`, async ({ page }) => {
+  test(`a file written into the box is learned, and its guide and its page are read beside the comb (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    mkdirSync(DOCS, { recursive: true })
+    writeFileSync(path.join(DOCS, 'prices.md'), '# Prices\n\nA bee costs 5 cents. Honey is <b>free</b>.\n')
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await openFreshConversation(page)
-    const pid = await e2eProject(page)
-    const expert = {
-      project_id: pid,
-      role: { name: 'MLflow expert', tools: ['read_file'] },
-      knowledge: { topic: 'MLflow', sources: ['docs/'] },
-    }
-    expect((await page.request.post('/api/roles/experts', { headers: OWN, data: expert })).ok()).toBe(true)
-    await page.getByRole('button', { name: 'Memory', exact: true }).click()
-    await page.getByRole('tab', { name: /^Sources/ }).click()
-    const mlflow = page.getByRole('article', { name: 'MLflow' })
-    await expect(mlflow.getByRole('checkbox', { name: 'MLflow expert full' })).toBeChecked()
-    await mlflow.getByRole('button', { name: /MLflow/ }).click()
-    await expect(mlflow.getByRole('tablist', { name: 'MLflow' })).toBeVisible()
-    await mlflow.getByRole('button', { name: 'Try it' }).click()
-    await expect(page.getByLabel(/Try it/)).toBeVisible()
-    await shot(page, `k-bilgi-page-${theme}`)
+    await addMlflow(page)
+    await openSources(page)
+    const cells = comb(page)
+    await cells.getByRole('button', { name: 'MLflow, not learned' }).click()
+    await expect(page.getByRole('article', { name: 'MLflow' })).toContainText('Not learned yet.')
     expect(await lowContrast(page, '.knowledge-page')).toEqual([])
 
-    await page.getByRole('button', { name: '+ Add knowledge' }).click()
-    const added = page.getByRole('dialog', { name: 'Add knowledge' })
-    await added.getByRole('radio', { name: /Files here/ }).click()
-    await added.getByLabel('Folder or file').fill('docs/')
-    await added.getByLabel('Topic', { exact: true }).fill('Tomli')
-    await shot(page, `k-bilgi-add-${theme}`)
-    expect(await lowContrast(page, '.knowledge-add')).toEqual([])
-    await added.getByRole('button', { name: 'Add without learning' }).click()
-    const tomli = page.getByRole('article', { name: 'Tomli' })
-    await expect(tomli).toContainText('not learned')
-    // 0.1.10: a role is given it on its card - chosen, then Give - and no longer uses it, unticked.
-    const roles = tomli.getByRole('group', { name: 'Roles that use Tomli' })
-    await expect(roles).toContainText('no role yet')
-    await roles.getByRole('combobox', { name: 'Give Tomli to a role' }).selectOption({ label: 'Coder' })
-    await roles.getByRole('button', { name: 'Give' }).click()
-    await expect(roles.getByRole('checkbox', { name: 'Coder' })).toBeChecked()
-    // (a click, not uncheck(): the tick is the server's, and goes once it is read again)
-    await roles.getByRole('checkbox', { name: 'Coder' }).click()
-    await expect(roles).toContainText('no role yet')
+    await page.getByLabel('What should KOLONİ learn?').fill('docs-bilgi/prices.md')
+    await expect(page.getByText('A file or folder of this project')).toBeVisible()
+    await page.getByRole('button', { name: 'Learn', exact: true }).first().click()
+    // Its cell is there, chosen, and says when it is learned; the panel is its own.
+    const cell = cells.getByRole('button', { name: 'prices.md, 1 page, learned' })
+    await expect(cell).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 })
+    const panel = page.getByRole('article', { name: 'prices.md' })
+    await expect(panel).toContainText('1 page, learned today with')
+    await panel.getByRole('button', { name: 'Pitfalls' }).click()
+    await expect(panel).toContainText('Amounts are in cents')
+    await panel.getByRole('tab', { name: 'Pages 1' }).click()
+    await panel.getByRole('button', { name: /^Prices/ }).click()
+    // (The page's own words, shown as text: nothing in them is drawn.)
+    await expect(panel).toContainText('Honey is <b>free</b>.')
+    await panel.getByLabel('Find a word in them').fill('elephant')
+    await expect(panel).toContainText('None of them has it')
+    await panel.getByLabel('Find a word in them').fill('bee')
+    await panel.getByRole('button', { name: /^Prices/ }).click()
+    await expect(panel.locator('mark')).toHaveText('bee')
+    await shot(page, `k-bilgi-page-${theme}`)
+    expect(await lowContrast(page, '.source-panel')).toEqual([])
     // This project's, not every project's.
+    const pid = await e2eProject(page)
     const listed = (await (await page.request.get(`/api/projects/${pid}/knowledge`, { headers: OWN })).json()) as {
       project_id: string | null
       knowledge: { topic: string }
     }[]
-    expect(listed.find(one => one.knowledge.topic === 'Tomli')?.project_id).toBe(pid)
+    expect(listed.find(one => one.knowledge.topic === 'prices.md')?.project_id).toBe(pid)
+
+    await panel.getByRole('button', { name: 'Remove' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+    await expect(cell).toHaveCount(0)
   })
 }
 
-// KOLONİ's own guide: one click adds it - its source names only KOLONİ's docs/ - and nothing is learned until Learn (it
-// costs model calls), which no role's use and no model chosen hold back.
-test('KOLONİ’s own guide is added in one click and learns only on Learn', async ({ page }) => {
+test('the comb is pulled and zoomed with the mouse; the page stands still where there is room, and only the panel scrolls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await addMlflow(page)
+  await openSources(page)
+  const cells = comb(page)
+  const mlflow = cells.getByRole('button', { name: /^MLflow/ })
+  const code = cells.getByRole('button', { name: /project’s code/ })
+  await code.click()
+  // By keyboard the arrows go from cell to cell, a ring round the one with the focus, chosen or not; one Tab leaves.
+  await expect(code.locator('.source-focus')).toBeHidden()
+  await page.keyboard.press('ArrowUp')
+  await expect(cells.locator('.source-focus').filter({ visible: true })).toHaveCount(1)
+  await expect(code.locator('.source-focus')).toBeHidden()
+  await page.keyboard.press('ArrowDown')
+  await expect(code.locator('.source-focus')).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Closer' })).toBeFocused()
+  // (Its middle: under the pointer a cell is drawn a little larger.)
+  const middle = async () => {
+    const { x, y, width, height } = (await mlflow.boundingBox())!
+    return { x: x + width / 2, y: y + height / 2, width }
+  }
+  const before = await middle()
+  await page.mouse.move(before.x, before.y)
+  await page.mouse.down()
+  await page.mouse.move(before.x + 40, before.y + 50, { steps: 4 })
+  await page.mouse.up()
+  const pulled = await middle()
+  expect(Math.abs(pulled.x - before.x - 40)).toBeLessThan(2)
+  expect(Math.abs(pulled.y - before.y - 50)).toBeLessThan(2)
+  await expect(code).toHaveAttribute('aria-pressed', 'true') // (the pull chose none)
+  await page.mouse.wheel(0, -200)
+  await expect.poll(async () => (await middle()).width).toBeGreaterThan(pulled.width * 1.1)
+  const stands = () =>
+    page.locator('.memory-page').evaluate(it => {
+      const part = it.querySelector('.knowledge-page')!.parentElement!
+      return [it.scrollHeight - it.clientHeight, part.scrollHeight - part.clientHeight].every(over => over <= 0)
+    })
+  expect(await stands()).toBe(true)
+  // (Also where the source says more than the window holds.)
+  const long = page.locator('.source-panel')
+  await long.evaluate(it => it.append(Object.assign(document.createElement('div'), { style: 'height: 3000px' })))
+  expect(await long.evaluate(it => it.scrollHeight > it.clientHeight + 2000)).toBe(true)
+  expect(await stands()).toBe(true)
+  // (Side by side, half and half.)
+  const [left, right] = [
+    (await page.locator('.source-desk').boundingBox())!,
+    (await page.locator('.source-panel').boundingBox())!,
+  ]
+  expect(Math.abs(left.width - right.width)).toBeLessThan(2)
+  expect(left.y).toBe(right.y)
+  // A low window with the box's settings open: the comb and the panel keep a height to be used in.
+  await page.setViewportSize({ width: 1024, height: 610 })
+  await page.getByLabel('What should KOLONİ learn?').fill('github.com/pallets/click')
+  await page.locator('.learn-box').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByLabel('Code files at most')).toBeVisible()
+  expect((await page.locator('.source-panel').boundingBox())!.height).toBeGreaterThanOrEqual(240)
+  await page.getByLabel('What should KOLONİ learn?').fill('')
+  // Narrower: one below the other, nothing cut off sideways.
+  for (const width of [800, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    // (Zoomed in above: as high as its cells need.)
+    await expect.poll(async () => (await page.locator('.source-desk').boundingBox())!.height).toBeGreaterThan(360)
+    const [comb_, panel] = [
+      (await page.locator('.source-desk').boundingBox())!,
+      (await page.locator('.source-panel').boundingBox())!,
+    ]
+    expect(panel.y).toBeGreaterThan(comb_.y + comb_.height)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    expect(await page.locator('.memory-page').evaluate(it => it.scrollWidth - it.clientWidth)).toBeLessThanOrEqual(0)
+    // The wheel over the comb is the page's here.
+    await page.mouse.move(comb_.x + 40, comb_.y + 40)
+    await page.mouse.wheel(0, 150)
+    await expect.poll(() => page.locator('.memory-page').evaluate(it => it.scrollTop)).toBeGreaterThan(0)
+    await page.locator('.memory-page').evaluate(it => it.scrollTo(0, 0))
+  }
+})
+
+test('on a phone the page’s own scroll shows every cell, however near the comb is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const pid = await e2eProject(page)
+  const topics = Array.from({ length: 20 }, (_, at) => `Phone ${at + 1}`)
+  try {
+    for (const topic of topics) {
+      const data = { topic, sources: ['docs/'], learn_with: null }
+      expect((await page.request.post(`/api/projects/${pid}/knowledge`, { headers: OWN, data })).ok()).toBe(true)
+    }
+    await openSources(page)
+    const cells = comb(page).getByRole('button')
+    await expect(cells).toHaveCount(topics.length + 1)
+    const cut = (sides: string[]) =>
+      comb(page).evaluate((pile, of) => {
+        const box = pile.getBoundingClientRect()
+        return [...pile.querySelectorAll('.source-cell')].filter(cell => {
+          const at = cell.getBoundingClientRect()
+          return of.some(side =>
+            side === 'x' ? at.left < box.left || at.right > box.right : at.top < box.top || at.bottom > box.bottom,
+          )
+        }).length
+      }, sides)
+    await expect.poll(() => cut(['x', 'y'])).toBe(0)
+    // Nearer, more of them lies sideways, and is pulled in; none lies over or under the comb. The button stays under the
+    // finger, though the comb grows.
+    const closer = page.getByRole('button', { name: 'Closer' })
+    const before = await closer.boundingBox()
+    await closer.click()
+    await expect.poll(() => cut(['x'])).toBeGreaterThan(0)
+    await expect.poll(() => cut(['y'])).toBe(0)
+    expect(await closer.boundingBox()).toEqual(before)
+    // Nothing lies on a cell: + and − have their own strip.
+    const [zoom, pile] = [(await page.locator('.source-zoom').boundingBox())!, (await comb(page).boundingBox())!]
+    expect(zoom.y + zoom.height).toBeLessThanOrEqual(pile.y)
+  } finally {
+    for (const topic of topics) await dropKnowledge(page.request, topic)
+  }
+})
+
+test('nothing of Memory makes the window itself scroll, a low one neither', async ({ page }) => {
+  await openSources(page)
+  for (const name of [/^Sources/, 'Your rules']) {
+    await page.getByRole('tab', { name }).click()
+    for (const size of [
+      { width: 1280, height: 590 },
+      { width: 640, height: 360 },
+    ]) {
+      await page.setViewportSize(size)
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
+        .toBeLessThanOrEqual(0)
+    }
+  }
+})
+
+// KOLONİ's own guide: one press adds it - its source names only KOLONİ's docs/ - and nothing is learned until Learn.
+test('KOLONİ’s own guide is added from the page’s menu, not learned, and offered no more', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openFreshConversation(page)
-  await page.getByRole('button', { name: 'Memory', exact: true }).click()
-  await page.getByRole('tab', { name: /^Sources/ }).click()
-  await page.getByRole('button', { name: 'Add KOLONİ’s own guide' }).click()
-  const guide = page.getByRole('article', { name: 'KOLONİ guide' })
-  await expect(guide).toContainText('not learned')
-  await expect(page.getByRole('button', { name: 'Add KOLONİ’s own guide' })).toHaveCount(0)
+  await openSources(page)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Add KOLONİ’s own guide' }).click()
+  await expect(comb(page).getByRole('button', { name: 'KOLONİ guide, not learned' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByRole('article', { name: 'KOLONİ guide' }).getByRole('button', { name: 'Learn' })).toBeEnabled()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Add KOLONİ’s own guide' })).toHaveCount(0)
   const pid = await e2eProject(page)
   const listed = (await (await page.request.get(`/api/projects/${pid}/knowledge`)).json()) as {
     knowledge: { topic: string; sources: string[] }
@@ -84,5 +242,4 @@ test('KOLONİ’s own guide is added in one click and learns only on Learn', asy
   expect(kept.knowledge.sources).toEqual(['koloni-guide:'])
   expect(kept.state.learning).toBe(false)
   expect(kept.state.learned).toBeNull()
-  await expect(guide.getByRole('button', { name: 'Learn', exact: true })).toBeEnabled()
 })

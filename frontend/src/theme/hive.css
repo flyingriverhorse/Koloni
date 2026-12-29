@@ -17,6 +17,7 @@
   }
 
   .memory-scroll {
+    position: relative;
     min-height: 0;
     overflow-y: auto;
   }

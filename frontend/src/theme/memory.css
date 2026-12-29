@@ -1,6 +1,8 @@
 /* The project's memory: its page, and what an agent was given from it. */
 
 .memory-page {
+  /* (Its words for screen readers lie inside what scrolls, not under the window.) */
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -299,19 +301,6 @@ a.btn {
 
 .memory-part[hidden] {
   display: none;
-}
-
-.memory-area-head h3 {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-.memory-area-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 12px;
 }
 
 /* One record, one row: what it says, and its buttons at the row's end. */

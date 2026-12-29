@@ -123,7 +123,7 @@ test('a role’s Knowledge tab switches each knowledge of the project on, as a m
   await userEvent.click(pay)
   expect(useKnowledge).toHaveBeenCalledWith('k1', 'r1', 'map', expect.anything())
   expect((await screen.findByText('Pay: Map, saved.')).parentElement).toHaveAttribute('role', 'status')
-  await userEvent.click(screen.getByRole('button', { name: 'on Knowledge →' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Memory › Sources →' }))
   expect(onOpenKnowledge).toHaveBeenCalled()
 })
 
@@ -175,7 +175,7 @@ test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one;
 test('every role has the Knowledge tab; with no folder open it says knowledge is a project’s', async () => {
   show([role({})], { projectId: null })
   await open('Pay expert', 'Knowledge')
-  expect(screen.getByText('Open a folder: knowledge is a project’s, added on its Knowledge page.')).toBeInTheDocument()
+  expect(screen.getByText('Open a folder: knowledge is a project’s, added in Memory › Sources.')).toBeInTheDocument()
 })
 
 test('a new expert of a topic to research may search while answering, unless unticked', async () => {

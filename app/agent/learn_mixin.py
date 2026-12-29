@@ -44,10 +44,7 @@ LEARNING = (
     "answer. Until then, never say that it is learned."
 )
 AGAIN = " It was learned before, under this name: only what changed is read and written anew."
-ANEW = (
-    ". Learn again on its card in Memory › Sources, the user's click, has the whole guide written "
-    "anew"
-)
+ANEW = ". Learn again in Memory › Sources, the user's click, has the whole guide written anew"
 ENDED = "KOLONİ, of your learn_source: {topic}"
 CLOSED = "KOLONİ closed while it was learning"
 ANSWER_STOPPED = "KOLONİ stopped the answer that asked for it"
@@ -135,7 +132,7 @@ def _asked(args: dict, root: str) -> tuple[str, str]:
     source = learning.named(text, root)
     if source is None:
         raise ToolError(NOTHING.format(why=UNNAMED.format(text=" ".join(text.split())[:200])))
-    named = " ".join(topic.split())[: learning.TOPIC_MOST]
+    named = learning.one_line(topic)[: learning.TOPIC_MOST]
     return source, named or learning.topic_of(source, root)
 
 
@@ -151,7 +148,7 @@ def _checked(ws: Workspace, root: str, source: str, topic: str) -> dict:
     leads. ValueError or WorkspaceError says why not."""
     if folder := _local(source):
         ws.resolve(folder)
-    sent = Knowledge(topic=topic, sources=[source]).model_dump()
+    sent = Knowledge(topic=topic, sources=[source], search_answering=False).model_dump()
     known = knowledge.checked(sent, root=root)
     if folder := _local(known["sources"][0]):
         ws.resolve(folder)

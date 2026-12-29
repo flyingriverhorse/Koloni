@@ -1,13 +1,13 @@
-"""A project's Knowledge page - its knowledge (and every project's), which roles use it
-and how (a role's Knowledge tab), Learn, Try it and copying a guide. How it is learned is
-`app.knowledge`'s; `app.api.roles` reads and learns an expert's by these. Every change is the
-user's, from the app's own page (`require_own_origin`): what KOLONİ fetches for a knowledge, and
-what a learning or an answer spends, is the user's to start."""
+"""A project's Sources page - its knowledge (and every project's), which roles use it
+and how (a role's Knowledge tab), Learn, a question asked of it, the pages it read and copying a
+guide. How it is learned is `app.knowledge`'s; `app.api.roles` reads and learns an expert's by
+these. Every change is the user's, from the app's own page (`require_own_origin`): what KOLONİ
+fetches for a knowledge, and what a learning or an answer spends, is the user's to start."""
 
 import asyncio
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
@@ -23,8 +23,8 @@ from app.llm.providers import (
     dashed,
     mode_of,
 )
-from app.memory import code_map, knowledge, knows
-from app.memory.learning import learner, source_of, start, topic_of, users
+from app.memory import code_map, kept_pages, knowledge, knows
+from app.memory.learning import known_by, learner, source_of, start, stop, under_a_free_name, users
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
@@ -39,6 +39,7 @@ from app.shapes.schemas import (
     TryIn,
     TryOut,
 )
+from app.shapes.schemas_memory import KnowledgeLearner, KnowledgePageOut, KnowledgePageText
 from app.teams import roles
 from app.workspace import koloni
 from app.workspace.views import Refused
@@ -65,7 +66,7 @@ def row_in(session: Session, knowledge_id: str, project_id: str) -> ProjectKnowl
 
 def state(root: str, known: dict) -> KnowledgeStateOut:
     """The knowledge's state in the project at `root`: whether it is learning, stale or failed, what
-    it learned, its guide and folder, and any version warning and requests."""
+    it learned, its guide and folder, and any version warning."""
     # First: a learning that ended between its files' read and this would read "over, nothing
     # learned" (the page polls in one thread while the learning ends in another).
     learning = knowledge.learning(root, known)
@@ -82,14 +83,19 @@ def state(root: str, known: dict) -> KnowledgeStateOut:
         guide=knowledge.guide(root, known),
         folder=f"{koloni.FOLDER}/{knowledge.folder_of(known)}/",
         version_warning=knowledge.version_warning(raw),
-        requests=knowledge.requests(raw),
     )
+
+
+def said_of(provider: Provider, model: str | None) -> tuple[str, bool]:
+    """A model as the page names it, and whether it is paid per token."""
+    paid = provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
+    return f"{provider.name} · {model or 'its own default model'}", paid
 
 
 def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeStateOut:
     """Its state, with what its next learning that adds to the guide costs at most - priced as
     `learn` prices it, without asking the model (a provider's default by its name). It also says
-    what Try it answers on, before the user asks, as `learner` finds it.
+    what a question is answered on, before the user asks, as `learner` finds it.
     shortcut: learn's and copy's answers carry no estimate - the page reads it again a second
     later; price them there too if the gap shows."""
     known = knows.knowledge_of(row)
@@ -101,10 +107,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     except knowledge.LearnError as exc:
         found.answers_refused = str(exc)
         return found
-    found.answers_on = f"{provider.name} · {model or 'its own default model'}"
-    found.per_token = (
-        provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
-    )
+    found.answers_on, found.per_token = said_of(provider, model)
     if knowledge.is_notes(known):
         return found
     model = model or provider.default_model
@@ -168,7 +171,8 @@ def list_knowledge(project_id: str, session: Session = Depends(get_session)):
     dependencies=OWN,
 )
 def add_knowledge(project_id: str, body: Knowledge, session: Session = Depends(get_session)):
-    """Add a knowledge to the project; 422 says why not."""
+    """Add a knowledge to the project; 422 says why not. With an empty `topic` its source is read as
+    it was typed and named by KOLONİ; one the project has already is given back as it is."""
     project = project_of(session, project_id)
     row = added(session, project_id, body)
     session.commit()
@@ -177,18 +181,42 @@ def add_knowledge(project_id: str, body: Knowledge, session: Session = Depends(g
 
 def added(session: Session, project_id: str, body: Knowledge) -> ProjectKnowledge:
     """A knowledge of the project, added (not committed); HTTPException 422 says why not. One sent
-    with no topic is as it was typed: what kind of source it is, and its name, are read off that."""
+    with no topic is as it was typed: what kind of source it is, and its name, are read off that,
+    and one that is there already is given back, not added again."""
     root = project_of(session, project_id).root_path
-    if not body.topic:
+    if body.topic:
+        known = checked(session, body, root)
+        if taken := knows.folder_taken(session, project_id, known):
+            raise HTTPException(422, taken)
+    else:
         sources = [source_of(one, root) for one in body.sources]
-        body = body.model_copy(update={"sources": sources, "topic": topic_of(sources[0], root)})
-    known = checked(session, body, root)
-    if taken := knows.folder_taken(session, project_id, known):
-        raise HTTPException(422, taken)
+        known = checked(session, body.model_copy(update={"sources": sources, "topic": "new"}), root)
+        there = known_by(session, project_id, known["sources"][0])
+        if there and len(known["sources"]) == 1:
+            return there
+        try:
+            known = under_a_free_name(session, project_id, known, root)
+        except knowledge.LearnError as exc:
+            raise HTTPException(422, str(exc)) from None
+    try:  # (one that could not be shown would fail the whole list, each time it is read)
+        Knowledge.model_validate(known)
+    except ValueError:
+        raise HTTPException(422, "it cannot be kept under that name") from None
     row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
     session.add(row)
     session.flush()
     return row
+
+
+@router.get("/knowledge-learner", response_model=KnowledgeLearner)
+def new_ones_learner(session: Session = Depends(get_session)):
+    """The model a source added now learns with where none is chosen for it, for the page to say
+    before Learn whether that is paid per token; `name` is None where no model can."""
+    try:
+        name, paid = said_of(*learner(session, ProjectKnowledge()))
+    except knowledge.LearnError:
+        return KnowledgeLearner(name=None, per_token=False)
+    return KnowledgeLearner(name=name, per_token=paid)
 
 
 @router.get("/knowledge-limits", response_model=TreeLimits)
@@ -379,13 +407,31 @@ async def learn(
     return out(session, row, project.root_path)
 
 
+@router.post("/knowledge/{knowledge_id}/stop", status_code=204, dependencies=OWN)
+async def stop_learning(
+    knowledge_id: str, project_id: str, session: Session = Depends(get_session)
+):
+    """KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
+    guide that was there before stays as it was. 409 where it is not learning, an agent is
+    learning it at its own work, or it is the scan of the project's code."""
+    project = project_of(session, project_id)
+    known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
+    if knowledge.is_code(known):  # (its thread goes on, and what it writes is kept)
+        raise HTTPException(409, "a scan ends by itself")
+    if stop(project.root_path, known):
+        return
+    if knowledge.learning(project.root_path, known):
+        raise HTTPException(409, "an agent is learning it at its own work: stop that agent")
+    raise HTTPException(409, "it is not learning any more")
+
+
 @router.post("/knowledge/{knowledge_id}/try", response_model=TryOut, dependencies=OWN)
 async def try_it(
     knowledge_id: str, body: TryIn, request: Request, session: Session = Depends(get_session)
 ):
-    """A question answered as an expert in it would, from its guide in the project and the parts
-    of its pages a search for the question's words finds (`knowledge.looked_up`: no tool, nothing
-    outside its folder), on the model it learns with (Usage: "KOLONİ itself")."""
+    """A question answered from its guide in the project and the parts of its pages a search for the
+    question's words finds (`kept_pages.asked_of`: no tool, nothing outside its folder), on the
+    model it learns with (Usage: "KOLONİ itself")."""
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     known = knows.knowledge_of(row)
@@ -405,7 +451,7 @@ async def try_it(
         raise HTTPException(409, str(exc)) from None
     client = request.app.state.providers.client(provider, model)
     asked = (provider.name, mode_of(provider))
-    messages = await asyncio.to_thread(knowledge.asked_of, project.root_path, known, body.question)
+    messages = await asyncio.to_thread(kept_pages.asked_of, project.root_path, known, body.question)
     try:
         model = model or (await client.info()).model_id
         said, _answer = await ask_own(
@@ -414,9 +460,36 @@ async def try_it(
     except ModelUnavailable as exc:
         reason = str(exc).replace(provider.api_key, "[key]") if provider.api_key else str(exc)
         raise HTTPException(502, f"{provider.name} isn't answering ({reason})") from None
-    if not row.learn_with and not users(session, row):  # (nobody chose it: say which it was)
-        said += f"\n\n*No role uses it: answered on {provider.name} · {model}, a new chat's model.*"
     return TryOut(answer=said)
+
+
+@router.get("/knowledge/{knowledge_id}/pages", response_model=list[KnowledgePageOut])
+def list_pages(
+    knowledge_id: str,
+    project_id: str,
+    find: str = Query("", max_length=200),
+    session: Session = Depends(get_session),
+):
+    """The pages its last learning read, each by its place in `learned.pages` with its title;
+    `find`: only those with these words in their address or their text."""
+    project = project_of(session, project_id)
+    known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
+    return [
+        KnowledgePageOut(at=at, title=title)
+        for at, title in kept_pages.pages(project.root_path, known, find)
+    ]
+
+
+@router.get("/knowledge/{knowledge_id}/pages/{at}", response_model=KnowledgePageText)
+def read_page(knowledge_id: str, at: int, project_id: str, session: Session = Depends(get_session)):
+    """The text KOLONİ kept of one page its last learning read, named by its place in
+    `learned.pages` and never by a path; `text` is None where none was kept (a copied guide)."""
+    project = project_of(session, project_id)
+    known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
+    found = kept_pages.page(project.root_path, known, at)
+    if found is None:
+        raise HTTPException(404, "page not found")
+    return KnowledgePageText(source=found[0], text=found[1])
 
 
 GUIDE_THERE = "there is a guide there already"  # (the page asks, and sends replace)
