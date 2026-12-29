@@ -393,7 +393,8 @@ def test_an_agent_at_work_past_its_answer_is_handed_the_others_notes_and_not_tha
     )
     ready(project_dir)  # (git's: an agent in the project itself is waited for)
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id)
+    snap = until(client, cid, lambda s: s["board_posts"])  # (written just after the turn's end)
     assert statuses(snap)["Coder"] == "running"
     (ended,) = [note["content"] for note in snap["board_posts"]]
     assert ended.startswith("This turn is done. Done: Reviewer.")
