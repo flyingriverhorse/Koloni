@@ -176,12 +176,22 @@ for (const theme of ['light', 'dark'] as const)
     expect((await list.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `bar-more-${theme}`)
     await list
-      .getByRole('button', { name: /^Close / })
+      .getByRole('listitem')
       .first()
+      .getByRole('button', { name: /^Close / })
       .click()
     await expect(more).toHaveAccessibleName(new RegExp(`^${before - 1} more`))
     await page.keyboard.press('Escape')
     await expect(more).toBeFocused()
+
+    // "Close the others": the tab in front stays, with the focus; what waits in another chat is still said (below).
+    await more.click()
+    await list.getByRole('button', { name: 'Close the others' }).click()
+    await expect(list).toHaveCount(0)
+    await expect(more).toHaveCount(0)
+    const left = page.getByRole('tablist', { name: 'Open projects' }).getByRole('tab')
+    await expect(left).toHaveCount(1)
+    await expect(left).toBeFocused()
 
     // On another page there are no tabs; the strip, with Stop, is there.
     await rail(page, 'Usage').click()

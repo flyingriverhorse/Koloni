@@ -465,7 +465,20 @@ export function OpenChats(props: Props) {
           role="dialog"
           aria-label="More open projects"
         >
-          <h3 className="folder-panel-title">Also open</h3>
+          <div className="open-chats-head">
+            <h3 className="folder-panel-title">Also open</h3>
+            <button
+              type="button"
+              className="btn btn-small"
+              title="Close every tab but this one, their chats stay"
+              onClick={() => {
+                // (those in the bar too; the panel then closes by itself, `useListed`)
+                for (const tab of tabs) if (tab !== openTab) onClose(tab)
+              }}
+            >
+              Close the others
+            </button>
+          </div>
           <ul className="open-chats-list">
             {more.map(tab => (
               <li key={tab} className="open-chat">
