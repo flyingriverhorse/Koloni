@@ -199,5 +199,11 @@ def test_a_name_that_is_taken_is_numbered_not_refused(client, project_dir, root)
     assert topic("github.com/o/code") == "code 2"
     assert topic("project notes") == "project notes 2"
     assert topic("量子计算") == "量子计算"
+    # (Signs alone are no topic: it was "!!! 2".)
+    said = _typed(client, pid, "!!!")
+    assert (said.status_code, said.json()["detail"]) == (
+        422,
+        "a topic needs a letter or a digit: it names its folder",
+    )
     long = "how the fees of a card payment are split between"
     assert [len(topic(f"{long} {who}")) <= 40 for who in ("banks", "shops")] == [True, True]

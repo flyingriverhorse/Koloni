@@ -5,6 +5,7 @@ knowledge may be given to many roles; a role's Knowledge tab reads the one it us
 import json
 import os
 import time
+from pathlib import Path
 
 import pytest
 from sqlalchemy import update
@@ -1101,6 +1102,26 @@ def test_the_pages_folder_is_looked_at_once_not_at_every_page(client, project_di
     listed = client.get(f"/api/knowledge/{row['id']}/pages", params={"project_id": pid}).json()
     assert [one["title"] for one in listed] == [f"Page {at}" for at in range(40)]
     assert len([rel for rel in looked if "/pages" in rel]) == 1, looked
+
+
+def test_a_page_gone_as_it_is_read_is_left_out(client, project_dir, monkeypatch):
+    # (Windows refuses even a look at a file that is just being deleted.)
+    from app.workspace import project_files
+
+    _kept(project_dir, {"docs/a.md": "# One", "docs/b.md": "# Two"})
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    is_file = Path.is_file
+
+    def looked(path, *args, **kw):
+        if path.name == "0002.md":
+            raise PermissionError(5, "Access is denied")
+        return is_file(path, *args, **kw)
+
+    monkeypatch.setattr(project_files.Path, "is_file", looked)
+    said = client.get(f"/api/knowledge/{row['id']}/pages", params={"project_id": pid})
+    assert said.status_code == 200, said.text
+    assert said.json()[0]["title"] == "One"
 
 
 def test_a_learned_json_with_half_a_letter_is_still_shown(client, project_dir):

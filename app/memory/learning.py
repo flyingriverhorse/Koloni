@@ -165,7 +165,10 @@ def known_as(session: Session, project_id: str, known: dict) -> ProjectKnowledge
 def under_a_free_name(session: Session, project_id: str, known: dict, root: str) -> dict:
     """`known` under a name of KOLONİ's own (`topic_of`), numbered where that folder is another's or
     no topic may have it (`knowledge.checked`)."""
-    name = topic_of(known["sources"][0], root)
+    source = known["sources"][0]
+    name = topic_of(source, root)
+    if knowledge._is_research(source) and not knowledge.file_name(name):  # ("!!!")
+        raise LearnError("a topic needs a letter or a digit: it names its folder")
     for at in range(1, 100):
         end = f" {at}" if at > 1 else ""
         one = {**known, "topic": f"{name[: TOPIC_MOST - len(end)].rstrip()}{end}"}

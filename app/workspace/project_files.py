@@ -366,9 +366,9 @@ def bytes_in(root_path: str, folder: str, names: Iterable[str], most: int) -> It
         return
     for name in names:
         target = at / name
-        if _is_link(target) or not target.is_file() or has_other_names(target):
-            continue
-        try:
+        try:  # (the look too: Windows refuses one at a file just being deleted)
+            if _is_link(target) or not target.is_file() or has_other_names(target):
+                continue
             with _read_held(folder, target), open(target, "rb") as file:
                 data = file.read(most + 1)
         except OSError:
