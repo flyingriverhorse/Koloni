@@ -484,7 +484,15 @@ test('the top bar names the agent whose changes wait for you, not one that is st
     task: 'C',
   })
   const bar = (conv: ConvState) => (
-    <RunStatus conv={conv} connection="open" board={null} every={60_000} onOpen={() => {}} onWork={() => {}} />
+    <RunStatus
+      conv={conv}
+      connection="open"
+      board={null}
+      every={60_000}
+      onOpen={() => {}}
+      projects={[]}
+      projectId={null}
+    />
   )
   const { rerender } = render(bar({ ...state, agents: [...state.agents, busy] }))
   expect(screen.getByRole('button', { name: /^Coder’s changes wait for you/ })).toBeInTheDocument()

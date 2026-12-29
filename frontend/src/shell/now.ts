@@ -13,7 +13,7 @@ export type Look = 'run' | 'wait' | 'ok' | 'stuck' | 'off'
 export interface Now {
   look: Look
   words: string
-  elsewhere: { id: string; title: string }[] | null
+  elsewhere: { id: string; title: string; project_id: string | null }[] | null
 }
 
 const upper = (words: string) => words.replace(/^./, first => first.toUpperCase())
@@ -94,7 +94,8 @@ function nowElsewhere(board: Board | null, openId: string | undefined): Now | nu
     [going.filter(queued), 'off', 'queued'],
   ] as const) {
     if (found.length === 0) continue
-    const elsewhere = found.map(c => ({ id: c.conversation_id, title: c.title }))
+    // (the board's order: the chat changed last first)
+    const elsewhere = found.map(c => ({ id: c.conversation_id, title: c.title, project_id: c.project_id ?? null }))
     const [only] = found
     if (found.length > 1) return { look, elsewhere, words: `${found.length} chats ${several}` }
     const does = {
