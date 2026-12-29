@@ -55,7 +55,7 @@ function installStep({ command, provider, avail, executable }: Props): Step {
     detail: `no ${command} command found`,
     ...(avail?.install && {
       told: avail.install,
-      todo: 'Run this in your own terminal. Just installed it? Restart KOLONİ, or give its full path above.',
+      todo: 'Run this in your own terminal, then press Check again. Still not found? Give its full path above.',
     }),
     docs: 'Install docs',
   }
