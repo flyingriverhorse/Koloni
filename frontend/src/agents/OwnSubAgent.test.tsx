@@ -73,13 +73,13 @@ test('in the agent’s window its own sub-agent is one block: task, what it did,
   // and what it did is nowhere else in the window, as if the agent had done it itself
   expect(
     within(await openAgentFold('Every step as recorded'))
-      .getAllByText(/claude__/)
+      .getAllByText(/^(Glob|Agent|Read|Grep)$/)
       .map(el => el.textContent),
-  ).toEqual(['claude__Glob'])
+  ).toEqual(['Glob'])
 
   await userEvent.click(within(block).getByRole('button', { name: /Look around/ }))
   expect(within(block).getByText(/Read hello\.py and\s+say what it prints/)).toBeInTheDocument()
-  expect(within(block).getByText('claude__Read')).toBeInTheDocument()
+  expect(within(block).getByText('Read')).toBeInTheDocument()
   expect(within(block).getByText('python hello.py')).toBeInTheDocument()
   expect(within(block).getByText('hi')).toBeInTheDocument() // its last words, as it wrote them
   await userEvent.click(within(block).getByRole('button', { name: 'View diff' }))
@@ -117,10 +117,10 @@ test('a sub-agent its sub-agent opened is a block inside that block, with its ow
   render(<AgentWindow state={state} agentId="r" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />)
   const outer = screen.getByRole('group', { name: 'Own sub-agent: Look around' })
   const inner = within(outer).getByRole('group', { name: 'Own sub-agent: Dig deeper' })
-  expect(within(inner).getByText('claude__Grep')).toBeInTheDocument()
+  expect(within(inner).getByText('Grep')).toBeInTheDocument()
   // it is a sub-agent, not one more tool of the outer one, and its tool is nowhere else
-  expect(screen.queryByText('claude__Agent')).not.toBeInTheDocument()
-  expect(screen.getAllByText('claude__Grep')).toHaveLength(1)
+  expect(screen.queryByText('Agent')).not.toBeInTheDocument()
+  expect(screen.getAllByText('Grep')).toHaveLength(1)
 })
 
 test('selected on the canvas, the inspector shows its task, state, what it did and its last words', () => {
@@ -131,7 +131,7 @@ test('selected on the canvas, the inspector shows its task, state, what it did a
   expect(within(inspector).getByText(/Read hello\.py and\s+say what it prints/)).toBeInTheDocument()
   expect(within(inspector).getByText('Status').nextElementSibling).toHaveTextContent('done')
   expect(within(inspector).getByText('Kind').nextElementSibling).toHaveTextContent('Explore')
-  expect(within(inspector).getByText('claude__Read')).toBeInTheDocument()
+  expect(within(inspector).getByText('Read')).toBeInTheDocument()
   expect(within(inspector).getByText('python hello.py')).toBeInTheDocument()
   expect(within(inspector).getByText('hi')).toBeInTheDocument()
 })
@@ -148,9 +148,9 @@ test('the two tool nodes list their own calls: KOLONİ’s, and the CLI’s own 
   expect(names()).toEqual(['ask_userdone'])
   view.rerender(<Inspector state={state} selectedId="owntools:r" onClose={() => {}} />)
   expect(screen.getByText('Own tools')).toBeInTheDocument()
-  expect(names()).toEqual(['claude__Globown tooldone'])
+  expect(names()).toEqual(['Globown tooldone'])
   view.rerender(<Inspector state={state} selectedId="owntools:2" onClose={() => {}} />)
-  expect(names()).toEqual(['claude__Readown tooldone', 'edit_file hello.pyown tooldone'])
+  expect(names()).toEqual(['Readown tooldone', 'edit_file hello.pyown tooldone'])
 })
 
 test('0.1.11: a role inside GitHub Copilot CLI is its task call, said inside Copilot, on Copilot’s models', async () => {
@@ -178,6 +178,6 @@ test('0.1.11: a role inside GitHub Copilot CLI is its task call, said inside Cop
   expect(
     within(block).getByText('uses GitHub Copilot CLI’s own models, not KOLONİ’s team guide; model not reported'),
   ).toBeInTheDocument()
-  expect(within(block).getByText('copilot__view')).toBeInTheDocument()
-  expect(screen.getAllByText('copilot__view')).toHaveLength(1)
+  expect(within(block).getByText('view')).toBeInTheDocument()
+  expect(screen.getAllByText('view')).toHaveLength(1)
 })
