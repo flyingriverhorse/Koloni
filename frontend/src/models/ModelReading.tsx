@@ -12,7 +12,7 @@ import {
 } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
-import { paidOf } from './cards'
+import { tokenPaid } from './cards'
 import { inputsLine, MarkInputs, withMarks } from './inputs'
 import { dayOf, type LoadFacts, sourceOf, useModelFacts } from './levels'
 import { TierSelect } from './ModelCell'
@@ -475,8 +475,6 @@ function MoreOf(props: ReadingProps & { own: Availability['models'][number] | un
     </details>
   )
 }
-
-const tokenPaid = (provider: Provider) => paidOf(provider) === 'API key' && !provider.plan
 
 /** One model, read and set: your word, its last jobs with why it was picked, and everything else under More. */
 export function ModelReading(props: ReadingProps) {

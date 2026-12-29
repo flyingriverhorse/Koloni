@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CLOSEST, FURTHEST, TALL, fitted, held, placesOf, shown, sizeOf, stepOf, zoomed } from './cells'
+import { CLOSEST, FURTHEST, TALL, fitted, held, nextTo, placesOf, shown, sizeOf, stepOf, zoomed } from './cells'
 
 const BOX = { width: 600, height: 420 }
 /** Whether a cell is wholly in the box. */
@@ -63,4 +63,30 @@ test('zooming keeps what lies under the pointer, between its two limits', () => 
   expect((about.y - after.y) / after.z).toBeCloseTo((about.y - before.y) / before.z)
   expect(zoomed(before, 100, places).z).toBe(CLOSEST)
   expect(zoomed(before, 0.001, places).z).toBe(FURTHEST)
+})
+
+test('the arrow keys go to the nearest cell that lies that way, and reach every cell of any comb', () => {
+  const places = placesOf(7)
+  const by = (at: number, key: string) => {
+    const to = nextTo(places, at, key)
+    return to === null
+      ? null
+      : [Math.sign(Math.round(places[to].x - places[at].x)), Math.sign(Math.round(places[to].y - places[at].y))]
+  }
+  expect(by(0, 'ArrowRight')).toEqual([1, 0])
+  expect(by(0, 'ArrowLeft')).toEqual([-1, 0])
+  expect(by(0, 'ArrowUp')![1]).toBe(-1)
+  expect(by(0, 'ArrowDown')![1]).toBe(1)
+  expect(by(0, 'Home')).toBeNull()
+  expect(nextTo(placesOf(1), 0, 'ArrowUp')).toBeNull()
+  for (let count = 1; count <= 40; count++) {
+    const all = placesOf(count)
+    const seen = new Set([0])
+    for (const at of seen)
+      for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+        const to = nextTo(all, at, key)
+        if (to !== null) seen.add(to)
+      }
+    expect(seen.size, `${count} cells`).toBe(count)
+  }
 })

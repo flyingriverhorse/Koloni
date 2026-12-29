@@ -24,7 +24,7 @@ import { GitStartSaid } from './shell/GitStartSaid'
 import { ModelBanner } from './shell/ModelBanner'
 import { KnowledgePage } from './knowledge/KnowledgePage'
 import { mayBeOld } from './knowledge/fresh'
-import { OWN_GUIDE, topicOf } from './knowledge/kind'
+import { OWN_GUIDE } from './knowledge/kind'
 import { pagesOf } from './knowledge/pagesApi'
 import { MemoryPage } from './memory/MemoryPage'
 import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
@@ -932,7 +932,7 @@ export function App() {
           view !== 'knowledge' || !knowledge || knowledge.some(one => one.knowledge.sources.includes(OWN_GUIDE))
             ? undefined
             : async () => {
-                const body = { topic: topicOf(OWN_GUIDE, knowledge), sources: [OWN_GUIDE], learn_with: null }
+                const body = { topic: '', sources: [OWN_GUIDE], learn_with: null }
                 go('knowledge', (await useApp.getState().addKnowledge(body)).id)
               }
         }

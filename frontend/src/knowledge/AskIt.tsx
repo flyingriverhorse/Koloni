@@ -7,7 +7,7 @@ import { Markdown } from '../chat/Markdown'
 function whoAnswers({ answers_refused, answers_on, per_token }: KnowledgeState, question: string): string | null {
   if (answers_refused) return `No model can answer it: ${answers_refused}`
   if (!question.trim() || !answers_on) return null
-  return `Answers on ${answers_on}${per_token ? ', paid by use' : ''}`
+  return `Answers on ${answers_on}${per_token ? ', paid per token' : ''}`
 }
 
 /** A question to one source, answered from its guide and its pages as an agent would. */

@@ -156,11 +156,13 @@
   background: var(--shelf-wall);
 }
 
+/* (The page scrolls under a finger or the wheel here; where it stands still, below, both are the comb's.) */
 .source-pile {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
 }
 
@@ -373,13 +375,12 @@
   cursor: default;
 }
 
+/* (In a strip of its own under the cells.) */
 .source-tip {
   position: absolute;
-  bottom: 16px;
+  bottom: 7px;
   left: 16px;
-  padding: 4px 9px;
-  border-radius: var(--radius);
-  background: var(--shelf-wall);
+  display: none;
   color: var(--muted);
   font-size: var(--text-note);
   pointer-events: none;
@@ -498,6 +499,7 @@
 }
 
 .source-ask-in {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -685,13 +687,6 @@
   }
 }
 
-/* (No wheel to zoom with.) */
-@media (hover: none) {
-  .source-tip {
-    display: none;
-  }
-}
-
 @media (max-width: 640px) {
   .learn-box-in {
     gap: 8px;
@@ -735,6 +730,21 @@
 
   .source-desk {
     height: auto;
+  }
+
+  .source-pile {
+    touch-action: none;
+  }
+
+  /* (No tip without a wheel to zoom with.) */
+  @media (hover: hover) {
+    .source-pile {
+      bottom: 32px;
+    }
+
+    .source-tip {
+      display: block;
+    }
   }
 
   .source-panel {

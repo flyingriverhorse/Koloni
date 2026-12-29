@@ -10,12 +10,15 @@ export type Changed = Partial<Pick<Knowledge, 'learn_with' | 'max_pages' | 'max_
   max_mb?: number
 }
 
-/** The limits of what is read from a repository or a folder, kept for every source; the rest is the source's own. */
-export async function keepLimits({ max_files, max_mb, ...own }: Changed) {
+/** What is the source's own of it. (A number emptied, in Settings folded since, is not sent.) */
+export const ownOf = ({ max_files: _files, max_mb: _mb, ...own }: Changed): Partial<Knowledge> =>
+  Object.fromEntries(Object.entries(own).filter(([, value]) => !Number.isNaN(value)))
+
+/** The limits of what is read from a repository or a folder, kept for every source. */
+export async function keepLimits({ max_files, max_mb }: Changed) {
   const limits = useOwn.getState().read['/knowledge-limits']
-  if (limits && (max_files !== undefined || max_mb !== undefined))
-    await putOwn('/knowledge-limits', { max_files: max_files ?? limits.max_files, max_mb: max_mb ?? limits.max_mb })
-  return own
+  if (limits && (max_files || max_mb))
+    await putOwn('/knowledge-limits', { max_files: max_files || limits.max_files, max_mb: max_mb || limits.max_mb })
 }
 
 function Most({

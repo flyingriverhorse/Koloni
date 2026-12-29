@@ -52,6 +52,29 @@ export function placesOf(count: number): Point[] {
   return cells.slice(0, count).map(([q, r]) => ({ x: (q + r / 2) * across, y: r * down }))
 }
 
+const WAYS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+}
+
+/** The nearest cell that lies the way an arrow key points; null for another key, or where none lies there. */
+export function nextTo(places: Point[], at: number, key: string): number | null {
+  const way = WAYS[key]
+  let next: number | null = null
+  let nearest = Infinity
+  if (way)
+    places.forEach((place, to) => {
+      const [x, y] = [place.x - places[at].x, place.y - places[at].y]
+      const far = Math.abs(x) + Math.abs(y)
+      if (x * way[0] + y * way[1] < 1 || far >= nearest) return
+      next = to
+      nearest = far
+    })
+  return next
+}
+
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value))
 
 /** Never pulled out of sight: a cell always stands near the box's middle. */

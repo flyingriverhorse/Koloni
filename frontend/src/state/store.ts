@@ -315,7 +315,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** Its guide copied into another of the user's projects; a guide's section read. */
   copyKnowledge(knowledgeId: string, toProjectId: string, replace?: boolean): Promise<void>
   knowledgeFile(path: string): Promise<ProjectFile>
-  /** Try it: a question answered as an expert in it would, from its guide here. */
+  /** Ask it something: answered as an expert in it would, from its guide here. */
   tryKnowledge(knowledgeId: string, question: string): Promise<string>
   /** A new expert at once: the role, its knowledge in the open project, the role using it in full. */
   createExpert(role: RoleValues, knowledge: Knowledge): Promise<Role>

@@ -9,8 +9,9 @@ export function Opens({
   onOpen,
   children,
 }: {
-  name: ReactNode
-  note?: ReactNode
+  /** (Cut where a row has no room for it: whole under the pointer.) */
+  name: string
+  note?: string
   open: boolean
   onOpen: () => void
   children: ReactNode
@@ -18,8 +19,8 @@ export function Opens({
   return (
     <li>
       <button type="button" className="source-row" aria-expanded={open} onClick={onOpen}>
-        <span>{name}</span>
-        {note && <span>{note}</span>}
+        <span title={name}>{name}</span>
+        {note && <span title={note}>{note}</span>}
       </button>
       {open && <div className="source-open">{children}</div>}
     </li>

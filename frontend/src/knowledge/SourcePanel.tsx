@@ -18,8 +18,8 @@ import { type Standing, standingOf } from './fresh'
 import { hasCode, isCode, kindOf } from './kind'
 import { SourceGuide } from './SourceGuide'
 import { SourcePages } from './SourcePages'
-import { type Changed, SourceSettings, keepLimits } from './SourceSettings'
-import { facts, fromWhere, goesOn, learnedLine, missing, readBy, staleLine } from './words'
+import { type Changed, SourceSettings, keepLimits, ownOf } from './SourceSettings'
+import { costLine, facts, fromWhere, goesOn, learnedLine, missing, readBy, staleLine } from './words'
 
 export interface PanelActions {
   providers: Provider[]
@@ -118,7 +118,13 @@ function Tabs({
       name: 'The guide',
       shown: (
         <>
-          <SourceGuide key={learned.learned_at} state={state} onReadFile={actions.onReadFile} />
+          <SourceGuide
+            key={learned.learned_at}
+            item={item}
+            busy={busy}
+            onReadFile={actions.onReadFile}
+            onLeaveOut={onLeaveOut}
+          />
           <p className="muted source-foot">
             Kept in <code>{state.folder}</code>. {facts(learned)}
             {code &&
@@ -196,7 +202,7 @@ function Over({ said, onGoOn, onNot }: { said: string; onGoOn: () => void; onNot
   )
 }
 
-/** Its settings, and what its next learning costs where that is paid by use. */
+/** Its settings. */
 function Settings({
   item,
   providers,
@@ -228,9 +234,6 @@ function Settings({
       <button type="submit" className="btn btn-small" disabled={busy || Object.keys(changed).length === 0}>
         Save
       </button>
-      {state.per_token && state.estimate != null && (
-        <p className="muted">Learning it costs at most about ${state.estimate.toFixed(2)}.</p>
-      )}
       {/* (A section is kept by its pages, whatever model wrote it.) */}
       {state.guide?.includes('\n## Sections\n') && (
         <p className="muted">Another model writes only the guide’s first part again: its sections are kept.</p>
@@ -272,6 +275,7 @@ function Does({
     </button>
   )
   const calls = standing !== 'learned' && standing !== 'learning'
+  const cost = costLine(item.state)
   return (
     <div className="source-does">
       <button
@@ -282,6 +286,7 @@ function Does({
       >
         {learnWords(item)}
       </button>
+      {cost && <span className="muted source-cost">{cost}</span>}
       {!isCode(item.knowledge) && link('settings', 'Settings')}
       {copies && link('copy', 'Copy to a project')}
       <button type="button" className="link-btn source-remove" disabled={busy} onClick={onRemove}>
@@ -357,7 +362,12 @@ export function SourcePanel({
           item={item}
           providers={actions.providers}
           busy={busy}
-          onSave={changed => run(async () => save(await keepLimits(changed)), 'Saved.')}
+          onSave={changed =>
+            run(async () => {
+              await save(ownOf(changed))
+              await keepLimits(changed)
+            }, 'Saved.')
+          }
         />
       )}
       {unfolded === 'copy' && (
@@ -372,7 +382,7 @@ export function SourcePanel({
       )}
       <h3>{knowledge.topic}</h3>
       {knowledge.sources.map(fromWhere).map(({ words, address }) => (
-        <p key={words} className="muted source-from">
+        <p key={words} className="muted">
           {address ? <code>{words}</code> : words}
         </p>
       ))}

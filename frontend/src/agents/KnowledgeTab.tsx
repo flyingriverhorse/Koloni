@@ -89,7 +89,7 @@ export function KnowledgeTab({
   const modeOf = (item: KnowledgeItem) => (role.knows ?? []).find(one => one.knowledge_id === item.id)?.mode ?? null
   const full = items?.find(item => modeOf(item) === 'full')
   const use = (item: KnowledgeItem, mode: KnowsMode | null) => onUse?.(item, mode)
-  if (!projectId) return <p className="muted">Open a folder: knowledge is a project’s, added on its Knowledge page.</p>
+  if (!projectId) return <p className="muted">Open a folder: knowledge is a project’s, added in Memory › Sources.</p>
   if (!items) return <p className="muted">Reading the project’s knowledge…</p>
   return (
     <>
@@ -164,7 +164,7 @@ export function KnowledgeTab({
       )}
       {onOpenKnowledge && (
         <button type="button" className="link-btn" onClick={onOpenKnowledge}>
-          on Knowledge →
+          Memory › Sources →
         </button>
       )}
     </>

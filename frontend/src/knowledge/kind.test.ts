@@ -1,54 +1,15 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import type { KnowledgeItem } from '../api/types'
 import { guideParts, unframed } from './guideParts'
-import { kindOf, sourceOf, topicOf } from './kind'
+import { typedKind } from './kind'
 import { original, staleLine, when } from './words'
 
-test('what is typed says what it is, as the server reads it', () => {
-  const said = [
-    ['docs.stripe.com/api', 'site', 'https://docs.stripe.com/api'],
-    ['https://mlflow.org/docs/latest/', 'site', 'https://mlflow.org/docs/latest/'],
-    ['örnek.com', 'site', 'https://örnek.com'],
-    ['example.com/readme.md', 'site', 'https://example.com/readme.md'],
-    ['github.com/pallets/click', 'repo', 'repo: https://github.com/pallets/click'],
-    ['http://www.github.com/pallets/click', 'repo', 'repo: https://github.com/pallets/click'],
-    ['github.com/pallets', 'site', 'https://github.com/pallets'],
-    ['repo: https://github.com/pallets/click', 'repo', 'repo: https://github.com/pallets/click'],
-    ['C:\\work\\my lib', 'folder', 'folder: C:\\work\\my lib'],
-    ['D:/work', 'folder', 'folder: D:/work'],
-    ['/home/me/lib', 'folder', 'folder: /home/me/lib'],
-    ['folder: C:\\work', 'folder', 'folder: C:\\work'],
-    ['docs/api.md', 'file', 'docs/api.md'],
-    ['docs/', 'file', 'docs/'],
-    ['README.md', 'file', 'README.md'],
-    ['Fiyat listesi.pdf', 'file', 'Fiyat listesi.pdf'],
-    ['stripe webhooks', 'topic', 'research: stripe webhooks'],
-    ['node.js', 'topic', 'research: node.js'],
-    ['  kargo kuralları 2.0 ', 'topic', 'research: kargo kuralları 2.0'],
-    ['CI/CD for small teams', 'topic', 'research: CI/CD for small teams'],
-  ]
-  for (const [typed, kind, source] of said) {
-    expect(sourceOf(typed), typed).toBe(source)
-    expect(kindOf(source), typed).toBe(kind)
-  }
-})
-
-test('a source is named after what it is, never with a name whose folder is taken', () => {
-  const has = (...topics: string[]) => topics.map(topic => ({ knowledge: { topic } }) as KnowledgeItem)
-  expect(topicOf('https://www.docs.stripe.com/api?v=2', [])).toBe('docs.stripe.com')
-  expect(topicOf('https://docs.stripe.com/api', has('Docs Stripe com'))).toBe('docs.stripe.com/api')
-  expect(topicOf('repo: https://github.com/pallets/click.git', [])).toBe('click')
-  expect(topicOf('repo: https://github.com/pallets/code', [])).toBe('github.com/pallets/code')
-  expect(topicOf('folder: C:\\work\\my lib\\', [])).toBe('my lib')
-  expect(topicOf('docs/api.md', has('api.md'))).toBe('api.md 2')
-  expect(topicOf('research: stripe webhooks', has('stripe webhooks', 'Stripe webhooks 2'))).toBe('stripe webhooks 3')
-  expect(topicOf('code:', [])).toBe("This project's code")
-  // Forty characters at most, cut or numbered.
-  const long = `research: ${'kargo '.repeat(20)}`
-  expect(topicOf(long, []).length).toBeLessThanOrEqual(40)
-  expect(topicOf(long, has(topicOf(long, []))).length).toBeLessThanOrEqual(40)
-  // A name with no letter its folder can hold is given one that has.
-  expect(topicOf('research: 日本語', [])).toBe('Source 2')
+test('what is typed says what it is, as the server takes it', () => {
+  // (tests/test_source_named.py holds the server to the same list; run from frontend/)
+  const typed: [string, string][] = JSON.parse(readFileSync('../tests/typed_sources.json', 'utf8'))
+  // A path of Windows is one only there.
+  for (const [text, kind] of [...typed, ['C:\\work\\my lib', 'folder'], ['D:/work', 'folder']])
+    expect(typedKind(text), text).toBe(kind)
 })
 
 test('a guide opens by its headings; a # in a code block is none, and its kept sections stand apart', () => {

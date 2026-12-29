@@ -31,6 +31,12 @@ export function learnedLine(learned: Learned, code: boolean): string {
   return `${said}${code ? '' : ` with ${learned.model}`}${changed}`
 }
 
+/** What learning it next costs, beside its button: nothing where that is not paid per token (a plan, a CLI). */
+export function costLine({ per_token, estimate }: KnowledgeState): string | null {
+  if (!per_token) return null
+  return estimate == null ? 'paid per token' : `at most about $${Math.max(0.01, estimate).toFixed(2)}`
+}
+
 /** What a cell says under its name, and how a screen reader hears the cell. */
 export function cellWords({ knowledge, state }: KnowledgeItem): { said: string; label: string } {
   const code = isCode(knowledge)

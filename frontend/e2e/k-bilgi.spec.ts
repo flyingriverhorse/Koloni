@@ -85,12 +85,15 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
   const mlflow = cells.getByRole('button', { name: /^MLflow/ })
   const code = cells.getByRole('button', { name: /project’s code/ })
   await code.click()
-  // By keyboard the focus is seen on a cell of its own, chosen or not: a ring round it.
+  // By keyboard the arrows go from cell to cell, a ring round the one with the focus, chosen or not; one Tab leaves.
   await expect(code.locator('.source-focus')).toBeHidden()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowUp')
   await expect(cells.locator('.source-focus').filter({ visible: true })).toHaveCount(1)
-  await page.keyboard.press('Shift+Tab')
+  await expect(code.locator('.source-focus')).toBeHidden()
+  await page.keyboard.press('ArrowDown')
   await expect(code.locator('.source-focus')).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Closer' })).toBeFocused()
   // (Its middle: under the pointer a cell is drawn a little larger.)
   const middle = async () => {
     const { x, y, width, height } = (await mlflow.boundingBox())!
@@ -112,6 +115,11 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
       const part = it.querySelector('.knowledge-page')!.parentElement!
       return [it.scrollHeight - it.clientHeight, part.scrollHeight - part.clientHeight].every(over => over <= 0)
     })
+  expect(await stands()).toBe(true)
+  // (Also where the source says more than the window holds.)
+  const long = page.locator('.source-panel')
+  await long.evaluate(it => it.append(Object.assign(document.createElement('div'), { style: 'height: 3000px' })))
+  expect(await long.evaluate(it => it.scrollHeight > it.clientHeight + 2000)).toBe(true)
   expect(await stands()).toBe(true)
   // (Side by side, half and half.)
   const [left, right] = [
@@ -138,6 +146,27 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
     expect(panel.y).toBeGreaterThan(comb_.y + comb_.height)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     expect(await page.locator('.memory-page').evaluate(it => it.scrollWidth - it.clientWidth)).toBeLessThanOrEqual(0)
+    // The wheel over the comb is the page's here.
+    await page.mouse.move(comb_.x + 40, comb_.y + 40)
+    await page.mouse.wheel(0, 150)
+    await expect.poll(() => page.locator('.memory-page').evaluate(it => it.scrollTop)).toBeGreaterThan(0)
+    await page.locator('.memory-page').evaluate(it => it.scrollTo(0, 0))
+  }
+})
+
+test('nothing of Memory makes the window itself scroll, a low one neither', async ({ page }) => {
+  await openSources(page)
+  for (const name of [/^Sources/, 'Your rules']) {
+    await page.getByRole('tab', { name }).click()
+    for (const size of [
+      { width: 1280, height: 590 },
+      { width: 640, height: 360 },
+    ]) {
+      await page.setViewportSize(size)
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
+        .toBeLessThanOrEqual(0)
+    }
   }
 })
 

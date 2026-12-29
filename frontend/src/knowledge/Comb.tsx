@@ -1,5 +1,6 @@
 import {
   Fragment,
+  type KeyboardEvent,
   type PointerEvent,
   type RefObject,
   useCallback,
@@ -21,6 +22,7 @@ import {
   type View,
   fitted,
   held,
+  nextTo,
   placesOf,
   shown,
   sizeOf,
@@ -51,6 +53,7 @@ function SourceCell({
   place,
   size,
   chosen,
+  stop,
   onChoose,
   onSeen,
 }: {
@@ -58,6 +61,8 @@ function SourceCell({
   place: Point
   size: number
   chosen: boolean
+  /** The comb's one stop of the Tab key: the arrows go on from it. */
+  stop: boolean
   onChoose: () => void
   onSeen: () => void
 }) {
@@ -70,6 +75,7 @@ function SourceCell({
       type="button"
       className={`source-cell${cell.standing === 'new' ? ' source-cell-off' : ''}`}
       style={{ left: place.x - size / 2, top: place.y - (size * TALL) / 2, width: size, height: size * TALL }}
+      tabIndex={stop ? 0 : -1}
       aria-pressed={chosen}
       aria-label={cell.label}
       onClick={onChoose}
@@ -92,7 +98,7 @@ function SourceCell({
         {cell.standing !== 'new' && <path className="source-glint" d="M9 36.5v22" />}
       </svg>
       {cell.standing === 'learning' ? <Bee /> : <Mark className="source-mark" aria-hidden="true" />}
-      <span className="source-name">
+      <span className="source-name" title={cell.name}>
         {/* (An address breaks after a dot or a slash, not in a word.) */}
         {cell.name.split(/(?<=[./_-])/).map((part, at) => (
           <Fragment key={at}>
@@ -148,9 +154,9 @@ function useView(pile: RefObject<HTMLDivElement | null>, places: Point[], chosen
   const [box, setBox] = useState<Box>({ width: 0, height: 0 })
   const [moved, setMoved] = useState(false)
   // What a listener or an observer made once reads: as it stands now.
-  const now = useRef({ places, chosen, moved, box })
+  const now = useRef({ places, chosen, moved, box, view })
   useLayoutEffect(() => {
-    now.current = { places, chosen, moved, box }
+    now.current = { places, chosen, moved, box, view }
   })
 
   useLayoutEffect(() => {
@@ -186,7 +192,7 @@ function useView(pile: RefObject<HTMLDivElement | null>, places: Point[], chosen
     setMoved(true)
     setView(was => ({ ...to(was), eased }))
   }, [])
-  return { view, box, moved, see, move, now }
+  return { view, box, see, move, now }
 }
 
 /** What KOLONİ has learned, a cell for each source: pulled about, zoomed with the wheel, one chosen. */
@@ -207,17 +213,29 @@ export function Comb({
   const places = useMemo(() => placesOf(cells.length), [cells.length])
   const size = sizeOf(cells.length)
   const at = cells.findIndex(cell => cell.id === chosen)
-  const { view, box, moved, see, move, now } = useView(pile, places, at)
+  const { view, box, see, move, now } = useView(pile, places, at)
+  // Where the focus is in the comb; null: not in it.
+  const [focused, setFocused] = useState<number | null>(null)
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (focused === null || event.altKey || event.ctrlKey || event.metaKey || !event.key.startsWith('Arrow')) return
+    event.preventDefault()
+    const to = nextTo(places, focused, event.key)
+    if (to !== null) event.currentTarget.querySelectorAll<HTMLElement>('.source-cell')[to].focus()
+  }
 
   // (Not React's onWheel: it is told too late to hold the page still.)
   useEffect(() => {
     const el = pile.current!
     const zoom = (event: WheelEvent) => {
+      const by = Math.exp(-Math.max(-160, Math.min(160, event.deltaY * (event.deltaMode ? 30 : 1))) * 0.0016)
+      const { view: was, places: all } = now.current
+      // The browser's own zoom, a turn sideways, one that would change nothing, and one where the page
+      // scrolls under the comb (sources.css says so by its touch-action) are the page's.
+      if (event.ctrlKey || zoomed(was, by, all).z === was.z || getComputedStyle(el).touchAction === 'pan-y') return
       event.preventDefault()
       const on = el.getBoundingClientRect()
-      const by = Math.max(-160, Math.min(160, event.deltaY * (event.deltaMode ? 30 : 1)))
       const about = { x: event.clientX - on.left - on.width / 2, y: event.clientY - on.top - on.height / 2 }
-      move(was => zoomed(was, Math.exp(-by * 0.0016), now.current.places, about))
+      move(last => zoomed(last, by, now.current.places, about))
     }
     el.addEventListener('wheel', zoom, { passive: false })
     return () => el.removeEventListener('wheel', zoom)
@@ -235,6 +253,11 @@ export function Comb({
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const by = pull.current
     if (!by || by.id !== event.pointerId) return
+    // (Let go where it was not told: over another window, or as a menu opened.)
+    if (!event.buttons) {
+      pulled.current = false
+      return onPointerEnd(event)
+    }
     const [x, y] = [event.clientX - by.from.x, event.clientY - by.from.y]
     if (!pulled.current && Math.hypot(x, y) < PULLED) return
     if (!pulled.current) {
@@ -261,6 +284,8 @@ export function Comb({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
+        onKeyDown={onKeyDown}
+        onBlur={event => !event.currentTarget.contains(event.relatedTarget) && setFocused(null)}
         onClickCapture={event => {
           if (pulled.current && event.detail > 0) event.stopPropagation()
         }}
@@ -277,8 +302,12 @@ export function Comb({
               place={places[index]}
               size={size}
               chosen={cell.id === chosen}
+              stop={index === (focused ?? at)}
               onChoose={() => onChoose(cell.id)}
-              onSeen={() => !pull.current && see(index)}
+              onSeen={() => {
+                setFocused(index)
+                if (!pull.current) see(index)
+              }}
             />
           ))}
         </div>
@@ -289,7 +318,7 @@ export function Comb({
           Write a site or a folder above, or say it in a chat.
         </p>
       ) : (
-        !moved && <span className="source-tip">Drag to move, scroll to zoom</span>
+        <span className="source-tip">Drag to move, scroll to zoom</span>
       )}
       <div className="source-zoom">
         <button type="button" aria-label="Closer" disabled={view.z >= CLOSEST} onClick={() => nearer(1.25)}>

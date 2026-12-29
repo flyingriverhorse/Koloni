@@ -56,7 +56,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await lowContrast(page)).toEqual([])
 
     // What it read and its guide: on Memory's Sources, its cell pressed.
-    await panel.getByRole('button', { name: 'on Knowledge →' }).click()
+    await panel.getByRole('button', { name: 'Memory › Sources →' }).click()
     await page.getByRole('button', { name: 'Pay, not learned' }).click()
     const source = page.getByRole('article', { name: 'Pay' })
     await expect(source).toContainText('docs-uzman/pay.md')

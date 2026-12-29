@@ -71,7 +71,7 @@ export function SourcePages({
   const { knowledge, state } = item
   const code = isCode(knowledge)
   const [find, setFind] = useState('')
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   const [found, setFound] = useState<Map<number, string | null> | null>(null)
   const [said, setSaid] = useState<string | null>(null)
@@ -113,6 +113,7 @@ export function SourcePages({
         aria-label={code ? 'Find a file' : 'Find a word in them'}
         placeholder={code ? 'Find a file' : 'Find a word in them'}
         autoComplete="off"
+        maxLength={200}
         value={find}
         onChange={event => {
           setFind(event.target.value)
@@ -133,10 +134,11 @@ export function SourcePages({
               key={page.at}
               name={title ?? plainSource(page.source)}
               note={title ? plainSource(page.source) : undefined}
-              open={open === page.at}
-              onOpen={() => setOpen(open === page.at ? null : page.at)}
+              open={open === page.source}
+              onOpen={() => setOpen(open === page.source ? null : page.source)}
             >
-              <Kept ask={() => textOf(page)}>
+              {/* (Learned again: its text is another one.) */}
+              <Kept key={learnedAt} ask={() => textOf(page)}>
                 {text =>
                   text === null ? (
                     <p className="muted">Its text is not kept here. Learn again to read it.</p>
