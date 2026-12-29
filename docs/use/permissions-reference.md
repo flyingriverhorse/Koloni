@@ -109,7 +109,9 @@ is there to ask, a program an agent wrote is not run on a leave you gave before.
 | All of it at once (`rm -rf .koloni`, `tar cf x.tar .koloni`) | Judged. Not run at Full access or for a CLI run Native, where no judge of KOLONİ's is told. A look (`ls .koloni`) runs |
 
 The same holds for KOLONİ's file tools and for a CLI's own file tools, however the path is spelt. An agent works in its
-own worktree or copy as in its own folder. A search told to pass `.koloni` by does not name it.
+own worktree or copy as in its own folder. A search told to pass `.koloni` by does not name it. Nor does text a command
+only prints, or an address of this computer that `curl` asks (`curl "http://127.0.0.1:5000/file?name=../x"`), where
+KOLONİ can read the whole line.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.

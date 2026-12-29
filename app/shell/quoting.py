@@ -55,6 +55,11 @@ def hidden(line: str) -> str:
     )
 
 
+def followed(line: str) -> bool:
+    """Whether both readings follow a line (`hidden`): each join it shows is one to either shell."""
+    return _readings(line) is not None
+
+
 def unseen_join(line: str) -> bool:
     r"""Whether a line holds a join (`;` `&` `|` a line's end) that may be none to the shell: an
     escaped one (`cp a\;grep -v f` copies three words; ``a`;b``, `a^&b`, a line continued), or
