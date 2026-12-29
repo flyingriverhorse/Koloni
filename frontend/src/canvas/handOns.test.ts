@@ -213,15 +213,23 @@ test('mended by the Orchestrator itself: its changes after the report take up wh
   expect(lines(mendsItself(again))).toEqual(['Reviewer > w: 3'])
   // Looked at again: gone, and anew with what was found then, once it changes something for that.
   const looked = (over: Partial<ConvState> = {}) =>
-    mendsItself([...again, ['Reviewer', 'w', 'reply']], { reviewer: { findings: [finding()] }, ...over })
+    mendsItself([...again, ['Reviewer', 'w', 'reply', 'One left.\n- x | kind: code | role: Coder']], {
+      reviewer: { findings: [finding()] },
+      ...over,
+    })
   expect(lines(looked())).toEqual([])
   const own = (minute: number, over = {}) => fileChange(`own${minute}`, 'w', { created_at: at(minute), ...over })
   expect(lines(looked({ fileChanges: [own(41.5), own(43.5)] }))).toEqual(['Reviewer > w: 1, at work'])
+  // The second look said nothing of findings: the old ones, still on record, do not come back.
+  const said: Parameters<typeof handed> = [...again, ['Reviewer', 'w', 'reply', 'All of it is mended.']]
+  expect(lines(mendsItself(said, { fileChanges: [own(41.5), own(43.5)] }))).toEqual([])
   // Nothing taken up: only words, a change from before the report, one turned down or not known whose.
   const none = (state: ConvState) => expect(lines(state)).toEqual([])
   none(mendsItself(again, { fileChanges: [] }))
   none(mendsItself([['w', 'Reviewer', 'reply']], { fileChanges: [] }))
   none(mendsItself([], { fileChanges: [own(40.5)] }))
+  // ...or a trial page, made and deleted again.
+  none(mendsItself([], { fileChanges: [own(42, { kind: 'create' }), own(42.5, { kind: 'delete' })] }))
   none(mendsItself([], { fileChanges: [own(42, { status: 'rejected' }), own(42, { origin: 'beside' })] }))
   // Nothing found, or only ideas.
   none(mendsItself([], { reviewer: { findings: [] } }))
@@ -240,5 +248,9 @@ test('mended by the Orchestrator itself, and looked at by a new one of that role
     }
   }
   expect(lines(state(task, null))).toEqual(['Reviewer > w: 3'])
-  expect(lines(state([...task, ['Reviewer 2', 'w', 'report']], []))).toEqual([])
+  const over = state([...task, ['Reviewer 2', 'w', 'report']], [])
+  expect(lines(over)).toEqual([])
+  // What it changes after that is for something else.
+  const later = fileChange('later', 'w', { created_at: at(50) })
+  expect(lines({ ...over, fileChanges: [...over.fileChanges, later] })).toEqual([])
 })

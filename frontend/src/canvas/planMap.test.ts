@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { agent, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { View } from '../api/types'
 import { stepLists } from '../chat/stepList'
 import type { ConvState } from '../state/applyEvent'
@@ -570,16 +570,29 @@ test('mended by the Orchestrator itself: the line goes to its box, and the finde
   const looks = { reviewer: { status: 'running' as const, ended_at: null } }
   const again = mendsItself([['w', 'Reviewer', 'message', 'Look again']], looks)
   expect(back(again)).toEqual([['step:w:2', 'agent:w', 3, false]])
-  expect(says(again)).toBe('Looks again: 3 findings mended')
+  expect(says(again)).toBe('Looks again at 3 findings')
   // (Its step says it once.)
   expect(mapOf(again).box(2).said).toBe('')
-  // Nothing on record that was mended: no line, and no number.
+  // Nothing on record that was mended: no line.
   const asked = mendsItself([['w', 'Reviewer', 'message', 'Look again']], { ...looks, fileChanges: [] })
-  expect([back(asked), says(asked)]).toEqual([[], 'Looks again'])
+  expect([back(asked), says(asked)]).toEqual([[], 'Looks again at 3 findings'])
+  // What it waits for goes first.
+  const held = (over: object) => says(mendsItself([], { reviewer: { ...looks.reviewer, ...over } }))
+  expect(held({ status: 'queued' })).toBe('Waiting for a slot')
+  expect(held({ status: 'blocked' })).toContain('waits for a file')
+  const waits = { agent_id: 'Reviewer', status: 'proposed' as const }
+  expect(says({ ...again, commands: [command('c', 'w', waits)] })).not.toContain('again')
+  const secret = toolCall('s', 'w', 'ask_secret', 'pending', '{}', { agent_id: 'Reviewer', started_at: at(42) })
+  expect(says({ ...again, toolCalls: [...again.toolCalls, secret] })).toContain('secret')
   // It found nothing that must change, or its step is ticked: neither.
   const ideas = mendsItself([], { reviewer: { ...looks.reviewer, findings: [finding('Coder', false)] } })
   expect(says(ideas)).not.toContain('again')
   expect(back(mendsItself([], { toolCalls: [shows([row(1, 'completed'), row(2, 'completed')])] }))).toEqual([])
+  // Found by one of no step: till every step is over.
+  const loose = (two: 'inProgress' | 'left_out') =>
+    mendsItself([], { reviewer: { step: null }, toolCalls: [shows([row(1, 'completed'), row(2, two)])] })
+  expect(back(loose('inProgress'))).toEqual([['agent:Reviewer', 'agent:w', 3, true]])
+  expect(back(loose('left_out'))).toEqual([])
   // Without a map of steps there is no such line: nothing would say when it is over.
   expect(deriveGraph(mendsItself()).edges.filter(e => e.findings !== undefined)).toEqual([])
 })

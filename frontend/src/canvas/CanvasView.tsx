@@ -51,7 +51,7 @@ import {
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
-import { withPlanMaps } from './planMap'
+import { type StepData, withPlanMaps } from './planMap'
 import { GoalNode, StepNode } from './PlanNodes'
 import { StepPanel } from './StepPanel'
 import { SharedNode } from './SharedNode'
@@ -1107,6 +1107,10 @@ export function CanvasView({
   // Who talked on a line, its 💬 says - where both ends are someone.
   const whoOn = (e: GraphEdge) =>
     [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
+  const foundTo = (e: GraphEdge) => {
+    const to = byId.get(e.target)
+    return to?.kind === 'step' ? `step ${(to.data as StepData).n}` : whoOf(e.target)
+  }
   // (On a trunk many run on each other: those at work, and lit, over the rest.)
   const onTop = (e: GraphEdge) => (laid.trunks[e.id] ? Number(!!lit?.includes(e)) * 2 + Number(e.active) : 0)
   const edges: Edge[] = graph.edges
@@ -1130,6 +1134,7 @@ export function CanvasView({
             faded: !!lit && !lit.includes(e),
             ...(talkHue && { colour: talkHue }),
             ...(e.messages && { who: whoOn(e) }),
+            ...(e.findings !== undefined && { to: foundTo(e) }),
           },
         }),
         animated: e.active,

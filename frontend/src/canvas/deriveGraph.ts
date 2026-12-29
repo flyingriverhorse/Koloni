@@ -256,7 +256,7 @@ export function askedLine(agent: Agent, state: ConvState): string | undefined {
 }
 
 /** Whether its card for a secret is open (`SecretWanted`): it works on meanwhile. */
-const wantsSecret = (agent: Agent, state: ConvState) =>
+export const wantsSecret = (agent: Agent, state: ConvState) =>
   state.toolCalls.some(call => call.agent_id === agent.id && asksSecret(call))
 
 /** Whether it waits for that secret, with nothing else left to do: its second ask_secret is at work. */

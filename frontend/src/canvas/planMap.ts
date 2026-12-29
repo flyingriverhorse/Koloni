@@ -15,6 +15,7 @@ import {
   askedLine,
   findingsLine,
   statusOf,
+  wantsSecret,
 } from './deriveGraph'
 import { type HandOn, handOns } from './handOns'
 import type { SharedData } from './sharedColumn'
@@ -218,13 +219,15 @@ function reading(state: ConvState, list: StepList): Reading {
 }
 
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
- *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in is ticked, its finder back. */
+ *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in
+ *  is ticked - or, found in none, every step -, its finder back. */
 function backTo(state: ConvState, steps: Step[], on: Map<number, Agent[]>): HandOn[] {
   const over = new Set(steps.filter(step => ['completed', 'left_out'].includes(step.status)).map(step => step.n))
   const stepWith = (id: string) => [...on].find(([, all]) => all.some(one => one.id === id))
   const looks = (id: string) => state.agents.some(one => one.id === id && AT_WORK.has(one.status))
   return handOns(state).filter(({ from, to, active, at, own }) => {
-    if (own) return looks(from) || !over.has(stepWith(from)?.[0] ?? 0)
+    const foundIn = stepWith(from)?.[0]
+    if (own) return looks(from) || (foundIn === undefined ? over.size < steps.length : !over.has(foundIn))
     const [n, agents] = stepWith(to) ?? [0, []]
     const role = agents.find(one => one.id === to)?.role_name
     return active || (!over.has(n) && !agents.some(one => one.role_name === role && one.created_at > at))
@@ -405,19 +408,20 @@ interface Stand {
 /** What an agent at work does now, and what one that waits for the user asks. */
 function nowOf(of: Reading, agent: Agent): string {
   const asked = askedLead(of, agent)
-  return asked
-    ? `Asks the ${ORCHESTRATOR}: ${asked}`
-    : (looksAgain(of, agent) ?? activityOf(agent, runOf(of, agent), of.state))
+  if (asked) return `Asks the ${ORCHESTRATOR}: ${asked}`
+  const run = runOf(of, agent)
+  const works = statusOf(agent, run, of.state) === 'running' && !wantsSecret(agent, of.state)
+  return (works && looksAgain(of, agent)) || activityOf(agent, run, of.state)
 }
 
-/** One at work again after it said what must change: how many of those were worked on since, where that is on record. */
+/** One at work again after it said what must change: at how many. */
 function looksAgain(of: Reading, agent: Agent): string | null {
-  const line = lineOf(of, agent)
-  if (!line.find(one => one.findings)?.findings!.some(one => one.blocking !== false)) return null
-  const back = handOns(of.state).filter(({ from }) => line.some(one => one.id === from))
-  if (back.some(one => one.active)) return null
-  const mended = back.reduce((sum, one) => sum + one.found, 0)
-  return `Looks again${mended ? `: ${plural(mended, 'finding')} mended` : ''}`
+  const found = foundBy(
+    lineOf(of, agent)
+      .filter(one => one.findings)
+      .slice(0, 1),
+  )
+  return found ? `Looks again at ${plural(found, 'finding')}` : null
 }
 function asksLine(of: Reading, agent: Agent): string {
   const asked = askedLine(agent, of.state) ?? askedLead(of, agent)
