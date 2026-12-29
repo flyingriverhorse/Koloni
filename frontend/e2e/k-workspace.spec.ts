@@ -197,9 +197,12 @@ test('an attached picture is put where it belongs as the user says so, nothing a
     await expect.poll(async () => (await space.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   }
 
-  const snap = await (await page.request.get(`/api/conversations/${id}`)).json()
-  const change = snap.file_changes.find((one: { path: string }) => one.path === 'img/logo.png')
-  expect((await page.request.post(`/api/file-changes/${change.id}/revert`, { headers: OWN })).ok()).toBe(true)
+  // On the line under the answer, which then no longer says it is in the project.
+  const line = page.locator('.landed-said').last()
+  await expect(line).toContainText('In the project: img/logo.png')
+  await line.getByRole('button', { name: 'Revert logo.png' }).click()
+  await expect(line).toContainText('Nothing of this answer is in the project now: img/logo.png')
+  await expect(line.getByRole('button')).toHaveCount(0)
   expect(existsSync(logo)).toBe(false)
 })
 

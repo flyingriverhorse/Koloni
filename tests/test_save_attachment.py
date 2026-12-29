@@ -544,7 +544,9 @@ def in_chat(client, project_dir, provider=None):
     return cid
 
 
+@needs_git
 def test_in_a_session_it_works_alike(session_app, wait_run, project_dir):
+    repository(project_dir)
     client, provider, _default = session_app(
         [
             {"call": "save_attachment", "args": {"name": "logo.png", "path": "img/logo.png"}},
@@ -557,6 +559,7 @@ def test_in_a_session_it_works_alike(session_app, wait_run, project_dir):
     )
     assert (project_dir / "img" / "logo.png").read_bytes() == PNG, answers(snap)
     assert [one["path"] for one in snap["file_changes"]] == ["img/logo.png"]
+    assert answers(snap)[0][1].endswith(NOT_COMMITTED)
 
 
 @pytest.mark.parametrize("cli", CLIS)
