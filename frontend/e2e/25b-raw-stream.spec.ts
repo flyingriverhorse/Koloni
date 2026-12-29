@@ -45,7 +45,7 @@ test.describe('with a CLI as a provider (the agy stand-in)', () => {
     const window = await windowFromPanel(page)
     await expect(agentFold(window, 'Details')).not.toHaveAttribute('open')
     const steps = await openAgentFold(window, 'Every step as recorded')
-    await expect(steps.getByRole('button', { name: /agy__view_file.*own tool.*done/ })).toBeVisible()
+    await expect(steps.getByRole('button', { name: /^(view_file|read ).*own tool.*done/ })).toBeVisible()
     await expect(steps.getByText(/^result [\d,]+ chars/).first()).toBeVisible()
 
     // Its raw stream is reached from the side panel, not its node (the user's, 5 Nov): the node picked, the panel's "Open

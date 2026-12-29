@@ -423,7 +423,7 @@ test('an agent on a CLI that only reads says so, and that its role’s tools do 
   // the step the CLI refused is not shown as done
   expect(
     within(await openAgentFold('Every step as recorded')).getByRole('button', {
-      name: /agy__run_command.*own tool.*rejected/,
+      name: /run_command.*own tool.*rejected/,
     }),
   ).toBeInTheDocument()
 

@@ -4,9 +4,11 @@ from `AtWorkMixin._at_work_offered` and called through `AtWorkMixin._at_work_cal
 keep of a turn goes with it (`_lead_tools_forget`)."""
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
+import time
 import uuid
 from datetime import date
 from pathlib import Path
@@ -110,6 +112,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
+# The time of a look at git made again in the turn (`_git_look_again`): one call waits for it, not
+# the turn's start.
+LOOK_AGAIN_SECONDS = 15.0
 
 
 BLANK_STEP = (
@@ -130,6 +135,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         self._advised: dict[str, int] = {}
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
+        # The project's git where the look as the turn began ran out of time, by the turn: None
+        # while not known, then what a later look read (`_git_look_again`; {}: no repository). Never
+        # the turn's start: what a push and the turn's end are compared with is `_git_at` alone.
+        self._git_late: dict[str, dict | None] = {}
+        # The turns a later look ran out of time in too: an agent no branch is named for waits for
+        # no other (`_spawn_where`).
+        self._git_still_slow: set[str] = set()
         self._ci_watch_init()
         self._learn_init()
         self._take_in_init()
@@ -424,7 +436,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         git's pr_comments goes by it, the same all through the turn (`_pr_offered`). What a
         push goes by as it begins ("push", `push_judge.at_start`): a push of the feature branch
         the judge decides is compared with it (`_push_takes`) - a turn with no git read has
-        none: a card."""
+        none: refused. A git that did not answer in time is not known, not none (`_git_late`),
+        and on the log."""
         await self.cut_off_over(ctx.cid)  # (its branches as they wait: before git is looked at)
         if ctx.root is None or ctx.run_id in self._git_at:
             return
@@ -433,15 +446,58 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             # Once more where the look gave up: past LOOK_SECONDS on a busy machine (5.03 s,
             # measured 15 Dec) a repository read as none costs the turn its git - its agents
             # waited for, no git tool, no end compared. The top bar's look stays one.
-            # shortcut: two looks, each in its time; give the turn's a longer one if still seen.
+            # Still none: looked at again where it is needed, not here (`_git_look_again`).
+            began, late, timed_out = time.monotonic(), False, False
             for _again in range(2):
-                self._git_at[ctx.run_id] = await asyncio.to_thread(git.where, Path(ctx.root))
+                try:
+                    self._git_at[ctx.run_id] = await asyncio.to_thread(git.looked, Path(ctx.root))
+                    late = False
+                except git.NotInTime:
+                    late = timed_out = True
                 if self._git_at[ctx.run_id] is not None:
                     break
-        if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (`_pr_offered`)
-            self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
-        if (seen := self._git_at[ctx.run_id]) is not None:
-            seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
+            if late:
+                self._git_late[ctx.run_id] = None
+            if timed_out:
+                log.warning(
+                    "run %s: git did not answer in time as the turn began: %s after %.1f s",
+                    ctx.run_id,
+                    "not known" if late else "known the second time",
+                    time.monotonic() - began,
+                )
+        if (seen := self._git_at[ctx.run_id]) is None:
+            return
+        if not ctx.depth:  # (`_pr_offered`)
+            with contextlib.suppress(git.NotInTime):  # (the turn goes on without pr_comments)
+                self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
+        seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
+
+    def _git_unread(self: "AgentRunner", run_id: str) -> bool:
+        """Whether the project has a `.git` and git has not answered in this turn yet: it is not
+        known whether it is a repository - never told as none."""
+        return self._git_late.get(run_id, {}) is None
+
+    def _git_seen(self: "AgentRunner", run_id: str) -> dict | None:
+        """The project's git as the turn began, or as a later look read it. Not for what is
+        compared with the turn's start - a push, the turn's end: that is `_git_at`."""
+        return self._git_at.get(run_id) or self._git_late.get(run_id)
+
+    async def _git_look_again(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Where git did not answer as the turn began, one more look, now that it is needed - an
+        agent to open, the git tool -, within LOOK_AGAIN_SECONDS. Whether it is known now."""
+        if self._git_unread(ctx.run_id):
+            root = Path(ctx.root or ".")
+            with contextlib.suppress(git.NotInTime):
+                seen = await asyncio.to_thread(git.looked, root, LOOK_AGAIN_SECONDS)
+                # (not where another call read it meanwhile, or the turn is over)
+                if self._git_unread(ctx.run_id):
+                    self._git_late[ctx.run_id] = seen or {}
+                    # (kept first: this running out of time takes nothing of the look back)
+                    if seen:
+                        self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, root)
+            if self._git_unread(ctx.run_id):
+                self._git_still_slow.add(ctx.run_id)
+        return not self._git_unread(ctx.run_id)
 
     async def _read_pr_feedback(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """git's pr_comments: one pull request's reviews, comments, line comments and checks, read

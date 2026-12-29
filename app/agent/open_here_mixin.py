@@ -11,10 +11,12 @@ from sqlalchemy import literal_column, or_, select
 from app.agent import lead_questions
 from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx
-from app.agent.words import KOLONIS
+from app.agent.words import CAN_OPEN_PAGES, KOLONIS, REVIEW_YOURS
 from app.db.models import Message, Question, Role, Run, ToolCall
 from app.db.work_words import sent_into_work
 from app.teams.roles import (
+    BROWSER,
+    LEAD,
     ORCHESTRATOR,
     closed,
     find_role,
@@ -165,3 +167,14 @@ class OpenHereMixin:
         """`_open_roles`' roles."""
         named = self._named(session, run_id)
         return [role for role in list_roles(session) if not closed(role, named)]
+
+    def _review_told(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """`REVIEW_YOURS`, with the roles open in this answer that can open a page, if any."""
+        given = {*BROWSER} & {*self._caps(ctx)}
+        roles = [
+            title_of(role.name)
+            for role in self._roles_open(session, ctx.run_id)
+            if role.name != LEAD and given & {*role.tools}
+        ]
+        pages = f" {CAN_OPEN_PAGES.format(roles=', '.join(roles))}" if roles else ""
+        return f"\n\n{REVIEW_YOURS}{pages}"

@@ -422,8 +422,9 @@ REVIEW_YOURS = (
     "not done when its tests pass. The next step is always spawn_agent with the role Security "
     "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
-    "as a user would: tell it what was asked for and who will use it for what, not how it "
-    "was made. A small edit needs neither, few jobs need both. Then go "
+    "as a user would, also where the user only asks that somebody else look: tell it what was "
+    "asked for and who will use it for what, not how it was made. A small edit needs neither; "
+    "where both are worth it, open them in one reply. Then go "
     "round until it holds: mend what they found that those it is made for, or someone misusing "
     "it, could meet, small things too, see that it is in the project, and have the one who found "
     "it look again (message_agent: it knows what it saw), unless the user wants it quick. What "
@@ -431,10 +432,22 @@ REVIEW_YOURS = (
     "are through when nothing they could meet is wrong or unchecked, not after a number of looks. "
     "A later look is at what was mended and what that touched: what it finds new beside what the "
     "user asked for goes on the To-do list or in your answer. That starts no new look, nor does "
-    "an idea or a matter of taste. A fault that comes back twice, tell the user of. Either "
+    "an idea or a matter of taste. A fault that comes back twice, tell the user of. One you stop "
+    "before its report has checked nothing: open it again once what it looks at is ready. Say in "
+    "your answer what they found, what you did about it and what you left, in a sentence or two. "
+    "Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "
     "branch the work is on in its task, and what was asked for, not what you think of the "
     "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
+)
+# ...and which of its roles can open a page, named by what each has: spawn_agent's list says it too,
+# but Codex run Native opened a Reviewer to try web pages 3 times of 3 (29 Dec 2026).
+CAN_OPEN_PAGES = "Of the roles you can open, only these can open a page: {roles}."
+# Told to one that checks another's work, before how it says what it found (`FINDINGS_PROMPT`). (A
+# luna Tester asked for eight things tried two and reported, 29 Dec 2026.)
+EACH_ASKED = (
+    "Go through all you were asked to check, one by one, and report only once each has its result: "
+    "holds, fails, or could not be tried, and why."
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).
