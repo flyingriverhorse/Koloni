@@ -226,7 +226,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Team',
     label: 'New skills',
     line: 'add one, judged',
-    hint: 'add a skill to KOLONİ, which Full auto’s judge looks at first; its scripts are judged each run until you let them run unasked',
+    hint: 'add a skill to KOLONİ for every agent, which Full auto’s judge looks at first; its scripts are judged each run until you let them run unasked',
     // (0.2.1's k-ag-kartsiz: no card - app/agent/skills_mixin.py)
   },
   {

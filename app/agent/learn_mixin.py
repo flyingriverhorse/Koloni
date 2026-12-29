@@ -132,7 +132,7 @@ def _asked(args: dict, root: str) -> tuple[str, str]:
     source = learning.named(text, root)
     if source is None:
         raise ToolError(NOTHING.format(why=UNNAMED.format(text=" ".join(text.split())[:200])))
-    named = " ".join(topic.split())[: learning.TOPIC_MOST]
+    named = learning.one_line(topic)[: learning.TOPIC_MOST]
     return source, named or learning.topic_of(source, root)
 
 

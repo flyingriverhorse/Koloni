@@ -261,40 +261,37 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
     assert lines(project_dir)[1].rstrip("\r") == "two"  # (nothing merged)
 
 
-def test_an_attachment_saved_to_the_project_is_the_users_in_the_way(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("whose", ["the user's tick", "the agent"])
+def test_an_attached_file_in_the_way_is_whose_doing_put_it_there(
+    make_client, wait_run, project_dir, whose
 ):
-    # (review of G98: a file the user attached and saved into the project is put on record as the
-    # Orchestrator's change - it is still the user's)
-    from tests.test_attachments import attach
+    # (review of G98: before 0.2.4 the user's own tick saved it, on record as the Orchestrator's
+    # change with no call - still the user's; one the agent puts there is the agent's own work)
+    from app.db.models import FileChange
+    from tests.test_attachments import PNG, attach
 
     client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
-    saved = {}
 
     async def stage_then_take(_on_delta):
-        (path,) = [
-            p
-            for p in git(project_dir, "status", "--porcelain", "-uall").split("\n")
-            if "notes" in p
-        ]
-        saved["path"] = path[3:].strip()
-        git(project_dir, "add", saved["path"])  # (staged: in the way)
+        git(project_dir, "add", "logo.png")  # (staged: in the way)
+        if whose == "the user's tick":
+            with client.app.state.session_factory() as session:
+                session.query(FileChange).filter_by(path="logo.png").one().tool_call_id = None
+                session.commit()
         return take("merge")
 
-    model_of(client).by_agent["Lead"] += [stage_then_take, text("waits")]
-    note = attach(client, cid, "notes.txt", b"mine\n").json()
+    save = step(call("save_attachment", {"name": "logo.png", "path": "logo.png"}, "a"))
+    model_of(client).by_agent["Lead"] += [save, stage_then_take, text("waits")]
+    logo = attach(client, cid, "logo.png", PNG).json()
     sent = client.post(
         f"/api/conversations/{cid}/messages",
-        json={
-            "content": "keep it, take it in",
-            "attachments": [note["id"]],
-            "save_to_project": True,
-        },
+        json={"content": "use it, take it in", "attachments": [logo["id"]]},
     )
     assert sent.status_code == 201, sent.text
     wait_run(client, cid, sent.json()["run"]["id"], timeout=LONG)
     answer = result_of(model_of(client), "t")
-    assert IN_THE_WAY.format(files=saved["path"]) in answer, answer
+    said = IN_THE_WAY if whose == "the user's tick" else IN_THE_WAY_YOURS
+    assert said.format(files="logo.png") in answer, answer
 
 
 def test_a_secret_named_file_on_the_branch_is_told_once_then_the_orchestrators_to_decide(

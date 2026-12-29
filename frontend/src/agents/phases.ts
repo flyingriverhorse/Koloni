@@ -64,6 +64,7 @@ const LOOKS: Record<string, [string, string, string]> = {
 /** Tools that write a file: a failed one has no change on record, and is a change phase all the same. */
 const WRITES = new Set([
   'write_file',
+  'save_attachment',
   'edit_file',
   'claude__Write',
   'claude__Edit',

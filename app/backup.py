@@ -122,13 +122,18 @@ def _attachments_kept(db: Path) -> tuple[set[str], list[str]]:
     The first value is the files' members in the .zip (each file and its text beside it): only
     those a record names that are not secrets by their name (`attachments.secret_name`: a .env,
     a key file) - a file no record names (one a failed delete left) is not known, so it is not
-    taken. The second is, in words, the secret files left out. Their records stay: the chat
-    still shows a file was there."""
+    taken. So is what an attached file was put over (`changes._keep_before`), for its Revert. The
+    second is, in words, the secret files left out. Their records stay: the chat still shows a
+    file was there."""
     with closing(sqlite3.connect(db)) as conn:
         rows = conn.execute("SELECT conversation_id, id, name FROM attachments").fetchall()
+        replaced = conn.execute(
+            "SELECT runs.conversation_id, file_changes.id, path FROM file_changes "
+            "JOIN runs ON runs.id = run_id WHERE after_from IS NOT NULL AND kind = 'modify'"
+        ).fetchall()
     kept = {
         f"attachments/{cid}/{aid}{end}"
-        for cid, aid, name in rows
+        for cid, aid, name in rows + replaced
         if not attachments.secret_name(name)
         for end in ("", ".txt")
     }

@@ -28,6 +28,8 @@ export interface PanelActions {
   /** Each of these throws ApiError with the server's reason. */
   onSave(knowledgeId: string, body: Knowledge): Promise<void>
   onDelete(knowledgeId: string): Promise<void>
+  /** Learn it no more, whether Learn or a chat started it. */
+  onStop(knowledgeId: string): Promise<void>
   onTry(knowledgeId: string, question: string): Promise<string>
   onCopy(knowledgeId: string, toProjectId: string, replace?: boolean): Promise<void>
   /** The pages it read, each with its title - those with these words, where some are given; and the text kept of one. */
@@ -243,6 +245,45 @@ function Settings({
 
 type Unfolded = 'settings' | 'copy' | null
 
+/** Learn, and Stop while it learns: one button, so that the focus stays on it. A scan of the code ends by itself. */
+function LearnOrStop({
+  item,
+  calls,
+  busy,
+  onLearn,
+  onStop,
+}: {
+  item: KnowledgeItem
+  calls: boolean
+  busy: boolean
+  onLearn: () => void
+  onStop: () => void
+}) {
+  if (!item.state.learning || isCode(item.knowledge))
+    return (
+      <button
+        type="button"
+        className={calls ? 'btn btn-primary' : 'link-btn'}
+        disabled={busy || item.state.learning}
+        onClick={onLearn}
+      >
+        {learnWords(item)}
+      </button>
+    )
+  return (
+    <button
+      type="button"
+      className="btn"
+      disabled={busy}
+      title="It is learned no more; a guide that was there before stays as it was"
+      // (Not the second click of a double one on Learn.)
+      onClick={event => event.detail < 2 && onStop()}
+    >
+      Stop
+    </button>
+  )
+}
+
 /** What can be done with it, in one line over its name. */
 function Does({
   item,
@@ -252,6 +293,7 @@ function Does({
   unfolded,
   onUnfold,
   onLearn,
+  onStop,
   onRemove,
 }: {
   item: KnowledgeItem
@@ -261,6 +303,7 @@ function Does({
   unfolded: Unfolded
   onUnfold: (what: Unfolded) => void
   onLearn: () => void
+  onStop: () => void
   onRemove: () => void
 }) {
   const link = (what: 'settings' | 'copy', name: string) => (
@@ -273,19 +316,13 @@ function Does({
       {name}
     </button>
   )
-  const calls = standing !== 'learned' && standing !== 'learning'
+  const { learning } = item.state
+  const calls = standing !== 'learned' && !learning
   const cost = costLine(item.state)
   return (
     <div className="source-does">
-      <button
-        type="button"
-        className={calls ? 'btn btn-primary' : 'link-btn'}
-        disabled={busy || item.state.learning}
-        onClick={onLearn}
-      >
-        {learnWords(item)}
-      </button>
-      {cost && <span className="muted source-cost">{cost}</span>}
+      <LearnOrStop item={item} calls={calls} busy={busy} onLearn={onLearn} onStop={onStop} />
+      {cost && !learning && <span className="muted source-cost">{cost}</span>}
       {!isCode(item.knowledge) && link('settings', 'Settings')}
       {copies && link('copy', 'Copy to a project')}
       <button type="button" className="link-btn source-remove" disabled={busy} onClick={onRemove}>
@@ -332,6 +369,8 @@ export function SourcePanel({
     }
   }
   const learn = (overBudget?: boolean) => void run(() => onLearn(item.id, overBudget))
+  const stop = () =>
+    void run(() => actions.onStop(item.id), `Stopped by you.${state.guide ? ' Its guide is as it was.' : ''}`)
   const save = (changed: Partial<Knowledge>) => actions.onSave(item.id, { ...knowledge, ...changed })
   const leaveOut = (source: string) =>
     void run(() => save({ removed: [...(knowledge.removed ?? []), source] }), 'Left out from the next learning on.')
@@ -345,6 +384,7 @@ export function SourcePanel({
         unfolded={unfolded}
         onUnfold={setUnfolded}
         onLearn={() => learn()}
+        onStop={stop}
         onRemove={() =>
           confirm.ask(removeAsked(item), 'Remove', () => void run(() => actions.onDelete(item.id)), 'Cancel')
         }

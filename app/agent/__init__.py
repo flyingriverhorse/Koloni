@@ -279,8 +279,6 @@ from app.shell.command_facts import (
     IN_COPY,
     KOLONI_WRITE,
     SEARCHED,
-    SECRET_NAMED,
-    STEERS,
     context_fact,
 )
 from app.shell.command_runner import CARRY_ON as CARRY_ON
@@ -314,6 +312,7 @@ from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.arguments import unknown_arguments
+from app.toolbox.attached import SAVE_ATTACHMENT
 from app.toolbox.browser_tools import BROWSER_TOOLS
 from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
@@ -335,6 +334,7 @@ from app.toolbox.tools_at_work import AT_WORK_TOOLS
 from app.workspace import (
     Workspace,
     WorkspaceError,
+    attachments,
     copies,
     home_of,
     is_kept_code,
@@ -2784,7 +2784,8 @@ class AgentRunner(
                     .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
                 )
             )
-            if not (as_text and is_text):
+            # (an attached file's record is of its bytes: no text's chain, `_apply_text`)
+            if not (as_text and is_text) or any(row.after_from for row in rows):
                 try:
                     copy.put(path)
                 except OSError as exc:
@@ -3310,12 +3311,12 @@ class AgentRunner(
             self._set_call(cid, call_id, status="denied", result=CANARY_REFUSED, ended_at=now())
             self._over_budget(run_id, CANARY_STOPPED)
             raise asyncio.CancelledError  # (here, as `_hold_to_limit` does: not at a later wait)
+        # (save_attachment goes by write_file's tile and switch: `_may_save`)
+        tile = "write_file" if request.name == SAVE_ATTACHMENT else request.name
         # (show and recall_output are every agent's at its own work, and no role's: not an
         # answer's either)
         if ctx.answering and (
-            request.name in ALL_TOOLS
-            and request.name not in ctx.tools
-            or request.name in ("show", "recall_output")
+            tile in ALL_TOOLS and tile not in ctx.tools or request.name in ("show", "recall_output")
         ):
             if ctx.discussion:
                 raise ToolError(
@@ -3327,11 +3328,11 @@ class AgentRunner(
                 "read files, keep a note and reply - nothing more"
             )
         # (show is every agent's at its own work, no role's)
-        role_tool = request.name in ALL_TOOLS and request.name != "show"
-        if request.name in self._off():  # (before its role: no tile would give it)
+        role_tool = tile in ALL_TOOLS and tile != "show"
+        if tile in self._off():  # (before its role: no tile would give it)
             raise ToolError(f"{request.name} is not available: {SWITCHED_OFF}")
-        if role_tool and request.name not in ctx.tools:
-            why = self._not_its_role(ctx, (request.name,))
+        if role_tool and tile not in ctx.tools:
+            why = self._not_its_role(ctx, (tile,))
             raise ToolError(
                 f"{request.name} is not available: {why}"
                 if why
@@ -3345,11 +3346,9 @@ class AgentRunner(
         """Where `_run_call`'s call reads, writes or runs (`_plain_read`, `_outside`)."""
         if ctx.root is None and request.name in PLAIN_READS:
             ws, args = await self._plain_read(ctx, call_id, request.name, args)
-        elif (
-            request.name in READ_TOOLS
-            or request.name in WRITE_TOOLS
-            or (request.name == "run_command")
-        ):
+        elif request.name in {*READ_TOOLS, *WRITE_TOOLS, "run_command"}:
+            if request.name == SAVE_ATTACHMENT:
+                args = await asyncio.to_thread(self._to_save, ctx, args)
             # "~" and %USERPROFILE% are the home folder, as in a chat with no folder: not a
             # folder named "~" in the project, behind a card that names ~/.codex.
             if isinstance(args.get("path"), str):
@@ -3663,7 +3662,11 @@ class AgentRunner(
             return "succeeded", str(exc)
         if _koloni_s(ws, planned.path):
             raise _NobodyToAsk(NOT_RUN.format(why=KOLONI_WRITE))
-        outside = self._write_place(ctx, name, planned)
+        # A file outside the project is written where it is: a copy has none of it.
+        # shortcut: and no claim holds it (claims are of project files) - two agents may
+        # write it at once; claim it by its full path if that is ever seen.
+        # (An agent of one part writes any of the project's files: its branch holds them all, K2.)
+        outside = Path(planned.path).is_absolute()
         # The file is this agent's from here until its work is over - through the
         # user's decision too, where one is asked for. Held by another agent, the call
         # waits here, before any change is put on record.
@@ -3683,20 +3686,17 @@ class AgentRunner(
                 planned = plan_write(ws, name, args)
             except AlreadyApplied as exc:  # (by the agent it waited for, or in its copy)
                 return "succeeded", str(exc)
+        # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
+        # but an instruction file alone (`standing_asks`); one outside was judged as outside.
+        # (Also before a brought file is written: an attached one's password is judged there.)
+        asks = standing_asks(standing) and copy is None and ws.granted is None  # (a CLI's: judged)
+        steers = str(standing) if asks else ""
+        await self._write_judged(ctx, call_id, name, args, planned.path, steers)
         if copy is not None and copy.is_brought(planned.path):
             done = self._write_brought(copy, planned)
             if done[0] == "succeeded":
                 self._wrote(ctx, ws, planned.path, name, known)
             return done
-        # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
-        # but an instruction file alone (`standing_asks`); one outside was judged as outside.
-        if standing_asks(standing) and copy is None and ws.granted is None:  # (a CLI's: judged)
-            facts = [context_fact("steering", STEERS, names=[str(standing)])]
-            # (one named as a secret too: asked once, both told, its text not shown - `_outside`)
-            if secret_named(str(args.get("path")), planned.path):
-                facts.insert(0, context_fact("secret", SECRET_NAMED, names=[planned.path]))
-            shown = self._tool_shown(ctx, name, planned.path, args)
-            await self._judged(ctx, call_id, name, shown, facts, args=args)
         with self._factory() as session:
             change = FileChange(
                 run_id=run_id,
@@ -3706,8 +3706,9 @@ class AgentRunner(
                 kind=planned.kind,
                 before_content=planned.before,
                 after_content=planned.after,
-                before_sha=sha256_text(planned.before),
-                after_sha=sha256_text(planned.after),
+                before_sha=planned.shas[0],
+                after_sha=planned.shas[1],
+                after_from=planned.source,
             )
             session.add(change)
             session.commit()
@@ -3723,16 +3724,6 @@ class AgentRunner(
             # (In a copy: beside a CLI that works in the same one, as a sub-agent may.)
             await self._seen_by_watchers(ctx, {planned.path}, copy)
         return self._write_said(ctx, planned, outcome, failure, copy, owner)
-
-    def _write_place(self, ctx: Ctx, name: str, planned: PlannedChange) -> bool:
-        """Whether a write (`_write`) is of a file outside the project; refused, with why,
-        where the agent may not write the file there."""
-        # A file outside the project is written where it is: a copy has none of it (the user
-        # said yes to it, on its card).
-        # shortcut: and no claim holds it (claims are of project files) - two agents may
-        # write it at once; claim it by its full path if that is ever seen.
-        # (An agent of one part writes any of the project's files: its branch holds them all, K2.)
-        return Path(planned.path).is_absolute()
 
     def _copy_ws(self, copy: copies.Copy, planned: PlannedChange) -> Workspace:
         """Where a write (`_write`) is made in a working copy; refused where it has no place."""
@@ -3755,7 +3746,8 @@ class AgentRunner(
         with self._factory() as session:
             change = session.get_one(FileChange, change_id)
             try:
-                outcome = apply_change(session, ws, change, self.settings.runtime_root)
+                root = self.settings.runtime_root
+                outcome = apply_change(session, ws, change, root, keeps=copy is None)
             except WorkspaceError as exc:
                 outcome, failure = "failed", str(exc)
             if outcome == "applied" and copy is not None:
@@ -3778,9 +3770,15 @@ class AgentRunner(
         path = planned.path
         if outcome == "applied":
             _, added, removed = unified_diff(planned.before, planned.after, path)
-            done = f"applied: {path} (+{added} -{removed}){planned.note}"
+            how = f"{len(planned.data):,} bytes" if planned.source else f"+{added} -{removed}"
+            if planned.held is not None:
+                how += f"; it replaced a file of {len(planned.held):,} bytes"
+                how += ": Revert puts that back" if copy is None else ""
+            done = f"applied: {path} ({how}){planned.note}"
             if copy is not None and owner:
                 done += self._told_of_copy(ctx, owner)
+            elif planned.source and self._git_offered(ctx) and not Path(path).is_absolute():
+                done += attachments.NOT_COMMITTED
             return "succeeded", done
         if outcome == "failed":
             return "failed", f"error: {failure}"

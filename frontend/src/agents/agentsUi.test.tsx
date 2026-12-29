@@ -25,7 +25,6 @@ const tester = role({
   tools: ['read_file', 'run_command'],
   builtin: false,
   mcp: ['github'],
-  skills: ['tidy'],
   max_tokens: 4000,
 })
 const form = () => screen.getByRole('complementary', { name: 'New role' })
@@ -99,7 +98,6 @@ test('a new role: its words, what it may do by side or tool by tool, its model; 
     max_tokens: 40000,
     effort: null,
     max_effort: null,
-    skills: [],
     inside_cli: false,
   })
   expect(await screen.findByRole('complementary', { name: 'Role Data checker' })).toHaveFocus()
@@ -148,7 +146,7 @@ test('in the form, a tool switched off on the Tools page says so (slice 61)', as
 test('a copy is filled from its role; what was refused of it is said, and the role is made all the same', async () => {
   const shown = show([coder, tester], { categories })
   shown.onPatch.mockImplementation(async (id, change) => {
-    if ('skills' in change) throw { detail: 'unknown skill' }
+    if ('mcp' in change) throw { detail: 'unknown MCP server' }
     return shown.write(id, change)
   })
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
@@ -160,7 +158,9 @@ test('a copy is filled from its role; what was refused of it is said, and the ro
   expect(within(form()).getByLabelText('Category')).toHaveValue('check')
   expect(answer('Safety stop').now).toBe('At 4,000 tokens')
   await userEvent.click(within(form()).getByRole('button', { name: 'Create role' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Made Tester copy; not given: its skills (unknown skill)')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Made Tester copy; not given: its servers (unknown MCP server)',
+  )
   expect(shown.onPatch).toHaveBeenCalledWith('new', { mcp: ['github'] })
   expect(shown.onCreate).toHaveBeenCalledTimes(1)
   expect(panel('Tester copy')).toBeInTheDocument()

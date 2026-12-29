@@ -15,7 +15,7 @@ code, a folder on this machine or a topic to research. Where a source would help
 | KOLONİ's line in the chat | What you can press |
 |---|---|
 | "Learning Ornek prices · 7 of 24 pages" (the count only where the site lists its pages) | **Stop** |
-| "Learned Ornek prices, 24 pages" | **See** opens it in **Sources**. **Undo** takes it out again |
+| "Learned Ornek prices, 24 pages" | **See** opens it in **Sources**, or says that it was removed. **Undo** takes it out again |
 | "Ornek prices: nothing changed since it was learned", for one you have already | **See** |
 | "Not learned: …" with the reason, or "… stopped by you" | **See**, and **Undo** for a new one |
 
@@ -87,11 +87,11 @@ KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge
 what is ready to use, short examples, pitfalls. A part the pages have nothing for is left out. The documents need not be
 about code, and the topic is only a name. Each entry names its source and is marked as official, from a single source, or unsure. A file you give counts as official
 too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: **Ask it something** answers
-a question as an agent would.
+a question from it.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
-- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept. After a private key's
-  first line with no last line, the rest of the file is `***` too.
+- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept. A private key
+  that is cut off is hidden as far as it goes.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
 - **Learn again** reads only what changed, then has the guide written again. A repository or a folder with nothing
   changed asks no model.
@@ -111,16 +111,18 @@ Each source is a cell. A new one goes to the comb's edge, so the others keep the
 | Dashed, **not learned** | Not learned yet |
 
 Pull the comb with the mouse or a finger. Zoom with the mouse wheel, or with **+** and **−**. In a small window, where the comb
-stands over the source, the wheel scrolls the page. By keyboard, **Tab** goes into the comb, the arrow keys go from cell to cell, and
+stands over the source, the wheel or a finger scrolls the page past every cell. By keyboard, **Tab** goes into the comb, the arrow keys go from cell to cell, and
 **Enter** opens one.
 
 Press a cell and its source opens beside the comb:
 
-- **Learn again**, **Settings**, **Copy to a project** and **Remove** stand on top. A source that is removed leaves its guide in the
-  folder; a repository's kept code and pages are deleted.
-- **Ask it something** asks its guide a question. The model that answers is named before you ask.
+- **Learn again**, **Settings**, **Copy to a project** and **Remove** stand on top. While it is learned, **Stop** stands in the
+  place of **Learn again**, whether you started it here or in a chat. A guide that was there before stays. A scan of the
+  project's code has no **Stop**: it ends by itself. A source that is removed leaves its guide in the folder; a
+  repository's kept code and pages are deleted.
+- **Ask it something** asks its guide and its pages a question. The model that answers is named before you ask.
 - **The guide** opens by its headings. What an expert of an older version found and was told to keep is under **Found while
-  answering**: **Leave this out** takes an entry out from the next learning on.
+  answering**: **Leave this out** takes out all that was found at that address, from the next learning on.
 - **Pages** has every page it read, each opened to the text KOLONİ kept of it. **Find a word in them** shows only the pages
   that have it, and **Open the original** opens the page itself. What was not read is at the end, with why. A page that a
   search found can be left out.

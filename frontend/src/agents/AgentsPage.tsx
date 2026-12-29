@@ -11,7 +11,6 @@ import type {
   RoleModel,
   RolesActivity,
   RolesHistory,
-  Skill,
 } from '../api/types'
 import type { LoadFacts } from '../models/levels'
 import type { LoadModels } from '../models/ModelNameInput'
@@ -53,9 +52,6 @@ export interface Props {
   /** How much each model reads, and the user's own number for one that says none. Each throws ApiError. */
   onWindows?: () => Promise<ModelWindow[]>
   onSayWindow?: WindowsProps['onSayWindow']
-  /** The skills KOLONİ keeps, listed on a role's Tools tab; the Tools page, where a role is given one (on that skill). */
-  skills?: Skill[]
-  onOpenSkills?: (skill?: string) => void
   /** The roles' categories (slice 63b), and what changes them. */
   categories?: Category[]
   categoryActions?: CategoryActions
@@ -228,8 +224,8 @@ function StartFrom({
   )
 }
 
-/** Makes a role; a copy is given then what a new role is not made with - its servers and skills. Each is tried by
- *  itself, and what was refused is said: the role is there either way. */
+/** Makes a role; a copy is given then what a new role is not made with - its servers. What was refused is said: the
+ *  role is there either way. */
 async function makeRole(
   values: RoleValues,
   copy: Role | undefined,
@@ -245,7 +241,6 @@ async function makeRole(
     }
   }
   if (copy?.mcp.length) await tryIt('its servers', () => onPatch(made.id, { mcp: copy.mcp }))
-  if (copy?.skills.length) await tryIt('its skills', () => onPatch(made.id, { skills: copy.skills }))
   return { made, left }
 }
 

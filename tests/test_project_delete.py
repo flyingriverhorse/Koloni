@@ -14,7 +14,6 @@ from app.db.models import (
     Merge,
     Project,
     ProjectKnowledge,
-    Role,
     Run,
 )
 from app.memory import knowledge, knows
@@ -24,9 +23,9 @@ from tests.test_chat_flow import text
 from tests.test_usage_scenarios import ORIGIN, turn
 
 
-def made(client, wait_run, root, factory) -> tuple[str, str, str]:
+def made(client, wait_run, root, factory) -> tuple[str, str]:
     """A project in `root` with a chat that had a turn, memory, a task and knowledge:
-    its id, its chat's and its knowledge's."""
+    its id and its chat's."""
     pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     run_id = turn(client, wait_run, cid)["id"]
@@ -44,7 +43,7 @@ def made(client, wait_run, root, factory) -> tuple[str, str, str]:
             [note, known, BacklogTask(project_id=pid, title="do it", position=0, created_by="user")]
         )
         session.commit()
-        return pid, cid, known.id
+        return pid, cid
 
 
 def rows(factory) -> dict[str, list[str]]:
@@ -76,18 +75,11 @@ def test_the_preview_counts_and_a_delete_leaves_only_what_was_there_without_it(
         (root / ".koloni").mkdir(parents=True)
         (root / ".koloni" / "rules.md").write_text("mine\n")
         (root / "hello.py").write_text("print('hi')\n")
-    kept, kept_chat, kept_knowledge = made(client, wait_run, kept_root, factory)
-    knew = {"knowledge_id": kept_knowledge, "mode": "map", "topic": "Pay"}
-    with factory() as session:  # a role that knows the other's knowledge
-        role = session.scalars(select(Role)).first()
-        role.knows = [knew]
-        session.commit()
-        role_id = role.id
+    kept, kept_chat = made(client, wait_run, kept_root, factory)
     before = rows(factory)  # (as it is with the other project only)
-    gone, gone_chat, gone_knowledge = made(client, wait_run, gone_root, factory)
-    with factory() as session:  # the other's links to it, and the role knows it too
+    gone, gone_chat = made(client, wait_run, gone_root, factory)
+    with factory() as session:  # the other's links to it
         session.get_one(Project, kept).memory_links = [gone]
-        session.get_one(Role, role_id).knows = [knew, {**knew, "knowledge_id": gone_knowledge}]
         session.commit()
     assert rows(factory) != before
     # KOLONİ's own files of each chat: an attachment.
@@ -107,9 +99,6 @@ def test_the_preview_counts_and_a_delete_leaves_only_what_was_there_without_it(
     assert [p["id"] for p in client.get("/api/projects").json()] == [kept]
     with factory() as session:
         assert session.get_one(Project, kept).memory_links == []
-        assert [one["knowledge_id"] for one in session.get_one(Role, role_id).knows] == [
-            kept_knowledge
-        ]
     # Its chat's attachments go, as a chat's delete takes them; the other's stay...
     assert not attachments.folder(runtime, gone_chat).exists()
     assert (attachments.folder(runtime, kept_chat) / "a.txt").exists()

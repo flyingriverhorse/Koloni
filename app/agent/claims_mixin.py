@@ -135,7 +135,8 @@ class ClaimsMixin:
         wait (for `waited`) that goes for every change; without one, for a whole write - `edit_file`
         is made on what the file holds now, or fails for not finding its piece. A file it has not
         read in this answer too: it may remember it from an earlier one (seen live: three functions
-        of other chats gone). But for an agent with no read_file, which could not look."""
+        of other chats gone). But for an agent with no read_file, which could not look. (An attached
+        file is the user's, not composed from what stood there: save_attachment goes as an edit.)"""
         known, found = self._known(ctx, ws, path), self._seen_as(ctx, ws, path)
         read = found is not None and found[0] in self._seen.get(ctx.agent_id, {})
         if known is None and waited:

@@ -276,7 +276,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   roleModels(conversationId: string | null, levels?: boolean): Promise<RoleModel[]>
   /** What was measured of the agents that ended in the last 30 days, by role and model. Throws ApiError. */
   record(): Promise<RecordRow[]>
-  /** The same, by skill as well (K-skill-puan): a row for each skill given to the agents of a role and model. Throws ApiError. */
+  /** The same, by skill as well (K-skill-puan): a row for each skill the agents of a role and model read. Throws ApiError. */
   skillRecord(): Promise<SkillRecordRow[]>
   /**
    * What an agent's CLI wrote itself, from the line numbered after `after` on: as much as one answer carries.
@@ -350,9 +350,9 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   addSkill(source: SkillSource, scriptsRunUnasked: boolean, sha256: string, replace?: boolean): Promise<Skill>
   /** Give a skill's scripts leave to run without asking, or take it away. Throws ApiError. */
   setSkillLeave(skillId: string, scriptsRunUnasked: boolean): Promise<void>
-  /** Switch a skill on or off for every role (off: given to none). Throws ApiError. */
+  /** Switch a skill on or off (off: no agent sees it). Throws ApiError. */
   setSkillOn(skillId: string, on: boolean): Promise<void>
-  /** Delete a kept skill: every role loses it. Throws ApiError. */
+  /** Delete a kept skill. Throws ApiError. */
   deleteSkill(skillId: string): Promise<void>
   openConversation(id: string): Promise<void>
   /** The chat whose record is on its way, for the latest open request: `conv` is still what was read before. */
@@ -650,8 +650,9 @@ export const useApp = create<AppStore>()((set, get) => {
 
   /** What an event of the open conversation says changed elsewhere: read again. */
   function readAgainOn(type: string) {
-    // A skill was added (by you, or an agent on Full auto's judge's word), and given to roles.
-    if (type === 'skill.created') void Promise.all([get().loadRoles(), get().loadSkills()]).catch(() => {})
+    // A skill was added (by you, or an agent on Full auto's judge's word).
+    const { loadSkills } = get()
+    if (type === 'skill.created') void loadSkills().catch(() => {})
     // The project's memory changed, here or in another conversation: if it is on
     // screen it is read again. (By type: from elsewhere the event has no id.)
     if (type === 'memory.changed' && get().memory) void get().loadMemory()
@@ -1295,8 +1296,7 @@ export const useApp = create<AppStore>()((set, get) => {
         sha256,
         replace,
       })
-      // (A replaced one's roles have it by its new name.)
-      await Promise.all([get().loadSkills(), replace ? get().loadRoles() : null])
+      await get().loadSkills()
       return added
     },
 
@@ -1312,7 +1312,7 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async deleteSkill(skillId) {
       await api.delete(`/skills/${skillId}`)
-      await Promise.all([get().loadSkills(), get().loadRoles()])
+      await get().loadSkills()
     },
 
     mcpServers: [],

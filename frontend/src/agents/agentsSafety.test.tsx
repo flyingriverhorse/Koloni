@@ -224,13 +224,13 @@ test('a reset says each tool it turned on or off, and Undo puts back what it mov
   await waitFor(() => expect(kept.now[0].tools).toEqual(coder.tools))
 })
 
-test('a copy has the tools, the servers and the skills of the role it copies', async () => {
-  const { kept } = show([{ ...coder, mcp: ['github'], skills: ['tidy'] }])
+test('a copy has the tools and the servers of the role it copies', async () => {
+  const { kept } = show([{ ...coder, mcp: ['github'] }])
   await open('Coder')
   await userEvent.click(screen.getByRole('button', { name: 'Make a copy' }))
   expect(screen.getByLabelText('Copy of')).toHaveDisplayValue('Coder')
   await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
   await waitFor(() => expect(screen.getByRole('complementary', { name: 'Role Coder copy' })).toBeInTheDocument())
   const made = kept.now.find(one => one.id === 'new')!
-  expect(made).toMatchObject({ name: 'Coder copy', tools: coder.tools, mcp: ['github'], skills: ['tidy'] })
+  expect(made).toMatchObject({ name: 'Coder copy', tools: coder.tools, mcp: ['github'] })
 })

@@ -1,34 +1,23 @@
 import { CaretDown } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { titleOf } from '../agents/agentStatus'
-import type { RoleChange } from '../agents/RolePanel'
 import { LEAVE_NOTE, Licence, SkillBody } from '../agents/SkillApproval'
-import { cannotRun, lacking, SkillBars } from '../agents/SkillWindow'
-import type { Role, Skill, SkillRecordRow } from '../api/types'
+import { SkillBars } from '../agents/SkillWindow'
+import type { Skill, SkillRecordRow } from '../api/types'
 import { useConfirm } from '../shell/Confirm'
-import { Bee } from './Flower'
 import { count } from './paste'
 import { fromOf, lately } from './skillList'
 
 interface Props {
   skill: Skill
-  roles: Role[]
-  /** KOLONİ's own tools and the MCP servers switched off: a skill that asks for one cannot run. */
-  off: string[]
-  serversOff?: string[]
   /** The record's rows; null while not read, a text where it could not be. */
   rows: SkillRecordRow[] | string | null
-  /** The role it was to be taught as it was added, and why it was not. */
-  untaught: { role: string; why: string } | null
   onSwitch: () => void
   onRemove: () => void
   onLeave: (on: boolean) => void
-  /** Gives or takes it, or a group of tools it asks for, on a role. */
-  onPatchRole?: (role: Role, change: RoleChange) => void
 }
 
-/** The panel under the shelf for the jar that is open: what it is for, its text, who knows it, its scripts, how it did. */
-export function SkillPanel({ skill, roles, off, serversOff, rows, untaught, onPatchRole, ...on }: Props) {
+/** The panel under the shelf for the jar that is open: what it is for, who read it, its text, its scripts, how it did. */
+export function SkillPanel({ skill, rows, ...on }: Props) {
   const confirm = useConfirm()
   const [reading, setReading] = useState(false)
   const own = Array.isArray(rows) ? rows.filter(row => row.skill === skill.name) : rows
@@ -53,7 +42,7 @@ export function SkillPanel({ skill, roles, off, serversOff, rows, untaught, onPa
             className="btn"
             onClick={() =>
               confirm.ask(
-                `Remove the skill ${skill.name}? Every role that has it loses it, and KOLONİ’s copy of it is removed. It cannot be undone.`,
+                `Remove the skill ${skill.name}? No agent sees it any more, and KOLONİ’s copy of it is removed. It cannot be undone.`,
                 'Remove it',
                 on.onRemove,
                 'Keep it',
@@ -65,14 +54,7 @@ export function SkillPanel({ skill, roles, off, serversOff, rows, untaught, onPa
         </div>
       </div>
       {confirm.shown()}
-      {untaught && (
-        <div role="alert" className="alert">
-          It is on the shelf, but the {untaught.role} was not taught it: {untaught.why}
-        </div>
-      )}
-      {!skill.enabled && (
-        <p className="muted provider-note">It is turned off: no agent is given it. Who knows it stays as it is.</p>
-      )}
+      {!skill.enabled && <p className="muted provider-note">It is turned off: no agent sees it.</p>}
       {reading && (
         <div className="skill-read" role="group" aria-label={`What ${skill.name} says`}>
           <p className="muted mono">
@@ -81,7 +63,6 @@ export function SkillPanel({ skill, roles, off, serversOff, rows, untaught, onPa
           <SkillBody skill={skill} />
         </div>
       )}
-      <WhoKnows skill={skill} roles={roles} off={off} serversOff={serversOff} onPatchRole={onPatchRole} />
       <Asks skill={skill} />
       <Scripts skill={skill} onLeave={on.onLeave} />
       <HowItDid own={own} />
@@ -89,7 +70,7 @@ export function SkillPanel({ skill, roles, off, serversOff, rows, untaught, onPa
   )
 }
 
-/** How the agents that had it did: its rows of the record, a text where that could not be read. */
+/** How the agents that read it did: its rows of the record, a text where that could not be read. */
 function HowItDid({ own }: { own: Props['rows'] }) {
   const [record, setRecord] = useState(false)
   return (
@@ -107,75 +88,6 @@ function HowItDid({ own }: { own: Props['rows'] }) {
   )
 }
 
-/** Who knows it, each role a switch: those that have it, and the rest when they are asked for. */
-function WhoKnows({
-  skill,
-  roles,
-  off,
-  serversOff,
-  onPatchRole,
-}: Pick<Props, 'skill' | 'roles' | 'off' | 'serversOff' | 'onPatchRole'>) {
-  const has = (role: Role) => role.skills.includes(skill.name)
-  // Those that had it as this was opened stay in their place when it is taken from them.
-  const [first] = useState(() => roles.filter(has).map(role => role.id))
-  const [all, setAll] = useState(first.length === 0)
-  const some = roles.filter(role => has(role) || first.includes(role.id))
-  return (
-    <div className="open-panel-part" role="group" aria-labelledby={`skill-who-${skill.id}`}>
-      <h4 id={`skill-who-${skill.id}`}>Who knows this</h4>
-      <div className="skill-who">
-        {(all ? roles : some).map(role => {
-          const not = cannotRun(skill, role, off, serversOff)
-          const missing = skill.enabled ? lacking(skill, role, off, serversOff) : []
-          return (
-            <span key={role.id} className="skill-role">
-              <button
-                type="button"
-                className="skill-pill"
-                aria-pressed={has(role)}
-                // One that cannot run it is not given it, and says why; it can be taken from one that has it.
-                disabled={!onPatchRole || (!!not && !has(role))}
-                onClick={() =>
-                  onPatchRole?.(role, {
-                    skills: has(role) ? role.skills.filter(name => name !== skill.name) : [...role.skills, skill.name],
-                  })
-                }
-              >
-                <Bee /> {titleOf(role.name)} {not && skill.enabled && <span className="skill-not">({not})</span>}
-              </button>
-              {onPatchRole &&
-                skill.needs.groups
-                  .filter(group => missing.includes(group))
-                  .map(group => (
-                    <button
-                      key={group}
-                      type="button"
-                      className="btn btn-small"
-                      onClick={() =>
-                        onPatchRole(role, {
-                          tools: [
-                            ...role.tools,
-                            ...skill.needs.tools[group].filter(tool => !role.tools.includes(tool)),
-                          ],
-                        })
-                      }
-                    >
-                      Give {titleOf(role.name)} {group}
-                    </button>
-                  ))}
-            </span>
-          )
-        })}
-        {some.length > 0 && some.length < roles.length && (
-          <button type="button" className="link-btn server-fold" aria-expanded={all} onClick={() => setAll(!all)}>
-            Teach it to others <CaretDown size={12} aria-hidden />
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
 /** The tools it asks for. With no allowed-tools nothing is said: it may run anywhere, or not - its record shows. */
 function Asks({ skill: { needs } }: { skill: Skill }) {
   const asked = [...needs.groups, ...needs.mcp.map(server => `MCP server ${server}`)]
@@ -189,10 +101,11 @@ function Asks({ skill: { needs } }: { skill: Skill }) {
         </span>
       ))}
       {needs.unknown.map(one => (
-        <span key={one} className="chip mono" title="Not one of KOLONİ’s tools: it keeps the skill from no role">
+        <span key={one} className="chip mono" title="Not one of KOLONİ’s tools: it keeps the skill from no agent">
           {one} (unknown)
         </span>
       ))}
+      {asked.length > 0 && <span className="muted">An agent without them is not given it.</span>}
     </p>
   )
 }

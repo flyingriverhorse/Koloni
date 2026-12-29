@@ -15,7 +15,8 @@ interface Props extends PanelActions {
   error: string | null
   /** Come to one source (its id), each time with a new count: it is chosen and comes into sight. */
   picked?: { id: string; n: number }
-  onReload(): Promise<void>
+  /** These sources read again, being learned - and every one once one of them has ended. */
+  onRead(knowledgeIds: string[]): Promise<void>
   onAdd(body: KnowledgeIn): Promise<KnowledgeItem>
   /** `overBudget`: the user's word to learn over KOLONİ's monthly budget. */
   onLearn(knowledgeId: string, overBudget?: boolean): Promise<void>
@@ -73,26 +74,28 @@ function CodeNotScanned({ onScan }: { onScan: () => Promise<void> }) {
   )
 }
 
-/** While one learns the sources are read again each second, whatever a reading said; what ended is said, in words. */
-function useLearning(items: KnowledgeItem[] | null, onReload: () => Promise<void>): string {
-  const learning = items?.some(one => one.state.learning) ?? false
+const learningOf = (items: KnowledgeItem[] | null) => (items ?? []).filter(one => one.state.learning).map(one => one.id)
+
+/** Those that learn are read again each second, whatever a reading said; what ended is said, in words. */
+function useLearning(items: KnowledgeItem[] | null, onRead: Props['onRead']): string {
+  const learning = learningOf(items).join()
   useEffect(() => {
     if (!learning) return
     let next: ReturnType<typeof setTimeout>
     let over = false
     const again = () => {
-      if (!over) next = setTimeout(() => void onReload().then(again, again), 1000)
+      if (!over) next = setTimeout(() => void onRead(learning.split(',')).then(again, again), 1000)
     }
     again()
     return () => {
       over = true
       clearTimeout(next)
     }
-  }, [learning, onReload])
+  }, [learning, onRead])
   const were = useRef<string[]>([])
   const [ended, setEnded] = useState('')
   useEffect(() => {
-    const now = items?.filter(one => one.state.learning).map(one => one.id) ?? []
+    const now = learningOf(items)
     const done = items?.filter(one => were.current.includes(one.id) && !now.includes(one.id)) ?? []
     were.current = now
     if (done.length || now.length) setEnded(done.map(one => cellWords(one).label).join('. '))
@@ -101,7 +104,7 @@ function useLearning(items: KnowledgeItem[] | null, onReload: () => Promise<void
 }
 
 /** Memory's sources: one box to learn with, a comb with a cell for each, and beside it what the chosen one holds. */
-export function KnowledgePage({ items, error, picked, onReload, onAdd, onLearn, ...actions }: Props) {
+export function KnowledgePage({ items, error, picked, onRead, onAdd, onLearn, ...actions }: Props) {
   const [chosen, setChosen] = useState<string | null>(picked?.id ?? null)
   const [seen, setSeen] = useState(picked?.n)
   // How often one was pressed or come to: each time its panel comes into sight, where the comb stands over it.
@@ -119,7 +122,7 @@ export function KnowledgePage({ items, error, picked, onReload, onAdd, onLearn, 
   useEffect(() => {
     if (come && read) two.current?.querySelector('.source-panel')?.scrollIntoView?.({ block: 'nearest' })
   }, [come, read])
-  const ended = useLearning(items, onReload)
+  const ended = useLearning(items, onRead)
   // Held over the month's budget, as a new turn is: the user is asked to go on.
   const [over, setOver] = useState<{ id: string; said: string } | null>(null)
   const learn = async (id: string, overBudget = false) => {
@@ -163,9 +166,9 @@ export function KnowledgePage({ items, error, picked, onReload, onAdd, onLearn, 
     const others = items?.filter(one => one !== code) ?? []
     return [code ? cellOf(code) : NO_CODE, ...others.map(cellOf)]
   }, [items])
-  const empty = cells.every(cell => cell.standing === 'new')
+  const unlearned = cells.every(cell => cell.standing === 'new')
   // Nothing chosen yet, or what was chosen is gone: the newest - the code where nothing is learned, a free first step.
-  const at = cells.some(cell => cell.id === chosen) ? chosen! : cells.at(empty ? 0 : -1)!.id
+  const at = cells.some(cell => cell.id === chosen) ? chosen! : cells.at(unlearned ? 0 : -1)!.id
   useEffect(() => {
     if (removed.current) two.current?.querySelector<HTMLElement>('.source-cell[aria-pressed="true"]')?.focus()
     removed.current = false
@@ -191,7 +194,7 @@ export function KnowledgePage({ items, error, picked, onReload, onAdd, onLearn, 
         {ended}
       </p>
       <div ref={two} className="sources-two">
-        <Comb cells={cells} chosen={at} onChoose={choose} empty={empty} />
+        <Comb cells={cells} chosen={at} onChoose={choose} empty={items.length === 0} />
         {item ? (
           // (Anew for each source: it starts at its top.)
           <SourcePanel

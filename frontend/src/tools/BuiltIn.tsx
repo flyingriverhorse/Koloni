@@ -23,6 +23,10 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
     label: tileOf('http_request'),
     line: 'Calls an address on the internet and reads its answer; off, no page is read for a question either',
   },
+  write_file: {
+    label: tileOf('write_file'),
+    line: 'Creates or replaces files, and puts a file you attached where you want it',
+  },
   read_attachment: {
     label: 'Read attached files',
     line: 'Reads the text of files you attach to a message: code, PDF, Word',

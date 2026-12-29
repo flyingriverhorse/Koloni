@@ -13,7 +13,7 @@ which holds every tool. Which role used what is not known then: no role does. Th
 the models to learn with stay.
 
 Revision ID: 0266
-Revises: 0263
+Revises: 0265
 """
 
 import json
@@ -22,8 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0266"
-# (0264 and 0265 are on two other branches: chained anew at the merge.)
-down_revision = "0263"
+down_revision = "0265"
 branch_labels = None
 depends_on = None
 

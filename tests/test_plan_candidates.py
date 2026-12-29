@@ -254,7 +254,7 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "read_backlog",
         "recall",
     )
-    own_reads = ("show", "recall_output", "read_attachment")
+    own_reads = ("show", "recall_output", "read_attachment", "use_skill")  # (no script of one)
     opens = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")
     web = ("web_search", "read_page")  # (never http_request: it can POST)
     assert (plan_tools, own_reads, opens, web) == (

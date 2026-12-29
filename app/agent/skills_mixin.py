@@ -4,17 +4,15 @@
 
 import asyncio
 import os
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import and_, literal_column, or_, select
-from sqlalchemy.orm import Session
-from sqlalchemy.orm.exc import StaleDataError
 
+from app.agent import candidates_plans
 from app.agent.ctx import Ctx
 from app.agent.outside_mixin import _by
-from app.agent.summary import _trim_to_budget
 from app.db.judge_models import JudgedRead
 from app.db.models import (
     Agent,
@@ -39,7 +37,7 @@ from app.shell.command_facts import (
     context_fact,
 )
 from app.shell.web_reach import web_off_reason
-from app.teams.roles import find_role, named_role, title_of, tools_off, typed_said
+from app.teams.roles import title_of, tools_off, typed_said
 from app.teams.team import reads_only
 from app.toolbox.tools import ToolError, skill_schemas
 from app.workspace import MAX_READ_BYTES
@@ -49,13 +47,23 @@ if TYPE_CHECKING:
 
 # What Full auto's judge is told of a skill an agent adds (`_add_skill`; 0.2.1's k-ag-kartsiz).
 SKILL_ADD = (
-    "it adds a skill from {source} to KOLONİ for {roles}: its instructions steer later answers "
-    "and its scripts run as commands"
+    "it adds a skill from {source} to KOLONİ for every agent: its instructions steer later "
+    "answers and its scripts run as commands"
 )
 SKILL_ORDERS = "the skill's SKILL.md holds words that read like orders to a model"
 
 # What add_skill's result starts with: `_skill_words` finds the call that added a skill by it.
 ADDED = 'added the skill "{name}"'
+# (A CLI at work was handed its tools and instructions as it started.)
+SEEN_BY = (
+    ". Each agent that starts now sees it, where it has the tools the skill asks for; you see it "
+    "in your next answer at the latest."
+)
+KEPT = "only the user replaces it, on the Tools page, tab Skills"
+TURNED_OFF = (
+    "it is turned off on the shelf, and only the user turns it on, on the Tools page, tab Skills - "
+    "say so in your answer"
+)
 # The most of the user's words a skill was added with that the judge is shown.
 ADDED_CHARS = 1000
 
@@ -95,46 +103,19 @@ def _script_shown(skill: Skill, script: str) -> tuple[str, str, int] | None:
     return f"{skill.name}/{script}", head.decode("utf-8", "replace"), len(whole) - len(head)
 
 
-# How a skill gets a role once it is there: no tool of an agent's does it.
-GIVEN_BY_USER = 'the user gives it to a role on the Tools page, tab Skills ("Who knows this")'
-# Told to the agent that added one for no role (`_add_skill`).
-FOR_NO_ROLE = (
-    " No role has it yet, so no agent uses it, you included, in this chat or a later one: "
-    f"{GIVEN_BY_USER} - say so in your answer."
-)
-
-# ...and to one whose skill was kept but given to none of its roles.
-NOT_GIVEN = (
-    'the skill "{name}" is added, but it was not given to {roles}: a role was changed somewhere '
-    f"else at that moment. Do not add it again: {GIVEN_BY_USER} - say so in your answer."
-)
-
-# Told to an agent whose role has skills, with each one's name and line.
+# Told, with each one's name and line, to an agent that has skills...
 SKILLS_PROMPT = (
-    "Your skills - ready instructions for kinds of work. Before you do work one of them is "
-    "for, read the whole of it with use_skill and follow it:"
+    f"{skills.LISTED}. Before work of a kind on this list, read that skill whole with use_skill "
+    "and follow it; leave the others alone."
 )
-
-# For an agent that is not offered use_skill (`_skills_offered`): the skills themselves.
-SKILLS_GIVEN = "Your skills - ready instructions for kinds of work; follow the one a job is for:"
-
-SKILLS_BUDGET = 40_000
-CUT_SHORT = "\n[cut short here: the skills are too long]"
-
-
-def _in_full(known: list[Skill]) -> list[tuple[Skill, str]]:
-    """The skills `SKILLS_GIVEN` holds, each with its body, as far as the budget goes: the one
-    that reaches it cut short (`CUT_SHORT`), those after it not named either."""
-    held, left = [], SKILLS_BUDGET
-    for skill in known:
-        body = skills.front(skill.text)[1]
-        if len(body) > left:
-            body = body[:left] + CUT_SHORT
-        held.append((skill, body))
-        left -= len(body)
-        if left <= 0:
-            break
-    return held
+# ...and to one that is not offered use_skill (a model that takes no tools, a CLI with none of
+# KOLONİ's): its answer says which it lacked, and the Orchestrator can put that text in a task.
+SKILLS_SHUT = (
+    f"{skills.LISTED} - that you cannot open here. Where your work is of a kind named and the "
+    "skill's text is not in your task, do the work all the same and say in your answer which skill "
+    "you could not open."
+)
+SHUT_WHY = "it cannot open skills here"
 
 
 class SkillsMixin:
@@ -143,45 +124,35 @@ class SkillsMixin:
     # --- skills (`app.extensions.skills`) -----------------------------------------------
 
     def _skills(self: "AgentRunner", ctx: Ctx) -> list[Skill]:
-        """The skills of the agent's role it is given, read off the record each time: one the
-        user unticks, or switches off, is gone at once; one it cannot run here never comes
-        (`skills.split`). Every way to a skill comes through here."""
-        with self._factory() as session:
-            return self._skill_split(
-                session, ctx.role, ctx.tools, ctx.mcp, ctx.provider_id, ctx.model_name
-            )[0]
+        """The skills the agent is given, read off the shelf each time: one the user switches off is
+        gone at once; one it cannot run here never comes. Every way to a skill comes through
+        here."""
+        return self._skill_split(ctx.tools, ctx.mcp, ctx.provider_id, ctx.model_name)[0]
 
     def _skill_split(
-        self: "AgentRunner",
-        session: Session,
-        role_name: str,
-        tools,
-        mcp,
-        provider_id: str | None,
-        model: str | None,
+        self: "AgentRunner", tools, mcp, provider_id: str | None, model: str | None
     ) -> tuple[list[Skill], dict[str, str]]:
-        """A role's skills as `skills.split` has them for an agent with these tools (less
+        """The skills switched on, as `skills.split` has them for an agent with these tools (less
         those off on the Tools page) and MCP servers, on this provider's model."""
-        role = find_role(session, role_name)
-        kept = list(
-            session.scalars(
-                select(Skill)
-                .where(Skill.name.in_(role.skills if role else []))
-                .order_by(Skill.created_at, literal_column("skills.rowid"))
-            ).all()
-        )
-        if not kept:
-            return [], {}
-        provider = session.get(Provider, provider_id) if provider_id else None
+        with self._factory() as session:
+            kept = list(
+                session.scalars(
+                    select(Skill)
+                    .where(Skill.enabled)
+                    .order_by(Skill.created_at, literal_column("skills.rowid"))
+                ).all()
+            )
+            if not kept:
+                return [], {}
+            provider = session.get(Provider, provider_id) if provider_id else None
+            off = tools_off(session)
         mute = provider is not None and catalog.no_tool_calls(
             provider,
             catalog.model_key(provider, model),
             models_dev.load(self.settings.runtime_root),
         )
         # (A server switched off on the Tools page is not had, as a tool switched off is not.)
-        return skills.split(
-            kept, set(tools) - tools_off(session), set(mcp) - self._servers_off(), mute
-        )
+        return skills.split(kept, set(tools) - off, set(mcp) - self._servers_off(), mute)
 
     def _servers_off(self: "AgentRunner") -> set[str]:
         """The names of the MCP servers switched off on the Tools page: given to no agent."""
@@ -191,91 +162,95 @@ class SkillsMixin:
     def _skills_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
         """use_skill, and run_skill_script where the agent's role may run commands, for an agent
         with skills. A CLI run natively is offered them over KOLONİ's bridge as a session is, but
-        Claude Code, which takes its skills as its own (`run_native`), and one that is handed none
-        of KOLONİ's tools. The scripts are not offered to one started only to read (agy), nor to one
-        started read-only (`reads_only`: Codex, whose commands write nothing then): KOLONİ would
-        run them outside its sandbox.
+        one that is handed none of KOLONİ's tools; Claude Code goes without them where it takes its
+        skills as its own (`run_native`). The scripts are not offered to one started only to read
+        (agy), nor to one started read-only (`reads_only`: Codex, whose commands write nothing
+        then): KOLONİ would run them outside its sandbox.
         shortcut: Codex and Copilot were seen to miss a skill's files without them (23 Dec 2026);
         agy run natively is not measured with them."""
-        model = ctx.model
-        if getattr(model, "native", False) and (
-            getattr(model, "command", "") == "claude" or not getattr(model, "collaborates", True)
-        ):
+        if not getattr(ctx.model, "collaborates", True):
             return []
-        # (its role's tools: a native CLI's run_command is not among those offered)
-        runs = (
-            "run_command" in ctx.tools
-            and not getattr(model, "reads", False)
-            and not reads_only(model, ctx.tools)
-        )
-        return skill_schemas(self._skills(ctx), runs)
+        return skill_schemas(self._skills(ctx), self._runs_scripts(ctx))
 
-    def _skills_told(self: "AgentRunner", ctx: Ctx, can_ask: bool) -> str:
-        """What an agent with skills is told of them: each one's name and line, where it can
-        read the whole with use_skill - else the skills themselves, as far as the budget
-        goes."""
+    def _runs_scripts(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the agent is offered run_skill_script, where one of its skills has scripts."""
+        # (its role's tools: a native CLI's run_command is not among those offered)
+        return (
+            "run_command" in ctx.tools
+            and not getattr(ctx.model, "reads", False)
+            and not reads_only(ctx.model, ctx.tools)
+            and not candidates_plans.of(self, ctx.run_id)
+        )
+
+    def _skills_told(self: "AgentRunner", ctx: Ctx, has: Collection[str]) -> str:
+        """What an agent offered the tools `has` is told of its skills: each one's name and line,
+        and - as it can open them with use_skill, or not - what to do with them. "" for none."""
         known = self._skills(ctx)
         if not known:
             return ""
-        if can_ask:
-            return (
-                "\n\n"
-                + SKILLS_PROMPT
-                + "".join(f"\n- {skill.name}: {skill.description}" for skill in known)
-            )
-        return (
-            "\n\n"
-            + SKILLS_GIVEN
-            + "".join(
-                f"\n\n## {skill.name}\n{skill.description}\n\n{body}"
-                for skill, body in _in_full(known)
-            )
+        head = SKILLS_PROMPT if "use_skill" in has else SKILLS_SHUT
+        head += skills.HANDED_ON if "spawn_agent" in has else ""
+        return f"\n\n{head}" + "".join(
+            f"\n- {one.name}: {skills.line(one.description)}" for one in known
         )
 
-    def _given_in_brief(self: "AgentRunner", ctx: Ctx) -> None:
-        """Mark on the agent's record the skills its instructions hold whole.
-        These are the ones `_skills_told` gives in full to an agent that cannot call use_skill
-        (not one cut short), so that they are not said to be given and never read.
-        shortcut: native Claude Code's, given in its instructions where no plugin holds them
-        (`run_native`), are not marked; mark them there if their rows mislead."""
-        named = [
-            skill.name
-            for skill, body in _in_full(self._skills(ctx))
-            if not body.endswith(CUT_SHORT)
-        ]
+    def _skills_not_given(
+        self: "AgentRunner", ctx: Ctx, why: str = SHUT_WHY, name: str | None = None
+    ) -> None:
+        """Put on the agent's record that a skill - with no `name`, each of them - was not given to
+        it after all, and why."""
         with self._factory() as session:
-            held = session.get_one(Agent, ctx.agent_id).skills
-        if named and held is not None and held.get("in_brief") != named:
-            self._set_agent(ctx.cid, ctx.agent_id, skills={**held, "in_brief": named})
+            held: dict = session.get_one(Agent, ctx.agent_id).skills or {
+                "given": [],
+                "left_out": {},
+            }
+        gone = [one for one in held["given"] if name in (None, one)]
+        if gone:
+            given = [one for one in held["given"] if one not in gone]
+            left = held["left_out"] | dict.fromkeys(gone, why)
+            self._set_agent(ctx.cid, ctx.agent_id, skills={"given": given, "left_out": left})
 
     def _skills_unbridged(self: "AgentRunner", ctx: Ctx, history: list[dict]) -> list[dict]:
-        """The history of an agy whose bridge never came, so with no use_skill after all: its
-        skills whole in its instructions, trimmed to the budget again and marked on its record."""
-        if whole := self._skills_told(ctx, False):
-            history[0]["content"] += whole
-            _trim_to_budget(history, self.settings.context_char_budget)
-            self._given_in_brief(ctx)
+        """The history of an agy whose bridge never came, so with no use_skill after all: told so,
+        and on its record."""
+        history[0]["content"] = history[0]["content"].replace(SKILLS_PROMPT, SKILLS_SHUT)
+        self._skills_not_given(ctx)
         return history
 
     def _skill_of(self: "AgentRunner", ctx: Ctx, name: object) -> Skill:
-        """The agent's skill called `name`; ToolError where it is not one of its skills."""
-        found = next((skill for skill in self._skills(ctx) if skill.name == name), None)
+        """The agent's skill called `name`; ToolError where it is not one of its skills, with why
+        where that is known."""
+        given, left = self._skill_split(ctx.tools, ctx.mcp, ctx.provider_id, ctx.model_name)
+        found = next((skill for skill in given if skill.name == name), None)
         if found is None:
-            raise ToolError(f"{name!r} is not one of your skills")
+            with self._factory() as session:
+                kept = skills.named(session, name) if isinstance(name, str) else None
+            off = TURNED_OFF if kept and not kept.enabled else ""
+            why = off or next((why for one, why in left.items() if one == name), "")
+            raise ToolError(f"{name!r} is not one of your skills{why and f': {why}'}")
         return found
 
     def _use_skill(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The use_skill tool: the whole of one of the agent's skills, or another of its files.
         With no `file` (or "SKILL.md") the model gets the skill's text without its front matter
-        and, where it has others, the list of its other files. A named file must be on the
+        and, where it has others, the list of its other files - its scripts by themselves, with
+        whether the agent can run them. A named file must be on the
         skill's list (no way out of its folder); it is read up to `MAX_READ_BYTES`, with a note
         where it is longer. ToolError for a skill that is not the agent's, a file not on the
         list, or one that cannot be read."""
         skill, file = self._skill_of(ctx, args.get("name")), args.get("file") or "SKILL.md"
         if file == "SKILL.md":
-            others = [rel for rel in skill.files if rel != "SKILL.md"]
-            listed = f"\n\n[Its other files, for use_skill with file: {', '.join(others)}]"
-            return skills.front(skill.text)[1] + (listed if others else "")
+            text = skills.front(skill.text)[1]
+            if others := [one for one in skill.files if one not in ("SKILL.md", *skill.scripts)]:
+                text += f"\n\n[Its other files, for use_skill with file: {', '.join(others)}]"
+            if skill.scripts:
+                # (Live, 29 Dec 2026: a Worker looked for one in its project, and gave up.)
+                runs = self._runs_scripts(ctx)
+                how = "run them with run_skill_script" if runs else "you cannot run them here"
+                text += (
+                    f"\n\n[Its scripts, not in your project - {how}: {', '.join(skill.scripts)}]"
+                )
+            return text
         if file not in skill.files:  # (only a path on its list: no way out of the folder)
             raise ToolError(f"{file!r} is not a file of the skill {skill.name}")
         try:
@@ -289,8 +264,8 @@ class SkillsMixin:
         """The command a skill's script runs as, and whether it has the user's leave to run
         without asking: the skill's, for a script that is still what was copied.
         The facts are what the judge is told where it has no leave - the skill changed since it was
-        copied, its user keeps each run looked at (S7 of the security re-check), or an agent added
-        it as the user asked (`_skill_given`: the script is shown then too), or the user lets it run
+        copied, or, with the script shown: its user keeps each run looked at (S7 of the security
+        re-check), an agent added it as the user asked (`_skill_given`), or the user lets it run
         unasked and the agent hands it arguments (`SKILL_ARGS`: judged as any command). The leave
         holds only where the user gave it for the skill's scripts, no arguments are given, no file
         of the skill has changed since it was copied, and web is not off for a script whose line
@@ -331,14 +306,14 @@ class SkillsMixin:
         if ticked and given:
             facts.append(context_fact("skill_args", SKILL_ARGS, skill.name))
             shown = _script_shown(skill, script)
-        if not skill.scripts_run_unasked:
-            words = self._skill_words(ctx, skill) if same else None
+        if same and not skill.scripts_run_unasked:
+            words = self._skill_words(ctx, skill)
             facts.append(
-                context_fact("skill", SKILL_ASKED, skill.name)
+                context_fact("skill_look", SKILL_ASKED, skill.name)
                 if words is None
                 else _skill_given(skill, words)
             )
-            shown = _script_shown(skill, script) if words is not None else None
+            shown = _script_shown(skill, script)
         whole = bool(given) or os.path.isabs(run[0])  # (a shell reads a quoted path as text)
         argv = skills.script_argv(skill.folder, script, run, given) if whole else None
         box = skill.name if same and not skill.scripts_run_unasked else None
@@ -412,19 +387,15 @@ class SkillsMixin:
     async def _add_skill(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict
     ) -> tuple[str, str]:
-        """The add_skill tool: a skill added on Full auto's judge's word (`_judged`, told
-        `SKILL_ADD`; 0.2.1's k-ag-kartsiz: no card) - what it holds read now, and that, as it was
-        read, is what is kept. Its scripts ask (`scripts_run_unasked` False: each run judged)
+        """The add_skill tool: a skill added for every agent on Full auto's judge's word (`_judged`,
+        told `SKILL_ADD`; 0.2.1's k-ag-kartsiz: no card) - what it holds read now, and that, as it
+        was read, is what is kept. Its scripts ask (`scripts_run_unasked` False: each run judged)
         until the user lets them run unasked on the Tools page. "succeeded" and a line naming the
-        skill and the roles it was given to. ToolError where `folder`, `github` or `roles` are not
-        as asked, the skill cannot be read or finished, one of that name already exists, a role is
-        unknown, or - the skill kept - its role was changed at that moment."""
-        folder, github, wanted = args.get("folder"), args.get("github"), args.get("roles") or []
-        if not all(isinstance(where, str | None) for where in (folder, github)) or not (
-            isinstance(wanted, list) and all(isinstance(name, str) for name in wanted)
-        ):
-            raise ToolError("folder and github must be strings and roles a list of role names")
-        roles = list(dict.fromkeys(self._add_skill_roles(wanted)))
+        skill. ToolError where `folder` or `github` is not as asked, the skill cannot be read or
+        finished, or one of that name already exists."""
+        folder, github = args.get("folder"), args.get("github")
+        if not all(isinstance(where, str | None) for where in (folder, github)):
+            raise ToolError("folder and github must be strings")
         try:
             # (A folder in no place KOLONİ never opens; from GitHub only the listing, the
             # SKILL.md, the licence and the scripts before its judge.)
@@ -432,20 +403,19 @@ class SkillsMixin:
         except skills.SkillError as exc:
             raise ToolError(str(exc)) from None
         with self._factory() as session:
-            if skills.named(session, found.name) is not None:
-                raise ToolError(f"there is already a skill named {found.name}: {GIVEN_BY_USER}")
+            if (kept := skills.named(session, found.name)) is not None:
+                why = KEPT if kept.enabled else TURNED_OFF
+                raise ToolError(f"there is already a skill named {kept.name}: {why}")
         source = (
             f"the GitHub repository {as_json(github)}"
             if github
             else f"the folder {as_json(folder or '')}"
         )
-        titles = [title_of(name) for name in roles]  # (as the user knows them: no "Lead")
-        given = as_json(titles) if titles else "no role"
-        facts = [("skill_add", SKILL_ADD.format(source=source, roles=given))]
+        facts = [("skill_add", SKILL_ADD.format(source=source))]
         if injection.scan(found.text):  # (its SKILL.md: its author's words - data, never orders)
             facts.append(("orders", SKILL_ORDERS))
         shown: dict = {"tool": "add_skill", "skill": found.name, "source": raw.hidden(found.source)}
-        shown |= {"roles": titles, "by": _by(ctx)}
+        shown["by"] = _by(ctx)
         # (kept by what was read of it - `Found.digest`: the same folder holding other files is
         # another question)
         await self._judged(
@@ -453,36 +423,10 @@ class SkillsMixin:
         )
         try:
             found = await asyncio.to_thread(skills.whole, found)  # (from GitHub: the rest)
-        except skills.SkillError as exc:
-            raise ToolError(str(exc)) from None
-        with self._factory() as session:
-            try:
+            with self._factory() as session:
                 skill = skills.add(session, self.settings.runtime_root, found, unasked=False)
-            except skills.SkillError as exc:  # one of its name was added meanwhile
-                raise ToolError(str(exc)) from None
-            payload = {"id": skill.id, "name": skill.name, "roles": roles}
-            try:
-                for name in roles:
-                    role = find_role(session, name)
-                    if role is not None and skill.name not in role.skills:
-                        role.skills = [*role.skills, skill.name]
-                session.commit()
-            except StaleDataError:  # (a role changed at that moment, on a page: `Role.updated_at`)
-                payload["roles"] = []
+                payload = {"id": skill.id, "name": skill.name}
+        except skills.SkillError as exc:  # (or one of its name was added meanwhile)
+            raise ToolError(str(exc)) from None
         self.bus.emit(ctx.cid, ctx.run_id, "skill.created", payload)
-        if payload["roles"] != roles:
-            raise ToolError(NOT_GIVEN.format(name=found.name, roles=", ".join(titles)))
-        given = f" and given to {', '.join(titles)}." if roles else f".{FOR_NO_ROLE}"
-        return "succeeded", f"{ADDED.format(name=found.name)}{given}"
-
-    def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
-        """`_add_skill`'s roles as they are named on record: each there is.
-        ToolError for a role that is not there."""
-        roles = []
-        with self._factory() as session:
-            for name in wanted:
-                role = named_role(session, name)
-                if role is None:
-                    raise ToolError(f"there is no role named {name}")
-                roles.append(role.name)
-        return roles
+        return "succeeded", f"{ADDED.format(name=found.name)}{SEEN_BY}"

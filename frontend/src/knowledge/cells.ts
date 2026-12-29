@@ -11,6 +11,8 @@ export interface View extends Point {
 export interface Box {
   width: number
   height: number
+  /** The page scrolls under the comb: the box is as high as its cells need (`tallOf`). */
+  stacked?: boolean
 }
 
 /** A cell's height over its width. */
@@ -51,6 +53,35 @@ export function placesOf(count: number): Point[] {
   const { across, down } = stepOf(sizeOf(count))
   return cells.slice(0, count).map(([q, r]) => ({ x: (q + r / 2) * across, y: r * down }))
 }
+
+const spread = (all: number[]) => ({ low: Math.min(...all), high: Math.max(...all) })
+const spanOf = (all: number[]) => spread(all).high - spread(all).low
+
+/**
+ * The cells where the page scrolls under the comb: its rings, or rows its width holds where they are wider, so that the
+ * page's own scroll shows them all.
+ */
+export function stackedOf(count: number, width: number): Point[] {
+  const size = sizeOf(count)
+  const { across, down } = stepOf(size)
+  const room = (width - 24) / READS - size * 1.1
+  let places = placesOf(count)
+  if (spanOf(places.map(place => place.x)) > room) {
+    const most = Math.max(2, Math.floor(room / across) + 1)
+    // (Every second row stands half a cell aside: one shorter where that would not fit.)
+    const shorter = (most - 0.5) * across > room ? 1 : 0
+    places = []
+    for (let row = 0; places.length < count; row++)
+      for (let at = 0; at < most - (row % 2) * shorter && places.length < count; at++)
+        places.push({ x: (at + (row % 2) / 2) * across, y: row * down })
+  }
+  const { low, high } = spread(places.map(place => place.y))
+  return places.map(({ x, y }) => ({ x, y: y - (low + high) / 2 }))
+}
+
+/** The height these cells need, so near. */
+export const tallOf = (places: Point[], z: number) =>
+  (spanOf(places.map(place => place.y)) + sizeOf(places.length) * 1.27) * z + 24
 
 const WAYS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -101,8 +132,9 @@ export function shown(view: View, at: number, places: Point[], box: Box): View {
     const now = where * view.z + pulled
     return pulled + between(-room, now, room) - now
   }
+  const height = box.stacked ? Infinity : box.height
   return held(
-    { x: into(box.width, size * 0.6, place.x, view.x), y: into(box.height, size * 0.68, place.y, view.y), z: view.z },
+    { x: into(box.width, size * 0.6, place.x, view.x), y: into(height, size * 0.68, place.y, view.y), z: view.z },
     places,
   )
 }
@@ -111,9 +143,9 @@ export function shown(view: View, at: number, places: Point[], box: Box): View {
 export function fitted(places: Point[], box: Box, chosen: number): View {
   const size = sizeOf(places.length)
   const [xs, ys] = [places.map(place => place.x), places.map(place => place.y)]
-  const middle = (all: number[]) => (Math.min(...all) + Math.max(...all)) / 2
-  const span = (all: number[]) => Math.max(...all) - Math.min(...all)
-  const all = Math.min(1, (box.width - 24) / (span(xs) + size * 1.1), (box.height - 24) / (span(ys) + size * 1.27))
+  const middle = (all: number[]) => (spread(all).low + spread(all).high) / 2
+  const height = box.stacked ? Infinity : box.height
+  const all = Math.min(1, (box.width - 24) / (spanOf(xs) + size * 1.1), (height - 24) / (spanOf(ys) + size * 1.27))
   const z = Math.max(READS, all)
   const view = { x: -middle(xs) * z, y: -middle(ys) * z, z }
   return all < READS ? shown(view, chosen, places, box) : held(view, places)

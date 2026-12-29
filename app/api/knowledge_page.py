@@ -23,7 +23,7 @@ from app.llm.providers import (
     mode_of,
 )
 from app.memory import code_map, kept_pages, knowledge, knows
-from app.memory.learning import known_by, learner, source_of, start, under_a_free_name
+from app.memory.learning import known_by, learner, source_of, start, stop, under_a_free_name
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
@@ -188,6 +188,10 @@ def added(session: Session, project_id: str, body: Knowledge) -> ProjectKnowledg
             known = under_a_free_name(session, project_id, known, root)
         except knowledge.LearnError as exc:
             raise HTTPException(422, str(exc)) from None
+    try:  # (one that could not be shown would fail the whole list, each time it is read)
+        Knowledge.model_validate(known)
+    except ValueError:
+        raise HTTPException(422, "it cannot be kept under that name") from None
     row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
     session.add(row)
     session.flush()
@@ -321,12 +325,30 @@ async def learn(
     return out(session, row, project.root_path)
 
 
+@router.post("/knowledge/{knowledge_id}/stop", status_code=204, dependencies=OWN)
+async def stop_learning(
+    knowledge_id: str, project_id: str, session: Session = Depends(get_session)
+):
+    """KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
+    guide that was there before stays as it was. 409 where it is not learning, an agent is
+    learning it at its own work, or it is the scan of the project's code."""
+    project = project_of(session, project_id)
+    known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
+    if knowledge.is_code(known):  # (its thread goes on, and what it writes is kept)
+        raise HTTPException(409, "a scan ends by itself")
+    if stop(project.root_path, known):
+        return
+    if knowledge.learning(project.root_path, known):
+        raise HTTPException(409, "an agent is learning it at its own work: stop that agent")
+    raise HTTPException(409, "it is not learning any more")
+
+
 @router.post("/knowledge/{knowledge_id}/try", response_model=TryOut, dependencies=OWN)
 async def try_it(
     knowledge_id: str, body: TryIn, request: Request, session: Session = Depends(get_session)
 ):
-    """A question answered from its guide in the project and the parts of its pages a search for
-    the question's words finds (`knowledge.asked_of`: no tool, nothing outside its folder), on the
+    """A question answered from its guide in the project and the parts of its pages a search for the
+    question's words finds (`kept_pages.asked_of`: no tool, nothing outside its folder), on the
     model it learns with (Usage: "KOLONİ itself")."""
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
@@ -347,7 +369,7 @@ async def try_it(
         raise HTTPException(409, str(exc)) from None
     client = request.app.state.providers.client(provider, model)
     asked = (provider.name, mode_of(provider))
-    messages = await asyncio.to_thread(knowledge.asked_of, project.root_path, known, body.question)
+    messages = await asyncio.to_thread(kept_pages.asked_of, project.root_path, known, body.question)
     try:
         model = model or (await client.info()).model_id
         said, _answer = await ask_own(

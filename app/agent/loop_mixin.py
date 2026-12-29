@@ -287,9 +287,8 @@ class LoopMixin:
                     )
             provider = session.get(Provider, provider_id) if provider_id else None
             window = window_said(provider, model_name) if provider else None
-            # What of its role's skills it starts with, and why not the others -
-            # on its record for its window and the skills' track record.
-            given, left_out = self._skill_split(session, role, tools, mcp, provider_id, model_name)
+            # The skills it starts with, and why not the others: on its record for its window.
+            given, left_out = self._skill_split(tools, mcp, provider_id, model_name)
             agent = Agent(
                 skills={"given": [skill.name for skill in given], "left_out": left_out}
                 if given or left_out
@@ -759,7 +758,6 @@ class LoopMixin:
 
     async def _steps(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
         """An agent's steps on its model - a native CLI, a CLI session, or step by step."""
-        await self._steps_first(ctx)
         if ctx.root is None and getattr(ctx.model, "native", False):
             # (A sub-agent's client is its talker from its opening on: `_spawn`.)
             model = _in_its_chat(ctx, ctx.model)
@@ -830,11 +828,6 @@ class LoopMixin:
         if tries < CODEX_TRIES:  # (the third ends it: nothing to tell)
             self._nudge(ctx, CODEX_TOOLS_OFF)
         return tries
-
-    async def _steps_first(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_steps`, before its first: the files the user asked saved."""
-        if ctx.depth == 0 and ctx.root is not None and not ctx.answering and not ctx.discussion:
-            self._save_attached(ctx)  # (the user's "Save these to the project too")
 
     async def _steps_surface(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo

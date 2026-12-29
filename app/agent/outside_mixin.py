@@ -47,12 +47,14 @@ from app.shell.command_facts import (
     OUTSIDE,
     READ_ONLY,
     SECRET_NAMED,
+    STEERS,
     _said,
     context_fact,
 )
 from app.shell.commands import hide_keys, web_rules_here
 from app.teams.team import quoted
 from app.toolbox import web
+from app.toolbox.attached import SAVE_ATTACHMENT
 from app.toolbox.tools import (
     MAX_LINE_CHARS,
     READ_TOOLS,
@@ -164,6 +166,15 @@ def _shown_texts(shown: dict, args: dict, secret: bool) -> tuple[dict, list[tupl
             continue
         shown[key] = _shown_cut("written_cut", key, text, facts)
     return {**shown, **({"by": by} if by is not None else {})}, facts
+
+
+def _attached_fact(name: str, args: dict) -> list[tuple[str, str]]:
+    """The judge's fact of an attached file whose agent was not shown all of it (`secret`, from
+    `AttachmentsMixin._to_save`) - taken out of the call's arguments: told with its first question,
+    it is no reason for another (`_write_judged`). Of save_attachment alone: any other tool's
+    arguments are its model's own words."""
+    told = args.pop("secret", None) if name == SAVE_ATTACHMENT else None
+    return [told] if told else []
 
 
 def _shown_cut(kind: str, what: str, text: str, facts: list[tuple[str, str]]) -> str:
@@ -734,6 +745,20 @@ class OutsideMixin:
             return await self._outside_own(ctx, call_id, ws, name, path)
         return await self._outside_judged(ctx, call_id, ws, (name, path, args), folder, real)
 
+    async def _write_judged(
+        self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict, path: str, steers: str
+    ) -> None:
+        """A write (`_write`) in the project or a copy that is put to the judge for what it is: of
+        a file that steers agents (`steers`: its name, or "") - one named as a secret too asked of
+        once, both told, its text not shown (`_outside`) - or of an attached file read_attachment
+        hides something of (`_to_save`'s `secret`), where no question before told of that."""
+        facts = [context_fact("steering", STEERS, names=[steers])] if steers else []
+        if steers and secret_named(str(args.get("path")), path):
+            facts.insert(0, context_fact("secret", SECRET_NAMED, names=[path]))
+        if facts or name == SAVE_ATTACHMENT and args.get("secret"):
+            shown = self._tool_shown(ctx, name, path, args)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
+
     def _steers_asked(self: "AgentRunner", ctx: Ctx, ws: Workspace, path: str) -> bool:
         """Whether `_write` judges this write as a file that steers agents: there, not twice."""
         steers = standing_asks(stands_over_later_turns(ws, path))
@@ -942,6 +967,7 @@ class OutsideMixin:
         reads = "action" in shown
         args = args or {}
         if not reads and name in (*READ_TOOLS, *WRITE_TOOLS):
+            facts = [*_attached_fact(name, args), *facts]
             shown, more = _shown_texts(shown, args, any(one[0] == "secret" for one in facts))
             facts = [*facts, *more]
         if off := self._not_judged(ctx):  # (Settings' switch off, or the chat at Full access)

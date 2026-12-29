@@ -46,14 +46,41 @@ def _current_sha(ws: Workspace, path: str, change: FileChange | None = None) -> 
         return "unreadable"
 
 
+def _kept(session: Session, change: FileChange, runtime_root: Path | None, id: str) -> bytes | None:
+    """The bytes KOLONİ keeps by an id in the store of the change's conversation; None: none."""
+    cid = session.get_one(Run, change.run_id).conversation_id
+    kept = runtime_root and attachments.path_of(runtime_root, cid, id)
+    try:
+        return kept.read_bytes() if kept else None
+    except OSError:
+        return None
+
+
+def _keep_before(session: Session, change: FileChange, runtime_root: Path, target: Path) -> None:
+    """Keep what an attached file is put over by the change's id, beside the conversation's
+    attachments and gone with them: no text's record holds it, and Revert puts it back."""
+    try:
+        cid = session.get_one(Run, change.run_id).conversation_id
+        attachments.keep(runtime_root, cid, change.id, target.read_bytes(), None)
+    except OSError as exc:
+        why = exc.strerror or exc
+        raise WorkspaceError(f"could not keep what {change.path} held: {why}") from None
+
+
 def apply_change(
-    session: Session, ws: Workspace, change: FileChange, runtime_root: Path | None = None
+    session: Session,
+    ws: Workspace,
+    change: FileChange,
+    runtime_root: Path | None = None,
+    keeps: bool = True,
 ) -> str:
     """Write the change if the file still has the content it was planned against.
     `runtime_root` is where KOLONİ keeps attached files: an attached file's change is written
     from there, found again by its id, never from where its record says (`attachments.path_of`).
-    Returns the change's new status, "applied" or "conflict". If the disk refuses the write, the
-    change is recorded as "failed" and the WorkspaceError is raised."""
+    `keeps`: whether what it is put over is kept (`_keep_before`) - not in a copy, whose changes go
+    in by a merge, which Revert does not take back. Returns the change's new status, "applied" or
+    "conflict". If the disk refuses the write, the change is recorded as "failed" and the
+    WorkspaceError is raised."""
     error: WorkspaceError | None = None
     if _current_sha(ws, change.path, change) != change.before_sha:
         change.status = "conflict"
@@ -62,18 +89,15 @@ def apply_change(
             if change.kind == "delete":
                 ws.delete(change.path)
             elif change.after_from:
-                # (A new file, never one written over: one made meanwhile is a failure.)
-                cid = session.get_one(Run, change.run_id).conversation_id
-                kept = runtime_root and attachments.path_of(
-                    runtime_root, cid, PurePath(change.after_from).name
-                )
-                try:
-                    data = kept.read_bytes() if kept else None
-                except OSError:
-                    data = None
-                if data is None:
+                data = _kept(session, change, runtime_root, PurePath(change.after_from).name)
+                if data is None or runtime_root is None:
                     raise WorkspaceError("the attached file is no longer kept")
-                ws.write_new(change.path, data)
+                if change.kind == "create":  # (never over one made meanwhile: a failure)
+                    ws.write_new(change.path, data)
+                else:
+                    if keeps:
+                        _keep_before(session, change, runtime_root, ws.resolve(change.path))
+                    ws.write_text(change.path, data)
             else:
                 ws.write_text(change.path, change.after_content)
             change.status = "applied"
@@ -102,8 +126,11 @@ def changed_since(change: FileChange, current: str | None) -> str | None:
     )
 
 
-def revert_change(session: Session, ws: Workspace, change: FileChange) -> None:
-    """Put back what an applied change replaced, unless the file was edited since.
+def revert_change(
+    session: Session, ws: Workspace, change: FileChange, runtime_root: Path | None = None
+) -> None:
+    """Put back what an applied change replaced, unless the file was edited since. `runtime_root`
+    as `apply_change`'s: what an attached file was put over is kept there (`_keep_before`).
     ValueError for a change that is not applied; ChangeConflict when the file changed since."""
     if change.status != "applied":
         raise ValueError("only an applied change can be reverted")
@@ -111,11 +138,19 @@ def revert_change(session: Session, ws: Workspace, change: FileChange) -> None:
         raise ChangeConflict(why)
     if change.kind == "create":
         ws.delete(change.path)
+    elif change.after_from:
+        before = _kept(session, change, runtime_root, change.id)
+        if before is None:
+            raise ChangeConflict(f"what {change.path} held before is no longer kept")
+        ws.write_text(change.path, before)
     else:
         ws.write_text(change.path, change.before_content or "")
     change.status = "reverted"
     change.decided_at = now()
     session.commit()
+    if runtime_root and change.after_from:  # (what it was put over is back)
+        cid = session.get_one(Run, change.run_id).conversation_id
+        attachments.forget(runtime_root, cid, change.id)
 
 
 def made_by(agent_ids: list[str]) -> tuple:

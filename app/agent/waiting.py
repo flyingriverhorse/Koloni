@@ -356,7 +356,8 @@ def _own_of(cid: str, *columns):
             Run.conversation_id == cid,
             FileChange.status == "applied",
             Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
-            FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
+            # (not an attached file a user's tick saved, before 0.2.4: the user's)
+            FileChange.after_from.is_(None) | FileChange.tool_call_id.is_not(None),
         )
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     )

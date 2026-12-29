@@ -2556,40 +2556,6 @@ def lookup(root: str, knowledge: dict, question: str) -> list[tuple[str, str]]:
     return found
 
 
-# Ask it something has no tools: what a search of its pages would find is looked up first.
-ADVISES = (
-    "You know {topic} from what KOLONİ read of it once: you advise, and have no tools. Answer from "
-    "your guide first, then from the parts of its pages below, found by the question's words. Name "
-    "beside each answer the page and line it is from ({pages}/0001.md:12), or the source the "
-    "guide's entry names, and that entry's label: official, single source or unsure - for unsure, "
-    "tell the user to try it before relying on it. What neither says, you do not know: say so - "
-    "never answer it from memory."
-)
-FOUND_IN = "\n\nThe parts of its pages with the question's words:\n"
-NONE_FOUND = "\n\nNo part of its pages has the question's words."
-
-
-def asked_of(root: str, knowledge: dict, question: str) -> list[dict]:
-    """A question as it is asked of a knowledge (Ask it something): its guide as it is now and the
-    parts `lookup` finds for the question's words, each framed as data."""
-    record, text = learned(root, knowledge) or {}, guide(root, knowledge) or ""
-    told = ADVISES.format(topic=knowledge["topic"], pages=PAGES)
-    told += f"\n\nYour guide (learned {str(record.get('learned_at'))[:10]})"
-    if why := stale(root, knowledge, record):
-        told += f" is older than its sources ({why}): say so in your answer"
-    if other := version_warning(record):
-        told += f". Its {other}: say so with each answer"
-    # (The map first, its sections' list in a third of the room at most: neither crowds out.)
-    head, said, listed = text.rpartition(LISTED)
-    if said:
-        room = min(len(said + listed), MAX_BRIEF // 3)
-        text = head[: MAX_BRIEF - room] + (said + listed)[:room]
-    told += ":\n" + web.framed(text[:MAX_BRIEF], WHAT)
-    found = "\n\n".join(f"{where}\n{part}" for where, part in lookup(root, knowledge, question))
-    told += FOUND_IN + web.framed(found, WHAT) if found else NONE_FOUND
-    return [{"role": "system", "content": told}, {"role": "user", "content": question}]
-
-
 def copy_to(root: str, to: str, knowledge: dict) -> bool:
     """Copy its guide and what its learning says of it into the project `to` - not the pages read
     (other people's, and big), and the pages its learning there kept are deleted: searching there

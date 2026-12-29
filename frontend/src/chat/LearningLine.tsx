@@ -1,6 +1,7 @@
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
 import type { Message } from '../api/types'
 import { useAsk } from '../memory/useAsk'
+import { useApp } from '../state/store'
 import { StopButton } from './StopButton'
 
 interface Props {
@@ -15,6 +16,16 @@ interface Props {
 export function LearningLine({ message, learning, onSource }: Props) {
   const { busy, error, ask } = useAsk()
   const { knowledge_id: id, topic, status, undo } = learning
+  const see = async () => {
+    try {
+      await api.get(`/knowledge/${id}?project_id=${useApp.getState().projectId}`)
+    } catch (err) {
+      throw err instanceof ApiError && err.status === 404
+        ? new Error(`${topic} was removed from Memory › Sources.`)
+        : err
+    }
+    onSource?.(id)
+  }
   return (
     <p className="msg msg-from muted" role="note">
       <span>
@@ -34,7 +45,13 @@ export function LearningLine({ message, learning, onSource }: Props) {
         {onSource && status !== 'learning' && status !== 'undone' && (
           <>
             {' · '}
-            <button type="button" className="usage-open" aria-label={`See ${topic}`} onClick={() => onSource(id)}>
+            <button
+              type="button"
+              className="usage-open"
+              aria-label={`See ${topic}`}
+              disabled={busy}
+              onClick={() => void ask(see)}
+            >
               See
             </button>
           </>

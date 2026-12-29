@@ -1,9 +1,11 @@
 import { FolderOpen, GitBranch } from '@phosphor-icons/react'
 import { api } from '../api/client'
-import type { Message } from '../api/types'
+import type { FileChange, Message } from '../api/types'
+import { ChangeActions } from '../changes/ChangeActions'
 import { MemoryLine } from '../memory/MemoryLine'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
+import { fileName } from '../views/views'
 import { LearningLine } from './LearningLine'
 
 // KOLONİ's own words for a line suggest_preference added or set aside (`app/memory/preference_words.py`: ADDED,
@@ -23,10 +25,13 @@ interface Props {
   onModels?: (at: string) => void
   /** Open Memory's Sources at a source, by its id. */
   onSource?: (id: string) => void
+  /** The attached files this turn put into the project that are still there: taken back on the line that says so. */
+  put?: FileChange[]
+  onRevert?: (changeId: string) => Promise<void>
 }
 
 /** A line of KOLONİ's own in the chat, which no agent wrote: on git, on where a turn's work is, or another. */
-export function KoloniLine({ message, onShowGit, onModels, onSource }: Props) {
+export function KoloniLine({ message, onShowGit, onModels, onSource, put = [], onRevert = async () => {} }: Props) {
   if (message.learning) return <LearningLine message={message} learning={message.learning} onSource={onSource} />
   if (message.role === 'git') {
     // What a turn did to the project's git (slice 70): a branch switched, a worktree opened.
@@ -45,12 +50,20 @@ export function KoloniLine({ message, onShowGit, onModels, onSource }: Props) {
   if (message.role === 'landed') {
     // B-205: under the answer, where the turn's work is - from KOLONİ's records, not the model's words.
     return (
-      <p className="msg msg-from landed-said" role="note" title="From KOLONİ's records, not the model's words">
+      <div className="msg msg-from landed-said" role="note" title="From KOLONİ's records, not the model's words">
         <FolderOpen size={13} aria-hidden />
-        <span>
+        <div>
           <span className="landed-by">KOLONİ:</span> {message.content}
-        </span>
-      </p>
+          {put.map(change => (
+            <ChangeActions
+              key={change.id}
+              change={change}
+              onRevert={() => onRevert(change.id)}
+              back={`Revert ${fileName(change.path)}`}
+            />
+          ))}
+        </div>
+      </div>
     )
   }
   if (message.memory?.length) return <MemoryLine message={message} ids={message.memory} />

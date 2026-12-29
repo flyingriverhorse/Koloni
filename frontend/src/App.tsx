@@ -25,6 +25,7 @@ import { ModelBanner } from './shell/ModelBanner'
 import { KnowledgePage } from './knowledge/KnowledgePage'
 import { mayBeOld } from './knowledge/fresh'
 import { OWN_GUIDE } from './knowledge/kind'
+import { readLearning, stopLearning } from './knowledge/learningApi'
 import { pagesOf } from './knowledge/pagesApi'
 import { MemoryPage } from './memory/MemoryPage'
 import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
@@ -710,8 +711,6 @@ export function App() {
       picked={picked('agents')?.id}
       roles={roles}
       providers={providers}
-      skills={skills}
-      onOpenSkills={name => go('tools', name ? `skill:${name}` : 'skills')}
       onCreate={useApp.getState().createRole}
       onDelete={useApp.getState().deleteRole}
       onReset={useApp.getState().resetRole}
@@ -802,7 +801,6 @@ export function App() {
         onSkillOn: useApp.getState().setSkillOn,
         onDeleteSkill: useApp.getState().deleteSkill,
         onSkillRecord: useApp.getState().skillRecord,
-        onPatchRole: useApp.getState().patchDrawnRole,
       }}
     />
   )
@@ -963,11 +961,12 @@ export function App() {
       picked={picked('knowledge')}
       providers={providers}
       otherProjects={projects.filter(one => one.id !== project.id)}
-      onReload={useApp.getState().loadKnowledge}
+      onRead={readLearning}
       onAdd={useApp.getState().addKnowledge}
       onSave={useApp.getState().saveKnowledge}
       onDelete={useApp.getState().deleteKnowledge}
       onLearn={useApp.getState().learnKnowledge}
+      onStop={stopLearning}
       onTry={useApp.getState().tryKnowledge}
       onCopy={useApp.getState().copyKnowledge}
       {...pagesOf(project.id)}

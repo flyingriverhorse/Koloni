@@ -213,7 +213,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Skill**
 : A folder with a `SKILL.md` and its files, in the form Claude Code reads. You add skills on the
-  Tools page and give them to roles. See [Skills](../tools/skills.md).
+  Tools page, where every agent sees them. See [Skills](../tools/skills.md).
 
 **Spec and plan**
 : The third choice under **Before the work starts**: for any job but a small, obvious one the Orchestrator first agrees

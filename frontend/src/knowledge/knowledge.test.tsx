@@ -64,7 +64,7 @@ const page = (over: object = {}) => {
     error: null,
     providers: [PROVIDER] as unknown as Provider[],
     otherProjects: [] as Project[],
-    onReload: vi.fn().mockResolvedValue(undefined),
+    onRead: vi.fn().mockResolvedValue(undefined),
     onAdd: vi.fn().mockResolvedValue(item('k3', 'new', 'research: new', UNLEARNED)),
     onSave: vi.fn().mockResolvedValue(undefined),
     onCopy: vi.fn().mockResolvedValue(undefined),
@@ -77,6 +77,7 @@ const page = (over: object = {}) => {
     onPage: vi.fn().mockResolvedValue({ source: 'https://mlflow.org/docs/a', text: 'An Alias names a version.' }),
     onDelete: vi.fn().mockResolvedValue(undefined),
     onLearn: vi.fn().mockResolvedValue(undefined),
+    onStop: vi.fn().mockResolvedValue(undefined),
     onTry: vi.fn().mockResolvedValue('Use **set_alias**.'),
     ...over,
   }
@@ -152,6 +153,9 @@ test('nothing learned yet: the comb says so, and beside it the code is offered, 
   await press('Scan the code')
   expect(props.onAdd).toHaveBeenCalledWith(typed('code:'))
   expect(props.onLearn).toHaveBeenCalledWith('k3')
+  // With a source there it says so of itself: nothing lies over the cells.
+  props.again({ items: [item('k6', 'Kargo', 'research: kargo', UNLEARNED)] })
+  expect(screen.queryByText('Nothing learned yet')).toBeNull()
 })
 
 test('what is typed says what it is, and Learn adds it and learns it in one press', async () => {
@@ -309,6 +313,13 @@ test('the comb is one stop of the Tab key; the arrows go from cell to cell, and 
   expect(stops()).toEqual([cell(/^MLflow/)])
 })
 
+test('the comb keeps its stop of the Tab key where the cell with the focus goes', () => {
+  const props = page()
+  act(() => cell(/^notes/).focus())
+  props.again({ items: [MLFLOW] })
+  expect(cells().filter(one => one.tabIndex === 0)).toEqual([cell(/^MLflow/)])
+})
+
 test('the wheel over the comb zooms it and holds the page still; + and − do too, to their limits', async () => {
   page()
   const size = () => /scale\(([\d.]+)\)/.exec(where())![1]
@@ -368,28 +379,56 @@ test('come to one source, the page has it chosen - again when come to again', as
   expect(panel('MLflow')).toBeInTheDocument()
 })
 
-test('while one is read the page reads it again; its old guide stays', async () => {
+test('while one is learned the page reads that one again, not the others; its old guide stays', async () => {
   vi.useFakeTimers()
   try {
-    const props = page({ items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { learning: true })] })
+    const props = page({ items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { learning: true }), NOTES] })
+    await act(() => fireEvent.click(cell(/^MLflow/)))
     expect(panel('MLflow')).toHaveTextContent('Being read. You can go on working.')
-    expect(screen.getByRole('button', { name: 'Learn again' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Learn again' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Registry' })).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(1000))
-    expect(props.onReload).toHaveBeenCalledTimes(1)
+    expect(props.onRead).toHaveBeenCalledTimes(1)
+    expect(props.onRead).toHaveBeenLastCalledWith(['k1'])
     // One read that failed (the list stays as it was) is not the last.
     props.again({ error: 'busy' })
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(props.onReload).toHaveBeenCalledTimes(3)
+    expect(props.onRead).toHaveBeenCalledTimes(3)
     // Its end is said, also with another source open.
     expect(screen.queryByText('MLflow, 2 pages, learned')).toBeNull()
     props.again({ items: [MLFLOW, NOTES] })
     expect(screen.getByText('MLflow, 2 pages, learned')).toHaveAttribute('role', 'status')
     await act(() => vi.advanceTimersByTimeAsync(3000))
-    expect(props.onReload).toHaveBeenCalledTimes(3)
+    expect(props.onRead).toHaveBeenCalledTimes(3)
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('a learning is stopped where it was started, and a refusal is said', async () => {
+  const props = page({ items: [item('k1', 'MLflow', 'https://mlflow.org/docs', { learning: true, per_token: true })] })
+  const stop = within(panel('MLflow')).getByRole('button', { name: 'Stop' })
+  // (What learning would cost is not beside it.)
+  expect(panel('MLflow')).not.toHaveTextContent('paid per token')
+  // (The second click of a double one on Learn, whose place it took, is no Stop.)
+  fireEvent.click(stop, { detail: 2 })
+  expect(props.onStop).not.toHaveBeenCalled()
+  props.onStop.mockRejectedValueOnce(new ApiError(409, 'it is not learning any more'))
+  await userEvent.click(stop)
+  expect(await screen.findByRole('alert')).toHaveTextContent('it is not learning any more')
+  await userEvent.click(stop)
+  expect(props.onStop).toHaveBeenLastCalledWith('k1')
+  expect(await screen.findByText('Stopped by you. Its guide is as it was.')).toBeInTheDocument()
+  props.again({ items: [MLFLOW] })
+  expect(screen.getByRole('button', { name: 'Learn again' })).toBeEnabled()
+  // One never learned has no guide to speak of.
+  props.again({ items: [item('k3', 'Stripe', 'https://stripe.com', { ...UNLEARNED, learning: true })] })
+  await press('Stop')
+  expect(await screen.findByText('Stopped by you.')).toBeInTheDocument()
+  // A scan of the code takes no model and ends by itself: it has none.
+  props.again({ items: [item('k7', 'Code', 'code:', { learning: true })] })
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Scan again' })).toBeDisabled()
 })
 
 test('the guide opens a part under its heading, and a section kept in its own file when it is opened', async () => {
@@ -457,7 +496,9 @@ test('what was found while answering is in the guide, each with its way out', as
   const entry = (text: string) => screen.getByText(text).closest('li')!
   // (One left out already says so.)
   expect(entry('Aliases replaced stages')).toHaveTextContent('left out from the next learning on')
-  await userEvent.click(within(entry('Stages are back')).getByRole('button', { name: /^Leave this out/ }))
+  const out = within(entry('Stages are back')).getByRole('button', { name: /^Leave this out/ })
+  expect(out).toHaveAttribute('title', 'Everything found at wrong.test/a goes with it')
+  await userEvent.click(out)
   expect(props.onSave).toHaveBeenCalledWith('k1', {
     ...one.knowledge,
     removed: ['https://blog.test/stages#new', 'https://wrong.test/a'],

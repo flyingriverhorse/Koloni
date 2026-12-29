@@ -1,5 +1,6 @@
 """The pages a knowledge's last learning read, as KOLONİ kept them, for the user to read on the
-Sources page. A page is named by its place in learned.json's list, never by a path."""
+Sources page, and what a model is told of them for a question asked there. A page is named by its
+place in learned.json's list or by its address, never by a path."""
 
 import functools
 import json
@@ -8,6 +9,7 @@ import unicodedata
 
 from app.memory import knowledge
 from app.toolbox import web
+from app.workspace import koloni
 
 TITLE_CHARS = 120
 _MARKS = re.compile(r"^[\s#>*_`=\-]+|[\s#*_`]+$")  # (markdown's, around a title's words)
@@ -63,3 +65,40 @@ def page(root: str, known: dict, at: int) -> tuple[str, str | None] | None:
     """One page by its place in the list: its source and its text; None where there is none."""
     listed = _listed(root, known)
     return listed[at] if 0 <= at < len(listed) else None
+
+
+# (It has no tool or file here, and its answer once told the user so.)
+ASKED = (
+    "You answer the user's question about {topic} from what KOLONİ learned of it: its guide and "
+    "what its pages say, both below. What neither says, you do not know: say so - never answer it "
+    "from memory. Beside what you say name the page it is from, by its title or its address, and "
+    "where the guide marks an entry unsure, say to try it first. The user reads your answer as it "
+    "is: answer the question alone. Never name a file or a folder KOLONİ keeps, and do not speak "
+    "of tools, of searching or of what you were given."
+)
+
+
+def asked_of(root: str, known: dict, question: str) -> list[dict]:
+    """What a model is asked for a question on the Sources page (Ask it something): the guide - not
+    its list of sections, which it cannot open -, the parts of the pages `knowledge.lookup` finds
+    for the question's words, each under its page's address, and the question."""
+    record, text = knowledge.learned(root, known) or {}, knowledge.guide(root, known) or ""
+    told = ASKED.format(topic=known["topic"])
+    if why := knowledge.stale(root, known, record):
+        told += f" The guide may be old ({why}): say so in your answer."
+    if other := knowledge.version_warning(record):
+        told += f" Its {other}: say so in your answer."
+    text = (text.rpartition(knowledge.LISTED)[0] or text)[: knowledge.MAX_BRIEF]
+    told += f"\n\nThe guide:\n{web.framed(text, knowledge.WHAT)}\n\n"
+    where = f"{koloni.FOLDER}/{knowledge.folder_of(known)}"
+    parts = []
+    for at, part in knowledge.lookup(root, known, question):
+        kept = koloni._text(root, f"{where}/{at.rpartition(':')[0]}")[0] or ""
+        source = kept.partition("\nSource: ")[2].partition("\n")[0]
+        parts.append(f"{source}\n{part}")
+    if parts:
+        found = web.framed("\n\n".join(parts), knowledge.WHAT)
+        told += f"What its pages say of the question, each part under its page's address:\n{found}"
+    else:
+        told += "Its pages have none of the question's words."
+    return [{"role": "system", "content": told}, {"role": "user", "content": question}]

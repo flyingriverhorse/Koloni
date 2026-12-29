@@ -1,5 +1,19 @@
 import { expect, test } from 'vitest'
-import { CLOSEST, FURTHEST, TALL, fitted, held, nextTo, placesOf, shown, sizeOf, stepOf, zoomed } from './cells'
+import {
+  CLOSEST,
+  FURTHEST,
+  TALL,
+  fitted,
+  held,
+  nextTo,
+  placesOf,
+  shown,
+  sizeOf,
+  stackedOf,
+  stepOf,
+  tallOf,
+  zoomed,
+} from './cells'
 
 const BOX = { width: 600, height: 420 }
 /** Whether a cell is wholly in the box. */
@@ -39,6 +53,40 @@ test('at first every cell is in sight; where they do not fit with their names st
     expect(view.z).toBe(0.88)
     expect(inSight(view, many[chosen], sizeOf(40))).toBe(true)
   }
+})
+
+test('where the page scrolls every cell is within the width and the height its comb asks for, near or far', () => {
+  for (const [count, width] of [
+    [1, 342],
+    [5, 342],
+    [7, 342],
+    [40, 342],
+    [40, 700],
+    [200, 342],
+  ]) {
+    const places = stackedOf(count, width)
+    expect(places).toHaveLength(count)
+    const view = fitted(places, { width, height: 360, stacked: true }, 0)
+    for (const z of [view.z, FURTHEST, CLOSEST]) {
+      const box = { width: z === view.z ? width : Infinity, height: tallOf(places, z) }
+      expect(places.filter(place => !inSight({ x: view.x, y: 0, z }, place, sizeOf(count), box))).toEqual([])
+    }
+    expect(view.z).toBeGreaterThanOrEqual(0.88)
+    // (Two neighbours stand a cell and its gap apart; none is nearer.)
+    for (const [at, a] of places.entries())
+      for (const b of places.slice(at + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(sizeOf(count) + 5)
+    // The arrow keys reach them all.
+    const reached = new Set([0])
+    for (const at of reached)
+      for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+        const to = nextTo(places, at, key)
+        if (to !== null) reached.add(to)
+      }
+    expect(reached.size).toBe(count)
+  }
+  // Where its rings fit the width they stand, about their own middle.
+  const [ring, wide] = [placesOf(12), stackedOf(12, 900)]
+  expect(wide.map(place => place.x)).toEqual(ring.map(place => place.x))
 })
 
 test('the comb is never pulled out of sight, and a cell far out comes back wholly', () => {

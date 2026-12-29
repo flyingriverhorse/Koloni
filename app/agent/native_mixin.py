@@ -506,7 +506,7 @@ class NativeMixin:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
             model = cast(CodexNativeClient, self._model_of(ctx))
-            # Claude Code's skills go in its instructions as `run_native` gives them.
+            # Claude Code is told of its skills by `run_native`, which knows how it gives them.
             claude = isinstance(model, ClaudeNativeClient) and model.command == "claude"
             # Roles as sub-agents of its own - Claude Code's, and Copilot's.
             copilot = isinstance(model, CopilotNativeClient)
@@ -546,7 +546,7 @@ class NativeMixin:
                 pass_env=pass_env,
                 planted=self._planted(ctx.run_id),
                 skills={skill.name: skill.folder for skill in self._skills(ctx)},
-                skills_told=self._skills_told(told, False) if claude else "",
+                skills_told=self._skills_told(told, watch.koloni) if claude else "",
                 on_live=partial(self._native_work_door, ctx, transcript),
                 on_end=lambda end: setattr(watch, "end", end),
                 # Its findings come back in their schema, not to be read out of its words.
