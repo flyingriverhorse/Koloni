@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, say, settled, shot } from './helpers'
+import { OWN, addRole, contrasts, dropRole, openFreshConversation, say, settled, shot } from './helpers'
 
 // The Agents page - the Orchestrator's row, every role once, a cell in its category's frame; off roles stay in theirs,
 // muted; a role is read beside them. (Teams and recipes are gone: 0.2.1.) And the canvas node says the
@@ -24,6 +24,9 @@ test.beforeEach(async ({ request }) => {
       })
     ).ok(),
   ).toBe(true)
+  // Two of the user's own, one off: KOLONİ's six leave Ops and Write & keep up empty.
+  await addRole(request, 'Translator', 'write')
+  await addRole(request, 'DevOps', 'ops')
   await patch(request, 'Translator', { enabled: false })
   await patch(request, 'Security reviewer', { tier: 'strongest' })
 })
@@ -32,10 +35,9 @@ test.afterEach(async ({ request }) => {
   expect(
     (await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: local.models } })).ok(),
   ).toBe(true)
-  for (const name of ['Translator', 'Security reviewer', 'DevOps']) {
-    await patch(request, name, { enabled: true })
-    expect((await request.post(`/api/roles/${await roleId(request, name)}/reset`, { headers: OWN })).ok()).toBe(true)
-  }
+  for (const name of ['Translator', 'DevOps']) await dropRole(request, name)
+  const id = await roleId(request, 'Security reviewer')
+  expect((await request.post(`/api/roles/${id}/reset`, { headers: OWN })).ok()).toBe(true)
 })
 
 /** Every role's name is whole in its cell, and its other lines are not over one another. */
@@ -79,8 +81,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'You talk to the Orchestrator' })).toBeVisible()
     await expect(page.getByText('nobody at work now')).toBeVisible()
     const library = page.getByRole('region', { name: 'Roles', exact: true })
-    for (const kind of ['Plan', 'Build', 'Data', 'ML', 'Ops', 'Check', 'Write & keep up'])
+    for (const kind of ['Plan', 'Build', 'Ops', 'Check', 'Write & keep up'])
       await expect(library.getByRole('region', { name: kind, exact: true })).toBeVisible()
+    // (KOLONİ's own category with no role in it is left out)
+    for (const kind of ['Data', 'ML'])
+      await expect(library.getByRole('region', { name: kind, exact: true })).toHaveCount(0)
     const check = library.getByRole('region', { name: 'Check' })
     const reviewer = check.getByRole('button', { name: /^Reviewer, on\./ })
     // named by what it can do, in words, and where it last ran

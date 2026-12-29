@@ -338,10 +338,10 @@ def test_an_agent_that_only_reads_opens_what_it_is_told(
     look = opening(project_dir)
     if git:
         git_project(project_dir, monkeypatch)
-    lead = [spawn("Architect", "price it"), text("done")]
-    scripts = {"Lead": lead, "Architect": [look, text("7")]}
+    lead = [spawn("Researcher", "price it"), text("done")]
+    scripts = {"Lead": lead, "Researcher": [look, text("7")]}
     client, _model, cid, run_id = setup(make_client, project_dir, scripts)
-    opened(wait_run(client, cid, run_id), project_dir, "Architect")
+    opened(wait_run(client, cid, run_id), project_dir, "Researcher")
 
 
 @pytest.mark.parametrize("asks", ["message_agent", "discuss"])

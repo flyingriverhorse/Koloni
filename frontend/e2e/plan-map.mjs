@@ -23,7 +23,7 @@ const STEPS = [
   'A second pair of eyes',
   'Bring over the old addresses',
 ]
-const WHO = ['Coder', 'UI designer', 'Coder', 'Coder', 'Orchestrator', 'Reviewer', 'Coder']
+const WHO = ['Coder', 'Coder', 'Coder', 'Coder', 'Orchestrator', 'Reviewer', 'Coder']
 const AFTER = [[], [1], [1], [1], [2, 3, 4], [5], [3, 4]]
 const POINTS = ['Up to five are kept', 'One can be picked at the checkout', 'The receipt shows it', 'It fits a phone']
 
@@ -64,7 +64,7 @@ const WORK = [
     1,
     [
       list('dnnnww'),
-      open('UI designer', 2, 'A page for the addresses (map 2)'),
+      open('Coder', 2, 'A page for the addresses (map 2)'),
       open('Coder', 3, 'Pick an address at the checkout (map 3)'),
       open('Coder', 4, 'The address on the receipt (map 4)'),
     ],

@@ -75,28 +75,6 @@ def test_a_skill_for_a_role_that_is_not_there_is_refused_before_its_judge(
     assert not snap["tool_calls"][0]["why_asked"]  # (no judge was asked)
 
 
-def test_a_role_whose_sources_are_no_list_is_not_created(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        [
-            step(
-                call(
-                    "create_role",
-                    {"name": "Pay expert", "tools": ["read_file"], "sources": "docs/pay.md"},
-                    "r",
-                )
-            ),
-            text("could not"),
-        ]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    (made,) = [t for t in snap["tool_calls"] if t["name"] == "create_role"]
-    assert made["status"] == "failed" and made["result"].startswith("error: knows and sources: "), (
-        made["result"]
-    )
-    assert "Pay expert" not in [role["name"] for role in client.get("/api/roles").json()]
-
-
 def test_an_expert_whose_model_to_learn_with_is_gone_learns_nothing(
     make_client, wait_run, project_dir
 ):

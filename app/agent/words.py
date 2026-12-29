@@ -309,7 +309,7 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 
 # Whoever changes something looks at it, by its kind (the owner, 28 Dec 2026: "a website in full
 # detail, the rest by what it is"). A judgement: nothing checks it. In `TESTS_YOURS` and
-# `OWN_TESTS`; alone to one that writes and has a browser but runs no command (a UI designer).
+# `OWN_TESTS`; alone to one that writes and has a browser but runs no command (one of the user's).
 # Its tools by name: a native Claude Code shows them only when searched for, and haiku, told just to
 # look, opened no page in 4 chats of 4 (28 Dec 2026).
 LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
@@ -335,12 +335,13 @@ LOOK_AT_IT = (
     "neither reading the code nor passing tests is looking. "
     + LOOK_AT_PAGE
     + LOOK_AT_WINDOW
-    + "Another program: use it. A picture, deck or PDF: open it. "
+    + "Another program: use it. A picture, chart, deck or PDF: open it. "
     "An API or command: send a real request. A text or translation: read it through as its reader. "
-    "A guide you wrote: follow it as a newcomer. A number: work it out a second way. Mend what is "
-    "wrong in it and look again until it holds. Say what you could not look at. For code with "
-    "nothing to see and several files changed, give one sentence per file in the answer, with its "
-    "path in backticks."
+    "A guide you wrote: follow it as a newcomer. A number: work it out a second way. What is too "
+    "fast for your hands, such as a game: play it with a small script. Mend what is wrong in it "
+    "and look again until it holds: what it is for must be seen to work. Say what you could not "
+    "look at. For code with nothing to see and several files changed, give one sentence per file "
+    "in the answer, with its path in backticks."
 )
 
 
@@ -386,21 +387,20 @@ OWN_TESTS = (
     "work is together. If you changed code, add or update a test for it (for a fault, one you saw "
     "fail without the repair), or say why none fits.\n\n" + LOOK_AT_IT
 )
-# How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
+# How much of a job gets a sub-agent (its task: `spawn_schema`).
 # "You are not that agent": haiku took "Bir ajan ... okuyup liste çıkarsın" for a word to itself
 # (0 of 3 opened one in a Session, 27 Dec 2026).
 BRIEF_PROMPT = (
     'Where the user says an agent is to do it ("have an agent write a test", "let an agent read '
     'the notes", "bir ajan baksın"), they mean one you open, not you: call spawn_agent, however '
-    "small it is, also where it only reads, and never do it yourself then, whatever your role "
-    "says of small jobs. Only "
+    "small it is, also where it only reads, and never do it yourself then. Only "
     "if that agent could not do it, see why in its report: send it on with what it lacked or, "
     "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
-    "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
+    "is yours to decide, no question to the user. Else do yourself what "
     "is done sooner than explained, a small change among it, and open an agent where it pays: "
-    "parts that do not need each other and can go on side by side, much to read of which you need "
-    "only the outcome, a look by one who did not write it, a comparison or a review with angles "
-    "that each need a look of their own."
+    "parts that share no file and can go on side by side (open those in one reply); much to read "
+    "of which you need only the outcome; a look by one who did not write it; angles that each need "
+    "a look of their own."
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
@@ -413,18 +413,22 @@ REVIEW_TESTS_WHERE = (
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses "
-    "that others send, or outside input that reaches a command, a query, a path or a page is not "
-    "done when its tests pass. The next step is always spawn_agent with the role Security "
-    "reviewer, small work and your own too. Have any other big change read by a Reviewer, and one "
-    "that shows on the screen, once it is in the project, used by a Tester as a user would: tell "
-    "it what was asked for and who will use it for what, not how it was made. Then go round until "
-    "it holds: mend what they found, small things too, see that it is in the project, and have "
-    "the one who found it look again (message_agent: it knows what it saw), unless the user wants "
-    "it quick. You are through when nothing it found is wrong any more, not after a number of "
-    "looks. An idea or a matter of taste starts no new look; a fault that comes back twice, tell "
-    "the user of. Either reviewer is told not to change files, and its commands are judged as any "
-    "agent's: name the branch the work is on in its task, and what was asked for, not what you "
-    "think of the work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
+    "that others send, or outside input that reaches a command, a query, a path or a page is "
+    "not done when its tests pass. The next step is always spawn_agent with the role Security "
+    "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
+    "one that shows on the screen, once it is in the project, used by a Tester as a user would: "
+    "tell it what was asked for and who will use it for what, not how it was made. Then go "
+    "round until it holds: mend what they found that those it is made for, or someone misusing "
+    "it, could meet, small things too, see that it is in the project, and have the one who found "
+    "it look again (message_agent: it knows what it saw), unless the user wants it quick. What "
+    "takes a far-fetched case goes in your answer or on the To-do list, however it is marked. You "
+    "are through when nothing they could meet is wrong any more, not after a number of looks. A "
+    "later look is at what was mended and what that touched: what it finds new beside what the "
+    "user asked for goes on the To-do list or in your answer. That starts no new look, nor does "
+    "an idea or a matter of taste. A fault that comes back twice, tell the user of. Either "
+    "reviewer is told not to change files, and its commands are judged as any agent's: name the "
+    "branch the work is on in its task, and what was asked for, not what you think of the "
+    "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).

@@ -99,8 +99,7 @@ API](../reference/openapi.md).
 
 The tables are in `app/db/models.py` and the files beside it. A project has chats, a chat has answers (`runs`), an answer
 has agents, and an agent has messages, tool calls, file changes, commands and take-ins (`merges`). Memory, knowledge and
-To-do tasks belong to a project. Providers, skills and settings are shared. A role belongs to one chat or is available
-in every project. Working copies are folders, not rows.
+To-do tasks belong to a project. Providers and roles are the same for every project. Working copies are folders, not rows.
 
 [![The data model: project, chat, answer (run), agent, and what an agent leaves; watched GitHub checks; discussions; memory, knowledge and to-do; providers and roles](../diagrams/data-model.svg)](../diagrams/data-model.svg)
 

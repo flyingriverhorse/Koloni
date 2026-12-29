@@ -250,7 +250,7 @@ def test_a_question_in_line_behind_a_held_call_as_the_turn_ends_is_asked_when_it
     monkeypatch,
     late,
 ):
-    # The review's probe: create_role's card held the tool server's turn, ask_user stood in line
+    # The review's probe: a card (create_role's then) held the tool server's turn, ask_user stood in line
     # behind it, and Codex ended its turn (0.2.1: no spawn card either - the call in front is a
     # spawn_agent whose Reviewer is held at its step, `gate`) - the question in line was let go of before it was ever
     # asked. Now it is let go of only once it has its turn: asked then, and handed on. `late`: the

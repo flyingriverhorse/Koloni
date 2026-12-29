@@ -1046,11 +1046,7 @@ export function App() {
       >
         {!noneOpen && (
           <>
-            <ChatPanel
-              onRole={id => go('agents', id)}
-              onSetup={id => go('models', `setup:${id}`)}
-              onModels={id => go('models', id)}
-            />
+            <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
             <WorkArea>
               <span ref={setTurnsIn} />
             </WorkArea>

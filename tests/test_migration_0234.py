@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, insert
 from sqlalchemy.orm import Session
 
 from app.db import models
-from tests.test_migration_0002 import _config
+from tests.test_migration_0002 import ROLES_THEN, _config
 
 WAS = "Knows Pay: answers from its sources, advises and reads only."
 NOW = "Knows Pay: carries its whole guide and answers from its sources."
@@ -32,7 +32,7 @@ def _built(tmp_path_factory):
 def _roles(db) -> None:
     """A plain role, one that uses a knowledge as a map, an expert, an expert whose knowledge
     searches while answering, and the Orchestrator's row."""
-    with sqlite3.connect(db) as conn:  # (the models no longer give it a value: 0260)
+    with sqlite3.connect(db) as conn:  # (the models no longer give it a value: 0263)
         conn.execute("ALTER TABLE knowledge DROP COLUMN max_usd")
         conn.execute("ALTER TABLE knowledge ADD COLUMN max_usd FLOAT NOT NULL DEFAULT 0.5")
     engine = create_engine(f"sqlite:///{db.as_posix()}")
@@ -67,7 +67,7 @@ def _roles(db) -> None:
         def role(name, tools, knows=(), description="", builtin=False):
             # (Core, not the model: a column of a later migration, unset, is left out)
             session.execute(
-                insert(models.Role).values(
+                insert(ROLES_THEN).values(
                     name=name,
                     description=description,
                     instructions="",

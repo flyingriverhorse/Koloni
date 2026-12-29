@@ -5,6 +5,8 @@ sub-agent that changes nothing itself (here a Planner) works in the Orchestrator
 go (`lead_questions.one_place`), as a held spawn's, never `IN_REPLY` (seen: "it was told to ask in
 its reply"). (Until 0.2.1 a team's lead asked at a recipe's step marked Ask the Orchestrator.)"""
 
+import pytest
+
 from app.agent.lead_questions import IN_REPLY, LEAD_ANSWER
 from app.teams.team import quoted
 from tests.kept_helpers import OWN
@@ -15,6 +17,8 @@ from tests.test_parallel import until
 from tests.test_question_to_orchestrator import lines
 from tests.test_spawn import role_id
 from tests.test_take_in_scenarios import needs_git
+
+pytestmark = pytest.mark.usefixtures("kept_roles")
 
 ASKS = "Is the spec approved?"
 ASKER = "Planner"  # (no write tool: it works in the Orchestrator's own place)

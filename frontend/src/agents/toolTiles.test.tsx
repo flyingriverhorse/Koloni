@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { KnowledgeItem, Role, Skill } from '../api/types'
+import type { KnowledgeItem, Provider, Role, RoleModel, Skill } from '../api/types'
 import type { Props } from './AgentsPage'
 import { groupsHere, ROLE_TOOLS, switchedOff } from './roleTools'
-import { role, show } from './testPage'
+import { provider, role, show } from './testPage'
 
 // Slice 81d: a role's Tools tab is a tile for each tool, grouped; a click turns one on or off and saves at once.
 const coder = role({
@@ -25,7 +25,7 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 45 tools · 1 MCP server · 1 skill')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44 tools · 1 MCP server · 1 skill')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
   expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 8')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
@@ -51,6 +51,49 @@ test('no tile asks: Full auto’s judge looks at what leaves the ordinary; that 
   expect(screen.getAllByText(/waits for your yes/)).toHaveLength(1)
 })
 
+const READS = ['list_dir', 'read_file', 'search', 'view_image']
+const on = (kind: Provider['kind'], mode: Provider['mode'], tools: string[], off: string[] = []) =>
+  open(role({ name: 'Coder', tools }), {
+    providers: [provider('p1', 'My CLI', { kind, mode })],
+    onRoleModels: vi.fn().mockResolvedValue([{ role: 'Coder', provider_name: 'My CLI' } as RoleModel]),
+    off,
+  })
+
+test.each([
+  ['claude_cli', ['run_command'], 'read files'],
+  ['claude_cli', [...READS, 'edit_file'], 'both write and edit files'],
+  ['agy_cli', ['read_file', 'write_file'], 'read files and both write and edit files'],
+  ['copilot_cli', ['read_file'], 'read files'],
+  ['copilot_cli', [...READS, 'edit_file', 'run_command'], 'both write and edit files'],
+  ['codex_cli', ['run_command'], 'read files'],
+  ['codex_cli', [...READS, 'web_search'], 'open web pages'],
+] as const)('on %s run Native, %j: what no empty tile holds is said in a line: %s', async (kind, tools, can) => {
+  await on(kind, 'native', [...tools])
+  expect(await screen.findByText(/^On My CLI \(Native\)/)).toHaveTextContent(
+    `On My CLI (Native) this role can still ${can}: the CLI does that with its own tools, though a tile for it is empty.`,
+  )
+})
+
+test.each([
+  ['claude_cli', 'native', [...READS, 'write_file', 'edit_file'], []], // (the web and sub-agent tiles hold)
+  ['claude_cli', 'native', READS.slice(1), ['list_dir']], // (switched off on the Tools page: said on the tile)
+  ['claude_cli', 'session', ['edit_file'], []],
+  ['copilot_cli', 'native', [...READS, 'edit_file'], []],
+  ['codex_cli', 'native', ['edit_file'], []],
+  ['codex_cli', 'native', [...READS, 'web_search', 'read_page'], []],
+  ['openai_compat', null, ['edit_file'], []],
+] as const)('on %s run %s, %j: every empty tile holds, and no line is there', async (kind, mode, tools, off) => {
+  await on(kind, mode, [...tools], [...off])
+  // (what it runs on is read by now: the "?" says who looks at a CLI's own tools)
+  const says = screen.getByRole('button', { name: 'About this' })
+  await waitFor(() =>
+    mode === 'native'
+      ? expect(says).toHaveAccessibleDescription(/On My CLI, run Native, its own check looks at its own tools\./)
+      : expect(says).not.toHaveAccessibleDescription(/run Native/),
+  )
+  expect(screen.queryByText(/this role can still/)).toBeNull()
+})
+
 test('a click saves the role’s tools at once, with the one changed, and says so', async () => {
   const onPatch = await open(coder)
   await userEvent.click(tile('Write files'))
@@ -69,7 +112,7 @@ test('a save that fails puts the tile back as saved and says why', async () => {
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 45')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44')
 })
 
 test('a tile is toggled from the keyboard', async () => {

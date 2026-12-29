@@ -18,10 +18,8 @@ GAIN = {"Lead", "Coder", "Docs writer", "UI designer"}
 
 
 def test_who_draws_diagrams():
-    # (K-belge-ciktilari's Designer is made with it, by no migration.)
-    assert {
-        name for name, spec in BUILTIN_ROLES.items() if set(DIAGRAM) <= set(spec.tools)
-    } == GAIN | {"Designer"}
+    may = {name for name, spec in BUILTIN_ROLES.items() if {*DIAGRAM} <= {*spec.tools}}
+    assert may == GAIN & BUILTIN_ROLES.keys() | {"Worker"}  # (others went with 0262)
 
 
 def _frozen():

@@ -1415,7 +1415,7 @@ test('a reading of To-do overtaken by a later one is over with that one: a chang
   expect(useApp.getState().backlog).toEqual([{ title: 'new' }])
 })
 
-test('k-tarif-model: the Hive keeper’s draft names the chat the page is open on, whose model is asked too', async () => {
+test('k-tarif-model: the draft of a rough note names the chat the page is open on, whose model is asked too', async () => {
   const asked: string[] = []
   vi.mocked(fetch).mockImplementation(async (url, init) => {
     asked.push(`${init?.method ?? 'GET'} ${String(url)}${init?.body ? ` ${String(init.body)}` : ''}`)

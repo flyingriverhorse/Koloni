@@ -107,7 +107,6 @@ interface Props {
   onSetup?: (providerId: string) => void
   /** Open a provider's window on the Models page, by its id: from KOLONİ's line on a model's note. */
   onModels?: (providerId: string) => void
-  onRole?: (id: string) => void
 }
 
 /** A side of a comparison as its section names it: "provider · model", from its lead's record. */
@@ -677,7 +676,6 @@ export function MessageList({
   onShowGit,
   onSetup,
   onModels,
-  onRole,
 }: Props) {
   const backlog = useTodo()
   const on: Handlers = {
@@ -1139,8 +1137,8 @@ export function MessageList({
     }
     if (KOLONI_LINES.has(message.role))
       return {
-        folds: !message.chat_role && !UNFOLDED.some(line => line.test(message.content)),
-        node: <KoloniLine message={message} onShowGit={onShowGit} onModels={onModels} onRole={onRole} />,
+        folds: !UNFOLDED.some(line => line.test(message.content)),
+        node: <KoloniLine message={message} onShowGit={onShowGit} onModels={onModels} />,
       }
     if (!message.content || compare) return null
     return {

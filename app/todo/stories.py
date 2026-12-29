@@ -26,7 +26,7 @@ from app.todo import topics
 
 PRIORITIES = ("high", "normal", "low")
 # A story's notebook (and a task's of no story, from before 0.2.0): short lines the user reads on
-# the page. The Hive keeper's notes on a story it drafted go in (`backlog.add_tree`); what To-do's
+# the page. The notes drafted with a story go in (`backlog.add_tree`); what To-do's
 # own turns wrote there before 0.2.0 stays. Each at most NOTE_MOST characters, at most
 # NOTEBOOK_MOST of them (the newest kept).
 NOTE_KINDS = ("decision", "file", "result", "question", "note")
@@ -446,7 +446,7 @@ def _masked_line(text: str, pass_env: str | None) -> str:
 
 
 def cut_note(text: object) -> str | None:
-    """A note of the Hive keeper's draft as the page shows it: masked, then cut to NOTE_MOST (a
+    """A drafted note as the page shows it: masked, then cut to NOTE_MOST (a
     secret cut first would no longer be seen); None for none. It is marked where it reads like
     orders as it is added (`add_notes`): the user may change it before then."""
     if not isinstance(text, str):

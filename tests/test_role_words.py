@@ -11,7 +11,6 @@ from app.agent.words import FAULTS_YOURS, LOOK_AT_IT, OWN_TESTS, REVIEW_YOURS, l
 from app.computer import base as computer
 from app.memory import knowledge
 from app.teams.roles import RAN
-from app.toolbox.tools import CREATE_ROLE_SCHEMA
 from app.workspace import project_map
 from tests.kept_helpers import names, offered_to
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -26,6 +25,8 @@ from tests.test_native_agent import start as start_on
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, role_id, spawn
 from tests.test_tools_switched_off import switch
+
+pytestmark = pytest.mark.usefixtures("kept_roles")
 
 
 @pytest.fixture(autouse=True)
@@ -270,12 +271,6 @@ def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
         knowledge.SECTIONED,
     ):
         assert "read_file" not in said, said
-
-
-def test_an_agent_that_makes_a_role_is_told_what_its_instructions_are_for():
-    said = CREATE_ROLE_SCHEMA["function"]["parameters"]["properties"]["instructions"]["description"]
-    for asked in ("hand back", "must not touch", "knows it is done", "two or three sentences"):
-        assert asked in said.lower()
 
 
 def test_only_a_role_that_runs_commands_is_asked_to_list_them():

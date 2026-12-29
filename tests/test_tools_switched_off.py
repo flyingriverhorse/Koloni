@@ -105,7 +105,7 @@ def test_with_every_switch_off_neither_the_orchestrator_nor_its_agent_is_given_o
         assert "write_file, edit_file" in said and "ask_user" in said and "computer" not in said
     # (what its role lacks is not said to it)
     assert (
-        "create_role"
+        "add_skill"
         not in model.calls[1][0]["content"].rpartition("for every agent in every project: ")[2]
     )
 

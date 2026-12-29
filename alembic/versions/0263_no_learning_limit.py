@@ -4,15 +4,15 @@
 (`knowledge.CLICKED`), what a month may cost by the monthly budget. Going back gives every
 knowledge the old default.
 
-Revision ID: 0260
-Revises: 0259
+Revision ID: 0263
+Revises: 0262
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0260"
-down_revision = "0259"
+revision = "0263"
+down_revision = "0262"
 branch_labels = None
 depends_on = None
 

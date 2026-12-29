@@ -42,10 +42,11 @@ from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.memory import learned
 from app.teams import handoff
-from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN, WHO_SPLITS
+from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN
 from app.toolbox.tools import (
     MESSAGE_FOR,
     OPENED_TOGETHER,
+    ROLES_BY_THE_USER,
     SAME_WORK,
     SERVING_TOOLS,
 )
@@ -71,38 +72,6 @@ from tests.turn_helpers import without_limits
 
 BEFORE = Path(__file__).with_name("agents_sent_before_memory.json")
 NEW_TOOLS = ("remember", "recall")
-LATER_ROLES = (
-    "Debugger",
-    "Architect",
-    "Security reviewer",
-    "Docs writer",
-    "Refactorer",
-    # slice 43
-    "UI designer",
-    "Data analyst",
-    "DevOps",
-    "Spec writer",
-    "Performance engineer",
-    "Database engineer",
-    "Dependency keeper",
-    "Translator",
-    "Summarizer",
-    # slice 52
-    "Hive keeper",
-    "Scout",
-    # K-takim-duzen
-    "Data engineer",
-    "ML engineer",
-    "Data scientist",
-    "Model evaluator",
-    "MLOps engineer",
-    # K-belge-ciktilari
-    "Designer",
-    # K-site-roller
-    "SEO specialist",
-    "Copywriter",
-    "Accessibility reviewer",
-)
 TASK = "REVIEW-TASK look at the project"
 # What changes memory is taken only from the app's own page, which says where it is from.
 ORIGIN = "http://127.0.0.1:8790"
@@ -159,8 +128,8 @@ def plain(value, root: str):
         for real in (json.dumps(root)[1:-1], root):
             value = value.replace(real, "<root>")
         # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
-        # (k-hafiza); how it splits a job (K-rol-cogul); a sub-agent's question (B-182); its
-        # report's headings (K-devir-1); how much a sub-agent gets (K-brief-kalitesi); "ran:"
+        # (k-hafiza); a sub-agent's question (B-182); its report's headings (K-devir-1); how much a
+        # sub-agent gets (K-brief-kalitesi); "ran:"
         # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
         for later in (
             *("\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
@@ -170,10 +139,8 @@ def plain(value, root: str):
                 for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
             ),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
-            *(" " + RAN, " " + WHO_SPLITS),
-            *(" " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
-            "\n\n" + handoff.HEAD,
-            " " + ASKED_IN_WORDS,
+            *(" " + RAN, " " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
+            *("\n\n" + handoff.HEAD, " " + ASKED_IN_WORDS),
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
             *("\n\n" + looked_at(one, ["browser_screenshot"]) for one in (TESTS_YOURS, OWN_TESTS)),
@@ -230,20 +197,6 @@ def without_memory(tools):
         # one more input each, no other word.)
         for later_input in ("background", "keep_running", "quiet_minutes"):
             tool["function"].get("parameters", {}).get("properties", {}).pop(later_input, None)
-        if tool["function"]["name"] == "create_role":
-            listed = tool["function"]["parameters"]["properties"]["tools"]
-            listed["description"] = (
-                listed["description"]
-                .replace(", remember, recall, learn, lookup", "")  # (the last two: k-uzman-kutucuk)
-                .replace(", web_search, http_request, read_page, notify", "")
-                .replace(", open_room", "")
-                .replace(", add_skill", "")
-                .replace(", ask_folder", "")
-                .replace(", read_backlog, add_task, change_task, assess_task", "")
-            )
-            # An expert's knowledge came later (K-uzman): two more inputs, no other word.
-            for later_input in ("knows", "sources"):
-                tool["function"]["parameters"]["properties"].pop(later_input, None)
         # Later sentences: sub-agents opened together work beside each other (K-koordinasyon);
         # when a message to an agent is for (step 4's S3).
         for later in (f" {OPENED_TOGETHER}", f" {SAME_WORK}", f" {MESSAGE_FOR}"):
@@ -269,25 +222,20 @@ def without_memory(tools):
             fn["description"] = fn["description"].replace(*by)
             # The reason for a pick came later too (slice 25c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("why", None)
-            # So did how hard the job is, and five built-in roles (slice 28a): one more
-            # input, and their five lines in the list of roles - no other word. (The tier
+            # So did how hard the job is, and the Security reviewer (slice 28a): one more
+            # input, and its line in the list of roles - no other word. (The tier
             # the Lead picks took that input's place, slice 81b.)
             tool["function"]["parameters"]["properties"].pop("tier", None)
             # And how hard its model thinks (slice 59a): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("effort", None)
             # And whose findings it carries (slice 84c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("findings_from", None)
-            for name in LATER_ROLES:
-                tool["function"]["description"] = tool["function"]["description"].replace(
-                    f"\n- {name} — {BUILTIN_ROLES[name].description}", ""
-                )
-            # And migration 0103's two experts, roles of the user's own (K-takim-duzen).
-            for topic in ("MLflow", "Databricks"):
-                tool["function"]["description"] = tool["function"]["description"].replace(
-                    f"\n- {topic} expert — Knows {topic}: carries its whole guide and answers "
-                    "from its sources.",
-                    "",
-                )
+            # And who makes a role (0.2.4): the last line.
+            fn["description"] = fn["description"].removesuffix(f"\n{ROLES_BY_THE_USER}")
+            name = "Security reviewer"
+            tool["function"]["description"] = tool["function"]["description"].replace(
+                f"\n- {name} — {BUILTIN_ROLES[name].description}", ""
+            )
     return kept
 
 

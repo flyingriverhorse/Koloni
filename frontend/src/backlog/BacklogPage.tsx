@@ -12,7 +12,7 @@ import { PanelHead, Picks, TitleForm } from './TodoParts'
 import { type Card, type Filter, PANEL, asksDone, cardId, cardsOf, inFilter, rowId, withMove } from './tree'
 import { Declined, Waiting, waitsOf } from './Waiting'
 
-export { HIVE_KEEPER_DOES, PLAN_ASK } from './AddPanel'
+export { DRAFT_DOES, PLAN_ASK } from './AddPanel'
 
 /** What To-do changes of a story; each throws ApiError, and the list is read again after it. */
 interface TreeTools {
@@ -491,8 +491,8 @@ function Cards({
       <div className="wk-list wk-calm">
         <b>No task yet</b>
         <p>
-          A task is work for later. Write one under Add to To-do, or a rough note: the Hive keeper splits it into
-          stories and tasks.
+          A task is work for later. Write one under Add to To-do, or a rough note: a model splits it into stories and
+          tasks.
         </p>
       </div>
     )

@@ -240,7 +240,7 @@ def test_an_agent_with_no_branch_is_no_candidate(make_client, wait_run, project_
         }
     )
     with client.app.state.runner._factory() as session:
-        session.add(Role(name="reader", tools=["read_file"], created_by_agent=False))
+        session.add(Role(name="reader", tools=["read_file"]))
         session.commit()
     cid = chat(client, project_dir)
     wait_run(client, cid, send(client, cid, most=2), 30)
@@ -252,6 +252,7 @@ def test_an_agent_with_no_branch_is_no_candidate(make_client, wait_run, project_
     assert "reader" not in order, order
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_wish_turns_candidates_are_held_to_the_roles_switch_on_the_work_path(
     make_client, wait_run, project_dir
 ):

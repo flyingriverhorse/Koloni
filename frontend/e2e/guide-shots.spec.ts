@@ -298,7 +298,8 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.reload() // (the plans' line over the page goes with their providers)
   await page.getByRole('button', { name: 'Memory', exact: true }).click()
   await page.getByRole('tab', { name: /^Sources/ }).click()
-  await expect(page.getByRole('article', { name: 'MLflow' })).toBeVisible()
+  await page.getByRole('button', { name: 'Add KOLONİ’s own guide' }).click()
+  await expect(page.getByRole('article', { name: 'KOLONİ guide' })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 640 })
   await picture(page, 'knowledge')
 })
@@ -352,7 +353,7 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
   })
 })
 
-test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page }) => {
+test('To-do’s rough note, split into tasks', async ({ page }) => {
   await openChat(page)
   const half = await todo(page)
   await half.getByRole('button', { name: 'A rough note' }).click()

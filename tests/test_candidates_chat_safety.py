@@ -62,6 +62,7 @@ def coder_off(client):
         session.commit()
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_wish_turns_candidates_are_held_to_the_roles_switch(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
@@ -104,7 +105,7 @@ def test_a_role_of_the_users_switched_off_and_named_in_the_message_still_opens(
     )
     # (the user's own role, made on the Agents page before the message, and off)
     with client.app.state.runner._factory() as session:
-        session.add(Role(name="parser", tools=["read_file"], created_by_agent=False, enabled=False))
+        session.add(Role(name="parser", tools=["read_file"], enabled=False))
         session.commit()
     cid = chat(client, project_dir)
     run_id = sent(client, cid, "write a parser for the logs")
@@ -118,6 +119,7 @@ MAIL = "Fix the typo in the page.\nDear team, the translator is away this week."
 WRAP = "The Translator's review found two typos. Fix them.\n\nThe user's words: go on"
 
 
+@pytest.mark.usefixtures("kept_roles")
 @pytest.mark.parametrize(
     ("content", "more", "opens"),
     [

@@ -55,8 +55,9 @@ export function RoleWords({
           onChange={e => onType({ instructions: e.target.value })}
         />
         <span id="role-instructions-note" className="choice-note">
-          Say what this role must do that a good model would not do by itself: what to hand back, what it must not
-          touch, how it knows it is done. Two or three sentences are enough.
+          Say what this role must do that a good model would not do by itself: how it tries what it reports, what to
+          hand back, what it must not touch, how it knows it is done. Two or three sentences are enough. Leave out
+          today’s files: each task names them.
         </span>
         {!words.instructions.trim() && (
           <span id="role-instructions-empty" className="choice-note" role="note">

@@ -18,7 +18,7 @@ test('📓 4 notes opens the notebook: each note with its kind, who wrote it and
   const story = {
     title: 'Şifre sıfırlama',
     notes: [
-      note('decision', 'mail by SMTP', 'Hive keeper'),
+      note('decision', 'mail by SMTP', 'KOLONİ'),
       note('file', '“mail” changed mail.py', 'KOLONİ'),
       note('result', '“mail” — done?', 'KOLONİ'),
       note('question', 'which sender address?', 'Orchestrator'),
@@ -28,7 +28,7 @@ test('📓 4 notes opens the notebook: each note with its kind, who wrote it and
   await userEvent.click(screen.getByRole('button', { name: '4 notes' }))
   const lines = screen.getAllByRole('listitem').map(line => line.textContent)
   expect(lines).toEqual([
-    `Decision mail by SMTP · Hive keeper · ${AT}`,
+    `Decision mail by SMTP · KOLONİ · ${AT}`,
     `File “mail” changed mail.py · KOLONİ · ${AT}`,
     `Result “mail” — done? · KOLONİ · ${AT}`,
     `Question which sender address? · Orchestrator · ${AT}`,

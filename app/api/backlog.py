@@ -75,8 +75,7 @@ def _told(request: Request, session: Session, project_id: str) -> None:
 def _drafter(
     session: Session, request: Request, project: Project, conversation_id: str | None = None
 ) -> list[Asked] | str:
-    """Whom "Write it with the Hive keeper" asks, in turn: each fast model the Lead may pick,
-    as the Scout's view is written (`AgentRunner._assess`), then the Lead's
+    """Whom "Split into tasks" asks, in turn: each fast model the Lead may pick, then the Lead's
     (`askers`, as "Or write it" asks) - or why nobody is asked now. The page shows the first,
     the one the request asks first."""
     if over := over_month(session):
@@ -97,7 +96,7 @@ async def read_drafter(
     conversation_id: str | None = None,
     session: Session = Depends(get_session),
 ):
-    """Who "Write it with the Hive keeper" asks first - its provider and model (None: its
+    """Who "Split into tasks" asks first - its provider and model (None: its
     default) - or why nobody is asked now."""
     found = _drafter(session, request, _project(session, project_id), conversation_id)
     if isinstance(found, str):
@@ -112,10 +111,9 @@ async def read_drafter(
 async def draft_tasks(
     project_id: str, body: BacklogDraftIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The user's rough note written as tasks by a model asked once, with no tools, as the
-    Hive keeper breaks a goal (`backlog.DRAFT`): nothing is saved - the page shows them, and
-    each is added by the user's word. What it spends is on Usage as KOLONİ itself, in this
-    project."""
+    """The user's rough note written as tasks by a model asked once, with no tools
+    (`backlog.DRAFT`): nothing is saved - the page shows them, and each is added by the user's
+    word. What it spends is on Usage as KOLONİ itself, in this project."""
     project = _project(session, project_id)
     can = _drafter(session, request, project, body.conversation_id)
     if isinstance(can, str):
@@ -146,7 +144,7 @@ async def draft_tasks(
 async def add_tree(
     project_id: str, body: TodoTreeIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The Hive keeper's draft - a goal, its stories and their tasks, as the user changed it -
+    """The draft - a goal, its stories and their tasks, as the user changed it -
     added at once by the user's word: the tasks todo, each the user's (`backlog.add_tree`)."""
     project = _project(session, project_id)
     try:

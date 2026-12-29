@@ -184,7 +184,8 @@ test('an expert’s topic and sources typed stay too', async () => {
 })
 
 test('a role dropped on another category is said and taken back while another role is read', async () => {
-  const { kept, elsewhere, onPatch } = show([lead, coder], { categories })
+  const tester = role({ id: 't', name: 'Tester', kind: 'check' })
+  const { kept, elsewhere, onPatch } = show([lead, coder, tester], { categories })
   const drop = (name: string) =>
     fireEvent.drop(within(screen.getByRole('region', { name: 'Roles' })).getByRole('region', { name }), {
       dataTransfer: { getData: () => 'library c' },

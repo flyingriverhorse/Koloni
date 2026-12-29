@@ -16,7 +16,6 @@ export const role = (over: Partial<Role>): Role => ({
   instructions: 'Be strict.',
   tools: ['list_dir', 'read_file', 'search'],
   builtin: true,
-  created_by_agent: false,
   models: null,
   provider_id: null,
   model_id: null,

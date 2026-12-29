@@ -76,6 +76,19 @@ export async function branchOf(page: Page, cid: string, name: string): Promise<s
   return branch
 }
 
+/** A role of the user's own, there for one spec: `dropRole` takes it away again. */
+export async function addRole(request: APIRequestContext, name: string, kind: string, tools = ['read_file']) {
+  const made = await request.post('/api/roles', { headers: OWN, data: { name, tools } })
+  const { id } = (await made.json()) as { id: string }
+  expect((await request.patch(`/api/roles/${id}`, { headers: OWN, data: { kind } })).ok()).toBe(true)
+}
+
+export async function dropRole(request: APIRequestContext, name: string) {
+  const all = (await (await request.get('/api/roles')).json()) as { id: string; name: string }[]
+  for (const role of all.filter(one => one.name === name))
+    expect((await request.delete(`/api/roles/${role.id}`, { headers: OWN })).ok()).toBe(true)
+}
+
 /** K-bilgi: a knowledge of the e2e's project taken off its Knowledge page (and its roles), by its topic. */
 export async function dropKnowledge(request: APIRequestContext, topic: string) {
   const made = await request.post('/api/projects', { data: { root_path: PROJECT_DIR }, headers: OWN })

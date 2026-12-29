@@ -35,6 +35,8 @@ from tests.test_backlog_auto import run_todo
 from tests.test_chat_flow import text
 from tests.test_spawn import call, spawn, step
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
 

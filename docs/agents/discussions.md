@@ -4,7 +4,7 @@ In a discussion several agents talk one question through in rounds, and nobody c
 
 ## Who starts one
 
-You cannot start one yourself. Ask the Orchestrator: "have the Architect and the Database engineer discuss it". Any agent
+You cannot start one yourself. Ask the Orchestrator: "have the Researcher and a Coder discuss it". Any agent
 whose role has the **Discussions** tile can open one.
 
 - It invites 1 to 5 agents or roles, for 1 to 20 rounds (3 unless it says otherwise), and speaks last in each round.

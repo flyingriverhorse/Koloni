@@ -50,11 +50,19 @@ def test_what_was_added_in_one_moment_stands_in_the_order_it_was_added(client, p
         session.execute(update(ProjectKnowledge).values(created_at=now()))
         session.commit()
     listed = client.get(f"/api/projects/{pid}/knowledge").json()
-    # (Databricks and MLflow come with KOLONİ, before what is added here.)
     assert [one["knowledge"]["topic"] for one in listed][-len(topics) :] == topics
 
 
+def of_every_project(client) -> None:
+    """A knowledge as a ready expert that was kept, or one made in a chat with no folder, left it."""
+    with client.app.state.session_factory() as session:
+        sources = ["https://mlflow.org/docs/latest/"]
+        session.add(ProjectKnowledge(topic="MLflow", sources=sources, max_pages=500))
+        session.commit()
+
+
 def test_knowledge_is_the_projects_and_many_roles_use_it(client, project_dir):
+    of_every_project(client)
     pid = _pid(client, project_dir)
     assert client.post(f"/api/projects/{pid}/knowledge", json=PAY).status_code == 403
     row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
@@ -93,10 +101,9 @@ def test_knowledge_is_the_projects_and_many_roles_use_it(client, project_dir):
         == 200
     )
     listed = {one["id"]: one for one in client.get(f"/api/projects/{pid}/knowledge").json()}
-    # (The ready experts' knowledge is every project's: on its page too.)
+    # (One of every project is on its page too.)
     assert {one["knowledge"]["topic"]: one["project_id"] for one in listed.values()} == {
         "MLflow": None,
-        "Databricks": None,
         "Pay": pid,
     }
     assert [(one["name"], one["mode"]) for one in listed[row["id"]]["used_by"]] == [
@@ -453,6 +460,7 @@ def test_full_is_one_of_a_scope_and_the_projects_own_wins(client, project_dir, t
     from app.db.models import Role
     from app.memory import knows
 
+    of_every_project(client)
     made = expert(
         client,
         project_dir,
@@ -920,21 +928,10 @@ def test_a_knowledges_pages_are_read_once_until_it_learns_again(monkeypatch, pro
     assert knowledge.lookup(root, known, "the alias champion") and len(read) == 4
 
 
-def test_a_projects_knowledge_never_shares_every_projects_folder(
-    make_client, wait_run, project_dir
-):
-    from tests.test_spawn import begin, new_role
-
-    client, _model = make_client(
-        {
-            "Lead": [
-                new_role("Flow expert", READS, knows="MLflow", sources=["docs/a.md"]),
-                text("done"),
-            ]
-        }
-    )
+def test_a_projects_knowledge_never_shares_every_projects_folder(client, project_dir):
+    of_every_project(client)
     pid = _pid(client, project_dir)
-    flow = {"topic": "mlflow", "sources": ["docs/a.md"]}  # (the ready MLflow expert's folder)
+    flow = {"topic": "mlflow", "sources": ["docs/a.md"]}
     added = client.post(f"/api/projects/{pid}/knowledge", json=flow, headers=OWN)
     assert added.status_code == 422 and "keeps its guide in .koloni/knowledge/mlflow" in added.text
     made = client.post(
@@ -947,14 +944,6 @@ def test_a_projects_knowledge_never_shares_every_projects_folder(
         },
     )
     assert made.status_code == 422
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make a flow expert")
-    wait_run(client, cid, run_id)
-    created = next(
-        one
-        for one in client.get(f"/api/conversations/{cid}").json()["tool_calls"]
-        if one["name"] == "create_role"
-    )
-    assert "keeps its guide in .koloni/knowledge/mlflow" in created["result"]
     assert "Flow expert" not in [r["name"] for r in client.get("/api/roles").json()]
 
 
