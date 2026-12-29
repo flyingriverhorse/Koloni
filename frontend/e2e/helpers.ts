@@ -641,8 +641,11 @@ export async function answerAsk(scope: Locator, choice = 'Leave it') {
 
 /** A card's Discard, and its yes: work that is nowhere else is asked about once more. */
 export async function discard(card: Locator) {
-  await card.getByRole('button', { name: 'Discard', exact: true }).click()
-  await card.getByRole('button', { name: 'Discard it' }).click()
+  // (An answer that ends in between draws the card anew, and its question is gone: asked again.)
+  await expect(async () => {
+    await card.getByRole('button', { name: 'Discard', exact: true }).click()
+    await card.getByRole('button', { name: 'Discard it' }).click({ timeout: 2_000 })
+  }).toPass()
 }
 
 /** The tabs over the middle: Canvas, Workspace, then a file each. */

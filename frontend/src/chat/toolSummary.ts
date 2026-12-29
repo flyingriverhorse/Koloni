@@ -73,7 +73,7 @@ export function toolSummary(call: Summed): string {
   const args = argsOf(call.arguments)
   if (!args) return name
   const said =
-    notAskedOrNamed(call, args) ?? agentCall(call.name, args) ?? lookupCall(call.name, args) ?? screenCall(call, args)
+    ownOrNotAsked(call, args) ?? agentCall(call.name, args) ?? lookupCall(call.name, args) ?? screenCall(call, args)
   if (said !== null) return said
   // A note is named by its subject; its words are in the call itself.
   if (call.name === 'remember')
@@ -163,7 +163,7 @@ function skillCall(call: Summed): string | null {
 }
 
 /** A question not asked, a skill, or what was read or searched for. */
-const notAskedOrNamed = (call: Summed, args: Args): string | null =>
+const ownOrNotAsked = (call: Summed, args: Args): string | null =>
   notAsked(call, args) ?? skillCall(call) ?? lookedUp(call, args)
 
 /** A call's arguments; null where they are not an object. */
