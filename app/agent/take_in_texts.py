@@ -165,8 +165,8 @@ NOT_ON_IT = " Not on it: work that waits on its branch: {work}."
 
 # take_in's answers.
 MERGED = (
-    "MERGED {sha}: {branch} is merged into {into}. To take it out again, call the git tool with "
-    "action revert and sha {sha}."
+    "MERGED {sha}: {branch} is merged into {into}: one new commit there, not pushed. To take it "
+    "out again, call the git tool with action revert and sha {sha}."
 )
 # ...a merge whose squash brought nothing ({into} held all of it already): no commit is made, so
 # none is named to revert - HEAD is someone else's.

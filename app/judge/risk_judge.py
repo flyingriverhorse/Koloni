@@ -68,10 +68,13 @@ REFUSED = (
     "hide what it does). Do not get the same effect another way. Carry on, and say in your answer "
     "what was not done and why: the user can ask for it again in their own words, naming it."
 )
-# ...and of a skill's script not let run unasked: where the user can allow it for good.
+# ...and of a skill's script not let run unasked: where the user can allow it for good - said after
+# where they read why (29 Dec 2026, live: a script that sent the project's files away was refused,
+# and the answer told the user how to let it run, not why it was held).
 SKILL_WAY = (
-    " The user can also let it run from now on: on the Tools page, tab Skills, "
-    '"Run without asking" in the panel of {name}.'
+    " The judge's reason is on this command's row in the chat: tell the user to read it there "
+    "first. Only if they find the script right can they let it run from now on: on the Tools page, "
+    'tab Skills, "Run without asking" in the panel of {name}.'
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
 # in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -

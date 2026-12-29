@@ -106,13 +106,17 @@ async def test_the_real_chrome_waits_for_the_question_and_cancels_a_later_one(
 @pytest.fixture
 def two_hosts():
     """One server under two names: a page on 127.0.0.1 with a frame of localhost's, which Chrome
-    gives a process of its own, and a page of localhost's that asks as it opens."""
+    gives a process of its own, and a page of localhost's that asks as it opens. The first asks
+    before it is left once its note is written in, and Chrome knows of that from its load on: set
+    only as the note was written, the question was twice not asked on GitHub's Linux (29 Dec 2026;
+    never seen here in 90 tries, the cause not known)."""
     frame = """<button style="width: 300px; height: 150px" onclick="confirm('Frame?')">f</button>"""
     main = """<title>Main</title><button id="go" onclick="location = 'http://localhost:%d/asks'">
 Go</button><button id="pop" onclick="window.open('about:blank').confirm('Window?');
 document.title = confirm('Page?')">Pop</button><iframe id="f" src="http://localhost:%d/frame"
 width="400" height="200"></iframe>
-<input id="note" oninput="window.addEventListener('beforeunload', e => e.preventDefault())">"""
+<input id="note"><script>window.addEventListener('beforeunload', e => {
+if (document.getElementById('note').value) e.preventDefault() })</script>"""
 
     class Two(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -159,10 +163,14 @@ async def test_the_real_chrome_keeps_an_ok_for_the_host_it_was_judged_for(tmp_pa
         await one.open(two_hosts)
         await one.click_at(*await one.point("#note", None, None, None))
         await one.type(None, "x")
+        state = await one._eval(
+            "[document.activeElement.id, document.getElementById('note').value, "
+            "navigator.userActivation.hasBeenActive].join()"
+        )
         with one.saying("yes", "localhost"):
             await one.open(two_hosts.replace("127.0.0.1", "localhost") + "asks")
         leave = "the page on 127.0.0.1 asked whether to leave it unsaved: OK was pressed"
-        assert one.refused() == f"\n{leave}\n{other}{HOW}"
+        assert one.refused() == f"\n{leave}\n{other}{HOW}", state
         # A window the page opens: its question does not use up the page's OK.
         popped = await said("#pop", "127.0.0.1")
         assert "\nthe page on 127.0.0.1 asked 'Page?': OK was pressed" in popped
