@@ -116,6 +116,7 @@ test('a server on this machine has a Server tab that shows the ready command, th
       .map(o => o.textContent),
   ).toEqual(['None (-m not given)', ...server().models])
   expect(within(panel).getByLabelText('Context (-c)')).toHaveValue('82000')
+  expect(within(panel).getByLabelText('Context (-c)')).toBeVisible()
   expect(within(panel).queryByRole('button', { name: 'Stop' })).toBeNull()
   // A change is what runs: kept first, then started.
   await userEvent.selectOptions(model, 'models\\small.gguf')
@@ -137,6 +138,13 @@ test('a server on this machine has a Server tab that shows the ready command, th
   expect(onRunLocalServer).toHaveBeenLastCalledWith('stop', undefined)
   expect(within(panel).getByRole('status')).toHaveTextContent('Stopped')
   expect(within(panel).getByRole('button', { name: 'Start' })).toBeInTheDocument()
+})
+
+test('where none of its values is set, they are folded', async () => {
+  const onLocalServer = vi.fn().mockResolvedValue(server({ args: ['--port', '8080', '--jinja'] }))
+  render(<ModelsPage providers={[provider()]} picked="server:p1" {...handlers()} onLocalServer={onLocalServer} />)
+  expect(await screen.findByLabelText('Program')).toBeVisible()
+  expect(screen.getByLabelText('Context (-c)')).not.toBeVisible()
 })
 
 test('while it runs it is read again every few seconds; a model not in the folder stays a choice', async () => {

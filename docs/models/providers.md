@@ -226,5 +226,5 @@ frame reads it again, without calling a model; only a Claude Code that does not 
 ## A model server on this machine: the Server tab
 
 The **Server** tab starts and stops your own llama.cpp `llama-server`. "It starts only when you press Start, and stops
-when KOLONİ closes. No agent can start it; Start runs exactly what is shown here." The steps are in
+when KOLONİ closes. No agent can start it; Start runs exactly what is set here." The steps are in
 [Set up a local model](setup-local.md#starting-the-server-from-koloni).
