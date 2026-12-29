@@ -859,6 +859,31 @@ def test_a_file_the_branchs_own_new_rule_ignores_holds_no_take_in(make_client, w
     assert "only-a-test-key" not in git(shop, "log", "-p", "--all")
 
 
+def test_a_file_its_agent_took_out_of_git_under_its_own_new_rule_goes_out_of_the_project(
+    make_client, wait_run, shop
+):
+    """A review's: `git rm` and a rule over its folder - the rule alone came in, unsaid."""
+    (shop / "conf").mkdir()
+    (shop / "conf/db.json").write_text("{}\n", encoding="utf-8")
+    git(shop, "add", "conf")
+    git(shop, "commit", "-qm", "conf")
+    ignore = ".env\nlocal.json\nmore/\nconf/\n"
+    coder = [
+        does("run_command", {"command": "git rm -q conf/db.json"}, "g"),
+        does("read_file", {"path": ".gitignore"}, "r"),
+        does("write_file", {"path": ".gitignore", "content": ignore}, "i"),
+        text("Done."),
+    ]
+    lead = [opens(), take(id="t"), text("done")]
+    client, cid, _run_id = ran(make_client, wait_run, shop, coder, lead=lead)
+    said = result_of(model_of(client), "t")
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied", said
+    assert [one["path"] for one in merge["files"]] == [".gitignore", "conf/db.json"]
+    assert "conf" not in result_of(model_of(client), "s").partition("Left out")[2]
+    assert git(shop, "ls-files", "conf") == "" and not (shop / "conf/db.json").exists()
+
+
 @pytest.mark.parametrize("name", [".env", ".npmrc"])
 def test_an_agents_own_env_alone_is_said_and_a_key_file_still_holds(
     make_client, wait_run, shop, name
