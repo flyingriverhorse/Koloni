@@ -269,11 +269,6 @@ KOLONI_GUIDE = "koloni-guide:"
 KOLONI_DOCS = REPO_ROOT / "docs"
 
 
-def is_koloni_guide(known: dict) -> bool:
-    """Whether it is KOLONİ's own guide (its only source `KOLONI_GUIDE`)."""
-    return known.get("sources") == [KOLONI_GUIDE]
-
-
 def _read_from(root: str, source: str) -> tuple[str, str, str | None]:
     """Where a source of files is read: the root, the source in it and the only ending read -
     KOLONİ's guide's, its docs/ and only its Markdown; any other, the project's."""

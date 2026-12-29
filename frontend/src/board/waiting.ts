@@ -1,4 +1,3 @@
-import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
 import type { Board, Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
 
@@ -30,14 +29,6 @@ export function standingOf(on?: BoardConversation): 'waits' | 'working' | Run['s
   const turn = on.turn
   if (on.agents.length > 0 || (turn && !TERMINAL.has(turn.status))) return 'working'
   return turn?.status ?? null
-}
-
-/** How it stands, in the words and colour the rest of the app uses: its row in the list, its tab (slice 86d). */
-export function standingSaid(on?: BoardConversation): readonly [label: string, color: string] | null {
-  const standing = standingOf(on)
-  if (!on || !standing) return null
-  if (standing === 'waits') return [`${WAITS} · ${waitCount(on)}`, AGENT_STATUS.waiting_approval[1]]
-  return AGENT_STATUS[standing === 'working' ? 'running' : standing]
 }
 
 /** What waits for the user in every conversation of the project, and on its backlog: the rail's badge. */

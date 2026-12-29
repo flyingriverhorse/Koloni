@@ -774,11 +774,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         with self._factory() as session:
             return "" if app_settings(session).full_auto_judge else JUDGE_OFF
 
-    def _watched(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the user watches this turn: not a To-do task's - where the judge decides in
-        place of a card (the list's own, a read outside the project)."""
-        return ctx.run_id not in self._todo_turns
-
     def _push_judged_on(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a push in `ctx`'s turn goes the push question's way (`_push_goes`): in a chat
         with a project - whatever Full auto's judge's switch says (the push question is a push's

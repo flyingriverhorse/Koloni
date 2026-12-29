@@ -90,9 +90,6 @@ export function toFront(window: Element) {
   window.setAttribute('data-front', '')
 }
 
-/** A window that opens comes to the front: its `ref` (one function, so only as it opens). */
-export const inFront = (window: Element | null) => void (window && toFront(window))
-
 /** A part of the stage, from its top left corner. */
 export interface Area {
   left: number
