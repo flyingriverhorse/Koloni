@@ -74,13 +74,14 @@ written to sell: that is why its pages stand beside it. It opens no model that i
 
 1. Press **Add a provider** and say what you have: **Claude Code**, **Codex** or **GitHub Copilot**, a key for **Anthropic** or
    **Another service**, or **Your own model server**. agy is under **Experimental**.
-2. Fill in what it needs: an **Address**, an **API key**, or nothing at all for a CLI, whose fields are folded under
-   **More settings (optional)**. "Keys are kept in plain text in KOLONİ's local database on this machine."
+2. Fill in what it needs: an **Address**, an **API key**, a **Default model**, or nothing at all for a CLI. The rest is folded
+   under **More settings (optional)**. "Keys are kept in plain text in KOLONİ's local database on this machine."
 3. Press **Add provider**. A CLI goes on at its [Setup box](setup-cli.md#the-setup-box).
 4. Press **Test** on its **Connection** tab.
 5. Give its models a [tier](tiers.md), so that there is a next one where a model cannot run.
 
-The provider marked **default** is the one a new chat runs on.
+The provider marked **default** is the one a new chat runs on. On a fresh install KOLONİ gives that place, once, to the first
+CLI that is ready; after that only you change it, with **Make default**.
 
 ## A provider's settings { #the-provider-window }
 

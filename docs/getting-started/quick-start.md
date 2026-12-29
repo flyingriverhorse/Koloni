@@ -4,7 +4,8 @@ From nothing to a first finished piece of work, in five steps.
 
 ## 1. Install and start { #1-install-and-start }
 
-You need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/), Python 3.12, 3.13 or 3.14, and Node.js 24.
+You need [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/), Python 3.12, 3.13 or 3.14, and
+[Node.js](https://nodejs.org/en/download) 24.
 Open a terminal where KOLONİ's folder should go, and run:
 
 === "Windows (PowerShell)"
@@ -33,6 +34,9 @@ Open a terminal where KOLONİ's folder should go, and run:
     .venv/bin/python -m app.main
     ```
 
+"Running scripts is disabled on this system"? See [When Windows refuses
+npm](install.md#windows-refuses-npm).
+
 The last line starts KOLONİ. It prints a link and opens it in your browser:
 
 ```
@@ -43,33 +47,50 @@ Keep that window open while you use KOLONİ; Ctrl+C in it stops KOLONİ. If no p
 You need the link once in each browser; after that `http://127.0.0.1:8790` is enough, also after a restart.
 For Docker, another port, or where your data goes, see [Install](install.md).
 
-The canvas now shows **First steps**: a provider, a folder, a message. The step you are on has a button.
+The page now shows **First steps**: a model, a folder, a first job. Only the step you are on is open. (**Help** › **Show the
+first steps** brings them back once hidden.)
 
-## 2. Add a model { #2-add-a-model }
+## 2. An AI model { #2-add-a-model }
 
-A **provider** is where a model runs. KOLONİ starts with one called **Local**: a model server on this computer, at
-`http://127.0.0.1:8080/v1`. If yours answers there, this step is done already. If not, take the way that fits you:
+KOLONİ is free; the AI model behind it comes from you. KOLONİ looks by itself for what is on this computer, and the first
+step says what it found:
 
-- **Claude Code or Codex, installed before KOLONİ's first start:** it is on the list already. Go on below.
-- **Another CLI, or one installed later:** press **Add a provider**, pick it and press **Add provider**. Its **Setup** box shows the command for what is missing.
-- **An API key or another model server:** press **Add a provider** and pick **Anthropic** (your key and a **Default
-  model**), **Another service** or **Your own model server** (its **Address**, and a key if it needs one). Press **Add
-  provider**.
+- **"Claude Code is ready. New chats run on it, with your own plan."** Nothing to do. The same goes for Codex.
+  **Change** picks something else.
+- **"Claude Code is installed, but not signed in."** Press **Open a terminal to sign in**. A window opens with Claude Code's
+  own sign-in already typed in (Codex works the same). You sign in there yourself; KOLONİ never does it for you. Come back
+  to the page, and the step is done. Where no window can be opened, the command stands there with **Copy**.
+- **"What do you already have?"** Nothing was found. Pick one:
+    - **A subscription** (Claude, ChatGPT, GitHub Copilot or Google): pick your plan's program and press **Add provider**.
+      Its **Setup** box shows the command for what is missing.
+    - **An API key**: pick **Anthropic** or **Another service**, give the key and a **Default model** (and the
+      **Address** of another service), and press **Add provider**.
+    - **Neither**: run a model on this computer. It needs a strong graphics card;
+      [a model server](../models/setup-local.md) says how.
 
-**Then make it the one new chats run on.** First steps says that Local isn't answering and offers another provider: press
-**Use … for new chats**. Or open the **Settings** of yours on the **Models** page and press **Make default** on its
-**Connection** tab. **Test** beside it checks it.
+    Once it is ready, a button at the top of the **Models** page leads on: **Now choose a folder**.
 
-![First steps on the canvas: Local isn't answering, and new chats run on it; Claude Code is set up too, with the button Use Claude Code for new chats](../images/first-steps.png)
+![First steps on the canvas: Claude Code is ready, new chats run on it with your own plan, with Change beside it; under it Where should the work happen?, with Choose a folder and Make me an empty one](../images/first-steps.png)
 
-*First steps, where Local does not answer.*
+*First steps, where Claude Code is ready.*
 
-Sign in to a CLI in your own terminal; KOLONİ never signs in for you. What it uses counts against your plan.
+On a fresh install KOLONİ makes the first CLI that is ready the one new chats run on, once. After that only you change it:
+in First steps, or with **Make default** in a provider's **Settings** on the **Models** page.
+
+What an agent does counts against your plan or key.
 
 ## 3. Choose a folder { #3-choose-a-folder }
 
-Press **+** over the canvas, then **Choose a folder on this computer**, and pick a project your agents may work in. For a first
-try, take a small one. (**Chat without a folder** only talks: no files, no commands.)
+**Where should the work happen?**
+
+- **Choose a folder**: pick a project your agents may work in. For a first try, take a small one.
+- **Make me an empty one**: give it a name. The page shows where it is made before you press **Make it**. A folder that is
+  there already is never touched.
+
+Your files stay where they are. KOLONİ keeps a history of the folder with git, so that changes can be taken back, and saves
+your files into that history first.
+
+Later, **+** over the canvas opens another folder. (**Chat without a folder** there only talks: no files, no commands.)
 
 ??? note "If the folder is not a git repository yet"
 
@@ -83,7 +104,8 @@ try, take a small one. (**Chat without a folder** only talks: no files, no comma
 
 ## 4. Ask for something { #4-write-your-first-message }
 
-Write this in the message box and press **Send**:
+**What would you like done?** shows three small jobs. Press one and it is put in the message box; nothing starts before you
+press **Send**. Or write your own. This one shows how a team works:
 
 > Have a Coder add a README that explains how to run this project. I'll look first.
 
@@ -95,7 +117,8 @@ Orchestrator's answer may end while the Coder works. You can go on writing; the 
 
 !!! warning "What runs without asking you"
 
-    A new chat is at **Full auto**, named beside the message box. Agents change files and run commands without asking. A
+    A new chat is at **Full auto**, named beside the message box; until your first answer a line over the box says what
+    that means. Agents change files and run commands without asking. A
     second model, Full auto's judge, looks first at what leaves the ordinary, and refuses what it finds risky. A Claude
     Code, Codex or Copilot you added runs **Native**, on [its own check](../models/setup-cli.md#how-it-runs) instead.
     Neither is a wall: see [Permission levels](../use/permissions.md).
@@ -121,7 +144,7 @@ Your first piece of work is done. Changed your mind? Say "take that back", and t
     - Git can hold no branch here (no commit yet, or a very large project). Then agents write in your folder too.
     - Something was refused. Its row says why; to have it done, [ask again in your own
       words](../use/permissions.md#not-done-this-turn).
-    - The answer failed. The error says what to do next; see [Troubleshooting](../troubleshooting.md#when-a-turn-fails).
+    - The answer failed. The error says what to do next, and with no model leads back to the first step; see [Troubleshooting](../troubleshooting.md#when-a-turn-fails).
 
 What waits for you is counted at **Work** on the left rail, also while you do something else.
 

@@ -8,16 +8,28 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
+- **First steps**: a CLI that is installed but not signed in says so, and **Open a terminal to sign in** opens a window with its own sign-in typed in (Claude Code and Codex). You sign in there yourself, and the step completes when you come back. Where no window can be opened, the command stands there to copy ([docs](getting-started/quick-start.md#2-add-a-model)).
+- **First steps**: **Make me an empty one** makes a new, empty folder to start in, and shows where before you press ([docs](getting-started/quick-start.md#3-choose-a-folder)).
+- **First steps**: three small first jobs fill the message box; you send them yourself ([docs](getting-started/quick-start.md#4-write-your-first-message)).
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
 
 ### Changed
 
+- **First steps** says how your model really stands: ready, not signed in, not installed, or could not be checked. A step is done only when it is so, and a message that failed ticks nothing. With no model it asks one question, "What do you already have?", and opens only that part of the Models page ([docs](getting-started/quick-start.md#2-add-a-model)).
+- **Models**: on a fresh install, KOLONİ makes the first CLI that is ready the one new chats run on, once, and says so with **Change** beside it. An existing installation keeps its default ([docs](getting-started/quick-start.md#2-add-a-model)).
+- **Models**: adding a service asks only for its name, address, key and model; the rest is under **More settings (optional)**. Once a model is ready, a button there leads on to the first steps.
+- **Chat**: "is ready" over the message box is said only when the model is ready; otherwise it says what is missing and leads there. Until your first answer, a plain sentence says what Full auto means, in place of the red mark.
+- **On a phone**: the first steps stand in the chat, not behind the Canvas tab.
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](models/setup-cli.md#the-setup-box)).
 
 ### Fixed
 
+- **First steps** no longer offers a provider that cannot be used as the way out.
+- **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
+- **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.
+- **Install guide**: what to do when Windows refuses `npm` or the update script ([docs](getting-started/install.md)).
 - **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.

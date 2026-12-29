@@ -51,7 +51,8 @@ Then run it again.
 
 **"{Provider} isn't answering at {address}."**
 : The model server does not answer. Start it (one on this computer: Models → the provider → **Server**), or press **Pick
-  another model**. **Details** lists each provider that is down; **✕** hides the bar until something else goes wrong.
+  another model**. A message that failed for this has **Set up an AI model**, which leads to the first
+  steps. **Details** lists each provider that is down; **✕** hides the bar until something else goes wrong.
 
 **"{Role} can't run: {why}"**
 : The role's model is not one its provider may run, or the provider cannot be opened here. Pick another model for the role

@@ -56,6 +56,8 @@ A chat's own settings stand where they are used ([a chat's own settings](../sett
     - A message that was queued when KOLONİ restarted stays as "Not sent: KOLONİ restarted", with **Send**.
     - On GitHub Copilot's `auto` or `fusion` the line names the model Copilot picked last ("fusion → gpt-6-luna"), with
       its reason in the tooltip.
+    - "Orchestrator is ready" means its model is there. Else the line says what is missing, such as "Claude Code is not
+      signed in"; press it for the [first steps](../getting-started/quick-start.md#2-add-a-model).
     - While an answer runs, the line shows for how long, the tokens written and the tier or model. What is not known is
       left out: a CLI that does not tell its tokens shows none.
     - In a narrow chat some words are left out or become icons. The permission level always shows its name.
