@@ -118,12 +118,13 @@ LOOKS = {
 
 
 # How much of a line KOLONİ's parsers read (A7 of the s3a fix round: they are quadratic on some
-# lines - a 16 KB `a|a|a…` took ~8 s in each look, on the event loop): as much as the judge is shown
-# (`risk_judge.MOST_COMMAND_CHARS`); a longer line is told so, and asked.
+# lines - a 16 KB `a|a|a…` took ~8 s in each look, on the event loop; 29 Dec 2026: 14 s in two of
+# them, a script in a here-string 4.5 s). A longer line is told so, and asked: the judge is shown
+# more of it (`risk_judge.MOST_COMMAND_CHARS`).
 MOST_READ = 4000
 TOO_LONG = (
-    "KOLONİ could not read this line whole: it is {length} characters long, and its own look read "
-    "the first {most}"
+    "KOLONİ's own look read the first {most} characters of this line, which is {length} long: what "
+    "stands after them is read by you alone, in the command as it is shown"
 )
 
 

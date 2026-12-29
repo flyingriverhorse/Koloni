@@ -32,7 +32,7 @@ MOST_TRACKED = 512
 FOLLOW_SECONDS = 2.0
 # What the judge is shown of the list - its first links, each name and place cut, then how many
 # more - and of a lead: both together stay under the command's own limit
-# (`risk_judge.MOST_COMMAND_CHARS`), which `LEADS_UNASKED` holds them to.
+# (`risk_judge.SHORT_CHARS`), which `LEADS_UNASKED` holds them to.
 MOST_SHOWN = 10
 SHOWN_CHARS = 200
 LEAD_CHARS = 1000

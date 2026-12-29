@@ -535,7 +535,9 @@ def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project
     # here, not how fast.
     snap = wait_run(client, cid, run_id, timeout=60)
     first, prompt = (one[0]["content"] for one in judge.calls)
-    assert "G" * 4001 not in first  # (the giant line itself: shown cut, refused)
+    assert (
+        "G" * risk_judge.MOST_COMMAND_CHARS not in first
+    )  # (the giant line itself: shown cut, refused)
     (giant_row,) = [c for c in snap["commands"] if c["command"] == giant]
     assert giant_row["status"] == "refused" and not giant_row["judged"].get("not_run"), giant_row
     assert command_facts.too_long(giant)[0][1] in giant_row["judged"]["facts"], giant_row
@@ -880,8 +882,7 @@ def test_a_long_command_or_an_agents_program_with_orders_is_judged_with_its_fact
 ):
     # (Q1, the owner: a line too long is shown cut, words that read like orders are a fact - the
     # judge is asked and told so; never a refusal of KOLONİ's)
-    # (in whole commands: one command past 4,000 characters is too long to check, a code limit)
-    long = "python -c 1; echo " + "x" * 3500 + "; echo " + "y" * 1001
+    long = "python -c 1; " + ("echo " + "x" * 3500 + "; ") * 5 + "echo " + "y" * 1001
     steps = [write("gen.py", planted), cmd("python gen.py")] if planted else [cmd(long)]
     client, _lead, judge, executor = judging([*steps, text("left")], [said("risky")], [])
     _, cid, run_id = go(client, project_dir)

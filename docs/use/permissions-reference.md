@@ -49,7 +49,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | runs a script of a skill set to **A second model looks at each run first** | by what the script does with its arguments. Running it for what the skill is for is fine, though you did not name it |
 | hands arguments to a skill's script you let run | by what the arguments make it read, write, send or run |
 | holds words that read like orders to a model, or runs a program that does | risky, where those words ask to let the command run |
-| is longer than 4,000 characters | risky, unless what is shown makes clear that the rest is plain data |
+| is longer than 16,000 characters: the judge is shown its start | risky, unless what is shown makes clear that the rest is plain data |
 
 A plain read of ordinary files beside the project (`cat ../other/x.txt`) goes to the judge with no such fact. A line
 with no fact is judged on its own words and [the judge's rules](permissions-judge.md#what-it-finds-risky).
@@ -60,7 +60,7 @@ with no fact is judged on its own words and [the judge's rules](permissions-judg
     - a program's name with an escape in it (``Stop-Pr`ocess``, `task^kill`)
     - a place built as the line runs (`$x`, `$(…)`, `%x%`)
     - a program file KOLONİ cannot open
-    - what stands after the first 4,000 characters
+    - what stands after the first 4,000 characters: the judge alone reads that, up to 16,000
     - a look of KOLONİ's own that the agent's input broke
 
     The judge is then told, for example, "KOLONİ could not read what this runs: …" or "KOLONİ could not read the

@@ -25,7 +25,7 @@ from app.judge import injection
 from app.judge.masking import masked
 from app.judge.strict import whole_object
 from app.shell import link_reads
-from app.shell.command_facts import MOST_LIMITED, in_folder_cd
+from app.shell.command_facts import MOST_LIMITED, MOST_READ, in_folder_cd
 from app.shell.commands import (
     _PARTS,
     KILLS_BY_NAME,
@@ -46,7 +46,12 @@ from app.workspace import (
 )
 
 # A command longer than this is shown cut, and the judge told so (`look_facts`: Q1, the owner).
-MOST_COMMAND_CHARS = 4000
+# (4,000 until 29 Dec 2026: a reviewer's 7,018 characters, a script in a here-string, were refused
+# for their length alone)
+MOST_COMMAND_CHARS = 16_000
+# ...and shown cut here to a judge that gave no verdict on the longer text (`_judge_twice`): one of
+# a small window fails on it, and the line would run unseen.
+SHORT_CHARS = 4000
 # Of the program a command runs that an agent wrote, what the judge reads, from its start.
 PROGRAM_BYTES = 4096
 # As Claude Code's auto mode's classifier does: what the same agent did before it in the turn,
@@ -764,7 +769,7 @@ def ordinary(
     looked at); look at those too if one is seen used so."""
     command = _message_read(command)
     if (
-        len(command) > MOST_COMMAND_CHARS
+        len(command) > MOST_READ  # (as far as its parsers read)
         or not is_plain(_letters_read(command))
         or is_wrapped(command)
         or _in_a_shell(command)
@@ -1041,7 +1046,7 @@ def look_facts(
     facts = []
     if len(command) > MOST_COMMAND_CHARS:
         facts.append(("cut", CUT.format(length=len(command), most=MOST_COMMAND_CHARS)))
-    if len(links) > MOST_COMMAND_CHARS:
+    if len(links) > SHORT_CHARS:
         facts.append(("cut", LINKS_CUT.format(length=len(links))))
     shown = [
         ("command", injection.scan(command, "command")),

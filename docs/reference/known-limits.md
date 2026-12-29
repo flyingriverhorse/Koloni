@@ -20,7 +20,8 @@ ordinary. It is a net, not a wall:
   [what never runs](../use/permissions.md#what-never-runs).
 - **Text can sway it.** Text aimed at the judge in a command, a program or an agent's earlier action may work. It never
   sees what a tool gave back (a file, a page, an output) but for a script of the project a command runs, and an agent can copy such text into what it writes.
-- **It sees only a part.** It reads the first 4,000 characters of a command, the first 4 KB of a script (one an
+- **It sees only a part.** It reads the first 16,000 characters of a command (the first 4,000 where it
+  gave no answer on more), the first 4 KB of a script (one an
   agent wrote, one git has or your measure's), and the agent's last 8 actions, 300 characters of each. It does not see what a program imports, a tool the agent changed
   without writing it, or a file made by a command (`cp x.txt x.py`, `tar`, `git clone`, a download).
 - **Tests and builds run an agent's code with no judge.** `pytest`, `cargo build` and the like load a `conftest.py`, a test

@@ -36,27 +36,33 @@ class JudgeRoomMixin:
         return vars(self).setdefault("_judge_refusals", no_room.Refusals())
 
     async def _judge_chain(
-        self: "AgentRunner", ctx: Ctx, judges: list[tuple[Ctx, str | None, str]], asked: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        judges: list[tuple[Ctx, str | None, str]],
+        asked: str,
+        shorter: str = "",
     ) -> tuple[dict | None, str, dict, list[str]]:
         """`asked` put to `judges` (`_judges_now`) in turn - the next only where one's provider
         refused it for want of room (each in this turn, or remembered from a refusal of the last
         minutes: `_refusals`, not asked again till then). The first that does not so refuse decides:
         its verdict, or - none in two tries (`_judge_twice`) - why ("" where it gave one), the card.
         Also who answered as the record says it ({"model"}, and "instead_of" the first where
-        another answered) and the providers that refused. A provider that answers is forgotten in
+        another answered; "shorter" where its verdict is on `shorter`, `_judge_twice`'s) and the
+        providers that refused. A provider that answers is forgotten in
         `_refusals`. A command that only confuses or fails the first judge never reaches another."""
         refused: list[str] = []
         for at, (asking, mode, provider_id) in enumerate(judges):
             if self._refusals.holds(provider_id, datetime.now(UTC)):
                 refused.append(asking.provider or "")
                 continue
-            got, why, room = await self._judge_twice(ctx, asking, mode, asked)
+            got, why, room = await self._judge_twice(ctx, asking, mode, asked, shorter)
             if "refused" in room:
                 self._refusals.noted(provider_id, room["refused"], datetime.now(UTC))
                 refused.append(asking.provider or "")
                 continue
             self._refusals.answered(provider_id)
-            answered = {"model": f"{asking.provider} · {asking.model_name}"}
+            answered: dict = {"model": f"{asking.provider} · {asking.model_name}"}
+            answered |= {"shorter": True} if "shorter" in room else {}
             if at:
                 first = judges[0][0]
                 answered["instead_of"] = f"{first.provider} · {first.model_name}"
@@ -64,10 +70,11 @@ class JudgeRoomMixin:
         return None, "", {}, refused
 
     async def _judge_twice(
-        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str, shorter: str = ""
     ) -> tuple[dict | None, str, dict]:
         """One judge asked (`_risk_asks`) - and, where it gave no verdict for any reason but its
-        provider's refusal for want of room, asked once more, the same request (after the wait
+        provider's refusal for want of room, asked once more: `shorter` where one is given (a
+        request too long for its window fails), else and after a wait the same request (the wait
         its provider named, `retry_in`: a moment's throttle is no want of room): its verdict, why
         the first try gave none, and what its provider said of its room (`_judge_once`)."""
         room: dict = {}
@@ -78,6 +85,8 @@ class JudgeRoomMixin:
             # (no NaN, no less than none, no more than the most: what a provider said is data)
             wait = min(max(wait, 0.0), no_room.MOST_WAIT) if math.isfinite(wait) else 0.0
             await asyncio.sleep(wait)
+        elif shorter:
+            asked, room["shorter"] = shorter, True
         got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
         return got, why, room
 

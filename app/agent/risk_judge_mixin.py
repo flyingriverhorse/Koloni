@@ -655,6 +655,54 @@ class _Seen(NamedTuple):
     files: Sequence[tuple[Path, str]] = ()  # (each it is shown of, `_line_files`, and its digest)
 
 
+def _asked(
+    said: dict[str, list[str]],
+    command: str,
+    most: int,
+    cwd: str | None,
+    by: str,
+    seen: _Seen,
+    facts: Sequence[tuple[str, str]],
+    files: Sequence[risk_judge.Shown],
+) -> str:
+    """The judge's one message of a line (`_risk_asked`), its first `most` characters shown, what
+    it reads masked (`raw.hidden`)."""
+    program, few = seen.program, risk_judge.SHORT_CHARS
+    return risk_judge.prompt(
+        said,
+        {
+            "command": raw.hidden(command[:most] + (" …cut" if len(command) > most else "")),
+            "where": raw.hidden(cwd) if cwd else "not known",
+            "by": by,
+            **({"links": raw.hidden(seen.links[:few])} if seen.links else {}),
+            **({"leads": raw.hidden(seen.leads[:few])} if seen.leads else {}),
+            **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
+        },
+        seen.earlier,
+        (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
+        files=[one._replace(path=raw.hidden(one.path), text=raw.hidden(one.text)) for one in files],
+    )
+
+
+def _shorter(
+    said: dict[str, list[str]],
+    command: str,
+    cwd: str | None,
+    by: str,
+    seen: _Seen,
+    facts: Sequence[tuple[str, str]],
+    files: Sequence[risk_judge.Shown],
+) -> tuple[str, Sequence[tuple[str, str]]]:
+    """`_asked` of a line longer than SHORT_CHARS cut there, and the facts as they then are; "" for
+    a line no longer."""
+    most = risk_judge.SHORT_CHARS
+    if len(command) <= most:
+        return "", facts
+    cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
+    less = [cut, *(one for one in facts if one[0] != "cut")]
+    return _asked(said, command, most, cwd, by, seen, less, files), less
+
+
 def _pinned(digest: str, links: str) -> str:
     """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
     verdict kept for a line does not cover it once a link is re-pointed. As it was where there
@@ -1506,12 +1554,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> dict | None:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are -, what it reads masked (`raw.hidden`), what KOLONİ found in its block
-        (`facts`), a line longer than MOST_COMMAND_CHARS shown cut (its `cut` fact says so). Where
-        no model can be asked (`NO_MODEL`) or the turn is past its token limit, it could not look -
-        said once a turn in the chat: the line runs, "unasked" (`_unlooked`). Else the judges are
-        asked one by one (`_judge_chain`): where every one was refused by its provider for want of
-        room, the line runs as with the judge off (`_as_off`); where none gave a verdict for any
-        other reason, it could not look. The record names the model that answered (and, one asked
+        (`facts`), a line longer than MOST_COMMAND_CHARS shown cut (its `cut` fact says so), and
+        one longer than SHORT_CHARS where it is asked a second time. Where no model can be asked
+        (`NO_MODEL`) or the turn is past its token limit, it could not look - said once a turn in
+        the chat: the line runs, "unasked" (`_unlooked`). Else the judges are asked one by one
+        (`_judge_chain`): where every one was refused by its provider for want of room, the line
+        runs as with the judge off (`_as_off`); where none gave a verdict for any other reason, it
+        could not look. The record names the model that answered (and, one asked
         in place of the first, that one: `instead_of`). A "fine" runs nothing where the user's
         words, gathered again once it answered, are not those it was shown (`_words_still`) - it
         is asked once more of the words now (`again`), and where they changed again, not run
@@ -1542,24 +1591,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             held, told = await asyncio.to_thread(_held, seen.root, command, cwd, ctx.root)
             facts = list(dict.fromkeys([*facts, *told]))
             record = {**record, **_facts_of(facts)}
-        program, most = seen.program, risk_judge.MOST_COMMAND_CHARS
-        asked = risk_judge.prompt(
-            said,
-            {
-                "command": raw.hidden(command[:most] + (" …cut" if len(command) > most else "")),
-                "where": raw.hidden(cwd) if cwd else "not known",
-                "by": by,
-                **({"links": raw.hidden(seen.links[:most])} if seen.links else {}),
-                **({"leads": raw.hidden(seen.leads[:most])} if seen.leads else {}),
-                **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
-            },
-            seen.earlier,
-            (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
-            files=[
-                one._replace(path=raw.hidden(one.path), text=raw.hidden(one.text)) for one in files
-            ],
-        )
-        got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
+        whole = _asked(said, command, risk_judge.MOST_COMMAND_CHARS, cwd, by, seen, facts, files)
+        shorter, less = _shorter(said, command, cwd, by, seen, facts, files)
+        got, failed, answered, refused = await self._judge_chain(ctx, judges, whole, shorter)
+        record = {**record, **(_facts_of(less) if answered.pop("shorter", False) else {})}
         if got is None and len(refused) == len(judges):
             return self._as_off(ctx, refused, record)
         record = {**record, **answered}
