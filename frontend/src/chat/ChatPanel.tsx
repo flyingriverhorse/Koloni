@@ -21,7 +21,7 @@ import { ModelPicker } from '../models/ModelPicker'
 import { switchedOff } from '../agents/roleTools'
 import { modelName } from '../shell/modelName'
 import { NotesPanel } from '../notes/NotesPanel'
-import { notebookRun } from '../notes/notesText'
+import { notebookRun, notesOf } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
 import { NARROWEST, WIDEST, WIDTH_KEY, heldCards, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
@@ -346,7 +346,7 @@ function useCounts(conv: ConvState | null, open: boolean) {
     count: inChat.length,
     unread: known ? unreadOf(inChat, known) : 0,
     handoffs: conv?.channelMessages.length ?? 0,
-    notes: conv?.boardPosts.filter(p => p.run_id === notebook?.id).length ?? 0,
+    notes: conv ? notesOf(conv, notebook?.id).length : 0,
     latest: conv ? latestOf(conv, inChat) : '',
   }
 }

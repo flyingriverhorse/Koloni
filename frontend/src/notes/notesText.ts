@@ -3,6 +3,16 @@ import type { Agent, BoardPost, Run } from '../api/types'
 import { TERMINAL, activeRun, type ConvState } from '../state/applyEvent'
 import { messageTime } from '../topics/topics'
 
+/** The notes agents and you wrote in a turn's notebook: what its counts count. (KOLONİ's own are for the agents.) */
+export const notesOf = (state: ConvState, runId: string | undefined) =>
+  state.boardPosts.filter(p => p.run_id === runId && !p.koloni)
+
+/** KOLONİ's own note of where the work stood as its turn ended (`_note_continuation`), not one it wrote while it ran. */
+export function atItsEnd(state: ConvState, post: BoardPost): boolean {
+  const ended = state.runs.find(r => r.id === post.run_id)?.ended_at
+  return post.koloni && !!ended && Date.parse(post.created_at) >= Date.parse(ended)
+}
+
 /** Who wrote a note - the Lead is the Orchestrator; a note with no agent is yours, or KOLONİ's own (the note it writes as a turn ends, G7). */
 export function writerOf(state: ConvState, post: BoardPost): string {
   if (post.koloni) return 'KOLONİ'
@@ -34,7 +44,7 @@ export function turnLabel(state: ConvState, run: Run): string {
     .trim()
     .replace(/\s+/g, ' ')
   const words = asked.length > ASKED_CHARS ? `${asked.slice(0, ASKED_CHARS)}…` : asked
-  const notes = state.boardPosts.filter(p => p.run_id === run.id).length
+  const notes = notesOf(state, run.id).length
   return `${messageTime(state, run.id)}${words ? ` · ${words}` : ''} · ${notes} ${notes === 1 ? 'note' : 'notes'}`
 }
 
@@ -72,9 +82,7 @@ export function readersOf(state: ConvState, post: BoardPost): { read: Agent[]; u
  * in is not something KOLONİ knows.
  */
 export function readLine(state: ConvState, post: BoardPost): string {
-  const run = state.runs.find(r => r.id === post.run_id)
-  if (post.koloni && run?.ended_at && Date.parse(post.created_at) >= Date.parse(run.ended_at))
-    return 'written as this work ended, for the next answer'
+  if (atItsEnd(state, post)) return 'written as this work ended, for the next answer'
   const { read, unread } = readersOf(state, post)
   if (read.length + unread.length === 0) return 'no other agent at this work'
   const line = `handed to ${read.length} of ${read.length + unread.length}`

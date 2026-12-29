@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { errorText } from '../api/client'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { NoteList } from './NoteList'
+import { NO_NOTES, NoteList } from './NoteList'
 import { closedReason, noteId, notebookRun, notebookRuns, turnLabel } from './notesText'
 
 interface Props {
@@ -93,9 +93,7 @@ export function NotesPanel({ state, onWrite }: Props) {
     <>
       {turnPicker(state, run, turns, current, setPicked)}
       {empty ? (
-        <div className="msg-list msg-empty muted">
-          Notes that agents and you leave for everyone working on a message show here.
-        </div>
+        <div className="msg-list msg-empty muted">{NO_NOTES}</div>
       ) : (
         <div className="msg-list channel">
           <NoteList state={state} runId={run.id} />

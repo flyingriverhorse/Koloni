@@ -17,7 +17,7 @@ import { MessageList } from '../chat/MessageList'
 import { applyEvent, fromSnapshot } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { NotesPanel } from './NotesPanel'
-import { notebookRun, readLine, readersOf } from './notesText'
+import { notebookRun, readLine, readersOf, turnLabel } from './notesText'
 import { agent, assistantMessage, convState, handedNote, note, openAgentFold, run, userMessage } from '../test-fixtures'
 import { when } from '../canvas/turns'
 
@@ -405,17 +405,17 @@ test('a note’s row opens the Notes tab at that note, on its own turn’s noteb
 
 // --- one notebook a turn, and KOLONİ's note (K-not-oda) ----------------------------------
 
-test('a turn’s notes are one notebook; KOLONİ’s note stands apart', () => {
+test('a turn’s notes are one notebook; KOLONİ’s note stands under them, folded', async () => {
   const teamed = convState({
     runs: [{ ...run('r', 'completed'), ended_at: '2026-10-05T10:09:00Z' }],
     agents: state.agents,
     boardPosts: [
       note('n1', 'r', { agent_id: 'coder', content: 'web/app.js is mine' }),
-      note('n3', 'r', { agent_id: 'lead', content: 'Docs: wait for the API' }),
+      note('n3', 'r', { agent_id: 'lead', content: 'Docs: **wait** for the API' }),
       note('n5', 'r', {
         agent_id: null,
         koloni: true,
-        content: 'This turn is done. Done: Coder.',
+        content: 'Waits for you: the plan: "**What** you will have"\nFiles changed in the project: app/__init__.py.',
         created_at: '2026-10-05T10:09:01Z',
       }),
     ],
@@ -423,12 +423,57 @@ test('a turn’s notes are one notebook; KOLONİ’s note stands apart', () => {
   render(<NotesPanel state={teamed} onWrite={async () => {}} />)
   expect(screen.queryAllByRole('region')).toEqual([])
   expect(screen.queryByText(/for every team|Web app/)).toBeNull()
-  // KOLONİ's note: who wrote it, told apart, and for the next turn
-  const koloni = screen.getByText('This turn is done. Done: Coder.').closest('.channel-message')!
-  expect(koloni).toHaveClass('note-koloni')
-  expect(koloni).toHaveTextContent('KOLONİ')
+  // (marks are drawn, not shown raw)
+  expect(screen.getByText('wait').tagName).toBe('STRONG')
+  expect(screen.getByText('wait').closest('.channel-message')).not.toHaveClass('note-koloni')
+  // KOLONİ's note: under its heading, told apart, for the next turn; its words a press away
+  const koloni = screen.getByRole('group', { name: 'KOLONİ added for the Orchestrator' })
+  expect(koloni.closest('.channel-message')).toHaveClass('note-koloni')
+  expect(koloni).not.toHaveTextContent('Waits for you')
+  await userEvent.click(within(koloni).getByRole('button', { name: 'Show all of KOLONİ’s note' }))
+  expect(within(koloni).getByText('What').tagName).toBe('STRONG')
+  expect(koloni).toHaveTextContent('Files changed in the project: app/__init__.py.')
   expect(koloni).toHaveTextContent('written as this work ended, for the next answer')
-  expect(screen.getByText('Docs: wait for the API').closest('.channel-message')).not.toHaveClass('note-koloni')
   // A note is for every agent of its turn.
   expect(readLine(teamed, teamed.boardPosts[0])).toBe('handed to 0 of 2 · not yet to Orchestrator, Tester')
+})
+
+const ended = (posts: Parameters<typeof convState>[0]) =>
+  convState({
+    runs: [{ ...run('r', 'completed'), ended_at: '2026-10-05T10:09:00Z' }],
+    agents: state.agents,
+    messages: state.messages,
+    ...posts,
+  })
+const ofKoloni = (id: string, at: string, content = 'This turn is done.') =>
+  note(id, 'r', { agent_id: null, koloni: true, content, created_at: at })
+
+test('KOLONİ’s notes are not counted, and a turn with only one says that nobody left any', async () => {
+  const only = ended({ boardPosts: [ofKoloni('k1', '2026-10-05T10:09:01Z')] })
+  useApp.setState({ conv: only, chatTab: 'Notes' })
+  render(<ChatPanel />)
+  expect(await screen.findByRole('tab', { name: /^Notes$/ })).toBeInTheDocument()
+  expect(screen.getByText(/^Notes that agents and you leave/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Show all of KOLONİ’s note' })).toHaveAttribute('aria-expanded', 'false')
+  expect(turnLabel(only, only.runs[0])).toMatch(/ · 0 notes$/)
+  expect(turnLabel({ ...only, boardPosts: [first, ...only.boardPosts] }, only.runs[0])).toMatch(/ · 1 note$/)
+})
+
+test('a note KOLONİ wrote while the work went on keeps its place, open; one the tab is opened at is open too', () => {
+  const s = ended({
+    boardPosts: [
+      ofKoloni('k1', '2026-10-05T10:05:00Z', 'Round 1 of 3: best 0.8.'),
+      note('n2', 'r', { agent_id: 'coder', content: 'mine', seq: 2 }),
+      { ...ofKoloni('k3', '2026-10-05T10:09:01Z'), seq: 3 },
+    ],
+  })
+  useApp.setState({ chatAt: 'note-k3' })
+  const { container } = render(<NotesPanel state={s} onWrite={async () => {}} />)
+  expect(Array.from(container.querySelectorAll('.channel-message')).map(el => el.id)).toEqual([
+    'note-k1',
+    'note-n2',
+    'note-k3',
+  ])
+  expect(screen.getByText('Round 1 of 3: best 0.8.')).toBeInTheDocument()
+  expect(screen.getByText('This turn is done.')).toBeInTheDocument()
 })
