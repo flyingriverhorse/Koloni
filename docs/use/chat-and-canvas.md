@@ -305,7 +305,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 
 ![An approved plan on the canvas: the first step is done, three agents work side by side on the three that waited for it, two steps wait, and under them stands when all of it is done](../images/canvas-steps.png)
 
-- **What waits for what** gives each step its place. Steps that wait for nothing stand side by side; one that waits stands under
+- **What waits for what** gives each step its place. Steps that wait for nothing stand side by side, three
+  to a row on the narrowest canvas (move the view to see them all) and up to five where there is room; one that waits stands under
   those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
   no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
 - **A step's agents hang under it**, each in a small box of its own: its name, model and time, and what it does now or what came of it.

@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
 import { OWN, answerAsk, contrasts, messageBox, middleTabs, openFreshConversation, putAppBack, shot } from './helpers'
-import { letMapOn } from './plan-map.mjs'
+import { PAGES, letMapOn } from './plan-map.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -65,16 +65,19 @@ for (const theme of ['light', 'dark'] as const)
         await expect(canvas).toBeVisible()
         await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-        // Where one step has room, your message stands over the Orchestrator, all of it on the page.
+        // Where one step has room, your message stands over the Orchestrator, and the view is on a step at work - all of
+        // it on the page -, else on your message.
         if (width === 390)
           await expect
             .poll(() =>
               canvas.evaluate(flow => {
-                const [lane, you, lead] = [
-                  flow,
-                  ...flow.querySelectorAll('.react-flow__node-request, .react-flow__node-agent'),
-                ].map(el => el.getBoundingClientRect())
-                return you.left >= lane.left && you.right <= lane.right && you.bottom < lead.top
+                const at = (what: string) => [...flow.querySelectorAll(what)].map(el => el.getBoundingClientRect())
+                const [lane, you, lead] = [flow.getBoundingClientRect()].concat(
+                  at('.react-flow__node-request, .react-flow__node-agent'),
+                )
+                const work = at('.plan-step-run')
+                const seen = (work.length ? work : [you]).some(one => one.left >= lane.left && one.right <= lane.right)
+                return seen && you.bottom < lead.top
               }),
             )
             .toBe(true)
@@ -213,8 +216,8 @@ test('a plan is drawn before your yes, and its work in the same place after it',
   await expect(card).toBeVisible({ timeout: 20_000 })
   await expect(lead).toContainText('Waits for your yes')
   await expect(canvas.locator('.plan-step-wait')).toHaveCount(6)
-  await expect(step(1)).toContainText('By the Coder')
-  await expect(step(5)).toContainText('By the Orchestrator')
+  await expect(step(1)).toContainText('For a Coder')
+  await expect(step(5)).toContainText('For the Orchestrator, after 2, 3 and 4')
   await expect(canvas.locator('.step-agent, .react-flow__node-plan')).toHaveCount(0)
   // The card has them already: the chat shows them once.
   await expect(chat.locator('.step-list, .steps-line')).toHaveCount(0)
@@ -239,6 +242,54 @@ test('a plan is drawn before your yes, and its work in the same place after it',
   await expect(step(5)).toContainText('For the Orchestrator, after 2, 3 and 4', { timeout: 20_000 })
   await expect(lead).toContainText('6 steps, none started')
   await looks('sonra')
+})
+
+test('steps that wait for nothing between them stand side by side on a narrow canvas too', async ({ page }) => {
+  test.setTimeout(110_000)
+  letMapOn(0)
+  await page.addInitScript(() => localStorage.setItem('koloni-theme', 'light'))
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const canvas = page.locator('.canvas-flow')
+  const steps = canvas.locator('.react-flow__node-step')
+  const rows = () =>
+    steps.evaluateAll(all => {
+      const tops = all.map(one => new DOMMatrix(getComputedStyle(one).transform).f)
+      return [...new Set(tops)].map(top => tops.filter(one => one === top).length)
+    })
+  /** On a canvas of about 430 px beside the chat, on a phone, and with all the room there is. */
+  const stands = async (name: string, wanted: number[], work = false) => {
+    for (const width of [1440, 913, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      if (width < 800) {
+        await expect(middleTabs(page).getByRole('tab', { name: 'Chat', exact: true })).toBeVisible()
+        await middleTabs(page).getByRole('tab', { name: 'Canvas', exact: true }).click()
+      }
+      await expect(canvas).toBeVisible()
+      if (process.env.KOLONI_SHOTS) {
+        await page.waitForTimeout(900) // (the view is on its way)
+        await shot(page, `plan-side-${name}-${width}`)
+      }
+      await expect.poll(rows).toEqual(wanted)
+      await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
+      if (work) await expect.poll(async () => (await canvas.locator('.plan-step-run').all()).length).toBe(3)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+  }
+  for (const count of [6, 3]) {
+    await openFreshConversation(page, { root: mkdtempSync(path.join(os.tmpdir(), 'koloni-side-')) })
+    await messageBox(page).fill(PAGES(count))
+    await messageBox(page).press('Enter')
+    await expect(steps).toHaveCount(count + 1, { timeout: 20_000 })
+    await stands(`${count}`, count === 6 ? [3, 3, 1] : [3, 1])
+  }
+  await chat
+    .locator('.cmd-approval')
+    .filter({ hasText: 'Approve this plan?' })
+    .getByRole('button', { name: /^Approve/ })
+    .click()
+  await expect(canvas.locator('.step-agent-run')).toHaveCount(3, { timeout: 20_000 })
+  await stands('3-work', [3, 1], true)
+  letMapOn(9)
 })
 
 test('a step from Chat opens beside the map or below it and leaves the draft in your hands', async ({ page }) => {

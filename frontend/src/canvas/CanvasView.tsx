@@ -551,13 +551,19 @@ export function CanvasView({
     if (!node?.measured.width || !node.measured.height) return null
     return { ...node.internals.positionAbsolute, width: node.measured.width, height: node.measured.height }
   }, [])
-  /** The nodes at work, taken together: kept in view as the stage changes; null while none is. */
-  const running = useCallback((): Rect | null => {
-    const nodes = (flow.current?.getNodes() ?? []).filter(node => atWork(node.data) && node.measured?.width)
-    return nodes.length > 0 ? (flow.current?.getNodesBounds(nodes) ?? null) : null
-  }, [])
   /** The part of the stage the turn is drawn in: all of it but what the chat covers. */
   const roomIn = useCallback((stage: Size): Rect => freePart(stage, lyingOver(container.current, CHAT)), [])
+  /** The nodes at work, taken together: kept in view as the stage changes; null while none is. On a map its steps at work,
+   *  not their Orchestrator - of those too far apart to be read together the middle one: between them none is in view. */
+  const running = useCallback((): Rect | null => {
+    const nodes = (flow.current?.getNodes() ?? []).filter(node => atWork(node.data) && node.measured?.width)
+    if (!nodes.length) return null
+    const steps = nodes.filter(node => node.type === 'step')
+    const all = flow.current!.getNodesBounds(steps.length ? steps : nodes)
+    const stage = stageSize()
+    const apart = steps.length > 1 && stage && all.width * READ_ZOOM > roomIn(stage).width - 2 * EDGE
+    return apart ? rectOf(steps[steps.length >> 1].id) : all
+  }, [stageSize, roomIn, rectOf])
   const drawn = useRef(graph)
   // A box is being dragged: nothing moves under it.
   const dragging = useRef(false)
