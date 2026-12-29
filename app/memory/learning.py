@@ -207,7 +207,9 @@ def take_out(root: str, known: dict) -> None:
     """What a learning wrote in its folder goes; what else is in there stays. Refused or OSError
     where a file could not be deleted: its guide goes last, so that it can be tried again.
     shortcut: a repository's scan at work in its thread as it was stopped may write its graph after
-    this; wait for the thread if one is seen left."""
+    this, or after the source was removed; wait for the thread if one is seen left. Its clone
+    (`knowledge._cloned`) downloads on too, to its time limit, and nothing of it is kept: end its
+    git at Stop if a big repository is seen doing so."""
     where = knowledge.folder_of(known)
     folder = project_files._where(Path(root).resolve(), f"{koloni.FOLDER}/{where}")
     for name in (knowledge.PAGES, knowledge.SECTIONS, knowledge.KEPT):

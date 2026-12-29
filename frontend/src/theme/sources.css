@@ -148,7 +148,7 @@
   gap: 24px;
 }
 
-/* (Its cells' own height, and a strip under them for + and −.) */
+/* (Its cells' own height, and a strip over them for + and −: there they stay under the finger as the height changes.) */
 .source-desk {
   position: relative;
   height: max(360px, calc(var(--comb-tall, 0px) + 44px));
@@ -160,7 +160,7 @@
 /* (The page scrolls under a finger or the wheel here; where it stands still, below, both are the comb's.) */
 .source-pile {
   position: absolute;
-  inset: 0 0 44px;
+  inset: 44px 0 0;
   overflow: hidden;
   cursor: grab;
   touch-action: pan-y;
@@ -348,8 +348,8 @@
 
 .source-zoom {
   position: absolute;
+  top: 5px;
   right: 8px;
-  bottom: 5px;
   display: flex;
   border-radius: 10px;
   background: var(--surface);
@@ -739,11 +739,12 @@
   }
 
   .source-pile {
-    bottom: 0;
+    top: 0;
     touch-action: none;
   }
 
   .source-zoom {
+    top: auto;
     right: 12px;
     bottom: 12px;
     display: grid;

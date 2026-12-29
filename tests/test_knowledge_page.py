@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import update
 
 from app.db.models import ProjectKnowledge, now
+from app.memory import kept_pages
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 
@@ -499,7 +500,7 @@ def test_full_is_one_of_a_scope_and_the_projects_own_wins(client, project_dir, t
         assert knows.known_here(session, role, pid)["topic"] == "Pay"
 
 
-def _pages(project_dir, parts: dict[str, str], listed: list[str]):
+def _pages(project_dir, parts: dict[str, str], listed: list[str], sections=()):
     """Its folder as a learning leaves it: the guide, the pages read (framed) and their names."""
     import json
 
@@ -523,6 +524,7 @@ def _pages(project_dir, parts: dict[str, str], listed: list[str]):
                 "guide_from": 1,
                 "cost": None,
                 "parts": listed,
+                "sections": list(sections),
                 "sources": PAY["sources"],
             }
         ),
@@ -589,7 +591,7 @@ def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, proj
         'Aliases name a version.\nclient.set_registered_model_alias("m", "champion", 3)'
     )
     parts["0021.md"] = "A trace has two parts: its info and its data."
-    _pages(project_dir, parts, sorted(parts))
+    _pages(project_dir, parts, sorted(parts), [{"file": "guide/0123456789ab.md"}])
     with open(project_dir / ".koloni/knowledge/pay/guide.md", "a", encoding="utf-8") as guide:
         guide.write(
             "\n\n## Sections\n- guide/0123456789ab.md: docs/api.md (pages/0001.md to 0004.md)"
@@ -628,6 +630,15 @@ def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, proj
         f"/api/projects/{pid}/file", params={"path": ".koloni/knowledge/pay/guide.md"}
     )
     assert section.status_code == 200 and "models have versions" in section.json()["text"]
+
+
+def test_try_it_is_told_all_of_a_guide_in_one_piece_whatever_its_headings(project_dir):
+    _pages(project_dir, {"0001.md": "Nothing here."}, ["0001.md"])
+    own = "Its map.\n\n## Sections\nPay in parts.\n\n## Pitfalls\nNever pay twice."
+    (project_dir / ".koloni/knowledge/pay/guide.md").write_text(own, encoding="utf-8")
+    known = {**PAY, "max_pages": 500}
+    system = kept_pages.asked_of(str(project_dir), known, "What are its pitfalls?")[0]["content"]
+    assert "Its map." in system and "Never pay twice." in system
 
 
 def test_try_it_reads_nothing_outside_its_folder(make_client, project_dir):

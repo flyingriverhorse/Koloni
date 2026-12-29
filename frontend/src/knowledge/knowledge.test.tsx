@@ -80,7 +80,7 @@ const page = (over: object = {}) => {
     onPage: vi.fn().mockResolvedValue({ source: 'https://mlflow.org/docs/a', text: 'An Alias names a version.' }),
     onDelete: vi.fn().mockResolvedValue(undefined),
     onLearn: vi.fn().mockResolvedValue(undefined),
-    onStop: vi.fn().mockResolvedValue(undefined),
+    onStop: vi.fn().mockResolvedValue(true),
     onTry: vi.fn().mockResolvedValue('Use **set_alias**.'),
     ...over,
   }
@@ -398,12 +398,17 @@ test('while one is learned the page reads that one again, not the others; its ol
     props.again({ error: 'busy' })
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(props.onRead).toHaveBeenCalledTimes(3)
+    // Each tenth time every one is: a chat may have begun another.
+    await act(() => vi.advanceTimersByTimeAsync(7000))
+    expect(props.onRead).toHaveBeenLastCalledWith([])
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(props.onRead).toHaveBeenLastCalledWith(['k1'])
     // Its end is said, also with another source open.
     expect(screen.queryByText('MLflow, 2 pages, learned')).toBeNull()
     props.again({ items: [MLFLOW, NOTES] })
     expect(screen.getByText('MLflow, 2 pages, learned')).toHaveAttribute('role', 'status')
     await act(() => vi.advanceTimersByTimeAsync(3000))
-    expect(props.onRead).toHaveBeenCalledTimes(3)
+    expect(props.onRead).toHaveBeenCalledTimes(11)
   } finally {
     vi.useRealTimers()
   }
@@ -417,13 +422,19 @@ test('a learning is stopped where it was started, and a refusal is said', async 
   // (The second click of a double one on Learn, whose place it took, is no Stop.)
   fireEvent.click(stop, { detail: 2 })
   expect(props.onStop).not.toHaveBeenCalled()
-  props.onStop.mockRejectedValueOnce(new ApiError(409, 'it is not learning any more'))
+  props.onStop.mockRejectedValueOnce(new ApiError(409, 'an agent is learning it at its own work: stop that agent'))
   await userEvent.click(stop)
-  expect(await screen.findByRole('alert')).toHaveTextContent('it is not learning any more')
+  expect(await screen.findByRole('alert')).toHaveTextContent('stop that agent')
+  props.onStop.mockResolvedValueOnce(false)
+  await userEvent.click(stop)
+  expect(await screen.findByText('It had ended already.')).toHaveAttribute('role', 'status')
   await userEvent.click(stop)
   expect(props.onStop).toHaveBeenLastCalledWith('k1')
   expect(await screen.findByText('Stopped by you. Its guide is as it was.')).toBeInTheDocument()
   props.again({ items: [MLFLOW] })
+  // (Nor is the second click of a double one on Stop a Learn again.)
+  fireEvent.click(screen.getByRole('button', { name: 'Learn again' }), { detail: 2 })
+  expect(props.onLearn).not.toHaveBeenCalled()
   expect(screen.getByRole('button', { name: 'Learn again' })).toBeEnabled()
   // One never learned has no guide to speak of.
   props.again({ items: [item('k3', 'Stripe', 'https://stripe.com', { ...UNLEARNED, learning: true })] })
