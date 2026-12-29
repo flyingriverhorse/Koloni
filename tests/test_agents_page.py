@@ -3,12 +3,14 @@ what the Lead is told of the roles it may open, and the record the Agents page d
 
 import pytest
 
+from app.teams.roles import BROWSER, READ
 from tests.kept_helpers import WHY, patch_role, spawn
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import not_the_users, text
 from tests.test_spawn import begin, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, tiered
+from tests.test_tools_switched_off import switch
 
 pytestmark = pytest.mark.usefixtures("kept_roles")
 
@@ -34,15 +36,42 @@ def test_the_lead_is_told_only_the_roles_it_may_open_and_a_range_that_is_not_the
     wait_run(client, cid, run_id)
     listed = spawn_tool(default)["description"]
     assert "- Coder — Writes and changes code: " in listed
-    assert "databases, CI and dependencies. (fast to balanced)" in listed
+    assert "databases, CI and dependencies. (can do everything) (fast to balanced)" in listed
     assert (
         "- Tester — Runs the tests, or uses the app as a user would, and reports what passes and "
-        "what fails. (changes no files) (always fast)" in listed
+        "what fails. (can only read files, run commands, open pages" in listed
     )
     assert "- Planner —" in listed and "- Debugger —" in listed
     assert "Refactorer —" not in listed  # off
     tier = spawn_tool(default)["parameters"]["properties"]["tier"]["description"]
     assert "Only where you name no model" in tier
+
+
+def test_what_is_switched_on_the_agents_page_or_the_tools_page_is_what_the_lead_reads_next(
+    team,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    """(Seen live, 29 Dec 2026: a Reviewer, who has no browser, opened to try three web pages.)"""
+    client, default, _fast = team([text("done"), text("done")])
+    mine = {"name": "Page looker", "description": "Looks.", "tools": [*READ, *BROWSER]}
+    made = client.post("/api/roles", json={"instructions": "", **mine})
+    assert made.status_code == 201, made.text
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+
+    def line(at: int, role: str) -> str:
+        listed = spawn_tool(default, at)["description"].splitlines()
+        return next(one for one in listed if one.startswith(f"- {role} — "))
+
+    assert line(0, "Page looker").endswith("Looks. (can only read files, open pages)")
+    assert line(0, "Reviewer").endswith("(can only read files, run commands)")
+    assert patch_role(client, "Reviewer", tools=[*READ, *BROWSER]).status_code == 200
+    switch(client, "run_command")
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}).json()
+    wait_run(client, cid, again["run"]["id"])
+    assert line(1, "Reviewer").endswith("(can only read files, open pages)")
+    assert line(1, "Coder").endswith("(cannot run commands)")
 
 
 def test_the_record_the_agents_page_draws(team, wait_run, project_dir):  # noqa: F811
