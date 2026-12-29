@@ -12,6 +12,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from alembic.util import CommandError
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -100,19 +101,24 @@ def backup_made(db_path: Path, name: str) -> datetime | None:
         return None
 
 
+class NewerData(Exception):
+    """The database was last used by a newer KOLONİ; the message says so, and what to do."""
+
+
 def upgrade_db(db_path: Path) -> None:
     """Bring the database at `db_path` to the newest schema (Alembic `head`); where one exists
-    already and is to be changed, `_back_up` copies it first."""
+    already and is to be changed, `_back_up` copies it first. `NewerData`, with nothing copied or
+    changed, where its schema is not known to this KOLONİ."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     cfg = Config(str(REPO_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(REPO_ROOT / "alembic"))
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
     if db_path.exists():
-        _back_up(db_path, ScriptDirectory.from_config(cfg).get_current_head())
+        _back_up(db_path, ScriptDirectory.from_config(cfg))
     command.upgrade(cfg, "head")
 
 
-def _back_up(db_path: Path, head: str | None) -> None:
+def _back_up(db_path: Path, schemas: ScriptDirectory) -> None:
     """A copy of a database about to be moved to a newer schema, beside it in `backups/`, so a
     migration that goes wrong loses nothing; the last BACKUPS_KEPT are kept. It holds what the
     database holds - API keys too - and stays on this machine like the database itself."""
@@ -121,8 +127,16 @@ def _back_up(db_path: Path, head: str | None) -> None:
             (at,) = conn.execute("SELECT version_num FROM alembic_version").fetchone() or (None,)
         except sqlite3.OperationalError:
             at = None  # no schema yet: nothing of the user's to keep
-        if at is None or at == head:
+        if at is None or at == schemas.get_current_head():
             return
+        try:
+            schemas.get_revision(at)
+        except CommandError:
+            raise NewerData(
+                f"This data was last used by a newer KOLONİ: {db_path.parent.parent} "
+                f"(database version {at}, which this one does not know). Nothing in it was "
+                "changed. Start the newer KOLONİ, or update this one."
+            ) from None
         backups = db_path.parent / "backups"
         backups.mkdir(exist_ok=True)
         _copy(conn, backups / f"{db_path.stem}-{at}-{datetime.now(UTC).strftime(STAMP)}.db")

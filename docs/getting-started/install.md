@@ -42,14 +42,14 @@ The first line installs uv, the second KOLONİ:
 
     ```powershell
     powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-    & "$HOME/.local/bin/uv" tool install --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+    & "$HOME/.local/bin/uv" tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
     ```
 
 === "macOS and Linux"
 
     ```bash
     curl -LsSf https://astral.sh/uv/install.sh | sh
-    ~/.local/bin/uv tool install --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
+    ~/.local/bin/uv tool install --managed-python --python 3.12 https://github.com/flyingriverhorse/Koloni/releases/download/v0.2.5/koloni_agent-0.2.5-py3-none-any.whl
     ```
 
 Open a new terminal and type:
@@ -60,12 +60,20 @@ koloni
 
 KOLONİ starts and opens in your browser, as [below](#install-and-start). Type `koloni` again each time you want to start
 it. You already have uv? The second line is enough, with plain `uv` where yours is in another folder.
+`--managed-python` has uv bring its own Python: one from the Microsoft Store would keep your data somewhere else.
 
 - **Your data** is in a folder of its own, which no update or uninstall touches: `%LOCALAPPDATA%\KOLONI\runtime` on
-  Windows, `~/.local/share/KOLONI/runtime` on macOS and Linux.
+  Windows, `~/.local/share/KOLONI/runtime` on macOS and Linux. KOLONİ prints the folder as it starts. A
+  [`catalog.local.json`](https://github.com/flyingriverhorse/Koloni/blob/main/catalog.local.example.json) of your own,
+  if you want one, goes there too.
+- **You ran KOLONİ from its source folder before?** Take in or discard the agents' open work there, then
+  [export everything](../backup-and-update.md#export-everything) with the keys and stop it. Start `koloni` and
+  [restore](../backup-and-update.md#restore) that file. Do not copy `runtime/` by hand: your skills would still be read
+  from the old folder. Delete the exported file afterwards: it holds your keys.
 - **To update**, stop KOLONİ first (Ctrl+C), then run the second line again with the new version's number in both places.
   `uv tool upgrade` finds nothing new for a KOLONİ installed this way. If KOLONİ was still running on Windows, the install
-  stops halfway: stop KOLONİ and run the line again.
+  stops halfway and the running one is broken from then on: stop it and run the line again. Your data is not touched.
+- **An older version** does not start on data a newer one has used. It says so and changes nothing.
 - **To remove it**: `uv tool uninstall koloni-agent`. Your data stays; delete its folder yourself if you want it gone.
 
 ## Install and start

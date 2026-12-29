@@ -98,9 +98,10 @@ from app.api import (
 from app.api import git as source_control
 from app.api import settings as settings_api  # (`settings` is create_app's)
 from app.api.deps import CHANGED_SINCE, carries_key, require_own_origin
-from app.config import INSTALLED, Settings, load_settings
+from app.config import INSTALLED, Settings, load_settings, make_runtime
 from app.db.models import Agent, Flag, McpServer, Project, Provider
 from app.db.session import (
+    NewerData,
     back_up_daily,
     make_engine,
     make_session_factory,
@@ -917,14 +918,20 @@ def run() -> None:
             f"(KOLONI_HOST={settings.host} is not), or run the image."
         )
     # Before the app is made: what its start says (`tidy_db`) is in the log too.
+    make_runtime(settings.runtime_root)
     logging.config.dictConfig(log_config(settings.runtime_root))
-    app = create_app(settings)
+    try:
+        app = create_app(settings)
+    except NewerData as why:
+        sys.exit(str(why))
     # Only here, the start that serves (no app a test makes): the day's copy of the database,
     # migrated and tidied by now.
     back_up_daily(settings.db_path)
     # A pipe's encoding (cp1252 on Windows) has no "İ": the link is printed all the same.
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")
+    if INSTALLED:  # (a checkout's is in its own folder)
+        print(f"Your data is in {settings.runtime_root}", flush=True)
     show_link(
         settings.port,
         app.state.page_key,

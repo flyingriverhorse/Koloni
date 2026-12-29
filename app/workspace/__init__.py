@@ -538,12 +538,10 @@ def not_a_project(path: Path) -> str | None:
     folder in them, a place never opened.
     shortcut: but the one folder KOLONİ's e2e works in (frontend/e2e/paths.mjs); take this out
     once the e2e keeps its project outside the checkout."""
-    from app.config import REPO_ROOT  # (app.config imports nothing of ours)
+    from app.config import E2E_PROJECT as e2e  # (app.config imports nothing of ours)
 
     why = _kept_out(path)
-    if why in (OWN_RECORD, OWN_CODE) and _cased(path) == _cased(
-        REPO_ROOT / "runtime" / "e2e" / "project"
-    ):
+    if why in (OWN_RECORD, OWN_CODE) and e2e is not None and _cased(path) == _cased(e2e):
         return None
     return why
 

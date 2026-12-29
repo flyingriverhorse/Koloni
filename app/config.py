@@ -41,6 +41,21 @@ _CODE = Path(__file__).resolve().parent.parent
 REPO_ROOT = root_of(_CODE, sys.prefix)
 RUNTIME = runtime_of(_CODE)
 INSTALLED = REPO_ROOT != _CODE
+# The one folder of its own that KOLONİ opens as a project, for its e2e: a checkout's alone.
+E2E_PROJECT = None if INSTALLED else REPO_ROOT / "runtime" / "e2e" / "project"
+# The user's own catalogue of models: in the checkout, or in an installed one's data folder.
+OWN_CATALOGUE = "catalog.local.json"
+
+
+def make_runtime(runtime: Path) -> None:
+    """Makes an installed KOLONİ's data folder, the user's alone to open (it holds the providers'
+    keys). One the user named, or a checkout's, is theirs as it is. Windows' lies in a folder that
+    is the user's alone already."""
+    if INSTALLED and runtime == RUNTIME and os.name == "posix":
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        runtime.mkdir(mode=0o700, exist_ok=True)
+
+
 # llama.cpp's llama-server: the one on PATH, else only its name - the Models page asks for
 # its full path - until another is set there (or by KOLONI_LOCAL_SERVER).
 LOCAL_SERVER = Path(shutil.which("llama-server") or "llama-server")

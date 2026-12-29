@@ -33,6 +33,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Install**: an older KOLONİ started on data a newer one has used says so in plain words and changes nothing. Before, each such start made one more full copy of the database and ended with a raw error ([docs](docs/getting-started/install.md#in-two-lines)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
 - **Chat**: **See** on a source just learned opens that source, also when Sources was open already.

@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.deps import require_own_origin
-from app.config import REPO_ROOT
+from app.config import E2E_PROJECT
 from app.shapes.schemas import FolderBrowseIn, FolderBrowseOut, FoldersOut
 from app.workspace import OWN_CODE, OWN_RECORD, _cased, _never_places, far_or_device, not_a_project
 
@@ -32,9 +32,8 @@ def _in_a_never_place(path: Path) -> str | None:
     it is in, as `not_a_project` lets the one be opened; take this out with that one's."""
     cased = _cased(path)
     why = next((why for place, why in _never_places() if cased.is_relative_to(_cased(place))), None)
-    e2e = REPO_ROOT / "runtime" / "e2e" / "project"
-    if why in (OWN_RECORD, OWN_CODE) and cased in (_cased(e2e), _cased(e2e.parent)):
-        return None
+    if why in (OWN_RECORD, OWN_CODE) and E2E_PROJECT is not None:
+        return None if cased in (_cased(E2E_PROJECT), _cased(E2E_PROJECT.parent)) else why
     return why
 
 

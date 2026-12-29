@@ -5,8 +5,10 @@ kept, whatever the schema: a long-lived install has one between releases too."""
 
 import os
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from alembic import command
 
 from app.db.session import BACKUPS_KEPT, DAILY_KEPT, back_up_daily, upgrade_db
@@ -196,3 +198,25 @@ def test_the_start_that_serves_makes_the_copy_and_an_app_a_test_makes_does_not(
     monkeypatch.setattr(main, "serve", lambda *_, **__: copied.append("served"))
     main.run()
     assert copied == [tmp_path / "served" / "data" / "koloni.db", "served"]
+
+
+def test_a_newer_kolonis_data_is_left_alone_and_said_so(tmp_path, monkeypatch):
+    import logging.config
+
+    from app import main
+    from app.config import load_settings
+
+    settings = load_settings({"KOLONI_RUNTIME_ROOT": str(tmp_path)})
+    upgrade_db(settings.db_path)
+    with closing(sqlite3.connect(settings.db_path)) as conn:
+        conn.execute("UPDATE alembic_version SET version_num = '9999'")
+        conn.commit()
+    before = settings.db_path.read_bytes()
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(tmp_path))
+    monkeypatch.setattr(main, "not_dumpable", lambda: None)
+    monkeypatch.setattr(logging.config, "dictConfig", lambda _config: None)
+    for _ in range(2):
+        with pytest.raises(SystemExit, match="newer KOLONİ.*9999.*Nothing in it was changed"):
+            main.run()
+    assert settings.db_path.read_bytes() == before
+    assert not (settings.db_path.parent / "backups").exists()

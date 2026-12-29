@@ -13,9 +13,10 @@ and the skills store (`skills/`; the owner, 31 Dec 2026); and the page's key (`p
 `koloni.key`), which answers cards and changes settings.
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
-own variable (its environment is the line's), a link the line goes through (`command_facts
-.limit_at`) - `cd <root>; cd data; cat *` too -, and KOLONİ's own variable before a held name, as
-a word or in handed code (`$KOLONI_RUNTIME_ROOT/data/x`). Where a line cannot be read - an
+own variable or any other that holds a folder's path (its environment is the line's), a link the
+line goes through (`command_facts.limit_at`) - `cd <root>; cd data; cat *` too -, and KOLONİ's own
+variable before a held name, as a word or in handed code (`$KOLONI_RUNTIME_ROOT/data/x`), or one of
+the others before the rest of the way there (`_tail_held`). Where a line cannot be read - an
 interpreter's inline code, a word built from a variable - the database's file name, or the key's,
 is enough.
 Nothing else (the owner, 24 Dec 2026: only what is read exactly): the runtime root itself named,
@@ -38,15 +39,17 @@ import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from app.config import REPO_ROOT, RUNTIME
+from app.config import INSTALLED, OWN_CATALOGUE, REPO_ROOT, RUNTIME
 from app.shell import taken
 from app.shell.commands import (
     _CHAIN,
     _ENCODED,
     _PARTS,
+    _SHELLS_OWN,
     _as_read,
     _blanked,
     _data_bodies,
+    _expanded,
     _filters,
     _looks_only,
     _words,
@@ -185,7 +188,7 @@ _BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
     r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|pushd|sl|set-location|push-location)"
-    r"(?:\s+(?:-\w+|/d))*\s+([^\s;&|()<>{}]+)"
+    r"(?:\s+(?:-\w+|/d))*\s+((?:\$\{[^\s{}]*\}|[^\s;&|()<>{}])+)"
 )
 # A part that takes a folder whole: a recursive copy, read, search, archive, change or delete, a
 # move - of a folder that holds a runtime root, a fact for the judge (`holders`), never a limit:
@@ -202,6 +205,10 @@ _WHOLE = re.compile(
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
 _HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
+# sh's default for a variable with no value: `${XDG_DATA_HOME:-$HOME/.local/share}`; and a word that
+# is a variable alone (`echo $VIRTUAL_ENV`).
+_DEFAULTED = re.compile(r"\$\{(\w+):?-([^{}]*)\}")
+_BARE_VARIABLE = re.compile(r"(?i)[\"']?(?:%\w+%|\$\{?(?:env:)?\w+\}?)[\"']?")
 # A variable as each shell reads it, anywhere in a line: cmd's (cut too: `%X:~0,-9%`), PowerShell's,
 # sh's (with what it does to it: `${X:-y}`, `${X%/*}`).
 _AS_VARIABLE = (
@@ -331,6 +338,16 @@ def _spellings(word: str, own: str) -> list[str]:
     ]
 
 
+def _filled(path: str) -> str:
+    """A word with the folder each variable in it names in its place (`commands._expanded`:
+    `$env:LOCALAPPDATA\\KOLONI`, `%APPDATA%\\uv`, `$XDG_DATA_HOME/x`); as it is without one."""
+    if not re.search(r"[$%]", path):
+        return path
+    return _expanded(
+        _DEFAULTED.sub(lambda f: f"${{{f[1]}}}" if os.environ.get(f[1]) else f[2], path)
+    )
+
+
 def _unread_code(line: str) -> str:
     """The code in a line KOLONİ does not read as a shell's: an interpreter's inline code (`CODE`),
     a here-document an interpreter is handed (`python - <<'EOF'`), and a whole line piped into one
@@ -360,6 +377,22 @@ def _variable_held(text: str) -> bool:
     $env:KOLONI_RUNTIME_ROOT "data\\koloni.db"`, `os.environ['KOLONI_RUNTIME_ROOT'] + '/data/x'`."""
     named = _NAMED.search(text)
     return bool(named and _HELD_WORD.search(text, named.end()))
+
+
+def _tail_held(text: str, roots: tuple[str, ...]) -> bool:
+    """Whether a variable that holds a folder above a runtime root stands before the rest of the way
+    to a held folder there: `Join-Path $env:LOCALAPPDATA 'KOLONI\\runtime\\data\\x'`,
+    `os.environ['XDG_DATA_HOME'] + '/KOLONI/runtime/data/x'`."""
+    text = _slashed(text)
+    for name, value in os.environ.items():
+        if name in _SHELLS_OWN or name.casefold() not in text or not os.path.isabs(value):
+            continue
+        said = re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", text)
+        above = _plain(value) + "/"
+        tails = tuple(root.removeprefix(above) for root in roots if root.startswith(above))
+        if said and tails and _spelt_in(text[said.end() :], tails):
+            return True
+    return False
 
 
 def _places(
@@ -401,14 +434,16 @@ def _places_of(
     for part in _PARTS.split(marked):
         for word in _WORD.findall(part):
             for spelt in _spellings(word, own):
-                path = spelt.translate(_UNMARKS)  # (a quoted path with a space: one path)
-                if sys.platform == "win32":  # (Windows trims a name's trailing spaces: `"data "`)
-                    path = re.sub(r" +(?=[\\/]|$)", "", path)
-                for here in heres:
-                    known = here is not None or os.path.isabs(path)
-                    yield part, word, spelt, os.path.join(here or "", path) if known else None
+                written = spelt.translate(_UNMARKS)  # (a quoted path with a space: one path)
+                # (as written too: the line may give the variable another value)
+                for path in dict.fromkeys((written, _filled(written))):
+                    if sys.platform == "win32":  # (it trims a name's trailing spaces: `"data "`)
+                        path = re.sub(r" +(?=[\\/]|$)", "", path)
+                    for here in heres:
+                        known = here is not None or os.path.isabs(path)
+                        yield part, word, spelt, os.path.join(here or "", path) if known else None
         if heres[0] is not None and (moved := _CD.match(part)):
-            to = _spellings(moved[1], own)[0].translate(_UNMARKS)
+            to = _filled(_spellings(moved[1], own)[0].translate(_UNMARKS))
             # (each as a shell reads `..` in it: by its words - `src/..` is the folder itself -, and
             # where it really lands, the link first - POSIX's `cd -P r/..` is the target's parent)
             joined = [os.path.join(here or "", to) for here in heres]
@@ -477,7 +512,10 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     line = _written_out(line)
     configured = _configured(runtime)
     code = _unread_code(line)
-    if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):
+    roots = _roots(configured)
+    if _DB.search(code) or _variable_held(line) or _spelt_in(line, roots):
+        return True
+    if _tail_held(line, roots):
         return True
     really: dict[str, str] = {}
     for _part, _word, spelt, landed in _places(line, root, configured or str(RUNTIME), really):
@@ -575,6 +613,13 @@ def _interpreters() -> frozenset[str]:
     return frozenset({*plain, *(one.removesuffix(".exe") for one in plain)})  # (as typed, too)
 
 
+def _catalogues(runtime: Path | None) -> list[str]:
+    """The user's own catalogue as an installed KOLONİ has it, in its data folder (`llm.catalog`):
+    held as a checkout's, which lies in its code folder. None in a checkout."""
+    roots = _roots(_configured(runtime)) if INSTALLED else ()
+    return [f"{root}/{OWN_CATALOGUE}" for root in roots]
+
+
 def code_at(path: str, runtime: Path | None = None) -> str | None:
     """Where in KOLONİ's code folder an absolute path is: its path from the folder's top ("" the
     top itself), None out of it, in a runtime root there, or for the Python KOLONİ runs on. By its
@@ -582,6 +627,8 @@ def code_at(path: str, runtime: Path | None = None) -> str | None:
     landed = _plain(path)
     if landed in _interpreters():
         return None
+    if landed in _catalogues(runtime):
+        return OWN_CATALOGUE
     for top in _code():
         if landed != top and not landed.startswith(top + "/"):
             continue
@@ -597,7 +644,7 @@ def _code_in(code: str, runtime: Path | None) -> bool:
     text = _slashed(code)
     return any(
         code_at(found[0], runtime) is not None
-        for top in _code()
+        for top in (*_code(), *_catalogues(runtime))
         for found in re.finditer(re.escape(top) + r"(?:/[^\s'\"`,;)]*)?" + r"(?![\w.-])", text)
     )
 
@@ -686,7 +733,8 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     (`_places`), lands there, in a part that does more than look (`_only_looks`); or the code
     folder spelt in code the line hands an interpreter, as the data folder is read there. The
     folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
-    Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`)."""
+    Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`) - nor one that is
+    a variable alone (`echo $VIRTUAL_ENV`)."""
     if _code_in(_unread_code(line), runtime):
         return True
     configured = _configured(runtime)
@@ -710,6 +758,7 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
         if rel is None or _CD.match(part):
             continue
         named = not rel and spelt != "." and not re.search(r"[\\/]", spelt)
+        named = named or bool(_BARE_VARIABLE.fullmatch(word))
         if named and not (_REPLACES.match(part) or harms(part, False)):
             continue
         parts.setdefault(part, []).append((word, spelt, rel))

@@ -145,7 +145,7 @@ jobs:
           KOLONI_OPEN_BROWSER: '0'
         run: |
           uv build --wheel --out-dir release
-          uv tool install --python 3.12 release/koloni_agent-*.whl
+          uv tool install --managed-python --python 3.12 release/koloni_agent-*.whl
           cd "$RUNNER_TEMP" || exit 1
           "$UV_TOOL_BIN_DIR/koloni" > /dev/null 2>&1 &  # (its output holds the page's key)
           curl -fsS --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:18790/ | grep '<div id="root">' || {
