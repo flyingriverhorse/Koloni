@@ -397,10 +397,11 @@ OWN_TESTS = (
 BRIEF_PROMPT = (
     'Where the user says an agent is to do it ("have an agent write a test", "let an agent read '
     'the notes", "bir ajan baksın"), they mean one you open, not you: call spawn_agent, however '
-    "small it is, also where it only reads, and never do it yourself then. Only "
-    "if that agent could not do it, see why in its report: send it on with what it lacked or, "
-    "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
-    "is yours to decide, no question to the user. Else do yourself what "
+    "small it is, also where it only reads, and never do it yourself then. What an "
+    "agent could not do, or says it did not check, is still open, as a fault is: send it on with "
+    "what it lacked, give it to a role that can or, where you have the tools and nobody refused "
+    "the thing itself, do it yourself and say so. Which, and whether this job needs it, is yours "
+    "to decide, no question to the user; what stays unchecked, tell them. Else do yourself what "
     "is done sooner than explained, a small change among it, and open an agent where it pays: "
     "parts that share no file and can go on side by side (open those in one reply); much to read "
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
@@ -420,19 +421,31 @@ REVIEW_YOURS = (
     "that others send, or outside input that reaches a command, a query, a path or a page is "
     "not done when its tests pass. The next step is always spawn_agent with the role Security "
     "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
-    "one that shows on the screen, once it is in the project, used by a Tester as a user would: "
-    "tell it what was asked for and who will use it for what, not how it was made. Then go "
+    "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
+    "as a user would, also where the user only asks that somebody else look: tell it what was "
+    "asked for and who will use it for what, not how it was made. A small edit needs neither; "
+    "where both are worth it, open them in one reply. Then go "
     "round until it holds: mend what they found that those it is made for, or someone misusing "
     "it, could meet, small things too, see that it is in the project, and have the one who found "
     "it look again (message_agent: it knows what it saw), unless the user wants it quick. What "
     "takes a far-fetched case goes in your answer or on the To-do list, however it is marked. You "
-    "are through when nothing they could meet is wrong any more, not after a number of looks. A "
-    "later look is at what was mended and what that touched: what it finds new beside what the "
+    "are through when nothing they could meet is wrong or unchecked, not after a number of looks. "
+    "A later look is at what was mended and what that touched: what it finds new beside what the "
     "user asked for goes on the To-do list or in your answer. That starts no new look, nor does "
-    "an idea or a matter of taste. A fault that comes back twice, tell the user of. Either "
+    "an idea or a matter of taste. A fault that comes back twice, tell the user of. Say in your "
+    "answer what they found and what you did about it, in a sentence. Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "
     "branch the work is on in its task, and what was asked for, not what you think of the "
     "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
+)
+# ...and which of its roles can open a page, named by what each has: spawn_agent's list says it too,
+# but Codex run Native opened a Reviewer to try web pages 3 times of 3 (29 Dec 2026).
+CAN_OPEN_PAGES = "Of the roles you can open, only these can open a page: {roles}."
+# Told to one that checks another's work, before how it says what it found (`FINDINGS_PROMPT`). (A
+# luna Tester asked for eight things tried two and reported, 29 Dec 2026.)
+EACH_ASKED = (
+    "Go through all you were asked to check, one by one, and report only once each has its result: "
+    "holds, fails, or could not be tried, and why."
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).
