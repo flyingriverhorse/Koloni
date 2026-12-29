@@ -52,4 +52,13 @@ test('Talk, an agent’s window and Notes show the short of what agents write; t
   await expect(chat.locator('.channel-message').first().locator('strong')).toHaveText('suppliers.md')
   await chat.getByRole('button', { name: 'Show all of KOLONİ’s note' }).click()
   await expect(chat.getByText('This turn is done. Done: Coder.')).toBeVisible()
+
+  // The agent's window says the same as Talk: the short, then all of it with KOLONİ's part apart.
+  const coder = page.locator('.react-flow__node-agent', { hasText: 'Coder' }).first()
+  await coder.dblclick()
+  const own = page.getByRole('region', { name: 'Agent window' })
+  await expect(own.locator('.agent-report')).toBeVisible()
+  await expect(own).not.toContainText('take_in')
+  await own.getByRole('button', { name: 'Show all of Coder’s report' }).click()
+  await expect(own.getByRole('group', { name: 'KOLONİ added for the Orchestrator' })).toContainText('take_in merges it')
 })

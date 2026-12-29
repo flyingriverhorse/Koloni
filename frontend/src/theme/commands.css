@@ -2470,6 +2470,10 @@ fieldset.choice > label .choice-note {
   min-width: 0;
 }
 
+.agent-asked .channel-more {
+  margin-left: 6px;
+}
+
 .agent-asked .insp-request {
   margin: 0;
 }
