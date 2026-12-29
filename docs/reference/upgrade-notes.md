@@ -28,11 +28,12 @@ they deleted.
 
 ## Version by version
 
-Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3 and 0.2.4. What a later version
-took back is left out.
+Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4 and 0.2.5. What a later
+version took back is left out.
 
 | Version | What needs you |
 |---|---|
+| [0.2.5](#025) | The scan **This project's code** is gone. To have agents know your project, have a model learn it. |
 | [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
@@ -44,6 +45,18 @@ took back is left out.
 | [0.1.10](#0110) | **Copy the database yourself first**: triggers and more are deleted. |
 | [0.1.8](#018) | Qoder is no longer run. |
 | 0.1.1 to 0.1.7, 0.1.9 | Nothing. |
+
+### 0.2.5
+
+**This project's code** is gone from **Memory** › **Sources**, and agents are told nothing of an old scan. Its files stay in
+the project's `.koloni/knowledge/code/` folder: you can delete that folder. To have agents know the project's documents or
+code, [have a model learn them](../knowledge.md#this-project).
+
+#### Migrations { #025-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0270 | Takes **This project's code** out of each project's sources. Going back does not bring it back: scan again there. |
 
 ### 0.2.4
 

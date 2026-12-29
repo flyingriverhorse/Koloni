@@ -42,9 +42,6 @@ MAX_PARSED = 3 * 2**19
 MAX_READ = MAX_TOTAL_BYTES  # read in one scan: past it, files are left for the next
 # graph.json at most: past it a name keeps its first `MOST_CALLERS` callers and a file only its
 # calls of the names defined here.
-# shortcut: under `.koloni/`, graph.json is a standing file (`project_view.standing`) read whole
-# at each watch, as a learned knowledge's pages are; keep KOLONİ's own derived files out of that
-# set if it is seen to slow turns down.
 MAX_GRAPH = 64 * 2**20
 MOST_CALLERS = 50
 GENERATED = ("_pb2.py", "_pb2_grpc.py")

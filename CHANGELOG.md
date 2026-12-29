@@ -59,7 +59,7 @@ How to write an entry (every release looks the same):
 
 ### Removed
 
-- **Memory** › Sources: **This project's code** and **Scan the code** are gone. Agents hardly looked at the scan, and answered as well without it. A project you had scanned no longer shows it, and its agents are told nothing of it. Its files are still in the project's `.koloni/knowledge/code/` folder: you can delete that folder. Documents, folders, websites and repositories are learned as before. To have a model learn the project itself, write `docs/`, another folder or `.` for all of it, or ask for it in the chat ([docs](docs/knowledge.md#this-project)).
+- **Memory** › Sources: **Breaking:** **This project's code** and **Scan the code** are gone. Agents hardly looked at the scan, and answered as well without it. A project you had scanned no longer shows it, and its agents are told nothing of it. Its files are still in the project's `.koloni/knowledge/code/` folder: you can delete that folder. Documents, folders, websites and repositories are learned as before, and a learned repository's code can still be looked up. To have a model learn the project itself, write `docs/`, another folder or `.` for all of it, or ask for it in the chat ([docs](docs/knowledge.md#this-project)).
 
 ## [0.2.4] - 2026-12-29
 

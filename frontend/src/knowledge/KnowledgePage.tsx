@@ -112,7 +112,7 @@ export function KnowledgePage({ items, error, picked, onRead, onAdd, onLearn, ..
     choose(id)
     await learn(id)
   }
-  // Its panel goes with it, and the focus with that: to the one shown next.
+  // Its panel goes with it, and the focus with that: to the one shown next, or the box.
   const removed = useRef(false)
   const remove = async (id: string) => {
     removed.current = true
@@ -127,7 +127,11 @@ export function KnowledgePage({ items, error, picked, onRead, onAdd, onLearn, ..
   // Nothing chosen yet, or what was chosen is gone: the newest. None where nothing was ever added.
   const at = cells.some(cell => cell.id === chosen) ? chosen : (cells.at(-1)?.id ?? null)
   useEffect(() => {
-    if (removed.current) two.current?.querySelector<HTMLElement>('.source-cell[aria-pressed="true"]')?.focus()
+    if (removed.current) {
+      const page = two.current?.parentElement
+      const next = page?.querySelector<HTMLElement>('.source-cell[aria-pressed="true"]')
+      ;(next ?? page?.querySelector<HTMLElement>('.learn-box input'))?.focus()
+    }
     removed.current = false
   }, [at])
   if (items === null)

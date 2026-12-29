@@ -696,4 +696,9 @@ test('Remove asks first and says what goes; a refusal is said, and the next newe
   expect(panel('MLflow')).toBeInTheDocument()
   // The keyboard is not lost with the panel that went.
   expect(cell(/^MLflow/)).toHaveFocus()
+  // Nor with the last one: the box takes it.
+  await press('Remove')
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+  props.again({ items: [] })
+  expect(screen.getByRole('textbox', { name: 'What should KOLONİ learn?' })).toHaveFocus()
 })
