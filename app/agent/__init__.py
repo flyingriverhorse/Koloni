@@ -173,7 +173,7 @@ from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.planning_mixin import PLAN_TURN, SWITCHED_OFF
+from app.agent.planning_mixin import SWITCHED_OFF
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
@@ -1364,8 +1364,8 @@ class AgentRunner(
         # shortcut: only a turn the user's message started plans (`post_message`).
         planning = run.plan_turn
         if planning:
+            instructions = f"{instructions}\n\n{self._plan_words(session, run, lead_tools)}".strip()
             lead_tools = candidates_plans.lead_tools(self, run.id, lead_tools)
-            instructions = f"{instructions}\n\n{PLAN_TURN}".strip()
         if part_gone:
             instructions = f"{instructions}\n\n{PART_GONE.format(part=quoted(part_gone))}"
         return lead, lead_tools, instructions, planning

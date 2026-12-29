@@ -43,7 +43,7 @@ from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.memory import learned
 from app.teams import handoff
-from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN
+from app.teams.roles import BROWSER, DIAGRAM, RAN
 from app.toolbox.tools import (
     MESSAGE_FOR,
     OPENED_TOGETHER,
@@ -232,10 +232,9 @@ def without_memory(tools):
             tool["function"]["parameters"]["properties"].pop("findings_from", None)
             # And who makes a role (0.2.4): the last line.
             fn["description"] = fn["description"].removesuffix(f"\n{ROLES_BY_THE_USER}")
-            name = "Security reviewer"
-            tool["function"]["description"] = tool["function"]["description"].replace(
-                f"\n- {name} — {BUILTIN_ROLES[name].description}", ""
-            )
+            # And what each role can do, by its tools (0.2.5): the end of its line.
+            its = r"\n- Security reviewer — [^\n]*|(?m: \(can(?:not)? [^\n]*\)$)"
+            fn["description"] = re.sub(its, "", fn["description"])
     return kept
 
 

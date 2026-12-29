@@ -329,6 +329,7 @@ class TalkMixin:
             others,
             earlier,
             show and "show" not in off,
+            self._caps(ctx),
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = lead_questions.offered(ctx, schemas)  # (a sub-agent's ask_user)
