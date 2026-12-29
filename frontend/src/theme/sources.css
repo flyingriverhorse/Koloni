@@ -450,6 +450,11 @@
   cursor: default;
 }
 
+/* (What the button beside it costs: nearer to it than the next.) */
+.source-cost {
+  margin-left: -10px;
+}
+
 .source-remove {
   margin-left: auto;
   color: var(--muted);
