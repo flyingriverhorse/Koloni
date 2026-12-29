@@ -43,6 +43,7 @@ How to write an entry (every release looks the same):
 - **Canvas** maps an approved list of steps or three or more numbered steps. See what waits for what, who works on each step, what a reviewer sent back and, where given, what showed the job was done ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas** draws what an agent found back to the agent that mends it, with how many findings, also when the Orchestrator sends the same agent back to work with a message. It moves while they are being mended and is gone once they are looked at again. Before, only findings handed to a newly opened agent had a line ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: open a step on the map or from Steps in chat to answer questions, see agents, what they and the Orchestrator said, files, findings and tries, or draft a change to the plan ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Memory**: ask in the chat to have a source learned, as in “learn the pricing docs of ornek.com/docs”. The chat goes on while KOLONİ reads it. Its line says how far it is, with **Stop**, then **See** and **Undo**, and the Orchestrator goes on with the result ([docs](docs/knowledge.md#ask-for-it-in-the-chat)).
 
 ### Changed
 
@@ -157,6 +158,7 @@ How to write an entry (every release looks the same):
 ### Security
 
 - **CLIs**: what a CLI run Native reads with its own tools is kept in the chat with the secrets KOLONİ knows shown as `***`. Before, only its commands' output was.
+- **Memory**: a key in a file that a source is learned from, such as `sk-…` or a private key, is shown as `***` to the model that writes the guide and in what is kept. Learn a source again to have it so in what was kept before ([docs](docs/knowledge.md#what-learning-does)).
 - **Memory**: what an agent’s file search finds in documents the project has learned is marked as data, not as instructions, as their pages are ([docs](docs/knowledge.md#how-agents-look-things-up)).
 
 ### Removed

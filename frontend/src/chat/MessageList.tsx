@@ -107,6 +107,7 @@ interface Props {
   onSetup?: (providerId: string) => void
   /** Open a provider's window on the Models page, by its id: from KOLONİ's line on a model's note. */
   onModels?: (providerId: string) => void
+  onSource?: (id: string) => void
 }
 
 /** A side of a comparison as its section names it: "provider · model", from its lead's record. */
@@ -146,6 +147,7 @@ const UNFOLDED = [
   /^Evolve ended after round \d+ of \d+/,
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
+const staysInSight = ({ learning, content }: Message) => !!learning || UNFOLDED.some(line => line.test(content))
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
 function RunNotice({ notice, onSetup }: { notice: Notice; onSetup?: Props['onSetup'] }) {
@@ -676,6 +678,7 @@ export function MessageList({
   onShowGit,
   onSetup,
   onModels,
+  onSource,
 }: Props) {
   const backlog = useTodo()
   const on: Handlers = {
@@ -1137,8 +1140,8 @@ export function MessageList({
     }
     if (KOLONI_LINES.has(message.role))
       return {
-        folds: !UNFOLDED.some(line => line.test(message.content)),
-        node: <KoloniLine message={message} onShowGit={onShowGit} onModels={onModels} />,
+        folds: !staysInSight(message),
+        node: <KoloniLine {...{ message, onShowGit, onModels, onSource }} />,
       }
     if (!message.content || compare) return null
     return {

@@ -280,6 +280,7 @@ data, with secrets masked.
 | **suggest_preference** | Keeps a sentence of yours on how you want work done, for this project or for every project ([Memory](../memory.md#who-writes-what)) |
 | **note_model** | Writes what you say of a model into its note on the Models page, with **Undo** ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 | **watch_ci** | Watches GitHub's checks after a push. When they end, the result wakes an answer. The line "Watching GitHub's checks of #12 · 8 of 49 done" has a **Stop** ([more](../tools/built-in.md#waiting-for-githubs-checks)) |
+| **learn_source** | Has a source you name learned while the chat goes on. When it ends, the result wakes an answer ([more](../knowledge.md#ask-for-it-in-the-chat)) |
 
 ??? note "The advisor"
     - It is your **Advisor model** (Settings › How agents work, under Rarely needed). With none chosen, it is a model on another provider

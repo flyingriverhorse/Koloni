@@ -4,6 +4,7 @@ import type { Message } from '../api/types'
 import { MemoryLine } from '../memory/MemoryLine'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
+import { LearningLine } from './LearningLine'
 
 // KOLONİ's own words for a line suggest_preference added or set aside (`app/memory/preference_words.py`: ADDED,
 // KEPT_HERE, UNDONE, NOT_KEPT, ON_A_CARD).
@@ -20,10 +21,13 @@ interface Props {
   onShowGit?: () => void
   /** Open the Models page at a model of a provider: `model:<provider id>:<model id>`. */
   onModels?: (at: string) => void
+  /** Open Memory's Sources at a source, by its id. */
+  onSource?: (id: string) => void
 }
 
 /** A line of KOLONİ's own in the chat, which no agent wrote: on git, on where a turn's work is, or another. */
-export function KoloniLine({ message, onShowGit, onModels }: Props) {
+export function KoloniLine({ message, onShowGit, onModels, onSource }: Props) {
+  if (message.learning) return <LearningLine message={message} learning={message.learning} onSource={onSource} />
   if (message.role === 'git') {
     // What a turn did to the project's git (slice 70): a branch switched, a worktree opened.
     return (

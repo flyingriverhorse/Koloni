@@ -952,6 +952,7 @@ export function App() {
     )
   const knowledgePart = (project: Project) => (
     <KnowledgePage
+      openAt={picked('knowledge')?.id}
       items={knowledge}
       error={knowledgeError}
       projectName={project.name}
@@ -1046,7 +1047,11 @@ export function App() {
       >
         {!noneOpen && (
           <>
-            <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
+            <ChatPanel
+              onSetup={id => go('models', `setup:${id}`)}
+              onModels={id => go('models', id)}
+              onSource={id => go('knowledge', id)}
+            />
             <WorkArea>
               <span ref={setTurnsIn} />
             </WorkArea>

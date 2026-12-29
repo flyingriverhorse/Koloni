@@ -270,6 +270,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **take_in** * | Takes an agent's finished work into the project ([below](#take-in)) |
 | **git** | Status, commit, branch, push, pull request and more ([Source Control](../use/source-control.md#the-orchestrators-git-tool)). Only in a git project |
 | **watch_ci** | Waits for GitHub's checks ([below](#waiting-for-githubs-checks)) |
+| **learn_source** | Has a source you name learned in the background ([Ask for it in the chat](../knowledge.md#ask-for-it-in-the-chat)). Its [switch](#the-switches) is **Learn a source from the chat** |
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |

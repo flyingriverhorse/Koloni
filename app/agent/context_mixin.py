@@ -86,7 +86,7 @@ from app.teams.team import describe, guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.toolbox.tools_at_work import KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT
+from app.toolbox.tools_at_work import KEEP_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, STEPS_PROMPT
 from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
@@ -1306,7 +1306,7 @@ class ContextMixin:
         if "update_plan" in has:
             system += "\n\n" + STEPS_PROMPT
         if "remember" in has:
-            system += "\n\n" + REMEMBER_PROMPT
+            system += "\n\n" + REMEMBER_PROMPT + (NOT_LEARNED if "learn_source" in has else "")
         if "message_agent" in (ctx.tools if ctx.depth or "spawn_agent" in ctx.tools else has):
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
