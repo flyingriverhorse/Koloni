@@ -358,7 +358,14 @@ test('what waits for you has one name and one colour: an agent, a sub-agent aske
     tone: 'warn',
   })
   const asking = convState({ runs: [run('r', 'waiting_approval')], agents: [agent('r')] })
-  const bar = { connection: 'open', board: null, every: 60_000, onOpen: () => {}, onWork: () => {} } as const
+  const bar = {
+    connection: 'open' as const,
+    board: null,
+    every: 60_000,
+    onOpen: () => {},
+    projects: [],
+    projectId: null,
+  }
   const { container } = render(<RunStatus conv={asking} {...bar} />)
   expect(container.querySelector('.now-wait')).toHaveTextContent(/waits for you/i)
   cleanup()
@@ -379,7 +386,8 @@ test('a turn that ended well says "done" in the top bar, as its agents, its row 
       board={{ conversations: [] } as unknown as Board}
       every={60_000}
       onOpen={() => {}}
-      onWork={() => {}}
+      projects={[]}
+      projectId={null}
     />,
   )
   await waitFor(() =>
