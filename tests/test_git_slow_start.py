@@ -223,3 +223,23 @@ def test_github_not_known_in_time_takes_nothing_of_the_later_look_back(
     client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
     wait_run(client, cid, run_id, timeout=LONG)
     assert told(model, 1).startswith("On main"), told(model, 1)
+
+
+def test_a_git_that_runs_out_after_the_look_does_not_end_the_turn(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """What is read beside the look - origin's address, what a push goes by - has the same limit."""
+
+    def late(*_args):
+        raise git.NotInTime("git did not answer in time")
+
+    monkeypatch.setattr(lead_tools_mixin, "_on_github", late)
+    monkeypatch.setattr(git, "push_address", late)
+    client, cid, run_id = on_branch(
+        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")]
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "succeeded", snap["runs"]

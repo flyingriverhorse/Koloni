@@ -465,10 +465,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                     "not known" if late else "known the second time",
                     time.monotonic() - began,
                 )
-        if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (`_pr_offered`)
-            self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
-        if (seen := self._git_at[ctx.run_id]) is not None:
-            seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
+        if (seen := self._git_at[ctx.run_id]) is None:
+            return
+        if not ctx.depth:  # (`_pr_offered`)
+            with contextlib.suppress(git.NotInTime):  # (the turn goes on without pr_comments)
+                self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
+        seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
 
     def _git_unread(self: "AgentRunner", run_id: str) -> bool:
         """Whether the project has a `.git` and git has not answered in this turn yet: it is not
