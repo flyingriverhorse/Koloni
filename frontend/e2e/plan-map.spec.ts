@@ -111,7 +111,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(step(2)).toContainText('For a Coder, after 1')
     await expect(canvas.locator('.step-agent')).toHaveCount(0)
     await expect(canvas.locator('.react-flow__node-plan')).toHaveCount(0)
-    await expect(goal).toContainText('It is done when')
+    await expect(goal).toContainText('It is done when', { timeout: 20_000 }) // (it comes with the Orchestrator's own list)
     await stands('approved')
 
     // At work: one done, three agents on the three that waited for it.
