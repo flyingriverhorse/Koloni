@@ -569,13 +569,6 @@ class StoryBranchMixin:
         )
         return blocked, yours or look["drift"] or special or over or None, asks, said_too
 
-    async def _said_gone(self: "AgentRunner", ctx: Ctx, copy: copies.Copy) -> None:
-        """Stop - or the app closing - while a branch's way in is under way (its card, its
-        check, a resolve): `_secret_branch_gone`, said in the chat; else the branch stays."""
-        with contextlib.suppress(Exception):
-            if said := await self._secret_branch_gone(ctx, copy):
-                self._koloni_line(ctx.cid, ctx.run_id, said)
-
     async def _branch_look(self: "AgentRunner", copy: copies.Copy) -> dict:
         """`git.branch_look` of a branch copy, with its name - and where git did not say,
         nothing to merge yet and why (`note`). It is measured from the snapshot the copy began

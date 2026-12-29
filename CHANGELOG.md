@@ -21,6 +21,15 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Fixed
+
+- **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
+- **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
+- **Chat**: **See** on a source just learned opens that source, also when Sources was open already.
+- **Workspace**: while you look at another branch, a file or line pressed under **What changed** opens as it is on that branch ([docs](docs/use/workspace.md#the-workspace)).
+- **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
+- **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
+
 ## [0.2.4] - 2026-12-29
 
 ### Added

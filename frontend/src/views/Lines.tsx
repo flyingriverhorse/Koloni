@@ -37,8 +37,9 @@ interface LineProps {
   here?: boolean
   /** The first line a fold showed: it takes the focus (from the script only: not a tab stop). */
   shown?: boolean
-  /** Its number opens this file at it. */
+  /** Its number opens this file at it, as it is on this branch. */
   path?: string
+  branch?: string | null
 }
 
 /** One line. (Kept as it is while its own does not change: a file may have thousands, and lines are picked by dragging.) */
@@ -58,7 +59,7 @@ export const Line = memo(function Line(p: LineProps) {
           type="button"
           className="diff-no"
           aria-label={`Open at line ${p.now}`}
-          onClick={() => useApp.getState().openFiles(p.path, { from: p.now!, to: p.now! })}
+          onClick={() => useApp.getState().openFiles(p.path, { from: p.now!, to: p.now! }, p.branch)}
         >
           {p.no}
         </button>

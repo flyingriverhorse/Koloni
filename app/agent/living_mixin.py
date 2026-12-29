@@ -929,11 +929,13 @@ class LivingMixin:
         the token limit over the chain, the month's budget or the provider's limit. "": none."""
         from app.api.usage import over_budget  # (it imports this package)
 
+        return self._over_tokens(session, run_id) or over_budget(session, conversation) or ""
+
+    def _over_tokens(self: "AgentRunner", session, run_id: str) -> str:
+        """The token limit for one message, where `run_id`'s chain is past it; "": it is not."""
         limit = app_settings(session).turn_token_limit
         spent = self._turn_spent(session, run_id)[0] if limit else 0
-        if limit and spent > limit:
-            return WAKE_LIMIT.format(spent=spent, limit=limit)
-        return over_budget(session, conversation) or ""
+        return WAKE_LIMIT.format(spent=spent, limit=limit) if limit and spent > limit else ""
 
     def _lead_wakes(self: "AgentRunner", session, conversation: Conversation) -> str | None:
         """Whether the chat's Orchestrator, as it would run now (`would_run`), may be woken: ""
