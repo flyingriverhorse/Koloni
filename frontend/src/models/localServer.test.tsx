@@ -142,7 +142,8 @@ test('a server on this machine has a Server tab that shows the ready command, th
 
 test('where none of its values is set, they are folded', async () => {
   const onLocalServer = vi.fn().mockResolvedValue(server({ args: ['--port', '8080', '--jinja'] }))
-  render(<ModelsPage providers={[provider()]} picked="server:p1" {...handlers()} onLocalServer={onLocalServer} />)
+  const calls = { ...handlers(), onLocalServer, onRunLocalServer: vi.fn() }
+  render(<ModelsPage providers={[provider()]} picked="server:p1" {...calls} />)
   expect(await screen.findByLabelText('Program')).toBeVisible()
   expect(screen.getByLabelText('Context (-c)')).not.toBeVisible()
 })

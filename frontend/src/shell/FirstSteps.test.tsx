@@ -127,7 +127,7 @@ test('nothing there but the server KOLONİ put there: the question alone, and no
 test('a CLI there whose sign-in cannot be told leads to where it is made the default', async () => {
   const { onModels } = steps({
     health: local,
-    told: told([stands('p-agy', 'agy', 'unknown'), stands('p-local', 'Local', 'down')], { only_seeded: true }),
+    told: told([stands('p-local', 'Local', 'down'), stands('p-agy', 'agy', 'unknown')], { only_seeded: true }),
   })
   expect(first()).toHaveTextContent('To do: agy is installed. Whether it is signed in could not be checked.')
   await userEvent.click(button('Open its settings'))

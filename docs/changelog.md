@@ -17,7 +17,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **First steps** says how your model really stands: ready, not signed in, not installed, or could not be checked. A step is done only when it is so, and a message that failed ticks nothing. With no model it asks one question, "What do you already have?", and opens only that part of the Models page ([docs](getting-started/quick-start.md#2-add-a-model)).
 - **Models**: on a fresh install, KOLONİ makes the first CLI that is ready the one new chats run on, once, and says so with **Change** beside it. An existing installation keeps its default ([docs](getting-started/quick-start.md#2-add-a-model)).
-- **Models**: adding a service asks only for its name, address, key and model; the rest is under **More settings (optional)**. Once a model is ready, a button there leads on to the first steps.
+- **Models**: adding a service asks only for its name, address, key and model; the rest is under **More settings (optional)**, and so are the values of the model server on this computer where you set none. Once a model is ready, a button there leads on to the first steps.
 - **Chat**: "is ready" over the message box is said only when the model is ready; otherwise it says what is missing and leads there. Until your first answer, a plain sentence says what Full auto means, in place of the red mark.
 - **On a phone**: the first steps stand in the chat, not behind the Canvas tab.
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
