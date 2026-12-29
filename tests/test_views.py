@@ -11,7 +11,7 @@ from alembic import command
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
-from app.agent.talk_mixin import GIT_MOVES
+from app.agent.talk_mixin import MOVES
 from app.main import NoFrame
 from app.workspace import sha256_text, views
 from tests.conftest import Gate
@@ -139,10 +139,20 @@ def test_a_trial_page_deleted_in_a_copy_does_not_come_in_with_the_work(
         ("git add a.html && git stash -u", True),
         ("rm trial.html && git status --short", False),
         ("rm checkout.html", False),
+        ("gh pr checkout 12", True),
+        ("git mv a.py b.py", True),
+        ("cd src && mv a.py b.py", True),
+        ('cmd /c "ren a.py b.py"', True),
+        ("move a.py b.py", True),
+        ("rename 's/a/b/' a.py", True),
+        ("Move-Item a.py b.py", True),
+        ("rename-item a.py b.py", True),
+        ("rm move.html mv-test.html remove", False),
     ],
 )
-def test_a_file_git_took_out_of_the_folder_is_not_taken_for_deleted(line, moves):
-    assert bool(GIT_MOVES.search(line)) is moves
+def test_a_file_a_line_only_moved_is_not_taken_for_deleted(line, moves):
+    """The rename's own file is on no record: counted deleted, its answer changed no file."""
+    assert bool(MOVES.search(line)) is moves
 
 
 def test_a_page_written_and_then_shown_is_one_line_with_the_note(

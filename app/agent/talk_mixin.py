@@ -136,9 +136,13 @@ MESSAGE_WENT = {
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
 TURN_ENDING = "{name} is finishing; try again once it has finished"
 
-# A line by which git may take files out of the folder that it still holds: none of them is deleted.
-GIT_MOVES = re.compile(
-    r"\bgit\b[^\r\n;|&]{0,200}\b(checkout|switch|stash|reset|rebase|merge|pull|bisect)\b", re.I
+# A line that may move files, or by which git (gh) takes out of the folder what it still holds: none
+# of them is deleted.
+# shortcut: not seen - a script or program that renames (`os.rename`); its file counts as deleted.
+MOVES = re.compile(
+    r"\b(git|gh)\b[^\r\n;|&]{0,200}\b(checkout|switch|stash|reset|rebase|merge|pull|bisect)\b"
+    r"|(?<![\w.-])(mv|move|ren|rename|move-item|rename-item)(?![\w.-])",
+    re.I,
 )
 
 
@@ -1331,9 +1335,9 @@ class TalkMixin:
         its command `line` (a trial page it tidied away), as a CLI's own deletion is: else they
         count as changed files, and as its outputs, for good. Under no call: the command's row stays
         a command's.
-        shortcut: not after a line by which git moves files (`GIT_MOVES`), nor an attached file's
+        shortcut: not after a line that may only move files (`MOVES`), nor an attached file's
         copy (its record holds no text to put back): those still count as changed."""
-        if GIT_MOVES.search(line):
+        if MOVES.search(line):
             return
         status = "in_copy" if copy is not None else "applied"
         with self._factory() as session:
