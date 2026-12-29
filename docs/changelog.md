@@ -10,6 +10,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
 - **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](use/plan-first.md#on-the-canvas)).
+- **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](tools/skills.md#the-ready-skills)).
 
 ### Changed
 
@@ -20,6 +21,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
 - **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](use/candidates.md#compare-is-gone)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](models/setup-cli.md#the-setup-box)).
+- **Tools** › Skills: agents are told to open the skills that are for their work before they start, so you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](tools/skills.md)).
 
 ### Fixed
 
