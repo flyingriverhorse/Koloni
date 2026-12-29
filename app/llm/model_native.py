@@ -1110,7 +1110,7 @@ class CodexNativeClient(CliStepClient):
             # (and what KOLONİ plants for the turn: its test key, judged at its hook)
             env = {**self._inherited(pass_env), **(planted or {}), **self._native_env(workdir)}
             if git_env:
-                env = {**env, **git_env(env)}
+                env = {**env, **await asyncio.to_thread(git_env, env)}
             if codex and thread is codex_own.READS and not codex_own.no_shell(withheld):
                 temp = codex_own.temp_folder(self._env)
             instructions = (

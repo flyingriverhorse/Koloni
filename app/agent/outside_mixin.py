@@ -535,7 +535,7 @@ class OutsideMixin:
         # Told the copy's path (`MCP_IN_A_COPY`), its git there is given what the agent's
         # commands' is: no hook of the repository's (`copies.git_env`).
         copy = self._copies.get(self._works_in(ctx) or "")
-        git = copies.git_env(copy.root, server.env) if copy is not None else {}
+        git = await asyncio.to_thread(copies.git_env, copy.root, server.env) if copy else {}
         client = self._servers.get(key)
         # One started before the user changed the server is the program before: ended - and one
         # started before its agent had a copy, or in another.

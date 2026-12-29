@@ -154,23 +154,43 @@ def test_an_option_that_writes_runs_or_reads_a_file_is_still_asked(command):
     assert reaches_shared_git(command, "koloni/x") == SHARED_GIT, command
 
 
-@pytest.mark.parametrize("named", [True, False])
-def test_an_agents_commit_on_its_branch_is_koloni_s_where_git_knows_no_user(repo, runtime, named):
-    """An agent committed with the account's name and e-mail, by `git -c user.email=...`, as git
-    had none (live, 28 Dec 2026)."""
-    if not named:
-        run(repo, "config", "--unset", "user.name")
-        run(repo, "config", "--unset", "user.email")
+OURS = "KOLONİ koloni@localhost"
+USERS = "Uma uma@example.com"
+
+
+def committed(copy, *given, **named) -> str:
+    """Who a commit in `copy` is by, and who made it: `given` on its line, `named` in the
+    environment KOLONİ is started in."""
+    here = {key: one for key, one in os.environ.items() if key[:8] not in ("GIT_AUTH", "GIT_COMM")}
+    here |= named
+    env = {**here, **copies.git_env(copy.root, here)}
+    commit = ["git", *given, "commit", "-q", "--allow-empty", "-m", "mine"]
+    done = subprocess.run(commit, cwd=copy.root, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    log = ["git", "log", "-1", "--format=%an %ae|%cn %ce"]
+    return subprocess.run(log, cwd=copy.root, capture_output=True).stdout.decode().strip()
+
+
+def test_an_agents_commit_on_its_branch_is_koloni_s_until_git_knows_the_user(repo, runtime):
+    """With no name git refused the commit, and an agent made it with the name and e-mail of the
+    account it runs on (live, 28 Dec 2026). A name given to git goes before KOLONİ's."""
+    for key in ("name", "email"):
+        run(repo, "config", "--unset", f"user.{key}")
     copy = copies.make_branch(repo, runtime, "agent1", "x")
-    env = {**os.environ, **copies.git_env(copy.root, os.environ)}
-    theirs = ["-c", "user.name=An Account", "-c", "user.email=account@example.com"]
-    for given in ([], theirs):
-        (copy.root / "a.txt").write_text(f"{given}")
-        commit = ["git", *given, "commit", "-qam", "mine"]
-        done = subprocess.run(commit, cwd=copy.root, env=env, capture_output=True, text=True)
-        assert done.returncode == 0, done.stderr
-        who = run(copy.root, "log", "-1", "--format=%ae %ce")
-        if not named:
-            assert who == "koloni@localhost koloni@localhost"
-        elif not given:  # (the user's own name, as ever)
-            assert who == "user@example.com user@example.com"
+    assert committed(copy) == f"{OURS}|{OURS}"
+    given = ("-c", "user.name=Uma", "-c", "user.email=uma@example.com")
+    assert committed(copy, *given) == f"{USERS}|{USERS}"
+    parameters = "'user.name=Uma' 'user.email=uma@example.com'"
+    assert committed(copy, GIT_CONFIG_PARAMETERS=parameters) == f"{USERS}|{USERS}"
+    who = {"GIT_AUTHOR_NAME": "Uma", "GIT_AUTHOR_EMAIL": "uma@example.com"}
+    assert "user.name" not in copies.git_env(copy.root, who)["GIT_CONFIG_PARAMETERS"]
+    # They name themselves after the copy was made: from the next command on it is their name.
+    run(repo, "config", "user.name", "Uma")
+    run(repo, "config", "user.email", "uma@example.com")
+    assert committed(copy) == f"{USERS}|{USERS}"
+
+
+def test_a_copy_that_is_no_worktree_is_given_no_name(tmp_path):
+    tree = tmp_path / ".koloni" / "copies" / "r" / "agent1" / copies.TREE
+    tree.mkdir(parents=True)
+    assert "user.name" not in copies.git_env(tree, {})["GIT_CONFIG_PARAMETERS"]
