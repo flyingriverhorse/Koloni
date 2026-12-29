@@ -962,7 +962,6 @@ from app.git.status import (  # noqa: E402, F401
     look,
     recent,
     reported,
-    restore_at,
     summary,
     switch,
     turn_note,

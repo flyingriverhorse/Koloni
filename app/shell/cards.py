@@ -1,14 +1,5 @@
-"""Why each command card was asked, kept on its record (`Command.asked_reason`).
-
-Every word here is KOLONİ's: a card's reason is the gate's own family of it (`card_reason`, when
-the card opens - never an agent's words)."""
-
-import re
-
-from app.shell.commands import (
-    BUILT_TARGET,
-    SHARED_GIT,
-)
+"""KOLONİ's words on a command: why a line is not let by unjudged (`PLANTED`, `PLANTED_READ`), and
+the head of take_in's pull request (`PR_SHOWN_HEAD`)."""
 
 # Why an ordinary line is not let by unjudged - an agent wrote what it runs, or a file it may
 # read or load: a setting, manifest, lock or hook (`x.npmrc` the line does not name - npm reads one
@@ -16,68 +7,7 @@ from app.shell.commands import (
 PLANTED = "an agent wrote its program ({place})"
 PLANTED_READ = "an agent wrote a file this line may read or load ({place})"
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
-# Take in's check on a line not the user's, as old cards' reasons say it (none is made now).
-CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
 # take_in's `gh pr create` card (k-take-in-mesaj): KOLONİ's one line, then the pull request's title
 # and body as they are sent - the page shows them quoted, apart from it (`CommandApproval`'s
 # `PR_SAYS`): the card's reason in place of "what it sends is not seen", which is not so here.
 PR_SHOWN_HEAD = "It reaches beyond this machine (gh) and opens this pull request, as it is sent:"
-
-# The families of why a card was asked, in KOLONİ's words (a parked card's why: `parked`).
-REASONS = {
-    "delete": "Deletes or overwrites",
-    "send": "Sends off this machine",
-    "install": "Installs packages",
-    "shell": "Runs a command through a shell",
-    "secret": "A secret file",
-    "standing": "A file that steers later work",
-    "stop": "Stops programs by name",
-    "outside": "Out of its working copy",
-    "web": "The web, with web tools off",
-    "server": "Starts a server",
-    "rule": "No rule covers it",
-    "judge": "Full auto's judge found it risky",
-    "shared_git": "Shared git: your own repository",
-    "built": "A place built when it runs",
-    "cli": "The CLI asked to leave its sandbox",
-    "other": "Another reason",
-}
-# A reason's sentence (`harms`, `copy_reason`, `installs`, `runs_another`, `web_off_reason`, an
-# older KOLONİ's disposable look's) by how it starts: case matters - "it names" a path out of the
-# copy, "Names" a file that steers later turns.
-_FAMILIES = (
-    (
-        "delete",
-        r"(?:Deletes|Empties|Throws away|Overwrites or deletes|Prunes|it deletes|it rebuilds"
-        r"|what it deletes changed)\b",
-    ),
-    ("send", r"It (?:reaches beyond|sends work off)\b"),
-    ("install", r"It (?:installs|downloads a package)\b"),
-    ("shell", r"It (?:runs another command|hands shells)\b"),
-    ("stop", r"Stops programs\b"),
-    ("secret", r"(?:Opens a secret file|It searches the whole folder)\b"),
-    ("standing", r"(?:Names|Sets this project's git|Applies a patch)\b"),
-    ("outside", r"(?:it names|it writes in|Climbs out|Makes a link|Opens a git worktree)\b"),
-    ("web", r"web is off\b"),
-    ("judge", r"KOLONİ's judge: "),  # (Full auto's judge's card: `risk_judge.CARD`)
-)
-_FAMILY = [(name, re.compile(pattern)) for name, pattern in _FAMILIES]
-
-# The family of a card a CLI asked for with a reason of its own (Codex: to leave its sandbox) where
-# KOLONİ's gate gave none: the CLI's words are on the card, never read for its family (a reason
-# that started "Deletes" once made any command a delete card).
-CLI_ASKED = "The CLI asked for it in words of its own"
-# KOLONİ's own reasons whose kind is the reason itself, never its first words (F605: these three
-# were "Another reason").
-_KINDS = {SHARED_GIT: "shared_git", BUILT_TARGET: "built", CLI_ASKED: "cli"}
-# ...as an old card's record says them (before 0.2.1, "asked at every level" after each).
-_KINDS |= {f"{SHARED_GIT}: asked at every level": "shared_git"}
-_KINDS |= {f"{BUILT_TARGET}: asked at every level": "built"}
-
-
-def family(sentence: str) -> str:
-    """A reason's sentence as a `REASONS` key: one of KOLONİ's own reasons by itself (`_KINDS`),
-    else by how it starts; "other" for one none of them starts so."""
-    return _KINDS.get(sentence) or next(
-        (name for name, start in _FAMILY if start.match(sentence)), "other"
-    )

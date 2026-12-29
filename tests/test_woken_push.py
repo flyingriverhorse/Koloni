@@ -8,10 +8,11 @@ Orchestrator told why."""
 
 import pytest
 
-from app.agent.judge_mixin import NO_JUDGE, PUSH_NO_SENTENCE
+from app.agent.judge_mixin import NO_JUDGE
 from app.agent.risk_judge_mixin import PUSH_NO
 from app.db.models import Command, Conversation
 from app.judge import push_ask
+from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from app.nights import decisions
 from tests.conftest import Gate
 from tests.fakes import Script

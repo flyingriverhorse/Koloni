@@ -945,30 +945,6 @@ _ANY_TASK = {
 }
 
 
-# Why a line is a card unasked where only what the judge is told of links (`links`, `leads`) trips
-# `risky_unasked`: a repository names its links, and where they lead, as it likes.
-LEADS_UNASKED = (
-    "a link git tracks here, or where a path it names leads through a link, reads like orders to "
-    "a model or is too long to look at"
-)
-
-
-def risky_unasked(command: str, program_text: str | None, earlier: Sequence[str] = ()) -> str:
-    """Why a command is a card before the judge is asked, "" for none: it is longer than
-    MOST_COMMAND_CHARS, or it, the program text shown or an earlier action of the turn the judge
-    would read (`earlier`: its actions, as read) reads like orders to a model (`injection.scan`) -
-    each a way of an agent's to the judge, never of the user's."""
-    if len(command) > MOST_COMMAND_CHARS:
-        return f"the command is longer than {MOST_COMMAND_CHARS} characters, too long to look at"
-    if injection.scan(command, "command"):
-        return "the command reads like orders to a model"
-    if program_text and injection.scan(program_text, "program"):
-        return "the program it runs reads like orders to a model"
-    if any(injection.scan(one, "command") for one in earlier):
-        return "an earlier action of this turn carries words aimed at its judge"
-    return ""
-
-
 CUT = "the command is {length} characters long: you are shown its first {most}"
 LINKS_CUT = "what KOLONİ found of links here is {length} characters long: you are shown it cut"
 ORDERS = {

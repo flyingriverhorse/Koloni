@@ -32,7 +32,6 @@ WHERE = f"{knowledge.FOLDER}/code"  # in `.koloni/`: `knowledge.folder_of` a cod
 GRAPH = "graph.json"
 # graph.json's shape: a scan of another reads every file again (2: methods).
 VERSION = 2
-WHAT = "scan of the project's code"
 SCANNED = "a scan of the code, no model"
 PYTHON = (".py",)
 SCRIPT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")

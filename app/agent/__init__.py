@@ -237,7 +237,6 @@ from app.agent.words import NOT_HEARD as NOT_HEARD
 from app.agent.words import SETTLED_PROMPT as SETTLED_PROMPT
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
-from app.agent.words import WEB_REJECTED as WEB_REJECTED
 from app.checked import ledger
 from app.config import is_local
 from app.db.models import (
@@ -273,7 +272,6 @@ from app.shapes.serialize import (
     merge_out,
     tool_call_out,
 )
-from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
 from app.shell.command_facts import (
     BRANCH,
     IN_COPY,
@@ -378,18 +376,6 @@ KEPT_APART = (
     "their own, on Work (it may wait there still, or be decided). Here those files are "
     "as in the project: read them before you change them."
 )
-
-
-def report_line(report: str | None) -> str:
-    """What a report says was done, for its commit line: its first line that says
-    anything and is no heading ("## Summary"), its marks off ("> **Done** - b.md" is "Done -
-    b.md"); "" when none."""
-    for line in (report or "").splitlines():
-        if not re.match(r"\s*#", line) and (
-            shown := topics.first_line(re.sub(r"\*\*(.+?)\*\*", r"\1", line).lstrip(">*- \t"))
-        ):
-            return shown
-    return ""
 
 
 HELD_BELOW = (
@@ -1074,7 +1060,6 @@ class AgentRunner(
         self._waited_on: set[str] = set()
         self._to_lead: dict[str, lead_questions._Asked] = {}
         self._later_work: dict[str, list[tuple[str, str, str, asyncio.Future]]] = {}
-        self._noting: set[asyncio.Future] = set()  # the Scout's proposals (`_propose_tasks`)
         self._telling: set[asyncio.Future] = set()  # what an agent is told unawaited
         # The turns whose Lead gave its last answer: no agent is opened in them after.
         self._answered: set[str] = set()
@@ -1131,7 +1116,6 @@ class AgentRunner(
         tasks = [
             *self._tasks.values(),
             *self._idle.values(),
-            *self._noting,
             *self._telling,
             *(one[3] for every in self._later_work.values() for one in every),
             *self._run_ending,

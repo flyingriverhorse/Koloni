@@ -8,7 +8,6 @@ import re
 from collections.abc import Collection
 
 from app.agent.plan_document import approved_steps
-from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
@@ -150,11 +149,6 @@ IMAGE_SHOWN = "it is shown to you with your next step"
 # (theirs is sent the same).
 IMAGE_HERE = "it is shown to you with this result"
 IMAGE_MIME = {ext: mime for mime, ext in IMAGE_EXT.items()}
-
-WEB_REJECTED = (
-    "rejected: the user declined this {what}. This is their decision, not a tool error: do "
-    "not make it another way. " + CARRY_ON
-)
 
 # How KOLONİ's own words begin where it writes them as the user's (Change and redo's, a going-on
 # turn's): no words of the user's.

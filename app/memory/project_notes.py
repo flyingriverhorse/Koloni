@@ -16,7 +16,6 @@ from app.teams.team import quoted
 from app.todo import stories
 from app.workspace.views import Refused
 
-TOPIC = "Project notes"
 MOST_KEPT = 4000  # characters of a project's Project notes, as a migration 0196 copied them in
 HEAD = (
     "The Project notes: lines kept for this project, a line each - the user's, or kept from "

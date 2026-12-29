@@ -16,13 +16,13 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from itertools import pairwise, zip_longest
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import git
 from app.agent.bring_mixin import HELD_BROUGHT, learn_again
-from app.agent.ctx import TERMINAL, Ctx
+from app.agent.ctx import TERMINAL
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -143,16 +143,6 @@ def _side(place: Path | None) -> tuple[str | None, bool, str | None]:
         return digest, True, data.decode("utf-8")
     except UnicodeDecodeError:
         return digest, False, None
-
-
-def _held(place: Path | None) -> bytes | None | Literal[False]:
-    """What a project file holds, for the commit of what is taken (`Copy.was`): None where
-    there is no file at all; False where there is one that cannot be read - a link, a file
-    held open -, which is no deletion: such a file goes in whole."""
-    if place is None:
-        return False
-    data = copies._bytes(place)
-    return False if data is None and os.path.lexists(place) else data
 
 
 def _merge_file(
@@ -350,11 +340,6 @@ def _made_in(copy: copies.Copy | None, live: copies.Copy | None = None) -> list:
     if live is not None and live is not copy and live.made_at:
         where.append(FileChange.created_at < live.made_at)
     return where
-
-
-def _cli(ctx: Ctx) -> bool:
-    """Whether a CLI keeps the agent's loop: its calls are answered at once (`_run_from_cli`)."""
-    return bool(getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False))
 
 
 def _few(paths: list[str]) -> str:

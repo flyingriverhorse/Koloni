@@ -6,7 +6,6 @@ an earlier turn, and what the opener is told of how it ended (candidates: `candi
 
 import asyncio
 import contextlib
-import logging
 import re
 import tempfile
 from collections.abc import Callable, Coroutine
@@ -96,9 +95,6 @@ from app.workspace import project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
-
-log = logging.getLogger("app.agent")
-
 
 CLI_TEMP = _path_in_text(tempfile.gettempdir(), _SLASH + r"koloni-cli-[A-Za-z0-9_]+")
 

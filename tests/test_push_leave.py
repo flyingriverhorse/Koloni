@@ -25,11 +25,11 @@ from app.agent.judge_mixin import (
     NOT_LOOKED_KIND,
     PUSH_EMPTY,
     PUSH_NO_ANSWER,
-    PUSH_NO_SENTENCE,
 )
 from app.db.models import Command, Message, Run, now
 from app.db.settings_models import app_settings
 from app.judge import push_ask, push_judge, risk_judge
+from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from app.nights import decisions
 from tests.conftest import scaled
 from tests.fakes import Script
@@ -1080,7 +1080,9 @@ def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(mea
     with client.app.state.session_factory() as session:
         (first,) = session.query(Message).filter_by(run_id=run_id, role="user").all()
         assert first.typed == "Push it."  # (written for each message the page sends)
-        assert [one.text for one in push_words.timeline(session, cid) if one.asks] == ["Push it."]
+        assert [one.text for one in push_words.read(session, cid, "")[0] if one.asks] == [
+            "Push it."
+        ]
         first.typed = None
         turn = session.get_one(Run, run_id)
         queued = Run(conversation_id=cid, topic_id=turn.topic_id, status="queued", by_user=True)
@@ -1096,7 +1098,7 @@ def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(mea
             )
         )
         session.commit()
-        assert push_words.timeline(session, cid) == [
+        assert push_words.read(session, cid, "")[0] == [
             push_ask.Said(False, "Push it."),
             push_ask.Said(False, "Push x."),
         ]
@@ -1135,7 +1137,7 @@ def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed)
             )
         )
         session.commit()
-        said_ = push_words.timeline(session, cid)
+        said_ = push_words.read(session, cid, "")[0]
     # (oldest first: the ask, then the answer and the word told - those two may share a time)
     ask, *back = said_
     assert ask == push_ask.Said(True, "Fix it and push it.", when="earlier")
@@ -1192,7 +1194,7 @@ def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  
             )
         )
         session.commit()
-        said_ = push_words.timeline(session, cid)
+        said_ = push_words.read(session, cid, "")[0]
     assert said_ == [
         push_ask.Said(True, "Fix it and push it.", when="earlier"),
         push_ask.Said(False, told),

@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 
 from app.agent.chain import plan_work
-from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.agent.risk_judge_mixin import PUSH_NO
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.words import APPROVED
 from app.db.models import Conversation, Question, Run
+from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.conftest import Gate
 from tests.fakes import Script

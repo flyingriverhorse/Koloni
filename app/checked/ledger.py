@@ -1009,23 +1009,6 @@ def covered(one: Command, before: list[str], never: Collection[str] = ()) -> boo
 STARTED = ("exited", "running", "timed_out", "killed")
 
 
-def declined(session: Session, agent_id: str) -> str | None:
-    """The last command of an agent, or one it opened, that the user declined or a rule of theirs
-    refused - its keys hidden, cut; None: none was."""
-    run_id, ids = _family(session, agent_id)
-    command = session.scalar(
-        select(Command.command)
-        .where(
-            Command.run_id == run_id,
-            Command.agent_id.in_(ids),
-            Command.status.in_(("rejected", "refused")),
-        )
-        .order_by(Command.created_at.desc(), literal_column("commands.rowid").desc())
-        .limit(1)
-    )
-    return None if command is None else OutputMask(secret_values(os.environ)).hide(command)[:60]
-
-
 def failed_line(one: Command) -> str:
     """A failed test run as a finding: its command with its keys hidden, then cut."""
     how = "timed out" if one.status == "timed_out" else _exit(one)

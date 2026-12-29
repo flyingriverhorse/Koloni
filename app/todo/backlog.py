@@ -280,17 +280,6 @@ def _object(said: str) -> dict:
     return found
 
 
-def _listed(said: str, key: str) -> list:
-    """The `key` list of a model's one JSON object, in a code block or not. Raises ValueError."""
-    try:
-        listed = _object(said).get(key)
-    except ValueError:
-        listed = None
-    if not isinstance(listed, list):
-        raise ValueError(f'it holds no JSON object with a "{key}" list')
-    return listed
-
-
 def _cut(value: object, most: int) -> str | None:
     """A model's string, stripped and cut to `most`; None where it is empty or no string."""
     return (value.strip()[:most] or None) if isinstance(value, str) else None

@@ -788,23 +788,6 @@ def test_a_test_the_reproduce_step_showed_failing_is_never_already_failing_befor
     assert ledger.covered(_Run(REPRO), said, never={"tests/test_repro.py::test_calc_2"}) is False
 
 
-def test_a_declined_check_is_named(factory):
-    with factory() as s:
-        assert ledger.declined(s, "t") is None
-        s.add(
-            Command(
-                run_id="r",
-                agent_id="t",
-                command="pytest -q",
-                location="host",
-                status="rejected",
-                timeout_seconds=60,
-            )
-        )
-        s.commit()
-        assert ledger.declined(s, "t") == "pytest -q"
-
-
 @pytest.mark.parametrize(
     "given", ["koloni-proof-aside-1", "KOLONI_proof_aside_x", "cli-x", "Koloni", "cli"]
 )

@@ -21,7 +21,6 @@ from app.db.models import Conversation, Message
 from app.llm.model_client import EFFORTS, Commentary, ModelClient, ModelInfo, OwnStop
 from app.llm.model_session import SessionStop
 from app.shapes.serialize import message_out
-from app.stops import _through_all_stops as _through_all_stops  # (where its users take them)
 from app.stops import _through_stops as _through_stops
 from app.stops import to_its_end as to_its_end
 from app.toolbox.tools import ToolError

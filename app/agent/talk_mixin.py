@@ -7,7 +7,6 @@ command_output and stop_command, and the turn's shared notebook (post_note; read
 
 import asyncio
 import contextlib
-import logging
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -139,9 +138,6 @@ def _named(name: str) -> str:
     reads like orders."""
     name = " ".join(name.split())[:80]
     return "a sub-agent" if injection.scan(name) else name
-
-
-log = logging.getLogger(__name__)
 
 
 class TalkMixin:
