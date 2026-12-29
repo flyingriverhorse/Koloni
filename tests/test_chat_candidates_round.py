@@ -510,6 +510,78 @@ def test_an_evolves_first_round_of_one_candidate_ends_with_it(make_client, wait_
     assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
 
 
+async def broken(on_delta):
+    raise RuntimeError("not signed in")
+
+
+@pytest.mark.parametrize(
+    ("kind", "first"), [("evolve", "finishes"), ("evolve", "fails"), ("candidates", "finishes")]
+)
+def test_a_candidate_over_before_the_next_is_opened_in_the_same_answer_waits_for_it(
+    make_client, wait_run, project_dir, kind, first
+):
+    # (It ended round 1 alone, and the evolve where it failed: the second was no candidate.)
+    held, gates = Gate(), [Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(opened(1), held.step(step(*spawns(1, 2))), text("both opened")),
+                *(text("30 is enough"), text("30 is enough")),
+            ],
+            "Coder": coder(5, gates[0]) if first == "finishes" else [broken],
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    run_id = send(client, cid, kind, 2)
+    held.wait_partial()
+    gates[0].release()
+    until_true(lambda: "Only one candidate has been opened so far" in lines(client, cid), 30)
+    held.release()
+    wait_run(client, cid, run_id, 30)
+    gates[1].wait_partial()
+    gates[1].release()
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    assert rounds_of(client, cid)["Coder 2"] == [1], (rounds_of(client, cid), lines(client, cid))
+    (order,) = [one for one in said(client, cid) if one.startswith(ORDER_OF_2)]
+    assert "1. Coder 2 (score 30" in order, order
+    # (Its score outlives its own end: the answer it was opened in is over by now.)
+    assert ("2. Coder (score 5" in order) == (first == "finishes"), order
+    if kind == "evolve":
+        assert "best 30, before the evolve 1" in order, order
+        assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
+    assert not client.app.state.runner._scored
+
+
+@pytest.mark.parametrize("alone", ["finishes", "fails"])
+def test_a_candidate_over_in_its_own_answer_that_none_joins_ends_the_evolve(
+    make_client, wait_run, project_dir, alone
+):
+    held, gate = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [opened(1), held.step(text("one at work")), *[text("30 is enough")] * 2],
+            "Coder": coder(30, gate) if alone == "finishes" else [broken],
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    run_id = send(client, cid, "evolve", 2)
+    held.wait_partial()
+    gate.release()
+    until_true(lambda: "Only one candidate has been opened so far" in lines(client, cid), 30)
+    held.release()
+    wait_run(client, cid, run_id, 30)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    (note,) = [one for one in said(client, cid) if "Evolve round 1 of 3 (/evolve)" in one]
+    if alone == "finishes":
+        assert note.startswith("This round had 1 candidate") and "best 30" in note, note
+        assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
+    else:
+        assert "No candidate finished with a change: the evolve ends here." in note, note
+
+
 def test_where_only_a_tester_was_opened_the_chat_says_it_is_no_candidate(
     make_client, wait_run, project_dir
 ):

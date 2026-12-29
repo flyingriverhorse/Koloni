@@ -112,10 +112,10 @@ count, put them in your measure command.
       work is none, whenever it is opened: a Tester, a Reviewer, a Security reviewer, or a role of yours in the category **Check** that cannot write
       files. It opens no round and is not measured.
     - After a round of an `/evolve`, only an agent the Orchestrator opens for another round opens one. One it opens to mend what it took
-      in is an ordinary agent: no round, and not measured. An `/evolve` waits for such agents: it ends once they are done and the
-      Orchestrator has opened no other round.
+      in is an ordinary agent: no round, and not measured. An `/evolve` waits for such agents, and for a command the Orchestrator
+      left running, such as your tests: it ends once they are done and the Orchestrator has opened no other round.
     - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round. A round
-      of an `/evolve` ends with that one.
+      of an `/evolve` ends with that one if no other joined by the end of the answer that opened it.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
     - After its last order, an agent the Orchestrator opens is an ordinary one again.

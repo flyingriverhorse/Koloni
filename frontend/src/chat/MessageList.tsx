@@ -134,7 +134,7 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // `DROPPED_REACHED`) - and the Orchestrator's word on an /evolve: another round, or its end
 // (`chat_candidates.ROUND_OPENED`, `EVOLVE_ENDED`, `EVOLVE_CUT`) - and what candidates are compared by, which the user
 // may change while they work (`STARTED`, `LOOKS`, `LOOKS_NOW`), and KOLONİ's word on a round of them, whose cards wait
-// (`ORDER`, `UNORDERED`, `ONE_OF_ROUND`). (An old chat's "…recipe was not used…" line is
+// (`ORDER`, `UNORDERED`, `ONE_OF_ROUND`), or that none was opened (`NOT_OPENED`, `OTHERS_OPENED`). (An old chat's "…recipe was not used…" line is
 // folded as any other.)
 const UNFOLDED = [
   /^Not pushed: /,
@@ -149,6 +149,7 @@ const UNFOLDED = [
   /^(The Orchestrator looks for|What it looks for now): /,
   /^KOLONİ's (order of|facts on) the \d+ candidates?\b/,
   /^This round had 1 candidate: /,
+  /^Candidates were not opened in this answer: /,
   /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
   /^Evolve ended after round \d+ of \d+/,
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
