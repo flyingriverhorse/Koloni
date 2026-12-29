@@ -205,22 +205,6 @@ a.btn {
   font-size: var(--text-meta);
 }
 
-.memory-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.memory-side {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
 .memory-row {
   display: flex;
   flex-wrap: wrap;
