@@ -39,6 +39,9 @@ SHORT = 60  # characters of a command, a path or a pattern
 KEPT = ("applied", "in_copy")
 # KOLONİ's measure of a candidate (`_measure`), on record under it: no run of its (`on_the_work`).
 MEASURE_CALL = "koloni_measure_"
+# A test run KOLONİ made aside before 0.2.1, in a throwaway copy (`proof.PROOF_CALL` + "aside_"): an
+# old chat's rows say nothing of the turn's own work (`on_the_work`).
+ASIDE_CALL = "koloni_proof_aside_"
 # The tools that read one file, by the argument that names it: KOLONİ's own and Claude Code's.
 # shortcut: Codex reads with commands, Copilot's and agy's reads are not named here; add them by
 # their recorded names when they are measured.
@@ -100,15 +103,17 @@ def _sum_of(output: str) -> str:
 
 def calls_named(prefix: str):
     """The ids of the calls whose own id starts with `prefix` - a kind of KOLONİ's own calls
-    (`MEASURE_CALL`) - `_` in it a `_`, never LIKE's any character."""
+    (`MEASURE_CALL`, `ASIDE_CALL`) - `_` in it a `_`, never LIKE's any character."""
     return select(ToolCall.id).where(ToolCall.provider_call_id.startswith(prefix, autoescape=True))
 
 
 def on_the_work():
-    """A query's condition: a command that is not KOLONİ's measure of a candidate (`MEASURE_CALL`) -
-    one with no call is none."""
+    """A query's condition: a command that is neither KOLONİ's measure of a candidate
+    (`MEASURE_CALL`) nor an old chat's test run aside (`ASIDE_CALL`) - one with no call is none."""
     return or_(
-        Command.tool_call_id.is_(None), Command.tool_call_id.not_in(calls_named(MEASURE_CALL))
+        Command.tool_call_id.is_(None),
+        Command.tool_call_id.not_in(calls_named(MEASURE_CALL))
+        & Command.tool_call_id.not_in(calls_named(ASIDE_CALL)),
     )
 
 

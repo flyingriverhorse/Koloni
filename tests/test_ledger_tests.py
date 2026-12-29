@@ -801,7 +801,11 @@ def test_a_models_call_id_never_reads_as_one_of_kolonis_own(given):
     assert "ESCAPE" in str(ledger.calls_named(ledger.MEASURE_CALL))
 
 
-@pytest.mark.parametrize("given", ["koloni-measure-1", "koloniXmeasureX2", "koloni%measure"])
+@pytest.mark.parametrize(
+    "given",
+    ["koloni-measure-1", "koloniXmeasureX2", "koloni%measure"]
+    + ["koloni-proof-aside-1", "koloniXproofXasideX2", "koloni%proof"],
+)
 def test_a_command_under_an_id_like_kolonis_own_is_still_the_agents_work(factory, given):
     """A call id that reads like one of KOLONİ's own only where `_` is LIKE's any character (or `%`
     its any run) is no such call: its command is on the work - never left out as KOLONİ's
@@ -810,7 +814,11 @@ def test_a_command_under_an_id_like_kolonis_own_is_still_the_agents_work(factory
 
     with factory() as s:
         for seq, (provider, command) in enumerate(
-            [(given, "python write.py"), (f"{ledger.MEASURE_CALL}1", "python measure.py")]
+            [
+                (given, "python write.py"),
+                (f"{ledger.MEASURE_CALL}1", "python measure.py"),
+                (f"{ledger.ASIDE_CALL}1", "python aside.py"),
+            ]
         ):
             call = ToolCall(
                 run_id="r",
