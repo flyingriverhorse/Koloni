@@ -74,7 +74,9 @@ refuses it, the reason stands under the box and your words stay.
 ### What it may cost
 
 Learning asks a model. Where the model is paid per token, the line under the box says so before you press **Learn**, and what
-one press can cost at most stands beside **Learn again**; most cost far less. With no known price for the model, only
+one press can cost at most stands beside **Learn** and **Learn again** over the source's name. The project's own files are
+counted by their sizes. How much a site, a topic, a repository or a folder on this machine holds is not known before it is
+read, so most of those cost far less. With no known price for the model, only
 "paid per token" stands there. What it spends counts toward your monthly budget; over it, **Learn** asks you first.
 
 One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
@@ -84,7 +86,8 @@ minutes.
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. A file you give counts as official
+what is ready to use, short examples, pitfalls. A part the pages have nothing for is left out. The documents need not be
+about code, and the topic is only a name. Each entry is marked as official, from a single source, or unsure. A file you give counts as official
 too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: **Ask it something** answers
 a question as an agent would.
 

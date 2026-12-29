@@ -395,7 +395,7 @@ def test_each_learn_goes_on_with_the_next_code_files_and_then_asks_nothing(
         # and a map of their own.
         its_map = knowledge._call(knowledge.MAX_GUIDE_INPUT, price)
         files_left = (400_000 / 4 + 7 * 3_000) / 1e6 + its_map
-        assert knowledge.estimate(known, record, price) == pytest.approx(
+        assert knowledge.estimate(str(project_dir), known, record, price) == pytest.approx(
             its_map + (files_left if len(learned[-1]) < 5 else 0)
         )
     assert learned == [
@@ -441,7 +441,7 @@ def test_the_docs_and_the_code_share_the_sections_of_one_learning(monkeypatch, p
         sections.append((len(written), len(record["sections"])))
     assert sections == [(4, 4), (2, 6)] and record["left"] == 0
     # What the button says before the first: four sections, and a map for each of the two.
-    most = knowledge.estimate(kept(), None, price)
+    most = knowledge.estimate(str(project_dir), kept(), None, price)
     assert most == pytest.approx(6 * knowledge._call(knowledge.MAX_GUIDE_INPUT, price))
 
 

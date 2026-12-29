@@ -225,8 +225,7 @@ def learner(
     """The model it learns (and answers a question) with: its "learn with", else the model of a
     role that uses it - in full first - as an agent of it would run, with nobody's turn
     (`would_run`), else that of the Orchestrator asked to learn it (`lead`, written as a "learn
-    with" is), else the Orchestrator's: what a new chat would run on. LearnError says why there is
-    none."""
+    with" is), else the Orchestrator's of a new chat. LearnError says why there is none."""
     using = sorted(users(session, row), key=lambda one: one[1] != knows.FULL)
     chosen = row.learn_with or (None if using else lead)
     try:

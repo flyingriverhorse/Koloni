@@ -1585,15 +1585,22 @@ async def _research(
 
 # --- learning ----------------------------------------------------------------------------------
 
+# The name a knowledge is kept under need not say what is in it: it can be a folder's.
+KEPT_AS = (
+    ' It is kept under the name "{topic}", which may be only a folder\'s name: write what is '
+    "there, even where it never mentions that name. Markdown, in these parts (leave out a part "
+    "you have nothing for): "
+)
 GUIDE_ASKED = (
-    "You are asked one thing: to write a short guide to {topic} for agents that will build with "
-    "it, from the documents below. Markdown, in these parts: ## What it offers; ## Ready "
-    "functions (each: its name and what it does); ## Short examples; ## Pitfalls. Prefer what is "
-    "ready to use over what one would write oneself. Write only what the documents say. Each "
-    'entry is one line, "- <what it says> · <its source> · <label>": its source the address or '
-    "file of the document it is from, as the document's heading names it (two or more: "
-    "comma-separated); its label one of: official (from {topic}'s own makers: its documents, "
-    "its repository, its release notes - or from a file the user gave, unless the file itself "
+    "You are asked one thing: to write a short guide from the documents below, for agents that "
+    "will work by what they say, about code or anything else." + KEPT_AS + "## What there is (what "
+    "it offers, its rules, its numbers, how a thing is done); ## Ready to use (functions, "
+    "commands, tables, templates, each: its name and what it does); ## Short examples; "
+    "## Pitfalls. Prefer what is ready to use over what one would write oneself. Write only what "
+    'the documents say. Each entry is one line, "- <what it says> · <its source> · <label>": its '
+    "source the address or file of the document it is from, as its heading names it (two or more: "
+    "comma-separated); its label one of: official (from the makers of what it is about: their "
+    "documents, repository, release notes - or from a file the user gave, unless the file itself "
     "shows it is someone else's, such as a saved web page), single source (from anyone else, and "
     "in no second independent document), unsure (unclear - or the documents disagree: then begin "
     'with "conflict:" and name both). A short example is a code block right below its entry. The '
@@ -1605,7 +1612,7 @@ OFFICIAL, SINGLE, UNSURE = LABELS = ("official", "single source", "unsure")
 SEP = " · "
 # What of a guide stays in English whatever language "Answer in" names.
 GUIDE_KEPT = (
-    "`## What it offers`, `## Ready functions`, `## Short examples`, `## Pitfalls`, "
+    "`## What there is`, `## Ready to use`, `## Short examples`, `## Pitfalls`, "
     f"the `{SEP.strip()}` between an entry's parts, its labels "
     + ", ".join(LABELS)
     + " and `conflict:`"
@@ -2348,9 +2355,10 @@ async def _sectioned(
 # A repository's code has a guide of its own, below its docs' in guide.md.
 CODE_GUIDE = "# How the code works"
 CODE_ASKED = (
-    "You are asked one thing: to write a short guide to how the code of {topic} works, for agents "
-    "that will read and change it, from its source files below - the most central first. "
-    "Markdown, in these parts: ## What the project does; ## Main flow (where it starts, step by "
+    "You are asked one thing: to write a short guide to how the code below works, for agents that "
+    "will read and change it, from its source files - the most central first."
+    + KEPT_AS
+    + "## What the project does; ## Main flow (where it starts, step by "
     "step); ## Modules (each important module or package and what it is for); ## Key types and "
     "functions (each: its name, its file, what it does, what it calls and what calls it); ## Where "
     'to start reading. Write only what the files show. Each entry is one line, "- <what it says> '
@@ -2433,16 +2441,41 @@ def _clear_sections(root: str, where: str, keep: Collection[str] = ()) -> None:
                 koloni.write(root, f"{where}/{SECTIONS}/{one.name}", None)
 
 
-def estimate(knowledge: dict, record: dict | None, price) -> float | None:
+# What is read of a file at most by its name's kind (`views.KINDS`), where its size does not say it:
+# a PDF's or a Word file's text is packed, the others have none (`attachments.read`).
+UNSIZED = {"pdf": MAX_PAGE, "docx": MAX_PAGE, "image": 0, "xlsx": 0, "pptx": 0}
+
+
+def _to_read(root: str, knowledge: dict) -> int:
+    """The characters its sources hold at most, none read yet: the project's files by their sizes,
+    the longest where they are more than it may read. With a site, a topic, a repository or a
+    folder on this machine among them: as many pages as it may read, each at its longest."""
+    most = knowledge["max_pages"]
+    if reads_web(knowledge) or is_repo(knowledge):
+        return most * MAX_PAGE
+    sizes = []
+    for source in knowledge["sources"]:
+        home, inside, only = _read_from(root, source)
+        for rel in _walk(home, inside, most, only):
+            size = UNSIZED.get(views.KINDS.get(Path(rel).suffix.lower(), ""))
+            if size is None:
+                size = 0
+                with contextlib.suppress(Refused, OSError):  # (not there, or not to be read)
+                    size = project_files._where(Path(home).resolve(), rel).stat().st_size
+            sizes.append(min(size, MAX_PAGE))
+    return sum(sorted(sizes)[-most:])
+
+
+def estimate(root: str, knowledge: dict, record: dict | None, price) -> float | None:
     """What the next learning that adds to the guide costs at most (USD): writing, `CLICKED`
     sections at most (its docs' first, then its code's), what the pages hold beyond it (`left`),
-    and a map for each. What is not read yet - all of it where none is learned, a repository's next
-    code files - counts as many pages and files as it may read, each at its longest. None: the
-    price is not known (a CLI, a plan, a model the catalogue does not price)."""
+    and a map for each. What is not read yet: all its sources hold where none is learned
+    (`_to_read`), and as many of a repository's next code files as it may read, each at its longest.
+    None: the price is not known (a CLI, a plan, a model the catalogue does not price)."""
     if price is None:
         return None
     left, code = (record or {}).get("left"), (record or {}).get("code")
-    guides = [left if isinstance(left, int) else knowledge["max_pages"] * MAX_PAGE]
+    guides = [left if isinstance(left, int) else _to_read(root, knowledge)]
     if is_repo(knowledge) and (
         not isinstance(code, dict) or len(code.get("in_guide") or []) < (code.get("ranked") or 0)
     ):

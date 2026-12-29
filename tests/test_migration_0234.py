@@ -32,7 +32,7 @@ def _built(tmp_path_factory):
 def _roles(db) -> None:
     """A plain role, one that uses a knowledge as a map, an expert, an expert whose knowledge
     searches while answering, and the Orchestrator's row."""
-    with sqlite3.connect(db) as conn:  # (the models no longer give it a value: 0260)
+    with sqlite3.connect(db) as conn:  # (the models no longer give it a value: 0263)
         conn.execute("ALTER TABLE knowledge DROP COLUMN max_usd")
         conn.execute("ALTER TABLE knowledge ADD COLUMN max_usd FLOAT NOT NULL DEFAULT 0.5")
     engine = create_engine(f"sqlite:///{db.as_posix()}")

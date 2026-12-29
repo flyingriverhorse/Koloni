@@ -72,6 +72,7 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `k-bilgi-page-${theme}`)
     expect(await lowContrast(page, '.source-panel')).toEqual([])
     // This project's, not every project's.
+    const pid = await e2eProject(page)
     const listed = (await (await page.request.get(`/api/projects/${pid}/knowledge`, { headers: OWN })).json()) as {
       project_id: string | null
       knowledge: { topic: string }

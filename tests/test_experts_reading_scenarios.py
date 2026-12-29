@@ -133,6 +133,17 @@ def test_a_topic_is_no_name_windows_keeps_for_a_device(topic):
         known(topic=topic)
 
 
+@pytest.mark.parametrize("asked", ["GUIDE_ASKED", "MAP_ASKED", "CODE_ASKED", "CODE_MAP_ASKED"])
+def test_a_guide_says_what_the_documents_tell_not_what_the_name_is(asked):
+    """A shop's printing rules, kept under their folder's name, came back as "It does not mention
+    kivi-iki" and four parts of "No entries"."""
+    told = getattr(knowledge, asked).format(topic="kivi-iki")
+    assert told.count("kivi-iki") == 1
+    assert 'kept under the name "kivi-iki", which may be only a folder\'s name' in told
+    assert "even where it never mentions that name" in told
+    assert "leave out a part you have nothing for" in told
+
+
 def test_the_guide_is_asked_once_and_capped(project_dir):
     (project_dir / "api.md").write_text("pay()", encoding="utf-8")
     _record, asked = learn(project_dir, known("api.md"))

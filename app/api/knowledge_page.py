@@ -112,7 +112,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
         return found
     model = model or provider.default_model
     price = knowledge.price_of(session, provider, model) if model else None
-    found.estimate = knowledge.estimate(known, knowledge.learned(root, known), price)
+    found.estimate = knowledge.estimate(root, known, knowledge.learned(root, known), price)
     return found
 
 

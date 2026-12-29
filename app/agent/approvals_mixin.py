@@ -1018,7 +1018,7 @@ class ApprovalsMixin:
             named = [
                 one
                 for one, place in at.items()
-                if not (_shared(copy, place) or _in_open_koloni(copy, place))
+                if not (_shared(copy, place) or _in_open_koloni(copy.project, place))
             ]
             why = None
             for one in named:
