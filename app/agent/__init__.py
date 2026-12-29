@@ -127,7 +127,7 @@ from app.agent.judge_mixin import JudgeMixin
 from app.agent.lead_tools_mixin import LeadToolsMixin
 from app.agent.limits_mixin import BUDGET_NEAR as BUDGET_NEAR
 from app.agent.limits_mixin import OVER_LIMIT as OVER_LIMIT
-from app.agent.limits_mixin import LimitsMixin
+from app.agent.limits_mixin import LimitsMixin, by_role
 from app.agent.living_mixin import LivingMixin
 from app.agent.long_command_mixin import LongCommandMixin
 from app.agent.loop_mixin import CODEX_TOOLS_OFF as CODEX_TOOLS_OFF
@@ -3380,8 +3380,8 @@ class AgentRunner(
                 if name == "run_command" and status == "succeeded"
                 else None
             )
-            call = session.get(ToolCall, call_id)
-            step = call.message_id if call else None
+            step = session.scalar(select(ToolCall.message_id).where(ToolCall.id == call_id))
+            said = by_role(session, call_id, output) if name == "spawn_agent" else output
         earlier = None
         if stamp != counts.stamp:
             if counts.stamp is not None and stamp[0] > counts.stamp[0]:
@@ -3393,10 +3393,10 @@ class AgentRunner(
         failed = status == "failed" or (
             name == "run_command" and status == "succeeded" and code not in (0, None)
         )
-        self._idle_counted(ctx, counts, request, status == "succeeded", failed, output, step)
+        self._idle_counted(ctx, counts, request, status == "succeeded", failed, said, step)
         found = None
         if failed:
-            found = counts.failed(name, arguments, output)
+            found = counts.failed(name, arguments, said)
             if name == "edit_file":
                 output += counts.missed_edit(arguments)
         elif status == "succeeded" and (
