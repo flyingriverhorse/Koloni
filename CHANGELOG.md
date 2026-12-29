@@ -31,10 +31,13 @@ How to write an entry (every release looks the same):
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).
-- **Tools** › Skills: agents open the skills that are for their work by themselves, before they start; you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](docs/tools/skills.md)).
+- **Tools** › Skills: agents are told to open the skills that are for their work before they start, so you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](docs/tools/skills.md)).
 
 ### Fixed
 
+- **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
+- **Chat**: a step a CLI took with its own tool says what it did, such as "read example.com/news" or "searched the web for …", not only the tool's name.
+- **Browser**: where a page is too long to be read at once, the agent is told how much of it it has and how to read the rest. Before, a model could say it had read a whole article of which it had seen the beginning.
 - **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](docs/tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
@@ -43,6 +46,7 @@ How to write an entry (every release looks the same):
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer nothing goes out by a push command or its git tool, as before: ask for the push in a new message.
 - **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](docs/use/plan-first.md#the-document)).
 - **Agents**: the window of an agent whose work was taken in and committed no longer says "Waits for you". Its commit and **Undo** are still there.

@@ -52,9 +52,9 @@ KOLONİ keeps its own copy, which no agent writes. Secrets, links and special fi
 The model does, by the skill's one line. So the line matters: it should say for which work the skill is. A line longer than
 400 characters is cut in the list.
 
-You need not name one: the Orchestrator and every agent open those that are for the work first, and the Orchestrator names
-them to the agent it hands the work to. To be sure of one, name it yourself: "write the letter with the company-letter
-skill".
+You need not name one: the Orchestrator and every agent are told to open those that are for the work first, and the
+Orchestrator names them to the agent it hands the work to. A small model may still leave one unopened on a small job. To be
+sure of one, name it yourself: "write the letter with the company-letter skill".
 
 An agent reads a skill with `use_skill`, and runs its scripts with `run_skill_script` where its role has **Run commands**.
 A skill that asks for a tool or an MCP server the agent does not have is not given to it. The agent's **Details** say which,
