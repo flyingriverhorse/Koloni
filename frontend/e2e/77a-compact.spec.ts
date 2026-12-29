@@ -51,7 +51,7 @@ for (const theme of ['light', 'dark'] as const) {
     await say(page, 'Compact me.', 'It prints hi.')
     // (In the state's panel: beside the state only while no other chat is at work or waits.)
     await page.locator('.topbar .now').click()
-    await expect(page.getByRole('dialog', { name: 'What is going on' }).getByRole('listitem')).toContainText('12%')
+    await expect(page.getByRole('region', { name: 'Each agent’s context' }).getByRole('listitem')).toContainText('12%')
     await page.keyboard.press('Escape')
 
     await rail(page, 'Canvas').click()
