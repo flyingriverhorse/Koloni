@@ -100,6 +100,7 @@ KINDS = (
     "tree item",
     "document",
     "slider",
+    "spinner",
     "row",
     "title bar",
     "image",
@@ -468,12 +469,18 @@ class Backend(Protocol):
     ) -> str: ...
 
     def type(self, window: int, element: int | None, text: str) -> str:
-        """Into an element: in place of what it held. With none: where the keyboard is."""
+        """Into an element: in place of what it held; a slider's number. With none: where the
+        keyboard is."""
         ...
 
     def keys(self, window: int, keys: str, times: int) -> str: ...
 
-    def scroll(self, window: int, x: float | None, y: float | None, dy: int) -> str: ...
+    def scroll(
+        self, window: int, x: float | None, y: float | None, dy: int, element: int | None = None
+    ) -> str:
+        """With the wheel at a point; else what an element is in, with none what scrolls in the
+        window, through its program where that offers it."""
+        ...
 
     def window(self, window: int, action: str, place: dict[str, int]) -> str: ...
 

@@ -94,8 +94,8 @@ is told to hold it so where:
 - the program can send or order (mail, a chat, a shop) and you asked only to read or compare;
 - the program holds a terminal, or the judge cannot tell what it is.
 
-These steps are presses on a button, a link or a point with no name, a drag, and keys that do more than move about or
-select. Choosing a row of a list through its program asks nobody.
+These steps are presses on a button, a link or a point with no name, a drag, setting a slider, and keys that do more than
+move about or select. Choosing a row of a list through its program, and scrolling, ask nobody.
 
 **Asked every time**, in any program but the one being built:
 
@@ -165,10 +165,11 @@ you have touched nothing for a minute; with **Its choice** the agent has to ask 
 
 ### Behind you { #behind-you }
 
-Buttons are pressed and fields filled through the program itself, so your mouse and keyboard stay yours. Some programs
-offer no such way. Then KOLONİ waits until you have touched neither for two seconds, brings the window to the front for
-the one step or the steps of one call, and gives your window and mouse back. Touch either meanwhile and it stops part of
-the way. A window that comes to the front by itself after a press goes behind yours again.
+Buttons are pressed and fields filled through the program itself, so your mouse and keyboard stay yours. On Windows
+lists and pages are scrolled and sliders set so too. Some programs offer no such way. Then KOLONİ waits until you have
+touched neither for two seconds, brings the window to the front for the one step or the steps of one call, and gives your
+window and mouse back. Touch either meanwhile and it stops part of the way. A window that comes to the front by itself
+after a press goes behind yours again.
 
 While it waits, the bar and the chat say so. After five minutes the step fails, and the agent is told to find another way.
 
@@ -184,11 +185,11 @@ waited ten minutes is told to go on with something else.
 |---|---|
 | **Open windows** | Lists the open windows: program, title, place |
 | **Look at a window** | A picture of one window, covered or not, or of the whole screen. You see it under the step; the agent sees it where its model takes images |
-| **Read a window** | Its buttons, fields, menus and texts, each with a number |
+| **Read a window** | Its buttons, fields, menus and texts, each with a number. On Windows a slider's line says its value and range |
 | **Press** | An element by its number, or a point of the last picture; right click, double click and drag too |
-| **Write** | Puts text into a field, or where the keyboard is in that window |
+| **Write** | Puts text into a field, or where the keyboard is in that window. On Windows it sets a slider to a number in its range; one outside it is refused |
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
-| **Scroll** | Turns the mouse wheel in a window |
+| **Scroll** | On Windows scrolls the list or page an element is in, or the only one in the window, through its program. Else, and at a point of the last picture, it turns the mouse wheel. On a Mac always the wheel |
 | **Move windows** | Works in front or behind from here on; minimizes, maximizes, restores, moves, closes |
 | **Open a program** | A program by its Start menu name (on a Mac, its name in the Applications folder), a file in its own program, or an address. Only a role with **Run commands** is given it |
 
@@ -241,6 +242,7 @@ browser](built-in.md#browser), which needs neither.
 
     - [Where it works](#behind-or-in-front) needs **Accessibility**. Without it an agent can press and write nowhere, so
       the Tools page leaves the choice out. Your own touch stops a text or a drag and gives your window back as on Windows.
+    - **Scroll** always turns the mouse wheel, once you pause. A slider is not set to a number: the agent drags it.
     - Cmd is a program's own shortcut key. **Cmd+Space**, **Cmd+Tab**, **Cmd+Q**, Cmd+Esc and the keys of a screenshot are
       asked of the judge each time, in a program the chat opened too. So are Cmd+W, and the Delete key with Option+Cmd
       (past the Trash) or Shift+Cmd (empties it). Cmd+A and Cmd+F are not asked about; Ctrl+A and Ctrl+F are like any

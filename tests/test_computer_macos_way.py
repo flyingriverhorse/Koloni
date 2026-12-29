@@ -655,6 +655,15 @@ def test_a_browsers_own_prompt_over_the_point_is_not_pressed_unasked(role, refus
     assert bool(mac.did("mouse")) is not refused
 
 
+def test_a_scroll_by_an_element_turns_the_wheel_over_it(mac):
+    mac.ax(NOTES).holds(Item("AXTable", (40, 60, 20, 10), AXTitle="Teas"))
+    one = on(mac)
+    one.read(1)
+    one.scroll(1, None, None, 2, element=1)
+    turned = mac.log.index(mac.did("wheel")[0])
+    assert ("mouse", 5, 50, 65, 0, 1) in mac.log[:turned] and len(mac.did("wheel")) == 2
+
+
 def test_an_element_is_found_by_its_name_and_one_made_anew_under_its_number(mac):
     save = Item("AXButton", AXTitle="Save", actions=["AXPress"])
     mac.ax(NOTES).holds(save, Item("AXStaticText", AXValue="Name"))

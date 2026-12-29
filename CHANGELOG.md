@@ -30,6 +30,7 @@ How to write an entry (every release looks the same):
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).
+- **Tools**: on Windows agents scroll a list or a page, and set a slider to a number, without your mouse where the program allows it. Setting a slider is judged as a press on a button is ([docs](docs/tools/computer.md#behind-you)).
 
 ### Fixed
 

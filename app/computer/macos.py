@@ -1158,10 +1158,14 @@ class MacOS(base.Backend):
             self._nap(0.1)
         return f"pressed {keys}{f' {times} times' if times > 1 else ''}"
 
-    def scroll(self, window: int, x: float | None, y: float | None, dy: int) -> str:
+    def scroll(
+        self, window: int, x: float | None, y: float | None, dy: int, element: int | None = None
+    ) -> str:
         one = self._found(window)
         if x is not None and y is not None:
             at = self._frame(window).point(x, y)
+        elif element is not None:
+            at = self._middle(window, element)
         else:
             left, top, width, height = self._place(window)
             at = (left + width / 2, top + height / 2)
