@@ -109,7 +109,9 @@ What only you know it asks you first, a thing or two in one message. A part it h
 key, no personal detail, nobody's usage and no path of your computer. KOLONİ does not enforce that, so read the file before
 you share it. It is told to commit nothing unless you ask.
 
-Write `/onboarding` again later to bring the file up to date. It is told to keep what a person wrote in it.
+Write `/onboarding` again later to bring the file up to date. It is told to change only the lines that are wrong or missing, to
+keep what a person wrote, and to say what it took out. A smaller model may still write the file anew: look at the change
+before you commit it.
 
 **The one who is new** opens the project in KOLONİ, or in another assistant that reads files, and writes "read ONBOARDING.md and
 let's begin". The file ends with a few lines for that assistant: see what is set up already, then go on one step at a time.
