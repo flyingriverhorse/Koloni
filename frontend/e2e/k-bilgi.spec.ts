@@ -4,13 +4,14 @@ import { expect, type Page, test } from './fixtures'
 import { OWN, contrasts, dropKnowledge, e2eProject, openFreshConversation, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
-// Memory › Sources: one box that adds a source and learns it, a comb with a cell for each (the ready experts', every
-// project's, too), and beside it what the chosen one holds. What a spec makes it takes away.
+// Memory › Sources: one box that adds a source and learns it, a comb with a cell for each (the project's
+// code always), and beside it what the chosen one holds. What a spec makes it takes away.
 const DOCS = path.join(PROJECT_DIR, 'docs-bilgi')
 const KEPT = path.join(PROJECT_DIR, '.koloni', 'knowledge', 'prices-md')
 
 test.afterEach(async ({ request }) => {
   await dropKnowledge(request, 'prices.md')
+  await dropKnowledge(request, 'MLflow')
   await dropKnowledge(request, 'KOLONİ guide')
   rmSync(DOCS, { recursive: true, force: true })
   rmSync(KEPT, { recursive: true, force: true })
@@ -19,6 +20,13 @@ test.afterEach(async ({ request }) => {
 const lowContrast = async (page: Page, where: string) =>
   (await page.locator(where).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 const comb = (page: Page) => page.getByRole('group', { name: 'What KOLONİ has learned' })
+
+/** A source that is not learned yet, beside the cell of the project's code. */
+async function addMlflow(page: Page) {
+  const data = { topic: 'MLflow', sources: ['docs/'], learn_with: null }
+  const pid = await e2eProject(page)
+  expect((await page.request.post(`/api/projects/${pid}/knowledge`, { headers: OWN, data })).ok()).toBe(true)
+}
 
 async function openSources(page: Page) {
   await openFreshConversation(page)
@@ -35,10 +43,11 @@ for (const theme of ['light', 'dark'] as const) {
     writeFileSync(path.join(DOCS, 'prices.md'), '# Prices\n\nA bee costs 5 cents. Honey is <b>free</b>.\n')
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
+    await addMlflow(page)
     await openSources(page)
     const cells = comb(page)
     await cells.getByRole('button', { name: 'MLflow, not learned' }).click()
-    await expect(page.getByRole('article', { name: 'MLflow' })).toContainText('In every project')
+    await expect(page.getByRole('article', { name: 'MLflow' })).toContainText('Not learned yet.')
     expect(await lowContrast(page, '.knowledge-page')).toEqual([])
 
     await page.getByLabel('What should KOLONİ learn?').fill('docs-bilgi/prices.md')
@@ -63,7 +72,6 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `k-bilgi-page-${theme}`)
     expect(await lowContrast(page, '.source-panel')).toEqual([])
     // This project's, not every project's.
-    const pid = await e2eProject(page)
     const listed = (await (await page.request.get(`/api/projects/${pid}/knowledge`, { headers: OWN })).json()) as {
       project_id: string | null
       knowledge: { topic: string }
@@ -80,6 +88,7 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
+  await addMlflow(page)
   await openSources(page)
   const cells = comb(page)
   const mlflow = cells.getByRole('button', { name: /^MLflow/ })

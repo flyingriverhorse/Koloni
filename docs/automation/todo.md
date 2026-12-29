@@ -53,11 +53,11 @@ running](overnight.md).
   **Add detail** and **Say when it is done** open two more boxes. The story stays picked for the next one, and the **+** on a
   story's card picks it for you. Paste several lines and they go to the rough note.
 - **A rough note**: write what you have in mind, then press one of the two:
-    - **Split into tasks**: a model, in the role of the **Hive keeper**, drafts stories and tasks, at most 4 stories and 12
+    - **Split into tasks**: a model drafts stories and tasks, at most 4 stories and 12
       tasks. The draft takes the note's place. Change it, then press **Add** on a story, **✕** on a task, or **Add all**.
       **Drop the draft** brings your note back. Nothing is saved until you add it.
-    - **Plan it in a chat**: starts a Full auto chat with your note, sent at once. The Hive keeper reads the project and adds
-      tasks at once.
+    - **Plan it in a chat**: starts a Full auto chat with your note, sent at once. The Orchestrator reads the project and
+      adds tasks at once.
 
 Each button says what it uses before you press it. Split names the model it asks first and whether that costs money; if that
 one does not answer, the next is asked in the same press.
@@ -68,8 +68,8 @@ one does not answer, the next is asked in the same press.
 
 ## Follow-up tasks
 
-When work is left over at the end of an answer, the Orchestrator adds it to To-do. The Hive keeper and the Scout can add
-and change tasks too. None of them asks you first, and none of it starts work.
+When work is left over at the end of an answer, the Orchestrator adds it to To-do. A role with the
+**To-do** tiles can add and change tasks too. Neither asks you first, and none of it starts work.
 
 A fault that turns up beside the job is not lost: an agent names it in its report and leaves it. The Orchestrator is told to
 mend a small one near the work, to put any it leaves on To-do, and to tell you which it did.
@@ -115,12 +115,12 @@ nothing else: no check, no merge. A closed story is under **All** and **Done**; 
 
 ### The job's notebook {#the-storys-notebook}
 
-A story drafted by **Split into tasks** can have a short notebook with the Hive keeper's decisions. It is shown where you read the story, and behind **notes** on the [strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) that works on it.
+A story drafted by **Split into tasks** can have a short notebook with what the model decided. It is shown where you read the story, and behind **notes** on the [strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) that works on it.
 
 **It is for you to read. Agents are not given it.** What they must know belongs in a task's detail, its "done when", or your
 message.
 
-![A chat working on a story: the Orchestrator read To-do and marked its first task doing ("Read the To-do list 1 time, changed 1 task"); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
+![A chat working on a story: the Orchestrator read To-do and marked its first task doing ("Read the To-do list 1 time, changed 1 task"); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open, with one decision](../images/story-notebook.png)
 
 *The strip over a chat, and the notebook opened from it.*
 

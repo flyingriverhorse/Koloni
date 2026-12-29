@@ -119,7 +119,7 @@ new chats on it begin: **Same as Settings**, **Full auto** or **Full access**.
       own ends the session.
     - The checks were measured on Claude Code 2.1.353, Codex 0.179.0 and Copilot 1.0.129 (Copilot on Windows only), not
       on other versions.
-    - A Native CLI gets KOLONİ's **Team** tools (opening sub-agents, asking you, To-do, notes and memory), the
+    - A Native CLI gets KOLONİ's **Team** tools (opening sub-agents, new skills, asking you, To-do, notes and memory), the
       [browser and Diagram pictures](../tools/built-in.md) where its role has them and the Tools page has them on,
       `show`, its role's [MCP servers](../tools/mcp.md#giving-a-server-to-roles) and
       [skills](../tools/skills.md#giving-a-skill-to-roles). **Notify you** needs **Show a desktop notification** on and a

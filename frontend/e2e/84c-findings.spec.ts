@@ -2,7 +2,7 @@ import { expect, test } from './fixtures'
 import { contrasts, level, openFreshConversation, say, settled, shot } from './helpers'
 
 // Slice 84c: findings go to the right role. The fake Reviewer ends its report with two findings, one for the
-// Coder and one for the UI designer; the Lead hands the Coder its one (findings_from). The Reviewer's node says
+// Coder and one for the Tester; the Lead hands the Coder its one (findings_from). The Reviewer's node says
 // what it found by role, a dashed line in the warn colour goes from it to the Coder with how many it carried,
 // and the legend says what that line is. An agent that worked before and is sent back by a message has the same line.
 // Nothing leaves the machine: the fake model answers.
@@ -23,8 +23,8 @@ for (const theme of ['light', 'dark'] as const) {
       agents.filter({ has: page.locator('.node-title', { hasText: new RegExp(`^${name}$`) }) })
     // Done, its state line says what it found, by role (each finding is in the side panel - the user's, 5 Nov).
     const found = box('Reviewer').locator('.node-line')
-    await expect(found).toHaveText('Done · 2 findings → Coder, UI designer')
-    await expect(found).toHaveAttribute('title', 'Done · 2 findings → Coder, UI designer')
+    await expect(found).toHaveText('Done · 2 findings → Coder, Tester')
+    await expect(found).toHaveAttribute('title', 'Done · 2 findings → Coder, Tester')
     // (the Coder's report has no Findings section: its node says nothing of findings)
     await expect(box('Coder').locator('.node-line')).toHaveText('Done ✓')
     expect((await found.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])

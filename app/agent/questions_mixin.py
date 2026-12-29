@@ -389,7 +389,7 @@ class QuestionsMixin:
         at = word.created_at
         before = self._named(session, word.run_id, at - timedelta(microseconds=1))
         opened = self._named(session, word.run_id, at) - before
-        names = [one.name for one in list_roles(session, ctx.cid) if one.name.casefold() in opened]
+        names = [one.name for one in list_roles(session) if one.name.casefold() in opened]
         return "".join(f"\n\n{ROLE_JUST_OPENED.format(role=title_of(one))}" for one in names)
 
     @staticmethod

@@ -7,6 +7,8 @@ export const COLOURS: Colour[] = ['violet', 'amber', 'green', 'blue', 'rose', 't
 export const colourVar = (colour: Colour) => `var(--cat-${colour})`
 /** KOLONİ's four categories (app/api/categories.py): renamed and recoloured, never deleted. */
 export const BUILT_IN_CATEGORIES = ['plan', 'build', 'check', 'write']
+/** KOLONİ's, with the three its roles of before 0.2.4 were in: not shown while no role is in one. */
+export const OUR_CATEGORIES = [...BUILT_IN_CATEGORIES, 'data', 'ml', 'ops']
 /** A role's colour and its category's name ("brown" and the key itself for a kind no category has). */
 export const kindColour = (categories: Category[], kind: string) =>
   colourVar(categories.find(one => one.key === kind)?.colour ?? 'brown')

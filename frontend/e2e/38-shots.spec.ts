@@ -25,7 +25,7 @@ for (const theme of ['light', 'dark'] as const) {
     await snap('project-settings')
     await page.getByRole('button', { name: 'Close settings' }).click()
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await expect(page.getByRole('button', { name: /^Debugger/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Researcher/ })).toBeVisible()
     await snap('agents')
     await rail(page, 'Usage').click()
     await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible()

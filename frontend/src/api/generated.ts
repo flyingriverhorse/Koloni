@@ -2912,10 +2912,9 @@ export interface paths {
         put?: never;
         /**
          * Draft Tasks
-         * @description The user's rough note written as tasks by a model asked once, with no tools, as the
-         *     Hive keeper breaks a goal (`backlog.DRAFT`): nothing is saved - the page shows them, and
-         *     each is added by the user's word. What it spends is on Usage as KOLONİ itself, in this
-         *     project.
+         * @description The user's rough note written as tasks by a model asked once, with no tools
+         *     (`backlog.DRAFT`): nothing is saved - the page shows them, and each is added by the user's
+         *     word. What it spends is on Usage as KOLONİ itself, in this project.
          */
         post: operations["draft_tasks_api_projects__project_id__backlog_draft_post"];
         delete?: never;
@@ -2933,7 +2932,7 @@ export interface paths {
         };
         /**
          * Read Drafter
-         * @description Who "Write it with the Hive keeper" asks first - its provider and model (None: its
+         * @description Who "Split into tasks" asks first - its provider and model (None: its
          *     default) - or why nobody is asked now.
          */
         get: operations["read_drafter_api_projects__project_id__backlog_drafter_get"];
@@ -2956,7 +2955,7 @@ export interface paths {
         put?: never;
         /**
          * Add Tree
-         * @description The Hive keeper's draft - a goal, its stories and their tasks, as the user changed it -
+         * @description The draft - a goal, its stories and their tasks, as the user changed it -
          *     added at once by the user's word: the tasks todo, each the user's (`backlog.add_tree`).
          */
         post: operations["add_tree_api_projects__project_id__backlog_tree_post"];
@@ -4786,27 +4785,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/roles/{role_id}/keep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Keep Role
-         * @description The user's word on a role made for one chat: it is every chat's from now on, with no more
-         *     than its proposal showed and its maker still has. Its line then says what was kept.
-         */
-        post: operations["keep_role_api_roles__role_id__keep_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/roles/{role_id}/knowledge": {
         parameters: {
             query?: never;
@@ -5918,7 +5896,7 @@ export interface components {
         };
         /**
          * BacklogDrafter
-         * @description Who "Write it with the Hive keeper" asks (`api.backlog._drafter`): its provider and
+         * @description Who "Split into tasks" asks (`api.backlog._drafter`): its provider and
          *     model (None: its default), or why nobody is asked now.
          */
         BacklogDrafter: {
@@ -6446,41 +6424,6 @@ export interface components {
             run_id: string;
             /** To Agent Id */
             to_agent_id: string;
-        };
-        /** ChatRoleOut */
-        ChatRoleOut: {
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /** Id */
-            id: string;
-            /**
-             * Instructions
-             * @default
-             */
-            instructions: string;
-            /**
-             * Kept
-             * @default false
-             */
-            kept: boolean;
-            /** Model */
-            model: string;
-            /** Servers */
-            servers: string[];
-            /** Skills */
-            skills: string[];
-            /**
-             * Sources
-             * @default []
-             */
-            sources: string[];
-            /** Tools */
-            tools: string[];
-            /** Why */
-            why: string;
         };
         /**
          * ChatRulesOut
@@ -9531,7 +9474,6 @@ export interface components {
              * @default false
              */
             by_voice: boolean;
-            chat_role?: components["schemas"]["ChatRoleOut"] | null;
             /** Ci Watch */
             ci_watch?: string | null;
             /** Command Over */
@@ -11041,8 +10983,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Created By Agent */
-            created_by_agent: boolean;
             /** Description */
             description: string;
             /** Effort */
@@ -20320,37 +20260,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleJobsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    keep_role_api_roles__role_id__keep_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleOut"];
                 };
             };
             /** @description Validation Error */

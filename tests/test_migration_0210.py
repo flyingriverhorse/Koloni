@@ -17,10 +17,10 @@ from alembic import command
 from sqlalchemy import create_engine, insert, text
 from sqlalchemy.orm import Session
 
-from app.db.models import OwnCommand, Role
+from app.db.models import OwnCommand
 from app.teams.roles import name_key
 from tests.conftest import scaled
-from tests.test_migration_0002 import _config
+from tests.test_migration_0002 import ROLES_THEN, _config
 
 # Read off the migration itself: it is renumbered when the slices are merged.
 MIGRATION = next(Path(__file__).parents[1].glob("alembic/versions/*_role_name_twins.py"))
@@ -53,7 +53,7 @@ def _with(db, make) -> None:
 def _role(session, name, minutes=0, **more) -> str:
     """Its id. Core, not the model: a column of a later migration, unset, is left out."""
     made = T0 + timedelta(minutes=minutes)
-    row = insert(Role).values(name=name, tools=["read_file"], created_at=made, **more)
+    row = insert(ROLES_THEN).values(name=name, tools=["read_file"], created_at=made, **more)
     return session.execute(row).inserted_primary_key[0]
 
 

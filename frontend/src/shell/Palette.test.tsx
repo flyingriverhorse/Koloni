@@ -46,7 +46,6 @@ const role = (id: string, name: string) => ({
   instructions: `${name}'s instructions`,
   tools: ['read_file'],
   builtin: false,
-  created_by_agent: false,
   models: null,
   provider_id: null,
   model_id: null,

@@ -27,7 +27,6 @@ See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-note
 - **See the result**: a picture before and after the work, and a button to open it.
 - **Agents that run your app on their own branch**, on a free port. They get your `.env` file only if you allow it.
 - **Ask another model**: a button for a second opinion.
-- **A role for one chat**: where none of yours fits, the Orchestrator makes one with the tools the job needs.
 - **A switch for every tool of KOLONİ**: off there, no role has it.
 
 ## Planned

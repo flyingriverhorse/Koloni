@@ -135,7 +135,7 @@ Open the role's **Knowledge** tab on the Agents page:
 | Choice | What the role gets |
 |---|---|
 | **Map** | It is told of this guide first, and **Look up** or **Recall** searches its pages for it |
-| **Full** | The guide itself at each step, **up to 12,000 characters**. The rest it looks up. Each step costs more |
+| **Full** | The guide itself at each step (a CLI: once, as it starts), **up to 12,000 characters**. The rest it looks up. Each step costs more |
 
 A role is **Full** in one knowledge of a project; choosing another turns the first to **Map**. Both ticks **Look up** on the
 role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.

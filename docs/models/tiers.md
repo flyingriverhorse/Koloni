@@ -96,9 +96,12 @@ This holds for every agent KOLONİ starts. It does not hold for the chat's own m
 
 ??? note "What Agents may use does not cover"
 
-    - **A role run inside a CLI** by the CLI itself (**Run inside the CLI**, for example Claude Code's own sub-agents).
-      Its model is held only to a model switched off and to **Never run a model that is not on this list**. With no model
-      of its own it runs on the chat's model, unless that one is off for agents.
+    - **A role run inside a CLI** by the CLI itself (**Run inside the CLI**, for example Claude Code's own sub-agents),
+      on a model your list does not name: it runs there all the same, unless **Never run a model that is not on this
+      list** is on. With no model of its own it runs on the chat's model. Where its model is off for agents it does not
+      run inside the CLI: it is held as any other role.
+    - **Another model Claude Code names for a sub-agent of its own**, where agents may use every model of the provider and
+      **Never run a model that is not on this list** is off. Anywhere else KOLONİ refuses it.
     - **A CLI's web search or page read.** It starts on that provider's first **Fast** model, else its **Default model**,
       else the CLI's own default (not where **Never run a model that is not on this list** is on).
     - **A role set to a provider with no list** whose **Agents may use this provider** is off. It still opens there, on

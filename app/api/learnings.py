@@ -44,7 +44,7 @@ async def undo_learning(message_id: str, request: Request, session: Session = De
     root, known = project.root_path, knows.knowledge_of(row)
     if (
         knowledge.learning(root, known)
-        or learning.users(session, row, all_chats=True)
+        or learning.users(session, row)
         or learning.stamp(root, row) != made
     ):
         raise HTTPException(

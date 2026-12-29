@@ -21,6 +21,8 @@ from tests.test_migration_0002 import _config
 from tests.test_parallel import now_snap, statuses, until
 from tests.test_spawn import begin, call, names, step
 
+pytestmark = pytest.mark.usefixtures("kept_roles")
+
 
 def discuss(topic, who, rounds=None, id="d1"):
     args = {"topic": topic, "with": who}

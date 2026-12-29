@@ -401,7 +401,7 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
   })
 })
 
-test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page }) => {
+test('To-do’s rough note, split into tasks', async ({ page }) => {
   await openChat(page)
   const half = await todo(page)
   await half.getByRole('button', { name: 'A rough note' }).click()

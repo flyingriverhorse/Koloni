@@ -1154,6 +1154,10 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-note);
 }
 
+.tool-sum + .ag-note {
+  margin-bottom: 12px;
+}
+
 .tool-sum b {
   color: var(--text);
   font-weight: var(--weight-strong);
@@ -2620,23 +2624,6 @@ fieldset.choice > label .choice-note {
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   overflow-wrap: anywhere;
-}
-
-/* A role of this chat, proposed for keeping: a choice waits here. */
-.role-offer {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-}
-
-.role-offer > button {
-  justify-self: start;
-}
-
-.role-offer details > div {
-  margin-top: 4px;
 }
 
 .msg-quote {

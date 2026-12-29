@@ -138,7 +138,6 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "http_request",
         "read_page",
         "spawn_agent",
-        "create_role",
         "add_skill",
         "ask_user",
         "ask_secret",
@@ -158,7 +157,6 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "update_plan",  # (0.2.3: the steps of its answer, shown to the user)
         "agree_first",  # (0.2.3: a plan first, or a talk, where the user asked for it)
         "try_ways",  # (0.2.3: candidates, where the user asked for them)
-        "suggest_role",  # (0.2.4: a role of this chat, for the user to keep)
         "ask_advisor",  # (0.1.11: a second model's advice)
         "note_decision",  # (0.1.11: a row of Decided for you)
         "suggest_preference",  # (the user's words, a line for their preferences)

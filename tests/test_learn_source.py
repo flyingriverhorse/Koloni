@@ -18,6 +18,7 @@ from app.db.models import Message, OwnRequest, Project, ProjectKnowledge
 from app.llm.model_client import ModelUnavailable
 from app.memory import knowledge, learning
 from app.shapes.schemas import Knowledge
+from app.toolbox.tools_at_work import NOT_LEARNED
 from app.workspace import NETWORK
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -63,6 +64,12 @@ def docs(project_dir):
     (project_dir / "docs").mkdir(exist_ok=True)
     (project_dir / "docs" / "pay.md").write_text("charge() charges a card", encoding="utf-8")
     return project_dir
+
+
+def keeps_no_source(tools):
+    """Whether remember's description says, once, that a whole source is learn_source's."""
+    (one,) = [t["function"]["description"] for t in tools if t["function"]["name"] == "remember"]
+    return one.count(NOT_LEARNED) == 1
 
 
 def lines(snap):
@@ -494,12 +501,19 @@ def test_it_is_the_orchestrators_alone_and_goes_with_its_switch(make_client, wai
     assert "learn_source" in asked[0][1]  # (the Orchestrator's first step)
     coders = [had for sent, had in asked if "Your name here is Coder." in str(sent[0])]
     assert coders and all("learn_source" not in one for one in coders)
+    # Who has it is told, where remember is told of too, that a whole source is not that one's.
+    told = [
+        (NOT_LEARNED in sent[0]["content"], keeps_no_source(tools))
+        for sent, tools in zip(model.calls, model.tool_args, strict=True)
+    ]
+    assert told == [("learn_source" in had,) * 2 for _sent, had in asked]
     # Switched off on the Tools page, it is offered to nobody.
     client.put("/api/builtin-tools/learn_source", json={"on": False}, headers=OWN)
     model.by_agent["Lead"] = [learns("docs", id="k2"), text("ok")]
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}, headers=OWN)
     snap = wait_run(client, cid, second.json()["run"]["id"])
     assert "learn_source" not in names(model.tool_args[-1])
+    assert "learn_source" not in model.calls[-2][0]["content"] + str(model.tool_args[-1])
     assert said(snap, "k2")[0] == "failed" and rows(client) == []
 
 

@@ -316,7 +316,8 @@ Nothing is stricter because nobody watches. The limits in code and the judge hol
 - **A CLI's own shell** goes to that CLI's check, not to KOLONİ's judge.
 - **Your own MCP servers** (**Use my own Claude Code setup**) are used unasked, each call on the record. Nothing looks for
   secrets in what they are handed. How a server of yours named `koloni` is treated by Claude Code is not measured.
-- **Claude Code's and Codex's web tools follow the Tools page**, not the role's web tiles.
+- **A CLI run Native** still reads files, and may write where only one of the two writing tiles is empty, whatever its role's
+  tiles say ([which tile holds where](../agents/roles.md#tiles-on-a-native-cli)).
 - **The browser** opens any site not marked **Ask first**, with nobody asked.
 - **The time limits** (stuck minutes, hours) reach only an agent that works on after its answer. An answer a report wakes
   has none.

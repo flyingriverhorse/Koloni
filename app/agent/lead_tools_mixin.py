@@ -16,7 +16,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import chat_roles, plan_document, plan_list
+from app.agent import plan_document, plan_list
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -74,6 +74,7 @@ from app.toolbox.tools_at_work import (
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
+    NOT_LEARNED,
     NOT_OPEN,
     NOT_REPLACED,
     NOT_THEIRS,
@@ -96,7 +97,6 @@ from app.toolbox.tools_at_work import (
     STEP_PROPERTY,
     STEPS_SO_FAR,
     SUGGEST_PREFERENCE_SCHEMA,
-    SUGGEST_ROLE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
@@ -182,9 +182,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
         with self._factory() as session:
-            # (from the start where it may make one: a CLI's tools are listed once)
-            if "create_role" in ctx.tools or chat_roles.ready(session, ctx.cid):
-                schemas.append(SUGGEST_ROLE_SCHEMA)
             named = self._opens_agents(ctx) and self._said_in_chat(session, ctx.run_id)
             if named:  # (closed again too)
                 schemas.append(CLOSE_ROLE_SCHEMA)
@@ -198,6 +195,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             schemas.append(WATCH_CI_SCHEMA)
         if self._learn_offered(ctx):
             schemas.append(LEARN_SOURCE_SCHEMA)
+            for at, one in enumerate(schemas):
+                if (tool := one["function"])["name"] == "remember":  # (a copy: it is everyone's)
+                    told = tool["description"] + NOT_LEARNED
+                    schemas[at] = {**one, "function": {**tool, "description": told}}
         self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
@@ -218,13 +219,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return self._close_role(ctx, call_id, args)
         if name == "note_decision":
             return self._note_decision(ctx, call_id, args)
-        if name == "suggest_role":
-            with self._factory() as session:
-                note = chat_roles.suggest(session, ctx, args)
-                session.commit()
-                payload = message_out(note)
-            self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-            return "Proposed in the chat. The user decides whether to keep it."
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
         if name == "note_model":
@@ -691,7 +685,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         if "close_role" not in has:
             return ""
         names = self._named(session, ctx.run_id)
-        here = [role.name for role in list_roles(session, ctx.cid) if role.name.casefold() in names]
+        here = [role.name for role in list_roles(session) if role.name.casefold() in names]
         return "\n".join(ROLE_OPEN_HERE.format(role=title_of(name)) for name in here)
 
     # --- suggest_preference -------------------------------------------------

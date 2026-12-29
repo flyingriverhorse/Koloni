@@ -1433,7 +1433,9 @@ def test_a_cli_orchestrator_is_given_it_over_the_bridge_and_is_woken(
 
 def test_claude_code_natively_is_told_to_watch_githubs_checks_with_watch_ci():
     # (Live: it was offered the tool, never called it and waited in its answer with its own gh.)
-    assert "watch_ci, where you have it, watches GitHub's checks" in CLAUDE_RULES
+    # (Its lines are broken wherever the words before them end.)
+    told = " ".join(CLAUDE_RULES.split())
+    assert "watch_ci, where you have it, watches GitHub's checks" in told
 
 
 @pytest.mark.parametrize("client", [CodexNativeClient, CopilotNativeClient])

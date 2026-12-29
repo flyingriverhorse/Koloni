@@ -11,6 +11,8 @@ Contract:
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from app.agent import AgentRunner
 from app.agent.words import FROM
 from app.teams.board import FROM_ABOVE, PUSHED, pushed
@@ -107,6 +109,7 @@ def test_an_agent_discuss_was_refused_at_work_is_said_to_its_asker_once_it_can_j
     assert "Tester is done now" not in str(model.calls_of["Coder"][1])  # (not before)
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_an_agent_with_discuss_opens_a_discussion(make_client, wait_run, project_dir):
     # (0.2.1: its tile decides - till then the Orchestrator's or a team's lead's alone.)
     client, _model = make_client(

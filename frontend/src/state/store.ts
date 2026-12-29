@@ -204,7 +204,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** The open project's backlog, in order, once its page asked for it; null until then. */
   backlog: BacklogTask[] | null
   backlogError: string | null
-  /** Who "Write it with the Hive keeper" asks, read with it; null until then. */
+  /** Who "Split into tasks" asks, read with it; null until then. */
   drafter: BacklogDrafter | null
   /** 0.1.8: its stories, read with it; null until then. (0.1.10: To-do's goal level is hidden.) */
   stories: Story[] | null
@@ -213,7 +213,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   addStory(title: string): Promise<Story>
   changeStory(storyId: string, change: { title?: string; position?: number; closed?: boolean }): Promise<void>
   deleteStory(storyId: string): Promise<void>
-  /** The Hive keeper's draft, or a part of it, added at once by your word: what was added. Throws ApiError. */
+  /** The draft, or a part of it, added at once by your word: what was added. Throws ApiError. */
   addTree(tree: TodoTreeIn): Promise<TodoTreeAdded>
   /** The user's changes to the backlog; each throws ApiError, and the backlog and the board are read again. */
   addTask(task: NewBacklogTask): Promise<void>
@@ -222,7 +222,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   decideTask(taskId: string, decision: 'approve' | 'reject'): Promise<void>
   /** OK to the Orchestrator's word on a proposal of the Scout's at Full auto: it leaves "Decided for you". Throws ApiError. */
   seenTask(taskId: string): Promise<void>
-  /** What the user typed, written as tasks by a model asked once ("Write it with the Hive keeper"); nothing is saved. Throws ApiError. */
+  /** What the user typed, written as tasks by a model asked once ("Split into tasks"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
   /** Write a note on a turn's shared notebook. Throws ApiError. */

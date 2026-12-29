@@ -241,7 +241,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
     assert given <= set(seen["tools"])
     assert [tool for tool in seen["tools"] if tool not in given] == [
         "spawn_agent",
-        "create_role",
+        "add_skill",
         "ask_user",
         "message_agent",
         "discuss",
@@ -251,7 +251,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "read_notes",
         "remember",
         *("recall", "stop_agent", "agents_at_work", "update_plan", "agree_first"),
-        *("try_ways", "suggest_role", "ask_advisor", "note_decision", "suggest_preference"),
+        *("try_ways", "ask_advisor", "note_decision", "suggest_preference"),
         *("note_model", "learn_source", "take_in"),
         *("recall_output", "start_server", "start_command", "command_output", "stop_command"),
     ]

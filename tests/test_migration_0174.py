@@ -9,9 +9,11 @@ import uuid
 
 from alembic import command
 
-from app.teams.roles import BUILTIN_ROLES, HIVE_KEEPER, SCOUT
+from app.teams.roles import BUILTIN_ROLES
+from tests.conftest import OF_023
 from tests.test_migration_0002 import _config
 
+HIVE_KEEPER, SCOUT = "Hive keeper", "Scout"  # (both gone since 0262)
 OLD = {
     "Product owner": "Keeps the project's To-do list: breaks a goal into tasks, each with what "
     "makes it done, and puts them in order.",
@@ -80,10 +82,8 @@ def test_the_two_roles_are_renamed_with_what_names_them_and_back(tmp_path):
     before = _read(db)
     command.upgrade(cfg, "0174")
     roles, own, mine, spec, commands = _read(db)
-    assert roles == {
-        HIVE_KEEPER: BUILTIN_ROLES[HIVE_KEEPER].description,
-        SCOUT: BUILTIN_ROLES[SCOUT].description,
-    }
+    shipped = json.loads(OF_023.read_text("utf-8"))
+    assert roles == {name: shipped[name]["description"] for name in (HIVE_KEEPER, SCOUT)}
     assert not {"Product owner", "Assistant product owner", HIVE_KEEPER, SCOUT} & set(own)
     assert mine == [{"role": HIVE_KEEPER}, {"room": [SCOUT, "Coder"]}, {"role": SCOUT}]
     assert spec == {"role": HIVE_KEEPER}
@@ -135,8 +135,8 @@ def test_going_back_keeps_a_users_role_that_took_an_old_name_since(tmp_path):
 def test_a_built_in_by_its_new_name_after_a_users_role_resets_and_is_listed_in_its_place(
     make_client,
 ):
-    # (the built-in "Scout (built-in)" beside the user's "Scout": Reset knows it, and it stands
-    # where the Scout does among the built-ins - never added again beside it)
+    # (the built-in "Tester (built-in)" beside the user's "Tester": Reset knows it, and it stands
+    # where the Tester does among the built-ins - never added again beside it)
     from sqlalchemy import update
 
     from app.db.models import Role
@@ -146,17 +146,17 @@ def test_a_built_in_by_its_new_name_after_a_users_role_resets_and_is_listed_in_i
     client, _model = make_client([])
     with client.app.state.session_factory() as session:
         session.execute(
-            update(Role).where(Role.name == SCOUT).values(name=f"{SCOUT} (built-in)", tools=[])
+            update(Role).where(Role.name == "Tester").values(name="Tester (built-in)", tools=[])
         )
-        session.add(Role(name=SCOUT, description="mine", instructions="", tools=[]))
+        session.add(Role(name="Tester", description="mine", instructions="", tools=[]))
         session.commit()
         seed_builtin_roles(session)
         names = [role.name for role in list_roles(session) if role.builtin]
-        built_in = session.query(Role).filter_by(name=f"{SCOUT} (built-in)").one().id
-    assert names.count(f"{SCOUT} (built-in)") == 1 and SCOUT not in names
-    assert names.index(f"{SCOUT} (built-in)") == list(BUILTIN_ROLES).index(SCOUT), names
+        built_in = session.query(Role).filter_by(name="Tester (built-in)").one().id
+    assert names.count("Tester (built-in)") == 1 and "Tester" not in names
+    assert names.index("Tester (built-in)") == list(BUILTIN_ROLES).index("Tester"), names
     reset = client.post(f"/api/roles/{built_in}/reset", headers=OWN)
-    assert reset.status_code == 200 and reset.json()["tools"] == list(BUILTIN_ROLES[SCOUT].tools)
+    assert reset.status_code == 200 and reset.json()["tools"] == list(BUILTIN_ROLES["Tester"].tools)
 
 
 def test_a_users_own_role_by_an_old_name_keeps_what_names_it(tmp_path):
@@ -219,13 +219,3 @@ def test_a_saved_command_named_as_the_scout_takes_a_free_name(tmp_path):
     with sqlite3.connect(db) as conn:
         names = dict(conn.execute("SELECT id, name FROM own_commands WHERE id LIKE 'n%'"))
     assert names == {"n0": "scout-command-2", "n1": "Scout-command", "n2": "hive-keeper"}
-
-
-def test_an_agent_asking_for_an_old_name_is_told_the_new_one():
-    from app.teams.roles import was_named
-
-    assert was_named("Product owner") == " - Product owner is now the Hive keeper"
-    assert (
-        was_named(" assistant   product owner ") == " - assistant   product owner is now the Scout"
-    )
-    assert was_named("Coder") == ""

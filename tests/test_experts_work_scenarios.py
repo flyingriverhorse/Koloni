@@ -9,7 +9,7 @@ from app.db.models import OwnRequest
 from tests.test_chat_flow import text
 from tests.test_experts_scenarios import GUIDE, READS, learn
 from tests.test_knowledge_page import expert as made_expert
-from tests.test_spawn import begin, call, chat_role, names, spawn, step
+from tests.test_spawn import begin, call, names, spawn, step
 
 
 def docs(project_dir):
@@ -151,65 +151,6 @@ def test_an_expert_learns_when_its_task_asks_and_while_it_answers_too(
     assert role["knowledge"]["sources"] == ["docs/api.md"]
 
 
-def test_create_role_makes_an_expert_with_its_tiles_one_that_writes_too(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    call(
-                        "create_role",
-                        {
-                            "name": "Doc writer expert",
-                            "tools": ["read_file", "edit_file"],
-                            "sources": ["docs/api.md"],
-                        },
-                        "r0",
-                    )
-                ),
-                step(
-                    call(
-                        "create_role",
-                        {
-                            "name": "Stripe expert",
-                            "tools": ["read_file", "search"],
-                            "knows": "Stripe",
-                            "sources": ["https://docs.stripe.com/payments"],
-                        },
-                        "r1",
-                    )
-                ),
-                text("made"),
-            ]
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make a Stripe expert")
-    snap = wait_run(client, cid, run_id)
-    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
-    # k-uzman-kutucuk: an expert may write, as its tiles say; it is made with ask_user, learn and
-    # lookup ticked where its maker holds them (the Orchestrator does, on a new install).
-    assert by_id["r0"]["status"] == "succeeded", by_id["r0"]["result"]
-    assert chat_role(client, cid, "Doc writer expert")["tools"] == [
-        "read_file",
-        "edit_file",
-        "ask_user",
-        "learn",
-        "lookup",
-    ]
-    assert "It is an expert" in by_id["r1"]["result"]
-    made = chat_role(client, cid, "Stripe expert")
-    # K-bilgi: its knowledge is the chat's project's, the role using it in full.
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert made["kind"] == "plan" and [
-        (k["topic"], k["mode"], k["project_id"]) for k in made["knows"]
-    ] == [("Stripe", "full", pid)]
-    known = client.get(
-        f"/api/knowledge/{made['knows'][0]['knowledge_id']}", params={"project_id": pid}
-    ).json()
-    assert known["knowledge"]["sources"] == ["https://docs.stripe.com/payments"]
-
-
 def test_its_tiles_alone_say_what_an_expert_and_a_knowledge_user_are_offered(
     make_client, wait_run, project_dir
 ):
@@ -269,58 +210,3 @@ def test_its_tiles_alone_say_what_an_expert_and_a_knowledge_user_are_offered(
     assert calls["k"]["status"] == "failed"
     assert "lookup is not available: the Looker role uses no knowledge here" in calls["k"]["result"]
     assert "lookup" not in offered_to(model, "Mapper")
-
-
-def test_an_expert_an_agent_makes_gets_its_tiles_whatever_its_maker_holds(
-    make_client, wait_run, project_dir
-):
-    # k-uzman-kutucuk: create_role makes an expert with ask_user, learn and lookup ticked, also
-    # where the maker's own role has none of them (its learning reaches no web the maker cannot).
-    from tests.kept_helpers import OWN
-
-    docs(project_dir)
-    made = {"name": "Api expert", "tools": ["read_file"], "sources": ["docs/api.md"]}
-    client, _model = make_client([step(call("create_role", made, "r")), text("made")])
-    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
-    narrow = client.patch(
-        f"/api/roles/{lead['id']}", json={"tools": ["read_file", "create_role"]}, headers=OWN
-    )
-    assert narrow.status_code == 200, narrow.text
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make an api expert")
-    snap = wait_run(client, cid, run_id)
-    (result,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "create_role"]
-    assert "It is an expert" in result, result
-    role = chat_role(client, cid, "Api expert")
-    assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]
-
-
-def test_the_stock_planner_makes_an_expert_naming_learn_and_lookup(
-    make_client, wait_run, project_dir
-):
-    # k-uzman-kutucuk review: a maker without lookup / learn may name them for an expert (they are
-    # its tiles anyway); for a role that is no expert they are still beyond its maker's.
-    docs(project_dir)
-    tools = ["read_file", "learn", "lookup"]
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Planner", "make the experts", "p"), text("done")],
-            "Planner": [
-                step(call("create_role", {"name": "Plain one", "tools": tools}, "r0")),
-                step(
-                    call(
-                        "create_role",
-                        {"name": "Api expert", "tools": tools, "sources": ["docs/api.md"]},
-                        "r1",
-                    )
-                ),
-                text("made"),
-            ],
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Planner")
-    snap = wait_run(client, cid, run_id)
-    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
-    assert by_id["r0"]["status"] == "failed" and "has no learn, lookup" in by_id["r0"]["result"]
-    assert by_id["r1"]["status"] == "succeeded", by_id["r1"]["result"]
-    role = chat_role(client, cid, "Api expert")
-    assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]

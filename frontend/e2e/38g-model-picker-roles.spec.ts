@@ -9,8 +9,8 @@ type Named = { id: string; name: string }
 const OWN_MODELS: Record<string, string> = {
   Reviewer: 'fake-strong',
   Tester: 'fake-quick',
-  Debugger: 'fake-quick',
   Researcher: 'fake-other',
+  'Security reviewer': 'fake-quick',
 }
 
 async function rolesOf(request: APIRequestContext): Promise<Named[]> {
@@ -43,7 +43,7 @@ for (const width of [1280, 320])
       const panel = page.getByRole('form', { name: 'Model for this conversation' })
       const line = panel.getByText(/Agents run on their roles’ models: /)
       await expect(line).toBeVisible()
-      await expect(line).toContainText('fake-quick: Tester, Debugger')
+      await expect(line).toContainText('fake-quick: Tester, Security reviewer')
       await expect(line).not.toContainText('Orchestrator,') // (said first, not among the agents)
       const inside = async () => {
         const box = (await panel.boundingBox())!

@@ -61,7 +61,7 @@ from app.llm.providers import mode_of, window_said
 from app.llm.told_changes import on_record
 from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
-from app.teams.roles import LEARN, LOOKUP, enabled_grants, find_role, shown_name
+from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.toolbox import web
 from app.toolbox.tools import ToolError
@@ -258,11 +258,7 @@ class LoopMixin:
         continues_id = continues[0] if continues else None
         with self._factory() as session:
             # How far its role lets one agent go, as the role stands now.
-            limits = find_role(session, role, cid)
-            servers = limits.mcp if limits else []
-            if limits is not None and limits.chat_id is not None:
-                allowed, servers, _ = enabled_grants(session, limits)
-                tools = [tool for tool in tools if tool in allowed]
+            limits = find_role(session, role)
             above = self._ctxs.get(parent_id or "")
             project_id = session.get_one(Conversation, cid).project_id
             known = knows.known_here(session, limits, project_id)
@@ -291,8 +287,6 @@ class LoopMixin:
             if (
                 known is not None
                 and known.get("search_answering")
-                and limits is not None
-                and limits.chat_id is None
                 and "web_search" not in tools
                 and above is not None
                 and ("web_search" in self._caps(above))
@@ -305,7 +299,7 @@ class LoopMixin:
             # are its role's tiles within the turn's (`_caps`), whatever its opener's.
             mcp = [
                 name
-                for name in servers
+                for name in (limits.mcp if limits else [])
                 if parent_id is None or (above is not None and name in above.mcp)
             ]
             # A role from before names were checked: its agents are named, and told what
@@ -329,9 +323,7 @@ class LoopMixin:
             window = window_said(provider, model_name) if provider else None
             # What of its role's skills it starts with, and why not the others -
             # on its record for its window and the skills' track record.
-            given, left_out = self._skill_split(
-                session, role, tools, mcp, provider_id, model_name, cid
-            )
+            given, left_out = self._skill_split(session, role, tools, mcp, provider_id, model_name)
             agent = Agent(
                 skills={"given": [skill.name for skill in given], "left_out": left_out}
                 if given or left_out

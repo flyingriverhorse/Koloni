@@ -200,6 +200,7 @@ def test_a_helper_named_it_too_is_judged_though_its_opener_has_it(
     assert "APP_NAME=shop" in result_of(model_of(client), "h", "Coder 2")
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_an_architects_coder_has_it_in_the_branch_its_first_command_makes(
     make_client, wait_run, shop, judge_first
 ):

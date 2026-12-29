@@ -76,7 +76,7 @@ Other steps with KOLONİ's own tools:
 | A file outside the project, a secret file (`.env`, a key), a file that steers later work or runs by itself (`.claude/`, `.github/`, a hook) | [Judged](#a-file-step-outside-the-ordinary) |
 | A web request that sends data, an MCP tool that is not trusted or is marked **Ask**, a form, a sign-in or a payment on a site, a site marked **Ask first**, a skill an agent adds | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill) |
 | A program on your computer that is not the one being built (Windows, Mac) | [Judged](#a-step-on-your-computer) |
-| Opening a sub-agent, making a new role | Runs. [What limits it](#sub-agents) |
+| Opening a sub-agent | Runs. [What limits it](#sub-agents) |
 
 In a folder with no git, agents write into the project itself, a new file with a secret's name too. Each change's own
 **Revert** takes it back.

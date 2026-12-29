@@ -25,7 +25,7 @@ const actions = () => ({
 const lead = role({ id: 'lead', name: 'Lead', kind: 'plan', description: 'Talks with the user' })
 const coder = role({ id: 'c', name: 'Coder', description: 'Writes code', tools: ['read_file', 'run_command'] })
 const tester = role({ id: 't', name: 'Tester', kind: 'check', tier: 'fast' })
-const devops = role({ id: 'd', name: 'DevOps', enabled: false, tier_min: 'balanced' })
+const devops = role({ id: 'd', name: 'DevOps', enabled: false, tier_min: 'balanced', builtin: false })
 const mine = role({ id: 'm', name: 'Shipper', kind: 'Ship it', builtin: false })
 const activity: RolesActivity = {
   last: { Coder: { provider_name: 'Claude Code', model_id: 'sonnet-4-8', tier: 'balanced' } },
@@ -78,10 +78,18 @@ test('the frames: the categories in their order, an empty one too, then a kind n
 })
 
 test('every role once by category, its cell named by what it can do in words; the Orchestrator apart, with no switch', async () => {
-  show([lead, coder, tester, devops, mine], { categories, onActivity: vi.fn().mockResolvedValue(activity) })
-  expect(frames()).toEqual(['Plan', 'Build', 'Check', 'Write & keep up', 'Ship it'])
+  const more: Category[] = [
+    { key: 'ml', name: 'ML', colour: 'rose' },
+    { key: 'k1', name: 'Research', colour: 'rose' },
+  ]
+  show([lead, coder, tester, devops, mine], {
+    categories: [...categories, ...more],
+    onActivity: vi.fn().mockResolvedValue(activity),
+  })
+  // (KOLONİ's own with no role in it is left out: Plan, Write & keep up, ML; an empty one of yours stands)
+  expect(frames()).toEqual(['Build', 'Check', 'Research', 'Ship it'])
   expect(frame('Build')).toHaveTextContent('2 roles, 1 off')
-  expect(frame('Plan')).toHaveTextContent('No role here yet.')
+  expect(frame('Research')).toHaveTextContent('No role here yet.')
   await waitFor(() =>
     expect(cell('Coder')).toHaveAccessibleName(
       'Coder, on. Writes code Can read files (in part), run commands. last on sonnet-4-8.',
@@ -140,7 +148,7 @@ test('roles are found by name or words, those that are off, and by what they can
   await userEvent.clear(search)
   await userEvent.type(search, 'zzz')
   await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
-  expect(frames()).toHaveLength(5)
+  expect(frames()).toEqual(['Build', 'Check', 'Ship it'])
 })
 
 test('a role switched on under Off leaves the list, and the focus goes to the next cell, then to the search', async () => {
@@ -223,6 +231,12 @@ test('categories: renamed and recoloured, put in order, a new one added; KOLONİ
   await press('Check: more')
   await press('Move up')
   expect(h.orderCategories).toHaveBeenCalledWith(['plan', 'check', 'build', 'write', 'k1', 'k2'])
+  // (Build is the first shown, and one moved goes past what is not: Write & keep up)
+  await press('Build: more')
+  expect(lib.getByRole('button', { name: 'Move up' })).toBeDisabled()
+  await press('Check: more')
+  await press('Move down')
+  expect(h.orderCategories).toHaveBeenLastCalledWith(['plan', 'build', 'k1', 'write', 'check', 'k2'])
   await press('Research: more')
   expect(lib.getByRole('button', { name: 'Delete: move its role first' })).toBeDisabled()
   // Esc puts the menu away, and the focus goes back to its button
@@ -261,7 +275,7 @@ test('a category deleted from the keyboard gives the focus to the one before it,
   expect(button('Research: more')).toHaveFocus()
   h.deleteCategory.mockImplementation(async () => page.categories.put(categories))
   await remove()
-  await waitFor(() => expect(button('Write & keep up')).toHaveFocus())
+  await waitFor(() => expect(button('Build')).toHaveFocus())
   // the first of the list
   act(() => page.categories.put([own, ...categories]))
   await remove()

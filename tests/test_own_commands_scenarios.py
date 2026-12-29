@@ -32,6 +32,7 @@ def make(client, **body):
     return client.post("/api/own-commands", json=body, headers=ORIGIN)
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_command_is_saved_for_a_project_or_for_all(client, pid, project_dir):
     one = make(
         client,

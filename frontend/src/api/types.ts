@@ -146,7 +146,7 @@ export type Goal = Schemas['GoalOut']
 export type Story = Schemas['StoryOut']
 export type StoryNote = Schemas['StoryNoteOut']
 export type TodoTree = Schemas['TodoTreeOut']
-/** The Hive keeper's draft as it is added (a story by its id or a new one), and what was added. */
+/** The draft of a rough note as it is added (a story by its id or a new one), and what was added. */
 export type TodoTreeIn = Schemas['TodoTreeIn']
 export type TodoTreeAdded = Schemas['TodoTreeAdded']
 export type DraftStory = Schemas['DraftStory']

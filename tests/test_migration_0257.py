@@ -10,8 +10,7 @@ from alembic import command
 from sqlalchemy import create_engine, insert
 from sqlalchemy.orm import Session
 
-from app.db.models import Role
-from tests.test_migration_0002 import _config
+from tests.test_migration_0002 import ROLES_THEN, _config
 
 # Read off the migration itself: it is renumbered when the slices are merged.
 MIGRATION = next(Path(__file__).parents[1].glob("alembic/versions/*_tester_words.py"))
@@ -61,7 +60,7 @@ def test_it_gets_the_new_words_where_the_old_ones_stand_and_back(tmp_path, role,
     row = {"name": "Tester", "builtin": True, "kind": "check", "tools": HAS, **OLD, **role}
     with Session(engine) as session:
         # (Core, not the model: a column of a later migration, unset, is left out)
-        session.execute(insert(Role).values(**row))
+        session.execute(insert(ROLES_THEN).values(**row))
         session.commit()
     engine.dispose()
     was = words()

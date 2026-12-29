@@ -123,6 +123,9 @@ def test_what_a_model_writes_of_a_step_is_masked_cut_and_read_as_it_may_come():
     assert (two["step"], len(two["who"]), sorted(two)) == ("7", 200, ["status", "step", "who"])
     assert SECRET not in two["who"] and "***" in two["who"]
     assert plan_list.shown_steps("no") == plan_list.shown_steps([None]) == []
+    # (haiku's: 21 of 860 calls came back for it, 28 Dec 2026)
+    for sent in ("Read shop.py", {"title": "Read shop.py"}, {"text": "Read shop.py"}):
+        assert plan_list.shown_steps([sent]) == [{"step": "Read shop.py", "status": "pending"}]
 
 
 def test_unknown_numbers_and_circles_in_after_go_and_the_rest_stays():
@@ -395,6 +398,7 @@ def test_a_step_taken_back_from_at_work_is_told_and_what_is_done_is_counted(
     assert plan_list.taken_back([row(1, step="Ship it")], [row(1, "inProgress")]) == ""
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, project_dir):
     new = [row(1, "inProgress", step="Mend the login"), row(2, step="Try it")]
     scout = {"role": "Scout", "task": "b"}
@@ -880,6 +884,7 @@ def test_a_woken_answer_can_still_say_what_showed_it(make_client, wait_run, proj
     assert "- A is in (not met)" in model.calls_of["Lead"][2][0]["content"]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_an_agents_record_says_its_step_and_a_message_may_move_it(
     make_client, wait_run, project_dir
 ):
