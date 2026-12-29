@@ -42,6 +42,11 @@
 
 .way-note {
   right: 16px;
+  /* (Beside the round's name.) */
+  max-width: calc(100% - 180px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--bg);
   color: var(--text);
 }
@@ -67,8 +72,12 @@
   overflow: hidden;
 }
 
-.way-score {
+.way-now {
   flex: none;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-left: 2px;
   font-weight: var(--weight-strong);
 }
@@ -82,7 +91,7 @@
   color: var(--text);
 }
 
-.way-taken .way-score,
+.way-taken .way-now,
 .step-agent.way .way-why {
   color: var(--ok);
 }

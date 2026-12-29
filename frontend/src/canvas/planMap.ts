@@ -1,5 +1,5 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
-import type { Agent, Run } from '../api/types'
+import type { Agent, Merge, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
@@ -7,7 +7,7 @@ import { MADE } from '../chat/toolRuns'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
 import { type ConvState, type PlanPoint, type PlanRow, TERMINAL } from '../state/applyEvent'
-import { type Crew, type CrewData, type WayMark, crewsOf } from './bestWay'
+import { type Crew, type CrewData, type Measured, type Stood, type WayMark, crewsOf, stood, told } from './bestWay'
 import {
   type AgentData,
   type GraphEdge,
@@ -302,6 +302,8 @@ function lineOf(of: Reading, agent: Agent): Agent[] {
   return [agent, ...(before ? lineOf(of, before) : [])]
 }
 
+type TakenTried = NonNullable<NonNullable<Merge['taken']>['tried']>
+
 // A continuation may have the original try's score and files on the earlier agent.
 function waysOf(of: Reading, rounds: Agent[][]) {
   return rounds.flat().flatMap(agent => {
@@ -310,7 +312,7 @@ function waysOf(of: Reading, rounds: Agent[][]) {
     if (!origin) return []
     const cards = of.state.merges.filter(one => line.some(each => each.id === one.agent_id))
     const taken = cards.find(card => card.status === 'applied')
-    const tried = cards.findLast(card => card.taken?.tried)?.taken?.tried
+    const tried = cards.findLast(card => card.taken?.tried)?.taken?.tried as (TakenTried & Measured) | undefined
     return [{ agent, origin, cards, line, taken, tried }]
   })
 }
@@ -336,8 +338,6 @@ function triedIn(of: Reading): Pick<Reading, 'ways' | 'crews'> {
   )
   return { ways, crews: crewsOf(opened.sort((a, b) => a.from.localeCompare(b.from))) }
 }
-
-export const points = (score: number) => String(Math.round(score * 100) / 100)
 
 // A new list can reuse the numbers from one it shares no steps with.
 function historyOf({ list }: Pick<Reading, 'list'>, step: Step) {
@@ -842,7 +842,12 @@ export function stepDetails(state: ConvState, node: GraphNode) {
   const of = reading(state, list)
   const step = of.steps.find(one => one.n === box.n)!
   const agents = of.on.get(step.n) ?? []
-  const ways = waysOf(of, roundsOf(of, agents))
+  const rounds = roundsRead(of)
+  // (Each with how the project stood before its round, as the frame says it.)
+  const ways = waysOf(of, roundsOf(of, agents)).map(way => ({
+    ...way,
+    before: rounds[of.crews.findIndex(crew => crew.round !== null && crew.ids.includes(way.agent.id))]?.before ?? [],
+  }))
   const waits = drawnWaits(of.steps).get(step.n)!
   const history = historyOf(of, step)
   const leadAsked = agents.some(agent => askedLead(of, agent) !== null)
@@ -889,13 +894,12 @@ function crewNodes(of: Reading, head: string, rows: Map<number, number>): GraphN
     agents.filter(agent => !goneOn.has(agent.id)),
   )
   const lowest = new Map(rows)
-  let was: Round | undefined
+  const rounds = roundsRead(of)
   return of.crews.map((crew, i) => {
     const row = Math.max(...crew.steps.map(n => lowest.get(n) ?? -1)) + 0.01
     for (const n of crew.steps) lowest.set(n, row)
     const its = crew.ids.flatMap(id => all.filter(({ agent, over }) => (over[0] ?? agent).id === id))
-    const read = crew.round === null ? undefined : roundOf(of, crew, i, was)
-    was = read ?? was
+    const read = rounds[i]
     const team = its.map(({ agent, over }) => {
       const way = read && of.ways.get(agent.id)
       const step = isOnlyWays(of, crew) && of.steps.find(({ n }) => of.on.get(n)?.includes(agent))
@@ -905,7 +909,16 @@ function crewNodes(of: Reading, head: string, rows: Map<number, number>): GraphN
       }
     })
     const running = team.some(one => ['run', 'asks'].includes(one.look))
-    const data: CrewData = { round: crew.round, note: read?.note ?? '', team, hidden: [], row, running, joins: false }
+    const data: CrewData = {
+      round: crew.round,
+      note: read?.note ?? '',
+      whole: read?.whole ?? '',
+      team,
+      hidden: [],
+      row,
+      running,
+      joins: false,
+    }
     const holds = its.flatMap(({ agent }) => lineOf(of, agent)).map(one => `agent:${one.id}`)
     return { id: `crew:${head}:${i}`, kind: 'crew', runId: head, refId: '', holds, data }
   })
@@ -934,14 +947,26 @@ const isOnlyWays = (of: Reading, { round, steps, ids }: Crew) =>
 /** What is on record of a round. */
 interface Round {
   round: number
-  /** The project's score as it ended; null: not known. */
-  after: number | null
+  /** What was measured of the project as it began, and as it ended. */
+  before: Stood[]
+  after: Stood[]
   /** One was taken in it or in a round before it. */
   changed: boolean
   /** One of it was taken - or none was, and it is over. */
   taken: boolean
   none: boolean
   note: string
+  whole: string
+}
+
+/** How each round of ways stands, by its place among those side by side. */
+function roundsRead(of: Reading): (Round | undefined)[] {
+  let was: Round | undefined
+  return of.crews.map((crew, i) => {
+    const read = crew.round === null ? undefined : roundOf(of, crew, i, was)
+    was = read ?? was
+    return read
+  })
 }
 
 /** Whether a round is over, and none of it was taken. (With nothing to take in that is not known: a plan's ways only read.) */
@@ -961,24 +986,25 @@ function roundOf(of: Reading, crew: Crew, i: number, was: Round | undefined): Ro
   const goesOn = was && was.round < round ? was : undefined
   const before = beforeOf(ways, goesOn)
   const plans = of.runs.find(run => run.id === ways[0].origin.run_id)?.plan_turn && 'plans'
-  const note = [plans, before !== null && `before ${points(before)}`, none && 'none taken'].filter(Boolean).join(' · ')
-  const after = taken ? (taken.tried?.score ?? null) : before
-  return { round, after, changed: !!taken || !!goesOn?.changed, taken: !!taken, none, note }
+  const says = (all: string[]) => [plans, ...all, none && 'none taken'].filter(Boolean).join(' · ')
+  const [note, whole] = [says(told(before).slice(0, 1)), says(told(before))]
+  const after = taken ? stood(taken.tried, 'now') : before
+  return { round, before, after, changed: !!taken || !!goesOn?.changed, taken: !!taken, none, note, whole }
 }
 
-/** The project's score before a round: what is kept with the ways of each is the one before the first. A later one begins
+/** How the project stood before a round: what is kept with the ways of each is as it was before the first. A later one begins
  *  with the way that was taken last. */
-function beforeOf(ways: Tried[], was: Round | undefined): number | null {
+function beforeOf(ways: Tried[], was: Round | undefined): Stood[] {
   if (was?.changed) return was.after
-  return ways.flatMap(way => way.tried?.before ?? [])[0] ?? was?.after ?? null
+  return ways.map(way => stood(way.tried, 'before')).find(all => all.length) ?? was?.after ?? []
 }
 
-const markOf = ({ agent, taken, tried }: Tried, round: Round, what?: string | null): WayMark => ({
+const markOf = (way: Tried, round: Round, what?: string | null): WayMark => ({
   what: what || null,
-  score: tried?.score ?? null,
-  taken: !!taken,
-  why: taken?.taken?.tried?.why ?? null,
-  left: !taken && agent.status === 'completed' && (round.taken || round.none),
+  now: stood(way.tried, 'now'),
+  taken: !!way.taken,
+  why: way.taken?.taken?.tried?.why ?? null,
+  left: !way.taken && way.agent.status === 'completed' && (round.taken || round.none),
 })
 
 function stepNodes(of: Reading, head: string, rows: Map<number, number>, crews: GraphNode[]): GraphNode[] {

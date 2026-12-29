@@ -2,9 +2,9 @@ import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
-import { saidOf } from './bestWay'
+import { saidOf, told } from './bestWay'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
-import { type GoalData, type StepData, type StepLook, type Worker, points as scored } from './planMap'
+import { type GoalData, type StepData, type StepLook, type Worker } from './planMap'
 import { took } from './timeline'
 import { NodeActions } from './toggleGroup'
 
@@ -63,10 +63,10 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
           {agent.model}
         </span>
         {agent.since && <Took since={agent.since} until={agent.until} />}
-        {way && way.score !== null && (
-          <span className="way-score">
-            <span className="visually-hidden">Score </span>
-            {scored(way.score)}
+        {!!way?.now.length && (
+          <span className="way-now" title={told(way.now).join('\n')}>
+            <span className="visually-hidden">{way.now[0].what}: </span>
+            {way.now[0].value}
           </span>
         )}
       </span>

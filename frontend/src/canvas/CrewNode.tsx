@@ -6,7 +6,7 @@ import './bestWay.css'
 
 /** Those opened side by side for a step, or for none (bestWay.ts): the ways of a round of "Best way" in its frame. */
 export function CrewNode({ data, sourcePosition }: NodeProps<Node<CrewData & Record<string, unknown>>>) {
-  const { round, note, team } = data
+  const { round, note, whole, team } = data
   const { boxes, lines, size } = placesOf(data, sourcePosition !== Position.Right)
   const name = round === null ? undefined : `Best way · round ${round}`
   return (
@@ -18,7 +18,11 @@ export function CrewNode({ data, sourcePosition }: NodeProps<Node<CrewData & Rec
         ))}
       </svg>
       {name && <b className="way-badge">{name}</b>}
-      {note && <span className="way-note">{note}</span>}
+      {note && (
+        <span className="way-note" title={whole}>
+          {note}
+        </span>
+      )}
       {team.map((one, i) => {
         const { x, y, width, height } = boxes[i]
         return (

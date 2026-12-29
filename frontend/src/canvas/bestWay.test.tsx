@@ -11,6 +11,7 @@ import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph } from './layout'
 import { at, finding, handed, mapOf, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
 import { mapSize } from './planLayout'
+import { StepAgent } from './PlanNodes'
 import { NodeActions } from './toggleGroup'
 
 type CrewProps = NodeProps<Node<CrewData & Record<string, unknown>>>
@@ -18,8 +19,11 @@ type CrewProps = NodeProps<Node<CrewData & Record<string, unknown>>>
 const way = (name: string, from: number, to?: number, over: Partial<Agent> = {}) =>
   worker(name, null, from, to, { try_round: 1, ...over })
 // (As the server keeps it: a card not taken is `interrupted` and `waits`, tests/test_chat_candidates.py.)
-const measured = (score: number | null, more: Partial<NonNullable<Merge['taken']>['tried']> = {}) =>
-  ({ waits: true, tried: { score, round: 1, rounds: 3, ...more } }) as NonNullable<Merge['taken']>
+const measured = (now: number | null, { before, ...more }: { before?: number; round?: number; why?: string } = {}) => {
+  // (What is not known of it is null.)
+  const values = [{ what: 'Load', before: before ? `${before}` : null, now: now === null ? null : `${now}` }]
+  return { waits: true, tried: { values, round: 1, rounds: 3, ...more } } as unknown as NonNullable<Merge['taken']>
+}
 const takenIn = (id: string, minute: number, tried = measured(null)): Merge => ({
   ...taken(id, 'applied', { ...tried, waits: false }),
   decided_at: at(minute),
@@ -40,7 +44,7 @@ const read = (state: ConvState) =>
   crewsIn(mapOf(state)).map(({ data }) => {
     const { round, note, team } = data as CrewData
     const said = team.map(({ name, way: mark, look }) =>
-      [name, mark?.score, mark?.taken && 'taken', mark?.why, mark?.left && 'left', look === 'lost' && 'lost']
+      [name, mark?.now[0]?.value, mark?.taken && 'taken', mark?.why, mark?.left && 'left', look === 'lost' && 'lost']
         .filter(Boolean)
         .join(' '),
     )
@@ -64,7 +68,7 @@ test('a job of no ways has no frame, whoever looks at it, and a request of no li
   expect(nodes.map(node => node.kind)).toEqual(['request', 'agent', 'agent', 'agent'])
 })
 
-test('with no plan: a frame under the Orchestrator, a box for each way, its score once there is one', () => {
+test('with no plan: a frame under the Orchestrator, a box for each way, what was measured once there is something', () => {
   const both = [way('Coder', 1), way('Coder 2', 1)]
   const begun = mapOf(noPlan(both))
   expect(read(noPlan(both))).toEqual([[1, '', 'Coder', 'Coder 2']])
@@ -75,7 +79,7 @@ test('with no plan: a frame under the Orchestrator, a box for each way, its scor
   const one = noPlan([way('Coder', 1, 5), both[1]], {
     merges: [taken('Coder', 'interrupted', measured(78, { before: 91 }))],
   })
-  expect(read(one)).toEqual([[1, 'before 91', 'Coder 78', 'Coder 2']])
+  expect(read(one)).toEqual([[1, 'Load: 91', 'Coder 78', 'Coder 2']])
 })
 
 test('the one taken says why, the other is left; one that failed says so and stays; a Tester stands outside, after them', () => {
@@ -94,12 +98,12 @@ test('the one taken says why, the other is left; one that failed says so and sta
     },
   )
   expect(read(state)).toEqual([
-    [1, 'before 91', 'Coder 78 left', 'Coder 2 80 taken lighter', 'Coder 3 lost'],
+    [1, 'Load: 91', 'Coder 78 left', 'Coder 2 80 taken lighter', 'Coder 3 lost'],
     [null, '', 'Tester'],
   ])
   expect(linesOf(mapOf(state))).toEqual(['W > crew 0', 'crew 0 > crew 1'])
   expect(crewsIn(mapOf(state)).map(node => (node.data as CrewData).joins)).toEqual([true, false])
-  // Taken by the user, with no reason and no score on record: nothing is made up.
+  // Taken by the user, with no reason and nothing measured on record: nothing is made up.
   const bare = noPlan([way('Coder', 1, 5), way('Coder 2', 1, 6)], {
     merges: [{ ...takenIn('Coder', 7), taken: null }],
   })
@@ -115,12 +119,12 @@ test('a later round is a frame of its own under the first, and begins with what 
   ]
   const state = noPlan([way('Coder', 1, 5), way('Coder 2', 1, 6), worker('Mender', null, 8, 9), ...second], { merges })
   expect(read(state)).toEqual([
-    [1, 'before 62', 'Coder 70 left', 'Coder 2 74 taken'],
+    [1, 'Load: 62', 'Coder 70 left', 'Coder 2 74 taken'],
     [null, '', 'Mender'],
-    [2, 'before 74', 'Coder 3 85', 'Coder 4'],
+    [2, 'Load: 74', 'Coder 3 85', 'Coder 4'],
   ])
   expect(mapOf(state).nodes.find(node => node.id === 'agent:w')!.data).toMatchObject({ job: '4 ways in 2 rounds' })
-  // What it left is not known where it was not measured: the score before the first is not the second's.
+  // What it left is not known where it was not measured: what was before the first is not the second's.
   const blind = state.merges.map(card => (card.agent_id === 'Coder 2' ? takenIn('Coder 2', 7) : card))
   expect(read({ ...state, merges: blind })[2][1]).toBe('')
   // The one taken goes on in the next answer, to mend: the same box, in its own round.
@@ -152,9 +156,9 @@ test('none was taken is said once the round is over, never while the Orchestrato
     taken('Coder', 'interrupted', measured(78, { before: 91 })),
     taken('Coder 2', 'interrupted', measured(74, { before: 91 })),
   ]
-  expect(read(noPlan(both, { merges }))).toEqual([[1, 'before 91', 'Coder 78', 'Coder 2 74']])
+  expect(read(noPlan(both, { merges }))).toEqual([[1, 'Load: 91', 'Coder 78', 'Coder 2 74']])
   const over = { runs: [run('w', 'completed')], merges }
-  expect(read(noPlan(both, over))).toEqual([[1, 'before 91 · none taken', 'Coder 78 left', 'Coder 2 74 left']])
+  expect(read(noPlan(both, over))).toEqual([[1, 'Load: 91 · none taken', 'Coder 78 left', 'Coder 2 74 left']])
   // With nothing on record that could be taken - plans that were only written -, it is not known.
   expect(read(noPlan(both, { runs: [run('w', 'completed', { plan_turn: true })] }))).toEqual([
     [1, 'plans', 'Coder', 'Coder 2'],
@@ -252,8 +256,8 @@ test('a plan and two rounds of one step: a frame under the other, and the steps 
     },
   )
   expect(read(state)).toEqual([
-    [1, 'before 62', 'Coder 70 left', 'Coder 2 74 taken'],
-    [2, 'before 74', 'Coder 3', 'Coder 4'],
+    [1, 'Load: 62', 'Coder 70 left', 'Coder 2 74 taken'],
+    [2, 'Load: 74', 'Coder 3', 'Coder 4'],
   ])
   const map = mapOf(state)
   expect(map.boxes.map(box => box.name)).toEqual(['Step 1', 'Step 2', 'Step 3'])
@@ -296,7 +300,7 @@ test('a way that goes on in the next answer is where its findings lead, also tho
 
 test('a later round begins with the way taken last, whatever is kept with its own ways', () => {
   const id = (round: number, n: number) => `${round}-${n}`
-  /** Of each round two ways, by one name in all of them: the score of its first where that was taken; null: none was. */
+  /** Of each round two ways, by one name in all of them: what its first came to where that was taken; null: none was. */
   const rounds = (...scores: (number | null | 'unmeasured')[]) =>
     noPlan(
       scores.flatMap((_, i) =>
@@ -306,16 +310,16 @@ test('a later round begins with the way taken last, whatever is kept with its ow
       ),
       {
         merges: scores.flatMap((score, i) => {
-          const tried = measured(score === 'unmeasured' ? null : score, { round: i + 1, before: 91 })
+          const tried = measured(score === 'unmeasured' ? null : (score ?? 95), { round: i + 1, before: 91 })
           return score === null ? taken(id(i + 1, 1), 'interrupted', tried) : takenIn(id(i + 1, 1), i * 10 + 6, tried)
         }),
       },
     )
   const notes = (state: ConvState) => read(state).map(([, note]) => note)
-  expect(notes(rounds(82, 85, 88))).toEqual(['before 91', 'before 82', 'before 85'])
-  expect(notes(rounds(null, 85))).toEqual(['before 91 · none taken', 'before 91'])
-  expect(notes(rounds(82, null, 88))).toEqual(['before 91', 'before 82 · none taken', 'before 82'])
-  expect(notes(rounds('unmeasured', null, 88))).toEqual(['before 91', 'none taken', ''])
+  expect(notes(rounds(82, 85, 88))).toEqual(['Load: 91', 'Load: 82', 'Load: 85'])
+  expect(notes(rounds(null, 85))).toEqual(['Load: 91 · none taken', 'Load: 91'])
+  expect(notes(rounds(82, null, 88))).toEqual(['Load: 91', 'Load: 82 · none taken', 'Load: 82'])
+  expect(notes(rounds('unmeasured', null, 88))).toEqual(['Load: 91', 'none taken', ''])
 })
 
 test('a plan with a step for each round, and the same names in both: each frame under its own step, nothing twice', () => {
@@ -338,8 +342,8 @@ test('a plan with a step for each round, and the same names in both: each frame 
   })
   const map = mapOf(state)
   expect(read(state)).toEqual([
-    [1, 'before 91', 'Coder 82 taken', 'Coder 2 80 left'],
-    [2, 'before 82', 'Coder left', 'Coder 2 85 taken'],
+    [1, 'Load: 91', 'Coder 82 taken', 'Coder 2 80 left'],
+    [2, 'Load: 82', 'Coder left', 'Coder 2 85 taken'],
   ])
   expect(linesOf(map).sort()).toEqual([
     'W > step 1',
@@ -535,12 +539,12 @@ test('what a way made is not drawn round its frame, with a plan or without; what
   expect(positions[card.id].y).toBeGreaterThan(positions['crew:w:1'].y + sizes['crew:w:1'].height)
 })
 
-test('the frame says its round and the score before; each box its own, is read whole and opens the agent', () => {
+test('the frame says its round and how it was before; each box its own, is read whole and opens the agent', () => {
   const state = noPlan(
     [way('Coder', 1, 5), way('Coder 2', 1, 6, { job: 'A field of its own' }), worker('Tester', null, 8)],
     {
       merges: [
-        taken('Coder', 'interrupted', measured(78.333333, { before: 91 })),
+        taken('Coder', 'interrupted', measured(78, { before: 91 })),
         takenIn('Coder 2', 7, measured(80, { before: 91, why: 'lighter' })),
       ],
     },
@@ -557,15 +561,15 @@ test('the frame says its round and the score before; each box its own, is read w
   )
   const frame = within(screen.getByRole('group', { name: 'Best way · round 1' }))
   expect(frame.getByText('Best way · round 1')).toBeVisible()
-  expect(frame.getByText('before 91')).toBeVisible()
+  expect(frame.getByText('Load: 91')).toBeVisible()
   const [left, best] = frame.getAllByRole('button')
   expect(left).toHaveClass('way-left')
-  expect(left).toHaveTextContent('Score 78.33')
+  expect(left).toHaveTextContent('Load: 78')
   expect(best).toHaveClass('way-taken')
-  expect(best).toHaveTextContent(/Score 80.*A field of its own.*Taken: lighter/)
+  expect(best).toHaveTextContent(/Load: 80.*A field of its own.*Taken: lighter/)
   const tester = screen.getByRole('button', { name: /Tester/ })
   expect(tester.closest('.way-frame')).toBeNull()
-  expect(tester).not.toHaveTextContent(/Score|Taken/)
+  expect(tester).not.toHaveTextContent(/Load|Taken/)
   fireEvent.click(left)
   expect(openAgent).toHaveBeenCalledWith('Coder')
 })
@@ -604,4 +608,28 @@ test('as the app loads its styles: no line of its own to a way, its name whole a
   ])
   expect(left.matches('.step-agent.step-agent-top')).toBe(true)
   style.remove()
+})
+
+test('of more than one thing measured the first is seen, all in the title', () => {
+  const values = [
+    { what: 'Search time', before: '1.8 s', now: '0.4 s' },
+    { what: 'Page size', before: '91 KB', now: '88 KB' },
+  ]
+  const tried = { values, round: 1, rounds: 1, why: 'faster' }
+  const card = (over: object = {}) =>
+    ({
+      ...taken('Coder', 'applied', { waits: false, tried: { ...tried, ...over } } as never),
+      decided_at: at(7),
+    }) as Merge
+  const state = (merge: Merge) => noPlan([way('Coder', 1, 5), way('Coder 2', 1)], { merges: [merge] })
+  const crew = (of: ConvState) => crewsIn(mapOf(of))[0].data as CrewData
+  const { note, whole, team } = crew(state(card()))
+  expect([note, whole]).toEqual(['Search time: 1.8 s', 'Search time: 1.8 s · Page size: 91 KB'])
+  render(<StepAgent agent={team[0]} up={0} />)
+  expect(screen.getByText('0.4 s')).toHaveAttribute('title', 'Search time: 0.4 s\nPage size: 88 KB')
+  // Nothing measured, and a card of before there were values: no number anywhere.
+  for (const values of [[], undefined]) {
+    const none = crew(state(card({ values, score: 80, before: 91 })))
+    expect([none.note, none.team[0].way!.now]).toEqual(['', []])
+  }
 })

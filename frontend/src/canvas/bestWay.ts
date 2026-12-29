@@ -25,11 +25,25 @@ export interface Crew extends Pick<CrewData, 'round'> {
   ids: string[]
 }
 
-/** Of a way: its score, whether it was taken - and why, in the Orchestrator's words - or left for another. */
+/** What KOLONİ measured of a way, each in words of its own ("Search time", "1.8 s").
+ *  shortcut: typed here until the server's own `TriedOut` has them (branch k-en-iyi); take that one then. */
+export interface Measured {
+  values?: { what: string; before: string | null; now: string | null }[]
+}
+/** One of them, as it stood at one time. */
+export interface Stood {
+  what: string
+  value: string
+}
+export const stood = (tried: Measured | null | undefined, when: 'before' | 'now'): Stood[] =>
+  (tried?.values ?? []).flatMap(one => (one[when] ? [{ what: one.what, value: one[when] }] : []))
+export const told = (all: Stood[]) => all.map(({ what, value }) => `${what}: ${value}`)
+
+/** Of a way: what was measured of it, whether it was taken - and why, in the Orchestrator's words - or left for another. */
 export interface WayMark {
   /** What way it is: the job its opener gave it; null: not named. */
   what: string | null
-  score: number | null
+  now: Stood[]
   taken: boolean
   why: string | null
   left: boolean
@@ -38,8 +52,9 @@ export interface WayMark {
 export interface CrewData {
   /** The round they are the ways of, in its frame; null: no ways, no frame. */
   round: number | null
-  /** What the frame says at its right. */
+  /** What the frame says at its right; `whole`: all of it, where more was measured than one thing. */
   note: string
+  whole: string
   team: Worker[]
   /** The steps that are only its ways, one each: it stands in their place, and says their words. */
   hidden: GraphNode[]
