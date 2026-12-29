@@ -64,7 +64,14 @@ def seed(client, pid, cid, tag, why="the tests need it"):
                     )
                     for status in ("proposed", "review")
                 ),
-                Merge(run_id=run.id, agent_id=lead.id, status="pending", files=[{"path": "a"}]),
+                Merge(
+                    run_id=run.id,
+                    agent_id=lead.id,
+                    status="interrupted",
+                    kept_in="x",
+                    taken={"waits": True},
+                    files=[{"path": "a"}],
+                ),
             ]
         )
         session.commit()
@@ -250,7 +257,15 @@ def test_a_waiting_branch_s_files_named_like_secrets_are_said_on_its_line(client
         state = {"named": [".env", "id_rsa"]}
         files = [{"path": ".env", "state": "ready"}]
         session.add(
-            Merge(run_id=run.id, agent_id=coder.id, status="pending", files=files, branch=state)
+            Merge(
+                run_id=run.id,
+                agent_id=coder.id,
+                status="interrupted",
+                kept_in="x",
+                taken={"waits": True},
+                files=files,
+                branch=state,
+            )
         )
         session.commit()
     said = read(client, pid)

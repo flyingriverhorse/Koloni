@@ -171,11 +171,9 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
             "Lead": [
                 gate.step(
                     step(
-                        call("stop_agent", {"name": "Reviewer"}, "x1"),
                         call("stop_agent", {"name": "Helper"}, "x2"),
                         call("stop_agent", {"name": "Writer"}, "x3"),
                         call("stop_agent", {"name": "Nobody"}, "x4"),
-                        call("stop_agent", {"name": "Tester"}, "x5"),
                         call("stop_agent", {"name": "Earlier"}, "x6"),
                     )
                 ),
@@ -215,10 +213,6 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
             session.flush()
             return one.id
 
-        opened(
-            "Reviewer", lead, "koloni_proof_review_1", status="blocked"
-        )  # KOLONİ's own look, alive (not terminal; the run still ends)
-        opened("Tester", lead, "koloni_proof_test_1")  # a look that ended
         opened("Earlier", lead, "c-e", how="message_agent")  # gone on with
         planner = opened("Planner", lead, "c-t")
         opened("Helper", planner, "c-h", depth=2)  # the Planner's own
@@ -228,11 +222,9 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     gate.release()
     snap = wait_run(client, cid, run_id)
     results = {c["provider_call_id"]: c["result"] for c in snap["tool_calls"]}
-    assert results["x1"] == "error: Reviewer is KOLONİ's own, not one you opened"
     assert results["x2"] == "error: Helper is not one you opened in this turn"
     assert results["x3"] == "error: Writer has finished"
     assert results["x4"] == "error: no agent named Nobody in this turn"
-    assert results["x5"] == "error: Tester has finished"
     assert results["x6"] == "error: Earlier is not one you opened in this turn"
 
 

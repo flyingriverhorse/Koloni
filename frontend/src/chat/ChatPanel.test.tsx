@@ -927,7 +927,6 @@ test.each([true, false])('a merge or copy moves above the box only after work en
           },
         ],
         kept_in: null,
-        check: null,
         commit: null,
         created_at: '2026-10-05T10:00:00Z',
         decided_at: null,

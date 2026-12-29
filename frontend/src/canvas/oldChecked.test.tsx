@@ -7,7 +7,8 @@ import { nodeOf } from './foldGraph'
 import { drawScene } from './scenes.fixtures'
 
 // Checked is gone. An old chat still holds its records - a `checked` message, KOLONİ's own test run at the answer's
-// end (`koloni_proof_…`), a Reviewer KOLONİ opened to look, and the Checks box's fold kept by its id: none of them is drawn.
+// end (`koloni_proof_…`), a Reviewer KOLONİ opened to look, and the Checks box's fold kept by its id: no Checks box is
+// drawn, and the Reviewer is drawn as any agent.
 
 afterEach(() => {
   cleanup()
@@ -53,18 +54,15 @@ const old = () =>
     messages: [userMessage('r', 'fix it'), assistantMessage('m', 'r', 'Fixed.'), checked],
   })
 
-test('an old chat’s Checked records draw no Checks box, no line into one, and no agent KOLONİ opened to look', async () => {
+test('an old chat’s Checked records draw no Checks box and no line into one; the agent KOLONİ opened to look is drawn as any', async () => {
   const graph = deriveGraph(old())
   expect(graph.nodes.map(n => n.id).filter(id => id.startsWith('checks:'))).toEqual([])
-  expect(graph.nodes.some(n => n.id === 'agent:rv')).toBe(false)
-  expect(
-    graph.edges.filter(e => [e.source, e.target].some(id => id.startsWith('checks:') || id === 'agent:rv')),
-  ).toEqual([])
+  expect(graph.edges.filter(e => [e.source, e.target].some(id => id.startsWith('checks:')))).toEqual([])
   // (A selection of the old box - kept, say, from before the upgrade - stands for nothing.)
   expect(nodeOf(graph, 'checks:r')).toBeUndefined()
-  // Drawn as the canvas draws it, with the old box's fold still kept: no error, the Orchestrator's and its Coder's cards.
+  // Drawn as the canvas draws it, with the old box's fold still kept: no error, every agent's card.
   const { nodes } = await drawScene(old(), { 'checks:r': true })
-  expect(nodes.map(n => n.id)).toEqual(expect.arrayContaining(['agent:r', 'agent:c']))
-  expect(nodes.filter(n => n.id.startsWith('checks:') || n.id === 'agent:rv')).toEqual([])
+  expect(nodes.map(n => n.id)).toEqual(expect.arrayContaining(['agent:r', 'agent:c', 'agent:rv']))
+  expect(nodes.filter(n => n.id.startsWith('checks:'))).toEqual([])
   expect(document.querySelector('.react-flow__node-checks')).toBeNull()
 })

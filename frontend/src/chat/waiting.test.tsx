@@ -39,7 +39,6 @@ const merge = (id: string, over: Partial<Merge> = {}): Merge => ({
     },
   ],
   kept_in: null,
-  check: null,
   commit: null,
   created_at: '2026-10-27T10:00:00Z',
   decided_at: null,

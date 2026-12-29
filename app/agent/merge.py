@@ -16,17 +16,16 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from itertools import pairwise, zip_longest
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import git
 from app.agent.bring_mixin import HELD_BROUGHT, learn_again
-from app.agent.ctx import TERMINAL, Ctx
+from app.agent.ctx import TERMINAL
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
-    CHECK_CUT_SHORT,
     MAX_PATHS_TOLD,
     NO_TRIGGER_ALLOWS,
     OPEN,
@@ -34,7 +33,7 @@ from app.agent.words import (
     STEERS_NOTE,
     USERS_WORD_ONLY,
 )
-from app.checked import ledger, request_kept
+from app.checked import request_kept
 from app.db.models import (
     Agent,
     Command,
@@ -75,12 +74,6 @@ NO_DIFF = "there is no diff to show of it, and the project holds another file th
 # A file of a kept card changed in the project since: never taken, nor merged (K3b-2) - the card
 # says the user copies it by hand; its note says the state alone.
 BY_HAND = "changed in the project since"
-
-# The card's Run the test is no more - its note on a card stored with it ("... before you Take
-# in", and "Apply" before that was the card's word) is dropped from a kept card (`_check_is_over`).
-CHECK_PRESS_RUN_WAS = (
-    "below Full auto it runs only when you say: press Run the test before you Apply"
-)
 
 # A card shows the diffs of this many of a branch's files; the rest by name.
 # shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
@@ -142,16 +135,6 @@ def _side(place: Path | None) -> tuple[str | None, bool, str | None]:
         return digest, True, data.decode("utf-8")
     except UnicodeDecodeError:
         return digest, False, None
-
-
-def _held(place: Path | None) -> bytes | None | Literal[False]:
-    """What a project file holds, for the commit of what is taken (`Copy.was`): None where
-    there is no file at all; False where there is one that cannot be read - a link, a file
-    held open -, which is no deletion: such a file goes in whole."""
-    if place is None:
-        return False
-    data = copies._bytes(place)
-    return False if data is None and os.path.lexists(place) else data
 
 
 def _merge_file(
@@ -340,11 +323,6 @@ def _made_in(copy: copies.Copy | None, live: copies.Copy | None = None) -> list:
     return where
 
 
-def _cli(ctx: Ctx) -> bool:
-    """Whether a CLI keeps the agent's loop: its calls are answered at once (`_run_from_cli`)."""
-    return bool(getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False))
-
-
 def _few(paths: list[str]) -> str:
     """Paths as an agent is told them: the first `MAX_PATHS_TOLD`, and how many more."""
     more = len(paths) - MAX_PATHS_TOLD
@@ -400,7 +378,6 @@ def kept_on_record(
     if merge.status != "interrupted":
         merge.status, merge.decided_at = "interrupted", now()
     merge.kept_in = str(folder)
-    _check_is_over(merge)
     return merge
 
 
@@ -440,17 +417,6 @@ def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
     merge.files = [one for _path, one in sorted({**files, **held}.items())]
 
 
-def _check_is_over(merge: Merge) -> None:
-    """A merge whose turn is over has no check running: one on record as running was
-    cut short (Stop, a restart) - it did not pass, and says so."""
-    if merge.check and merge.check.get("state") == "running":
-        merge.check = {**merge.check, "state": "failed", "note": CHECK_CUT_SHORT}
-    elif merge.check and merge.check.get("note"):  # (no card has a Run to press now)
-        was = (CHECK_PRESS_RUN_WAS, CHECK_PRESS_RUN_WAS.replace("Apply", "Take in"))
-        said = [one for one in merge.check["note"].split("; ") if one not in was]
-        merge.check = {**merge.check, "note": "; ".join(said) or None}
-
-
 def _no_diff_no_trust(one: dict) -> None:
     """A kept copy's file that has no diff to show: its label is all the card says of
     it, and what the copy was made from is only what its folder says (a command could
@@ -480,9 +446,8 @@ def _kept_files(copy: copies.Copy, unattended: bool) -> dict[str, dict]:
 
 
 def as_shown(files: dict[str, dict], how: bool = False) -> dict[str, list]:
-    """What a card shows of the files it still asks about, as digests: a check's result
-    is of these, and of no other state of them. `how`: and how each stands (a file asked
-    about another way with the same digests)."""
+    """What a card shows of the files it still asks about, as digests. `how`: and how each stands
+    (a file asked about another way with the same digests)."""
     return {
         path: [*(one.get("shown") or ()), *((one["state"], one.get("whole")) if how else ())]
         for path, one in files.items()
@@ -518,15 +483,6 @@ def not_as_seen(
     )
 
 
-def _is_stale(check: dict, files: dict[str, dict]) -> bool:
-    """Whether a check's result is of an earlier state than the card now shows: a file
-    it asks about is not as it was when the check ran ("checked"), or was not there."""
-    checked = check.get("checked")
-    return checked is not None and any(
-        checked.get(path) != shown for path, shown in as_shown(files).items()
-    )
-
-
 def _standing_note(project: Path, path: str, standing: str) -> str:
     """A card's note on a file that stands over later turns (`standing`, its name): the fact alone
     of one the Orchestrator takes in on its judgement - an instruction file, a file under .github
@@ -554,11 +510,8 @@ def _shown_again(one: dict, fresh: dict | None) -> None:
 
 def _show_kept(merge: Merge, fresh: dict[str, dict]) -> None:
     """Put what a kept copy holds (`_kept_files`) on its record, beside what of it is
-    in the project already. A check that ran on other files than these is said to be of
-    an earlier state: it is not run again on a kept copy."""
+    in the project already."""
     kept = {one["path"]: one for one in merge.files if one["state"] == "applied"}
-    if merge.check:
-        merge.check = {**merge.check, "stale": _is_stale(merge.check, fresh)}
     merge.files = [one for _path, one in sorted({**kept, **fresh}.items())]
 
 
@@ -873,7 +826,6 @@ def closed_gone(merge: Merge, gone: str) -> None:
     taken = any(one["state"] == "applied" for one in merge.files)
     merge.status, merge.decided_at = "applied" if taken else "discarded", now()
     merge.kept_in = None
-    _check_is_over(merge)
 
 
 def _on_ref(session) -> tuple[list[str], list[str]]:
@@ -1287,7 +1239,7 @@ NO_COPY = ("too_big", "no_branch", "failed")
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
     a command wrote is on no record."""
-    ran = Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own()
+    ran = Command.run_id == run_id, Command.started_at.is_not(None)
     on = Command.agent_id == Agent.id
     copies_of = session.scalars(select(Agent.copy).join(Command, on).where(*ran))
     return any(copy is None or copy.get("state") in NO_COPY for copy in copies_of)
@@ -1363,8 +1315,8 @@ def landed(session, run_id: str) -> str | None:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
             sent.append(f"Sent as a pull request{': ' + url if url else ''}.")
-        waits = merge.status == "pending" or (merge.status == "interrupted" and merge.kept_in)
-        branch = merge.branch and (merge.status == "pending" or (merge.taken or {}).get("waits"))
+        waits = merge.status == "interrupted" and merge.kept_in
+        branch = merge.branch and (merge.taken or {}).get("waits")
         for one in merge.files:
             # (what went in, as its merge counts it - unless the turn's own records name it too:
             # `_with_branches`, and a copy's Take in, whose records give its net change)

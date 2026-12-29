@@ -32,6 +32,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](use/decisions.md#ok-and-change)).
 - **Agents**: a role's record no longer says how often it was chosen in comparisons.
 - **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
+- **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
+- **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
 
 ## [0.2.4] - 2026-12-29
 

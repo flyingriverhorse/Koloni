@@ -6,7 +6,7 @@ import { talkOf } from '../chat/TalkRow'
 import { isBeside, isBesideCall, pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
-import { asksSecret, kolonisAgent, skillOf, toolSummary } from '../chat/toolSummary'
+import { asksSecret, skillOf, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
@@ -433,8 +433,6 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   const numbers = turnNumbers(state)
   // The answers a report woke, by run: each with the turn it is drawn in.
   const drawnIn = new Map<string, string>()
-  // The agents KOLONİ opened for an old chat's Checked (gone): no nodes, nor lines, of their own.
-  const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
 
   const requests = requestsByRun(state.messages)
   const groups = agentsByRun(state.agents)
@@ -453,7 +451,6 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     // A turn still queued has no agent yet: only its request is shown. (An old chat's teams and recipe steps are not
     // read: its agents are a tree under the Orchestrator, as any.)
     for (const agent of agents) {
-      if (kolonis.has(`agent:${agent.id}`)) continue
       agentNodes(state, run, agent, nodes, link, { opened, request, requestId })
     }
 
@@ -476,7 +473,7 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   agentLines(state, nodes, edges)
   // (Drawn, laid out and picked as the turn they are: a request's answers as its first.)
   for (const node of nodes) node.runId = drawnIn.get(node.runId) ?? node.runId
-  return { nodes, edges: edges.filter(e => !kolonis.has(e.source) && !kolonis.has(e.target)) }
+  return { nodes, edges }
 }
 
 type Link = (source: string, target: string, active: boolean, spawn?: boolean) => void

@@ -126,16 +126,16 @@ def test_switch_waits_for_work_a_take_in_a_kept_copy_and_a_clean_tree(make_clien
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
         session.get_one(Agent, coder_id).status = "completed"
-        merge = Merge(run_id=run_id, agent_id=coder_id, files=[])
-        session.add(merge)
+        kept = Merge(
+            run_id=run_id,
+            agent_id=coder_id,
+            status="interrupted",
+            kept_in=str(repo),
+            files=[{"path": "a.txt", "kind": "new", "state": "ready", "note": None}],
+        )
+        session.add(kept)
         session.commit()
-        merge_id = merge.id
-    assert refused() == "Coder's finished work waits — copy what you want from it, or Discard it"
-    with factory() as session:
-        kept = session.get_one(Merge, merge_id)
-        kept.status, kept.kept_in = "interrupted", str(repo)
-        kept.files = [{"path": "a.txt", "kind": "new", "state": "ready", "note": None}]
-        session.commit()
+        merge_id = kept.id
     assert refused() == "Coder's work is kept in its copy — Take in or Discard it first"
     with factory() as session:  # (nothing ready: only copied by hand, then Discard)
         kept = session.get_one(Merge, merge_id)
@@ -302,7 +302,8 @@ def test_an_agents_own_switch_is_judged_with_its_fact_only_under_anothers_work(
     assert asked.kinds("git switch feature") == []
     with client.app.state.session_factory() as session:
         lead = session.scalars(select(Agent.id).where(Agent.run_id == run_id)).first()
-        session.add(Merge(run_id=run_id, agent_id=lead, files=[]))  # (a Take in waits)
+        kept = {"status": "interrupted", "kept_in": str(repo)}  # (a Take in waits)
+        session.add(Merge(run_id=run_id, agent_id=lead, files=[], **kept))
         session.commit()
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}).json()[
         "run"

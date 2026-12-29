@@ -9,9 +9,10 @@ import json
 
 import pytest
 
-from app.agent.judge_mixin import PUSH_NO_SENTENCE, gone_before
+from app.agent.judge_mixin import gone_before
 from app.db.models import Message, Run, now
 from app.judge import push_ask
+from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from tests.fakes import Script
 from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN

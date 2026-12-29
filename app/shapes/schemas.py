@@ -1057,22 +1057,6 @@ class MergeFileOut(BaseModel):
     shown: list[str | None] | None = None
 
 
-class MergeCheckOut(BaseModel):
-    """How the project's check command went, run in the agent's working copy on what was
-    about to be taken. "not_run": it has not run (`note` says why, where there is a
-    reason); "passed": it ended with exit code 0 - nothing else is; "failed": any other
-    end, also one that never started or was cut short (`exit_code` is then None)."""
-
-    command: str
-    state: Literal["not_run", "running", "passed", "failed"]
-    exit_code: int | None = None
-    # The end of what it wrote.
-    output: str | None = None
-    note: str | None = None
-    # The files moved after it ran: the result is of an earlier state.
-    stale: bool = False
-
-
 # Why an old card's commit, offered before 0.2.0 and never made, is not offered now.
 COMMIT_GONE_ON_CARD = "gone in 0.2.0 - commit it with git"
 
@@ -1192,11 +1176,12 @@ class MergeTakenOut(BaseModel):
 
 
 class MergeOut(Out):
-    """An agent's working copy on its way into the project. "pending": the user is
-    asked; "rejected": they turned it down; "discarded": nothing was taken and nobody
-    was asked (a turn nobody watched, or one that was stopped); "kept": it broke off (its
-    turn ended, or a restart) and the copy waits on disk for Take in or Discard - each
-    file's `note` says where; "interrupted": it broke off with no folder on record."""
+    """An agent's working copy on its way into the project. "pending": an old card's
+    (before 0.2.0), which a start settles; "rejected": the user turned it down; "discarded":
+    nothing was taken and nobody was asked (a turn nobody watched, or one that was stopped);
+    "kept": it broke off (its turn ended, or a restart) and the copy waits on disk for Take in
+    or Discard - each file's `note` says where; "interrupted": it broke off with no folder on
+    record."""
 
     id: str
     run_id: str
@@ -1205,8 +1190,6 @@ class MergeOut(Out):
     files: list[MergeFileOut]
     # The folder a kept copy is in ("kept"), until it is decided; None otherwise.
     kept_in: str | None = None
-    # None: no check ran - none runs before take-in since 0.2.0; a 0.1.13 card keeps its own.
-    check: MergeCheckOut | None = None
     # None: no commit of what was taken is offered.
     commit: MergeCommitOut | None = None
     # None: a copy's, taken in file by file.

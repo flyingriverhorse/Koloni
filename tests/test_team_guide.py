@@ -568,14 +568,14 @@ def test_the_guide_is_described_without_address_or_key_and_with_the_note_as_data
 def test_with_an_empty_guide_the_tools_are_exactly_what_they_were():
     import json
 
-    from app.toolbox.tools import DISCUSS_SCHEMA, message_schema, spawn_schema, tool_schemas_for
+    from app.toolbox.tools import discuss_schema, message_schema, spawn_schema, tool_schemas_for
 
     was = before()
     same = lambda a, b: json.dumps(a, ensure_ascii=False) == json.dumps(b, ensure_ascii=False)  # noqa: E731
     assert same(spawn_schema(roles()), was["spawn_agent"])
     assert same(spawn_schema(roles(), []), was["spawn_agent"])
     assert same(message_schema([]), was["message_agent"])
-    assert same(DISCUSS_SCHEMA, was["discuss"])
+    assert same(discuss_schema(), was["discuss"])
     offered = tool_schemas_for(["spawn_agent", "message_agent", "discuss"], roles(), always=True)
     assert same(offered, [was["spawn_agent"], was["message_agent"], was["discuss"]])
 

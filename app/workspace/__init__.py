@@ -569,17 +569,6 @@ def listed_folder(raw: str) -> Path:
     return real
 
 
-def outside_folder(raw: str) -> Path:
-    """A folder to work in besides the project, as it really is: absolute, local and
-    existing, and none KOLONİ never opens - or WorkspaceError, saying why not."""
-    if not Path(raw).is_absolute():
-        raise WorkspaceError(f"{raw!r} is not an absolute path")
-    real = opened(raw)
-    if not real.is_dir():
-        raise WorkspaceError(f"{raw!r} is not an existing folder")
-    return real
-
-
 # An absolute path in the user's own words; in quotes or backticks it may hold spaces. On
 # Windows one with a drive; elsewhere one from the root - not a URL's (https://x/y), nor a
 # part of a relative one (a/b, ./x, ../x, ~/x).

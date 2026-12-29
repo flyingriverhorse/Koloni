@@ -41,7 +41,6 @@ const merge = (over: Partial<Merge> = {}): Merge => ({
     { path: 'a.txt', kind: 'new', state: 'ready', whole: false, diff: '', additions: 1, deletions: 0, note: null },
   ],
   kept_in: null,
-  check: null,
   commit: null,
   created_at: '2026-10-05T10:06:00Z',
   decided_at: null,

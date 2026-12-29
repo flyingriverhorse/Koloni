@@ -4,8 +4,8 @@ woken answer (`full_access.users_own`)."""
 
 import pytest
 
-from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.agent.risk_judge_mixin import PUSH_NO
+from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.test_push_judge import BRANCH, pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import day, origin_has

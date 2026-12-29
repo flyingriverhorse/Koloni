@@ -8,7 +8,6 @@ import re
 from collections.abc import Collection
 
 from app.agent.plan_document import approved_steps
-from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
@@ -128,8 +127,6 @@ USERS_WORD_ONLY = (
 # {what}: `workspace.NOT_WRITTEN_UNATTENDED`'s words for its name.
 STEERS_NOTE = "{name}: {what}"
 
-CHECK_CUT_SHORT = "it was cut short before it ended"
-
 MAX_PATHS_TOLD = 20
 
 CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
@@ -150,11 +147,6 @@ IMAGE_SHOWN = "it is shown to you with your next step"
 # (theirs is sent the same).
 IMAGE_HERE = "it is shown to you with this result"
 IMAGE_MIME = {ext: mime for mime, ext in IMAGE_EXT.items()}
-
-WEB_REJECTED = (
-    "rejected: the user declined this {what}. This is their decision, not a tool error: do "
-    "not make it another way. " + CARRY_ON
-)
 
 # How KOLONİ's own words begin where it writes them as the user's (Change's, a going-on
 # turn's): no words of the user's.
@@ -673,7 +665,6 @@ STOP_DONE_UNSEEN = (
     "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
-STOP_KOLONIS = "{name} is KOLONİ's own, not one you opened"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 # (Before 0.2.1 also: its opening card waited for the user - "Reject it there".)

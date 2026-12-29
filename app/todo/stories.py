@@ -64,9 +64,6 @@ UNSEEN = frozenset(
 )
 # A word, as `_masked_line` hides one whole: what blanks part.
 WORD = re.compile(r"\S+")
-# What a story is: none of its tasks started; one at work (its own turn); one stuck; all of
-# them done or waiting at "done?" for the user's word (the user is asked); closed by the user.
-STORY_STATES = ("todo", "running", "stuck", "done?", "done")
 # Said where a story's name is of what nobody sees alone (`name_key` ""): a story nobody sees
 # on the page, nor can name.
 NO_NAME = "a story needs a name you can see"

@@ -155,7 +155,6 @@ def test_a_long_line_of_new_item_without_a_value_is_judged_at_once():
 @pytest.mark.parametrize(
     "refusal",
     [
-        agent.WEB_REJECTED,
         agent.NO_COMMANDS,
         agent.NO_CHANGES,
         agent.ONLY_READS,

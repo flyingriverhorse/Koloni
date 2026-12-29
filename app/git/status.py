@@ -4,7 +4,6 @@ Part of `app.git`: the package's `__init__` runs git, this module asks it."""
 
 import contextlib
 import os
-import re
 import tempfile
 import time
 from collections.abc import Iterable
@@ -792,30 +791,3 @@ def reported(args: dict, project: Path) -> dict:
             "it; a network path or another place is not taken"
         )
     return said
-
-
-def restore_at(project: Path, commit: str, rel: str) -> str | None:
-    """Put a file of the working tree back as `commit` holds it, by the user's click (Put back).
-    It goes through the repository's own filters and line ends (`git restore --source`); the index
-    is left as it is. None: done; else why not."""
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
-        return "no such commit"
-    try:
-        git, _folder = core.repository(project)
-    except core.Refused as exc:
-        return str(exc)
-    code, _out, said = core._in(
-        project,
-        git,
-        "restore",
-        f"--source={commit}",
-        "--worktree",
-        "--",
-        rel,
-        seconds=core.SHORT_SECONDS,
-    )
-    return (
-        None
-        if code == 0
-        else (said.decode("utf-8", "replace").strip() or "git could not put it back")
-    )

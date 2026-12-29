@@ -8940,33 +8940,6 @@ export interface components {
             taken_out?: string | null;
         };
         /**
-         * MergeCheckOut
-         * @description How the project's check command went, run in the agent's working copy on what was
-         *     about to be taken. "not_run": it has not run (`note` says why, where there is a
-         *     reason); "passed": it ended with exit code 0 - nothing else is; "failed": any other
-         *     end, also one that never started or was cut short (`exit_code` is then None).
-         */
-        MergeCheckOut: {
-            /** Command */
-            command: string;
-            /** Exit Code */
-            exit_code?: number | null;
-            /** Note */
-            note?: string | null;
-            /** Output */
-            output?: string | null;
-            /**
-             * Stale
-             * @default false
-             */
-            stale: boolean;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "not_run" | "running" | "passed" | "failed";
-        };
-        /**
          * MergeChoices
          * @description The user's Take in on a card. `shown`: each file the card showed, by path, as its `shown` -
          *     one not as the card has it now, and nothing is taken; None: as last shown. Since 0.2.0 a card
@@ -9058,17 +9031,17 @@ export interface components {
         };
         /**
          * MergeOut
-         * @description An agent's working copy on its way into the project. "pending": the user is
-         *     asked; "rejected": they turned it down; "discarded": nothing was taken and nobody
-         *     was asked (a turn nobody watched, or one that was stopped); "kept": it broke off (its
-         *     turn ended, or a restart) and the copy waits on disk for Take in or Discard - each
-         *     file's `note` says where; "interrupted": it broke off with no folder on record.
+         * @description An agent's working copy on its way into the project. "pending": an old card's
+         *     (before 0.2.0), which a start settles; "rejected": the user turned it down; "discarded":
+         *     nothing was taken and nobody was asked (a turn nobody watched, or one that was stopped);
+         *     "kept": it broke off (its turn ended, or a restart) and the copy waits on disk for Take in
+         *     or Discard - each file's `note` says where; "interrupted": it broke off with no folder on
+         *     record.
          */
         MergeOut: {
             /** Agent Id */
             agent_id: string;
             branch?: components["schemas"]["MergeBranchOut"] | null;
-            check?: components["schemas"]["MergeCheckOut"] | null;
             commit?: components["schemas"]["MergeCommitOut"] | null;
             /**
              * Created At

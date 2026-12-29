@@ -572,7 +572,7 @@ def test_a_risky_command_and_a_push_the_question_says_no_to_are_both_refused(
 ):
     # (K3's delete the judge calls risky: refused, as before; the push after it: the push
     # question's no - refused too, told why and the user's way out, never a card)
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 
     client, lead, judge, executor = judging(
         [cmd("rm -rf src", id="k1"), cmd("git push", id="k2"), text("left it")],
@@ -661,8 +661,8 @@ def test_with_the_judge_switched_off_a_push_goes_on_the_push_question_all_the_sa
 def test_a_to_do_tasks_answer_is_asked_saying_who_started_it(judging, wait_run, pushed):
     # (the owner, 20 Dec 2026: no longer refused in code - the question says first that KOLONİ
     # started the answer, so only a standing word of theirs can cover the push)
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE
     from app.judge import push_ask
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
     from tests.test_todo_chat import do_in_chat, ended
 
     client, _lead, judge, executor = judging([cmd("git push"), text("done")], [day("no")], [])
@@ -723,7 +723,7 @@ def test_your_push_it_goes_on_the_push_questions_yes(judging, wait_run, pushed):
 
 
 def test_your_push_it_the_question_says_no_to_is_refused(judging, wait_run, pushed):
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 
     client, lead, judge, executor = judging([cmd("git push"), text("left")], [day("no")], [])
     _, cid, run_id = go(client, pushed, "Push it.")
@@ -736,7 +736,7 @@ def test_your_push_it_the_question_says_no_to_is_refused(judging, wait_run, push
 def test_your_push_it_on_main_is_told_to_the_judge_as_main(judging, wait_run, pushed):
     # (a bare "push it" while on main: the question names main and says a plain "push it" asks
     # for no push to main - the judge's reading, no code comparing kinds since 20 Dec 2026)
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 
     git(pushed, "switch", "-q", "main")
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [day("no")], [])
