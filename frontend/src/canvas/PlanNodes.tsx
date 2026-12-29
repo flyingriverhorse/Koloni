@@ -194,7 +194,7 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
 }
 
 /** When all of it is done, as the Orchestrator said it, and what it says showed each. */
-export function GoalNode({ data: { points, over } }: NodeProps<Node<GoalData & Record<string, unknown>>>) {
+export function GoalNode({ data: { points, over, measured } }: NodeProps<Node<GoalData & Record<string, unknown>>>) {
   return (
     <div className={`plan-goal${over ? '' : ' plan-goal-open'}`}>
       <Doors />
@@ -211,7 +211,7 @@ export function GoalNode({ data: { points, over } }: NodeProps<Node<GoalData & R
           </li>
         ))}
       </ul>
-      <small>In the Orchestrator’s words: KOLONİ did not measure it.</small>
+      <small>In the Orchestrator’s words{measured ? '' : ': KOLONİ did not measure it'}.</small>
     </div>
   )
 }

@@ -11,7 +11,7 @@ import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph } from './layout'
 import { at, finding, handed, mapOf, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
 import { mapSize } from './planLayout'
-import { StepAgent } from './PlanNodes'
+import { GoalNode, StepAgent } from './PlanNodes'
 import { NodeActions } from './toggleGroup'
 
 type CrewProps = NodeProps<Node<CrewData & Record<string, unknown>>>
@@ -664,4 +664,25 @@ test('beside what was measured, how much of what is looked for holds - of each w
     undefined,
     undefined,
   ])
+})
+
+test('what the job is done by is not said to be unmeasured where KOLONİ measured its ways', () => {
+  const list = shows([row(1, 'completed'), row(2, 'completed', { after: [1] })], [{ point: 'It is fast', met: true }])
+  const said = (merges: Merge[]) => {
+    const state = planWork([list], [way('Coder', 1, 5, { step: 1 }), way('Coder 2', 1, 5, { step: 1 })], { merges })
+    const { data } = mapOf(state).nodes.find(node => node.kind === 'goal')!
+    const props = { data } as unknown as Parameters<typeof GoalNode>[0]
+    const { container, unmount } = render(
+      <ReactFlowProvider>
+        <GoalNode {...props} />
+      </ReactFlowProvider>,
+    )
+    const words = container.querySelector('small')!.textContent
+    unmount()
+    return words
+  }
+  expect(said([takenIn('Coder', 7, measured(80, { before: 91 }))])).toBe('In the Orchestrator’s words.')
+  // Nothing was measured of them, or it came to nothing.
+  for (const merges of [[], [takenIn('Coder', 7)]])
+    expect(said(merges)).toBe('In the Orchestrator’s words: KOLONİ did not measure it.')
 })

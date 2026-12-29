@@ -79,6 +79,8 @@ export interface GoalData {
   points: PlanPoint[]
   /** Every step is done: a point not met was not shown. */
   over: boolean
+  /** KOLONİ measured something of the job's ways. */
+  measured: boolean
 }
 
 type Step = PlanRow & { n: number }
@@ -742,9 +744,9 @@ function withMap(graph: Graph, of: Reading): Graph {
   }))
   const boxes = steps.map(step => step.data as StepData)
   const { points } = of.list
-  const goal: GraphNode[] = points.length
-    ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data: { points, over: isOver(of, boxes) } }]
-    : []
+  const measured = [...of.ways.values()].some(way => stood(way.tried, 'now').length)
+  const data: GoalData = { points, over: isOver(of, boxes), measured }
+  const goal: GraphNode[] = points.length ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data }] : []
   const inCrew = boxInCrew(of, placed)
   const loose = nested(
     of,
