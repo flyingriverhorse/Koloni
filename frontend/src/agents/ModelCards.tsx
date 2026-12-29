@@ -648,8 +648,8 @@ function ThinkingCard({ lead, values, set, takes, known, levelsFrom, named, reti
               cheaper.
             </p>
             <p>
-              If the Orchestrator picks no level, the fixed level runs; with Auto, Medium (or the most, where that is
-              lower).
+              If the Orchestrator picks no level, the fixed level runs; with Auto, High for a role that tests or checks
+              work, Medium for the others (or the most, where that is lower).
             </p>
             <p>Auto never picks Off: only you set Off, as a fixed level.</p>
           </>
