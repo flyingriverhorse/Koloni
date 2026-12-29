@@ -5,7 +5,6 @@ of one tier up, and the desktop notices of the monthly budget and of a card that
 
 import asyncio
 import contextlib
-import logging
 import re
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -54,8 +53,6 @@ from app.toolbox import web
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
-
-log = logging.getLogger("app.agent")
 
 # Cards that start to wait within this of the first are one desktop notice.
 WAITS_SECONDS = 2.0

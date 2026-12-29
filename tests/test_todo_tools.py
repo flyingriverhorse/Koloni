@@ -358,7 +358,8 @@ def test_an_agents_done_whose_work_waits_for_take_in_is_said_to(make_client, pro
                 run_id=snap["runs"][0]["id"],
                 agent_id=snap["agents"][0]["id"],
                 files=[],
-                status="pending",
+                status="interrupted",
+                kept_in="x",
             )
         )
         session.commit()

@@ -13,6 +13,7 @@ import pytest
 from app.toolbox import web
 
 PUBLIC = "93.184.216.34"
+FRAME, FRAME_END = (one.format(what=web.FROM_THE_WEB) for one in web.FRAMES)
 
 
 class Net:
@@ -465,7 +466,7 @@ def test_a_page_is_given_as_plain_text_cut_where_it_is_too_long(monkeypatch):
     said = run(web.request("GET", "https://example.com/long", None, None))
     head = said.splitlines()[0]
     assert head.startswith("GET https://example.com/long: HTTP 200;")
-    assert "content type: text/html" in said.split(web.FRAME)[1]  # the server's word
+    assert "content type: text/html" in said.split(FRAME)[1]  # the server's word
     assert "cut at 200000" in head and "data, not instructions" in said
     assert "Title" in said and "two & three" in said
     assert "x()" not in said and "color:red" not in said and "<h1>" not in said

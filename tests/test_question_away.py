@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 from app.agent.context_mixin import USER_AWAY
 from app.agent.lead_questions import LEAD_ANSWER
-from app.agent.push_words import timeline
+from app.agent.push_words import read
 from app.agent.questions_mixin import AWAY_LEFT, RECORDED, RECORDED_IN_ANSWER, WENT_ON_LINE
 from app.teams.team import quoted
 from tests.conftest import Gate
@@ -88,7 +88,7 @@ def test_unanswered_in_its_minutes_the_orchestrators_question_comes_back_to_it(
     # (no answer of the user's on record: nothing that reads their words - the push judge's
     # timeline - takes the question or what the Orchestrator was told)
     with client.app.state.session_factory() as session:
-        said = timeline(session, cid)
+        said = read(session, cid, "")[0]
     assert not [one for one in said if "Strict or lenient?" in str(one)], said
     assert not [one for one in said if "has not answered" in str(one)], said
 

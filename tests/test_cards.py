@@ -1,110 +1,13 @@
-"""Cards measured (0.1.7): a command card records why it was asked, as the gate saw it
-(`commands.asked_reason`), and when the user answered it from the app's own page (`decided_at`).
-(0.1.10: Usage's Cards, its counts and the rules it suggested, are cut.)"""
+"""The record of a command (0.1.7): when the user answered its card (`decided_at`), and why it was
+asked (`asked_reason`: nothing writes it since 0.2.1, the column stays)."""
 
-from datetime import timedelta
-
-import pytest
 from alembic import command as alembic
 
-from app.db.models import Agent, Command, Conversation, Project, Run, now
-from app.db.session import make_engine, make_session_factory, upgrade_db
-from app.shell import cards
+from app.db.models import Command
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_migration_0002 import _config
-
-
-@pytest.fixture
-def db(tmp_path):
-    path = tmp_path / "cards.db"
-    upgrade_db(path)
-    engine = make_engine(path)
-    yield make_session_factory(engine)
-    engine.dispose()
-
-
-def turn(session, rid="r", cid="c", pid="p", rules=None) -> str:
-    """A turn on record in project `pid` (made where it is not), and its lead's id."""
-    if session.get(Project, pid) is None:
-        session.add(Project(id=pid, name=pid, root_path=f"C:/{pid}", rules=rules))
-    if session.get(Conversation, cid) is None:
-        session.add(Conversation(id=cid, project_id=pid, title=cid))
-    if session.get(Run, rid) is None:
-        session.add(Run(id=rid, conversation_id=cid, status="completed"))
-        session.flush()
-        session.add(
-            Agent(id=f"a-{rid}", run_id=rid, role_name="Lead", name="Lead", tools=[], depth=0)
-        )
-        session.flush()
-    return f"a-{rid}"
-
-
-def card(session, rid, reason="delete", command="rm -rf build", status="exited", decided=10.0,
-         cwd=".", judged=None, ago=timedelta(0)):  # fmt: skip
-    """A command on record: asked for `reason` (None: no card), answered after `decided` seconds
-    (None: never), made `ago`."""
-    at = now() - ago
-    session.add(
-        Command(
-            run_id=rid,
-            agent_id=f"a-{rid}",
-            command=command,
-            cwd=cwd,
-            location="host",
-            timeout_seconds=5,
-            status=status,
-            asked_reason=reason,
-            judged=judged,
-            created_at=at,
-            decided_at=None if decided is None else at + timedelta(seconds=decided),
-        )
-    )
-
-
-# --- why a card was asked: the gate's own family of it ---------------------------------------
-
-
-def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
-    from app.shell import commands, web_reach
-    from app.workspace import copies
-    from tests.test_command_gate import GATE, tokens
-
-    found = tokens(tmp_path)
-    project, runtime = tmp_path / "proj", tmp_path / "runtime"
-    own = copies.folders(runtime)[0] / "a" / "tree"
-    worktrees = [str(project), str(tmp_path / "wt" / "x")]
-    unnamed: set[str] = set()
-    for line, *_rest in GATE["lines"][::7]:  # (every seventh: each family, in seconds)
-        for token, value in found.items():
-            line = line.replace(token, value)
-        for said in (
-            commands.harms(line),
-            commands.copy_reason(line, True, str(project), runtime, own, ".", worktrees),
-            commands.installs(line),
-            commands.runs_another(line),
-            web_reach.web_off_reason(line, ["http_request"]),
-        ):
-            if said and cards.family(said) == "other":
-                unnamed.add(said[:60])
-    assert not unnamed, sorted(unnamed)
-
-
-def test_kolonis_own_reasons_are_a_kind_of_their_own_never_another_reason():
-    """F605: the shared-git and built-path reasons and a CLI's own ask said "Another reason" - each
-    is its own kind now, by the reason itself (never its opening words), with its own title."""
-    from app.shell import commands
-
-    for said, kind in (
-        (commands.reaches_shared_git("git stash pop", "koloni/x"), "shared_git"),
-        (commands.reaches_shared_git('echo x > "$(git rev-parse --git-dir)/x"'), "built"),
-        (cards.CLI_ASKED, "cli"),
-    ):
-        assert cards.family(said) == kind and cards.REASONS[kind] != cards.REASONS["other"]
-        assert len(kind) <= 16  # (`Command.asked_reason` is a String(16))
-    # (by the reason itself: a sentence that only starts as one of them is not it)
-    assert cards.family(commands.SHARED_GIT[:40]) == "other"
 
 
 def test_a_command_no_card_was_asked_for_has_no_reason(make_client, wait_run, project_dir):

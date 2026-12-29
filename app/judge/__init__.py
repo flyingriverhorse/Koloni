@@ -125,18 +125,6 @@ def _headed(text: str) -> Iterator[tuple[str, bool, str]]:
                 under, listed = True, listed if item else ""
 
 
-def _units(text: str) -> list[tuple[str, str, str]]:
-    """A source's sentences (`SENTENCE`), each as written (its list's mark off) and `_plain` -
-    with what it is read with: its whole line, and its heading (`_headed`)."""
-    return [
-        (one.strip().rstrip(";"), plain, f"{line}\n{head}")
-        for line, prose, head in _headed(text)
-        if prose
-        for one in SENTENCE.split(LIST_MARK.sub("", line.strip()))
-        if "`" not in one and (plain := _plain(one))
-    ]
-
-
 # What a reader may break a line at, or JSON would print as `\uXXXX`: C0, DEL, C1 (NEL among them),
 # U+2028 and U+2029 (`as_json`). Shown as a space, a capped item cannot grow: every cap of the push
 # block full (commits, .github and secret-named files, made-from names, ten already gone) and the

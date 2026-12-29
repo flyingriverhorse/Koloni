@@ -64,10 +64,6 @@ UNSEEN = frozenset(
 )
 # A word, as `_masked_line` hides one whole: what blanks part.
 WORD = re.compile(r"\S+")
-# What a story is: none of its tasks started; one at work (its own turn: a night's job, its Try
-# again); one stuck; all of them done or waiting at "done?" for the user's word (the user is asked);
-# closed by the user.
-STORY_STATES = ("todo", "running", "stuck", "done?", "done")
 # Said where a story's name is of what nobody sees alone (`name_key` ""): a story nobody sees
 # on the page, nor can name.
 NO_NAME = "a story needs a name you can see"
@@ -83,9 +79,8 @@ ENDED = ("completed", "failed", "cancelled", "interrupted")
 
 
 def at_work(session: Session, task_ids: Collection[str]) -> set[str]:
-    """Of `task_ids`, the tasks whose own turn (`Run.task_id`: a night's job, its Try again) is at
-    work. What reads a task as worked on: doing is a label the Orchestrator sets, holding
-    nothing."""
+    """Of `task_ids`, the tasks whose own turn (`Run.task_id`) is at work. What reads
+    a task as worked on: doing is a label the Orchestrator sets, holding nothing."""
     working = select(Run.task_id).where(Run.task_id.in_(list(task_ids)), Run.status.not_in(ENDED))
     return {one for one in session.scalars(working) if one}
 
