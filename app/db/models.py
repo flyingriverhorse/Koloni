@@ -355,9 +355,6 @@ class Attachment(Base):
     # A picture's or video's: agent id -> what became of it for that agent's model, in words
     # for its card ("shown to sonnet on Claude Code", "not shown to ...: why").
     shown_to: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The user's "Save these to the project too": the Lead saves it into
-    # docs/attachments/, without a card.
-    keep_in_project: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
@@ -414,8 +411,10 @@ class FileChange(Base):
     # Who did it: "koloni" ran it for an agent; "cli" - a native CLI, seen in the folder after;
     # "cli_told" - and just what it said it wrote; "beside" - not known who (all: `told_changes`).
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A file the user attached, saved into the project as it is: where KOLONİ keeps its bytes. Its
-    # shas are of those bytes; `after_content` is its text, or a line that says what it is.
+    # A file the user attached, put into the project as it is: where KOLONİ keeps its bytes. Its
+    # shas are of bytes; `after_content` is its text, or a line that says what it is. What a
+    # "modify" put it over is kept by this row's id beside it (`changes._keep_before`). Without a
+    # tool_call_id: saved by the user's own tick, before 0.2.4.
     after_from: Mapped[str | None] = mapped_column(Text, default=None)
 
 

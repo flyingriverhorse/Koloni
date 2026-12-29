@@ -489,7 +489,6 @@ class AttachmentOut(Out):
     given_to: list[str]
     # A picture's or video's: agent id -> what became of it for that agent's model, in words.
     shown_to: dict[str, str]
-    keep_in_project: bool
     created_at: datetime
 
 
@@ -624,7 +623,7 @@ class FileChangeOut(BaseModel):
     deletions: int
     created_at: datetime
     decided_at: datetime | None
-    # "Save these to the project too": the attached file it saves, by its id.
+    # An attached file put into the project as it is: by its id.
     attachment_id: str | None = None
     # In the project ("applied", "merged"), not a deletion, and its file is not there now:
     # deleted by hand since. Said where a conversation is read; False elsewhere.

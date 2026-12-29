@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
@@ -37,7 +37,6 @@ function file(id: string, over: Partial<Attachment> = {}): Attachment {
     summary: '132 lines',
     given_to: [],
     shown_to: {},
-    keep_in_project: false,
     created_at: '2026-10-25T10:00:00Z',
     ...over,
   }
@@ -83,27 +82,12 @@ describe('the chips of the next message', () => {
     expect(fetched).not.toHaveBeenCalled()
   })
 
-  test('the files go with the message by their ids, saved into the project when asked; with no words too', async () => {
+  test('the files go with the message by their ids, with no words too, and nothing is asked of them', async () => {
     const onSend = vi.fn().mockResolvedValue(undefined)
     inChat([file('cart'), file('notes')], onSend)
-    await userEvent.click(screen.getByLabelText(/Save these to the project too/))
+    expect(screen.queryByRole('checkbox')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(onSend).toHaveBeenCalledWith('', false, false, { attachments: ['cart', 'notes'], save_to_project: true })
-  })
-
-  test('"Save these to the project too" is remembered for the project, not for another', async () => {
-    inChat([file('cart')])
-    await userEvent.click(screen.getByLabelText(/Save these to the project too/))
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(screen.getByLabelText(/Save these to the project too/)).toBeChecked()
-    cleanup()
-    inChat([file('notes')])
-    expect(screen.getByLabelText(/Save these to the project too/)).toBeChecked()
-    cleanup()
-    const conv = convState({ attachments: [file('other')] })
-    useApp.setState({ conv: { ...conv, conversation: { ...conv.conversation, id: 'c1', project_id: 'p2' } } })
-    render(<Composer {...props} scope="c1" />)
-    expect(screen.getByLabelText(/Save these to the project too/)).not.toBeChecked()
+    expect(onSend).toHaveBeenCalledWith('', false, false, { attachments: ['cart', 'notes'] })
   })
 
   test('a dropped file goes up at once; the drop zone shows while files are over the box', async () => {

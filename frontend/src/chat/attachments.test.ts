@@ -14,7 +14,6 @@ const file = (name: string, kind: Attachment['kind'], over: Partial<Attachment> 
   summary: '132 lines',
   given_to: [],
   shown_to: {},
-  keep_in_project: false,
   created_at: '2026-10-25T10:00:00Z',
   ...over,
 })

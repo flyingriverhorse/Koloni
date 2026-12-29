@@ -93,7 +93,6 @@ const file = (id: string, given_to: string[]): Attachment => ({
   summary: '1 line',
   given_to,
   shown_to: {},
-  keep_in_project: false,
   created_at: at,
 })
 

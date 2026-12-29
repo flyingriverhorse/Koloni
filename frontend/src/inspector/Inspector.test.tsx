@@ -466,7 +466,6 @@ test('a file you attached opens on its own, handed to whom; the box of a message
     message_id: 'u-r',
     frame_of: null,
     given_to: [],
-    keep_in_project: false,
     kind: 'image',
     mime: 'image/png',
     name: `${id}.png`,

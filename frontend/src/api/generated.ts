@@ -5746,8 +5746,6 @@ export interface components {
             given_to: string[];
             /** Id */
             id: string;
-            /** Keep In Project */
-            keep_in_project: boolean;
             /**
              * Kind
              * @enum {string}
@@ -9346,11 +9344,6 @@ export interface components {
             over_budget: boolean;
             /** Pasted */
             pasted?: number[][];
-            /**
-             * Save To Project
-             * @default false
-             */
-            save_to_project: boolean;
             /** Shown Level */
             shown_level?: ("full_auto" | "full_access") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;

@@ -106,6 +106,8 @@ each reads it when its work is of that kind ([Skills](../tools/skills.md)). Look
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
     are gone. **Revert** remains.
 
+    **Attachments**: `save_to_project` on a message does nothing now, and an attachment has no `keep_in_project`.
+
     **Knowledge**: `max_usd` is neither taken nor given any more. A request that still sends it is refused (422).
 
     **Roles**: `created_by_agent` and `skills` are gone from the answers, and `create_role` is no tool to give a role.
@@ -126,6 +128,7 @@ each reads it when its work is of that kind ([Skills](../tools/skills.md)). Look
 | 0262 | Deletes 25 ready roles, and the MLflow and Databricks experts with their knowledge, each only where you left it as it came. One you changed becomes a role of your own. Gives the built-in Coder, Tester and Researcher what those knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. Takes the tool that made roles from every role. |
 | 0263 | Deletes the money limit each knowledge had for a learning. Going back gives every one 0.5 USD. |
 | 0264 | Turns off each skill that no role had, and forgets which role had which. The scripts of a skill whose roles could not run commands no longer run without a look. |
+| 0265 | Forgets which attachments the box **Save these to the project too** was ticked for: the box is gone. What it saved stays in your project, and **Revert** still takes it back. |
 
 ### 0.2.3
 

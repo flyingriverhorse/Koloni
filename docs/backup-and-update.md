@@ -64,8 +64,8 @@ models, the CLIs' own sign-ins, and the database's own backups.
 
 **Include API keys and secrets (keep this file safe)** is off at first. The keys KOLONİ stores in its settings are then
 left out, and so are secret files you attached to a chat (a `.env`, a key file: the chat keeps their name). **A key that
-was ever written in a chat, in another file you attached, in an agent's output or in a command is in the file either
-way.**
+was ever written in a chat, in another file you attached, in a text file an agent wrote or put into the project, in an
+agent's output or in a command is in the file either way.**
 
 ## Restore
 

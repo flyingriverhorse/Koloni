@@ -865,10 +865,7 @@ class LoopMixin:
         return tries
 
     async def _steps_first(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_steps`, before its first: the files the user asked saved, and a sub-agent's
-        brief from its map's knowledge."""
-        if ctx.depth == 0 and ctx.root is not None and not ctx.answering and not ctx.discussion:
-            self._save_attached(ctx)  # (the user's "Save these to the project too")
+        """`_steps`, before its first: a sub-agent's brief from its map's knowledge."""
         if ctx.depth and ctx.root is not None and ctx.agent_id not in self._about:
             # (In a thread: it reads every page its map's knowledge kept. `_history` reads it.)
             # Only for a role with a map: a thread is a wait, and with none the step runs on

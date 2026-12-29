@@ -59,14 +59,17 @@ from app.teams.team import guide, quoted
 from app.todo import backlog, topics
 from app.toolbox import web
 from app.toolbox.arguments import arguments_of
-from app.toolbox.tools import (
+from app.toolbox.attached import (
     ATTACHMENTS_PROPERTY,
     ATTACHMENTS_UNREAD,
+    READ_ATTACHMENT_SCHEMA,
+    SAVE_ATTACHMENT_SCHEMA,
+)
+from app.toolbox.tools import (
     CAN,
     FOLDER_PROPERTY,
     MAX_MESSAGE_CHARS,
     ON_BRANCH_PROPERTY,
-    READ_ATTACHMENT_SCHEMA,
     RECALL_OUTPUT_SCHEMA,
     REPORT_GIT_SCHEMA,
     STOP_COMMAND_SCHEMA,
@@ -349,7 +352,7 @@ class TalkMixin:
         if self._reports_git(ctx):
             schemas = [*schemas, REPORT_GIT_SCHEMA]
         if files:
-            schemas = self._offered_files(schemas, off)
+            schemas = self._offered_files(ctx, schemas, off)
         if ctx.part or ctx.depth == 0 and project_map.parts_told(self._map_told(ctx)):
             # spawn_agent's folder: only with parts to name (the Orchestrator's brief lists
             # them); a project of one part is offered spawn_agent without it.
@@ -382,10 +385,13 @@ class TalkMixin:
         ctx.arguments.update(arguments_of(offered))
         return offered
 
-    def _offered_files(self: "AgentRunner", schemas: list[dict], off: frozenset[str]) -> list[dict]:
+    def _offered_files(
+        self: "AgentRunner", ctx: Ctx, schemas: list[dict], off: frozenset[str]
+    ) -> list[dict]:
         """The schemas where the user attached files: spawn_agent and message_agent take
         `attachments` (its unread form where read_attachment is switched off), and
-        read_attachment is added unless it is switched off."""
+        read_attachment is added unless it is switched off, save_attachment to an agent that may
+        write files (`_may_save`)."""
         # The files the user attached: read, and handed on by their names.
         for one in (
             s["function"]
@@ -397,6 +403,8 @@ class TalkMixin:
             )
         if "read_attachment" not in off:
             schemas = [*schemas, READ_ATTACHMENT_SCHEMA]
+        if self._may_save(ctx, off):
+            schemas = [*schemas, SAVE_ATTACHMENT_SCHEMA]
         return schemas
 
     def _off_told(self: "AgentRunner", session, ctx: Ctx, run: Run | None, off) -> str:

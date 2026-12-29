@@ -29,9 +29,8 @@ keeps the choice, but goes by it only once it is moved into a folder.
 
 To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-and-explain).
 
-**What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. Only files you attach with
-**Save these to the project too** ticked are saved as you send. With Spec and plan that is so once the
-design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
+**What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. With Spec and plan that is
+so once the design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
 
 **Open wide** on a plan or design card opens a tab beside the chat. Uncheck a step to hide it and its explanation.
 Clear an edit and both the card and the tab stay empty until you type again. You cannot approve an empty edit.

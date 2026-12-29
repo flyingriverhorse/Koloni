@@ -18,7 +18,6 @@ function file(id: string, over: Partial<Attachment> = {}): Attachment {
     summary: '1 line',
     given_to: [],
     shown_to: {},
-    keep_in_project: false,
     created_at: '2026-10-05T10:00:00Z',
     ...over,
   }

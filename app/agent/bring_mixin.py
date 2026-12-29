@@ -544,10 +544,10 @@ class BringMixin:
         if raw.HIDDEN in planned.after and raw.HIDDEN not in (planned.before or ""):
             return "failed", f"error: {MASKED_BACK.format(path=planned.path)}"
         try:
-            copy.workspace().write_text(planned.path, planned.after)
+            copy.workspace().write_text(planned.path, planned.data or planned.after)
         except WorkspaceError as exc:
             return "failed", f"error: {exc}"
-        copy.brought_sha[planned.path] = hashlib.sha256(planned.after.encode()).hexdigest()
+        copy.brought_sha[planned.path] = planned.shas[1] or ""
         return "succeeded", f"applied: {planned.path}, in your copy alone{planned.note}"
 
 

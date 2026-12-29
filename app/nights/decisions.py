@@ -874,11 +874,14 @@ READ_WHAT = {
     "search": "Let {who} search a folder outside the project without asking",
     "write_file": "Let {who} write a file outside the project without asking",
     "edit_file": "Let {who} change a file outside the project without asking",
+    "save_attachment": "Let {who} put an attached file outside the project without asking",
 }
 IN_PROJECT_WHAT = {
     "read_file": "Let {who} read a secret file without asking",
     "write_file": "Let {who} write a secret file, or one that steers later work, without asking",
     "edit_file": "Let {who} change a secret file, or one that steers later work, without asking",
+    "save_attachment": "Let {who} write a secret file, or one that steers later work, without "
+    "asking",
 }
 # A judged step that is no file step (0.2.1's k-ag-kartsiz): its `path` is a host, a site,
 # "<server> · <tool>" or a skill's name - and nothing takes it back here.
