@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
+from app.executors.host import cli_off_path
 from app.llm import catalog, limits, models_dev, not_on_plan, own_models
 from app.llm.copilot_offers import offered_names
 from app.llm.kept_sessions import drop
@@ -935,6 +936,8 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
     else:
         # (On a model server of the user's its sign-in is not used: not asked.)
         home = cli_home(request.app.state.settings.runtime_root, provider)
+        # (the user's terminal may not find one that is not on PATH by its name)
+        named = provider.executable or cli_off_path(CLI_COMMANDS[kind])
         if provider.base_url:
             told["signed_in"] = None
         elif kind == "copilot_cli":
@@ -943,12 +946,12 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
             told["signed_in"], told["plan"] = await catalog.status(kind, provider.executable, home)
         if home is not None:
             # Its own folder's login, in the user's own terminal.
-            told["login"] = _login(kind, provider.executable, home)
+            told["login"] = _login(kind, named, home)
         if told["signed_in"] is False:
             told["sign_in"] = told.get("login") or (
                 # A path of the user's own: that program's, not the one on PATH.
-                _login(kind, provider.executable, None)
-                if provider.executable and kind in catalog.STATUS
+                _login(kind, named, None)
+                if named and kind in catalog.STATUS
                 else catalog.sign_in(kind)
             )
             why = "not signed in"

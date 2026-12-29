@@ -381,6 +381,14 @@ def _on_path(path: str) -> list[str]:
     return [one for one in path.split(os.pathsep) if os.path.isabs(one)]
 
 
+def cli_off_path(name: str) -> str | None:
+    """The CLI `name` in full where KOLONİ's own PATH has none, so that the user's terminal may not
+    know its name either; None where PATH has it, or it is nowhere."""
+    if _first(name, _on_path(os.environ.get("PATH", ""))):
+        return None
+    return _first(name, _later_folders())
+
+
 def find_cli(name: str) -> str | None:
     """The user's CLI called `name`, wherever one is looked for or started: on KOLONİ's PATH, then
     in `_later_folders` - so one installed while KOLONİ runs is found, and none it had is replaced.
@@ -388,8 +396,7 @@ def find_cli(name: str) -> str | None:
     first). A path the user gave is that file alone."""
     if os.path.dirname(name):
         return shutil.which(name)
-    on_path = _on_path(os.environ.get("PATH", ""))
-    return _first(name, on_path) or _first(name, _later_folders())
+    return _first(name, _on_path(os.environ.get("PATH", ""))) or cli_off_path(name)
 
 
 def with_node(program: str, env: dict[str, str]) -> dict[str, str]:
