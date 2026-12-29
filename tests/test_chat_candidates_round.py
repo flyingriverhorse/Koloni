@@ -29,8 +29,11 @@ from tests.test_chat_candidates import (
 )
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import over
+from tests.test_dropped_call import changed, last, on_the_other
 from tests.test_outlive_scenarios import until_true
+from tests.test_parallel import until
 from tests.test_plain_chat_scenarios import say
+from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 from tests.test_wake_scenarios import woken_runs
@@ -759,6 +762,85 @@ def test_a_stop_of_one_sent_on_ends_the_round_and_no_more(make_client, wait_run,
         assert (ENDED.format(n=1) in lines(client, cid)) == alone, lines(client, cid)
     finally:
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["", "held since before"])
+def test_a_call_the_cli_let_go_of_ends_the_one_it_sent_on_and_no_more(
+    session_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+    held,
+):
+    """A later answer's message_agent opens the candidate again; its CLI gives that call up. (It read
+    as the turn's Stop: the evolve was over, though nobody pressed one.)"""
+    go, gates = tmp_path / "go", [Gate() for _ in range(3)]
+    spawn = {"call": "spawn_agent", "args": {"role": "Coder", "task": "write a.py"}}
+    client, provider, _model = session_app(
+        [spawn, spawn, {"say": "Two at work."}],
+        default_steps={
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(30, gates[1]),
+        },
+    )
+    on_the_other(client, provider, "Coder")
+    cid = chat(client, project_dir)
+    changed(client, f"/api/conversations/{cid}", provider_id=provider["id"])
+    set_settings(client, evolve_rounds=3)
+    if held:  # (Stop everything, some time ago: what the user sends still starts)
+        assert client.post("/api/hold", headers=OWN).status_code == 200
+    first = send(client, cid, "evolve", 2)
+    until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=60)
+    gates[0].wait_partial()
+    session_app.rescript([{"say": "One is back."}])
+    gates[0].release()
+    until_true(lambda: len(client.app.state.runner._living.get(first, ())) == 1, 30)
+    until(client, cid, lambda s: all(r["ended_at"] for r in s["runs"]), timeout=60)
+    session_app.rescript(
+        [
+            {"send": "message_agent", "args": {"to": "Coder", "message": "make it longer"}},
+            {"wait_for": str(go)},
+            {"cancel": True},
+            {"say": "Went on."},
+        ]
+    )
+    say(client, cid, "send Coder on")
+    gates[2].wait_partial()
+    session_app.rescript([{"say": "Read."}])
+    go.touch()
+    until(client, cid, lambda s: last(s, "Coder")["status"] == "cancelled", timeout=60)
+    gates[1].release()
+    until_true(lambda: ORDER_OF_2 in lines(client, cid), 30)
+    (order,) = [one for one in said(client, cid) if one.startswith(ORDER_OF_2)]
+    assert "2 rounds left" in order and "was stopped" not in order, order
+
+
+def test_the_stop_of_a_later_answer_ends_the_round_of_the_one_it_sent_on(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate() for _ in range(3)]
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(opened(2), text("two at work"), text("one back")),
+                *(sent_on(), *[text("ok")] * 4),
+            ],
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    later = say(client, cid, "send Coder on")
+    gates[2].wait_partial()
+    gates[1].release()
+    until_true(lambda: "measured Coder 2's work" in lines(client, cid), 30)
+    assert client.post(f"/api/runs/{later}/cancel", headers=OWN).status_code == 202
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    (order,) = [one for one in said(client, cid) if one.startswith(ORDER_OF_2)]
+    assert "A candidate was stopped before its round was done" in order, order
 
 
 def test_where_only_a_tester_was_opened_the_chat_says_it_is_no_candidate(
