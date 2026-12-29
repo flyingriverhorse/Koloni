@@ -7,6 +7,7 @@ import { Committed } from './Committed'
 import { decidedBy, isKept } from './copies'
 import { DiffView } from './DiffView'
 import { Hint } from '../shell/Hint'
+import type { ConvState } from '../state/applyEvent'
 import { type BranchSaid, useApp } from '../state/store'
 import { worthALook } from './worthALook'
 
@@ -189,10 +190,29 @@ const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string
     .filter(Boolean)
     .join(' ')
 
+/** Of a way of the user's /candidates or /evolve: that another of its round is in, and whose; null: none is.
+ * shortcut: a round is known by its number and who opened it; of two in one answer, one way taken in is said on both.
+ * Put the round's own id on record if that is met. */
+function chosenOver(conv: ConvState | null, { id, agent_id, taken }: Merge) {
+  const agent = (of: string) => conv?.agents.find(a => a.id === of)
+  const opener = agent(agent_id)?.parent_agent_id
+  const other = conv?.merges.find(
+    one =>
+      one.id !== id &&
+      one.status === 'applied' &&
+      one.taken?.tried?.round === taken?.tried?.round &&
+      agent(one.agent_id)?.parent_agent_id === opener,
+  )
+  if (!taken?.tried || !opener || !other) return null
+  const how = other.commit?.state === 'pull_request' ? 'sent as a pull request' : 'taken in'
+  const whose = agent(other.agent_id)!
+  return `Another way was ${how}: ${titleOf(whose.name || whose.role_name)}'s. This one was not chosen, so you can discard it.`
+}
+
 /** What a branch's merge waits for - conflicts, your changes in the way, git's note - and what to do about it: a line
  * each, the rest behind ⓘ. While it is on the screen it is looked at again, there and as the window gets the focus
- * back: nothing tells KOLONİ of a commit made by hand (K60). */
-function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: string }) {
+ * back: nothing tells KOLONİ of a commit made by hand (K60). `passed`: another way was chosen, this is in only if wanted. */
+function NotMergedYet({ id, branch, name, passed }: { id: string; branch: Branch; name: string; passed: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let inView = false
@@ -223,7 +243,8 @@ function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: 
             two together.
           </div>
           <div>
-            Ask the Orchestrator to send {name} on: its next card merges. {dirty.length === 0 && more}
+            {passed ? 'If you want it too, ask' : 'Ask'} the Orchestrator to send {name} on: its next card merges.{' '}
+            {dirty.length === 0 && more}
           </div>
         </>
       )}
@@ -415,6 +436,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   // by an agent): what it takes in goes onto that other branch.
   const madeOn = useApp(s => s.conv?.agents.find(a => a.id === merge.agent_id)?.copy?.branch ?? null)
   const now = useApp(s => s.gitBranch)
+  const passed = useApp(s => chosenOver(s.conv, merge))
   // N11: its agent as the screen calls it, whatever name it is given - the Lead is the Orchestrator.
   const name = titleOf(given)
   const kept = isKept(merge)
@@ -428,6 +450,11 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   /** Over the files: that it did not finish, the branch it was made on, what else Take in takes, what a merge waits for, what is worth a look. */
   const heads = () => (
     <>
+      {passed && (
+        <div className="muted cmd-approval-note merge-note" role="note" aria-label="Not chosen">
+          {passed}
+        </div>
+      )}
       {unfinished && (
         <div className="muted cmd-approval-note">{name} did not finish its work: this is what it had changed.</div>
       )}
@@ -451,7 +478,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
           {branch.not_taken}
         </div>
       )}
-      {branch && inTheWay > 0 && <NotMergedYet id={merge.id} branch={branch} name={name} />}
+      {branch && inTheWay > 0 && <NotMergedYet id={merge.id} branch={branch} name={name} passed={!!passed} />}
       {look.length > 0 && (
         <div className="muted cmd-approval-note merge-note" role="note" aria-label="Worth a look">
           <span className="tag tag-warn">Worth a look</span>{' '}

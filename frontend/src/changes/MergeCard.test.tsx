@@ -6,6 +6,7 @@ import { ApiError, api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { useApp } from '../state/store'
 import { cardMerges, hasCard } from './copies'
 import { MergeCard } from './MergeCard'
 
@@ -408,6 +409,44 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Me
     />,
   )
   expect(screen.queryByRole('note', { name: 'Not merged yet' })).not.toBeInTheDocument()
+})
+
+test('the card of a way that was not chosen says so first, and that it can be discarded; another round’s or no way in says nothing', () => {
+  const branch = { name: 'koloni/coder', into: 'main', conflicts: ['page.html'], dirty: [], note: null }
+  const way = (round: number) => ({ waits: true, by: null, said: null, tried: { score: 72, round, rounds: 4 } })
+  const waiting = merge({ files: [file('page.html')], branch, taken: way(1) })
+  const other = merge({ id: 'g2', agent_id: 'coder2', status: 'applied', branch, taken: way(1) })
+  const show = (merges: Merge[]) => {
+    cleanup()
+    const agents = ['Coder', 'Coder 2'].map((name, i) =>
+      agent('r', 'completed', { id: i ? 'coder2' : 'coder', name, parent_agent_id: 'lead' }),
+    )
+    useApp.setState({ conv: convState({ agents, merges }) })
+    render(<MergeCard merge={waiting} name="Coder" onDecide={vi.fn()} />)
+  }
+  show([waiting, other])
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent(
+    "Another way was taken in: Coder 2's. This one was not chosen, so you can discard it.",
+  )
+  expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent(
+    'If you want it too, ask the Orchestrator to send Coder on: its next card merges.',
+  )
+  expect(pressed()).toEqual(['Merge', 'Discard'])
+  const sent = { ...other, commit: { state: 'pull_request' } } as Merge
+  show([waiting, sent])
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent('Another way was sent as a pull request')
+  for (const merges of [
+    [waiting],
+    [waiting, { ...other, taken: way(2) }],
+    [waiting, { ...other, status: 'pending' }],
+  ]) {
+    show(merges as Merge[])
+    expect(screen.queryByRole('note', { name: 'Not chosen' })).toBeNull()
+    expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent(
+      'Ask the Orchestrator to send Coder on',
+    )
+  }
+  useApp.setState({ conv: null })
 })
 
 test('k-al-dal: a finished branch waiting on a kept card is merged from there - Merge, Keep this branch and Discard', async () => {

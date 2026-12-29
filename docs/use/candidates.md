@@ -86,7 +86,8 @@ Whether each holds is the Orchestrator's judgement, and it can be wrong. Only th
    "The project before them: score 91. None scored above it."
 4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
    A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
-5. **The others wait on their cards.** Their branches are deleted only by **Discard**.
+5. **The others wait on their cards.** Once one of a round is in, the cards of the others say first that another way was taken in, and that
+   you can discard them. Their branches are deleted only by **Discard**.
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
    the next chats are given it. KOLONİ puts the measured scores, the order and the branches under it. The chat says **Learned: …**, with
    **Undo**. Where there is nothing worth keeping, it keeps nothing. The candidates write nothing into Memory themselves, so the
@@ -104,7 +105,9 @@ count, put them in your measure command.
     - The project before them is measured once, when the first candidate ends, with your measure command, on a branch of its own that
       goes afterwards. Your changes that were not committed when the candidates began are in it. Where it gave no score, the line says why. It
       keeps no candidate out: the Orchestrator may still take one in, and is told to say where something got worse.
-    - Every agent the Orchestrator opens on a branch in that answer is ranked as a candidate, also a helper.
+    - Every agent the Orchestrator opens on a branch in that answer is ranked as a candidate, also a helper. One that looks at the
+      work is none, whenever it is opened: a Tester, a Reviewer, or a role of yours in the category **Check** that cannot write files. It opens
+      no round and is not measured.
     - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
