@@ -13,6 +13,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Candidates**: before `/candidates` and `/evolve` begin, the chat says the two to four things the Orchestrator will judge the tries by. Write in the chat to add or change one, also while they work. The answer ends with a small table of them, and is asked to say where something got worse than before ([docs](use/candidates.md#what-it-looks-for)).
+- **Candidates**: your measure command is run on the project as it was before the candidates too, and its score stands beside theirs: "The project before them: score 91. None scored above it." Before, a try that made things worse could pass unnoticed ([docs](use/candidates.md#what-happens)).
+- **Candidates**: `/evolve` has no fixed target of 80 any more. It goes on until what the Orchestrator looks for holds and it sees nothing that another round would make clearly better, and has all its rounds without a measure command too. A number you want reached goes into your message ([docs](use/candidates.md#evolve)).
+- **Candidates**: where the project's folder has no git, the refusal says why git is needed and which button on the Project page sets it up ([docs](use/candidates.md#when-it-does-not-start)).
 - **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](agents/roles.md#the-page)).
 - **Agents**: a page or two is now for a Tester to try as well, not only big work that shows on the screen. A small edit needs nobody else ([docs](agents/roles.md#the-roles)).
 - **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](agents/roles.md#the-roles)).
@@ -22,6 +26,13 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Candidates**: a Tester or another agent opened only to look at the work is no longer counted as one of the tries. It could open the next round of an `/evolve`, or take a try's place. Nor does one opened to mend the chosen try open a round, which then never ended: only an agent the Orchestrator opens for another round does. The `/evolve` waits for all of them before it ends, and for a command the Orchestrator left running ([docs](use/candidates.md#what-happens)).
+- **Candidates**: what the tries are judged by, and KOLONİ's order of them or its facts on them, stay in sight in the chat. Before, they were folded away with the answer's steps ([docs](use/candidates.md#what-happens)).
+- **Candidates**: a try that was done while the Orchestrator was still opening the others keeps its score in KOLONİ's order. Before, the order said it had none ([docs](use/candidates.md#what-happens)).
+- **Candidates**: a try the Orchestrator sent back to work after it was measured no longer keeps its earlier score. It is measured again when it is done, and KOLONİ's order waits for it ([docs](use/candidates.md#what-happens)).
+- **Candidates**: the card of a try that was not chosen says first that another way was taken in and that you can discard it. Before, it only told you how to get it merged ([docs](use/candidates.md#what-happens)).
+- **Candidates**: on the Canvas, the step says why a try was chosen, in the Orchestrator's words, and shows the score of your project before the tries. Before, it only said "Coder 2 taken, 69" beside another's 77 ([docs](use/candidates.md#what-happens)).
+- **Candidates**: where no try has a score, KOLONİ no longer ranks them by size. It says what each one changed, in the order they were opened, and that what the Orchestrator looks for decides. The lines of a try that wrote only texts or tests are counted, instead of "+0 −0" ([docs](use/candidates.md#what-happens)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](agents/roles.md#the-roles)).
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.

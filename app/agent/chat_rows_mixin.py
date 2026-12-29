@@ -39,11 +39,6 @@ class ChatRowsMixin:
         else:
             self._wish_turns.pop(cid, None)
 
-    def _one_round_said(self: "AgentRunner", run_id: str, cid: str) -> None:
-        """An evolve that starts in this answer and will run one round says so in the chat."""
-        if chat_candidates.one_round(self, run_id):
-            self._koloni_line(cid, run_id, chat_candidates.ONE_ROUND_SAID)
-
     def _wish_ends(self: "AgentRunner", run_id: str, cid: str | None) -> None:
         """`_forget_turn`: the turn's picks let go, and its candidates' wish where it opened none
         (`chat_candidates.ends`) - unless a later turn of the chat has begun meanwhile."""
@@ -67,10 +62,17 @@ class ChatRowsMixin:
         """What the wish asks of this answer now, in its own words (`chat_candidates.told`): after
         the user's words of the turn, where a CLI's session takes notice (`_to_say`), or - nobody
         wrote, a report woke it - at the end of its instructions. "" for any other agent. Read
-        anew at each step: it changes as they are opened and as a round ends."""
-        if "spawn_agent" not in has or not self._wish_open(ctx):
+        anew at each step: it changes as they are opened and as a round ends. In an answer to
+        another message of the user's, while a round is at work: what it looks for, and how to
+        change that (`chat_candidates.beside`)."""
+        if "spawn_agent" not in has:
             return ""
-        said = chat_candidates.told(self, ctx)
+        if self._wish_open(ctx):
+            said = chat_candidates.told(self, ctx)
+        else:
+            with self._factory() as session:
+                theirs = session.get_one(Run, ctx.run_id).by_user and self._by_words(session, ctx)
+            said = chat_candidates.beside(self, ctx.cid) if theirs else None
         return f"\n\n{chat_candidates.THIS_ANSWER.format(said=said)}" if said else ""
 
     def _wish_read(self: "AgentRunner", ctx: Ctx) -> None:
@@ -97,29 +99,42 @@ class ChatRowsMixin:
             return False
         return plan_work(session, run.id) or head.by_user and not head.users_click
 
+    async def _ways_changed(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """try_ways with `change`: in the round's own answers, or in any that may start one."""
+        with self._factory() as session:
+            its = chat_candidates.of_run(self, ctx.run_id) or self._ways_open(session, ctx)
+        if not its:
+            raise ToolError(NOT_ASKED.format(tool="try_ways"))
+        return await chat_candidates.changed(self, ctx, args.get("looks_for"))
+
     async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The try_ways tool: the round `/candidates` or `/evolve` starts, in the answer at work -
         the same checks (`chat_candidates.refused`), the same wish; said in the chat. The model is
         told what the wish asks of it (`told`): a CLI's tools stay as they were at its start. Where
-        a round is open - the user's own command started it, say - it is told the same again.
-        ToolError, in words for the user, where it cannot start."""
-        kind, count = args.get("kind"), args.get("count")
+        a round is open - the user's own command started it, say - it is told the same again, what
+        it looks for put on it (`chat_candidates.looks`). With `change` that alone is done
+        (`_ways_changed`). ToolError, in words for the user, where it cannot start."""
+        if args.get("change") is True:
+            return await self._ways_changed(ctx, args)
+        kind, count, looks_for = args.get("kind"), args.get("count"), args.get("looks_for")
         if kind not in ("candidates", "evolve"):
             raise ToolError("kind: candidates or evolve")
         if count is not None and (type(count) is not int or count < 2):
             raise ToolError("count: a whole number, 2 or more")
 
-        def one_open() -> str | None:
+        async def one_open() -> str | None:
             """That a round is open in this answer, with what it asks now; None: none is - one
             alone that is done (`ONLY_ONE`) makes way for the next."""
             if (wish := chat_candidates.of_run(self, ctx.run_id)) is None:
                 return None
-            if (now := chat_candidates.told(self, ctx)) is None:
+            if chat_candidates.told(self, ctx) is None:
                 chat_candidates._close(self, wish)
                 return None
-            return f"The round is open in this answer already: {now}."
+            heard = await chat_candidates.looks(self, wish, ctx.run_id, looks_for)
+            now = chat_candidates.told(self, ctx)
+            return f"The round is open in this answer already: {now}.{heard}"
 
-        if already := one_open():
+        if already := await one_open():
             return already
 
         def looked() -> str | None:
@@ -132,14 +147,13 @@ class ChatRowsMixin:
 
         if why := await asyncio.to_thread(looked):
             raise ToolError(why)
-        if already := one_open():  # (one more call of the same step may have started it meanwhile)
+        # (one more call of the same step may have started it meanwhile)
+        if already := await one_open():
             return already
-        chat_candidates.asked(self, ctx.run_id, ctx.cid, kind, count)
+        wish = chat_candidates.asked(self, ctx.run_id, ctx.cid, kind, count)
+        wish.looks_for = chat_candidates.criteria(looks_for)
         with self._factory() as session:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)
         what = "Evolve" if kind == "evolve" else "Candidates"
-        self._koloni_line(ctx.cid, ctx.run_id, chat_candidates.STARTED.format(what=what))
-        self._one_round_said(ctx.run_id, ctx.cid)
-        return f"{what} started: {chat_candidates.told(self, ctx)}." + (
-            chat_candidates.NO_MEASURE_SET if chat_candidates.one_round(self, ctx.run_id) else ""
-        )
+        self._koloni_line(ctx.cid, ctx.run_id, chat_candidates.started(wish))
+        return f"{what} started: {chat_candidates.told(self, ctx)}."

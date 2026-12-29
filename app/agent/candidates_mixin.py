@@ -1,12 +1,14 @@
 """A candidate of the user's `/candidates` or `/evolve` (`chat_candidates`), measured as it ends:
-the project's measure command run in its own copy (`_measure`), and KOLONİ's evidence of what it
-changed there (`_evidence`) - `CandidatesMixin`."""
+the project's measure command run in its own copy (`_measure`), once for them all on the project as
+it was before them (`_measure_start`), and KOLONİ's evidence of what each changed (`_evidence`) -
+`CandidatesMixin`."""
 
 import asyncio
 import contextlib
 import hashlib
 import json
 import logging
+import os
 import uuid
 from typing import TYPE_CHECKING
 
@@ -32,6 +34,9 @@ log = logging.getLogger(__name__)
 
 NO_MEASURE = evolve.NO_MEASURE
 MEASURE_TAIL = 10  # (lines)
+# Before what the start's run said, on its record under the candidate: it is no run of its work.
+OF_THE_START = "(KOLONİ ran this on the project as it was before the candidates.)\n"
+GONE_TRIES = 20  # (half a second apart: `_start_gone`)
 # A changed file's text is read for its lines up to so many bytes, so many files.
 # shortcut: a file past these is counted, its lines not (`Change.known`); diff in a stream if met.
 TEXT_READ = 256 * 1024
@@ -75,8 +80,61 @@ class CandidatesMixin:
     """The part of the agent runner that measures a candidate and reads its evidence."""
 
     async def _measure(self: "AgentRunner", child: Ctx) -> dict:
-        """A candidate that finished, scored: the project's measure command run in its own copy
-        - KOLONİ's call, on the candidate's record - asked about as any command of its own is
+        """A candidate that finished, scored (`_measure_in`): in its own copy."""
+        return await self._measure_in(child, self._copies.get(child.agent_id))
+
+    async def _measure_start(self: "AgentRunner", child: Ctx, copy: copies.Copy) -> dict | None:
+        """The project as it was before the candidates, scored as they are: in a worktree of its
+        own at the commit this one's branch (`copy`) began from, so with what the user had not
+        committed. The worktree and its branch go whatever comes: its end, an error, Stop. None:
+        no measure command. One that could not be made has no score, and no candidate is lost.
+        shortcut: a file git ignores that a candidate was given (`bring`) is not in it: a measure
+        that needs it fails here, which is said; bring it here too if that is met.
+        shortcut: KOLONİ killed meanwhile leaves the branch, with nothing of anyone's on it, for
+        the user to delete; put it on record if that is ever seen."""
+        commit = copy.snapshot_sha or (copy.start[1] if copy.start else None)
+        with self._factory() as session:
+            project = self._project(session, child.cid)
+            if project is None or not project.measure_command or commit is None:
+                return None
+        root = self.settings.runtime_root
+        # (not begun with an agent's id: a start would take it for that agent's copy)
+        name = copies.free(root, f"before-{child.agent_id}")
+        making = asyncio.ensure_future(
+            asyncio.to_thread(copies.make_branch, copy.project, root, name, name[:15], at=commit)
+        )
+        try:
+            made = await asyncio.shield(making)
+            return await self._measure_in(child, made, OF_THE_START)
+        except Exception as exc:
+            log.warning("run %s: the project before was not measured: %r", child.run_id, exc)
+            return {"score": None, "line": None, "exit_code": None, "why": None}
+        finally:
+            gone = asyncio.ensure_future(self._start_gone(making))
+            self._removing.add(gone)  # (to its end, whatever Stop comes meanwhile)
+            gone.add_done_callback(self._removing.discard)
+            await asyncio.shield(gone)
+
+    async def _start_gone(self: "AgentRunner", making: "asyncio.Future[copies.Copy]") -> None:
+        """`_measure_start`'s worktree taken away with its branch, once its command is gone (one
+        that could not be made left nothing: `copies.make_branch`). Tried again for a moment: on
+        Windows a killed process may hold the folder shut a little longer, and no record of this
+        branch would have the next start delete it."""
+        with contextlib.suppress(Exception):
+            made = await making
+            for _try in range(GONE_TRIES):
+                ending = self.commands.ending(made.workspace().root)
+                await self._remove_copy_later(made, ending, True)
+                if not os.path.lexists(made.root):
+                    return
+                await asyncio.sleep(0.5)
+            log.warning("the folder and branch of a start's measure stay: %s", made.root)
+
+    async def _measure_in(
+        self: "AgentRunner", child: Ctx, copy: copies.Copy | None, of: str = ""
+    ) -> dict:
+        """The project's measure command run in `copy` - KOLONİ's call, on the candidate's record
+        (`of` before what it said), asked about as any command of its own is
         (`self.commands.run`'s card, the level, the rules; never in the project). What it writes
         there is put back (`Copy.put_back`). Returns its score (None: none), the line
         it was read from, its exit code, why there is none, and its last lines.
@@ -95,7 +153,6 @@ class CandidatesMixin:
                 .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)
             )
-        copy = self._copies.get(child.agent_id)
         if not command or copy is None or message_id is None:
             return {
                 "score": None,
@@ -133,7 +190,7 @@ class CandidatesMixin:
             child.cid,
             call_id,
             status="denied" if refused else "failed" if code is None else "succeeded",
-            result=said,
+            result=of + said,
             ended_at=now(),
         )
         score = evolve.score_of(output) if code == 0 else None

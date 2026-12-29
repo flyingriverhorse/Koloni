@@ -669,12 +669,12 @@ function nextStep(all, tools = [], model = '') {
       ? toolCall(`cc1ew${messages.length}`, 'write_file', { path: 'c1e.py', content: 'x'.repeat(messages.length) })
       : say('Wrote c1e.py.')
   // ...and its Orchestrator (0.2.0): told the user asked for candidates, it opens two Coders in the background, each on a
-  // branch of its own; an answer a report wakes waits for KOLONİ's order, then takes Coder 2 in.
+  // branch of its own; an answer a report wakes waits for KOLONİ's order - its facts, with no score -, then takes Coder 2 in.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     messages.some(m => m.role === 'user' && /try it, c1e/.test(String(m.content)))
   ) {
-    const ordered = messages.findLastIndex(m => /KOLONİ's order of the 2 candidates/.test(String(m.content)))
+    const ordered = messages.findLastIndex(m => /KOLONİ's (order of|facts on) the 2 candidates/.test(String(m.content)))
     if (ordered >= 0)
       return messages.slice(ordered).some(m => m.tool_calls?.length)
         ? say('Took in Coder 2.')

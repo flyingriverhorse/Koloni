@@ -271,15 +271,29 @@ TRY_WAYS_SCHEMA = _fn(
     "Have several agents each do the whole job their own way, measured by KOLONİ, where the user "
     "asked for it or said yes to it. Call it before you open them: it starts the round and tells "
     "you what to open. kind candidates: once, the best is taken. kind evolve: round after round "
-    "until it is good enough.",
+    "until it is good enough. KOLONİ tells the user what you look for, and they may add to it.",
     {
         "kind": {"type": "string", "enum": ["candidates", "evolve"]},
+        "looks_for": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "2 to 4 short things you will look at to tell which try is best and "
+            "whether it is good enough: from what the user asked, in the user's language, each one "
+            "that can be seen to hold or not. A number the user named is one. Name what must not "
+            "get worse too.",
+        },
         "count": {
             "type": "integer",
             "description": "Optional: how many at once, where the user named a number.",
         },
+        "change": {
+            "type": "boolean",
+            "description": "Optional. true: start nothing, only put this looks_for, the whole "
+            "list, in place of the one of the round at work, because the user added or changed "
+            "something.",
+        },
     },
-    ["kind"],
+    ["kind", "looks_for"],
 )
 # ...and when: the Orchestrator's rule beside it (`LeadToolsMixin._spec_told`).
 WAYS_PROMPT = (

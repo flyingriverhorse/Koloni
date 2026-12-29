@@ -11,7 +11,7 @@ needs them. Start with the smallest way that fits: each extra agent means more m
 | a certain role, or a certain order | **Say so in your message** | Each agent's calls |
 | to see the plan before anything changes | **Plan first** | One planning pass more |
 | the same job tried several ways, the best kept | [**Candidates**](../use/candidates.md) (`/candidates`, or say it so) | 2 to 5 agents' work |
-| tries round after round until a score is reached | **Evolve** (`/evolve`, or say it so) | 2 to 5 agents' work, in up to four rounds |
+| tries round after round, until what you asked for holds | **Evolve** (`/evolve`, or say it so) | 2 to 5 agents' work, in up to four rounds |
 | a question thought through, nothing changed | [**A discussion**](discussions.md) | More than the talk looks: each speaker's work so far is sent again at each step |
 | jobs done while you are away | **A message**: "do these, I'm going" ([how](../automation/overnight.md)) | Set a token limit first |
 | a list worked through in order | [**To-do**](../automation/todo.md) | The agents of each task |
@@ -41,9 +41,9 @@ first, then have a Coder build it, then a Tester try the screens".
 discuss it. Nothing changes. Set its token limit first.
 
 **"Make this function faster, and keep the fastest version."** `/evolve make this function faster`. Set a **Measure
-command** first ([Project page](../use/project-page.md#tests-and-git)): the last line it prints is a score from 0 to 100.
-Without one, Evolve runs a single round. After each round the Orchestrator looks at the scores and goes on or takes the best;
-four rounds is the most, unless you set another number. That can be a dozen agents or more, the most expensive way on this page ([Example](../examples/candidates.md)).
+command** first ([Project page](../use/project-page.md#tests-and-git)): the last line it prints is a score from 0 to 100, said
+for each try and for your project before them. Without one, the Orchestrator goes by what it looks for alone. After each round it goes on or
+takes the best; four rounds is the most, unless you set another number. That can be a dozen agents or more, the most expensive way on this page ([Example](../examples/candidates.md)).
 
 **"Update the dependencies, tidy the docs, and add tests to the parser - I'm going out."** Say it as it is and go. Leave
 KOLONİ running ([Example](../examples/long-job.md)).

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app.agent import asks_open, candidates_plans, plan_document
+from app.agent.chat_candidates import ROUND_WHY
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
@@ -142,7 +143,15 @@ class PlanningMixin:
         with self._factory() as session:
             if self._by_words(session, ctx):
                 schemas.append(AGREE_FIRST_SCHEMA)
-                schemas += [TRY_WAYS_SCHEMA] if self._opens_agents(ctx) else []
+                if self._opens_agents(ctx):
+                    schemas.append(TRY_WAYS_SCHEMA)
+                    # (in every such answer, for an evolve begun or read later in it: a CLI's tools
+                    # stay as they were at its start)
+                    for one in (s["function"] for s in schemas):
+                        if one["name"] == "spawn_agent":
+                            one["parameters"]["properties"]["round_why"] = ROUND_WHY
+        if candidates_plans.of(self, ctx.run_id):  # (to say what it looks for in the plans)
+            schemas.append(TRY_WAYS_SCHEMA)
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The agree_first tool: `way` "plan" puts `plan` on the approval card (`_plan_on_card`),

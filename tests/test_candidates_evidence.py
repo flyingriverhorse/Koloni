@@ -55,6 +55,18 @@ def test_a_candidates_line_says_its_change_and_its_new_tests():
     assert candidates.said(candidates.evidence_of(changes)) == "2 files, +4 −0; new test files: 1"
 
 
+def test_a_job_of_texts_alone_has_its_lines_counted():
+    notice = Change("duyuru.md", False, False, None, "one\ntwo\n")
+    plan = Change("plan.md", True, False, "old\n", "new\n")
+    assert candidates.said(candidates.evidence_of([notice, plan])) == "2 files, +3 −1"
+    code = Change("a.py", False, False, None, "x = 1\n")  # (with code among them: the code's alone)
+    assert candidates.said(candidates.evidence_of([notice, plan, code])) == "3 files, +1 −0"
+    picture = Change("plan.png", False, False, None, None)
+    assert (
+        candidates.said(candidates.evidence_of([notice, picture])) == "2 files, lines not counted"
+    )
+
+
 def test_changed_nothing_and_no_evidence_are_said_so():
     assert candidates.said(candidates.evidence_of([], nothing=True)) == "changed nothing"
     assert candidates.said(None) == ""
@@ -130,7 +142,7 @@ def test_a_renamed_test_file_reads_as_deleted_and_new_as_the_guide_says():
         Change("tests/test_new.py", False, False, None, TEST_FILE),
     ]
     assert candidates.said(candidates.evidence_of(moved)) == (
-        "2 files, +0 −0; new test files: 1; it deleted a test file: tests/test_old.py"
+        "2 files, +6 −6; new test files: 1; it deleted a test file: tests/test_old.py"
     )
 
 

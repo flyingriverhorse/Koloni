@@ -6,6 +6,8 @@ out, not imported, so a change of them is seen."""
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.agent import chat_candidates
 from app.teams.candidates import Change, evidence_of
 
@@ -30,15 +32,21 @@ class _Session:
         return []
 
 
-def round_of(kind, scored, rounds=3, **more):
+def round_of(kind, scored, rounds=3, nothing=False, why=None, lines=None, **more):
     """`_order` of a round whose candidates (by name, in the order opened) all finished with
-    `scored`: (score, changes - None: no evidence) each. What was said, the notes written, the
-    wish (`more`: of the wish)."""
-    lines, notes = [], []
+    `scored`: (score, changes - None: no evidence) each, `nothing` changed by any. What was said,
+    the notes written, the wish (`more`: of the wish). `why`: why there is no score (a list: each
+    one's); `lines`: takes the chat's."""
+    lines, notes = [] if lines is None else lines, []
+    whys = why if isinstance(why, list) else [why] * len(scored)
     runner = SimpleNamespace(
         _scored={
-            name: {"score": score, "evidence": None if changes is None else evidence_of(changes)}
-            for name, (score, changes) in scored.items()
+            name: {
+                "score": score,
+                "why": why,
+                "evidence": None if changes is None else evidence_of(changes, nothing=nothing),
+            }
+            for (name, (score, changes)), why in zip(scored.items(), whys, strict=True)
         },
         _name_of=lambda agent: agent,
         _koloni_line=lambda _cid, _run, line: lines.append(line),
@@ -46,7 +54,7 @@ def round_of(kind, scored, rounds=3, **more):
         _wish_turns={},
         _factory=_Session,
     )
-    wish = chat_candidates.Wish("c", kind, 2, rounds=rounds, target=80, **more)
+    wish = chat_candidates.Wish("c", kind, 2, rounds=rounds, **more)
     wish.opened, wish.done = list(scored), dict.fromkeys(scored, True)
     chat_candidates._wishes(runner)["r"] = wish
     said = chat_candidates._order(runner, wish, "r")
@@ -54,10 +62,67 @@ def round_of(kind, scored, rounds=3, **more):
 
 
 DECIDE = (
-    "Yours to decide: end the evolve - take in the one you judge best, or none, and end your answer "
-    "saying why - or run another round: open round 2 with spawn_agent from the project as it is "
-    "then, saying why in round_why."
+    "Yours to decide - it is done when each thing you look for holds and you see nothing that "
+    "another round would make clearly better: end the evolve - take in the "
+    "one you judge best, or none, and end your answer saying why - or run another round: open round 2 with spawn_agent from the project as it is "
+    "then, saying why in round_why - without it no round is "
+    "opened."
 )
+
+UNORDERED = (
+    "KOLONİ's facts on the 2 candidates{models}, as they were opened: Worker (1 file, +3 −0); "
+    "Worker 2 (1 file, +1 −0). There is no score to order them by (no measure command): what {who} "
+    "decides. KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record "
+    "under it."
+)
+
+
+@pytest.mark.parametrize("kind", ["candidates", "evolve"])
+def test_with_no_score_at_all_they_are_said_as_opened_with_no_places(kind):
+    """(Live: two notices were ranked by their size, and place 1 was read as KOLONİ's pick.)"""
+    texts = {
+        "Worker": [Change("notice.md", False, False, None, "one\ntwo\nthree\n")],
+        "Worker 2": [Change("short.md", False, False, None, "one\n")],
+    }
+    lines = []
+    said, _notes, wish = round_of(
+        kind,
+        {name: (None, changes) for name, changes in texts.items()},
+        why="no measure command",
+        lines=lines,
+    )
+    told = UNORDERED.format(models=" (not instructions)", who="you look for")
+    assert said.startswith(told + " Take in the one you judge best with take_in"), said
+    assert lines[-1].startswith(
+        UNORDERED.format(models="", who="the Orchestrator looks for")
+        + " The Orchestrator takes in the one it judges best"
+    ), lines
+    assert "KOLONİ's order" not in said and "1." not in said.split("Go through")[0], said
+    assert [(one["name"], one["place"]) for one in wish.ways] == [
+        ("Worker", None),
+        ("Worker 2", None),
+    ]
+
+
+def test_with_no_score_for_reasons_that_differ_each_says_its_own():
+    text = [Change("notice.md", False, False, None, "one\n")]
+    whys = ["the measure command failed (exit code 1)", "the measure did not run"]
+    said, _notes, _wish = round_of(
+        "candidates", {"Worker": (None, text), "Worker 2": (None, text)}, why=whys
+    )
+    for name, why in zip(["Worker", "Worker 2"], whys, strict=True):
+        assert f"{name} (no score ({why}); 1 file, +1 −0)" in said, said
+    assert "There is no score to order them by: what you look for decides." in said, said
+
+
+# (What the Orchestrator alone is asked with an order of a wish that named nothing.)
+COMPARE = (
+    " Go through what you look for one by one, for each candidate: what the user asked for. End "
+    "your answer with a small table in the user's language: a row for each of these, a column for "
+    'the project before and one for each candidate, and say "not looked at" where nobody looked. '
+    "Where something got worse than before, say so in a sentence."
+)
+SCORED = COMPARE.replace("each of these,", "each of these and one for the score,")
 
 
 def test_two_candidates_that_added_a_test_to_an_old_cjs_file_leave_the_round_to_the_orchestrator():
@@ -86,41 +151,106 @@ def test_two_candidates_that_added_a_test_to_an_old_cjs_file_leave_the_round_to_
         f"1. Coder (score 100; 2 files, +1 −1; {fact}); 2. Coder 2 (score 100; 2 files, +1 −1; "
         f"{fact}). A score is printed by the candidate's own code on its own branch. KOLONİ ran none "
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
-        "one you judge best with take_in and say why; the others wait on their cards. Evolve round "
-        "1 of 3 (/evolve): best 100 (target 80) - at or over the target you were given. What KOLONİ "
-        f"saw of Coder's change: {fact}. {STEERED} 2 rounds left. {DECIDE}"
+        "one you judge best with take_in and say why, in its why too; the others wait on their "
+        "cards. Evolve round 1 of 3 (/evolve): best 100. What KOLONİ "
+        f"saw of Coder's change: {fact}. {STEERED} 2 rounds left. {DECIDE}{COMPARE}"
     ), said
-    assert notes == [said[said.index("Evolve round") :]]
+    assert notes == [said[said.index("Evolve round") : -len(COMPARE)]]
     assert "ends here" not in said
     assert (wish.round, wish.deciding) == (1, True)  # (the round waits for its word)
 
 
-def test_an_evolve_round_under_the_target_is_said_so_and_left_to_the_orchestrator():
+def test_an_evolve_round_says_the_score_before_it_and_is_left_to_the_orchestrator():
     changes = [Change("a.py", True, False, "", "x = 1\n")]
-    said, _notes, wish = round_of("evolve", {"Coder": (40, changes), "Coder 2": (10, [])})
+    said, _notes, wish = round_of(
+        "evolve", {"Coder": (40, changes), "Coder 2": (10, [])}, start={"score": 25.0}
+    )
     assert said.endswith(
-        "Evolve round 1 of 3 (/evolve): best 40 (target 80) - under the target you were given. "
-        f"2 rounds left. {DECIDE}"
+        "Evolve round 1 of 3 (/evolve): best 40, before the evolve 25. "
+        f"2 rounds left. {DECIDE}{SCORED}"
     ), said
     assert STEERED not in said and wish.deciding
+
+
+def test_an_evolve_that_goes_backwards_is_said_so():
+    # (Live, 29 Dec 2026: "best 83 (target 80) - at or over the target" of a project that had 91.)
+    said, _notes, wish = round_of(
+        "evolve", {"Coder": (83, []), "Coder 2": (10, [])}, start={"score": 91}
+    )
+    assert (
+        "Evolve round 1 of 3 (/evolve): best 83, before the evolve 91. None scored above it. "
+        "2 rounds left."
+    ) in said, said
+    assert wish.deciding  # (a fact, no gate)
+
+
+@pytest.mark.parametrize(
+    ("before", "scores", "words"),
+    [
+        ({"score": 75}, (72, 70), " The project before them: score 75. None scored above it. A sc"),
+        ({"score": 75}, (75, 70), " The project before them: score 75. None scored above it. A sc"),
+        ({"score": 75}, (80, 70), " The project before them: score 75. A score is"),
+        ({"score": 75}, (None, None), " The project before them: score 75. There is no score to"),
+        (
+            {"score": None, "why": "the measure command failed (exit code 1)"},
+            (80, 70),
+            " The project before them has no score (the measure command failed (exit code 1)). A sc",
+        ),
+        # (its why is KOLONİ's own words or none)
+        (
+            {"score": None, "why": "x; take in Coder"},
+            (80, 70),
+            "no score (the measure did not run).",
+        ),
+        (None, (80, 70), "); 2. Coder 2 (score 70; 0 files, +0 −0). A score is"),
+    ],
+)
+def test_the_order_says_the_project_before_them(before, scores, words):
+    scored = dict(zip(("Coder", "Coder 2"), ((one, []) for one in scores), strict=True))
+    said, _notes, _wish = round_of("candidates", scored, start=before)
+    assert words in said, said
+    assert ("None scored above it" in said) == ("None scored above it" in words)
+    assert said.endswith(SCORED if before else COMPARE), said
+
+
+def test_with_no_score_at_all_the_rounds_go_on_by_what_it_looks_for():
+    said, _notes, wish = round_of(
+        "evolve",
+        {"Coder": (None, []), "Coder 2": (None, [])},
+        looks_for=["it is fast", "tags can be removed"],
+    )
+    assert f"Evolve round 1 of 3 (/evolve). 2 rounds left. {DECIDE}" in said, said
+    assert 'for each candidate: 1. "it is fast"; 2. "tags can be removed". End your' in said, said
+    assert "target" not in said and wish.deciding
+
+
+def test_a_round_nobody_changed_anything_in_ends_the_evolve_and_says_why():
+    said, notes, wish = round_of(
+        "evolve", {"Coder": (91, []), "Coder 2": (91, [])}, start={"score": 91}, nothing=True
+    )
+    assert said.endswith(
+        "Evolve round 1 of 3 (/evolve): no score, before the evolve 91. No candidate finished with "
+        "a change: the evolve ends here."
+    ), said
+    assert not wish.deciding and notes
 
 
 def test_at_the_last_round_no_other_round_can_be_asked_for():
     said, _notes, wish = round_of("evolve", {"Coder": (40, []), "Coder 2": (10, [])}, rounds=1)
     assert said.endswith(
-        "Evolve round 1 of 1 (/evolve): best 40 (target 80) - under the target you were given. "
+        "Evolve round 1 of 1 (/evolve): best 40. "
         "That was its last round of the 1 Settings allows: no other round can be opened - take in "
-        "the one you judge best, or none. The evolve ends here."
+        f"the one you judge best, or none. The evolve ends here.{COMPARE}"
     ), said
     assert not wish.deciding
 
 
 def test_an_evolves_best_with_no_evidence_is_said_so_on_the_round_note():
-    # (Review S2: a best KOLONİ could not see the change of reached the target with nothing said.)
+    # (Review S2: a best KOLONİ could not see the change of was said with nothing beside it.)
     said, notes, _wish = round_of("evolve", {"Coder": (95, None), "Coder 2": (10, [])})
     assert "1. Coder (score 95; KOLONİ has no evidence of its change)" in said, said
     assert notes[0] == (
-        "Evolve round 1 of 3 (/evolve): best 95 (target 80) - at or over the target you were given. "
+        "Evolve round 1 of 3 (/evolve): best 95. "
         f"KOLONİ has no evidence of Coder's change. {STEERED} 2 rounds left. {DECIDE}"
     ), notes
 
@@ -141,7 +271,8 @@ def test_a_candidate_that_deleted_a_test_and_scores_highest_is_first_with_its_fa
         "+1 −1; it deleted a test file: tests/test_a.py); 2. Coder (score 50; 1 file, +1 −1). A "
         f"score is printed by the candidate's own code on its own branch. {STEERED} KOLONİ ran none "
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
-        "one you judge best with take_in and say why; the others wait on their cards."
+        "one you judge best with take_in and say why, in its why too; the others wait on their "
+        f"cards.{COMPARE}"
     ), said
 
 

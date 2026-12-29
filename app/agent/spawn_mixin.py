@@ -997,6 +997,7 @@ class SpawnMixin(OpenHereMixin):
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)
             await self._start_with_others(call_id)
+            chat_candidates.goes_on(self, child, earlier.agent_id)
             status, result = await self._see_through(ctx, child, started=lambda: ran.append(True))
         finally:
             if not ran:  # (stopped before it started: no copy, so no branch, for it)
@@ -1315,7 +1316,8 @@ class SpawnMixin(OpenHereMixin):
         named, made = self._on_branch.get(child.agent_id, ""), None
         if named:
             made = await self._working_copy(child, child.agent_id)
-        left = self._unsaid[child.agent_id] = self._bring_said(child)
+        left = chat_candidates.no_round(self, child, self._bring_said(child))
+        self._unsaid[child.agent_id] = left
         if told is not None and not told.done():
             here = self._no_place_told(child, child, keep=True)
             with self._factory() as session:

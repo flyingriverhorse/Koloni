@@ -51,6 +51,11 @@ TAKE_IN_SCHEMA = _fn(
             "(first line) and body (the rest). The user's where they gave one, else one line that "
             "says what the work does. " + PR_WORDS,
         },
+        "why": {
+            "type": "string",
+            "description": "Optional, where you chose between candidates: why this one, in one "
+            "plain sentence in the user's language.",
+        },
     },
     ["agent"],
 )

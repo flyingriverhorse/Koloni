@@ -774,6 +774,19 @@ test('a step tried several ways: a row for each, a score only where one was meas
     'Coder 2 taken, 91',
   )
   expect(over([taken('Coder 2', 'applied', tried(null))])).toBe('Coder 2 taken')
+  // The Orchestrator's reason, and the project before them: a lower number then reads right.
+  const typed = 'in the other, typing a date erased its day'
+  const record = (score: number, why?: string) => ({ waits: false, tried: { ...tried(score).tried, before: 91, why } })
+  const chosen = [taken('Coder', 'interrupted', record(77)), taken('Coder 2', 'applied', record(69, typed))]
+  expect(over(chosen)).toBe(`Coder 2 taken, 69: ${typed}`)
+  const box = mapOf(planWork([trying('completed')], tries(names, 1, 5), { merges: chosen })).box(2)
+  expect(box.said).toBe(box.line)
+  expect(box.tries.map(one => [one.name, one.score])).toEqual([
+    ['Before', 91],
+    ['Coder', 77],
+    ['Coder 2', 69],
+    ['Coder 3', null],
+  ])
   expect(over([taken('Coder', 'discarded', tried(84))])).toBe('None taken')
 })
 

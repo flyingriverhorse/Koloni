@@ -154,7 +154,7 @@ def test_a_cli_answer_that_reads_an_evolves_round_may_open_the_next(cli_chat):
     until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
     runner = client.app.state.runner
     # (a round of its, over after its answer, that waits for the Orchestrator's word)
-    wish = chat_candidates.Wish(cid, "evolve", 2, rounds=3, runs={run_id}, over={run_id})
+    wish = chat_candidates.Wish(cid, "evolve", 2, rounds=3, runs={run_id})
     wish.opened, wish.done, wish.deciding = ["one"], {"one": True}, True
     chat_candidates._wishes(runner)[run_id] = wish
     with client.app.state.session_factory() as session:  # (a plan of it waits for the user)

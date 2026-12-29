@@ -132,7 +132,9 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
 // sent after (`push_ask.NOT_PUSHED`), a force push that dropped commits of the remote's branch (`push_ask.DROPPED_LINE`,
 // `DROPPED_REACHED`) - and the Orchestrator's word on an /evolve: another round, or its end
-// (`chat_candidates.ROUND_OPENED`, `EVOLVE_ENDED`, `EVOLVE_CUT`). (An old chat's "…recipe was not used…" line is
+// (`chat_candidates.ROUND_OPENED`, `EVOLVE_ENDED`, `EVOLVE_CUT`) - and what candidates are compared by, which the user
+// may change while they work (`STARTED`, `LOOKS`, `LOOKS_NOW`), and KOLONİ's word on a round of them, whose cards wait
+// (`ORDER`, `UNORDERED`, `ONE_OF_ROUND`), or that none was opened (`NOT_OPENED`, `OTHERS_OPENED`). (An old chat's "…recipe was not used…" line is
 // folded as any other.)
 const UNFOLDED = [
   /^Not pushed: /,
@@ -143,6 +145,11 @@ const UNFOLDED = [
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
+  /^(Candidates|Evolve) started by the Orchestrator\./,
+  /^(The Orchestrator looks for|What it looks for now): /,
+  /^KOLONİ's (order of|facts on) the \d+ candidates?\b/,
+  /^This round had 1 candidate: /,
+  /^Candidates were not opened in this answer: /,
   /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
   /^Evolve ended after round \d+ of \d+/,
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)

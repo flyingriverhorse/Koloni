@@ -114,10 +114,10 @@ class Change(NamedTuple):
 
 class Evidence(TypedDict):
     """KOLONİ's evidence of one candidate. `changed`: files, and code lines added and removed -
-    tests and documents apart (None: not all read). `new_tests`: test files it made. `facts`: the
-    sentences of `facts_of`. `steered`: one of them is of the tests, what steers them or what the
-    measure runs - the order then says the score may be the candidate's own doing. `nothing`: it
-    changed nothing."""
+    tests and documents apart, but where it changed no code every file's (None: not all read).
+    `new_tests`: test files it made. `facts`: the sentences of `facts_of`. `steered`: one of them
+    is of the tests, what steers them or what the measure runs - the order then says the score may
+    be the candidate's own doing. `nothing`: it changed nothing."""
 
     changed: dict
     new_tests: int
@@ -206,6 +206,8 @@ def evidence_of(
     """A candidate's evidence from what it changed (`changes`). `nothing`: it changed nothing.
     `measured`: the changed files the measure command names."""
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
+    # (a job of texts or tests alone: live, a new notice of 13 lines was said as "+0 −0")
+    code = code or changes
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     facts, steered = facts_of(changes, measured)
     return {
@@ -260,7 +262,7 @@ def gate(one: Candidate) -> str | None:
 
 
 def _size(found: Evidence | None) -> float:
-    """Its code change's lines (test files and documents not counted); not counted: the most."""
+    """The lines of its change, as `evidence_of` counts them; not counted: the most."""
     plus = found and found["changed"]["plus"]
     minus = found and found["changed"]["minus"]
     return float("inf") if plus is None or minus is None else plus + minus
