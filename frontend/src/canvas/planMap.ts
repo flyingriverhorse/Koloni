@@ -35,6 +35,10 @@ export interface Try {
   score: number | null
   atWork: boolean
   taken: boolean
+  /** Of the one taken: why, in the Orchestrator's words. */
+  why?: string | null
+  /** Not a way but the project before them, with its score: the first of the rows. */
+  before?: boolean
 }
 
 /** An agent of a step: a box of its own, hanging under the step's. */
@@ -274,13 +278,16 @@ function triesOf(of: Reading, step: Step, rounds: Agent[][]): Pick<StepData, 'li
       score: tried?.score ?? null,
       atWork: AT_WORK.has(agent.status),
       taken: !!taken,
+      why: taken?.taken?.tried?.why,
     }))
   const best = Math.max(...measured.flatMap(one => one.score ?? []))
+  const before = measured.findLast(one => one.before != null)?.before
+  const was = before == null ? [] : [{ name: 'Before', score: before, atWork: false, taken: false, before: true }]
   // (The one taken is always among those shown.)
   const shown = [...rows].sort((a, b) => Number(b.taken) - Number(a.taken)).slice(0, ROWS)
   return {
     line: triedLine(rows, step.status === 'completed', now.origin.try_round!, measured[0]?.rounds ?? 1, best),
-    tries: rows.filter(row => shown.includes(row)),
+    tries: [...was, ...rows.filter(row => shown.includes(row))],
     more: rows.length - shown.length,
   }
 }
@@ -290,7 +297,7 @@ export const points = (score: number) => String(Math.round(score * 100) / 100)
 function triedLine(rows: Try[], over: boolean, round: number, most: number, best: number): string {
   const taken = rows.find(row => row.taken)
   if (taken && !rows.some(row => row.atWork))
-    return `${taken.name} taken${taken.score === null ? '' : `, ${points(taken.score)}`}`
+    return `${taken.name} taken${taken.score === null ? '' : `, ${points(taken.score)}`}${taken.why ? `: ${taken.why}` : ''}`
   if (over) return 'None taken'
   if (most > 1) return `Round ${round} of ${most}${best > -Infinity ? `, best ${points(best)}` : ''}`
   return `Tries ${plural(rows.length, 'way')}`

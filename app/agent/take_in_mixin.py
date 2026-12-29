@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import func, select
 
 from app import git
-from app.agent import branch_rows, card_closed, on_top, waiting
+from app.agent import branch_rows, card_closed, chat_candidates, on_top, waiting
 from app.agent.bring_mixin import HELD_BROUGHT, brought_back
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
@@ -1038,14 +1038,17 @@ class TakeInMixin(TakeInWaysMixin):
     def _take_in_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_lead_offered`'s part: take_in, where the turn takes work in (`_takes_in`)."""
         if self._take_in_here(ctx):
-            schemas.append(TAKE_IN_SCHEMA)
+            with self._factory() as session:
+                cards = [card for card, _agent in _waiting(session, ctx.cid)]
+            schemas.append(chat_candidates.choosing(self, ctx, TAKE_IN_SCHEMA, cards))
 
     async def _take_in_call(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
-        ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`); no
-        other argument is read. ToolError where not offered, no `agent`, or a `way` that is none."""
+        ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`);
+        `why`: of a candidate it chose (`chat_candidates.chosen`); no other argument is
+        read. ToolError where not offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")
@@ -1062,6 +1065,7 @@ class TakeInMixin(TakeInWaysMixin):
                 return answer
             said, told = self._said_theirs(ctx, said)
             answer = await self._take_kept(ctx, merge_id, said, way, call_id, message)
+            chat_candidates.chosen(self, ctx, merge_id, args.get("why"))
             return answer if answer.startswith("WAITS") else answer + told  # (WAITS: no record)
 
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:

@@ -11831,9 +11831,13 @@ export interface components {
         /**
          * TriedOut
          * @description One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-         *     command printed (None: none), and its round of how many there may be.
+         *     command printed (None: none), and its round of how many there may be. `before`: the project's
+         *     score before them, where it was measured; `why`: of the one taken in, the Orchestrator's reason
+         *     in its own words - masked, on one line, cut: model text, never markup.
          */
         TriedOut: {
+            /** Before */
+            before?: number | null;
             /**
              * Round
              * @default 1
@@ -11846,6 +11850,8 @@ export interface components {
             rounds: number;
             /** Score */
             score?: number | null;
+            /** Why */
+            why?: string | null;
         };
         /**
          * TryIn

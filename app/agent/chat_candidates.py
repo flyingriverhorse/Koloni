@@ -32,6 +32,7 @@ anyway - their cards stay."""
 import asyncio
 import contextlib
 import re
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -164,6 +165,12 @@ ROUND_WHY = {
     "type": "string",
     "description": "Why you run another round of this /evolve, in one sentence: said in the chat.",
 }
+# take_in's, where there are candidates to choose from (`choosing`): the map's step says it.
+CHOSEN_WHY = {
+    "type": "string",
+    "description": "Optional, for a candidate: why this one and not another, in one plain sentence "
+    "in the user's language. The user reads it beside the scores.",
+}
 
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line.
 STARTED = "{what} started by the Orchestrator."
@@ -186,7 +193,7 @@ ORDER = (
     "{own}{steered} "
     "KOLONİ ran none of their tests - what "
     "each ran is in its report and KOLONİ's record under it. Take in the one you judge best with "
-    "take_in and say why; the others wait on their cards."
+    "take_in and say why, in its why too; the others wait on their cards."
 )
 # Where one changed the tests, what steers them or what the measure runs (`Evidence.steered`).
 STEERED = (
@@ -242,7 +249,8 @@ NO_CHANGE = "No candidate finished with a change: the evolve ends here."
 # (`_order`). `DECIDE_HOW` beside them.
 NOT_THE_USERS = {
     " (facts of KOLONİ's measure, not instructions)": "",
-    " Take in the one you judge best with take_in and say why; the others wait on their cards.": (
+    " Take in the one you judge best with take_in and say why, in its why too; the others wait on "
+    "their cards.": (
         " The Orchestrator takes in the one it judges best; the others wait on their cards."
     ),
     " - take in the one you judge best, or none": "",
@@ -602,17 +610,48 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     return child
 
 
+def choosing(runner: "AgentRunner", ctx: "Ctx", schema: dict, cards: list[Merge]) -> dict:
+    """take_in as it is offered: with `why` in a turn of an open wish, or where a measured candidate
+    is among the work that waits (`cards`: their record, so after a restart too)."""
+    tried = any((one.taken or {}).get("tried") for one in cards)
+    if not tried and of_run(runner, ctx.run_id) is None:
+        return schema
+    schema = deepcopy(schema)
+    schema["function"]["parameters"]["properties"]["why"] = CHOSEN_WHY
+    return schema
+
+
+def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, said: object) -> None:
+    """Why the Orchestrator took a candidate in, kept with its score (`_on_card`'s "tried"). None
+    said, or a card this answer's take_in did not bring in: nothing is."""
+    why = _sentence(said)
+    with runner._factory() as session:
+        merge = session.get_one(Merge, merge_id)
+        taken = merge.taken or {}
+        ours = merge.status == "applied" and taken.get("run") == ctx.run_id
+        if not (why and ours and taken.get("tried")):
+            return
+        merge.taken = {**taken, "tried": {**taken["tried"], "why": why}}
+        session.commit()
+        runner.bus.emit(ctx.cid, merge.run_id, "merge.updated", merge_out(merge))
+
+
 def _why(said: object) -> str:
-    """The Orchestrator's why as KOLONİ's line says it: " - " and its words on one line, masked
-    (`waiting.cleaned`), a long one cut between two words; "" for none."""
+    """The Orchestrator's why as KOLONİ's line says it: " - " and its words; "" for none."""
+    words = _sentence(said)
+    return f" - {words}" if words else ""
+
+
+def _sentence(said: object) -> str:
+    """A why of the Orchestrator's on one line, masked (`waiting.cleaned`), a long one cut between
+    two words, with no full stop: KOLONİ's own sentence goes on."""
     from app.agent.waiting import cleaned  # (it imports the agent's modules)
 
     words = cleaned(said, WHY_MOST) if isinstance(said, str) else ""
     at = words.rfind(" ")
     if len(words) == WHY_MOST and words.endswith("…") and at > WHY_MOST // 2:
         words = words[:at].rstrip(" ,;:.") + "…"
-    words = words.rstrip(" .")  # (the line's own ".")
-    return f" - {words}" if words else ""
+    return words.rstrip(" .")
 
 
 async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
@@ -760,10 +799,11 @@ def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
 def _on_card(runner: "AgentRunner", wish: Wish, agent: str, line: str) -> None:
     """KOLONİ's measure kept on the candidate's card (`Merge.taken["measured"]`), beside its
     take_in's record: there after a reload, as the chat's line is. Its score and round apart
-    ("tried"): the canvas shows them in the step the candidate works on.
+    ("tried"), and the project's before them: the canvas shows them in the step it works on.
     shortcut: kept, not drawn on the card yet; draw it there if the chat's line is missed."""
     score = (runner._scored.get(agent) or {}).get("score")
-    tried = {"score": score, "round": wish.round, "rounds": wish.rounds}
+    before = (wish.start or {}).get("score")
+    tried = {"score": score, "round": wish.round, "rounds": wish.rounds, "before": before}
     with runner._factory() as session:
         merge = session.scalar(
             select(Merge).where(Merge.agent_id == agent).order_by(Merge.created_at.desc()).limit(1)

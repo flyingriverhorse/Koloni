@@ -337,7 +337,7 @@ when space is short. Press the box again or press **Escape** to close the panel 
 - Answer a waiting question here just as you would in the chat. See who worked on the step, which model each agent used
   and why, how long it took, what it and the Orchestrator said to each other, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
 - For several tries, compare the files, times and any scores, including earlier **Evolve** rounds. The panel marks the work
-  taken in and shows the Orchestrator’s words when recorded with the decision.
+  taken in and shows why the Orchestrator chose it, or its words in the chat then, where they are on record.
 - While an agent works, **Open** its inspector, **Tell it something** or **Stop** just that agent. When it finishes,
   open its **report**.
 - **Change it** and **Leave it out** are for a step that waits, **Do it again** for one that is done, and **Do it after all**

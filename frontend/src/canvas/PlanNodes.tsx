@@ -1,4 +1,4 @@
-import { Check, Circle, Robot, X } from '@phosphor-icons/react'
+import { Check, Circle, ClockCounterClockwise, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
@@ -106,10 +106,16 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
   )
 }
 
-/** One of the ways a step was tried: its score only where KOLONİ measured one. */
+/** One of the ways a step was tried, or the project before them: its score only where KOLONİ measured one. */
 const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
   <span className={`step-try${over && !one.taken ? ' step-try-left' : ''}`}>
-    {one.taken ? <Check size={12} weight="bold" aria-hidden /> : <Robot size={12} aria-hidden />}
+    {one.taken ? (
+      <Check size={12} weight="bold" aria-hidden />
+    ) : one.before ? (
+      <ClockCounterClockwise size={12} aria-hidden />
+    ) : (
+      <Robot size={12} aria-hidden />
+    )}
     <span>{one.name}</span>
     <span className="step-time">{one.score === null ? (one.atWork ? 'at work' : '') : scored(one.score)}</span>
   </span>

@@ -156,7 +156,12 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
         assert f"KOLONİ measured {name}'s work on its branch: score {size}" in "\n".join(lines), (
             lines
         )
-        assert merge_out(found[name])["taken"]["tried"] == {"score": size, "round": 1, "rounds": 1}
+        assert merge_out(found[name])["taken"]["tried"] == {
+            "score": size,
+            "round": 1,
+            "rounds": 1,
+            "before": 1,
+        }
         # ...and an open page is told, not only one loaded again.
         with client.app.state.session_factory() as session:
             told = [

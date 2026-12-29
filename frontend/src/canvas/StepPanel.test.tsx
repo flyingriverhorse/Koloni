@@ -203,6 +203,12 @@ test('all tries including earlier rounds keep their own model, times, files, sco
   expect(panel()).toHaveTextContent('Two’s work taken in')
   fireEvent.click(button(/a.py/))
   expect(useApp.getState().filesAt.key).toBe('copy:One/a.py')
+  // The reason it gave as it took the work in stands whole, as text alone.
+  cleanup()
+  const why = `in the other, typing a date erased its day <b>and</b> ${'month, '.repeat(20)}the end`
+  state.merges[1].taken!.tried!.why = why
+  show(state) // (the step is still the one that is open)
+  expect(panel().querySelectorAll('.step-way')[1]).toHaveTextContent(`Orchestrator · ${why}`)
 })
 
 test('a question passed on by the Orchestrator uses the chat’s choices and Submit', async () => {

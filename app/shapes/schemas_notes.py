@@ -1,10 +1,10 @@
-"""What the chat's page draws of KOLONİ's own notes: a sub-agent's question to the Orchestrator, and
-GitHub's checks it watches."""
+"""What the chat's page draws of KOLONİ's own notes: a sub-agent's question to the Orchestrator,
+GitHub's checks it watches, and its measure of a candidate."""
 
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class QuestionNoteOut(BaseModel):
@@ -49,3 +49,16 @@ class CiWatchOut(BaseModel):
     done: int | None
     total: int | None
     created_at: datetime
+
+
+class TriedOut(BaseModel):
+    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
+    command printed (None: none), and its round of how many there may be. `before`: the project's
+    score before them, where it was measured; `why`: of the one taken in, the Orchestrator's reason
+    in its own words - masked, on one line, cut: model text, never markup."""
+
+    score: float | None = None
+    round: int = 1
+    rounds: int = 1
+    before: float | None = Field(None, exclude_if=lambda value: value is None)
+    why: str | None = Field(None, exclude_if=lambda value: value is None)

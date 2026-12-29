@@ -100,8 +100,8 @@ def test_two_candidates_that_added_a_test_to_an_old_cjs_file_leave_the_round_to_
         f"1. Coder (score 100; 2 files, +1 −1; {fact}); 2. Coder 2 (score 100; 2 files, +1 −1; "
         f"{fact}). A score is printed by the candidate's own code on its own branch. KOLONİ ran none "
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
-        "one you judge best with take_in and say why; the others wait on their cards. Evolve round "
-        "1 of 3 (/evolve): best 100. What KOLONİ "
+        "one you judge best with take_in and say why, in its why too; the others wait on their "
+        "cards. Evolve round 1 of 3 (/evolve): best 100. What KOLONİ "
         f"saw of Coder's change: {fact}. {STEERED} 2 rounds left. {DECIDE}{COMPARE}"
     ), said
     assert notes == [said[said.index("Evolve round") : -len(COMPARE)]]
@@ -220,7 +220,8 @@ def test_a_candidate_that_deleted_a_test_and_scores_highest_is_first_with_its_fa
         "+1 −1; it deleted a test file: tests/test_a.py); 2. Coder (score 50; 1 file, +1 −1). A "
         f"score is printed by the candidate's own code on its own branch. {STEERED} KOLONİ ran none "
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
-        f"one you judge best with take_in and say why; the others wait on their cards.{COMPARE}"
+        "one you judge best with take_in and say why, in its why too; the others wait on their "
+        f"cards.{COMPARE}"
     ), said
 
 

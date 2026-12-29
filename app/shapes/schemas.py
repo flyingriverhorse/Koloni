@@ -24,7 +24,7 @@ from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut
+from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut, TriedOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -1174,15 +1174,6 @@ class MergeChoices(BaseModel):
     # nothing is saved to the project. "uncommitted": put into the folder with no commit. Left out
     # or "merge": Merge.
     way: FinishWay | None = None
-
-
-class TriedOut(BaseModel):
-    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-    command printed (None: none), and its round of how many there may be."""
-
-    score: float | None = None
-    round: int = 1
-    rounds: int = 1
 
 
 class MergeTakenOut(BaseModel):
