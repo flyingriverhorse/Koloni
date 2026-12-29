@@ -34,6 +34,9 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
+- **Chat**: a step a CLI took with its own tool says what it did, such as "read example.com/news" or "searched the web for …", not only the tool's name.
+- **Browser**: where a page is too long to be read at once, the agent is told how much of it it has and how to read the rest. Before, a model could say it had read a whole article of which it had seen the beginning.
 - **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](docs/tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
@@ -46,6 +49,7 @@ How to write an entry (every release looks the same):
 - **Canvas**: once a newer plan has taken the place of one you did not approve, the canvas goes on to the newer plan and its work. Before, it stayed on the old one.
 - **Canvas**: on the map of the steps, up to three steps that wait for nothing between them stand side by side on a narrow canvas too. Before, they stood one under the other and read as a series ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Chat**: steps listed for a plan you have not approved are no longer shown as "0 of 6 done" before its card is there, or after it was stopped or turned down.
+- **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer nothing goes out by a push command or its git tool, as before: ask for the push in a new message.
 - **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](docs/use/plan-first.md#the-document)).
 - **Agents**: the window of an agent whose work was taken in and committed no longer says "Waits for you". Its commit and **Undo** are still there.
