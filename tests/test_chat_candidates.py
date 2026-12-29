@@ -233,21 +233,21 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     lines = "\n".join(said(client, cid))
     # The round's facts, then the Orchestrator's word: it took Coder 2 in and ran another round.
     assert (
-        "Evolve round 1 of 2 (/evolve): best 12 (target 80) - under the target. 1 round left. "
+        "Evolve round 1 of 2 (/evolve): best 12, before the evolve 1. 1 round left. "
         "The Orchestrator decides whether to run another."
     ) in lines, lines
     assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try." in (
         said(client, cid)
     )
     assert (
-        "Evolve round 2 of 2 (/evolve): best 40 (target 80) - under the target. That was its last "
+        "Evolve round 2 of 2 (/evolve): best 40, before the evolve 1. That was its last "
         "round of the 2 Settings allows: no other round can be opened. The evolve ends here."
     ) in lines, lines
     assert "KOLONİ's order of the 2 candidates - by score, then the smaller change" in lines, lines
     # (What is said to the model stays with the model.)
-    models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "you were given")
+    models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "Go through")
     assert not [word for word in models if word in lines], lines
-    assert "Yours to decide: end the evolve" in str(model.calls_of["Lead"])
+    assert "it is done when each thing you look for holds" in str(model.calls_of["Lead"])
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
     with client.app.state.session_factory() as session:
         tried = [one.taken["tried"] for one in session.query(Merge)]
@@ -271,11 +271,13 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     assert not chat_candidates._wishes(client.app.state.runner)
 
 
-def test_evolve_with_no_measure_command_is_one_round(make_client, wait_run, project_dir):
+def test_evolve_with_no_measure_command_goes_on_by_the_orchestrators_word(
+    make_client, wait_run, project_dir
+):
     gates = [Gate(), Gate()]
     client, model = make_client(
         {
-            "Lead": [opened(2), text("at work"), text("one back"), text("both back")],
+            "Lead": [opened(2), text("at work"), text("one back"), text("It holds: done.")],
             "Coder": coder(5, gates[0]),
             "Coder 2": coder(12, gates[1]),
         }
@@ -285,16 +287,19 @@ def test_evolve_with_no_measure_command_is_one_round(make_client, wait_run, proj
     run_id = send(client, cid, "evolve", 2)
     wait_run(client, cid, run_id, 30)
     asked = model.calls[0][-1]["content"]
-    assert chat_candidates.ONE_ROUND in asked, asked
+    assert "/evolve - round after round, up to 3 rounds, until what you look for holds" in asked
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    # (K41: the model alone was told; said once, not again in the answers the reports woke)
-    assert said(client, cid).count(chat_candidates.ONE_ROUND_SAID) == 1
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
     lines = "\n".join(said(client, cid))
     assert "no score (no measure command)" in lines, lines
-    assert "Evolve round 1 of 1 (/evolve)" in lines and chat_candidates.UNSCORED in lines, lines
-    assert not chat_candidates._wishes(client.app.state.runner)
+    assert (
+        "Evolve round 1 of 3 (/evolve). 2 rounds left. The Orchestrator decides whether to run "
+        "another."
+    ) in lines, lines
+    assert "Evolve ended after round 1 of 3 by the Orchestrator - It holds: done." in lines, lines
+    assert "target" not in lines and "before" not in lines, lines
 
 
 def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, project_dir):

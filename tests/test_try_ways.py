@@ -71,14 +71,13 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     run_id = say(client, cid, "try it two ways") if by == "words" else send(client, cid, kind, 2)
     snap = wait_run(client, cid, run_id, 30)
     (wish,) = chat_candidates._wishes(client.app.state.runner).values()
-    rounds, target = (3, chat_candidates.TARGET) if kind == "evolve" else (1, None)
-    assert (wish.kind, wish.most, wish.rounds, wish.target, wish.plans, len(wish.opened)) == (
-        *(kind, 2, rounds, target, False, 2),
+    assert (wish.kind, wish.most, wish.rounds, wish.plans, len(wish.opened)) == (
+        *(kind, 2, 3 if kind == "evolve" else 1, False, 2),
     )
     if by == "words":
         ((status, result),) = said_by(snap, "try_ways")
         assert status == "succeeded" and "2 (the user's number)" in result, result
-        assert "with spawn_agent" in result and chat_candidates.NO_MEASURE_SET not in result
+        assert "with spawn_agent" in result, result
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -86,7 +85,6 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     lines = said(client, cid)
     what = "Evolve" if kind == "evolve" else "Candidates"
     assert lines.count(f"{what} started by the Orchestrator.") == (by == "words")
-    assert chat_candidates.ONE_ROUND_SAID not in lines
     assert any(line.startswith("KOLONİ's order of the 2 candidates") for line in lines), lines
     assert all(card.taken["measured"] for card in cards(client, cid).values())
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))  # (an evolve's too)
@@ -184,24 +182,18 @@ def test_an_evolve_an_answer_a_report_woke_started_has_its_next_round(
     )
     lines = said(client, cid)
     assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80." in lines, lines
-    assert "Evolve round 2 of 2 (/evolve): best 40 (target 80)" in "\n".join(lines), lines
+    assert "Evolve round 2 of 2 (/evolve): best 40, before the evolve " in "\n".join(lines), lines
     assert not chat_candidates._wishes(client.app.state.runner)
 
 
 @needs_git
-def test_with_no_measure_command_evolve_is_one_round_and_the_command_is_the_users_to_set(
-    make_client, wait_run, project_dir
-):
+def test_with_no_measure_command_evolve_has_its_rounds(make_client, wait_run, project_dir):
     client, _model = make_client([step(ways("evolve")), text("Shall I?")])
     cid = in_git(client, project_dir, measure=None)
     snap = wait_run(client, cid, say(client, cid, "keep at it until it is fast"), 30)
     ((status, result),) = said_by(snap, "try_ways")
-    assert status == "succeeded" and chat_candidates.ONE_ROUND in result, result
-    assert result.endswith(chat_candidates.NO_MEASURE_SET)
-    assert said(client, cid)[:2] == [
-        "Evolve started by the Orchestrator.",
-        chat_candidates.ONE_ROUND_SAID,
-    ]
+    assert status == "succeeded" and "up to 4 rounds" in result, result
+    assert said(client, cid)[0] == "Evolve started by the Orchestrator."
     # (it opened none after all: the chat says so, as after the command)
     until_true(lambda: chat_candidates.NOT_OPENED in said(client, cid))
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))

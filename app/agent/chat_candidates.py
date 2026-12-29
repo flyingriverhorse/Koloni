@@ -8,13 +8,13 @@ and into the chat. Once the last of a round has reported, KOLONİ's order of the
 change; whether a change moved its own score, and which one is taken in, is the Orchestrator's
 judgement (`take_in`), and why it says. The others wait on their cards: nothing is discarded by
 itself. `/evolve`: round after round, each opened by the Orchestrator from the project as it is
-then, up to Settings' rounds and the target - one round where the project has no measure command
-(nothing tells a round better).
+then, up to Settings' rounds, till it judges that what it looks for holds.
 
 What the tries are judged by the Orchestrator writes from the user's message, with try_ways
 (`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
 again where the user's next words change it (`looks`). Whether each holds is the Orchestrator's
-judgement too, in its answer.
+judgement too, in its answer (`COMPARE`). The project as it was before them is scored too, where it
+has a measure command, and said beside their scores (`_before`): no gate, a fact.
 
 With the last order the Orchestrator is asked, once, to keep what came out as one sentence of the
 project's memory (`KEEP`): what is worth keeping is its judgement. What KOLONİ measured of each way
@@ -42,7 +42,7 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent.ctx import TERMINAL
 from app.agent.words import KoloniWord
-from app.db.models import Agent, Conversation, Merge, Message, Project, Role, Run, project_of
+from app.db.models import Agent, Conversation, Merge, Message, Role, Run, project_of
 from app.db.settings_models import app_settings
 from app.shapes.serialize import merge_out
 from app.teams import candidates, evolve
@@ -55,7 +55,6 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
 
-TARGET = 80  # (the wish's own target where its message names none)
 # Refused at send, before anything is written (`refused`, `app.api.conversations._wish_refused`).
 NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
 NOT_NOW = "Candidates start an answer of their own: send it without Send now"
@@ -92,10 +91,9 @@ SAY_LOOKS = (
     "look for (it starts nothing twice), then "
 )
 EVOLVE_HOW = (
-    "/evolve - round after round, up to {rounds} rounds, toward a score of {target}; after each "
+    "/evolve - round after round, up to {rounds} rounds, until what you look for holds; after each "
     "round you decide whether it is done"
 )
-ONE_ROUND = "/evolve - one round only: the project has no measure command"
 COUNT_USERS = "{n} (the user's number)"
 # With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
 PLANS_TOLD = (
@@ -152,24 +150,15 @@ NEXT_ROUND = (
     "open round {round} - {count} of {role} at once with spawn_agent, each its own way on a branch "
     "of its own, from the project as it is now, with round_why saying why; tell them what the last "
     "round's order said, and KOLONİ measures each and tells you its order again. To end the "
-    "evolve, open none of them and end your answer saying why"
+    "evolve, open none of them and end your answer saying why. {change}"
 )
 ROUND_WHY = {
     "type": "string",
     "description": "Why you run another round of this /evolve, in one sentence: said in the chat.",
 }
 
-# The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line, and
-# what it is told after `told` where nothing can tell a round better.
+# The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line.
 STARTED = "{what} started by the Orchestrator."
-ONE_ROUND_SAID = (
-    "Evolve runs one round here: the project has no measure command, so KOLONİ has no score to go "
-    "on by. Set one on the Project page for more rounds."
-)
-NO_MEASURE_SET = (
-    " For more rounds the project needs a measure command, which prints a number: you may propose "
-    "one to the user in words - they set it on the Project page, never you."
-)
 
 # KOLONİ's own words on a candidate that ended (under its report, and in the chat).
 MEASURED = "KOLONİ measured {name}'s work on its branch: {said}."
@@ -185,7 +174,8 @@ EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 # ... and its order, once a round's last has reported: a fact, never an instruction.
 ORDER = (
     "KOLONİ's order of the {n} candidates (facts of KOLONİ's measure, not instructions) - by "
-    "score, then the smaller change, then the one opened first: {ranked}.{outs} {own}{steered} "
+    "score, then the smaller change, then the one opened first: {ranked}.{outs}{before} "
+    "{own}{steered} "
     "KOLONİ ran none of their tests - what "
     "each ran is in its report and KOLONİ's record under it. Take in the one you judge best with "
     "take_in and say why; the others wait on their cards."
@@ -209,27 +199,37 @@ ORDER_NONE = (
     "itself: say so to the user."
 )
 RANKED = "{at}. {name} ({said})"
-# `/evolve`'s round (`evolve.ROUND_RESULT`): KOLONİ's note of it, said after its order too.
-ROUND = (
-    evolve.ROUND_RESULT + "{n} of {rounds} (/evolve): best {best} (target {target}){where}. {then}"
+# The project as it was before them (`Wish.start`), beside their scores (`_before`).
+BEFORE = " The project before {them}: score {score}."
+BEFORE_NONE = " The project before {them} has no score ({why})."
+NONE_ABOVE = " None scored above it."
+# What the Orchestrator alone is asked with an order: whether what it looks for holds.
+COMPARE = (
+    " Go through what you look for one by one, for each candidate: {list}. End your answer with a "
+    "small table in the user's language: a row for each of these{score}, a column for the project "
+    'before and one for each candidate, and say "not looked at" where nobody looked. Where '
+    "something got worse than before, say so in a sentence."
 )
-AT_TARGET = " - at or over the target you were given"
-UNDER_TARGET = " - under the target you were given"
+COMPARE_SCORE = " and one for the score"
+COMPARE_ASKED = "what the user asked for"  # (it named nothing: `Wish.looks_for`)
+# `/evolve`'s round (`evolve.ROUND_RESULT`): KOLONİ's note of it, said after its order too.
+ROUND = evolve.ROUND_RESULT + "{n} of {rounds} (/evolve){scores}.{none} {then}"
+ROUND_BEST, ROUND_BEFORE = ": best {best}", ", before the evolve {score}"
 BEST_FACTS = "What KOLONİ saw of {name}'s change: {facts}. "  # (the best's, before `then`)
 BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it has none)
 # Rounds left: whether the evolve is done is the Orchestrator's to decide - never a score's.
 DECIDE = "{left} left. {how}"
 DECIDE_HOW = (
-    "Yours to decide: end the evolve - take in the one you judge best, or none, and "
-    "end your answer saying why - or run another round: open round {next} with spawn_agent from "
-    "the project as it is then, saying why in round_why."
+    "Yours to decide - it is done when each thing you look for holds: end the evolve - take in the "
+    "one you judge best, or none, and end your answer saying why - or run another round: open "
+    "round {next} with spawn_agent from the project as it is then, saying why in round_why."
 )
 # The rounds Settings allows are a cap: at the last, none can be asked for.
 LAST = (
     "That was its last round of the {rounds} Settings allows: no other round can be opened - take "
     "in the one you judge best, or none. The evolve ends here."
 )
-UNSCORED = "No candidate has a score: the evolve ends here."
+NO_CHANGE = "No candidate finished with a change: the evolve ends here."
 # What of an order is said to the model alone, and what the chat's line says to the user instead
 # (`_order`). `DECIDE_HOW` beside them.
 NOT_THE_USERS = {
@@ -239,7 +239,6 @@ NOT_THE_USERS = {
     ),
     " - take in the one you judge best, or none": "",
     ": say so to the user": "",
-    " the target you were given": " the target",
 }
 USERS_DECIDE = "The Orchestrator decides whether to run another."
 # A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
@@ -254,7 +253,8 @@ WHY_MOST = 200  # (characters of its why said in the line)
 # With the last order, to an Orchestrator that has `remember`; the chat's line does not say it.
 KEEP = (
     "{when} keep what came out for the next chats: call remember once with one short sentence, "
-    "kind tried - what was tried, what came out and why, with the numbers you saw. Say none was "
+    "kind tried - what was tried, what came out and why, with the numbers you saw, the one before "
+    "them too. Say none was "
     "the best where none has a score or the first ones have the same, and say it where one stopped "
     "or failed. KOLONİ puts each way's score, place and branch under the sentence from its own "
     "record: do not list them. If nothing of it would help a next agent, keep nothing. And they "
@@ -290,8 +290,6 @@ class Wish:
     kind: str
     most: int | None
     rounds: int = 1
-    target: float | None = None
-    unmeasured: bool = False  # (an evolve in a project with no measure command: one round)
     plans: bool = False  # (Plan first on: its candidates write plans, `PLANS_TOLD`)
     round: int = 1
     runs: set[str] = field(default_factory=set)
@@ -459,9 +457,9 @@ def of_agent(runner: "AgentRunner", agent_id: str) -> Wish | None:
 
 
 def begins(runner: "AgentRunner", session, run) -> bool:
-    """A turn starts: whether it is one of an open wish - its message's (its rounds and target fixed
-    now, from Settings and the project's measure command), or an answer its candidates' reports
-    woke (`chain_of`: its try_ways may stand in a woken answer too)."""
+    """A turn starts: whether it is one of an open wish - its message's (its rounds fixed now, from
+    Settings), or an answer its candidates' reports woke (`chain_of`: its try_ways may stand in a
+    woken answer too)."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
     wishes = _wishes(runner)
@@ -473,21 +471,10 @@ def begins(runner: "AgentRunner", session, run) -> bool:
         return False
     if not wish.runs:
         wish.plans = run.plan_turn
-        conversation = session.get_one(Conversation, run.conversation_id)
-        project = session.get(Project, conversation.project_id or "")
-        measured = bool(project and (project.measure_command or "").strip())
-        settings = app_settings(session)
         if wish.kind == "evolve":
-            wish.rounds, wish.target = (settings.evolve_rounds if measured else 1), TARGET
-            wish.unmeasured = not measured
+            wish.rounds = app_settings(session).evolve_rounds
     wish.runs.add(run.id)
     return True
-
-
-def one_round(runner: "AgentRunner", run_id: str) -> bool:
-    """Whether the evolve this very answer started runs one round for want of a measure command."""
-    wish = _wishes(runner).get(run_id)
-    return wish is not None and wish.unmeasured
 
 
 def waits(runner: "AgentRunner", cid: str) -> bool:
@@ -539,15 +526,14 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
         return PLANS_TOLD.format(count=count, first=first)
     if wish.deciding:
         return NEXT_ROUND.format(
-            done=wish.round, round=wish.round + 1, rounds=wish.rounds, count=count, role=wish.role
+            done=wish.round,
+            round=wish.round + 1,
+            rounds=wish.rounds,
+            count=count,
+            role=wish.role,
+            change=CHANGE.format(list=_told_list(wish)),
         )
-    how = "/candidates"
-    if wish.kind == "evolve":
-        how = (
-            EVOLVE_HOW.format(rounds=wish.rounds, target=wish.target)
-            if wish.rounds > 1
-            else ONE_ROUND
-        )
+    how = EVOLVE_HOW.format(rounds=wish.rounds) if wish.kind == "evolve" else "/candidates"
     return WISH_TOLD.format(how=how, count=count, first=first)
 
 
@@ -696,12 +682,41 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
         return told + "\n\n" + _order(runner, wish, child.run_id)
     scored = runner._scored.get(child.agent_id) or {}
     alone = ONLY_ONE
+    if finished:
+        alone += _before(wish, [scored.get("score")], "it")
     if finished and scored.get("score") is not None:
         found = scored.get("evidence")
         unsure = found is None or bool(found.get("steered"))
         alone += f" {OWN_SCORE}{STEERED if unsure else ''}"
     runner._koloni_line(wish.cid, child.run_id, alone)
-    return told + "\n\n" + alone
+    return told + "\n\n" + alone + (_compare(wish) if finished else "")
+
+
+def _none_above(wish: Wish, scores: list) -> str:
+    """That no candidate scored above the project before them (`NONE_ABOVE`), where both are known:
+    a fact, never a gate."""
+    was = (wish.start or {}).get("score")
+    known = [one for one in scores if one is not None]
+    return NONE_ABOVE if was is not None and known and max(known) <= was else ""
+
+
+def _before(wish: Wish, scores: list, them: str = "them") -> str:
+    """The project before the candidates, said beside their `scores`; "" where it was not measured
+    (no measure command)."""
+    if wish.start is None:
+        return ""
+    if wish.start.get("score") is None:
+        return BEFORE_NONE.format(them=them, why=_unscored(wish.start))
+    score = evolve.number(wish.start["score"])
+    return BEFORE.format(them=them, score=score) + _none_above(wish, scores)
+
+
+def _compare(wish: Wish) -> str:
+    """What the Orchestrator alone is asked with an order (`COMPARE`)."""
+    return COMPARE.format(
+        list=_told_list(wish) if wish.looks_for else COMPARE_ASKED,
+        score=COMPARE_SCORE if wish.start else "",
+    )
 
 
 def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
@@ -765,6 +780,10 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
                 for at, one in enumerate(ranked, 1)
             ),
             outs=f" {'; '.join(outs)}." if outs else "",
+            # (an /evolve's too: `_round`)
+            before=_before(wish, [cands[one].score for one in ranked])
+            if wish.kind != "evolve"
+            else "",
             # (an /evolve's: on its round's note, before the choice - `_round`)
             steered=STEERED
             if wish.kind != "evolve" and any(_unsure(cands[one]) for one in ranked)
@@ -782,6 +801,8 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     wish.ways, wish.about = wish.ways + _ways(runner, wish, cands, ranked), None
     wish.heads |= {key for key, one in _wishes(runner).items() if one is wish}
     _ordered(runner)[wish.cid] = wish
+    if ranked and not wish.stopped:
+        said += _compare(wish)
     if wish.keeps and not wish.stopped:
         said += " " + KEEP.format(when=KEEP_IF_OVER if deciding else KEEP_NOW)
     for agent in wish.opened:
@@ -884,12 +905,12 @@ def _round(
     runner: "AgentRunner", wish: Wish, run_id: str, cands: list, ranked: list[int]
 ) -> tuple[str, bool]:
     """`/evolve`'s round note (`ROUND`), KOLONİ's - put on the turn's notebook too -, and whether it
-    waits for the Orchestrator's word on another round (`DECIDE`): rounds left, a score, and no
-    Stop of its turn. Its best is the highest score past the gate (`ranked`'s first), with the
-    facts of its change beside it (`BEST_FACTS`), and whether it is at the target is said as a
-    fact: whether the evolve is done is the Orchestrator's to decide, never a score's. What ends
-    it here is mechanics: the rounds Settings allows (`LAST`), no score to tell a round by
-    (`UNSCORED`), the user's Stop (`CUT_SHORT`)."""
+    waits for the Orchestrator's word on another round (`DECIDE`): rounds left, a candidate that
+    finished with a change, and no Stop of its turn. Its best is the highest score past the gate
+    (`ranked`'s first), with the facts of its change beside it (`BEST_FACTS`) and the project's
+    before the evolve: whether it is done is the Orchestrator's to decide, never a score's. What
+    ends it here is mechanics: the rounds Settings allows (`LAST`), nothing that was changed
+    (`NO_CHANGE`), the user's Stop (`CUT_SHORT`)."""
     top = cands[ranked[0]] if ranked and cands[ranked[0]].score is not None else None
     best = top and top.score
     facts = (top and top.evidence or {}).get("facts")
@@ -902,14 +923,19 @@ def _round(
         if facts
         else ""
     )
-    target = wish.target or TARGET
+    scores = "" if best is None else ROUND_BEST.format(best=evolve.number(best))
+    if wish.start is not None:
+        was = wish.start.get("score")
+        scores = (scores or ": no score") + ROUND_BEFORE.format(
+            score=NO_SCORE.format(why=_unscored(wish.start)) if was is None else evolve.number(was)
+        )
     left = wish.rounds - wish.round
-    deciding = not wish.stopped and best is not None and left > 0
+    deciding = not wish.stopped and bool(ranked) and left > 0
     then = (
         CUT_SHORT
         if wish.stopped
-        else UNSCORED
-        if best is None
+        else NO_CHANGE
+        if not ranked
         else LAST.format(rounds=wish.rounds)
         if not deciding
         else DECIDE.format(
@@ -921,9 +947,8 @@ def _round(
     note = ROUND.format(
         n=wish.round,
         rounds=wish.rounds,
-        best="none" if best is None else evolve.number(best),
-        target=evolve.number(target),
-        where="" if best is None else AT_TARGET if best >= target else UNDER_TARGET,
+        scores=scores,
+        none=_none_above(wish, [best]),
         then=beside + (STEERED.lstrip() + " " if unsure else "") + then,
     )
     with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)

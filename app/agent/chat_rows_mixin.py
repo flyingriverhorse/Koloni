@@ -39,11 +39,6 @@ class ChatRowsMixin:
         else:
             self._wish_turns.pop(cid, None)
 
-    def _one_round_said(self: "AgentRunner", run_id: str, cid: str) -> None:
-        """An evolve that starts in this answer and will run one round says so in the chat."""
-        if chat_candidates.one_round(self, run_id):
-            self._koloni_line(cid, run_id, chat_candidates.ONE_ROUND_SAID)
-
     def _wish_ends(self: "AgentRunner", run_id: str, cid: str | None) -> None:
         """`_forget_turn`: the turn's picks let go, and its candidates' wish where it opened none
         (`chat_candidates.ends`) - unless a later turn of the chat has begun meanwhile."""
@@ -161,7 +156,4 @@ class ChatRowsMixin:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)
         what = "Evolve" if kind == "evolve" else "Candidates"
         self._koloni_line(ctx.cid, ctx.run_id, chat_candidates.started(wish))
-        self._one_round_said(ctx.run_id, ctx.cid)
-        return f"{what} started: {chat_candidates.told(self, ctx)}." + (
-            chat_candidates.NO_MEASURE_SET if chat_candidates.one_round(self, ctx.run_id) else ""
-        )
+        return f"{what} started: {chat_candidates.told(self, ctx)}."
