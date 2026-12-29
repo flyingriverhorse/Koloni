@@ -806,6 +806,36 @@ def test_only_the_order_sent_before_tells_an_old_number_by_itself():
         assert plan_list.in_plans_words(given, sent, approved) == given
 
 
+def test_words_sent_for_two_steps_tell_neither():
+    approved = {1: "Write it", 2: "Read the page", 3: "Write more", 4: "Read the rest"}
+    words = ["Write it", "Review", "Write more", "Review"]
+    sent = {n: row(n, step=one) for n, one in enumerate(words, 1)}
+    now = plan_list.in_plans_words(list(sent.values()), sent, approved)
+    assert [one["step"] for one in now] == words  # (so its number does)
+    del approved[4]  # (nor where one of the two was left out)
+    now = plan_list.in_plans_words(list(sent.values()), sent, approved)
+    assert [one["step"] for one in now] == words
+
+
+@pytest.mark.parametrize(
+    ("third", "said", "role", "is_on"),
+    [
+        ("pending", 3, "Coder", 4),
+        ("inProgress", 3, "Coder", 3),  # to mend what the third step's Reviewer found
+        ("inProgress", 7, "Coder", 5),  # no step has it now
+        ("inProgress", 9, "Coder", 9),  # nor had it before
+    ],
+)
+def test_the_number_an_agent_is_opened_with_is_the_one_of_now_where_that_step_is_begun(
+    third, said, role, is_on
+):
+    who = ["Coder", "Coder", "Reviewer", "Coder", "Tester"]
+    steps = [row(n, who=one) for n, one in enumerate(who, 1)]
+    steps[2]["status"] = third
+    sent = {n: row(old) for n, old in enumerate((1, 2, 5, 3, 7), 1)}
+    assert plan_list.meant(steps, sent, said, role) == is_on
+
+
 @pytest.mark.parametrize("words", ["the card's", "its own", "others each time"])
 def test_the_model_may_go_on_with_the_numbers_it_sent_before_the_approval(
     make_client, wait_run, project_dir, words

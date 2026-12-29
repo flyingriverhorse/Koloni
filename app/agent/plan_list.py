@@ -362,16 +362,23 @@ def as_sent(text: list[dict], card: list[dict], sent: list[dict]) -> dict[int, d
     return {now[at["id"]]: one for at, one in zip(card, sent, strict=False) if at["id"] in now}
 
 
-def not_yet(steps: list[dict], step: int | None, was: int | None) -> bool:
-    """Whether an agent opened for `step` is more likely on the one that had this number before
-    the approval (`was`): that one is in progress, and the one numbered so now is the
-    Orchestrator's own, not started, and waits for one that is not over. (Seen live: luna.)"""
+def meant(steps: list[dict], sent: dict[int, dict], said: int | None, role: str) -> int | None:
+    """The step an agent of `role` is given with the number `said`: the one numbered so, or the one
+    that had this number before the approval (`sent`: `as_sent`). That one where none is numbered so
+    now; where it is meant for the role and the other, not in progress, is not; and where it is in
+    progress and the other, the Orchestrator's own, cannot have begun. (Seen live: luna.)"""
+    was = next((own for own, one in sent.items() if one["id"] == said), said)
     by = {one.get("id"): one for one in steps}
-    now, old = by.get(step), by.get(was)
-    if now is None or old is None or step == was or old["status"] != "inProgress":
-        return False
+    now, old = by.get(said), by.get(was)
+    if old is None or was == said:
+        return said
+    if now is None:
+        return was
+    if is_for(old, role) and not is_for(now, role):
+        return said if now["status"] == "inProgress" else was
     waits = any(by[on]["status"] not in OVER for on in now.get("after", ()) if on in by)
-    return waits and now["status"] == "pending" and is_for(now, ORCHESTRATOR)
+    early = waits and now["status"] == "pending" and is_for(now, ORCHESTRATOR)
+    return was if early and old["status"] == "inProgress" else said
 
 
 def in_plans_words(
@@ -380,10 +387,12 @@ def in_plans_words(
     """A call's steps, those in the words sent beside the plan (`as_sent`) in the approved ones: so
     each is that step, whatever number it has. In words neither has, by its number where the call
     has those sent before in their order, and that is no counting up (1, 2, 5, 3, 4): so nobody
-    writes the numbers of the approved plan."""
+    writes the numbers of the approved plan. (Words sent for two steps tell neither.)"""
+    words = [_same(one["step"]) for one in sent.values()]
     sent = {n: one for n, one in sent.items() if n in approved}
     own = {_same(one["step"]): approved[n] for n, one in sent.items()}
-    own |= {_same(words): words for words in approved.values()}
+    own = {one: at for one, at in own.items() if words.count(one) == 1}
+    own |= {_same(one): one for one in approved.values()}
     ids = [one["id"] for one in sent.values()]
     old = ids != sorted(ids) and ids == [one.get("id") for one in given]
     places = [approved[n] for n in sent] if old else [one["step"] for one in given]

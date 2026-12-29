@@ -449,24 +449,18 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         the Orchestrator says it works on. None said for one it opens now: the one step left that
         is meant for its role, or the one step in progress, if there is just one - seen live, three
         of a step's agents stood beside the map, and the step read "By the Orchestrator". It is
-        told which (`_step_said`). A number the step had before the plan was approved, where that
-        step is meant for its role and the one of that number now is not, is none said; where the
-        one of that number now cannot have begun, it is the other's (`not_yet`)."""
+        told which (`_step_said`). It may say the number a step had before the plan was approved
+        (`plan_list.meant`)."""
         if ctx.depth:
             return
         step, role = plan_list.number(args.get("step")), title_of(agent.role)
         with self._factory() as session:
             steps, _points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
             sent = _as_sent(session, ctx) if step and approved else {}
-        meant_for = {one.get("id") for one in steps if plan_list.is_for(one, role)}
-        was = next((own for own, one in sent.items() if one["id"] == step), step)
-        if was in meant_for and step not in meant_for:
-            step = None
-        elif plan_list.not_yet(steps, step, was):
-            step = was
+        step = plan_list.meant(steps, sent, step, role)
         if step is None and opened:
             left = [one for one in steps if one["status"] not in plan_list.OVER]
-            meant = [one for one in left if one.get("id") in meant_for]
+            meant = [one for one in left if plan_list.is_for(one, role)]
             going = [one for one in left if one["status"] == "inProgress"]
             step = next((own[0].get("id") for own in (meant, going) if len(own) == 1), None)
         if step:
