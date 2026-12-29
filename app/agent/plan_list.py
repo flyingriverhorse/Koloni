@@ -10,6 +10,7 @@ from itertools import pairwise
 
 from app.judge import masking
 from app.llm.model_native import PLAN_STATUSES, PLAN_STEPS, PLAN_WORDS
+from app.teams.roles import ORCHESTRATOR
 
 LEFT_OUT = "left_out"
 OVER = ("completed", LEFT_OUT)  # nothing more is done in such a step
@@ -361,14 +362,35 @@ def as_sent(text: list[dict], card: list[dict], sent: list[dict]) -> dict[int, d
     return {now[at["id"]]: one for at, one in zip(card, sent, strict=False) if at["id"] in now}
 
 
+def not_yet(steps: list[dict], step: int | None, was: int | None) -> bool:
+    """Whether an agent opened for `step` is more likely on the one that had this number before
+    the approval (`was`): that one is in progress, and the one numbered so now is the
+    Orchestrator's own, not started, and waits for one that is not over. (Seen live: luna.)"""
+    by = {one.get("id"): one for one in steps}
+    now, old = by.get(step), by.get(was)
+    if now is None or old is None or step == was or old["status"] != "inProgress":
+        return False
+    waits = any(by[on]["status"] not in OVER for on in now.get("after", ()) if on in by)
+    return waits and now["status"] == "pending" and is_for(now, ORCHESTRATOR)
+
+
 def in_plans_words(
     given: list[dict], sent: dict[int, dict], approved: dict[int, str]
 ) -> list[dict]:
     """A call's steps, those in the words sent beside the plan (`as_sent`) in the approved ones: so
-    each is that step, whatever number it has."""
-    own = {_same(one["step"]): approved[n] for n, one in sent.items() if n in approved}
+    each is that step, whatever number it has. In words neither has, by its number where the call
+    has those sent before in their order, and that is no counting up (1, 2, 5, 3, 4): so nobody
+    writes the numbers of the approved plan."""
+    sent = {n: one for n, one in sent.items() if n in approved}
+    own = {_same(one["step"]): approved[n] for n, one in sent.items()}
     own |= {_same(words): words for words in approved.values()}
-    return [one | {"step": own.get(_same(one["step"]), one["step"])} for one in given]
+    ids = [one["id"] for one in sent.values()]
+    old = ids != sorted(ids) and ids == [one.get("id") for one in given]
+    places = [approved[n] for n in sent] if old else [one["step"] for one in given]
+    return [
+        one | {"step": own.get(_same(one["step"]), at)}
+        for one, at in zip(given, places, strict=True)
+    ]
 
 
 def as_proposed(

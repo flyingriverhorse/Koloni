@@ -23,11 +23,13 @@ export function plannedBy(plan: NonNullable<Run['plan']>): string {
   return `Planned by ${plan.model_id ?? 'a model not on record'} · ${plan.strongest ? 'the Strongest tier’s model' : 'this conversation’s model'}`
 }
 
-/** A step of a plan as its card lists it: its first words, what the same line says after them, and the line as written. */
+/** A step of a plan as its card lists it: its first words, what the same line says after them, both as one (the server's
+ *  `approved_steps`), and the line as written. */
 export interface PlanStep {
   line: string
   title: string
   detail: string
+  words: string
 }
 
 /** The line a plan's text is parted at, the same in every language (`DETAILS`, app/toolbox/tools_at_work.py). */
@@ -99,7 +101,7 @@ const LEAD = /^\*\*((?:(?!\*\*).)+?)(?::\*\*|\*\*:|\*\*\s+[—–-](?=\s)|\*\*$)
 /** The step's first words - its bold `LEAD`, or what stands before " — " - and the rest of its line; else the whole line. */
 function stepOf(line: string, words: string): PlanStep {
   const [, title, detail] = LEAD.exec(words) ?? /^(.+?)\s+[—–]\s+(.*)$/.exec(words) ?? []
-  return { line, title: plain(title ?? words), detail: plain(detail ?? '') }
+  return { line, title: plain(title ?? words), detail: plain(detail ?? ''), words: plain(words) }
 }
 
 /** The text's lines outside its code blocks. */

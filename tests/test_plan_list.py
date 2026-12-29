@@ -795,14 +795,26 @@ def test_steps_sent_with_other_numbers_than_the_cards_have_its_places():
     assert plan_list.as_sent(card, card, sent) == dict(enumerate(sent, 1))
 
 
-@pytest.mark.parametrize("words", ["the card's", "its own"])
+def test_only_the_order_sent_before_tells_an_old_number_by_itself():
+    approved = {n: f"Part {n}" for n in range(1, 4)}
+    sent = {n: row(old) for n, old in enumerate((1, 3, 2), 1)}
+    other = [row(1, step="A"), row(3, step="B"), row(2, step="C")]
+    now = plan_list.in_plans_words(other, sent, approved)
+    assert [one["step"] for one in now] == ["Part 1", "Part 2", "Part 3"]
+    # In the approved plan's order its numbers are the approved one's; so is a part of the list.
+    for given in ([other[0], other[2], other[1]], other[1:]):
+        assert plan_list.in_plans_words(given, sent, approved) == given
+
+
+@pytest.mark.parametrize("words", ["the card's", "its own", "others each time"])
 def test_the_model_may_go_on_with_the_numbers_it_sent_before_the_approval(
     make_client, wait_run, project_dir, words
 ):
     """Its number of the third step is that of the last one on the card."""
-    said = PAGES if words == "the card's" else [f"Do: {one}" for one in PAGES]
 
     def own(*done):
+        more = {"the card's": "", "its own": "Do: "}.get(words, f"After {len(done)}: ")
+        said = [more + one for one in PAGES]
         return [
             {"id": n, "step": one, "after": on, "who": who}
             | {"status": "completed" if n in done else "pending"}
@@ -840,6 +852,49 @@ def test_the_model_may_go_on_with_the_numbers_it_sent_before_the_approval(
     at = {one["name"]: one["step"] for one in agents_of(client, cid) if one["depth"]}
     assert at == {"Reviewer": 3, "Tester": 5}
     assert "“Proofread” is 3" in tool_result(model.calls_of["Lead"][-1], "v")
+
+
+@pytest.mark.parametrize(
+    ("change", "at"),
+    [
+        ({}, 3),  # (seen live with luna: 5 was the number of the third)
+        ({4: {"who": "a third agent"}}, 5),  # no step of the Orchestrator's own
+        ({4: {"after": [1, 2]}}, 5),  # it can begin
+        ({4: {"status": "inProgress"}}, 5),  # it has begun
+        ({2: {"status": "completed"}}, 5),  # the one it was is over
+    ],
+)
+def test_an_old_number_the_roles_do_not_tell_is_known_by_what_can_have_begun(
+    make_client, wait_run, project_dir, change, at
+):
+    who = ["Coder", "Coder", "a third agent", "Coder", "the Orchestrator"]
+
+    def of(ids, orders):
+        return [
+            {"id": n, "step": one, "status": "pending", "after": on, "who": by}
+            for n, one, on, by in zip(ids, PAGES, orders, who, strict=True)
+        ]
+
+    now = of(range(1, 6), IN_PLACE)
+    for n, state in enumerate(("completed", "completed", "inProgress")):
+        now[n]["status"] = state
+    for n, more in change.items():
+        now[n] |= more
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": of(PUT_IN, PUT_IN.values())}, "u")),
+                text(as_left(*PAGES)),
+                step(call("update_plan", {"steps": now}, "v")),
+                step(call("spawn_agent", {"role": "Coder", "task": "a", "step": 5}, "a")),
+                text("Done."),
+            ],
+            "Coder": [text("Read")],
+        }
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    wait_run(client, cid, approve(client, run_id))
+    assert [one["step"] for one in agents_of(client, cid) if one["depth"]] == [at]
 
 
 def test_a_step_nobody_said_the_order_of_keeps_the_one_it_was_drawn_in():

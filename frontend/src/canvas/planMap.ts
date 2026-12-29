@@ -579,7 +579,7 @@ const plainWords = (words: string) => words.trim().replace(/\s+/g, ' ').replace(
  *  goes by the same: `_by_place`, app/agent/plan_list.py.) */
 function byPlace(card: PlanStep[], sent: PlanRow[]): PlanRow[] {
   const now = new Map(sent.map(({ id }, i) => [id, i + 1]))
-  const words = card.map(({ title }) => plainWords(title))
+  const words = card.map(one => plainWords(one.words))
   const elsewhere = sent.some(({ step }, i) => plainWords(step) !== words[i] && words.includes(plainWords(step)))
   const known = sent.every(({ id, after = [] }) => id !== undefined && after.every(on => now.has(on)))
   if (sent.length !== card.length || now.size !== card.length || !known || elsewhere) return []

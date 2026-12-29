@@ -438,7 +438,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         is meant for its role, or the one step in progress, if there is just one - seen live, three
         of a step's agents stood beside the map, and the step read "By the Orchestrator". It is
         told which (`_step_said`). A number the step had before the plan was approved, where that
-        step is meant for its role and the one of that number now is not, is none said."""
+        step is meant for its role and the one of that number now is not, is none said; where the
+        one of that number now cannot have begun, it is the other's (`not_yet`)."""
         if ctx.depth:
             return
         step, role = plan_list.number(args.get("step")), title_of(agent.role)
@@ -449,6 +450,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         was = next((own for own, one in sent.items() if one["id"] == step), step)
         if was in meant_for and step not in meant_for:
             step = None
+        elif plan_list.not_yet(steps, step, was):
+            step = was
         if step is None and opened:
             left = [one for one in steps if one["status"] not in plan_list.OVER]
             meant = [one for one in left if one.get("id") in meant_for]
