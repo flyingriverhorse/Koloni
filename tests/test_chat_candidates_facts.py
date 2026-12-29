@@ -62,7 +62,8 @@ def round_of(kind, scored, rounds=3, nothing=False, why=None, lines=None, **more
 
 
 DECIDE = (
-    "Yours to decide - it is done when each thing you look for holds: end the evolve - take in the "
+    "Yours to decide - it is done when each thing you look for holds and you see nothing that "
+    "another round would make clearly better: end the evolve - take in the "
     "one you judge best, or none, and end your answer saying why - or run another round: open round 2 with spawn_agent from the project as it is "
     "then, saying why in round_why - without it no round is "
     "opened."

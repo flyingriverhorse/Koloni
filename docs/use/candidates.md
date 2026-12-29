@@ -179,7 +179,9 @@ change on its card before you take it in.
 ## Evolve { #evolve }
 
 KOLONİ measures and counts the rounds. The Orchestrator decides when it is done: when each thing [it looks for](#what-it-looks-for)
-holds. After each round KOLONİ tells it the best score and the one before the evolve ("best 83, before the evolve 91"), the facts of the
+holds and it sees nothing that another round would make clearly better. Before it ends, it is asked to look at the one it took in as you
+would: what is weak in it, what the way not taken did better, what a Tester or a Reviewer found. What it finds is the reason for the
+next round. After each round KOLONİ tells it the best score and the one before the evolve ("best 83, before the evolve 91"), the facts of the
 best one's change and how many rounds are left. With no measure command it goes on by the list alone. Then the Orchestrator either:
 
 - **opens another round**, from the project as it is then, and the chat says why: "Evolve: round 2 of 4 opened by the Orchestrator - the

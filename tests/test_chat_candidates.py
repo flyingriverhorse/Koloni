@@ -253,7 +253,9 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     # (What is said to the model stays with the model.)
     models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "Go through")
     assert not [word for word in models if word in lines], lines
-    assert "it is done when each thing you look for holds" in str(model.calls_of["Lead"])
+    lead = str(model.calls_of["Lead"])
+    assert "nothing that another round would make clearly better: end the evolve" in lead
+    assert "What you find is the reason for the next round." in lead
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
     with client.app.state.session_factory() as session:
         tried = [one.taken["tried"] for one in session.query(Merge)]

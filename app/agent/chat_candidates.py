@@ -9,7 +9,7 @@ change - those alone, with no places, where none has a score (`UNORDERED`); whet
 its own score, and which one is taken in, is the Orchestrator's judgement (`take_in`), and why it
 says. The others wait on their cards: nothing is discarded by itself. `/evolve`: round after round,
 each opened by the Orchestrator from the project as it is then, up to Settings' rounds, till it
-judges that what it looks for holds.
+judges that what it looks for holds and that another round would make nothing clearly better.
 
 What the tries are judged by the Orchestrator writes from the user's message, with try_ways
 (`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
@@ -102,8 +102,9 @@ SAY_LOOKS = (
     "look for (it starts nothing twice), then "
 )
 EVOLVE_HOW = (
-    "/evolve - round after round, up to {rounds} rounds, until what you look for holds; after each "
-    "round you decide whether it is done"
+    "/evolve - round after round, up to {rounds} rounds, until what you look for holds and you see "
+    "nothing that another round would make clearly better; after each round you decide whether it "
+    "is done"
 )
 COUNT_USERS = "{n} (the user's number)"
 # With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
@@ -161,8 +162,10 @@ NEXT_ROUND = (
     "open round {round} - {count} of {role} at once with spawn_agent, each with round_why saying "
     "why, its own way on a branch of its own, from the project as it is now; tell them what the "
     "last round's order said, and KOLONİ measures each and tells you its order again. An agent "
-    "opened without round_why is no candidate: it mends or looks. To end the evolve, open none "
-    "with round_why and end your answer saying why. {change}"
+    "opened without round_why is no candidate: it mends or looks. Before you end the evolve, look "
+    "at the one you took in as the user would: what is weak in it, what the way not taken did "
+    "better, what a Tester or a Reviewer found. What you find is the reason for the next round. If "
+    "there is nothing, open none with round_why and end your answer saying so. {change}"
 )
 ROUND_WHY = {
     "type": "string",
@@ -253,8 +256,9 @@ BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it ha
 # Rounds left: whether the evolve is done is the Orchestrator's to decide - never a score's.
 DECIDE = "{left} left. {how}"
 DECIDE_HOW = (
-    "Yours to decide - it is done when each thing you look for holds: end the evolve - take in the "
-    "one you judge best, or none, and end your answer saying why - or run another round: open "
+    "Yours to decide - it is done when each thing you look for holds and you see nothing that "
+    "another round would make clearly better: end the evolve - take in the one you judge best, or "
+    "none, and end your answer saying why - or run another round: open "
     "round {next} with spawn_agent from the project as it is then, saying why in round_why - "
     "without it no round is opened."
 )
