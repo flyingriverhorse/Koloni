@@ -20,6 +20,11 @@ STEERED = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _settings(monkeypatch):
+    monkeypatch.setattr(chat_candidates, "_count", lambda _runner, _wish: "2 to 5")
+
+
 class _Session:
     """The least of a session `_order` reads of the round's cards and turns: none."""
 
@@ -69,12 +74,7 @@ def round_of(scored, rounds=3, nothing=False, why=None, lines=None, by=None, **m
     return said, notes, wish
 
 
-DECIDE = (
-    "Yours to decide: it is done when each thing you look for holds and you see nothing that "
-    "another round would make clearly better - then end your answer saying why. Else run another: "
-    "open round 2 with spawn_agent from the project as it is then, saying why in round_why - "
-    "without it no round is opened."
-)
+DECIDE = chat_candidates.NEXT_ROUND.format(count="2 to 5", role="")
 TAKE = (
     " KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under "
     "it. Take in the one you judge best with take_in and say why, in its why too - or none, where "

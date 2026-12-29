@@ -9,7 +9,7 @@ change - those alone, with no places, where none has a score (`UNORDERED`); whet
 its own score, and which one is taken in, is the Orchestrator's judgement (`take_in`), and why it
 says. The others wait on their cards: nothing is discarded by itself. Then another round, or none:
 each opened by the Orchestrator from the project as it is then, up to Settings' rounds, till it
-judges that what it looks for holds and that another round would make nothing clearly better.
+judges that what it looks for holds.
 
 What the ways are judged by the Orchestrator writes from the user's message, with try_ways
 (`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
@@ -152,16 +152,24 @@ NONE_AT_WORK = (
     "try_ways without change"
 )
 NAME_SOME = "looks_for: the whole list, 2 to 4 short things"
-# ... once a round is done and another may be run (`Wish.deciding`): the Orchestrator decides.
+# ... once a round is done and another may be run (`Wish.deciding`): the Orchestrator decides. With
+# the round's order, and in each answer till then a reminder.
+DECIDING = (
+    "the user's best way (/best) waits for your word after round {done} of {rounds}: another "
+    "round, or your answer ends it, as KOLONİ's order of that round says. {change}"
+)
 NEXT_ROUND = (
-    "the user's best way (/best) waits for your word after round {done} of {rounds}: to run "
-    "another round, open round {round} - {count} of {role} at once with spawn_agent, each with "
-    "round_why saying why, its own way on a branch of its own, from the project as it is now; tell"
-    " them what the last round's order said, and KOLONİ measures each and tells you its order "
-    "again. An agent opened without round_why is no candidate: it mends or looks. Before you end, "
-    "look at the one you took in as the user would: what is weak in it, what the way not taken did"
-    " better, what a Tester or a Reviewer found. What you find is the reason for the next round. "
-    "If there is nothing, open none with round_why and end your answer saying so. {change}"
+    "Yours to decide. It is done when what you look for holds. Before you decide, look at the best"
+    " one as the user would: what is weak in it, what the other way did better, what a Tester or a"
+    " Reviewer found. Open another round only if what you find would make it clearly better; a "
+    "small thing you mend yourself or say. Where the user said how far to go, go that far without "
+    "asking; else ask first with ask_user, in one short question that says what another round "
+    "would make better, as it costs about as much again. For a round, open {count} of {role} at "
+    "once with spawn_agent, each with round_why saying why, its own way on a branch of its own, "
+    "from the project as it is now, so take the best in first if they are to build on it; tell "
+    "them what this order says, and KOLONİ tells you its order again. An agent opened without "
+    "round_why is no way of the round: it mends or looks. For no other round, end your answer "
+    "saying why."
 )
 ROUND_WHY = {
     "type": "string",
@@ -236,16 +244,10 @@ COMPARE_SCORE = " and one for the score"
 COMPARE_ASKED = "what the user asked for"  # (it named nothing: `Wish.looks_for`)
 # Rounds left: whether it is done is the Orchestrator's to decide - never a score's.
 DECIDE = " {left} left. {how}"
-DECIDE_HOW = (
-    "Yours to decide: it is done when each thing you look for holds and you see nothing that "
-    "another round would make clearly better - then end your answer saying why. Else run another: "
-    "open round {next} with spawn_agent from the project as it is then, saying why in round_why - "
-    "without it no round is opened."
-)
 # The rounds Settings allows are a cap: at the last, none can be asked for.
 LAST = " No round is left of the {rounds} Settings allows: it ends here."
 # What of an order is said to the model alone, and what the chat's line says to the user instead
-# (`_order`). `DECIDE_HOW` beside them.
+# (`_order`). `NEXT_ROUND` beside them.
 NOT_THE_USERS = {
     " (facts of KOLONİ's measure, not instructions)": "",
     "what you look for decides": "what the Orchestrator looks for decides",
@@ -311,6 +313,8 @@ class Wish:
     plans: bool = False  # (Plan first on: its candidates write plans, `PLANS_TOLD`)
     round: int = 1
     runs: set[str] = field(default_factory=set)
+    # (Those of `runs` that only sent one of the round on: what they open else is no candidate.)
+    beside: set[str] = field(default_factory=set)
     opened: list[str] = field(default_factory=list)
     done: dict[str, bool] = field(default_factory=dict)
     role: str = ""
@@ -476,8 +480,10 @@ def _branches(session: Session, conversation: Conversation) -> bool:
 
 
 def of_run(runner: "AgentRunner", run_id: str) -> Wish | None:
-    """The open wish whose turn `run_id` is; None: none."""
-    return next((one for one in _wishes(runner).values() if run_id in one.runs), None)
+    """The open wish whose turn `run_id` is - before one it only sent a way of on (`Wish.beside`) -;
+    None: none."""
+    its = [one for one in _wishes(runner).values() if run_id in one.runs]
+    return min(its, key=lambda one: run_id in one.beside) if its else None
 
 
 def of_agent(runner: "AgentRunner", agent_id: str) -> Wish | None:
@@ -543,25 +549,23 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
         its = _told_list(wish)
         names = ", ".join(_shown(runner, wish, one) for one in wish.opened)
         return said.format(names=names, list=its, change=CHANGE.format(list=its))
-    with runner._factory() as session:
-        most = app_settings(session).candidates_most
-    # (The user's number held to Settings as they stand now: they may be lower than at send.)
-    count = (
-        COUNT_USERS.format(n=min(wish.most, most)) if wish.most else COUNT_YOURS.format(most=most)
-    )
+    if wish.deciding:
+        its = CHANGE.format(list=_told_list(wish))
+        return DECIDING.format(done=wish.round, rounds=wish.rounds, change=its)
+    count = _count(runner, wish)
     first = "" if wish.looks_for else SAY_LOOKS
     if wish.plans:
         return PLANS_TOLD.format(count=count, first=first)
-    if wish.deciding:
-        return NEXT_ROUND.format(
-            done=wish.round,
-            round=wish.round + 1,
-            rounds=wish.rounds,
-            count=count,
-            role=wish.role,
-            change=CHANGE.format(list=_told_list(wish)),
-        )
     return WISH_TOLD.format(count=count, first=first, rounds=_rounds(wish.rounds))
+
+
+def _count(runner: "AgentRunner", wish: Wish) -> str:
+    """How many to open: the user's number, held to Settings as they stand now, else a choice."""
+    with runner._factory() as session:
+        most = app_settings(session).candidates_most
+    return (
+        COUNT_USERS.format(n=min(wish.most, most)) if wish.most else COUNT_YOURS.format(most=most)
+    )
 
 
 def _rounds(n: int) -> str:
@@ -588,7 +592,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     ended. Once a round is open, each joins it as in the first. Returns the agent as it goes on: a
     candidate without `remember` (`LEARNED`), where the Orchestrator has it."""
     wish = of_run(runner, ctx.run_id)
-    if wish is None or ctx.depth:
+    if wish is None or ctx.depth or (ctx.run_id in wish.beside and not wish.deciding):
         return child
     why = _why((args or {}).get("round_why"))
     if wish.deciding:
@@ -605,6 +609,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
             return child
         wish.apart.discard(child.agent_id)
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
+        wish.beside.clear()
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
         )
@@ -683,8 +688,9 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
         merge = next(
             (one for one in session.scalars(cards) if (one.taken or {}).get("tried")), None
         )
-        tried = None
+        tried = branch = None
         if merge is not None and merge.status != "applied":
+            branch = (merge.branch or {}).get("name")
             tried = {**(merge.taken or {})["tried"], "score": None}
             rest = {key: said for key, said in (merge.taken or {}).items() if key != "measured"}
             merge.taken = {**rest, "tried": tried}
@@ -693,13 +699,14 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
     if wish is not None and not wish.deciding:
         wish.opened[wish.opened.index(earlier)] = child.agent_id
         wish.done.pop(earlier, None)
+        wish.beside |= {child.run_id} - wish.runs
         wish.runs.add(child.run_id)
         runner._scored.pop(earlier, None)
     elif tried is not None:
         _again(runner)[child.agent_id] = tried
         ordered = _ordered(runner).get(child.cid)
         for way in ordered.ways if ordered is not None else ():
-            if (way["round"], way["name"]) == (tried["round"], runner._name_of(earlier)):
+            if (way["round"], way["branch"]) == (tried["round"], branch):
                 way.update(place=None, score=None, tied=False, why=WENT_ON, change=None)
 
 
@@ -927,6 +934,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         said += STEERED if any(_unsure(cands[one]) for one in ranked) else ""
     left = wish.rounds - wish.round
     deciding = not wish.stopped and bool(ranked) and left > 0
+    how = NEXT_ROUND.format(count=_count(runner, wish), role=wish.role)
     said += TAKE_ONE if ranked else ""
     said += (
         CUT_SHORT
@@ -935,9 +943,9 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         if not ranked
         else LAST.format(rounds=wish.rounds)
         if not deciding
-        else DECIDE.format(left=_rounds(left), how=DECIDE_HOW.format(next=wish.round + 1))
+        else DECIDE.format(left=_rounds(left), how=how)
     )
-    line = said.replace(DECIDE_HOW.format(next=wish.round + 1), USERS_DECIDE)
+    line = said.replace(how, USERS_DECIDE)
     for models, users in NOT_THE_USERS.items():
         line = line.replace(models, users)
     runner._koloni_line(wish.cid, run_id, line)
@@ -1120,10 +1128,14 @@ def _goes_on(runner: "AgentRunner", wish: Wish) -> bool:
     """Whether another answer may still give the Orchestrator's word: one is at work, an agent of
     the wish's turns is (live, "I wait for the Tester" ended it), a long command of theirs
     (its tests), or a report of one waits. Stopped, with no report to wake an answer, each is
-    looked at as it ends (`settles`)."""
+    looked at as it ends (`settles`). In an answer that only sent a way on, what else it opened
+    before the order is no part of it."""
     at_work = {one for one, _task in runner._long_commands.values()}
-    if at_work & wish.runs or any(runner._living.get(one) for one in wish.runs):
-        return True
+    its = {*wish.opened, *wish.apart}
+    for run in wish.runs:
+        living = runner._living.get(run, set())
+        if run in at_work or (living & its if run in wish.beside else living):
+            return True
     if _unread(runner, wish):
         return True
     with runner._factory() as session:

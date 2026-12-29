@@ -123,7 +123,8 @@ class ChatRowsMixin:
 
         async def one_open() -> str | None:
             """That a round is at work in this answer, with what it asks now; None: none is."""
-            if (wish := chat_candidates.of_run(self, ctx.run_id)) is None or wish.over:
+            wish = chat_candidates.of_run(self, ctx.run_id)
+            if wish is None or wish.over or ctx.run_id in wish.beside:
                 return None
             heard = await chat_candidates.looks(self, wish, ctx.run_id, looks_for)
             now = chat_candidates.told(self, ctx)
@@ -145,7 +146,7 @@ class ChatRowsMixin:
         # (one more call of the same step may have started it meanwhile)
         if already := await one_open():
             return already
-        if (done := chat_candidates.of_run(self, ctx.run_id)) is not None:
+        if (done := chat_candidates.of_run(self, ctx.run_id)) is not None and done.over:
             chat_candidates.lets_go(self, done, ctx.run_id)
         wish = chat_candidates.asked(self, ctx.run_id, ctx.cid, count)
         wish.looks_for = chat_candidates.criteria(looks_for)

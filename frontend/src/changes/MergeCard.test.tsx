@@ -411,7 +411,7 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Me
   expect(screen.queryByRole('note', { name: 'Not merged yet' })).not.toBeInTheDocument()
 })
 
-test('the card of a way that was not chosen says so first, and that it can be discarded; another round’s or no way in says nothing', () => {
+test('the card of a way that was not chosen says so first, and that it can be discarded; another round’s, its own, or one sent on later says nothing', () => {
   const branch = { name: 'koloni/coder', into: 'main', conflicts: ['page.html'], dirty: [], note: null }
   const way = (round: number) => ({ waits: true, by: null, said: null, tried: { score: 72, round, rounds: 4 } })
   const waiting = merge({ files: [file('page.html')], branch, taken: way(1) })
@@ -439,6 +439,8 @@ test('the card of a way that was not chosen says so first, and that it can be di
     [waiting],
     [waiting, { ...other, taken: way(2) }],
     [waiting, { ...other, status: 'pending' }],
+    [waiting, { ...other, agent_id: 'coder' }], // (its own, taken in before it went on)
+    [waiting, { ...other, decided_at: '2026-10-13T09:00:00Z' }], // (it was sent on after that)
   ]) {
     show(merges as Merge[])
     expect(screen.queryByRole('note', { name: 'Not chosen' })).toBeNull()

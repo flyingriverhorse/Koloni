@@ -250,7 +250,11 @@ def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project
     # (What is said to the model stays with the model.)
     models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "Go through")
     assert not [word for word in models if word in lines], lines
-    assert "What you find is the reason for the next round." in str(model.calls_of["Lead"])
+    lead = str(model.calls_of["Lead"])
+    assert "It is done when what you look for holds." in lead
+    assert "Open another round only if what you find would make it clearly better" in lead
+    assert "Where the user said how far to go, go that far without asking; else ask" in lead
+    assert "take the best in first if they are to build on it" in lead
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
     with client.app.state.session_factory() as session:
         tried = [one.taken["tried"] for one in session.query(Merge)]

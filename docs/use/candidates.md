@@ -119,7 +119,9 @@ count, put them in your measure command.
       of an `/evolve` ends with that one if no other joined by the end of the answer that opened it: the Orchestrator is told so.
     - One the Orchestrator sends on with a message is measured again when it is done. Its earlier score no longer counts: before the
       order, the order waits for it. After the order, its card and the Canvas show the new score, and the order is not said again.
-    - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
+      If your message sent it on, another agent opened in the same answer is no candidate.
+    - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes, and an
+      `/evolve` may still go on. After **Stop everything** it ends.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
     - After its last order, an agent the Orchestrator opens is an ordinary one again.
     - No sentence for Memory is asked for where only one was opened, after **Stop everything**, or for plans.
@@ -179,10 +181,10 @@ change on its card before you take it in.
 
 ## Evolve { #evolve }
 
-KOLONİ measures and counts the rounds. The Orchestrator decides when it is done: when each thing [it looks for](#what-it-looks-for)
-holds and it sees nothing that another round would make clearly better. Before it ends, it is asked to look at the one it took in as you
-would: what is weak in it, what the way not taken did better, what a Tester or a Reviewer found. What it finds is the reason for the
-next round. After each round KOLONİ tells it the best score and the one before the evolve ("best 83, before the evolve 91"), the facts of the
+KOLONİ measures and counts the rounds. The Orchestrator decides when it is done: when what [it looks for](#what-it-looks-for) holds,
+or when you said to stop. Before it decides, it is asked to look at the best one as you would: what is weak in it, what the other way did
+better, what a Tester or a Reviewer found. It opens another round only where that would make the work clearly better. A small thing it
+mends itself, or tells you. After each round KOLONİ tells it the best score and the one before the evolve ("best 83, before the evolve 91"), the facts of the
 best one's change and how many rounds are left. With no measure command it goes on by the list alone. Then the Orchestrator either:
 
 - **opens another round**, from the project as it is then, and the chat says why: "Evolve: round 2 of 4 opened by the Orchestrator - the
