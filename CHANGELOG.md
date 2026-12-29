@@ -21,6 +21,8 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-29
+
 ### Added
 
 - **Canvas**: **Close the others**, in the list of open projects under **+N**, closes every tab but the one in front; the chats and projects stay ([docs](docs/use/chat-and-canvas.md)).
