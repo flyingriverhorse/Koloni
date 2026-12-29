@@ -677,7 +677,8 @@ LEARN_SOURCE_SCHEMA = _fn(
         },
         "topic": {
             "type": "string",
-            "description": "Optional: a short name for it, in the user's language.",
+            "description": "Optional: a short name for the whole source, not for what is asked "
+            "of it, in the user's language.",
         },
     },
     ["source"],
