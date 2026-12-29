@@ -222,7 +222,8 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 ### When Merge waits
 
 Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
-when you come back to KOLONİ's window: a commit you made in a terminal takes the line off the card. What it leaves out, where
+when you come back to KOLONİ's window, so a commit you made in a terminal takes the line off the card. It also
+looks again when another agent's work goes into the project, which may now be in its way. What the card leaves out, where
 the branch is and what the buttons do with it, is behind its ⓘ.
 
 | The card says | What to do |
@@ -470,7 +471,12 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 
 With no file open, **What changed** lists the files one under another beside the list.
 The first eight files are open, with at most 60 lines each. A file's name opens it in a
-tab, and the number of a line that is still there opens it at that line. Where nothing changed, you see the project's README.
+tab, and the number of a line that is still there opens it at that line. **Fold all** closes them, and **Open all** opens
+them again. **Look at another branch** opens the branches in [Source control](source-control.md), where you pick one to
+read. Where nothing changed, you see the project's README.
+
+The list and **What changed** are read again when an agent changes a file, when an agent's work goes into the project, and when
+you come back to KOLONİ's window.
 
 With git, this is what changed since the last commit, your own edits too. What this chat's agents changed that git does not
 list stands under it, folded: committed since, ignored by git, or outside the project. Without git it is what this chat's

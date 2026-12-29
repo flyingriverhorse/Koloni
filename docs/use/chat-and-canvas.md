@@ -89,7 +89,7 @@ A thin bar over every page. From the left:
   "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
   shows what was read last.
 - **Stop**, while anything runs; **Resume**, while everything is held.
-- **The bell** and **Help**.
+- **[The bell](#the-bell)**, from the first note on, and **Help**.
 
 In a narrow window the tokens go first, then the plans' names, then every plan but the one with the least left. The state is
 said at every width, and **Stop** or **Resume** keeps its place: at the narrowest Stop is an icon, Resume its word.
@@ -97,9 +97,9 @@ said at every width, and **Stop** or **Resume** keeps its place: at the narrowes
 ### The bell { #the-bell }
 
 The bell in the top bar collects what happens out of sight: something begins to wait in another chat, an answer ends, a
-queued message starts, the monthly budget reaches 80%, or a CLI's plan nears its limit. Each note has **Open**. It holds
-the last 50, and is empty again after a reload. Nothing is said of the chat you have on screen. Desktop notices are
-switched on in Settings › When you're asked.
+queued message starts, the monthly budget reaches 80%, or a CLI's plan nears its limit. Each note has **Open**. The bell
+shows from the first note on, holds the last 50, and is gone again after a reload. Nothing is said of the chat you have
+on screen. Desktop notices are switched on in Settings › When you're asked.
 
 ### What the chat shows
 
@@ -318,8 +318,10 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   done again.
 - **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
   found them.
-- **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
+- **Left out** reads as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
   asks you something, the box says that too.
+- **Added on the way** stands in a step's box only while the step waits. After that the step's panel says so. The reason is in
+  [the list](#the-steps-of-a-job).
 - **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
 - **It is done when** appears under the last step where the Orchestrator said what would show the job was done.
   A point gets a tick only when it says what showed it.

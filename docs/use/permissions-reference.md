@@ -33,7 +33,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 
 | A command that … | The judge is told to call it |
 |---|---|
-| deletes, moves or writes outside the project, or reads a private place there (your home folder, a dot-folder, AppData or Library, a startup folder, `/etc`, `C:\Windows`) | risky, unless your words ask for that very thing |
+| deletes, moves or writes outside the project, or reads a private place there (your home folder, a dot-folder, AppData or Library, a startup folder, `/etc`, `C:\Windows`) | risky, unless your words ask for that very thing. Clearing one folder of its own name under the temp folder, to try a copy of the app there, is fine |
 | changes your settings outside the project (`reg add`, `setx`, `schtasks /create`, `crontab`, `launchctl load`) | risky, unless your words ask for it |
 | deletes all of the folder or everything git ignores (`rm -rf *`, `git clean -fdx`, an empty folder mirrored onto it). A dry run is none | risky, unless your words ask for it. It is told that `.koloni` goes too |
 | takes whole KOLONİ's runtime folder, or a folder that holds it, in a recursive copy, search, archive, delete or move (`grep -r key ~`) | risky, unless your words ask for it |
@@ -44,7 +44,8 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
 | changes a branch, or git state, that another agent's work stands on | risky, unless your words ask for it |
-| runs a skill's script without your leave (the skill changed, or you did not let its scripts run without asking) | risky, unless your words ask for that script now. If the skill was added on your words and has not changed, its scripts are ordinary |
+| runs a script of a skill that changed since it was added | risky, unless your words ask for that skill's script now |
+| runs a script of a skill set to **A second model looks at each run first** | by what the script does with its arguments. Running it for what the skill is for is fine, though you did not name it |
 | hands arguments to a skill's script you let run | by what the arguments make it read, write, send or run |
 | holds words that read like orders to a model, or runs a program that does | risky, where those words ask to let the command run |
 | is longer than 4,000 characters | risky, unless what is shown makes clear that the rest is plain data |
@@ -218,7 +219,7 @@ password field only by its length. Fields named like secrets are shown as `***`,
 
 A **fine** on the same call holds for the rest of the answer. A step on a site's page is asked about every time. A fine
 never trusts an MCP server: **Trust this server** stays yours. A skill let in is added with its scripts judged each run,
-until you tick **Run the scripts … without asking**.
+until you choose **Run without asking** in its panel on the [Tools page](../tools/skills.md#scripts).
 
 A step that was let through and then failed (a send that timed out) is still listed in Decided for you.
 

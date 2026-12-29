@@ -19,8 +19,8 @@ needs them. Start with the smallest way that fits: each extra agent means more m
 ## An order of work that sticks
 
 Say the order in your message: "a spec first, then the build, then a review". To keep it for every message, write it in
-the project's `AGENTS.md` or in your preferences ([Memory](../memory.md)), for example "before a change, have the Spec
-writer write a spec for me to approve". The Orchestrator reads both each time, but a cheap model may not keep to it.
+the project's `AGENTS.md` or in your preferences ([Memory](../memory.md)), for example "before a change, write a spec for
+me to approve". The Orchestrator reads both each time, but a cheap model may not keep to it.
 
 To make sure that other agents do the changes, take the tools for it from the Orchestrator: on the Agents page, on its
 **Tools** tab, untick **Write files**, **Edit files** and **Diagram pictures**. A command can change files too: untick

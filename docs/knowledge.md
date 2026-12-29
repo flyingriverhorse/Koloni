@@ -118,7 +118,8 @@ Press a cell and its source opens beside the comb:
 
 - **Learn again**, **Settings**, **Copy to a project** and **Remove** stand on top. While it is learned, **Stop** stands in the
   place of **Learn again**, whether you started it here or in a chat. A guide that was there before stays. A scan of the
-  project's code has no **Stop**: it ends by itself. A source that is removed leaves its guide in the folder; a
+  project's code has no **Stop**: it ends by itself. **Copy to a project** shows once there is a guide and you have another
+  project. The project's code has neither that nor **Settings**. A source that is removed leaves its guide in the folder; a
   repository's kept code and pages are deleted.
 - **Ask it something** asks its guide and its pages a question. The model that answers is named before you ask.
 - **The guide** opens by its headings. What an expert of an older version found and was told to keep is under **Found while
