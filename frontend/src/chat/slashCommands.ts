@@ -24,10 +24,22 @@ export interface SlashCommand {
 }
 
 /** The commands' names: a role of one of these names is left out, not shown as a second one. */
-const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'spec', 'grill', 'explain', 'candidates', 'evolve']
+const COMMANDS = [
+  'new',
+  'stop',
+  'model',
+  'mode',
+  'plan',
+  'spec',
+  'grill',
+  'explain',
+  'onboarding',
+  'candidates',
+  'evolve',
+]
 
 /** Those that take words after their name: such a message is the built-in's, never an own command's of that name. */
-const WITH_WORDS = ['plan', 'spec', 'grill', 'explain', 'candidates', 'evolve']
+const WITH_WORDS = ['plan', 'spec', 'grill', 'explain', 'onboarding', 'candidates', 'evolve']
 
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
@@ -89,20 +101,21 @@ function planCommand(on: SlashOn, name: 'plan' | 'spec'): SlashCommand {
   }
 }
 
-/** Why `/grill` or `/explain` at the start of `content` cannot go now: said over the box, nothing sent. Null: it may, or is no such message. */
+/** Why `/grill`, `/explain` or `/onboarding` at the start of `content` cannot go now: said over the box, nothing sent. Null: it may, or is no such message. */
 export function talkWrong(content: string, planFirst: PlanFirst): string | null {
-  return planFirst === 'plan' && /^\/(grill|explain)(?=\s|$)/i.test(content.trim())
+  return planFirst === 'plan' && /^\/(grill|explain|onboarding)(?=\s|$)/i.test(content.trim())
     ? 'Plan first makes a plan of every message: switch it off for this'
     : null
 }
 
-/** `/grill` and `/explain`: each puts its name in the box, what it is about written after it; the Orchestrator knows both by name. */
+/** `/grill`, `/explain` and `/onboarding`: each puts its name in the box, what it is about written after it; the Orchestrator knows them by name. */
 function talks(on: SlashOn, closed: string | null): SlashCommand[] {
   const what = {
     grill: 'Be questioned about a job before it starts, until nothing is open; changes nothing',
     explain: 'Have what was done here explained in plain words, from the files; changes nothing',
+    onboarding: 'Have ONBOARDING.md written, a guide for someone new to this project',
   }
-  return (['grill', 'explain'] as const).map(name => ({
+  return (['grill', 'explain', 'onboarding'] as const).map(name => ({
     name,
     what: what[name],
     off: closed ?? talkWrong(`/${name}`, on.planFirst),

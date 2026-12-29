@@ -335,6 +335,7 @@ test('/ at the start opens the commands above the box; in the middle it is plain
     '/spec',
     '/grill',
     '/explain',
+    '/onboarding',
     '/candidates',
     '/evolve',
   ])
@@ -452,6 +453,7 @@ test('/<role> task: a chip with its sign; the message asks the Lead to hand the 
     '/spec',
     '/grill',
     '/explain',
+    '/onboarding',
     '/candidates',
     '/evolve',
     '/Coder',
@@ -564,6 +566,7 @@ test('a role of the user named as a command is not a second command of that name
     '/spec',
     '/grill',
     '/explain',
+    '/onboarding',
     '/candidates',
     '/evolve',
     '/Coder',
@@ -597,7 +600,7 @@ test('the level’s menu has no Test and review changes switch (0.2.0: whether t
   expect(screen.getByRole('button', { name: /^Permission level:/ })).not.toHaveTextContent(/no checks/)
 })
 
-test('/grill and /explain put their name in the box, sent as typed; with Plan first on they are off, and say why', async () => {
+test('/grill, /explain and /onboarding put their name in the box, sent as typed; with Plan first on they are off, and say why', async () => {
   const onSend = vi.fn().mockResolvedValue(undefined)
   const { rerender } = render(<Composer {...props} onSend={onSend} onPlanFirst={vi.fn()} />)
   const box = screen.getByRole('textbox', { name: 'Message' })
@@ -615,6 +618,9 @@ test('/grill and /explain put their name in the box, sent as typed; with Plan fi
   expect(screen.getByRole('alert')).toHaveTextContent(
     'Plan first makes a plan of every message: switch it off for this',
   )
+  expect(onSend).toHaveBeenCalledTimes(2)
+  await userEvent.clear(box)
+  await userEvent.type(box, '/onboarding{Enter}')
   expect(onSend).toHaveBeenCalledTimes(2)
   await userEvent.clear(box)
   await userEvent.type(box, '/grilled fish{Enter}')
@@ -672,6 +678,7 @@ test('own commands are listed under the built-ins, with their line', async () =>
     '/spec',
     '/grill',
     '/explain',
+    '/onboarding',
     '/candidates',
     '/evolve',
     '/Coder',
@@ -763,6 +770,7 @@ test('an own command named like a role is not offered: the role’s chip is mean
     '/spec',
     '/grill',
     '/explain',
+    '/onboarding',
     '/candidates',
     '/evolve',
     '/Coder',
