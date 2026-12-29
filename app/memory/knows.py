@@ -42,7 +42,7 @@ LOOKED = (
 )
 NOT_LOOKED = (
     "Nothing the project has learned shares enough of the question's words. If it is about one of "
-    "its sources, ask in fewer words or name the topic."
+    "its sources, ask in fewer words and in the source's own language, or name the topic."
 )
 UNASKED = 3  # parts given at most to a question that names no topic
 # A topic named that is none of its knowledge (an old name's), or has nothing for it.
