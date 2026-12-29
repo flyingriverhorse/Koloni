@@ -1004,10 +1004,10 @@ test('a plan turn ends with its plan card; the decision goes with the turn it is
       })}
     />,
   )
-  // a card under each plan turn, none under the other; the older one only turned down
+  // a card under each plan turn, none under the other; the older one is past, with nothing to press
   expect(screen.getAllByText('Approve this plan?')).toHaveLength(1)
-  expect(screen.getAllByText('This plan was not decided')).toHaveLength(1)
-  expect(screen.getAllByText(/A later message has started since this plan/)).toHaveLength(1)
+  expect(screen.getAllByText(/A newer plan took this plan’s place/)).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Reject' })).toHaveLength(1)
   expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
   expect(onDecidePlan).toHaveBeenCalledWith('p', 'approve', undefined)

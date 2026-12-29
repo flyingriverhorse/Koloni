@@ -65,6 +65,7 @@ How to write an entry (every release looks the same):
 - **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](docs/knowledge.md#a-site)).
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
+- **Chat**: the card of a plan that a newer plan replaced says so and asks nothing more. Before, it stood there as "This plan was not decided", with **Reject** ([docs](docs/use/plan-first.md#while-the-card-waits)).
 
 ## [0.2.4] - 2026-12-29
 
