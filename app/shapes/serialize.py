@@ -29,7 +29,6 @@ from app.shapes.schemas import (
     AgentOut,
     AllowedWebOut,
     AttachmentOut,
-    ChannelMessageOut,
     CommandOut,
     ConversationOut,
     FileChangeOut,
@@ -41,7 +40,7 @@ from app.shapes.schemas import (
     TopicOut,
     WebRequestOut,
 )
-from app.shapes.schemas_notes import CiWatchOut
+from app.shapes.schemas_notes import ChannelMessageOut, CiWatchOut
 from app.shell.cards import PR_SHOWN_HEAD
 from app.shell.commands import SEARCHES_FOLDER, harms, with_cwd
 from app.workspace import unified_diff

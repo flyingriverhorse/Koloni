@@ -498,10 +498,7 @@ class MemoryMixin:
                 # It only answered: it is what it was, also when Stop cut the answer short.
                 self._answering.pop(target.agent_id, None)
                 self._set_agent(ctx.cid, target.agent_id, status=previous)
-        if left_out:
-            reply = f"{reply}\n\n{left_out}" if reply else left_out
-
-        status, result = self._reply_turn_result(ctx, target, kind, status, error, reply)
+        status, result = self._reply_turn_result(ctx, target, kind, status, error, reply, left_out)
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
         return status, result + became + _hand_on(found)
 
@@ -545,17 +542,32 @@ class MemoryMixin:
             self._set_agent(ctx.cid, target.agent_id, status="running")
 
     def _reply_turn_result(
-        self: "AgentRunner", ctx: Ctx, target: Ctx, kind: str, status: str, error, reply
+        self: "AgentRunner",
+        ctx: Ctx,
+        target: Ctx,
+        kind: str,
+        status: str,
+        error,
+        reply: str,
+        left_out: str | None,
     ) -> tuple[str, str]:
-        """`_reply_turn`: its reply as its sender is told it - or why there is none."""
+        """`_reply_turn`: its reply as its sender is told it, KOLONİ's word on its work
+        (`left_out`) after it - or why there is none."""
+        after = (f"\n\n{left_out}" if reply else left_out) if left_out else ""
+        reply += after
+        # (One that went on reports again; an answer to a question is no report.)
+        reports = kind == "continue"
         if status == "completed":
             said = reply or "(it gave no answer)"
-            self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said)
+            added = ("", after) if reports else None
+            self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said, added=added)
             return "succeeded", f"{title_of(target.name)} replied:\n\n{said}"
         result = f"{title_of(target.name)} could not reply: {self._told(target.agent_id, error)}"
         if reply:
             result += f"\n\nWhat it said last:\n{reply}"
-        if kind == "continue":
-            result += self._room(target)
-        self._channel(ctx, target.agent_id, ctx.agent_id, "reply", result)
+        if reports:
+            room = self._room(target)
+            result, after = result + room, after + room
+        added = ("", after) if reports else None
+        self._channel(ctx, target.agent_id, ctx.agent_id, "reply", result, added=added)
         return "failed", result

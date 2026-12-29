@@ -162,10 +162,12 @@ class RoomsMixin:
         kind: str,
         content: str,
         record: str | None = None,
+        added: tuple[str, str] | None = None,
     ) -> str:
         """Put a message on the channel between agents (from `sender` to `receiver`, of `kind`) and
         tell the chat; its id. `record`: `ledger.did`'s line, where KOLONİ appended it to `content`
-        - its own word, drawn as its record (`ChannelMessage.record`); never an agent's."""
+        - its own word, drawn as its record (`ChannelMessage.record`); never an agent's. `added`:
+        what KOLONİ wrote around the sender's words in it (`ChannelMessage.koloni_added`)."""
         with self._factory() as session:
             message = ChannelMessage(
                 run_id=ctx.run_id,
@@ -174,6 +176,7 @@ class RoomsMixin:
                 kind=kind,
                 content=content,
                 record=record,
+                koloni_added=added and {"before": added[0], "after": added[1]},
             )
             session.add(message)
             session.commit()

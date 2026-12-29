@@ -24,7 +24,7 @@ from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut
+from app.shapes.schemas_notes import ChannelMessageOut, CiWatchOut, LearningOut, QuestionNoteOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -1538,18 +1538,6 @@ class BoardOut(BaseModel):
     # and tasks whose turn ended and wait for review.
     backlog_waiting: int
     decided: int | None = None  # decisions not OK'd yet: Not seen's (`decisions.unseen_count`)
-
-
-class ChannelMessageOut(Out):
-    id: str
-    run_id: str
-    from_agent_id: str
-    to_agent_id: str
-    kind: Literal["task", "report", "message", "reply", "note", "findings"]
-    content: str
-    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
-    record: str | None = None
-    created_at: datetime
 
 
 class LearnWith(BaseModel):

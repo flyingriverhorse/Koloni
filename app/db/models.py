@@ -771,6 +771,10 @@ class ChannelMessage(Base):
     # KOLONİ's record of what the sub-agent did (`ledger.did`'s line) on a report it appended it
     # to (`_see_through_*`): set by KOLONİ alone; None for every other message.
     record: Mapped[str | None] = mapped_column(Text, default=None)
+    # {"before", "after"}: what KOLONİ wrote around the agent's words in `content`, exactly as it
+    # stands there (`record`'s line in it), on a report and the reply of one gone on with. Set by
+    # KOLONİ alone; None for every other message, and for one from before 0.2.5.
+    koloni_added: Mapped[dict | None] = mapped_column(JSON, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

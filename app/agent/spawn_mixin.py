@@ -1291,9 +1291,9 @@ class SpawnMixin(OpenHereMixin):
             counted += "\n\n" + "\n".join(said)
         self._did[child.agent_id] = did  # (and as data for a note left for it: `_comes_later`)
         if status == "completed":
-            report = self._said_unchanged(ctx, child, report, left_out)
+            before = self._said_unchanged(ctx, child, left_out)
             return self._see_through_finished(
-                ctx, child, report, counted, left_out, found, looked, did
+                ctx, child, before, report, counted, left_out, found, looked, did
             )
         return self._see_through_failed(ctx, child, error, report, counted, left_out, looked, did)
 
@@ -1333,23 +1333,22 @@ class SpawnMixin(OpenHereMixin):
             now_on = session.get_one(Agent, child.agent_id).provider_name
         return PAID_TOLD.format(name=child.name, said=paid) if now_on == opened_on.name else ""
 
-    def _said_unchanged(
-        self: "AgentRunner", ctx: Ctx, child: Ctx, report: str, left_out: str | None
-    ) -> str:
+    def _said_unchanged(self: "AgentRunner", ctx: Ctx, child: Ctx, left_out: str | None) -> str:
         """A sub-agent whose role writes that finished with no file changed on
         record (`ledger.changed_nothing`), nothing of it left out either, is marked so on its card,
-        and its report goes to its opener after KOLONİ's word of it (`ledger.NO_CHANGE`). A role
-        that only reads is never marked. One that worked in the project itself, git holding no
-        branch for it, left nothing out: what it is told besides is only where it worked."""
+        and its report goes to its opener after KOLONİ's word of it (`ledger.NO_CHANGE`), returned
+        ("": none). A role that only reads is never marked. One that worked in the project itself,
+        git holding no branch for it, left nothing out: what it is told besides is only where it
+        worked."""
         if not WRITE_TOOLS & set(child.tools):
-            return report
+            return ""
         with self._factory() as session:
             copy = session.get_one(Agent, child.agent_id).copy or {}
             in_project = copy.get("state") in ("no_branch", *NO_PLACE_WHY)
             if left_out and not in_project or not ledger.changed_nothing(session, child.agent_id):
-                return report
+                return ""
         self._set_agent(ctx.cid, child.agent_id, changed_nothing=True)
-        return f"{ledger.NO_CHANGE}\n\n{report or '(it ended without a report)'}"
+        return f"{ledger.NO_CHANGE}\n\n"
 
     async def _see_through_told(self: "AgentRunner", ctx: Ctx, child: Ctx) -> asyncio.Future | None:
         """`_see_through`: the answer a CLI's call over MCP waits for (`_run_from_cli`) where
@@ -1380,6 +1379,7 @@ class SpawnMixin(OpenHereMixin):
         self: "AgentRunner",
         ctx: Ctx,
         child: Ctx,
+        before: str,
         report: str,
         counted: str,
         left_out: str | None,
@@ -1387,11 +1387,11 @@ class SpawnMixin(OpenHereMixin):
         looked: str,
         did: str | None,
     ) -> tuple[str, str]:
-        """`_see_through`'s result for a sub-agent that finished: its report, to its opener."""
-        said = (report or "(it ended without a report)") + counted
-        if left_out:
-            said += f"\n\n{left_out}"
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did)
+        """`_see_through`'s result for a sub-agent that finished: its report, to its opener, between
+        what KOLONİ says `before` it and after it."""
+        after = counted + (f"\n\n{left_out}" if left_out else "")
+        said = before + (report or "(it ended without a report)") + after
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, (before, after))
         on = _hand_on(found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
 
@@ -1412,11 +1412,11 @@ class SpawnMixin(OpenHereMixin):
         result = f"{child.name} failed: {self._told(child.agent_id, error)}"
         if report:
             result += f"\n\nWhat it said last:\n{report}"
-        result += counted
-        if left_out:
-            result += f"\n\n{left_out}"
-        result += ("" if halted else self._room(child, looked) + self._one_tier_up(child)) + looked
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
+        after = counted + (f"\n\n{left_out}" if left_out else "")
+        after += ("" if halted else self._room(child, looked) + self._one_tier_up(child)) + looked
+        result += after
+        # (Why it failed is what the user reads first of it: with its words, not under them.)
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did, ("", after))
         return "failed", result
 
     def _paid_for(

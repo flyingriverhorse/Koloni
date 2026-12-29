@@ -5356,6 +5356,16 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AddedOut
+         * @description What KOLONİ wrote for the reader before and after an agent's words in a message's text.
+         */
+        AddedOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+        };
+        /**
          * AdvisorAsks
          * @description The most asks of an advisor paid per token in one answer (`advisor.asks_most`, its range
          *     `advisor.ASKS_RANGE`, written again here and in AppRows.tsx); null: no limit. An advisor on a
@@ -6346,6 +6356,7 @@ export interface components {
              * @enum {string}
              */
             kind: "task" | "report" | "message" | "reply" | "note" | "findings";
+            koloni_added?: components["schemas"]["AddedOut"] | null;
             /** Record */
             record?: string | null;
             /** Run Id */
