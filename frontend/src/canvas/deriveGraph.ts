@@ -14,6 +14,7 @@ import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
 import { wokenFrom } from '../chat/woken'
 import { firstLine } from '../chat/chatLine'
+import { handOns } from './handOns'
 import { outputCards } from './outputs'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
@@ -182,7 +183,7 @@ export interface GraphEdge {
   lastAt?: string
   /** From an agent that waits for a file to the agent that holds it. */
   waits?: boolean
-  /** From the agent whose report had findings to the one they were handed to: how many. */
+  /** From the agent whose report had findings to the one that mends them (handOns.ts): how many. */
   findings?: number
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
@@ -196,7 +197,7 @@ export interface GraphEdge {
 }
 
 /**
- * What an agent's report found: on a short line the roles it is for ("3 findings → Coder ×2, UI designer"),
+ * What an agent's report found: on a short line the roles it is for ("3 findings → Coder ×2, Tester"),
  * and each finding in `detail`; null where it said nothing of findings.
  */
 export function findingsLine(findings: Agent['findings']): { line: string; detail: string } | null {
@@ -709,10 +710,15 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
   }
 }
 
-/** The lines between agents: talk, findings handed on, and waiting for a file. */
+/** The lines between agents: talk, findings on their way back, and waiting for a file. */
 function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   const drawn = new Set(nodes.map(n => n.id))
   talkLines(state, drawn, edges)
+  for (const { from, to, found, active } of handOns(state)) {
+    const [source, target] = [`agent:${from}`, `agent:${to}`]
+    if (drawn.has(source) && drawn.has(target))
+      edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found })
+  }
   waitLines(state, drawn, edges)
 }
 
@@ -720,27 +726,16 @@ function talkLines(state: ConvState, drawn: Set<string>, edges: GraphEdge[]) {
   // Who talked with whom - a message and its reply: counted on the spawn line a parent and child already share, and
   // drawn as a line of its own between any other two, with the last thing said.
   for (const message of state.channelMessages) {
-    if (message.kind !== 'message' && message.kind !== 'reply' && message.kind !== 'findings') continue
+    if (message.kind !== 'message' && message.kind !== 'reply') continue
     const [from, to] = [`agent:${message.from_agent_id}`, `agent:${message.to_agent_id}`]
     if (!drawn.has(from) || !drawn.has(to)) continue
-    // Findings handed on: a line of their own from the agent that found them, with how many (one line each).
-    if (message.kind === 'findings') {
-      const findings = message.content.split('\n').filter(line => line.startsWith('- ')).length
-      // It flows while the agent it was handed to is at work on them.
-      const fixing = state.agents.some(a => a.id === message.to_agent_id && a.status === 'running')
-      edges.push({ id: `findings:${message.id}`, source: from, target: to, active: fixing, findings })
-      continue
-    }
     saidBetween(message, from, to, edges)
   }
 }
 
 /** A message or a reply between two agents' boxes (`from`, `to`): counted on the line they share, or a line of its own. */
 function saidBetween(message: ConvState['channelMessages'][number], from: string, to: string, edges: GraphEdge[]) {
-  // (Not a findings line: that has its own.)
-  const between = edges.find(
-    e => e.findings === undefined && ((e.source === from && e.target === to) || (e.source === to && e.target === from)),
-  )
+  const between = edges.find(e => (e.source === from && e.target === to) || (e.source === to && e.target === from))
   const first =
     message.content
       .split('\n')

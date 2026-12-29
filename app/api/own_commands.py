@@ -73,7 +73,7 @@ def _check(session: Session, command: OwnCommand) -> None:
     # (Not the Lead's: it has no chip.)
     if any(
         role.name != "Lead" and fold(role.name) == fold(command.name)
-        for role in session.scalars(select(Role).where(Role.chat_id.is_(None)))
+        for role in session.scalars(select(Role))
     ):
         raise HTTPException(409, f"/{command.name} is a role's name: the role's chip is meant")
     # Seen together: a global one with every other, a project's with its project's.

@@ -1,13 +1,10 @@
 """A role's name ending as a built-in's does beside a role of the user's own ("(built-in)",
-"(built-in 2)") is KOLONİ's own: refused on the page and to an agent's create_role, kept by a role
-that already bears it. Moved from the Judge's tests when the Judge role went (0.2.1)."""
+"(built-in 2)") is KOLONİ's own: refused on the page, kept by a role that already bears it. Moved from the Judge's tests when the Judge role went (0.2.1)."""
 
 import pytest
 from sqlalchemy import select
 
 from app.db.models import Role
-from tests.test_chat_flow import text
-from tests.test_spawn import begin, call, step
 
 
 @pytest.mark.parametrize(
@@ -39,18 +36,3 @@ def test_a_role_that_already_bears_such_a_name_keeps_it_through_an_edit(client):
         f"/api/roles/{old_id}", json={"name": "Old (built-in)", "description": "new"}
     )
     assert edited.status_code == 200 and edited.json()["name"] == "Old (built-in)", edited.text
-
-
-def test_an_agents_create_role_with_a_built_in_s_ending_is_refused_and_makes_nothing(
-    make_client, wait_run, project_dir
-):
-    made = step(call("create_role", {"name": "Judge (built-in)", "tools": ["run_command"]}, "m"))
-    client, _model = make_client([made, text("done")])
-    with client.app.state.runner._factory() as session:
-        before = set(session.scalars(select(Role.name)))
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    (said,) = [t for t in snap["tool_calls"] if t["name"] == "create_role"]
-    assert said["status"] == "failed" and "is KOLONİ's own" in said["result"], said
-    with client.app.state.runner._factory() as session:
-        assert set(session.scalars(select(Role.name))) == before

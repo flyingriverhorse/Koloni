@@ -137,7 +137,7 @@ def checked(session: Session, sent: Knowledge, root: str) -> dict:
     if sent.learn_with is not None and dashed(sent.learn_with.model_id):
         raise HTTPException(422, DASHED)
     try:
-        return knowledge.checked(sent.model_dump(), by_user=True, root=root)
+        return knowledge.checked(sent.model_dump(), root=root)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -267,7 +267,7 @@ def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depe
     if knowledge.learning(project.root_path, known):
         raise HTTPException(409, "it is learning: delete it once it is done")
     forgotten(project.root_path, known)
-    for role, _mode in users(session, row, all_chats=True):
+    for role, _mode in users(session, row):
         role.knows = [one for one in role.knows if one["knowledge_id"] != row.id]
     session.delete(row)
     session.commit()
@@ -299,7 +299,7 @@ def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -
 def _role(session: Session, role_id: str) -> Role:
     """The role row, or 404."""
     role = session.get(Role, role_id)
-    if role is None or role.chat_id is not None:
+    if role is None:
         raise HTTPException(404, "role not found")
     return role
 

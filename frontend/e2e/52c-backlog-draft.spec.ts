@@ -1,7 +1,7 @@
 // To-do's rough note (6 Nov; 0.1.8 as a tree; 0.2.4 the second way of Add to To-do):
 // a rough note typed in its box, written by the scripted model as stories and their tasks - shown to change, each story
 // added only by the user's word (a goal the model names is not taken: 0.1.10); and "Plan it in a chat", which opens a
-// chat in the project whose first message asks for the Hive keeper.
+// chat in the project whose first message asks for tasks.
 import { expect, test } from './fixtures'
 import { OWN, e2eProject, openFreshConversation, story, todo } from './helpers'
 
@@ -49,7 +49,7 @@ test('a rough note is written as stories and tasks, added by your word; or plann
   await expect(cards.getByText('Add a password reset')).toHaveCount(0) // nothing saved yet
   await first.getByLabel('Title').fill(ADDED)
   await login.getByRole('button', { name: 'Add', exact: true }).click()
-  // A card of its own: the story - no goal over it - and the task, a bug, as the Hive keeper wrote it.
+  // A card of its own: the story - no goal over it - and the task, a bug, as it was drafted.
   await expect(cards.getByRole('button', { name: `${STORY}: 0 of 1 done` })).toBeVisible()
   await expect(cards.getByRole('button', { name: new RegExp(`^${GOAL}`) })).toHaveCount(0)
   // The other story left out, a task at a time: the draft is gone.
@@ -62,11 +62,11 @@ test('a rough note is written as stories and tasks, added by your word; or plann
   await expect(cards.getByRole('listitem', { name: ADDED })).toContainText('Bug')
   await panel.getByRole('button', { name: `Close ${STORY}` }).click()
 
-  // The note is there again, as it was. The other way: a chat in the project, its first message asking the Lead for the Hive keeper.
+  // The note is there again, as it was. The other way: a chat in the project, its first message asking for tasks.
   await half.getByRole('button', { name: 'A rough note' }).click()
   await expect(box.getByLabel('Your rough note')).toHaveValue(NOTE)
   await box.getByRole('button', { name: 'Plan it in a chat' }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
-  await expect(chat.getByText(`Have the Hive keeper break this into To-do tasks: ${NOTE}`)).toBeVisible()
-  await expect(chat.getByText('I will ask the Hive keeper for tasks.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByText(`Break this into To-do tasks, each with what makes it done: ${NOTE}`)).toBeVisible()
+  await expect(chat.getByText('I will write the tasks.')).toBeVisible({ timeout: 20_000 })
 })

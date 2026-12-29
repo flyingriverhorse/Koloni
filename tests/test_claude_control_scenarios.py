@@ -146,6 +146,38 @@ def test_at_full_auto_reading_a_background_commands_output_is_no_card(
     assert hooked(claude_app) == [None, None]
 
 
+@pytest.mark.parametrize("ends", ["KillShell", "TaskStop"])
+def test_a_role_that_runs_commands_but_writes_nothing_ends_the_one_it_started(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+    ends,
+):
+    """(live, 28 Dec 2026: a Tester was refused the stop of its own server, and its answer stood
+    open for 15 minutes more)"""
+    client, provider, _ = claude_app(
+        [{"tool": ends, "input": {"task_id": "b1"}, "result": "ended"}, {"say": "It works."}],
+        default_steps=[spawn("Tester", "Try the page"), text("ok")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Tester')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert hooked(claude_app) == [None], reasons(claude_app)
+
+
+def test_a_role_without_the_run_tool_ends_no_command(claude_app, wait_run, project_dir):  # noqa: F811
+    client, provider, _ = claude_app(
+        [{"tool": "TaskStop", "input": {"task_id": "b1"}, "result": "ended"}, {"say": "Read it."}],
+        default_steps=[spawn("Reader", "Read the page"), text("ok")],
+    )
+    reader = {"name": "Reader", "description": "Reads.", "tools": ["read_file"]}
+    made = client.post("/api/roles", json={**reader, "provider_id": provider["id"]})
+    assert made.status_code == 201, made.text
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert [bool(why) for why in hooked(claude_app)] == [True]
+
+
 # --- 4. KOLONİ's own tools, and one it does not know ----------------------------------------
 
 

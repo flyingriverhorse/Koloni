@@ -236,6 +236,7 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     assert results["x6"] == "error: Earlier is not one you opened in this turn"
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_the_users_stop_reaches_an_agent_a_sub_agent_opened(make_client, wait_run, project_dir):
     # 0.2.1: with no team, any agent opened with spawn_agent - at any depth - has its own Stop on
     # the page (`canStop`), and the server takes it.

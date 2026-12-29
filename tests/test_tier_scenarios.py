@@ -200,23 +200,6 @@ def test_the_opener_of_an_agent_that_could_not_finish_hears_what_is_one_tier_up(
 # --- new roles -----------------------------------------------------------------------------
 
 
-def test_the_new_roles_are_there_each_with_its_tools_and_its_tier(team):  # noqa: F811
-    client, _default, _fast = team([text("x")])
-    roles = {role["name"]: role for role in client.get("/api/roles").json()}
-    for name in ("Debugger", "Architect", "Security reviewer", "Docs writer", "Refactorer"):
-        assert roles[name]["builtin"] is True and roles[name]["tier"] is None, name  # 81b
-        assert roles[name]["instructions"] and roles[name]["description"], name
-    writes = {"write_file", "edit_file"}
-    assert not writes & set(roles["Architect"]["tools"])
-    # (k-dokum-21: its commands are its Run commands tile, ticked as it comes)
-    assert not writes & set(roles["Security reviewer"]["tools"])
-    assert "run_command" in roles["Security reviewer"]["tools"]
-    assert writes <= set(roles["Debugger"]["tools"]) and "run_command" in roles["Debugger"]["tools"]
-    assert writes <= set(roles["Docs writer"]["tools"])
-    # slice 43 gave them a tier; slice 81b took it: the Lead picks one for each job
-    assert roles["Coder"]["tier"] is None and roles["Lead"]["tier"] is None
-
-
 def test_a_role_on_the_chats_model_is_held_to_its_rule(team):  # noqa: F811
     # (Review: 0083's "the conversation's model" - a role whose tier is the chat's is refused
     # another model; 0.2.1: no team's lead stands beside it.)

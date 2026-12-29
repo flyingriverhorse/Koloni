@@ -77,7 +77,7 @@ test('KOLONİ’s tools: a scene for each thing they do, one always open; every 
   expect(scene('Files')).toHaveAttribute('aria-selected', 'true')
   const seen: string[] = []
   const counts = { Files: 9, 'Run commands': 2, 'Look at your app': 8, 'Look things up': 3 }
-  const all = { ...counts, 'Use this computer': 9, 'Work together': 17 }
+  const all = { ...counts, 'Use this computer': 9, 'Work together': 16 }
   for (const [name, count] of Object.entries(all)) {
     await userEvent.click(scene(name))
     expect(scene(name)).toHaveAttribute('aria-selected', 'true')

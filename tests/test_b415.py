@@ -12,6 +12,8 @@ import contextlib
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.config import load_settings
 from app.db.models import Merge
 from app.llm.model_client import OwnStop
@@ -127,6 +129,7 @@ def stopped_lead(client, cid):
     return snap
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_sub_agent_stopped_while_its_coder_works_leaves_the_coders_work_to_come_in(
     settings_env, wait_run, project_dir
 ):

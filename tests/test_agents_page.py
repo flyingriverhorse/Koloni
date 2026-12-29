@@ -1,12 +1,16 @@
 """Slice 81b's edges: what the acceptance set (tests/test_agents_teams_scenarios.py) leaves open -
 what the Lead is told of the roles it may open, and the record the Agents page draws."""
 
+import pytest
+
 from tests.kept_helpers import WHY, patch_role, spawn
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import not_the_users, text
 from tests.test_spawn import begin, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, tiered
+
+pytestmark = pytest.mark.usefixtures("kept_roles")
 
 OWN = {"Origin": ORIGIN}
 
@@ -29,7 +33,8 @@ def test_the_lead_is_told_only_the_roles_it_may_open_and_a_range_that_is_not_the
     cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
     listed = spawn_tool(default)["description"]
-    assert "- Coder — Writes and changes code. (fast to balanced)" in listed
+    assert "- Coder — Writes and changes code: " in listed
+    assert "databases, CI and dependencies. (fast to balanced)" in listed
     assert (
         "- Tester — Runs the tests, or uses the app as a user would, and reports what passes and "
         "what fails. (changes no files) (always fast)" in listed
@@ -76,21 +81,6 @@ def test_the_lead_is_never_off(team):  # noqa: F811
         ).status_code
         == 403
     )  # the user's, from the own page
-
-
-def test_a_role_the_lead_makes_is_opened_that_turn(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    from tests.test_spawn import new_role
-
-    client, _default, _fast = team(
-        [new_role("Forager", ["read_file"]), step(spawn("Forager")), text("scouted"), text("done")]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Forager"]
 
 
 # --- the door, after review --------------------------------------------------------------------

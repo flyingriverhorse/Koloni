@@ -13,7 +13,7 @@
      },
      "task": {
       "type": "string",
-      "description": "What the sub-agent should do, with everything it needs to know: the goal; what done looks like (a check it can run, or a question its report must answer); the files or part of the project; what it must not touch; the shape of the report you want. Say what must come out, never which tool to use: its tools may have other names than yours. First line: the job in a few words."
+      "description": "What the sub-agent should do, with everything it needs to know: the goal and why; what is known or ruled out; what done looks like (a check it can run, or a question its report must answer); the files or part of the project; what it must not touch; the shape of the report you want. Say what must come out, never which tool to use: its tools may have other names than yours. First line: the job in a few words."
      }
     },
     "required": [

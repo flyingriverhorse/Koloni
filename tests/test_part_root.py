@@ -107,6 +107,7 @@ def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_tol
     assert "as folder to spawn_agent" in model.calls[0][0]["content"]
 
 
+@pytest.mark.usefixtures("kept_roles")
 @pytest.mark.usefixtures("map_ready")
 def test_a_part_agent_whose_role_runs_no_commands_is_told_of_none(make_client, wait_run, tmp_path):
     root = two_parts(tmp_path / "repo")

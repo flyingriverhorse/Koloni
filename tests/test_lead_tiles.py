@@ -8,7 +8,7 @@ import pytest
 
 from app.agent.context_mixin import NO_WRITES_PROMPT
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
-from app.teams.roles import ALL_TOOLS
+from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
@@ -21,7 +21,7 @@ from tests.test_claude_native import (
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_spawn import begin, call, chat_role, names, role_id, spawn, step
+from tests.test_spawn import begin, call, names, role_id, spawn, step
 from tests.turn_helpers import only_temp
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -67,7 +67,7 @@ def test_the_lead_as_it_comes_writes_a_small_job_itself(make_client, wait_run, p
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "x"
     # (it decides by its role's words, not by a sentence of KOLONİ's per setting)
     told = model.calls[0][0]["content"]
-    assert "Do small jobs yourself. Hand a part" in told
+    assert BUILTIN_ROLES["Lead"].instructions in told
     assert "hand every change to files" not in told.lower()
     assert NO_WRITES_PROMPT not in told  # (G97: only one without the write tiles is told)
 
@@ -106,6 +106,7 @@ def test_unticked_the_lead_is_not_offered_its_writes_and_its_coder_keeps_them(
     assert NO_WRITES_PROMPT not in model.calls[2][0]["content"]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_unticked_the_leads_sub_agent_opens_a_coder_that_writes(make_client, wait_run, project_dir):
     # (Two deep: until 0.2.1 through a team lead; a Planner opens sub-agents of its own.)
     client, _model = make_client(
@@ -144,45 +145,6 @@ def test_a_tool_off_on_the_tools_page_is_off_for_a_sub_agent_whatever_the_leads_
     off = client.put("/api/builtin-tools/web_search", json={"on": False}, headers=OWN)
     assert off.status_code == 200, off.text
     assert "web_search" not in turn()
-
-
-def test_a_role_a_model_makes_gets_no_tool_its_makers_role_lacks(
-    make_client, wait_run, project_dir
-):
-    made = {"name": "Porter", "description": "moves files", "instructions": "move them"}
-    client, _model = make_client(
-        [
-            step(call("create_role", {**made, "tools": ["read_file", "write_file"]}, "r1")),
-            step(call("create_role", {**made, "tools": ["read_file"]}, "r2")),
-            text("made"),
-        ]
-    )
-    lead_tiles(client, no_writes())
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    first, second = snap["tool_calls"]  # (one step after the other)
-    assert first["status"] == "failed" and "has no write_file" in first["result"], first
-    assert second["status"] == "succeeded", second
-    porter = chat_role(client, cid, "Porter")
-    assert porter["tools"] == ["read_file"]
-
-
-def test_a_planner_is_told_which_tools_it_cannot_give(make_client, wait_run, project_dir):
-    made = {"name": "Porter", "description": "moves files", "instructions": "move them"}
-    tools = ["read_file", "write_file", "run_command"]
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Planner", "plan and make a Porter role"), text("done")],
-            "Planner": [step(call("create_role", {**made, "tools": tools}, "r1")), text("no")],
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    (refused,) = [c for c in snap["tool_calls"] if c["name"] == "create_role"]
-    assert refused["status"] == "failed", refused
-    said = refused["result"]
-    assert "your own role, Planner, has no write_file, run_command" in said, said
-    assert "Porter" not in [r["name"] for r in client.get("/api/roles").json()]
 
 
 def test_a_lead_that_may_open_no_sub_agent_writes(make_client, wait_run, project_dir):

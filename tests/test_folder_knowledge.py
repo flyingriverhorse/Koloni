@@ -20,11 +20,9 @@ from app.memory import knowledge
 from app.memory.keyless import keyless
 from app.shapes import schemas
 from tests.kept_helpers import OWN
-from tests.test_chat_flow import text
 from tests.test_first_commit import linked
 from tests.test_knowledge_page import _pid
 from tests.test_repo_knowledge import learn
-from tests.test_spawn import begin, call, step
 
 FILES = {
     "README.md": "# Mylib\nAdd with `add()`.",
@@ -64,7 +62,6 @@ def kept(top: Path | str, root: Path | None = None, **more) -> dict:
             "learn_with": None,
             **more,
         },
-        by_user=True,
         root=str(root) if root else None,
     )
 
@@ -331,62 +328,7 @@ def test_a_path_that_is_not_a_plain_folder_is_refused(mylib, home, tmp_path, mon
         f"folder: {(home / 'Library' / 'x').resolve()}"
     ]
     with pytest.raises(ValueError, match="no other source"):
-        knowledge.checked({"topic": "Mylib", "sources": [f"folder: {mylib}", "docs"]}, by_user=True)
-
-
-@pytest.mark.parametrize(
-    "given", ["folder: {top}", "FOLDER:{top}", "  Folder: {top}  ", "folder: {top}/missing"]
-)
-def test_only_the_user_adds_a_folder_and_an_agent_learns_nothing_of_its_path(mylib, given):
-    with pytest.raises(ValueError) as refused:
-        knowledge.checked({"topic": "Mylib", "sources": [given.format(top=mylib)]})
-    assert str(refused.value) == knowledge.NOT_BY_AGENT
-
-
-def test_an_agent_cannot_make_an_expert_of_a_folder(make_client, wait_run, project_dir, mylib):
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    call(
-                        "create_role",
-                        {
-                            "name": "Lib expert",
-                            "tools": ["read_file", "search"],
-                            "sources": [f"folder: {mylib}"],
-                        },
-                        "r0",
-                    )
-                ),
-                step(
-                    call(
-                        "create_role",
-                        {
-                            "name": "Lib2 expert",
-                            "tools": ["read_file"],
-                            "sources": [f"Folder:{mylib}/nowhere"],
-                        },
-                        "r1",
-                    )
-                ),
-                text("made"),
-            ]
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make a lib expert")
-    snap = wait_run(client, cid, run_id)
-    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
-    for one in ("r0", "r1"):
-        assert by_id[one]["status"] == "failed"
-        assert knowledge.NOT_BY_AGENT in by_id[one]["result"]
-    names = {r["name"] for r in client.get("/api/roles").json()}
-    assert not {"Lib expert", "Lib2 expert"} & names
-    pid = _pid(client, project_dir)
-    assert not [
-        one
-        for one in client.get(f"/api/projects/{pid}/knowledge").json()
-        if knowledge.is_repo(one["knowledge"])
-    ]
+        knowledge.checked({"topic": "Mylib", "sources": [f"folder: {mylib}", "docs"]})
 
 
 def test_the_page_adds_it_will_not_change_it_while_it_learns_and_removes_what_it_kept(

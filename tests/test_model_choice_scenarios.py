@@ -290,8 +290,10 @@ def test_a_cli_whose_model_is_closed_to_agents_runs_none_of_its_own(make_client)
     from app.db.models import Provider
     from app.llm.model_native import claude_without
 
-    assert {"Agent", "Task"} <= set(claude_without(("agents",)))
-    assert "Agent" not in claude_without(())
+    # (Its one that reads a page stays, and any other is refused as it asks:
+    # test_native_role_tiles::test_claude_code_on_a_model_closed_to_agents_opens_a_page_and_no_agent)
+    assert {"Agent", "Task"} <= set(claude_without(("agents", "fetch")))
+    assert "Agent" not in claude_without(("agents",)) and "Agent" not in claude_without(())
     client, _model = make_client([text("hi")])
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:

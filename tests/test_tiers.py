@@ -136,7 +136,7 @@ def test_resetting_a_built_in_role_gives_it_the_tier_it_came_with(team):  # noqa
     # (81b: it came with none - the Lead picks, fast to strongest - and its own kind of work.)
     client, _default, _fast = team([text("x")])
     client.headers["Origin"] = ORIGIN
-    for name, kind in (("Debugger", "build"), ("Coder", "build"), ("Lead", "plan")):
+    for name, kind in (("Tester", "check"), ("Coder", "build"), ("Lead", "plan")):
         assert (
             client.patch(
                 f"/api/roles/{role_id(client, name)}",
@@ -158,6 +158,7 @@ def test_resetting_a_built_in_role_gives_it_the_tier_it_came_with(team):  # noqa
         ), name
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_role_of_the_users_own_keeps_a_built_in_one_of_its_name_from_being_added(team):  # noqa: F811
     client, _default, _fast = team([text("x")])
     with client.app.state.session_factory() as session:

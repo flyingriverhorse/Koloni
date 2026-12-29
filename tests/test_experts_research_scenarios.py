@@ -41,7 +41,7 @@ from tests.test_experts_scenarios import (
 )
 from tests.test_experts_work_scenarios import offered_to
 from tests.test_knowledge_page import expert
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, spawn
 
 A, B = "https://a.test", "https://b.test"
 RESEARCH = "research: pay webhooks"
@@ -185,28 +185,6 @@ def test_a_researcher_learns_where_search_and_web_requests_are_on_whatever_its_o
     cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
     wait_run(client, cid, run_id)
     assert ("learn" in offered_to(model, "Pay expert")) is (off is None)
-
-
-def test_an_agent_that_does_not_search_makes_no_researcher(make_client, wait_run, project_dir):
-    made = call(
-        "create_role",
-        {"name": "Hooks expert", "tools": ["read_file"], "sources": ["research: stripe webhooks"]},
-        "r1",
-    )
-    client, _model = make_client({"Lead": [step(made), text("could not")]})
-    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
-    assert (
-        client.patch(
-            f"/api/roles/{lead['id']}",
-            headers=OWN,
-            json={"tools": [one for one in lead["tools"] if one != "web_search"]},
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make it")
-    result = wait_run(client, cid, run_id)["tool_calls"][0]
-    assert result["status"] == "failed" and "need web_search" in result["result"]
-    assert "makes none" in result["result"]
 
 
 def fake_search(monkeypatch, *urls):

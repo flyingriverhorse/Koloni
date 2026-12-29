@@ -41,9 +41,9 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # Orchestrator's at its own work in a project: 0.1.9 (run_checks went in 0.2.1); and stop_agent, agents_at_work,
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih; and read_page, a page read by a CLI: 0.2.0;
-    # and take_in, the Orchestrator's: 0.2.0; and note_model: 0.2.3;
-    # and learn_source: 0.2.4)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 50
+    # and take_in, the Orchestrator's: 0.2.0; and note_model: 0.2.3; less the two that made roles, and
+    # learn_source: 0.2.4)
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 48
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
@@ -135,7 +135,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         TESTS_YOURS,
     )
     from app.executors.host import SHELL_WRITES
-    from app.teams.roles import WHO_SPLITS
+    from app.teams.roles import BUILTIN_ROLES
     from app.toolbox.tools_at_work import (
         AGREE_PROMPT,
         KEEP_PROMPT,
@@ -144,7 +144,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         WAYS_PROMPT,
     )
 
-    # (The Lead's own instructions end with the split rule, K-rol-cogul: counted as they grew;
+    # (The Lead's own instructions are counted as they are;
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system
     # prompt's line on a refusal grew 77 characters, B-321, and the shell line, B-324 - counted
     # with Windows PowerShell's, whichever shell this machine has - and its rule on asking, B-204;
@@ -155,11 +155,10 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         '- "Local" (OpenAI-compatible server, API, on this computer). Default model: its own choice.'
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(
-        1620
+        1442
         + 77
         + len(SHELL_WRITES)
-        + len(WHO_SPLITS)
-        + 1
+        + len(BUILTIN_ROLES["Lead"].instructions)
         + len(" " + ASKED_IN_WORDS)
         + len("\n\n" + AS_UNDERSTOOD)
         + len(" " + USER_AWAY.format(record=RECORDED))  # (a project's chat: note_decision)

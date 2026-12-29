@@ -8,7 +8,7 @@ from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
-from tests.test_spawn import begin, call, new_role, reported, role_id, step
+from tests.test_spawn import begin, call, reported, role_id, step
 
 # (What agents may pick is the user's to change, from the app's own page: slice 81a.)
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -321,34 +321,6 @@ def test_a_cli_that_asks_first_can_be_picked_at_any_level(team, wait_run, projec
 
 
 # --- no way around -----------------------------------------------------------------
-
-
-def test_a_role_an_agent_creates_resolves_a_model_by_name_only(team, wait_run, project_dir):
-    client, default, fast = team(
-        [
-            new_role(
-                "Helper",
-                ["read_file"],
-                provider="Fast",
-                model="deep",
-                provider_id="x",
-                model_id="deep",
-            ),
-            step(pick("Helper")),
-            text("done"),
-        ],
-        [text("helped")],
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    opened = snap["agents"][1]
-    assert (opened["role_name"], opened["provider_name"], opened["chosen"]) == (
-        "Helper",
-        "Fast",
-        False,
-    )
-    assert ("Fast", "deep") in team.asked
-    assert len(fast.calls) == 1
 
 
 def test_two_sub_agents_opened_together_run_on_the_models_picked_for_each(

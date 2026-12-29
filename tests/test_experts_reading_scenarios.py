@@ -179,7 +179,7 @@ def test_a_folder_read_whole_is_old_once_a_file_comes_or_goes_and_its_pages_stay
 def test_a_role_of_any_tiles_can_be_an_expert_and_gets_lookup_and_learn_ticked(client, project_dir):
     # k-uzman-kutucuk: "an expert reads only" is gone - its tiles alone say what it may do.
     kid = expert(client, project_dir, EXPERT)["knowledge_id"]
-    for more in ("http_request", "spawn_agent", "create_role", "notify"):
+    for more in ("http_request", "spawn_agent", "notify"):
         role = client.post(
             "/api/roles",
             headers=OWN,

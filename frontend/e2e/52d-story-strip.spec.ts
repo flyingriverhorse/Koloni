@@ -1,4 +1,4 @@
-// 0.1.8, a story's notebook in the browser: a story with a note of the Hive keeper's shows it in its panel, with who
+// 0.1.8, a story's notebook in the browser: a story with a drafted note shows it in its panel, with who
 // wrote it. (Its strip over a chat is drawn once the Orchestrator marks a task of it doing there - `StoryStrip.test`.)
 import { expect, test } from './fixtures'
 import { OWN, e2eProject, openFreshConversation, story, todo } from './helpers'
@@ -30,7 +30,7 @@ test("a story's panel shows its notebook, who wrote each note - and no tick to s
   expect((await page.request.post(`/api/projects/${pid}/backlog/tree`, { headers: OWN, data: tree })).ok()).toBe(true)
   await todo(page)
   const panel = await story(page, STORY)
-  await expect(panel.getByRole('region', { name: 'The job’s notebook' })).toContainText(`${NOTE} · Hive keeper`)
+  await expect(panel.getByRole('region', { name: 'The job’s notebook' })).toContainText(`${NOTE} · KOLONİ`)
   // (0.2.0: Do in chat went - nothing on To-do starts by itself; the Orchestrator is told which tasks to do.)
   await expect(panel.getByRole('checkbox', { name: `Tick the story ${STORY}` })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Do in chat/ })).toHaveCount(0)

@@ -409,6 +409,7 @@ def test_one_that_stands_in_line_is_stopped_by_its_button(make_client, wait_run,
     assert USER_STOPPED.format(name="Tester") in [m["content"] for m in snap["messages"]]
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_the_helper_a_stopped_agent_waited_for_ends_with_it(make_client, wait_run, project_dir):
     """The same lock by another way in: an agent stopped alone while it waits for one it opened."""
     held = Gate()

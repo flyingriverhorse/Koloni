@@ -161,6 +161,7 @@ def test_change_task_changes_it_at_once_and_done_needs_its_evidence(
     assert task["status"] == "todo" and task["po"]["done"] is None
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_sub_agent_without_the_tool_is_refused_and_a_hive_keeper_adds_by_its_name(
     make_client, wait_run, project_dir
 ):

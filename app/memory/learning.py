@@ -162,16 +162,11 @@ def take_out(root: str, known: dict) -> None:
         folder.rmdir()
 
 
-def users(
-    session: Session, row: ProjectKnowledge, *, all_chats: bool = False
-) -> list[tuple[Role, str]]:
+def users(session: Session, row: ProjectKnowledge) -> list[tuple[Role, str]]:
     """The roles that use it, and how, by their names."""
-    query = select(Role).order_by(Role.name)
-    if not all_chats:
-        query = query.where(Role.chat_id.is_(None))
     return [
         (role, one["mode"])
-        for role in session.scalars(query)
+        for role in session.scalars(select(Role).order_by(Role.name))
         for one in role.knows or []
         if one["knowledge_id"] == row.id
     ]

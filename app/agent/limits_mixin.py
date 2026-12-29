@@ -245,7 +245,7 @@ class LimitsMixin:
         changed it since it was opened); where the role is gone, the one it had. The role is
         found by name: an agent's record keeps no role id."""
         with self._factory() as session:
-            role = find_role(session, ctx.role, ctx.cid)
+            role = find_role(session, ctx.role)
         return ctx if role is None else replace(ctx, role_tokens=role.max_tokens)
 
     def _stopped_by_koloni(self: "AgentRunner", ctx: Ctx) -> None:

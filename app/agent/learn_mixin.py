@@ -152,7 +152,7 @@ def _checked(ws: Workspace, root: str, source: str, topic: str) -> dict:
     if folder := _local(source):
         ws.resolve(folder)
     sent = Knowledge(topic=topic, sources=[source]).model_dump()
-    known = knowledge.checked(sent, by_user=True, root=root)
+    known = knowledge.checked(sent, root=root)
     if folder := _local(known["sources"][0]):
         ws.resolve(folder)
     return known

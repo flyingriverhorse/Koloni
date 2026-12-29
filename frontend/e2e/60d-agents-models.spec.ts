@@ -76,15 +76,15 @@ for (const theme of ['light', 'dark'] as const) {
 
     // With no tier given for the job a role runs on the balanced model now; its first answer says so, and why.
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await editRole(page, 'Summarizer', 'tiers')
-    await expect(page.getByRole('complementary', { name: 'Role Summarizer' })).toContainText(
+    await editRole(page, 'Researcher', 'tiers')
+    await expect(page.getByRole('complementary', { name: 'Role Researcher' })).toContainText(
       'Which modelOrchestrator · fast–strongest',
     )
     await expect(page.locator('.role-runs')).toContainText(`Runs on ${NAME} · `)
     await expect(page.locator('.role-runs')).toContainText('the first balanced model of your team guide')
-    await editRole(page, 'Summarizer', 'Tools')
+    await editRole(page, 'Researcher', 'Tools')
     await expect(page.locator('.ag-tab')).toContainText(
-      'No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary. Only the Orchestrator’s own questions come to you on a card.',
+      `No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary. On ${NAME}, run Native, its own check looks at its own tools. Only the Orchestrator’s own questions come to you on a card.`,
     )
     const agents = page.locator('.paged')
     await shot(page, `60d-agents-${theme}`)
