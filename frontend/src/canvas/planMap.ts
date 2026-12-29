@@ -777,8 +777,8 @@ function withMap(graph: Graph, of: Reading): Graph {
   const held = [leadNode(of, lead, boxes), ...beside, ...crews, ...shown]
   const placeOf = (id: string) =>
     [...crews, ...shown, ...beside, held[0]].find(node => node.id === id || node.holds?.includes(id))?.id
-  // What an agent of no step made stands by its box.
-  const free = crews.filter(({ data }, i) => of.crews[i].steps.includes(0) || data.hidden.length)
+  // What an agent of no step made stands by its box - of a way, in its window alone.
+  const free = crews.filter(({ data }, i) => data.round === null && of.crews[i].steps.includes(0))
   const kept = [...beside.map(node => [node.id]), ...free.map(node => node.holds)].flatMap(madeBy)
   const nodes = [...first, ...held, ...goal, ...kept]
   const gone = new Set(own.map(node => node.id))

@@ -513,20 +513,26 @@ test('with no plan, what the Orchestrator mended itself leads to its box, and is
   expect(went(state({ runs: [run('w', 'completed')] }))).toEqual([['crew:w:1', 'agent:w', '2 findings']])
 })
 
-test('what a way made stands under its frame where no step has a panel for it', () => {
-  const made = {
-    id: 'v',
-    agent_id: 'Coder',
-    run_id: 'w',
-    path: 'out/a.html',
-    kind: 'page',
-    note: null,
-  } as unknown as View
-  const { nodes, edges } = mapOf(noPlan([way('Coder', 1, 5), way('Coder 2', 1)]), [made])
-  const card = nodes.find(node => node.kind === 'shared')!
-  expect(edges.find(e => e.target === card.id)?.source).toBe('crew:w:0')
-  const { positions, sizes } = layoutGraph(nodes, edges, 'down', 5)
-  expect(positions[card.id].y).toBeGreaterThan(positions['crew:w:0'].y + sizes['crew:w:0'].height)
+test('what a way made is not drawn round its frame, with a plan or without; what one after them made is, as ever', () => {
+  const made = (by: string) =>
+    ({ id: by, agent_id: by, run_id: 'w', path: `${by}.html`, kind: 'page', note: null }) as unknown as View
+  const ways = (step: number | null) => [way('Coder', 1, 5, { step }), way('Coder 2', 1, 5, { step: step && step + 1 })]
+  const tester = worker('Tester', null, 8, 9, { role_name: 'Tester', findings: [] })
+  const all = [made('Coder'), made('Coder 2'), made('Tester')]
+  const cards = ({ nodes, edges }: ReturnType<typeof mapOf>) =>
+    nodes.filter(node => node.kind === 'shared').map(card => edges.find(one => one.target === card.id)?.source)
+  const steps = [
+    row(1, 'completed', { after: [] }),
+    row(2, 'completed', { after: [] }),
+    row(3, 'pending', { after: [1, 2] }),
+  ]
+  // (Of each step its way: the frame stands in their place.)
+  expect(cards(mapOf(planWork([shows(steps)], ways(1)), all.slice(0, 2)))).toEqual([])
+  const map = mapOf(noPlan([...ways(null), tester]), all)
+  expect(cards(map)).toEqual(['crew:w:1'])
+  const { positions, sizes } = layoutGraph(map.nodes, map.edges, 'down', 5)
+  const card = map.nodes.find(node => node.kind === 'shared')!
+  expect(positions[card.id].y).toBeGreaterThan(positions['crew:w:1'].y + sizes['crew:w:1'].height)
 })
 
 test('the frame says its round and the score before; each box its own, is read whole and opens the agent', () => {
