@@ -369,7 +369,7 @@ def test_a_failed_answer_turn_leaves_the_finished_agent_alone(make_client, wait_
 def test_one_that_cannot_be_reached_is_named_by_its_title(make_client, monkeypatch):
     runner = make_client([])[0].app.state.runner
     monkeypatch.setattr(runner, "_earlier", lambda _ctx: [])
-    ctx = SimpleNamespace(run_id="r", agent_id="c", cid="x", name="Coder")
+    ctx = SimpleNamespace(run_id="r", agent_id="c", cid="x", name="Coder", depth=1)
     with pytest.raises(ToolError, match="no agent named Orchestrator in this turn"):
         asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", [], {}))
     lead = SimpleNamespace(run_id="r", agent_id="l", name="Lead")

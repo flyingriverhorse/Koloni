@@ -224,7 +224,8 @@ An Orchestrator on an API model says how a message to one of its agents goes:
 | **now** | As **leave** | Into its running work at once where its CLI takes it; else as **leave** |
 
 Every other agent, and a CLI Orchestrator, sends a message as **reply**. The sender is told if the message was not taken up,
-and it is not sent again. An agent that waits for its own sub-agents is at work too. A finished agent answers a question from another
+and it is not sent again. An agent that works on after its answer ended is reached from your next message's answer the same way,
+in Native too. An agent that waits for its own sub-agents is at work too. A finished agent answers a question from another
 agent in one answer that changes no file; it may keep a note in the project's memory.
 
 ## Stop and Message on one agent

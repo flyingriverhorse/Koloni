@@ -23,7 +23,15 @@ from app.agent.cards import _cannot_write
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _ById, _lines_written_out
 from app.agent.take_in_mixin import HANDLE, _is
-from app.agent.words import ANSWER_TOOLS, CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
+from app.agent.words import (
+    AGENT_TERMINAL,
+    ANSWER_TOOLS,
+    CANT_UNDO,
+    FROM,
+    NOT_HEARD,
+    NOTES_STEERED,
+    OWN_STEERED,
+)
 from app.db.models import (
     Agent,
     BoardPost,
@@ -502,12 +510,26 @@ class TalkMixin:
             walk = parent.parent_id if parent else None
         return False
 
+    def _works_for(self: "AgentRunner", agent_id: str, ctx: Ctx) -> bool:
+        """Whether a message of `ctx` to the agent is one of the agent it works for: `ctx` opened it
+        or is above it, or is the Orchestrator of a later answer on the same topic of its chat,
+        while it works on past its own."""
+        if (other := self._ctxs.get(agent_id)) is None:
+            return False
+        if self._is_above(ctx.agent_id, other):
+            return True
+        if ctx.depth or agent_id not in self._living_in(ctx.cid):
+            return False
+        with self._factory() as session:
+            its, mine = (session.get_one(Run, one).topic_id for one in (other.run_id, ctx.run_id))
+        return its == mine
+
     def _reachable(self: "AgentRunner", ctx: Ctx) -> list[tuple[Ctx, str]]:
         """The agents this one can message now, each with how the message reaches it:
         "continue" (a finished agent below it works on, where it may open agents), "answer" (a
         finished one replies once, changing nothing), "note" (one at work - waiting for its
         sub-agents too - is handed it at its next step) or "steer" (written into the turn of a CLI
-        below it that has a door). [] while this agent answers a message."""
+        that works for it and has a door). [] while this agent answers a message."""
         if ctx.answering:
             return []
         # (the Orchestrator reaches its chat's agents at work past their answer too, as
@@ -554,9 +576,7 @@ class TalkMixin:
             # into its turn, where its CLI has a door ("steer", `_steer_message`).
             if kind != "continue" and getattr(other.model, "native", False):
                 if not (
-                    kind == "note"
-                    and agent_id in self._doors
-                    and self._is_above(ctx.agent_id, other)
+                    kind == "note" and agent_id in self._doors and self._works_for(agent_id, ctx)
                 ):
                     continue
                 kind = "steer"
@@ -683,14 +703,10 @@ class TalkMixin:
         """A message to a name the sender cannot reach now. An agent of an earlier turn of the
         topic goes on with it, and its reply is returned; otherwise a ToolError says why not
         and, but for a lead not at work yet, who can be reached."""
-        known = next(
-            (
-                c
-                for c in self._ctxs.values()
-                if c.run_id == ctx.run_id and c.name.casefold() == to.casefold()
-            ),
-            None,
-        )
+        here = [c for c in self._ctxs.values() if c.run_id == ctx.run_id]
+        # (and, for the Orchestrator, its chat's agents at work past their answer: `_reachable`)
+        here += [] if ctx.depth else [self._ctxs[one] for one in self._living_in(ctx.cid)]
+        known = next((c for c in here if c.name.casefold() == to.casefold()), None)
         # Found by its name, among the agents `_earlier` finds and nowhere else:
         # nothing an agent writes here names an agent of another topic.
         before = [] if known is not None else self._earlier(ctx)
@@ -713,21 +729,31 @@ class TalkMixin:
         raise ToolError(f"{title_of(known.name)} cannot be messaged by you now: {why}. {can}")
 
     def _message_why_not(self: "AgentRunner", ctx: Ctx, known: Ctx) -> str:
-        """Why an agent of this turn cannot be messaged now, as its sender is told."""
+        """Why an agent of this turn, or one at work past its answer, cannot be messaged now, as its
+        sender is told."""
         with self._factory() as session:
-            over = session.get_one(Agent, known.agent_id).status in ("completed", "failed")
+            status = session.get_one(Agent, known.agent_id).status
+        over = status in ("completed", "failed")
+        native = getattr(known.model, "native", False)
         if known.agent_id in self._halted:
             why = "it was stopped, and it takes no next step"
         elif over and self._is_above(ctx.agent_id, known) and "spawn_agent" not in self._now(ctx):
             its = self._not_its_role(ctx, {"spawn_agent"}) or "your role does not have it"
             why = f"it has finished, and is not sent back to work without spawn_agent: {its}"
+        elif over and known.run_id != ctx.run_id:  # (left for it at work past its answer)
+            why = "it has finished"
         elif not getattr(known.model, "collaborates", True):
             # A CLI with none of KOLONİ's tools: nothing reaches it while it works.
             why = (
                 "it works on its own and cannot be handed a note, so only the agent it "
                 "works for can carry on with it, once it has finished"
             )
-        elif getattr(known.model, "native", False):
+        elif native and status not in AGENT_TERMINAL and self._works_for(known.agent_id, ctx):
+            why = (
+                "it is at work with tools of its own, and its CLI takes no message now: it may not "
+                "be reached before it has finished"
+            )
+        elif native:
             # (agy reading only: it is given KOLONİ's tools, and it is held to reading.)
             held = (
                 "" if getattr(known.model, "reads", False) else (" that cannot be held to reading")

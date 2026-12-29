@@ -23,12 +23,17 @@ from app.agent import (
 )
 from app.agent.talk_mixin import NO_REPLY
 from app.agent.words import STEER_UNKNOWN, WORD_MAYBE_UNREAD, WORD_NOT_SENT
+from app.db.models import Run
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN, Delivery
+from tests.conftest import Gate
+from tests.test_background_spawn import bg
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_outlive_scenarios import outlived
 from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_take_in_scenarios import ready
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 QUOTED = '"use blue"'
@@ -214,6 +219,113 @@ def test_a_cli_at_work_without_a_door_is_refused_as_before_and_one_that_does_not
     runner._ctxs[coder.agent_id] = coder
     gate.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+
+
+# --- B, once the answer that opened it is over: a later answer's Orchestrator ---------------
+
+
+def next_answer(client, cid, words="tell the coder", **more):
+    """The user's next message, as the page sends it: the id of the answer it starts."""
+    sent = {"content": words, **more}
+    posted = client.post(f"/api/conversations/{cid}/messages", json=sent, headers=OWN)
+    assert posted.status_code < 300, posted.text
+    return posted.json()["run"]["id"]
+
+
+@pytest.mark.parametrize("cli", ["claude", "codex"])
+def test_a_later_answers_message_goes_into_the_turn_of_a_cli_at_work_past_its_answer(
+    claude_app, native_app, wait_run, project_dir, cli
+):  # noqa: F811
+    ready(project_dir)  # (on a branch of its own: it is not waited for)
+    lead = [
+        step(bg("Coder", "sort the list", "s1")),
+        text("Coder is at work on it"),
+        step(call("message_agent", {"to": "Coder", "message": "use blue"}, "m1")),
+        *[text("told it")] * 4,
+    ]
+    make, more = (claude_app, {"version": ECHOES}) if cli == "claude" else (native_app, {})
+    client, provider, model = make(
+        [{"say": "working"}, {"await_steer": 20}, {"say": "done"}],
+        default_steps={"Lead": lead},
+        **more,
+    )
+    cid, run_id = started(client, provider, project_dir)
+    coder = at_work(client, cid)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    later = next_answer(client, cid)
+    snap = wait_run(client, cid, later, timeout=30)
+    (told,) = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert told["status"] == "succeeded", told["result"]
+    until(
+        lambda: all(
+            a["status"] == "completed"
+            for a in client.get(f"/api/conversations/{cid}").json()["agents"]
+        ),
+        seconds=30,
+    )
+    if cli == "claude":
+        (line,) = make.record()["steered"]
+        heard = line["message"]["content"]
+    else:
+        (steer,) = make.record()["steers"]
+        heard = steer["input"][0]["text"]
+    assert heard == f"{STEERED}\n\n{LEADS}"
+    (kept,) = on_record(client, cid, coder)
+    assert (kept["content"], kept["delivered_at"] is not None) == ("use blue", True)
+
+
+def test_a_later_answer_is_told_truly_of_a_cli_it_cannot_reach_and_reaches_no_further(
+    make_client, wait_run, project_dir
+):
+    ready(project_dir)
+    held = Gate()
+    client, _model, cid, _first, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[
+            step(bg("Coder", "do A", "s1")),
+            text("Coder is at work on it"),
+            held.step(text("hello")),
+            *[text("ok")] * 6,
+        ],
+    )
+    later = next_answer(client, cid)
+    held.wait_partial()
+    runner = client.app.state.runner
+    coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
+    cli = replace(coder, model=SimpleNamespace(native=True))
+    helper = replace(cli, agent_id="helper", name="Helper", parent_id=coder.agent_id, depth=2)
+    runner._ctxs |= {coder.agent_id: cli, "helper": helper}
+
+    async def took(words):
+        return Delivery(words, TAKEN)
+
+    # No door into its turn (agy at a call, a CLI that has none): at work, and not reached now
+    with pytest.raises(ToolError) as refused:
+        message(client, later)
+    said = str(refused.value)
+    assert "Coder cannot be messaged by you now: it is at work" in said
+    assert "it may not be reached before it has finished" in said
+    assert "no agent named" not in said
+    # With one: into its turn. Its own helper there, or by an agent of the later answer: not
+    runner._doors |= {coder.agent_id: took, "helper": took}
+    lead = runner._lead_of(later)
+    assert runner._reachable(lead) == [(cli, "steer")]
+    assert not runner._works_for("helper", lead)
+    assert not runner._works_for(coder.agent_id, replace(lead, agent_id="sibling", depth=1))
+    assert not runner._works_for(coder.agent_id, replace(lead, cid="another chat"))
+    # A later answer on another topic: not the one it works for
+    with runner._factory() as session:
+        run = session.get_one(Run, later)
+        run.topic_id, topic = None, run.topic_id
+        session.commit()
+    assert topic and runner._reachable(lead) == []
+    runner._doors.pop(coder.agent_id), runner._doors.pop("helper"), runner._ctxs.pop("helper")
+    runner._ctxs[coder.agent_id] = coder
+    held.release()
+    gate.release()
+    assert wait_run(client, cid, later)["runs"][-1]["status"] == "completed"
 
 
 # --- C: the user's own word ----------------------------------------------------------------
