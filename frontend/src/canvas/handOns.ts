@@ -13,6 +13,8 @@ export interface HandOn {
   /** The one they went to is at work on them now. */
   active: boolean
   at: string
+  /** The Orchestrator mends it itself: drawn on the map of the steps, whose ticks say when it is over. */
+  own?: boolean
 }
 
 type Read = Pick<ConvState, 'agents' | 'channelMessages' | 'fileChanges' | 'runs'>
@@ -78,10 +80,49 @@ function read(state: Read): HandOn[] {
           found.filter(f => f.to.has(to.id) && !given.has(f.one)).map(f => f.one),
         )
   }
-  return [...all.values()].map(({ row, ...one }) => ({
-    ...one,
-    active: byId.get(one.to)?.status === 'running' && latest.get(one.to) === row,
-  }))
+  const mended = ownMends(state, byId, (by, row) =>
+    openOf(by).flatMap(({ from, found }) => {
+      const over = Math.max(looked.get(from.id) ?? Infinity, anew.get(lookOf(from)) ?? -1) > row
+      const left = over ? 0 : found.filter(({ one }) => !given.has(one)).length
+      return left ? [{ from, found: left }] : []
+    }),
+  )
+  /** Sent for another look since: the finder itself, or a new one of its role. */
+  const sentAgain = (from: string, row: number) =>
+    rows.slice(row + 1).some(({ kind, to_agent_id }) => {
+      const to = byId.get(to_agent_id)
+      return ['message', 'task'].includes(kind) && !!to && lookOf(to) === lookOf(byId.get(from)!)
+    })
+  return [
+    ...[...all.values()].map(({ row, ...one }) => ({
+      ...one,
+      active: byId.get(one.to)?.status === 'running' && latest.get(one.to) === row,
+    })),
+    ...mended.map(({ row, ...one }) => ({
+      ...one,
+      active: byId.get(one.to)?.status === 'running' && !sentAgain(one.from, row),
+    })),
+  ]
+}
+
+/** What the Orchestrator mends itself: it changed files after a report whose findings nobody else was given.
+ *  shortcut: which finding a change is for is not on record; one for another step counts too, till the finder's is ticked. */
+function ownMends(
+  { channelMessages: rows, fileChanges }: Read,
+  byId: Map<string, Agent>,
+  standing: (by: Agent, row: number) => { from: Agent; found: number }[],
+) {
+  const own = new Map<string, HandOn & { row: number }>()
+  for (const change of fileChanges) {
+    const by = byId.get(change.agent_id)
+    if (!by || by.depth || !MADE.has(change.status) || isBeside(change)) continue
+    const row = rows.findLastIndex(one => one.created_at < change.created_at)
+    for (const { from, found } of standing(by, row)) {
+      const first = own.get(from.id) ?? { from: from.id, found, active: false, at: change.created_at, own: true, row }
+      own.set(from.id, { ...first, to: by.id })
+    }
+  }
+  return [...own.values()]
 }
 
 /** Those that work together - whom one agent opened, or the Orchestrator in all answers of a request: what they found that is

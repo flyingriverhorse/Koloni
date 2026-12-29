@@ -287,7 +287,9 @@ starts does not move the canvas away from what you look at.
 - **What one agent found goes back to the one that mends it**: a line in the warning colour with how many findings, also where the
   Orchestrator sends an agent that worked before back to work. One line for each two agents, however many rounds; only what must change
   counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
-  looked again, or a new one of its role opened for the same step.
+  looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
+  that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
+  says so, such as "Looks again: 3 findings mended".
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.

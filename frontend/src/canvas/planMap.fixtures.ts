@@ -18,7 +18,7 @@ export const shows = (steps: PlanRow[], points?: PlanPoint[], runId = 'w') => {
 }
 
 /** The minute of the hour the work began in. */
-export const at = (minute: number) => new Date(Date.UTC(2026, 9, 5, 10, minute)).toISOString()
+export const at = (minute: number) => new Date(Date.UTC(2026, 9, 5, 10, 0, minute * 60)).toISOString()
 
 /** An agent the Orchestrator opened for a step, at work from one minute - to another, where it is done. */
 export const worker = (id: string, step: number | null, from: number, to?: number, over: Partial<Agent> = {}): Agent =>
@@ -113,6 +113,32 @@ export const sentBack = (over: Partial<ConvState> = {}) =>
         ['Security reviewer 2', 'w', 'report'],
         ['w', 'Coder', 'message', 'One last fix'],
       ),
+      ...over,
+    },
+  )
+
+/** Its three findings mended by the Orchestrator itself, minute for minute (`handed` begins at 40): the Reviewer's report at
+ *  41, its own change, by default, at 41 and a half; then what else was said. */
+export const mendsItself = (
+  rows: Parameters<typeof handed> = [],
+  { reviewer = {}, ...over }: Partial<ConvState> & { reviewer?: Partial<Agent> } = {},
+) =>
+  planWork(
+    [shows([row(1, 'completed'), row(2, 'inProgress')])],
+    [
+      worker('Coder', 1, 1, 5),
+      worker('Reviewer', 2, 40, 41, {
+        role_name: 'Reviewer',
+        findings: [finding(), finding(), finding(null), finding('Coder', false)],
+        ...reviewer,
+      }),
+    ],
+    {
+      fileChanges: [
+        fileChange('made', 'w', { agent_id: 'Coder', created_at: at(4) }),
+        fileChange('own', 'w', { created_at: at(41.5) }),
+      ],
+      channelMessages: handed(['w', 'Reviewer', 'task'], ['Reviewer', 'w', 'report'], ...rows),
       ...over,
     },
   )

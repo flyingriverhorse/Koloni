@@ -218,11 +218,14 @@ function reading(state: ConvState, list: StepList): Reading {
 }
 
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
- *  them, whatever is ticked. */
+ *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in is ticked, its finder back. */
 function backTo(state: ConvState, steps: Step[], on: Map<number, Agent[]>): HandOn[] {
   const over = new Set(steps.filter(step => ['completed', 'left_out'].includes(step.status)).map(step => step.n))
-  return handOns(state).filter(({ to, active, at }) => {
-    const [n, agents] = [...on].find(([, all]) => all.some(one => one.id === to)) ?? [0, []]
+  const stepWith = (id: string) => [...on].find(([, all]) => all.some(one => one.id === id))
+  const looks = (id: string) => state.agents.some(one => one.id === id && AT_WORK.has(one.status))
+  return handOns(state).filter(({ from, to, active, at, own }) => {
+    if (own) return looks(from) || !over.has(stepWith(from)?.[0] ?? 0)
+    const [n, agents] = stepWith(to) ?? [0, []]
     const role = agents.find(one => one.id === to)?.role_name
     return active || (!over.has(n) && !agents.some(one => one.role_name === role && one.created_at > at))
   })
@@ -402,7 +405,19 @@ interface Stand {
 /** What an agent at work does now, and what one that waits for the user asks. */
 function nowOf(of: Reading, agent: Agent): string {
   const asked = askedLead(of, agent)
-  return asked ? `Asks the ${ORCHESTRATOR}: ${asked}` : activityOf(agent, runOf(of, agent), of.state)
+  return asked
+    ? `Asks the ${ORCHESTRATOR}: ${asked}`
+    : (looksAgain(of, agent) ?? activityOf(agent, runOf(of, agent), of.state))
+}
+
+/** One at work again after it said what must change: how many of those were worked on since, where that is on record. */
+function looksAgain(of: Reading, agent: Agent): string | null {
+  const line = lineOf(of, agent)
+  if (!line.find(one => one.findings)?.findings!.some(one => one.blocking !== false)) return null
+  const back = handOns(of.state).filter(({ from }) => line.some(one => one.id === from))
+  if (back.some(one => one.active)) return null
+  const mended = back.reduce((sum, one) => sum + one.found, 0)
+  return `Looks again${mended ? `: ${plural(mended, 'finding')} mended` : ''}`
 }
 function asksLine(of: Reading, agent: Agent): string {
   const asked = askedLine(agent, of.state) ?? askedLead(of, agent)
@@ -654,7 +669,8 @@ function withMap(graph: Graph, of: Reading): Graph {
   const first = own.filter(node => ['request', 'files', 'attachment'].includes(node.kind))
   const held = [leadNode(of, lead, boxes), ...beside, ...steps]
   // What an agent of no step made stands by its box.
-  const placeOf = (id: string) => [...steps, ...beside].find(node => node.id === id || node.holds?.includes(id))?.id
+  const placeOf = (id: string) =>
+    [...steps, ...beside, held[0]].find(node => node.id === id || node.holds?.includes(id))?.id
   const kept = beside.flatMap(node => madeBy([node.id]))
   const nodes = [...first, ...held, ...goal, ...kept]
   const gone = new Set(own.map(node => node.id))

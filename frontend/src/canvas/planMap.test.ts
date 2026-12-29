@@ -6,7 +6,19 @@ import type { ConvState } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
 import { type GoalData, waitsOf, withPlanMaps } from './planMap'
-import { at, mapOf, planWaits, planWork, row, sentBack, shows, taken, worker } from './planMap.fixtures'
+import {
+  at,
+  finding,
+  mapOf,
+  mendsItself,
+  planWaits,
+  planWork,
+  row,
+  sentBack,
+  shows,
+  taken,
+  worker,
+} from './planMap.fixtures'
 
 const jobOf = (state: ReturnType<typeof planWork>) =>
   (mapOf(state).nodes.find(node => node.kind === 'agent')!.data as AgentData).job
@@ -545,6 +557,31 @@ test('sent back by a message inside one step: its box has the lines, and there i
   const over = sentBack({ toolCalls: [shows([row(1, 'completed'), row(2)])] })
   const agents = over.agents.map(one => (one.id === 'Coder' ? { ...one, status: 'completed' as const } : one))
   expect(back({ ...over, agents })).toEqual([])
+})
+
+test('mended by the Orchestrator itself: the line goes to its box, and the finder’s says that it looks again', () => {
+  const back = (state: ConvState) =>
+    mapOf(state)
+      .edges.filter(e => e.findings !== undefined)
+      .map(e => [e.source, e.target, e.findings, e.active])
+  const says = (state: ConvState) => mapOf(state).box(2).team[0].line
+  expect(back(mendsItself())).toEqual([['step:w:2', 'agent:w', 3, true]])
+  expect(says(mendsItself())).toBe('3 findings, 1 suggestion')
+  const looks = { reviewer: { status: 'running' as const, ended_at: null } }
+  const again = mendsItself([['w', 'Reviewer', 'message', 'Look again']], looks)
+  expect(back(again)).toEqual([['step:w:2', 'agent:w', 3, false]])
+  expect(says(again)).toBe('Looks again: 3 findings mended')
+  // (Its step says it once.)
+  expect(mapOf(again).box(2).said).toBe('')
+  // Nothing on record that was mended: no line, and no number.
+  const asked = mendsItself([['w', 'Reviewer', 'message', 'Look again']], { ...looks, fileChanges: [] })
+  expect([back(asked), says(asked)]).toEqual([[], 'Looks again'])
+  // It found nothing that must change, or its step is ticked: neither.
+  const ideas = mendsItself([], { reviewer: { ...looks.reviewer, findings: [finding('Coder', false)] } })
+  expect(says(ideas)).not.toContain('again')
+  expect(back(mendsItself([], { toolCalls: [shows([row(1, 'completed'), row(2, 'completed')])] }))).toEqual([])
+  // Without a map of steps there is no such line: nothing would say when it is over.
+  expect(deriveGraph(mendsItself()).edges.filter(e => e.findings !== undefined)).toEqual([])
 })
 
 test('sent back by a message from other steps, or by one of no step: one line for each two boxes, theirs counted together', () => {
