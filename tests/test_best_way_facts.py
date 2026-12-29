@@ -19,10 +19,7 @@ RAN = (
 TAKE = (
     f"{RAN} Take in the one you judge best with take_in and say why, in its why too, and in judged "
     "what does not hold in each way - or take in none, where none is better than the project as it "
-    "is; the rest wait on their cards. Before your answer, have what you took in, with what you "
-    "mended yourself, tried by one who did not write it: a Tester for what is used or seen, a "
-    "Reviewer for code, a Security reviewer where it touches files from outside, logins or secrets. "
-    "Leave that out only for a small thing you tried yourself, and say in your answer who tried it."
+    "is; the rest wait on their cards."
 )
 VALUE_IS = (
     " A value is the last line its command printed there, as data: a way that changed what the "

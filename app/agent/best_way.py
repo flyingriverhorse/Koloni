@@ -172,15 +172,15 @@ DECIDING = (
 )
 NEXT_ROUND = (
     "Yours to decide. It is done when what you look for holds. Before you decide, look at the best"
-    " one as the user would: what is weak in it, what the other way did better, what those who "
-    "tried it found. Open another round only if that would make it clearly better; a small thing "
-    "you mend yourself or say. Where the user said how far to go, go that far without "
+    " one as the user would: what is weak in it, what the other way did better, what a Tester or a"
+    " Reviewer found. Open another round only if what you find would make it clearly better; a "
+    "small thing you mend yourself or say. Where the user said how far to go, go that far without "
     "asking; else ask first with ask_user, in one short question that says what another round "
     "would make better, as it costs about as much again. For a round, open {count} of {role} at "
     "once with spawn_agent, each with round_why saying why, its own way on a branch of its own, "
     "from the project as it is now, so take the best in first if they are to build on it; tell "
-    "them what this round showed, and KOLONİ tells you its facts on them again. One opened "
-    "without round_why mends or looks, and is no way of the round. For no other round, end your "
+    "them what this round showed, and KOLONİ tells you its facts on them again. An agent opened "
+    "without round_why is no way of the round: it mends or looks. For no other round, end your "
     "answer saying why."
 )
 ROUND_WHY = {
@@ -224,11 +224,7 @@ NO_TESTS_RUN = (
 TAKE_ONE = (
     " Take in the one you judge best with take_in and say why, in its why too, and "
     "in judged what does not hold in each way - or take in none, where none is better than the "
-    "project as it is; the rest wait on their cards. Before your answer, have what you took in, "
-    "with what you mended yourself, tried by one who did not write it: a Tester for what is used or "
-    "seen, a Reviewer for code, a Security reviewer where it touches files from outside, logins or "
-    "secrets. Leave that out only for a small thing you tried yourself, and say in your answer who "
-    "tried it."
+    "project as it is; the rest wait on their cards."
 )
 ORCHESTRATOR_TAKES = (
     " The Orchestrator takes in the one it judges best, or none; the rest wait on their cards."

@@ -110,14 +110,10 @@ each run.
 
 KOLONİ runs none of their tests. An agent runs what it judges worth running, and its report says what ran.
 
-**Somebody who did not write it tries what was taken in,** with what the Orchestrator mended in it: a Tester for what is used or seen, a
-Reviewer for code, a Security reviewer for files from outside, logins and secrets. The Orchestrator is told to open one, except for a
-small thing it tried itself, and the answer says who tried it. KOLONİ does not enforce it: where the answer names nobody, ask.
-
 ## Another round { #another-round }
 
-After each round the Orchestrator looks at the best one as you would: what is weak in it, what the other way did better, what
-those who tried it found. It opens another round only where that would make the work clearly better. A small thing it mends itself, or
+After each round the Orchestrator looks at the best one as you would: what is weak in it, what the other way did better, what a Tester
+or a Reviewer found. It opens another round only where that would make the work clearly better. A small thing it mends itself, or
 tells you.
 
 - **You said how far to go**, such as "until it is good enough" or "until it takes under a second": it goes on without asking, and stops there.
