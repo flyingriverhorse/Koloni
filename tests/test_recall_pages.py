@@ -222,10 +222,14 @@ def test_a_topic_that_is_no_text_is_refused(make_client, wait_run, project_dir):
     assert "topic: " in refused and "7 lira" not in refused
 
 
-def test_recalls_pages_are_not_counted_as_earlier_turns():
-    """A later turn is told how much an old recall gave: "- " lines of a page were excerpts."""
+def test_a_later_turn_is_told_that_recall_found_parts_of_pages():
+    """It was told "0 records", as of a recall that found nothing; and once "- " lines of a page
+    counted as excerpts."""
     pages = f"{knows.LOOKED}\n[data\n- a line\n- another\n]"
-    assert "0 records. " in kept.looked_up_earlier(f"{kept.NOTHING}\n\n{pages}")
+    said = kept.looked_up_earlier(f"{kept.NOTHING}\n\n{pages}")
+    assert "0 records, and parts of learned pages. " in said and "a line" not in said
+    none = kept.looked_up_earlier(f"{kept.NOTHING}\n\n{knows.NOT_LOOKED}")
+    assert "0 records. " in none
 
 
 def test_a_chat_with_a_lookup_of_before_still_opens_and_goes_on(make_client, wait_run, project_dir):

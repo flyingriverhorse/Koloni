@@ -1413,8 +1413,8 @@ LOOKED_UP_EARLIER = (
 
 def looked_up_earlier(found: str, can_recall: bool = True) -> str:
     """What a later turn is shown in the place of a `recall` result: how many records and excerpts
-    of earlier turns it had (`app.memory.earlier.told`; not the pages under `knows.LOOKED`), never
-    their words: outdated since, they would be relied on. One not offered `recall` is told so."""
+    of earlier turns it had (`app.memory.earlier.told`), whether parts of pages (`knows.LOOKED`),
+    never their words: outdated since, they would be relied on. One with no `recall` is told so."""
     from app.memory.knows import LOOKED  # (it imports this module)
 
     blocks = found.partition(LOOKED)[0].split("\n\n")
@@ -1425,8 +1425,8 @@ def looked_up_earlier(found: str, can_recall: bool = True) -> str:
     )
     said = sum(1 for block in blocks[1:] for line in block.splitlines() if line.startswith("- "))
     records = "1 record" if count == 1 else f"{count} records"
-    if said:
-        records += f" and {said} excerpt{'' if said == 1 else 's'} of earlier turns"
+    records += f" and {said} excerpt{'' if said == 1 else 's'} of earlier turns" if said else ""
+    records += ", and parts of learned pages" if LOOKED in found else ""
     return LOOKED_UP_EARLIER.format(
         records=records,
         then="call recall again before relying on it" if can_recall else "do not rely on it",
