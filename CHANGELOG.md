@@ -21,6 +21,17 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Changed
+
+- **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](docs/use/candidates.md#compare-is-gone)).
+
+### Removed
+
+- **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](docs/reference/upgrade-notes.md#025)).
+- **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](docs/use/decisions.md#ok-and-change)).
+- **Agents**: a role's record no longer says how often it was chosen in comparisons.
+- **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
+
 ## [0.2.4] - 2026-12-29
 
 ### Added
