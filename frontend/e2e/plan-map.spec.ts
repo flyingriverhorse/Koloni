@@ -190,7 +190,7 @@ for (const theme of ['light', 'dark'] as const)
 test('a plan is drawn before your yes, and its work in the same place after it', async ({ page }) => {
   test.setTimeout(80_000)
   letMapOn(0)
-  await page.addInitScript(() => localStorage.setItem('koloni-theme', 'light'))
+  await page.addInitScript(() => localStorage.setItem('koloni-theme', localStorage.getItem('koloni-theme') ?? 'light'))
   await openFreshConversation(page, { root: mkdtempSync(path.join(os.tmpdir(), 'koloni-before-')) })
   const chat = page.getByRole('region', { name: 'Chat' })
   const canvas = page.locator('.canvas-flow')
@@ -219,6 +219,21 @@ test('a plan is drawn before your yes, and its work in the same place after it',
   // The card has them already: the chat shows them once.
   await expect(chat.locator('.step-list, .steps-line')).toHaveCount(0)
   await looks('once')
+  // In the dark, and where a phone shows the Canvas in a tab of its own.
+  const drawnIn = async (theme: string) => {
+    await page.evaluate(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    await page.reload()
+    await expect(canvas.locator('.plan-step-wait')).toHaveCount(6)
+  }
+  await drawnIn('dark')
+  await looks('once-koyu')
+  await drawnIn('light')
+  await page.setViewportSize({ width: 390, height: 900 })
+  await expect(middleTabs(page).getByRole('tab', { name: 'Chat', exact: true })).toBeVisible()
+  await middleTabs(page).getByRole('tab', { name: 'Canvas', exact: true }).click()
+  await expect(canvas).toBeVisible()
+  await looks('once-dar')
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   await card.getByRole('button', { name: /^Approve/ }).click()
   await expect(step(5)).toContainText('For the Orchestrator, after 2, 3 and 4', { timeout: 20_000 })

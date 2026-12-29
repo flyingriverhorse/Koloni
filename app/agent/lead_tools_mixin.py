@@ -138,15 +138,25 @@ def _lists_shown(session, runs: list[str]) -> list[tuple[str, str]]:
     return [(said, made) for said, made in rows]
 
 
-def _proposed_steps(session, cid: str, plan: str) -> list[dict]:
-    """The steps the Orchestrator sent with the approved `plan` (`PLAN_MAP`), as shown last by the
-    turn that wrote it (`of`: `_plan_goes_on`); [] where it sent none."""
+def _steps_of(plan: str) -> list[dict]:
+    """The steps of a plan's text as a list of them keeps them."""
+    words = plan_document.approved_steps(plan).items()
+    return plan_list.shown_steps([{"id": at, "step": one} for at, one in words])
+
+
+def _proposed_steps(session, cid: str, plan: str) -> tuple[list[dict], list[dict]]:
+    """The steps the approved `plan` had on its card, and those the Orchestrator sent with it
+    (`PLAN_MAP`), as shown last by the turn that wrote it (`of`: `_plan_goes_on`); [] of what is
+    not on record."""
     newest = literal_column("runs.rowid").desc()
     said = session.scalars(select(Run).where(Run.conversation_id == cid).order_by(newest))
     known = (one for one in said if one.plan and one.plan["status"] == "approved")
-    wrote = next((one.plan.get("of") or one.id for one in known if one.plan["text"] == plan), None)
-    rows = _lists_shown(session, [wrote]) if wrote else []
-    return json.loads(rows[-1][0])["steps"] if rows else []
+    run = next((one for one in known if one.plan["text"] == plan), None)
+    if run is None or not run.plan:
+        return [], []
+    rows = _lists_shown(session, [run.plan.get("of") or run.id])
+    sent = json.loads(rows[-1][0])["steps"] if rows else []
+    return _steps_of(run.plan.get("proposed") or plan), sent
 
 
 class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, PlanningMixin):
@@ -373,10 +383,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             ):
                 return
             plan = approved_text(message)
-            words = plan_document.approved_steps(plan)
-            if not words:
+            steps = _steps_of(plan)
+            if not steps:
                 return
-            proposed = _proposed_steps(session, ctx.cid, plan)
+            steps = plan_list.as_proposed(steps, *_proposed_steps(session, ctx.cid, plan))
             note = Message(
                 conversation_id=ctx.cid,
                 run_id=ctx.run_id,
@@ -388,8 +398,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             session.commit()
             message_id, payload = note.id, message_out(note)
         self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-        steps = plan_list.shown_steps([{"id": at, "step": one} for at, one in words.items()])
-        steps = plan_list.as_proposed(steps, proposed)
         request = ToolCallRequest(
             f"{LISTED_CALL}{uuid.uuid4().hex[:16]}",
             "update_plan",

@@ -572,7 +572,7 @@ function summary(of: Reading, boxes: StepData[]): string {
 
 /** The steps of the plan that waits on its card, as the Orchestrator sent them with it (`PLAN_MAP`, tools_at_work.py): the
  *  card's words, and of each what it waits for and who is meant for it. None where it sent none, or their numbers are not
- *  the card's: nothing is guessed. */
+ *  the card's: nothing is guessed. (Once approved, the server goes by the same: `as_proposed`, app/agent/plan_list.py.) */
 function proposed(state: ConvState): StepList[] {
   const run = state.runs.findLast(one => one.plan)
   const plan = run?.plan

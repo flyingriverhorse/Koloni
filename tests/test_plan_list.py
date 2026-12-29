@@ -759,30 +759,70 @@ def test_whatever_cli_runs_it_the_list_is_there_and_goes_on(
 # --- sent with the plan, before it is approved ----------------------------------------------------
 
 
-def test_what_waits_for_a_step_left_out_waits_for_what_that_one_did():
-    sent = [
-        row(1, after=[], who="Coder"),
-        row(2, after=[1], who="Coder"),
-        row(3, after=[1, 2], who="Tester"),
-        {**row(4, after=[3], who="Coder"), "step": "Another thing"},
-        {"step": "Part 5", "status": "pending", "who": "Coder"},  # (no number)
+def test_a_step_keeps_what_was_sent_of_it_by_its_number_on_the_card():
+    card = [row(n) for n in range(1, 5)]
+    waits = {1: [], 2: [1], 3: [1, 2], 4: [3]}
+    sent = [{**row(n, after=on, who="Coder"), "step": f"Do {n}"} for n, on in waits.items()]
+
+    def found(*words):
+        steps = [{"id": n, "step": one, "status": "pending"} for n, one in enumerate(words, 1)]
+        now = plan_list.as_proposed(steps, card, sent)
+        assert [one["step"] for one in now] == [*words]  # (the card's words, whatever was sent)
+        return [(one.get("after"), one.get("who")) for one in now]
+
+    coder = [(on, "Coder") for on in waits.values()]
+    assert found("Part 1", "Part 2", "Part 3", "Part 4") == coder
+    # A step the user worded anew is another's: who waited for it waits for what it did.
+    edited = [([], "Coder"), (None, None), ([1], "Coder"), ([3], "Coder")]
+    assert found("Part 1", "Mine", "Part 3", "Part 4") == edited
+    # One put in between, and every number after it moved.
+    assert found("Part 1", "Mine", "Part 2", "Part 3", "Part 4") == [
+        ([], "Coder"),
+        (None, None),
+        ([1], "Coder"),
+        ([1, 3], "Coder"),
+        ([4], "Coder"),
     ]
-    kept = [row(1), row(3), {**row(4), "step": "part 4."}, row(5)]
-    assert plan_list.as_proposed(kept, sent) == [
-        row(1, after=[], who="Coder"),
-        row(3, after=[1], who="Tester"),
-        {**row(4), "step": "part 4."},  # (its words are others)
-        row(5),
-    ]
-    assert plan_list.as_proposed(kept, []) == kept
+    # Left out, with a gap in the numbers.
+    steps = plan_list.as_proposed([row(1), row(4)], card, sent)
+    assert steps == [row(1, after=[], who="Coder"), row(4, after=[1], who="Coder")]
+    # Other numbers than the card's, or a step with none: nothing is guessed, as on the page.
+    bare = [{key: one[key] for key in ("step", "status")} for one in sent]
+    for other in ([], sent[:3], [*sent, row(5)], [*sent[:3], row(5)], [*sent[:3], bare[3]], bare):
+        assert plan_list.as_proposed(card, card, other) == card
+
+
+def test_many_steps_left_out_that_wait_for_each_other_take_no_time():
+    card = [row(n) for n in range(1, 31)]
+    sent = [row(n, after=[*range(1, n)]) for n in range(1, 31)]
+    ends = plan_list.as_proposed([row(1), row(30)], card, sent)
+    assert ends == [row(1, after=[]), row(30, after=[1])]
+
+
+LEFT = f"{SIX}\n\n{LEFT_OUT[0]}\n- 2. Part 2\n\n{ADDED[0]}\n- Tell them"
+CHOSEN = {
+    "as it was": (None, APPROVED, {1: [], 2: [1], 3: [2], 4: [2], 5: [3, 4], 6: [5]}),
+    "one left out, one added": (
+        LEFT,
+        {1: "Part 1", **{n: f"Part {n}" for n in range(3, 7)}, 7: "Tell them"},
+        {1: [], 3: [1], 4: [1], 5: [3, 4], 6: [5]},
+    ),
+    "one edited": (
+        SIX.replace("Part 3", "My own"),
+        APPROVED | {3: "My own"},
+        {1: [], 2: [1], 4: [2], 5: [2, 4], 6: [5]},
+    ),
+}
 
 
 @pytest.mark.parametrize("by", ["Plan first", "agree_first"])
+@pytest.mark.parametrize("chosen", CHOSEN)
 def test_an_approved_plans_steps_keep_what_was_said_of_them_beside_it(
-    make_client, wait_run, project_dir, by
+    make_client, wait_run, project_dir, by, chosen
 ):
     waits = {1: [], 2: [1], 3: [2], 4: [2], 5: [3, 4], 6: [5]}
-    sent = [row(n, after=after, who="Coder") for n, after in waits.items()]
+    # (in other words than the card's, as haiku and luna send them)
+    sent = [{**row(n, after=on, who="Coder"), "step": f"Do {n}"} for n, on in waits.items()]
     shown = step(call("update_plan", {"steps": sent}, "u"))
     card = step(call("agree_first", {"way": "plan", "plan": SIX}, "a"))
     first = by == "Plan first"
@@ -801,18 +841,12 @@ def test_an_approved_plans_steps_keep_what_was_said_of_them_beside_it(
     assert "update_plan" in offered and (first or PLAN_MAP in offered["agree_first"])
     assert not first or not {"git", "note_decision", "stop_agent"} & {*offered}
 
-    left_out = f"{SIX}\n\n{LEFT_OUT[0]}\n- 2. Part 2\n\n{ADDED[0]}\n- Tell them"
-    work = approve(client, run_id, text=left_out)
+    approved, words, now = CHOSEN[chosen]
+    work = approve(client, run_id, **({"text": approved} if approved else {}))
     snap = wait_run(client, cid, work)
-    now = {1: [], 3: [1], 4: [1], 5: [3, 4], 6: [5]}
-    assert lists(snap, work) == [
-        {
-            "steps": [
-                *(row(n, after=after, who="Coder") for n, after in now.items()),
-                {**row(7), "step": "Tell them"},
-            ]
-        }
-    ]
+    said = {n: {"after": on, "who": "Coder"} for n, on in now.items()}
+    kept = [{**row(n, **said.get(n, {})), "step": one} for n, one in words.items()]
+    assert lists(snap, work) == [{"steps": kept}]
 
 
 @EVERY

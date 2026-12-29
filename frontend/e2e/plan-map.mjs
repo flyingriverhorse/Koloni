@@ -156,7 +156,7 @@ function next(messages) {
     stage: 0,
     said: taken(asked)
       ? 'The plan is on its card.'
-      : [list('wwwwww'), ['agree_first', { way: 'plan', plan: plan.join('\n') }]],
+      : [list('wwwwww', { 2: { step: 'An address page' } }), ['agree_first', { way: 'plan', plan: plan.join('\n') }]],
   }
 }
 
