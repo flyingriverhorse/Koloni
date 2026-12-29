@@ -122,4 +122,6 @@ def test_a_guide_is_asked_in_it_last_with_its_parts_kept_english():
         )
     )
     assert seen == [[{"role": "system", "content": "S\n\nW."}, {"role": "user", "content": "U"}]]
-    assert all(part in knowledge.GUIDE_KEPT for part in (*knowledge.LABELS, "## Pitfalls"))
+    assert all(label in knowledge.GUIDE_KEPT for label in knowledge.LABELS)
+    parts = [one for one in knowledge.GUIDE_KEPT.split("`") if one.startswith("## ")]
+    assert len(parts) == 4 and all(part in knowledge.GUIDE_ASKED for part in parts)

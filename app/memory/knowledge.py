@@ -1583,15 +1583,22 @@ async def _research(
 
 # --- learning ----------------------------------------------------------------------------------
 
+# The name a knowledge is kept under need not say what is in it: it can be a folder's.
+KEPT_AS = (
+    ' It is kept under the name "{topic}", which may be only a folder\'s name: write what is '
+    "there, even where it never mentions that name. Markdown, in these parts (leave out a part "
+    "you have nothing for): "
+)
 GUIDE_ASKED = (
-    "You are asked one thing: to write a short guide to {topic} for agents that will build with "
-    "it, from the documents below. Markdown, in these parts: ## What it offers; ## Ready "
-    "functions (each: its name and what it does); ## Short examples; ## Pitfalls. Prefer what is "
-    "ready to use over what one would write oneself. Write only what the documents say. Each "
-    'entry is one line, "- <what it says> · <its source> · <label>": its source the address or '
-    "file of the document it is from, as the document's heading names it (two or more: "
-    "comma-separated); its label one of: official (from {topic}'s own makers: its documents, "
-    "its repository, its release notes - or from a file the user gave, unless the file itself "
+    "You are asked one thing: to write a short guide from the documents below, for agents that "
+    "will work by what they say, about code or anything else." + KEPT_AS + "## What there is (what "
+    "it offers, its rules, its numbers, how a thing is done); ## Ready to use (functions, "
+    "commands, tables, templates, each: its name and what it does); ## Short examples; "
+    "## Pitfalls. Prefer what is ready to use over what one would write oneself. Write only what "
+    'the documents say. Each entry is one line, "- <what it says> · <its source> · <label>": its '
+    "source the address or file of the document it is from, as its heading names it (two or more: "
+    "comma-separated); its label one of: official (from the makers of what it is about: their "
+    "documents, repository, release notes - or from a file the user gave, unless the file itself "
     "shows it is someone else's, such as a saved web page), single source (from anyone else, and "
     "in no second independent document), unsure (unclear - or the documents disagree: then begin "
     'with "conflict:" and name both). A short example is a code block right below its entry. The '
@@ -1603,7 +1610,7 @@ OFFICIAL, SINGLE, UNSURE = LABELS = ("official", "single source", "unsure")
 SEP = " · "
 # What of a guide stays in English whatever language "Answer in" names.
 GUIDE_KEPT = (
-    "`## What it offers`, `## Ready functions`, `## Short examples`, `## Pitfalls`, "
+    "`## What there is`, `## Ready to use`, `## Short examples`, `## Pitfalls`, "
     f"the `{SEP.strip()}` between an entry's parts, its labels "
     + ", ".join(LABELS)
     + " and `conflict:`"
@@ -2349,9 +2356,10 @@ async def _sectioned(
 # A repository's code has a guide of its own, below its docs' in guide.md.
 CODE_GUIDE = "# How the code works"
 CODE_ASKED = (
-    "You are asked one thing: to write a short guide to how the code of {topic} works, for agents "
-    "that will read and change it, from its source files below - the most central first. "
-    "Markdown, in these parts: ## What the project does; ## Main flow (where it starts, step by "
+    "You are asked one thing: to write a short guide to how the code below works, for agents that "
+    "will read and change it, from its source files - the most central first."
+    + KEPT_AS
+    + "## What the project does; ## Main flow (where it starts, step by "
     "step); ## Modules (each important module or package and what it is for); ## Key types and "
     "functions (each: its name, its file, what it does, what it calls and what calls it); ## Where "
     'to start reading. Write only what the files show. Each entry is one line, "- <what it says> '

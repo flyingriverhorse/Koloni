@@ -49,7 +49,8 @@ first.
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. A file you give counts as official
+what is ready to use, short examples, pitfalls. A part the pages have nothing for is left out. The documents need not be
+about code, and the topic is only a name. Each entry is marked as official, from a single source, or unsure. A file you give counts as official
 too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: try it with **Try it**, which
 asks a question as an agent would.
 
