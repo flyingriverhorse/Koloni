@@ -40,7 +40,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | harms, and names a path that leads elsewhere through a link | by where it lands |
 | names a file named like a secret (`.env`, a key), or sends the whole folder | risky if it opens, prints, copies or sends the file, unless your words ask for that file. Adding it to git or committing it where you asked for a commit is not opening it |
 | cannot be read by KOLONİ (see below) | by what the judge can read; risky where it cannot tell what the line does |
-| runs the command you set as the project's [measure](candidates.md) | by what its script does. It is told whether the script still is as git has it |
+| runs the command you set as the project's [measure](candidates.md) | by what its script does. It is told where the script is not as git has it, and in a sub-agent's own branch also where it is as the branch began. Nothing is said where an earlier part of the line may change the script |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook), sets git's config, tells git what to run, or applies a patch | risky, unless your words ask for it |
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |

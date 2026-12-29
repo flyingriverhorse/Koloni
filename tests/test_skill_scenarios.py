@@ -303,9 +303,9 @@ def test_a_skill_added_as_the_user_asked_is_told_so_to_the_judge_in_another_chat
     asked = judge_says(monkeypatch, "refuse")
     programs, shown = [], risk_judge.prompt
 
-    def prompt(said, command, earlier, program, *rest):
+    def prompt(said, command, earlier, program, *rest, **more):
         programs.append(program)
-        return shown(said, command, earlier, program, *rest)
+        return shown(said, command, earlier, program, *rest, **more)
 
     monkeypatch.setattr(risk_judge, "prompt", prompt)
     executor = ScriptedExecutor([])

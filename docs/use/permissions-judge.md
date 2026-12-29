@@ -32,8 +32,9 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - the first 4 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, one git has in the project, or that of your
   [measure](candidates.md). Any other, such as one that was downloaded, is not shown. On a line of several commands
-  up to three are shown, in whichever part they stand. Where an earlier part may change what a later one runs
-  (`cd web; python x.py`, `cp a.py b.py; python b.py`), the later one is not shown.
+  the first three are shown, in whichever part they stand. One that an earlier part may change (`tsc; node x.js`) is
+  marked so, and the judge weighs it. After a `cd`, an alias, a sourced file or a `git switch` KOLONİ cannot tell which
+  file runs, and shows none. Where only the first 4 KB are shown, the judge is told that the rest is not known.
 
 Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
 what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
@@ -59,8 +60,8 @@ is risky unless you asked for that too. Also fine: build output and caches a bui
 shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agent made on the way, such as a page to look
 at. KOLONİ tells the judge that a file is such a one only where its record is sure: agents made it with KOLONİ's own file
 tools since your last message, and nobody else wrote into it; or they came into the project with an agent's work since
-then. To a sub-agent on its own branch it also says which files were not in the project as that branch began and are not
-in your folder now, however they were made. A file you asked for is not one of these.
+then. To a sub-agent on its own branch it also says which names no file had in the project as that branch began, and none
+has in your folder now. It does not look whether the agent renamed a file to such a name. A file you asked for is not one of these.
 
 One delete outside the project is fine though you did not ask for it: clearing a single folder of its own name under the
 computer's temp folder (`/tmp/shop-try`), to put a trial copy of the app there. Clearing the temp folder itself, or all that

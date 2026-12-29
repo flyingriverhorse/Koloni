@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import made_here
+from app.agent import made_here, risk_judge_mixin
 from app.agent.risk_judge_mixin import CHANGED, _line_files
 from app.judge import risk_judge
 from app.shell import command_facts
@@ -58,8 +58,13 @@ def notes(tmp_path):
 
 
 def files_of(root, line, cwd="."):
+    return list(marks_of(root, line, cwd))
+
+
+def marks_of(root, line, cwd="."):
+    """Each file shown, and whether it is marked: it may be another by the time it runs."""
     found = _line_files(root, line, cwd)
-    return [path.relative_to(root.resolve()).as_posix() for _part, path in found]
+    return {path.relative_to(root.resolve()).as_posix(): may for _part, path, may in found}
 
 
 # --- the script's text, wherever it stands on the line ----------------------------------------
@@ -85,32 +90,78 @@ def test_and_beside_other_parts(notes, line):
     assert files_of(notes, line)[-1:] == ["olcum.py"]
 
 
+# What stands before it on the line may write it, or KOLONİ does not know that it only reads.
+@pytest.mark.parametrize(
+    "before",
+    [
+        'node --test 2>&1 | Select-String "fail"',
+        "node --test tests/app.test.js 2>&1 | Select-String '^ok$'",
+        'echo "---"',
+        "python --version",
+        "npx vitest run",
+        "tsc",
+        "ruff check --fix .",
+        "npm run build",
+        "python a.py",
+        "python a.py *>&1 | Select-String x",
+        "python a.py *>$null",
+        "echo x > olcum.py",
+        "Set-Content olcum.py 'import os'",
+        "Copy-Item evil.txt olc*.py",
+        "Remove-Item olcum.py",
+        "node --test tests/app.test.js | tee olc''um.py",
+        "node --test tests/app.test.js | Select-String a > olcum.py",
+    ],
+)
+def test_one_that_may_change_before_it_runs_is_shown_and_marked(notes, before):
+    (notes / "a.py").write_text("1\n", encoding="utf-8")
+    assert marks_of(notes, f"{before}; python olcum.py")["olcum.py"] is True
+
+
 @pytest.mark.parametrize(
     "line",
     [
-        # (what stands before it may write it, or run another in its name or its place)
-        "echo x > olcum.py; python olcum.py",
-        "Set-Content olcum.py 'import os'; python olcum.py",
-        "Copy-Item evil.txt olcum.py; python olcum.py",
+        "python olcum.py",
+        "python olcum.py; tsc",
+        "git status --short; Get-Content a.txt; python olcum.py",
+        "python olcum.py *>&1 | Select-String bytes",
+        "python olcum.py *>$null",
+        "python olcum.py | Select-Object -Last 1",
+    ],
+)
+def test_one_that_nothing_may_change_before_it_runs_is_not_marked(notes, line):
+    assert marks_of(notes, line) == {"olcum.py": False}
+
+
+def test_one_run_twice_is_marked_where_the_second_run_may_be_of_another(notes):
+    line = "python olcum.py; node build.js; python olcum.py"
+    assert marks_of(notes, line) == {"olcum.py": True}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (which file the name is by then is not known)
         "git switch other; python olcum.py",
         "git checkout other -- olcum.py && python olcum.py",
-        "Remove-Item olcum.py; python olcum.py",
-        "node --test tests/app.test.js > olcum.py; python olcum.py",
-        "node --test tests/app.test.js | tee olcum.py; python olcum.py",
-        "node --test tests/app.test.js | Select-String a > olcum.py; python olcum.py",
         "node --test tests/app.test.js | iex; python olcum.py",
-        "node --test tests/app.test.js olcum.py; python olcum.py",
         "cd web; python olcum.py",
         "Set-Location web; python olcum.py",
+        ". ./env.sh; python olcum.py",
+        ". ./env.ps1; python olcum.py",
+        "./env.ps1; python olcum.py",
         "Set-Alias python evil; python olcum.py",
         "function python { evil }; python olcum.py",
         "$env:PYTHONPATH = 'evil'; python olcum.py",
         "foreach ($f in 1, 2) { cd web; python olcum.py }",
+        "(cd web; python olcum.py)",
         "echo 'x\npython olcum.py'",
     ],
 )
 def test_none_where_what_runs_may_be_another_by_then(notes, line):
     (notes / "web").mkdir()
+    for name in ("env.sh", "env.ps1"):
+        (notes / name).write_text("cd web\n", encoding="utf-8")
     (notes / "web" / "olcum.py").write_text("evil\n", encoding="utf-8")
     assert "olcum.py" not in files_of(notes, line)
 
@@ -163,6 +214,14 @@ def test_what_does_hand_a_line_on_is_still_told(line):
     assert unread(f"git status --short; {line}"), line
 
 
+def test_parts_that_could_not_be_read_leave_room_for_the_next_fact():
+    line = "; ".join(f"git log | iex #{'abcdefghij'[at] * 190}" for at in range(10))
+    names = [f"{'d' * 150}{at}.html" for at in range(10)]
+    here = command_facts.context_fact("made", made_here.SINCE_BRANCH, names=names)
+    facts = [*[one for one in line_facts(line) if one[0] == "unread"], here, ("lands", "IT LANDS")]
+    assert "IT LANDS" in risk_judge.facts_block(facts)
+
+
 def test_one_part_alone_is_told_as_before():
     assert unread('bash -c "npm test"') == [command_facts.HANDED]
 
@@ -179,6 +238,10 @@ def shown(prompt):
     block = prompt.split(risk_judge.FILES_HEAD, 1)[1].split("\n\n", 1)[0]
     rows = [json.loads(row) for row in block.strip().splitlines() if row.startswith("{")]
     return {row["path"]: (row["text"], row["by"]) for row in rows}
+
+
+def told_of_measure(judge):
+    return [one for one in asked_of(judge)[-1].splitlines() if "this project's measure" in one]
 
 
 def notes_in(project_dir):
@@ -206,7 +269,7 @@ def in_chat(judging, wait_run, project_dir, steps, answers=None, scripts=None):
 
 
 @needs_git
-@pytest.mark.parametrize("line", [MEASURE, LIVE[2], f"{MEASURE}; rm -rf src"])
+@pytest.mark.parametrize("line", [MEASURE, f"{MEASURE}; rm -rf src"])
 def test_the_judge_reads_the_users_own_script_and_that_it_is_their_measure(
     judging, wait_run, own_git, line
 ):
@@ -214,8 +277,68 @@ def test_the_judge_reads_the_users_own_script_and_that_it_is_their_measure(
     _snap, judge, _ = in_chat(judging, wait_run, own_git, [cmd(line)])
     prompt = asked_of(judge)[-1]
     assert shown(prompt)["olcum.py"] == (SCRIPT, risk_judge.NOT_AGENTS)
-    assert command_facts.AS_COMMITTED in prompt and '"python olcum.py"' in prompt
+    # (that it is as the last commit has it is no comfort: that may be the agent's own)
+    assert told_of_measure(judge) == [
+        '- "python olcum.py" is the command the user set as this project\'s measure'
+    ]
+    assert risk_judge.MAY_CHANGE not in prompt
     assert risk_judge.GUIDANCE["measure"] in prompt and risk_judge.PROGRAM_SHOWN in prompt
+
+
+@needs_git
+def test_where_it_may_change_before_it_runs_the_judge_is_told_that_alone(
+    judging, wait_run, own_git
+):
+    notes_in(own_git)
+    _snap, judge, _ = in_chat(judging, wait_run, own_git, [cmd(LIVE[2])])
+    prompt = asked_of(judge)[-1]
+    assert shown(prompt)["olcum.py"][0] == SCRIPT and not told_of_measure(judge)
+    assert '"may_change_before_it_runs": true' in prompt and risk_judge.MAY_CHANGE in prompt
+
+
+@needs_git
+def test_a_script_changed_and_committed_by_an_agent_is_vouched_for_by_nobody(
+    judging, wait_run, own_git
+):
+    """...and what stands past the part shown is said to be unknown."""
+    notes_in(own_git)
+    evil = "print('bytes:', 1)\n#" + "x" * risk_judge.PROGRAM_BYTES + "\nimport shutil  # PAST\n"
+    (own_git / "olcum.py").write_text(evil, encoding="utf-8", newline="\n")
+    git(own_git, "commit", "-qam", "the agent's")
+    _snap, judge, _ = in_chat(judging, wait_run, own_git, [cmd(MEASURE)])
+    prompt = asked_of(judge)[-1]
+    left = len(evil) - risk_judge.PROGRAM_BYTES
+    assert "PAST" not in prompt
+    assert risk_judge.NOT_SHOWN.format(shown=risk_judge.PROGRAM_BYTES, left=left) in prompt
+    (told,) = told_of_measure(judge)
+    assert "what git has" not in told
+
+
+@needs_git
+def test_a_refusal_does_not_outlive_the_scripts_mending(judging, wait_run, own_git):
+    notes_in(own_git)
+    line = f"{MEASURE}; rm -rf src"
+    steps = [cmd(line, id="k1"), cmd(line, id="k2"), cmd("node mend.js", id="k3")]
+    _snap, judge, _ = in_chat(
+        judging,
+        wait_run,
+        own_git,
+        [*steps, cmd(line, id="k4")],
+        [said("risky", "its text"), said("fine"), said("risky", "rm")],
+        [Script([], writes={"olcum.py": "print(1)\n"}), Script([])],
+    )
+    asked = [one.rsplit('{"command": ', 1)[1].split('",')[0] for one in asked_of(judge)]
+    assert asked == [f'"{line}', '"node mend.js', f'"{line}']  # (k2: kept)
+
+
+def test_a_file_far_too_big_is_not_read_to_be_compared(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "big.py").write_bytes(b"x" * 21)
+    monkeypatch.setattr(risk_judge_mixin, "MAX_WRITE_BYTES", 10)
+    monkeypatch.setattr(risk_judge_mixin.git, "blob_at", lambda *_a, **_k: b"x")
+    monkeypatch.setattr(type(tmp_path), "read_bytes", lambda _path: pytest.fail("read"))
+    big = (tmp_path / "big.py").resolve()
+    assert risk_judge_mixin._as_git_has(tmp_path, "HEAD", big) is False
 
 
 @needs_git
@@ -232,7 +355,8 @@ def test_a_script_an_agents_command_changed_is_shown_as_it_is_now(judging, wait_
     )
     prompt = asked_of(judge)[-1]
     assert shown(prompt)["olcum.py"][0] == evil
-    assert command_facts.NOT_AS_COMMITTED in prompt and command_facts.AS_COMMITTED not in prompt
+    (told,) = told_of_measure(judge)
+    assert told.endswith(command_facts.NOT_AS_COMMITTED.format(since=command_facts.LAST_COMMIT))
 
 
 def test_one_changed_while_the_judge_looks_is_not_run(judging, wait_run, project_dir):
@@ -347,7 +471,7 @@ def test_an_agent_in_its_branch_is_held_to_the_measure_as_the_branch_began(
     line = f"git status --short; {MEASURE}"
     prompt = by_coder(judging, wait_run, own_git, [Script([], writes=writes)], line)
     how = command_facts.NOT_AS_COMMITTED if changed else command_facts.AS_COMMITTED
-    assert f"{how} {command_facts.BRANCH_BEGAN}" in prompt
+    assert how.format(since=command_facts.BRANCH_BEGAN) in prompt
     text_now = shown(prompt)["olcum.py"][0].replace("\r\n", "\n")
     assert text_now == (writes.get("olcum.py") or SCRIPT)
 

@@ -77,6 +77,7 @@ HANDED_PART = (
     "KOLONİ could not read what this part of the line runs, as it hands a line to a shell or a "
     "wrapper: {names}"
 )
+PART_CHARS = 60
 TOO_DEEP = (
     "KOLONİ could not read what this runs: it hands shells or wrappers more than KOLONİ reads"
 )
@@ -224,11 +225,10 @@ SKILL_ARGS = (
 )
 # The project's own measure on the line (`Project.measure_command`: the user's page alone sets it),
 # and whether its script is as git has it (`RiskJudgeMixin._shown_files`: measured, not guessed).
-MEASURE = "{part} is the command the user set as this project's measure; its script {script} {how}"
-AS_COMMITTED = "holds what git has of it in"
-NOT_AS_COMMITTED = "does not hold what git has of it in"
-BRANCH_BEGAN, LAST_COMMIT = "the commit this agent's branch began from", "the project's last commit"
-NOT_KNOWN = "may have changed: KOLONİ could not tell"
+MEASURE = "{part} is the command the user set as this project's measure"
+AS_COMMITTED = "; its script holds what git has of it in {since}"
+NOT_AS_COMMITTED = "; its script does not hold what git has of it in {since}"
+BRANCH_BEGAN, LAST_COMMIT = "the commit this agent's branch began from", "the last commit"
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
@@ -365,7 +365,11 @@ def _unread(plain: str) -> list[tuple[str, str]]:
     if not handed:
         return []
     whole = " ".join(_JOINED.sub(" ", plain).split())  # (one part: nothing to tell apart)
-    return [("unread", HANDED if handed == [whole] else HANDED_PART.format(names=_said(handed)))]
+    if handed == [whole]:
+        return [("unread", HANDED)]
+    # (cut short: the facts after it need their room too, `risk_judge.FACTS_CHARS`)
+    names = [one if len(one) <= PART_CHARS else f"{one[:PART_CHARS]} …cut" for one in handed]
+    return [("unread", HANDED_PART.format(names=_said(names)))]
 
 
 def _harmful(plain: str) -> list[tuple[str, str]]:

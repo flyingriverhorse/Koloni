@@ -35,12 +35,12 @@ CAME = (
     "KOLONİ's record: these files are new in the project since the user's last message, brought in "
     "with the work of an agent of this chat, and they hold what came in and nothing else: {names}."
 )
-# ...and, in an agent's own branch, of what was not there as it began - whoever made it, by whatever
-# means: read from git and the disk, no record needed.
+# ...and, in an agent's own branch, of names no file had as it began - whoever made them, by
+# whatever means (`git mv` too): read from git and the disk, no record needed.
 SINCE_BRANCH = (
-    "KOLONİ looked: this agent works in its own copy of the project, on its own branch. These "
-    "were not in the project as that branch began, and the user's folder has none of that name "
-    "now: they came into this copy since: {names}"
+    "KOLONİ looked: this agent works in its own copy of the project, on its own branch. No "
+    "file of these names was in the project as that branch began, and the user's folder has none "
+    "now (whether one was renamed to it is not looked at): {names}"
 )
 MOST_FILES = 10
 MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not vouched for)

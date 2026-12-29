@@ -60,7 +60,7 @@ from app.shell.commands import (
     only_reads,
     with_cwd,
 )
-from app.shell.quoting import hidden, shown
+from app.shell.quoting import flat, hidden, shown
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
 from app.workspace import MAX_WRITE_BYTES, far_or_device, homes, is_secret, project_map
@@ -407,48 +407,41 @@ def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
 # The files a line's parts run that the judge is shown, at most (each its first PROGRAM_BYTES).
 MOST_SHOWN = 3
 # A stream joined to another or thrown away: no file written.
-_THROWN = re.compile(r"\d?>\s*(?:\$null|/dev/null)(?![\w/\\.])|\d>&\d(?![\w.])", re.I)
-# In a part that runs a file: it writes one by the line, or holds what KOLONİ does not follow.
-_WRITES = re.compile(r"[<>$`*?{}()]")
+_THROWN = re.compile(
+    r"[\d*]?>\s*(?:\$null|/dev/null)(?![\w/\\.])|[\d*]?>&\d(?![\w.])", re.IGNORECASE
+)
+# A stage after which which file a later name is is not known: another folder, a value or a name
+# set, a line run in this shell, another state of git's (but a look at it).
+_ELSEWHERE = re.compile(
+    r"(?i)\s*(?:(?:cd|chdir|sl|pushd|popd|(?:set|push|pop)-location|source|eval|exec|export|set"
+    r"|iex|invoke-expression|git)(?![\w-])|\.\s|\$|\w+=)"
+)
 
 
-def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path]]:
-    """The files a line's parts run as their programs (`_named_file`), in order, each once and with
-    its part's words, at most MOST_SHOWN - none named like a secret. As the disk is now: read only
-    as far as nothing before a part can be seen to change what it runs - each part before it only
-    reads (`only_reads`), plainly deletes other files (`made_here.deleted`), or runs a file found
-    here or ordinary tests (no git: a `git switch`) with its output into filters, never into a file,
-    and names no file run later. At any other part (`cd x`, `cp a b`, `$env:X = 1`, a function, a
-    loop) the look ends, and after a `.ps1` (it runs in the line's own PowerShell: a `cd` in it
-    stays). What a file found here may write as it runs is not known: the judge is told so."""
-    found: list[tuple[str, Path]] = []
-    named = ""  # (the words of the parts before, but of those that only read)
+def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:
+    """The first MOST_SHOWN files a line's parts run as their programs (`_named_file`), in order and
+    each once: its part's words, the file, and whether a part KOLONİ does not know to only read
+    stands before it or beside it (it may be another by the time it runs: the judge is told). None
+    named like a secret. The look ends where which file a name is can no longer be known: after a
+    `cd`, a value or a name set, a block, a dot-sourced file, a `git switch` (`_ELSEWHERE`)."""
+    found: dict[Path, tuple[str, bool]] = {}
+    changed = False
     for part in commands._CHAIN.split(hidden(_THROWN.sub(" ", command))):
         first, *stages = map(shown, part.split("|"))
         if not (whole := shown(part).strip()):
             continue
         path = _named_file(root, first, cwd)[0]
-        if path is None:
-            if only_reads(whole):
-                continue
-            tests = risk_judge.ordinary(whole) and _program(_words(whole)[0]) != "git"
-            if not tests and not made_here.deleted(whole, "."):
-                break
-        elif path not in [one for _part, one in found]:
-            again = rf"(?i)(?<!\w){re.escape(path.stem)}(?:{re.escape(path.suffix)})?(?![\w.])"
-            if re.search(again, named):
-                break
-            if not is_secret(path.relative_to(root.resolve()).as_posix()):
-                found.append((" ".join(first.split()), path))
-        if path is not None and (_WRITES.search(first) or path.suffix.lower() == ".ps1"):
+        beside = changed or any(not commands._filters(flat(stage)) for stage in stages)
+        if path and not is_secret(path.relative_to(root.resolve()).as_posix()):
+            words, before = found.get(path, (" ".join(first.split()), False))
+            if path in found or len(found) < MOST_SHOWN:
+                found[path] = (words, before or beside)
+        lost = any(map(_ELSEWHERE.match, [first, *stages])) and not only_reads(whole)
+        lost = lost or bool(re.search(r"[{}()]", flat(whole)) or commands._RENAMES.search(whole))
+        if lost or path is not None and path.suffix.lower() == ".ps1":  # (run in this PowerShell)
             break
-        if len(found) == MOST_SHOWN:
-            break
-        # (its output into filters alone, none into a file)
-        if any(commands.hands_on(whole, texts=True)) or any(">" in one for one in stages):
-            break
-        named += f"\n{whole}"
-    return found
+        changed = changed or not only_reads(whole)
+    return [(words, path, may) for path, (words, may) in found.items()]
 
 
 def _as_git_has(root: Path, commit: str, path: Path) -> bool | None:
@@ -459,6 +452,8 @@ def _as_git_has(root: Path, commit: str, path: Path) -> bool | None:
     try:
         rel = path.relative_to(root.resolve()).as_posix()
         held = git.blob_at(root, commit, rel, MAX_WRITE_BYTES, filters=False)
+        if held is not None and path.stat().st_size > 2 * MAX_WRITE_BYTES:
+            return False  # (over all it could be with its line ends turned)
         now = path.read_bytes()
     except (git.Refused, OSError, ValueError):
         return None
@@ -1125,8 +1120,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         self: "AgentRunner", ctx: Ctx, root: Path, command: str, cwd: str, in_copy: bool
     ) -> tuple[dict[str, str], list[tuple[str, str]]]:
         """What KOLONİ knows of the files a line deletes, where it is sure of them all
-        (`made_here`): those on record as an agent's, held to their digests till the line runs, and
-        the fact; or, in a branch's worktree, that they came after it began. Blocking."""
+        (`made_here`): those on record as an agent's, held to their digests till the judge
+        answered, and the fact; or, in a branch's worktree, that it began without them. Blocking."""
         names = made_here.deleted(command, cwd)
         files = (made_here.files_in(root, names) if names else None) or []
         for said, came in ((made_here.MADE, False), (made_here.CAME, True)):
@@ -1146,18 +1141,17 @@ class RiskJudgeMixin(JudgeRoomMixin):
         root: Path,
         measure: str | None,
         unread: list[tuple[str, str]],
-    ) -> tuple[list[tuple[str, str, int, bool]], list[tuple[Path, str]], list[tuple[str, str]]]:
-        """The files a line's parts run (`_line_files`) as the judge is shown them now (path, text,
-        bytes left, whether an agent wrote it), each with its digest, and the fact where a part is
-        the project's own measure (`measure`, the user's): its script as git has it, or not. Only
-        one an agent wrote, one git has in the project, or the measure's: the text of any other (a
-        fetched `tmp/x.py`) is what a tool gave back, not shown. One KOLONİ cannot read goes into
-        `unread`. Blocking.
-        shortcut: in the project itself git's side is HEAD, a commit an agent may have made in the
-        turn: true, and the text shown is today's; read it from the turn's first HEAD if met."""
+    ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
+        """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
+        its digest, and the fact where a part is the project's own measure (`measure`, the user's):
+        its script not as git has it, or - said only of the commit an agent's branch began from, as
+        the project's last may be the agent's own - as it was. None of one that may change before
+        it runs. Only one an agent wrote, one git has in the project, or the measure's: the text of
+        any other (a fetched `tmp/x.py`) is what a tool gave back, not shown. One KOLONİ cannot
+        read goes into `unread`. Blocking."""
         rows, digests, facts = [], [], []
         began = made_here.began(self._copy_of(ctx), root)
-        for part, path in _line_files(root, command, cwd):
+        for part, path, may_change in _line_files(root, command, cwd):
             by_agent = _agents(self._factory, ctx.cid, root, path)
             measures = cwd == "." and part == " ".join((measure or "").split())
             same = _as_git_has(root, began or "HEAD", path) if measures or not by_agent else None
@@ -1170,18 +1164,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
                 unread.extend([fact] if fact not in unread else [])
                 continue
-            rows.append((*shown_now, by_agent))
+            rows.append(risk_judge.Shown(*shown_now, by_agent, may_change))
             digests.append((path, digest))
-            if not measures:
+            if not measures or may_change:
                 continue
-            how = command_facts.NOT_KNOWN
-            if same is not None:
+            said = command_facts.MEASURE.format(part=as_json(part))
+            if same is False:
                 since = command_facts.BRANCH_BEGAN if began else command_facts.LAST_COMMIT
-                holds = command_facts.AS_COMMITTED if same else command_facts.NOT_AS_COMMITTED
-                how = f"{holds} {since}"
-            said = command_facts.MEASURE.format(
-                part=as_json(part), script=as_json(shown_now[0]), how=how
-            )
+                said += command_facts.NOT_AS_COMMITTED.format(since=since)
+            elif same and began:
+                said += command_facts.AS_COMMITTED.format(since=command_facts.BRANCH_BEGAN)
             facts.append(("measure", said))
         return rows, digests, facts
 
@@ -1255,7 +1247,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
         if plain and not (links or led) or own and program is None:
             return None
-        files: list[tuple[str, str, int, bool]] = []
+        files: list[risk_judge.Shown] = []
         digests: list[tuple[Path, str]] = []
         if known and not tool and given is None:
             look = partial(self._shown_files, ctx, read, cwd or ".", root, measure, unread)
@@ -1265,8 +1257,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
             facts = [*facts, *said]
         # (one file, an agent's: shown as it was measured - `risk_judge.prompt`)
         if program and program not in [one[:3] for one in files]:
-            files = [(program[0], program[1], program[2], True), *files] if files else []
-        elif len(files) == 1 and files[0][3]:
+            files = (
+                [risk_judge.Shown(program[0], program[1], program[2], True, False), *files]
+                if files
+                else []
+            )
+        elif len(files) == 1 and files[0].by_agent and not files[0].may_change:
             program, files = files[0][:3], []
         # (judged only for the links: its verdict kept for the turn by its words and the list -
         # asked once, again where a link is re-pointed -, never refused for the turn's refusals,
@@ -1283,7 +1279,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         one = is_plain(command) and not is_wrapped(command)
         hashed = bool(digest) and exact and one
         kept = known and (hashed or _no_local_code(root, command, cwd or "."))
-        found = "\0".join(sentence for _kind, sentence in facts)
+        # (and of each file shown as it is: one mended after a refusal is asked anew)
+        held = [digest_shown for _path, digest_shown in digests]
+        found = "\0".join([*(sentence for _kind, sentence in facts), *held])
         # (a harm's by its words, spaced as they are read, whatever it runs - `rm  -rf src` is the
         # line refused before: its "fine" is never kept, its refusal is - the review of K3)
         words = " ".join(_words(command.strip())) if harm else command.strip()
@@ -1492,7 +1490,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         listed: bool = False,
         harm: bool = True,
         held: dict | None = None,
-        files: Sequence[tuple[str, str, int, bool]] = (),
+        files: Sequence[risk_judge.Shown] = (),
     ) -> dict | None:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are -, what it reads masked (`raw.hidden`), what KOLONİ found in its block
@@ -1545,7 +1543,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             },
             seen.earlier,
             (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
-            files=[(raw.hidden(one[0]), raw.hidden(one[1]), one[2], one[3]) for one in files],
+            files=[
+                one._replace(path=raw.hidden(one.path), text=raw.hidden(one.text)) for one in files
+            ],
         )
         got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
         if got is None and len(refused) == len(judges):
