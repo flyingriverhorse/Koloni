@@ -234,9 +234,10 @@ test('a round’s result of /evolve is KOLONİ’s in Talk; its note of where a 
   const ended = {
     ...state,
     runs: [{ ...run('r', 'completed'), ended_at: at('10:09:00') }],
+    // (a round can come after its answer's end: its agents went on)
     boardPosts: [
-      ofKoloni('k1', at('10:05:00'), 'Round 1 of 3: best 0.8.'),
-      ofKoloni('k2', at('10:09:01'), 'It is done.'),
+      ofKoloni('k1', at('10:09:01'), 'This turn is done.'),
+      ofKoloni('k2', at('10:12:00'), 'Evolve round 1 of 3 (/evolve): best 80.'),
     ],
   }
   useApp.setState({ conv: ended })
@@ -244,8 +245,8 @@ test('a round’s result of /evolve is KOLONİ’s in Talk; its note of where a 
   expect(screen.queryByRole('tab', { name: /Notes/ })).toBeNull()
   await userEvent.click(await screen.findByRole('tab', { name: /^Talk\s*1$/ }))
   expect(heads()).toEqual(['KOLONİ → everyone · note'])
-  expect(screen.getByText('Round 1 of 3: best 0.8.')).toBeInTheDocument()
-  expect(screen.queryByText('It is done.')).toBeNull()
+  expect(screen.getByText('Evolve round 1 of 3 (/evolve): best 80.')).toBeInTheDocument()
+  expect(screen.queryByText('This turn is done.')).toBeNull()
 })
 
 test('a note’s row on the canvas opens Talk at that note, whole', async () => {

@@ -8,6 +8,7 @@ quotes on one line (`app.teams.team.quoted`), so it cannot pass for anything els
 from datetime import datetime
 
 from app.judge import injection
+from app.teams.evolve import ROUND_RESULT
 from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
@@ -184,6 +185,14 @@ def carried(notes: list[tuple[str, str]]) -> str:
             *(_line(None, who, None, content) for who, content in notes),
         ]
     )
+
+
+def of_its_end(post) -> bool:
+    """Whether a note is KOLONİ's of where the work stood as its turn ended (`continuation`): for
+    the next answer alone. An agent still at work there took "This turn is done" for itself and
+    stopped (seen live). The other note KOLONİ writes is a round's result of `/evolve`, which can
+    come after its turn's end too."""
+    return post.koloni and not post.content.startswith(ROUND_RESULT)
 
 
 def pushed(posts: list, names: dict, waits: list[str]) -> str | None:

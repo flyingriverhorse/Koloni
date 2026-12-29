@@ -528,11 +528,10 @@ class AttachmentsMixin:
         after this result. The Orchestrator's is followed by the notebook of the turn before."""
         with self._factory() as session:
             seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
-            posts = list(
-                session.scalars(
-                    select(BoardPost).where(BoardPost.run_id == ctx.run_id).order_by(BoardPost.seq)
-                )
+            found = session.scalars(
+                select(BoardPost).where(BoardPost.run_id == ctx.run_id).order_by(BoardPost.seq)
             )
+            posts = [post for post in found if not board.of_its_end(post)]
             names = dict(
                 session.execute(
                     select(Agent.id, Agent.name).where(Agent.run_id == ctx.run_id)

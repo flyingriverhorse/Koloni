@@ -16,10 +16,12 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.teams.board import MORE, PUSHED, PUSHED_CHARS
 from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, check_tools
 from tests.conftest import Gate
+from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_parallel import SPAWN_BOTH, statuses, until
 from tests.test_spawn import begin, call, names, step
+from tests.test_take_in_scenarios import ready
 
 NOTEBOOK = ["post_note", "read_notes"]
 LINE_SEPARATOR = chr(0x2028)
@@ -152,12 +154,12 @@ def read_by(snap, note):
     return [m["agent_id"] for m in snap["messages"] if m["board_post_id"] == note["id"]]
 
 
-def leave(client, cid, run_id, content, koloni=False):
-    """A note with no agent put on a turn's notebook, as its first: one the user wrote before
+def leave(client, cid, run_id, content, koloni=False, seq=1):
+    """A note with no agent put on a turn's notebook: one the user wrote before
     0.2.5, when they could; `koloni`: one of KOLONİ's, a round's result of /evolve."""
     with client.app.state.session_factory() as session:
         session.add(
-            BoardPost(run_id=run_id, conversation_id=cid, content=content, seq=1, koloni=koloni)
+            BoardPost(run_id=run_id, conversation_id=cid, content=content, seq=seq, koloni=koloni)
         )
         session.commit()
 
@@ -367,6 +369,50 @@ def test_a_note_of_the_agent_it_works_for_says_so_and_is_still_not_a_task(
     ]
 
 
+def test_an_agent_at_work_past_its_answer_is_handed_the_others_notes_and_not_that_the_turn_is_done(
+    make_client, wait_run, project_dir
+):
+    # (0.2.4, live: a Tester read KOLONİ's "This turn is done" as its own word to stop.)
+    a, b = Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Reviewer", "task": "look"}, "s1")),
+                step(bg("Coder", "do A", "s2"), bg("Tester", "do B", "s3")),
+                text("they are at work"),
+                *[text("read")] * 3,
+            ],
+            "Reviewer": [text("looked")],
+            "Coder": [
+                a.step(step(call("read_notes", {}, "r1"))),
+                step(call("read_notes", {}, "r2")),
+                text("A done"),
+            ],
+            "Tester": [b.step(post("hello.py is mine")), text("B done")],
+        }
+    )
+    ready(project_dir)  # (git's: an agent in the project itself is waited for)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert statuses(snap)["Coder"] == "running"
+    (ended,) = [note["content"] for note in snap["board_posts"]]
+    assert ended.startswith("This turn is done. Done: Reviewer.")
+    b.release()
+    until(client, cid, lambda s: statuses(s).get("Tester") == "completed")
+    # (a round's result of /evolve can come after its answer's end: that one is handed over)
+    leave(client, cid, run_id, "Evolve round 1 of 3", koloni=True, seq=3)
+    a.release()
+    snap = until(client, cid, lambda s: statuses(s).get("Coder") == "completed")
+    read = json.dumps(model.calls_of["Coder"], ensure_ascii=False)
+    assert "This turn is done" not in read
+    assert [m["content"] for m in handed(snap, "Coder")] == [
+        "hello.py is mine",
+        "Evolve round 1 of 3",
+    ]
+    lines = calls_named(snap, "read_notes")[1]["result"].splitlines()
+    assert len(lines) == 3 and "hello.py is mine" in lines[1] and "KOLONİ" in lines[2]
+
+
 def test_an_agent_that_takes_no_further_step_has_not_read_the_note(
     make_client, wait_run, project_dir
 ):
@@ -434,7 +480,7 @@ def test_read_notes_says_whose_a_note_with_no_agent_is(
     client, _model = make_client({"Lead": [a.step(read[0]), *read[1:]]})
     cid, run_id = begin(client, project_dir, mode="full_auto")
     a.wait_partial()
-    leave(client, cid, run_id, "Round 1 of 3", koloni)
+    leave(client, cid, run_id, "Evolve round 1 of 3", koloni)
     a.release()
     _first, again = calls_named(wait_run(client, cid, run_id), "read_notes")
     assert again["result"].splitlines()[1].startswith(f"1. {whose}, ")
