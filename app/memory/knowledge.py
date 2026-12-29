@@ -721,6 +721,7 @@ class _Site:
         self.read: list[tuple[str, str]] = []
         self.log: list[dict] = []
         self.unread = 0
+        self.landed = ""  # (the page the address given led to, on its site: not read twice)
         self.rules = RobotFileParser()
 
     def skip(self, source: str, why: str) -> None:
@@ -810,11 +811,14 @@ class _Site:
             status, kind, text, final, sent = await _get(url, self.site, asked=asked)
         except web.WebError as exc:
             to = exc.to if isinstance(exc, web.Elsewhere) else None
-            self.skip(url, (to and self.moved(url, to)) or str(exc)[:200])
+            self.skip(url, (to and await self.moved(url, to)) or str(exc)[:200])
             return []
         if not _under(final, self.site, self.prefix):
-            self.skip(url, self.moved(url, final) or f"it redirects outside {self.prefix or '/'}")
+            why = await self.moved(url, final)
+            self.skip(url, why or f"it redirects outside {self.prefix or '/'}")
             return []
+        if url == self.start:
+            self.landed = _same(final)
         said |= {
             "etag": _validator(sent.get("etag")),
             "modified": _validator(sent.get("last-modified")),
@@ -840,11 +844,12 @@ class _Site:
         self.keep(url, text[:MAX_PAGE], said)
         return links
 
-    def moved(self, url: str, to: str) -> str:
+    async def moved(self, url: str, to: str) -> str:
         """What is said where the very address the user gave leads out of its section; else ""."""
         if self.topic is not None or url != self.start:
             return ""
-        self.tries["moved"] = moved(url, to)  # (why nothing was learned, if nothing is: `_learn`)
+        # (Why nothing was learned, if nothing is: `_learn`.)
+        self.tries["moved"] = await moved(url, to)
         return self.tries["moved"]
 
     def keep(self, url: str, text: str, said: dict) -> None:
@@ -859,7 +864,8 @@ class _Site:
             if not self.goes_on():
                 self.unread += len(urls) - at
                 return
-            await self.page(url, follow=False)
+            if url == self.start or _same(url) != self.landed:
+                await self.page(url, follow=False)
             self.tries["pages"] = (at + 1, len(urls))
 
     async def all(self, one_page: bool = False) -> None:

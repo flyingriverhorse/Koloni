@@ -70,8 +70,8 @@ You give one address; KOLONİ reads its whole section, the page you gave first:
 KOLONİ finds the pages by the site's own list (`llms.txt` or its sitemap), else by the links on the pages. To read fewer,
 lower **Pages at most**: the page you gave comes first, so it is not the one left out.
 
-If the address now leads to another site or section, KOLONİ does not follow it. It says where the address leads: write that
-address instead.
+If the address now leads to another site, KOLONİ does not go there. If it leads to another section of the same site, KOLONİ
+opens that page and keeps nothing of it. Both times it says where the address leads: write that address instead.
 
 ### Settings
 
