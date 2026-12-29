@@ -16,7 +16,8 @@ import app.api.projects as projects
 from app.config import load_settings
 from app.db.models import Conversation, Flag, Provider
 from app.llm import catalog, terminal
-from app.llm.model_client import OpenAICompatClient
+from app.llm.model_cli import CliStepClient
+from app.llm.model_client import ModelInfo, OpenAICompatClient
 from app.llm.providers import FRESH, seed_providers
 from app.main import create_app
 from app.workspace import opening
@@ -42,6 +43,11 @@ def clis(monkeypatch):
         return says[kind], None
 
     monkeypatch.setattr(catalog, "installed", lambda kind, executable: kind in says)
+
+    async def info(self):  # (its own looks for the real program: GitHub's machines have none)
+        return ModelInfo("its default", True)
+
+    monkeypatch.setattr(CliStepClient, "info", info)
     monkeypatch.setattr(catalog, "status", status)
     return says
 
