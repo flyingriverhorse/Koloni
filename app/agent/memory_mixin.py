@@ -35,7 +35,7 @@ from app.judge import injection
 from app.memory import earlier, knows, learned
 from app.shapes.serialize import message_out
 from app.teams import handoff
-from app.teams.roles import LEARN, LOOKUP, find_role, title_of
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
@@ -364,37 +364,27 @@ class MemoryMixin:
             said = ", ".join(quoted(one) for one in named)
             self._koloni_line(ctx.cid, ctx.run_id, f"{learned.FROM_MEMORY}{said}", {"memory": ids})
 
-    async def _look_up(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
-        """One look-up for the agent: recall looks in what the agent holds - the project's memory
-        and its earlier turns (`_recall`) where its role has recall, then the pages of the
-        knowledge its role uses (`_lookup`, its
-        `topic`) where it has lookup. Called as lookup (the tool's earlier name) it looks in
-        those pages alone, as it did. ToolError where neither is available to the role.
-        shortcut: a later turn is shown such a recall as counts (`memory.looked_up_earlier`), its
-        pages' "- " lines counted as excerpts; count the pages apart if that misleads."""
-        query = args.get("query", args.get("question"))
-        memory = name == "recall" and "recall" in ctx.tools
-        pages = LOOKUP in self._now(ctx) or name == LOOKUP  # (lookup: its own refusal where none)
-        if not (memory or pages):
-            raise ToolError(f"recall is not available to the {ctx.role} role here")
-        said = []
-        if memory:
-            # (In a thread: it reads the memory and the index of earlier turns.)
-            found, ids, opened = await asyncio.to_thread(self._recall, ctx, {"query": query})
-            said.append(found)
-            if ids and ctx.depth == 0:
-                self._from_memory(ctx, ids)
-            pages = pages and not opened
-        if pages:
-            try:
-                said.append(
-                    await self._lookup(ctx, {"question": query, "topic": args.get("topic")})
-                )
-            except ToolError as exc:  # (what the memory found stands: the pages' refusal after it)
-                if not said:
-                    raise
-                said.append(f"Your knowledge's pages: {exc}")
-        return "\n\n".join(said)
+    async def _look_up(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The recall tool: the project's memory and its earlier turns (`_recall`), then the pages
+        of what the project has learned (`knows.looked_up`), all or those of `topic` - not where it
+        opened one sentence by its id. ToolError where the question or the topic is not text."""
+        topic = args.get("topic")
+        if topic is not None and not isinstance(topic, str):
+            raise ToolError("topic: what one of the things learned is called, as text")
+        # (In threads: they read the memory, the index of earlier turns and every page kept.)
+        found, ids, opened = await asyncio.to_thread(self._recall, ctx, args)
+        if ids and ctx.depth == 0:
+            self._from_memory(ctx, ids)
+        pages = "" if opened else await asyncio.to_thread(self._pages, ctx, args["query"], topic)
+        return f"{found}\n\n{pages}" if pages else found
+
+    def _pages(self: "AgentRunner", ctx: Ctx, question: str, topic: str | None) -> str:
+        """What the pages of all the project has learned say of a question (`knows.looked_up`); ""
+        where it has learned nothing."""
+        with self._factory() as session:
+            here = session.get_one(Conversation, ctx.cid).project_id
+            known = [one for _row, one in knows.learned_here(session, here, ctx.folder)]
+        return knows.looked_up(ctx.folder, known, question, topic) if known else ""
 
     def note_from_user(self: "AgentRunner", run_id: str, content: str) -> dict | str:
         """The user writes on a turn's notebook; the reason, when the turn is not one
@@ -428,17 +418,6 @@ class MemoryMixin:
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
             previous, earlier = record.status, record.findings or []
-            # (an expert's web search is for answering - its only work.)
-            searches = bool(
-                (
-                    knows.known_here(
-                        session,
-                        find_role(session, target.role),
-                        (session.get_one(Conversation, target.cid).project_id),
-                    )
-                    or {}
-                ).get("search_answering")
-            )
             last_call = session.scalar(
                 select(func.max(ToolCall.seq)).where(ToolCall.run_id == ctx.run_id)
             )
@@ -467,12 +446,7 @@ class MemoryMixin:
                 turn,
                 answering=True,
                 own_calls=set(),
-                # (learn too: its cost is held by `_learn`'s own checks and the token limits)
-                tools=tuple(
-                    t
-                    for t in target.tools
-                    if t in ANSWER_TOOLS or t == LEARN or searches and t == "web_search"
-                ),
+                tools=tuple(t for t in target.tools if t in ANSWER_TOOLS),
             )
         if kind == "answer":
             self._answering[target.agent_id] = previous

@@ -45,7 +45,6 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.judge import injection
 from app.llm import cli_surface, not_on_plan, raw
 from app.llm.limits import classify
 from app.llm.model_client import (
@@ -59,11 +58,10 @@ from app.llm.model_client import (
 from app.llm.model_session import CliSessionClient, SessionStop
 from app.llm.providers import mode_of, window_said
 from app.llm.told_changes import on_record
-from app.memory import earlier, knowledge, knows
+from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
-from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
+from app.teams.roles import find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
-from app.toolbox import web
 from app.toolbox.tools import ToolError
 from app.workspace import in_trees, project_map
 
@@ -260,38 +258,6 @@ class LoopMixin:
             # How far its role lets one agent go, as the role stands now.
             limits = find_role(session, role)
             above = self._ctxs.get(parent_id or "")
-            project_id = session.get_one(Conversation, cid).project_id
-            known = knows.known_here(session, limits, project_id)
-            # Its lookup tile works only where it uses a knowledge here: offered only then.
-            if root is None or not knows.used_here(session, limits, project_id):
-                tools = [tool for tool in tools if tool != LOOKUP]
-            # Its learn tile, only where it is an expert here that learns its own sources -
-            # reading an address (researching a topic) only where the turn's sub-agents may make
-            # web requests (and search): `_caps`, as for any tool a helper holds. The code's is
-            # scanned on the Knowledge page, with no model; the Project notes are
-            # written from the user's ticks.
-            if not (
-                known is not None
-                and root is not None
-                and knowledge.learns_itself(known)
-                and (
-                    not (needs := knowledge.web_tools(known))
-                    or above is not None
-                    and needs <= set(self._caps(above))
-                )
-            ):
-                tools = [tool for tool in tools if tool != LEARN]
-            # Its web search while answering, where the user switched it on on the knowledge,
-            # whatever its tiles (a switch of the knowledge's own, capped as any tool by the
-            # turn's `_caps`): through `_web`, asked as any search is.
-            if (
-                known is not None
-                and known.get("search_answering")
-                and "web_search" not in tools
-                and above is not None
-                and ("web_search" in self._caps(above))
-            ):
-                tools = [*tools, "web_search"]
             role_tokens = limits.max_tokens if limits else None
             effort = effort or (limits.effort if limits else None)
             # The MCP servers it may use: its role's, and never one the agent that opens it has
@@ -866,27 +832,9 @@ class LoopMixin:
         return tries
 
     async def _steps_first(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_steps`, before its first: the files the user asked saved, and a sub-agent's
-        brief from its map's knowledge."""
+        """`_steps`, before its first: the files the user asked saved."""
         if ctx.depth == 0 and ctx.root is not None and not ctx.answering and not ctx.discussion:
             self._save_attached(ctx)  # (the user's "Save these to the project too")
-        if ctx.depth and ctx.root is not None and ctx.agent_id not in self._about:
-            # (In a thread: it reads every page its map's knowledge kept. `_history` reads it.)
-            # Only for a role with a map: a thread is a wait, and with none the step runs on
-            # at once - a CLI opener's spawn is answered with the report of a sub-agent that
-            # is back by then (`_run_from_cli`), not "started".
-            about = (
-                await asyncio.to_thread(knows.about, ctx.folder, known, ctx.task or "")
-                if (known := self._used(ctx, knows.MAP_MODE))
-                else ""
-            )
-            # Pages read from the web: looked at once, as a lookup's are - the user is
-            # warned, and it stays the same at every step.
-            if about and self._orders(
-                ctx, "web", "its knowledge's pages, in its brief", web.inside(about)
-            ):
-                about = f"{injection.NOTE}\n{about}"
-            self._about[ctx.agent_id] = about
 
     async def _steps_surface(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo

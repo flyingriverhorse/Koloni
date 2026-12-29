@@ -1,8 +1,7 @@
-"""A project's Sources page - its knowledge (and every project's), which roles use it
-and how (a role's Knowledge tab), Learn, a question asked of it, the pages it read and copying a
-guide. How it is learned is `app.knowledge`'s; `app.api.roles` reads and learns an expert's by
-these. Every change is the user's, from the app's own page (`require_own_origin`): what KOLONİ
-fetches for a knowledge, and what a learning or an answer spends, is the user's to start."""
+"""A project's Sources page - its knowledge (and every project's), Learn, a question asked of
+it, the pages it read and copying a guide. How it is learned is `app.memory.knowledge`'s. Every
+change is the user's, from the app's own page (`require_own_origin`): what KOLONİ fetches for a
+knowledge, and what a learning or an answer spends, is the user's to start."""
 
 import asyncio
 from pathlib import Path
@@ -12,9 +11,9 @@ from pydantic import ValidationError
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import Seen, check_seen, get_session, require_own_origin
+from app.api.deps import get_session, require_own_origin
 from app.config import is_local
-from app.db.models import Flag, Project, ProjectKnowledge, Provider, Role
+from app.db.models import Flag, Project, ProjectKnowledge, Provider
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import (
     CLI_KINDS,
@@ -24,23 +23,19 @@ from app.llm.providers import (
     mode_of,
 )
 from app.memory import code_map, kept_pages, knowledge, knows
-from app.memory.learning import known_by, learner, source_of, start, under_a_free_name, users
+from app.memory.learning import known_by, learner, source_of, start, under_a_free_name
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
     KnowledgeOut,
     KnowledgeStateOut,
-    KnowledgeUser,
-    KnowsIn,
     Learned,
     LearnIn,
-    RoleOut,
     TreeLimits,
     TryIn,
     TryOut,
 )
 from app.shapes.schemas_memory import KnowledgeLearner, KnowledgePageOut, KnowledgePageText
-from app.teams import roles
 from app.workspace import koloni
 from app.workspace.views import Refused
 
@@ -117,16 +112,11 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
 
 
 def out(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeOut:
-    """A knowledge as the page shows it: its sources, the roles that use it and its state."""
-    known = knows.knowledge_of(row)
+    """A knowledge as the page shows it: its sources and its state."""
     return KnowledgeOut(
         id=row.id,
         project_id=row.project_id,
-        knowledge=Knowledge.model_validate(known),
-        used_by=[
-            KnowledgeUser.model_validate({"role_id": role.id, "name": role.name, "mode": mode})
-            for role, mode in users(session, row)
-        ],
+        knowledge=Knowledge.model_validate(knows.knowledge_of(row)),
         state=priced(session, row, root),
     )
 
@@ -280,8 +270,7 @@ def forgotten(root: str, known: dict) -> None:
 
 @router.delete("/knowledge/{knowledge_id}", status_code=204, dependencies=OWN)
 def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depends(get_session)):
-    """Gone from the page and from the roles that used it; its guide stays in the folder - a
-    repository's clone goes.
+    """Gone from the page; its guide stays in the folder - a repository's clone goes.
     shortcut: the clone of this project's folder only - one of every project's knowledge learned
     in another project stays there; delete it in each if that is missed."""
     project = project_of(session, project_id)
@@ -290,80 +279,9 @@ def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depe
     if knowledge.learning(project.root_path, known):
         raise HTTPException(409, "it is learning: delete it once it is done")
     forgotten(project.root_path, known)
-    for role, _mode in users(session, row):
-        role.knows = [one for one in role.knows if one["knowledge_id"] != row.id]
     session.delete(row)
     session.commit()
     return Response(status_code=204)
-
-
-def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -> None:
-    """A role uses it so (None: no more): in full (an expert, in it alone where it applies:
-    `knows.one_expertise`) or as a map. Used, its lookup tile is ticked - and learn, in full - for
-    the user to untick on its Tools tab: those tiles work only for a role that uses a knowledge."""
-    if mode == knows.FULL:
-        knows.one_expertise(session, role, row)
-    was = role.knows or []
-    # (only as it is newly used, or newly in full: a tile the user unticked since stays so)
-    before = next((one["mode"] for one in was if one["knowledge_id"] == row.id), None)
-    ticked = [roles.LOOKUP] if mode is not None and before is None else []
-    ticked += [roles.LEARN] if mode == knows.FULL and before != knows.FULL else []
-    role.tools = [*role.tools, *(one for one in ticked if one not in role.tools)]
-    if mode is None:
-        role.knows = [one for one in was if one["knowledge_id"] != row.id]
-    elif any(one["knowledge_id"] == row.id for one in was):  # (in its place)
-        role.knows = [
-            {**one, "mode": mode} if one["knowledge_id"] == row.id else one for one in was
-        ]
-    else:
-        role.knows = [*was, {"knowledge_id": row.id, "mode": mode}]
-
-
-def _role(session: Session, role_id: str) -> Role:
-    """The role row, or 404."""
-    role = session.get(Role, role_id)
-    if role is None:
-        raise HTTPException(404, "role not found")
-    return role
-
-
-@router.put("/knowledge/{knowledge_id}/roles/{role_id}", response_model=RoleOut, dependencies=OWN)
-def use_knowledge(
-    knowledge_id: str,
-    role_id: str,
-    body: KnowsIn,
-    seen: Seen = None,
-    session: Session = Depends(get_session),
-):
-    """Make a role use a knowledge in the mode `mode`; 422 where the role cannot, 409 where it was
-    changed since `updated_at`."""
-    role = _role(session, role_id)
-    check_seen(role, seen)
-    use(session, role, _any_row(session, knowledge_id), body.mode)
-    session.commit()
-    return role
-
-
-@router.delete(
-    "/knowledge/{knowledge_id}/roles/{role_id}", response_model=RoleOut, dependencies=OWN
-)
-def stop_using(
-    knowledge_id: str, role_id: str, seen: Seen = None, session: Session = Depends(get_session)
-):
-    """Make a role stop using a knowledge; 409 where it was changed since `updated_at`."""
-    role = _role(session, role_id)
-    check_seen(role, seen)
-    use(session, role, _any_row(session, knowledge_id), None)
-    session.commit()
-    return role
-
-
-def _any_row(session: Session, knowledge_id: str) -> ProjectKnowledge:
-    """The knowledge row of any project, or 404."""
-    row = session.get(ProjectKnowledge, knowledge_id)
-    if row is None:
-        raise HTTPException(404, "knowledge not found")
-    return row
 
 
 def start_learning(
@@ -407,9 +325,9 @@ async def learn(
 async def try_it(
     knowledge_id: str, body: TryIn, request: Request, session: Session = Depends(get_session)
 ):
-    """A question answered as an expert in it would, from its guide in the project and the parts
-    of its pages a search for the question's words finds (`knowledge.looked_up`: no tool, nothing
-    outside its folder), on the model it learns with (Usage: "KOLONİ itself")."""
+    """A question answered from its guide in the project and the parts of its pages a search for
+    the question's words finds (`knowledge.asked_of`: no tool, nothing outside its folder), on the
+    model it learns with (Usage: "KOLONİ itself")."""
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     known = knows.knowledge_of(row)
@@ -486,31 +404,13 @@ def copy_knowledge(
     return state(to.root_path, knows.knowledge_of(there))
 
 
-def _roles_follow(
-    session: Session, row: ProjectKnowledge, target: ProjectKnowledge, to: Project
-) -> None:
-    """Make the roles that use `row` use `target` too, in the same way, where `target` is
-    another row and a role does not use it yet. A role that uses `row` in full but is already
-    an expert of another knowledge in the project `to` uses `target` as a map: a copy does not
-    change what a role is an expert in there."""
-    if target is not row:  # (its roles know it there too, as an expert's guide followed it)
-        there_already = {role.id for role, _mode in users(session, target)}
-        for role, mode in users(session, row):
-            if role.id not in there_already:
-                # (A copy does not change what a role is an expert in there: Map where it is one.)
-                full_there = mode == knows.FULL and knows.used_here(
-                    session, role, to.id, knows.FULL
-                )
-                use(session, role, target, knows.MAP_MODE if full_there else mode)
-
-
 def copy(
     session: Session, row: ProjectKnowledge, project: Project, to: Project, replace: bool
 ) -> ProjectKnowledge:
     """Its guide, and what its learning says of it - not the pages read, other people's - into
     another of the user's projects, deleting the pages its learning there kept. A project's
-    knowledge is added there too (same topic, sources and users), where that project has none of
-    its folder; every project's is there already. A guide there already is replaced only where
+    knowledge is added there too (same topic and sources), where that project has none of its
+    folder; every project's is there already. A guide there already is replaced only where
     `replace` says so. Returns the knowledge as it is there."""
     root, there = project.root_path, to.root_path
     if Path(root).resolve() == Path(there).resolve():
@@ -554,7 +454,6 @@ def copy(
         target = ProjectKnowledge(project_id=to.id, **knows.columns_of(known))
         session.add(target)
         session.flush()
-    _roles_follow(session, row, target, to)
     try:
         if not knowledge.copy_to(root, there, known):
             raise HTTPException(409, "it has no guide in this project to copy")

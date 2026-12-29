@@ -1416,8 +1416,11 @@ def looked_up_earlier(found: str, can_recall: bool = True) -> str:
     many records it showed, never the records. They may have been removed or corrected since, or
     their source may have changed, and words that stand in a conversation are relied on. An agent
     that is not offered `recall` is not told to call it. What it showed of earlier turns, which
-    stands after an empty line (`app.memory.earlier.told`), is counted, and never shown again."""
-    blocks = found.split("\n\n")
+    stands after an empty line (`app.memory.earlier.told`), is counted, and never shown again; the
+    learned pages after them (`knows.LOOKED`) are neither."""
+    from app.memory.knows import LOOKED
+
+    blocks = found.partition(LOOKED)[0].split("\n\n")
     count = (
         sum(1 for line in blocks[0].splitlines()[1:] if line.startswith("- "))
         if found.startswith(FOUND_HEAD)

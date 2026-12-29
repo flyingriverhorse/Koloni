@@ -3,46 +3,29 @@ and a turn's last answer - `RoomsMixin`. The class
 keeps the name of the rooms it once ran; there are none now: a discussion lets agents talk, and
 sub-agents work at once."""
 
-import asyncio
 import contextlib
 import itertools
 import re
 from collections.abc import Callable, Collection, Iterable
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Select, literal_column, or_, select, text
 from sqlalchemy.orm import Session
 
-from app import memory as kept
 from app.agent import plan_document
 from app.agent.ctx import Ctx
-from app.api.usage import over_limit
 from app.db.models import (
     ChannelMessage,
     Conversation,
     Message,
-    Provider,
-    Role,
     Run,
     ToolCall,
 )
-from app.db.settings_models import app_settings
-from app.llm.model_client import ModelUnavailable
-from app.llm.providers import NotListed, allowed, ask_once, mode_of, per_token
-from app.memory import knowledge, knows
+from app.memory import knows
 from app.shapes.serialize import (
     channel_message_out,
     message_out,
 )
-from app.teams.roles import (
-    LEAD,
-    LEARN,
-    LOOKUP,
-    find_role,
-    title_of,
-)
-from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -333,189 +316,12 @@ class RoomsMixin:
             return "\n\n".join(_final_words(rows, calls_of, self._commentary.get(agent_id, ())))
 
     def _knowledge_told(self: "AgentRunner", session: Session, ctx: Ctx, has: set[str]) -> str:
-        """What an agent's instructions say of the project's knowledge: a sub-agent's own guide
-        where its role is an expert here (`knowledge.brief`, as it is now: learned again a step ago,
-        it is this one), and where every other is (`knows.map_of`) - to one that can open a file: by
-        its role's tools (a CLI's own are not in `has`), on a model that takes tools (`has` is empty
-        for one that takes none). "" where nothing is learned."""
-        role = find_role(session, ctx.role)
+        """What an agent's instructions say of the project's knowledge: where each guide is
+        (`knows.map_of`) - to one that can open a file: by its role's tools (a CLI's own are not in
+        `has`), on a model that takes tools (`has` is empty for one that takes none). "" where
+        nothing is learned."""
+        if not (OPENS_FILES & set(ctx.tools) and (has or getattr(ctx.model, "native", False))):
+            return ""
         here = session.get_one(Conversation, ctx.cid).project_id
-        known = knows.known_here(session, role, here) if ctx.depth else None
-        brief = known and knowledge.brief(ctx.root, known, LEARN in ctx.tools, ctx.tools)
-
-        def opens() -> list[Role]:
-            may = self._roles_open(session, ctx)
-            return [one for one in may if one is not role and one.name != LEAD]
-
-        others = ""
-        if OPENS_FILES & set(ctx.tools) and (has or getattr(ctx.model, "native", False)):
-            may_open = opens if "spawn_agent" in has else None
-            others = knows.map_of(session, role, here, ctx.root, has, ctx.tools, known, may_open)
-        return "".join(f"\n\n{told}" for told in (brief, others) if told)
-
-    def _used(self: "AgentRunner", ctx: Ctx, mode: str | None = None) -> list[dict]:
-        """The knowledge its role uses in `mode` (None: either) where it works, as dicts."""
-        with self._factory() as session:
-            role = find_role(session, ctx.role)
-            here = session.get_one(Conversation, ctx.cid).project_id
-            return [knows.knowledge_of(row) for row in knows.used_here(session, role, here, mode)]
-
-    async def _lookup(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """Answer the lookup tool: a question looked up in the pages of the knowledge its role uses
-        here (`knows.looked_up`), as the role stands now - or in the one named by `topic`. ToolError
-        where the role has no lookup tool, the question or topic is not text, or the role no longer
-        uses any knowledge here."""
-        if LOOKUP not in ctx.tools:  # (its tile is offered only where it uses a knowledge here)
-            with self._factory() as session:
-                role = find_role(session, ctx.role)
-                ticked = role is not None and LOOKUP in role.tools
-            if not ticked:
-                raise ToolError(f"lookup is not available to the {title_of(ctx.role)} role")
-            none_here = f"the {title_of(ctx.role)} role uses no knowledge"
-            raise ToolError(f"lookup is not available: {none_here} here")
-        question, topic = args.get("question"), args.get("topic")
-        if not isinstance(question, str) or not question.strip():
-            raise ToolError("question: say what you want to know")
-        if topic is not None and not isinstance(topic, str):
-            raise ToolError("topic: a knowledge's topic, as text")
-        if not (known := self._used(ctx)):
-            raise ToolError(f"the {title_of(ctx.role)} role uses no knowledge here any more")
-        # (In a thread: it reads every page each knowledge kept.)
-        return await asyncio.to_thread(knows.looked_up, ctx.folder, known, question, topic)
-
-    async def _learn(self: "AgentRunner", ctx: Ctx, args: dict) -> tuple[str, str]:
-        """Run the learn tool: an expert reads its sources again and has its guide written - as
-        Learn on its Knowledge tab, on the model it learns with, else its own. Returns
-        ("succeeded", words); ToolError where the role has no sources to learn or learns only on the
-        Memory page's sources, a web tool of its sources is switched off on the Tools page, it is
-        learning already (`knowledge.begin`), it learned in this turn already on a model paid per
-        token (`providers.per_token`; on any other as often as it is asked). Its plain GETs go on
-        the user's leave for its sources (`app.memory.knowledge`; `_open_agent` gives it this only
-        under an opener that makes web requests)."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            known = knows.known_here(
-                session, find_role(session, ctx.role), project.id if project is not None else None
-            )
-            if known is None:
-                raise ToolError(f"the {title_of(ctx.role)} role has no sources to learn")
-            # (Checked as it runs too: its sources may have changed since the step offered it.)
-            if not knowledge.learns_itself(known):
-                raise ToolError(
-                    "this guide is learned only on the Memory page's sources: say yours is "
-                    "old or not learned yet"
-                )
-            searching = knowledge.searching(app_settings(session))
-            chosen, provider, model = self._learn_with(session, ctx, known)
-            name, mode, key = provider.name, mode_of(provider), provider.api_key
-            paid = per_token(provider)
-        if switched := sorted(knowledge.web_tools(known) & self._off()):
-            raise ToolError(
-                f"nothing was learned: {', '.join(switched)} is switched off on the "
-                "Tools page; only the user can switch it on"
-            )
-        try:
-            added = knowledge.additions(args.get("add"))
-        except ValueError as exc:
-            raise ToolError(str(exc)) from None
-        # On a model paid per token, once an answer (the owner, 18 Dec 2026, as for the advisor):
-        # on a subscription, a plan or this machine as often as it is asked.
-        once = (ctx.run_id, knowledge.folder_of(known))
-        if paid and once in self._learned_now:
-            raise ToolError("it learned in this turn already: answer from that guide")
-        client = self.providers.client(provider, model) if chosen else self._model_of(ctx)
-        try:
-            knowledge.begin(ctx.folder, known)
-        except knowledge.LearnError as exc:
-            raise ToolError(str(exc)) from None
-        if paid:
-            self._learned_now.add(once)
-        record = await self._learn_now(
-            ctx, known, client, model, provider, name, mode, key, searching, added
-        )
-        return "succeeded", (
-            f"{knowledge.said_of(record)}. Your guide, as written now, is in "
-            "your instructions from your next step."
-        )
-
-    def _learn_with(
-        self: "AgentRunner", session: Session, ctx: Ctx, known: dict
-    ) -> tuple[dict | None, Provider, str | None]:
-        """`_learn`'s model: the one chosen for its sources (and that provider), else its own - as
-        (the choice or None, provider, model). ToolError where the provider is gone, or the chosen
-        model is not listed or its provider is over its limit."""
-        chosen = known.get("learn_with")
-        provider = session.get(Provider, chosen["provider_id"] if chosen else ctx.provider_id or "")
-        if provider is None:
-            raise ToolError("the model it learns with is gone: the user chooses another")
-        model = chosen["model_id"] if chosen else ctx.model_name
-        if chosen:  # (a model of its own to learn with, held as the Knowledge tab holds it)
-            try:
-                allowed(provider, model)
-            except NotListed as exc:
-                raise ToolError(f"nothing was learned: {exc}") from None
-            if over := over_limit(session, provider):
-                raise ToolError(f"nothing was learned: the model it learns with is {over}")
-        return chosen, provider, model
-
-    async def _learn_now(
-        self: "AgentRunner",
-        ctx: Ctx,
-        known: dict,
-        client,
-        model: str | None,
-        provider: Provider,
-        name: str,
-        mode: str | None,
-        key: str | None,
-        searching,
-        added,
-    ):
-        """`_learn`'s learning itself, begun by its caller: returns the record of what was learned.
-        What its requests to the model spent is on this agent's record under the model asked.
-        ToolError "nothing was learned" where learning fails or the model does not answer (the
-        provider's key is hidden from the words); the learning is ended either way."""
-
-        try:
-            model = model or (await client.info()).model_id
-            with self._factory() as session:  # (by the model that answers: a default too)
-                price = knowledge.price_of(session, session.get_one(Provider, provider.id), model)
-                write_in = kept.write_in(session, knowledge.GUIDE_KEPT)
-                tree = knowledge.tree_limits(session)
-            asking = SimpleNamespace(provider=name, provider_id=provider.id, model_name=model)
-
-            async def ask(messages: list[dict]):
-                answer = None
-                try:
-                    said, answer = await ask_once(
-                        client, model, messages, **knowledge.most_written(client)
-                    )
-                    return said, answer
-                finally:  # (what it spent is this agent's, under the model asked)
-                    self._own_request(ctx, cast(Ctx, asking), mode, answer)
-
-            # shortcut: written in the project, and its brief read there; in a working copy made
-            # before it, `search` reads the parts as they were - read the copy's own
-            # if that is met.
-            record = await knowledge.learn(
-                ctx.folder,
-                known,
-                ask,
-                price,
-                f"{name} · {model}",
-                searching,
-                added=added,
-                # (nobody clicked: only what changed is written again)
-                extend=False,
-                write_in=write_in,
-                tree=tree,
-            )
-        except knowledge.LearnError as exc:
-            raise ToolError(f"nothing was learned: {exc}") from None
-        except ModelUnavailable as exc:  # (one it may not run says why: `NotListed`)
-            said = str(exc).replace(key, "[key]") if key else str(exc)
-            knowledge.fail(ctx.folder, known, f"{name} isn't answering ({said})")
-            raise ToolError(f"nothing was learned: {name} isn't answering ({said})") from None
-        finally:
-            knowledge.end(ctx.folder, known)
-        return record
+        told = knows.map_of(session, here, ctx.root, "recall" in has, "spawn_agent" in has)
+        return f"\n\n{told}" if told else ""

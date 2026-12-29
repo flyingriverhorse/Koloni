@@ -15,7 +15,7 @@ only notes it, as an agent's text (`noted`, `AGENT_RULES` alone: nobody is warne
 the agent a reader works for tells it. CLI agents' own tools bypass this.
 
 shortcut: not scanned - a CLI agent's own WebFetch, WebSearch, MCP tools, Read, Grep and
-Bash; what an agent reads with run_command; an expert's guide; read_notes; a discussion's posts
+Bash; what an agent reads with run_command; a learned guide; read_notes; a discussion's posts
 and the result of discuss; what an MCP tool says when it fails. Scan them where they enter
 an agent's context if one of them is seen carrying orders. A file's phrase cut by a line
 break is not found (read_file numbers each line); KOLONİ's own sources and tests, which name

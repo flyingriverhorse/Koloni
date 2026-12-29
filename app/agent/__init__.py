@@ -302,8 +302,6 @@ from app.teams.roles import (
     ALL_TOOLS,
     COMPUTER,
     LEAD,
-    LEARN,
-    LOOKUP,
     READ,
     WEB,
     find_role,
@@ -406,8 +404,8 @@ LIVE_SECONDS = 1.0
 WEB_WHERE = {
     "web_search": "a web search",
     **dict.fromkeys(("http_request", "read_page"), "a web request"),
-    # (pages read from the web once, framed as a search's answer is)
-    LOOKUP: "a lookup in its knowledge's pages",
+    # (the pages of what the project has learned, framed as a search's answer is)
+    "recall": "a page the project has learned",
 }
 # What a page in the agent's own browser says - its text, its console, its title in
 # every tool's answer - scanned whole (it has no frame).
@@ -452,8 +450,8 @@ FILE_WHERE = {
 
 # A plan turn's Lead may only read and look things up: a list of what it may
 # use, not of what it may not, so a tool added later is not in it unasked.
-# (lookup: a knowledge's reads; the To-do: "do what is on my list" is planned from the list)
-PLAN_TOOLS = (*READ, "ask_user", "read_notes", "read_backlog", "recall", LOOKUP)
+# (the To-do: "do what is on my list" is planned from the list)
+PLAN_TOOLS = (*READ, "ask_user", "read_notes", "read_backlog", "recall")
 # What an agent of a plain chat may use: nothing that needs a folder - listed as
 # PLAN_TOOLS is. Not add_skill: it reads a skill's folder from disk; nor recall, remember,
 # the backlog or notify: those are a project's. A file or folder by its full path is read on
@@ -768,8 +766,6 @@ class AgentRunner(
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
-        # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
-        self._learned_now: set[tuple[str, str]] = set()
         # tool call id -> its open ask_secret card; (run, name, agent) -> the note that says it was
         # given, "" where a call of the agent's did
         self._secret_asks: dict[str, secret_cards.SecretCard] = {}
@@ -922,9 +918,6 @@ class AgentRunner(
         # agent id -> the records `recall` showed it, each with how its source stood
         # then: watched the same way, for as long as the agent works
         self._looked_up: dict[str, dict[str, str]] = {}
-        # agent id -> what of its map's pages its task is about: found once, at
-        # its first step - its task does not change, and its brief stays the same for the cache
-        self._about: dict[str, str] = {}
         self._watches: dict[str, list[_Watch]] = {}
         # ...and those taken out of it, still at their last look (`_native_work_last_look`).
         self._last_looks: list[_Watch] = []
@@ -3006,10 +2999,9 @@ class AgentRunner(
         # Text from outside that reads like orders: the agent is told to take it as data,
         # the user is warned - and the call goes on as it is. Of a web or MCP tool's
         # answer only what is inside its frame: the query and the address are the agent's.
-        name = LOOKUP if request.name == "recall" and LOOKUP in ctx.tools else request.name
         outside = (
-            ("web", WEB_WHERE[name], web.inside(output))  # (recall's pages: a lookup's)
-            if name in WEB_WHERE
+            ("web", WEB_WHERE[request.name], web.inside(output))
+            if request.name in WEB_WHERE
             else ("mcp", f"the MCP tool {request.name}", web.inside(output))
             if "__" in request.name  # (none of KOLONİ's own tools is named so)
             # (A failed one too: what the page said - a dialog, an address - ends its error.)
@@ -3201,10 +3193,8 @@ class AgentRunner(
         looked at here (the same goes for each part after this one)."""
         if request.name == "spawn_agent":
             status, output = await self._spawn(ctx, call_id, args)
-        elif request.name == LEARN:
-            status, output = await self._learn(ctx, args)
-        elif request.name in (LOOKUP, "recall"):  # (one look-up, either name)
-            status, output = "succeeded", await self._look_up(ctx, request.name, args)
+        elif request.name == "recall":
+            status, output = "succeeded", await self._look_up(ctx, args)
         elif request.name == "add_skill":
             status, output = await self._add_skill(ctx, call_id, args)
         elif request.name == "use_skill":
@@ -3319,13 +3309,11 @@ class AgentRunner(
             self._set_call(cid, call_id, status="denied", result=CANARY_REFUSED, ended_at=now())
             self._over_budget(run_id, CANARY_STOPPED)
             raise asyncio.CancelledError  # (here, as `_hold_to_limit` does: not at a later wait)
-        # (recall and lookup are one look-up, held as either - `_look_up`)
-        held = {"recall", LOOKUP} if request.name in ("recall", LOOKUP) else {request.name}
         # (show and recall_output are every agent's at its own work, and no role's: not an
         # answer's either)
         if ctx.answering and (
             request.name in ALL_TOOLS
-            and not held & set(ctx.tools)
+            and request.name not in ctx.tools
             or request.name in ("show", "recall_output")
         ):
             if ctx.discussion:
@@ -3335,13 +3323,13 @@ class AgentRunner(
                 )
             raise ToolError(
                 f"{request.name} is not available while answering a message: you can "
-                "read files, keep a note, learn where your role does, and reply - nothing more"
+                "read files, keep a note and reply - nothing more"
             )
-        # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
-        role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
+        # (show is every agent's at its own work, no role's)
+        role_tool = request.name in ALL_TOOLS and request.name != "show"
         if request.name in self._off():  # (before its role: no tile would give it)
             raise ToolError(f"{request.name} is not available: {SWITCHED_OFF}")
-        if role_tool and not held & set(ctx.tools):
+        if role_tool and request.name not in ctx.tools:
             why = self._not_its_role(ctx, (request.name,))
             raise ToolError(
                 f"{request.name} is not available: {why}"

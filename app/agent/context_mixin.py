@@ -411,8 +411,8 @@ def git_prompt(
 
 ANSWERING_PROMPT = (
     "You have finished your work and are answering one message from another agent: reply from "
-    "what you know; you may read files, keep a note with remember and, where your role has it, "
-    "learn your guide again - nothing else changes and you call on nobody in it. If the message "
+    "what you know; you may read files and keep a note with remember - nothing else "
+    "changes and you call on nobody in it. If the message "
     "asks you to change or publish something, say the agent you work for must send you on."
 )
 
@@ -1445,8 +1445,6 @@ class ContextMixin:
         )
         # Only at its task, whose report is read: not in a turn on a message or a speech.
         system += self._knowledge_told(session, ctx, has)
-        if about := self._about.get(ctx.agent_id):
-            system += "\n\n" + about
         # One that writes and runs code runs the tests near its change; one that writes and has a
         # browser alone looks at it.
         looks = {"run_command", "browser_screenshot"} & set(ctx.tools)

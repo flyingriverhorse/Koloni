@@ -1098,7 +1098,6 @@ class LivingMixin:
         self._touched.pop(agent_id, None)
         self._given.pop(agent_id, None)
         self._looked_up.pop(agent_id, None)
-        self._about.pop(agent_id, None)
         self._scored.pop(agent_id, None)
         self._seeded.pop(agent_id, None)
         self._halted.discard(agent_id)

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.api.usage import over_limit, over_month
-from app.db.models import Project, ProjectKnowledge, Provider, Role, Run
+from app.db.models import Project, ProjectKnowledge, Provider, Run
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import NotListed, allowed, ask_own, mode_of
@@ -212,25 +212,13 @@ def take_out(root: str, known: dict) -> None:
         folder.rmdir()
 
 
-def users(session: Session, row: ProjectKnowledge) -> list[tuple[Role, str]]:
-    """The roles that use it, and how, by their names."""
-    return [
-        (role, one["mode"])
-        for role in session.scalars(select(Role).order_by(Role.name))
-        for one in role.knows or []
-        if one["knowledge_id"] == row.id
-    ]
-
-
 def learner(
     session: Session, row: ProjectKnowledge, lead: dict | None = None
 ) -> tuple[Provider, str | None]:
-    """The model it learns (and answers a question) with: its "learn with", else the model of a
-    role that uses it - in full first - as an agent of it would run, with nobody's turn
-    (`would_run`), else that of the Orchestrator asked to learn it (`lead`, written as a "learn
-    with" is), else the Orchestrator's of a new chat. LearnError says why there is none."""
-    using = sorted(users(session, row), key=lambda one: one[1] != knows.FULL)
-    chosen = row.learn_with or (None if using else lead)
+    """The model it learns (and answers a question) with: its "learn with", else that of the
+    Orchestrator asked to learn it (`lead`, written as a "learn with" is), else the Orchestrator's
+    of a new chat (`would_run`). LearnError says why there is none."""
+    chosen = row.learn_with or lead
     try:
         if chosen:
             provider = session.get(Provider, chosen["provider_id"])
@@ -239,7 +227,7 @@ def learner(
             allowed(provider, chosen["model_id"])
             model = chosen["model_id"]
         else:
-            would = would_run(session, using[0][0] if using else find_role(session, LEAD), None)
+            would = would_run(session, find_role(session, LEAD), None)
             if would.refused:
                 raise LearnError(str(would.refused))
             provider, model = would.provider, would.model_id

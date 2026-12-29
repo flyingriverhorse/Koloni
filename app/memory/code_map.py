@@ -25,7 +25,6 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 from app.memory import knowledge
-from app.toolbox import web
 from app.workspace import koloni, project_files
 from app.workspace.project_view import MAX_TOTAL_BYTES, UNREAD_FOLDERS
 from app.workspace.views import Refused
@@ -57,7 +56,6 @@ GENERATED = ("_pb2.py", "_pb2_grpc.py")
 MAX_GUIDE = 150_000
 MAX_LOGGED = 1_000  # files named in learned.json's list (the page's Pages)
 SHOWN = 6  # names in one list of a line, then "+N"
-MOST_NAMED = 5  # names and files of a task, a line each in its brief
 GITIGNORE = "# KOLONİ's scan of the code: made again by Scan again, not in the project's git.\n*"
 TEST_FOLDERS = frozenset({"tests", "test", "__tests__", "e2e"})
 NOT_CALLS = frozenset(
@@ -530,29 +528,13 @@ def _read(root: str, where: str, _stamp: int) -> dict | None:
     )
 
 
-def _code_like(word: str) -> bool:
-    """Whether a word reads as code, not English: a name with _ or an inner capital, a call, a
-    dotted name, or a path (any word with a /)."""
-    return bool(
-        "_" in word
-        or word.endswith("()")
-        or "." in word
-        or "/" in word
-        or re.search(r"[a-z][A-Z]", word)
-    )
-
-
-def named(text: str, found: dict, strict: bool) -> tuple[list[str], list[str]]:
-    """The names defined in the scanned code, and its files, that a text names: in backticks, as
-    a word that reads as code, or (not `strict`) as any word.
-    shortcut: a plain word names a symbol only in a question (`strict` off), so a task that says
-    "run" or "main" is not taken for a function of that name."""
+def named(text: str, found: dict) -> tuple[list[str], list[str]]:
+    """The names defined in the scanned code, and its files, that a question names: in backticks or
+    as any word."""
     defined = _defined(found["files"])
     names, files = [], []
     for quoted, word in WORD.findall(text):
         word = (quoted or word).strip().removesuffix("()").rstrip(".,:;")
-        if not quoted and strict and not _code_like(word):
-            continue
         if word.casefold().endswith(PYTHON + SCRIPT) or "/" in word:
             files += [rel for rel in found["files"] if rel == word or rel.endswith(f"/{word}")]
         elif word in defined and all(map(NAME.fullmatch, word.split("."))):
@@ -601,7 +583,7 @@ def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]
     if found is None:
         return []
     try:
-        names, files = named(question, found, strict=False)
+        names, files = named(question, found)
         parts = []
         for name in names:
             defs, callers, tests, more, maybe = _of(name, found)
@@ -675,32 +657,3 @@ def central(found: dict) -> list[str]:
             rel,
         ),
     )
-
-
-def about(root: str, task: str) -> list[str]:
-    """A line for each name and file of the code a task names (in backticks or as code): where it
-    is, its callers and its test - at most `MOST_NAMED` lines of 400 characters; [] where there is
-    no readable scan."""
-    found = graph(root)
-    if found is None:
-        return []
-    try:
-        names, files = named(task, found, strict=True)
-        lines = []
-        for name in names:
-            defs, callers, tests, more, maybe = _of(name, found)
-            lines.append(
-                f"`{name}` ({_listed(defs, 2)}): callers {len(callers) + more}{maybe}"
-                + (f" ({_listed(callers, 3)})" if callers else "")
-                + (f" · test {tests[0]}" if tests else "")
-            )
-        for rel in files:
-            by, tests = found["imported_by"].get(rel, []), found["tests"].get(rel, [])
-            lines.append(
-                f"{rel}: imported by {len(by)}"
-                + (f" ({_listed(by, 3)})" if by else "")
-                + (f" · tests {_listed(tests, 2)}" if tests else "")
-            )
-        return [web._line(line, 400) for line in lines[:MOST_NAMED]]
-    except BROKEN:
-        return []
