@@ -900,13 +900,13 @@ class Browser:
                 self._dropped += 1
             self._console.append(line)
 
-    def _led(self, params: dict) -> bool:
-        """Whether a frame's error page, a new window or a frame is for an address Chrome was kept
-        from (`OWN`): it is told."""
+    def _led(self, params: dict) -> None:
+        """Tell it where a frame's error page, a new window or a frame is for an address Chrome was
+        kept from (`OWN`)."""
         frame = params.get("frame", {})
         url = str(frame.get("unreachableUrl") or params.get("url") or "")
-        if not url or url.startswith(OWN):
-            return False
+        if not url or url.startswith((*OWN, "javascript:")):  # (a window's script: no program's)
+            return
         scheme, shown = url.split(":")[0][:40], " ".join(unquote(url).split())[:MAX_DIALOG]
         page = frame.get("id") == self._page
         gone = "; an error page stands in the page's place: open it again" if page else ""
@@ -914,7 +914,6 @@ class Browser:
             f"the page tried to open a {scheme}: address, which is for another program of the "
             f"computer; it was not opened{gone}. The address, as the page wrote it: {shown!r}"
         )
-        return True
 
     @contextlib.contextmanager
     def saying(self, ok: str | None, host: str | None = None) -> Generator[None]:
@@ -1058,10 +1057,11 @@ class Browser:
         out-of-process frame) is given the guard first."""
         params = message.get("params", {})
         info, child = params.get("targetInfo", {}), params.get("sessionId")
-        # (A frame led to an address that is not opened has Chrome's error page in a process of its
-        # own, and comes running: it holds nothing of the page's, and is guarded for what follows.)
-        led = info.get("type") == "iframe" and self._led(info)
-        if not params.get("waitingForDebugger") and not led:
+        if info.get("type") == "iframe":
+            # (Chrome's error page for a held address comes running, and so ends the browser: given
+            # the guard only then, the page such a frame goes on to was faster, measured.)
+            self._led(info)
+        if not params.get("waitingForDebugger"):
             # A frame of the page's that runs already was not guarded: the browser ends. A
             # backstop behind --disable-features=IsolateSandboxedIframes (honoured on Chrome and
             # Edge 156, measured): it does not stop what the frame sent before this came

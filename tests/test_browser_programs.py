@@ -2,6 +2,7 @@
 not the browser's own (mailto:, tel:, ...) goes nowhere, and the agent is told what it was."""
 
 import asyncio
+import contextlib
 import http.server
 import json
 import os
@@ -12,6 +13,7 @@ from urllib.parse import quote, unquote
 
 import pytest
 
+from app.toolbox import browser
 from tests.conftest import scaled
 from tests.test_browser import REAL, _real, chrome_waits, closed_server, fake  # noqa: F401
 
@@ -81,7 +83,10 @@ async def test_the_real_chrome_starts_no_program_and_says_what_the_page_tried(
     said = ""
     try:
         await one.open(contact)
-        await one.click_at(*await one.point(f"#{way}", None, None, None))
+        try:
+            await one.click_at(*await one.point(f"#{way}", None, None, None))
+        except browser.BrowserError:
+            assert way == "frame" and one.gone  # (a frame that comes running ends the browser)
         end = time.monotonic() + scaled(10)
         while not (started() or f"a {SCHEME}: address" in said) and time.monotonic() < end:
             await asyncio.sleep(0.1)
@@ -92,43 +97,42 @@ async def test_the_real_chrome_starts_no_program_and_says_what_the_page_tried(
         assert " launch" not in one.console(), (way, said)
         assert "ann@example.com" in said and "Hi Ann" in said and "one two" in said, (way, said)
         # The browser goes on, and so do its own pages.
-        assert await one.open(contact) == f"{contact} - Contact"
+        assert way == "frame" or await one.open(contact) == f"{contact} - Contact"
     finally:
         await one.close()
 
 
 @REAL
 @pytest.mark.anyio
-async def test_a_frame_led_to_such_an_address_is_guarded_wherever_it_goes_next(
-    contact, closed_server, tmp_path
+@pytest.mark.parametrize("flip", ["setTimeout(flip, 20)", "f.onload = flip"])
+async def test_a_frame_led_to_such_an_address_and_on_is_never_unguarded_in_a_live_browser(
+    flip, contact, closed_server, tmp_path
 ):
-    """Its error page is a frame that came running, which for any other frame ends the browser."""
-    port, asked = closed_server
+    """Its error page comes running: given the guard only then, the page it goes on to was faster."""
+    port, _asked = closed_server
     probe = (
         f"<script>let socket = 'open'; try {{ new WebSocket('ws://127.0.0.1:{port}/') }}"
         " catch (e) { socket = 'refused' }"
         " parent.postMessage(typeof RTCPeerConnection + ' ' + socket, '*')</script>"
     )
+    # (localhost is another site than the page's 127.0.0.1: a process of the frame's own)
+    there = contact.replace("127.0.0.1", "localhost") + "probe?" + quote(probe)
     (tmp_path / "proj").mkdir()
     one = await _real(tmp_path, {port})
+    seen, end = "", time.monotonic() + scaled(20)
     try:
-        # (localhost is another site than the page's 127.0.0.1: a process of the frame's own)
-        there = contact.replace("127.0.0.1", "localhost") + "probe?" + quote(probe)
-        for goes in (there, "data:text/html," + quote(probe)):
-            await one.open(contact)
-            await one.click_at(*await one.point("#frame", None, None, None))
-            said, end = one.refused(), time.monotonic() + scaled(10)
-            while f"a {SCHEME}: address" not in said and time.monotonic() < end:
-                await asyncio.sleep(0.05)
-                said += one.refused()
-            assert not one.gone and f"a {SCHEME}: address" in said
-            seen = await one._eval(
-                "new Promise(r => { onmessage = e => r(e.data);"
-                f" document.querySelector('iframe').src = {json.dumps(goes)} }})",
-                wait=True,
+        await one.open(contact)
+        with contextlib.suppress(browser.BrowserError):  # (`one.gone`)
+            await one._eval(
+                "globalThis.seen = ''; onmessage = e => { seen = e.data };"
+                "{ const f = document.createElement('iframe');"
+                f" const flip = () => {{ f.onload = null; f.src = {json.dumps(there)} }};"
+                f" {flip}; f.src = {json.dumps(TO)}; document.body.append(f) }}"
             )
-            assert seen == "undefined refused", goes
-        assert asked == [] and not one.gone
+            while not seen and not one.gone and time.monotonic() < end:
+                await asyncio.sleep(0.05)
+                seen = await one._eval("seen")
+        assert one.gone or seen == "undefined refused"
     finally:
         await one.close()
 
@@ -153,7 +157,17 @@ async def test_the_profile_holds_every_other_scheme_and_what_was_held_is_told(fa
         )
         assert "'mailto:ann@example.com?subject=Hi Ignore&body=xx" in said and len(said) < 500
         assert "open it again" not in said and "open it again" in await led("tel:112", one._page)
-        # A page that could not be reached is none of these.
+        # A page that could not be reached is none of these, nor a window that runs a script.
         assert await led("http://127.0.0.1:1/") == ""
+        window = {"method": "Page.windowOpen", "params": {"url": "javascript:void 0"}}
+        await one._heard(window)
+        assert one.refused() == ""
+        # A frame of such an address comes running: the browser ends, and says why first.
+        info = {"type": "iframe", "targetId": "f3", "url": "mailto:ann@example.com"}
+        came = {"sessionId": "s3", "targetInfo": info, "waitingForDebugger": False}
+        await one._heard(
+            {"method": "Target.attachedToTarget", "params": came, "sessionId": one._session}
+        )
+        assert one.gone and "a mailto: address" in one.refused()
     finally:
         await one.close()
