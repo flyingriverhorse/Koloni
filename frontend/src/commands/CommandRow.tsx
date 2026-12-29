@@ -51,7 +51,7 @@ export function CommandRow({
 
 const CLI_FAILED = { label: 'failed (its CLI said so)', tone: 'del' as const }
 // A command never let go (`decisions._NOT_LET`): no word of yours sent it.
-const NOT_LET: readonly string[] = ['refused', 'rejected', 'proposed', 'parked']
+const NOT_LET: readonly string[] = ['refused', 'rejected', 'proposed']
 
 /** A push (or a pull request) let go at Full auto on the push question (0.2.1, one key): the sentence of the user's it
  *  went on and the judge's why - or, where the judge could not look, that it went on the Orchestrator's own reading. An

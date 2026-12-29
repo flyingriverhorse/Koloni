@@ -12,12 +12,7 @@ import type { ConvState } from '../state/applyEvent'
  */
 
 const nameOf = (agent: Agent) => titleOf(agent.name || agent.role_name)
-/** A lead's copy is its turn's (a night's job, a branch's, Fix it's) - or, in a side of a comparison (slice 54), the side's own. */
-const turnsCopy = (state: Pick<ConvState, 'runs'>, lead: Agent) =>
-  !state.runs.some(r => r.id === lead.run_id && r.compare_id)
 type Seen = Pick<ConvState, 'agents' | 'runs'> & Partial<Pick<ConvState, 'conversation'>>
-/** Whose a lead's copy is said to be: its turn's; null: a side's own. (An old chat's recipe copy reads as its turn's.) */
-const leadsCopy = (state: Seen, lead: Agent) => (turnsCopy(state, lead) ? 'the turn’s' : null)
 
 /** The agent whose copy this agent changes files in: itself, or the one above it that has one. */
 export function copyOwner(state: Pick<ConvState, 'agents'>, agent: Agent): Agent | null {
@@ -37,8 +32,7 @@ export function copyLine(state: Seen, agent: Agent): string | null {
   const owner = copyOwner(state, agent)
   if (!owner) return null
   // A lead works in the project: a copy in its name is the one its turn works in.
-  const whose = owner.depth === 0 ? leadsCopy(state, owner) : null
-  if (whose) return owner.id === agent.id ? `holds ${whose} copy` : `works in ${whose} copy`
+  if (owner.depth === 0) return owner.id === agent.id ? 'holds the turn’s copy' : 'works in the turn’s copy'
   if (owner.id !== agent.id) return `works in ${nameOf(owner)}'s copy`
   return owner.copy?.on_branch ? `works on branch ${owner.copy.on_branch}` : 'works in its own copy'
 }
@@ -51,8 +45,7 @@ export function inCopyOf(state: Seen, change: Pick<FileChange, 'status' | 'agent
   if (change.status !== 'in_copy') return null
   const agent = state.agents.find(a => a.id === change.agent_id)
   const owner = agent && copyOwner(state, agent)
-  const whose = owner?.depth === 0 ? leadsCopy(state, owner) : null
-  if (whose) return `in ${whose} copy`
+  if (owner?.depth === 0) return 'in the turn’s copy'
   return owner ? `in ${nameOf(owner)}'s copy` : 'in its copy'
 }
 

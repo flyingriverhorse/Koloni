@@ -108,9 +108,6 @@ export type Claim = Schemas['ClaimOut']
 /** An agent's working copy on its way into the project: the files it changed, each with how it ended. */
 export type Merge = Schemas['MergeOut']
 export type MergeFile = Schemas['MergeFileOut']
-/** One message sent to two models side by side (slice 54): each side's answer, changes and spend. */
-export type Compare = Schemas['CompareOut']
-export type CompareSide = Schemas['CompareSideOut']
 /** Every conversation of a project and its agents at work, and where two conversations want one file. */
 export type Board = Schemas['BoardOut']
 /** The project's git, read only (slice 70): the top bar's status and its map. */

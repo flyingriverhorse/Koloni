@@ -354,6 +354,5 @@ function heardFrom(state: ConvState, message: Message): string {
     ? titleOf(state.agents.find(a => a.id === message.from_agent_id)?.name || 'an agent')
     : null
   if (message.board_post_id) return `Got a note from the notebook, by ${from ?? 'you'}`
-  if (message.room_post_id) return 'Got a message from its room'
   return `Got a message from ${from ?? 'KOLONİ'}`
 }

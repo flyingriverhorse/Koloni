@@ -535,11 +535,11 @@ function summary(of: Reading, boxes: StepData[]): string {
     : [`${done} of ${all} done`, ...now].join(', ')
 }
 
-/** Whether a list is drawn: an approved plan's, or one of three steps and more; never one side of a comparison. One nobody
+/** Whether a list is drawn: an approved plan's, or one of three steps and more. One nobody
  *  numbered - a chat's of before 0.2.4, a CLI's own plan - is none: no agent can say which step of it is its own. */
 export function drawn(state: ConvState, { steps, runIds }: StepList): boolean {
   const at = state.runs.findIndex(run => run.id === runIds[0])
-  if (at < 0 || state.runs[at].compare_id || !numbered(steps).length) return false
+  if (at < 0 || !numbered(steps).length) return false
   return steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
 }
 

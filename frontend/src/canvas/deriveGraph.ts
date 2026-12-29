@@ -431,7 +431,7 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   const opened = new Set(state.agents.map(a => a.tool_call_id))
   // Which turn of its topic each turn is: for an agent that goes on from an earlier one.
   const numbers = turnNumbers(state)
-  // A comparison's later sides and the answers a report woke, by run: each with the turn it is drawn in.
+  // The answers a report woke, by run: each with the turn it is drawn in.
   const drawnIn = new Map<string, string>()
   // The agents KOLONİ opened for an old chat's Checked (gone): no nodes, nor lines, of their own.
   const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
@@ -444,7 +444,6 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     const start = nodes.length
     const request = requests.get(run.id)
     const agents = groups.get(run.id) ?? []
-    // A comparison's later side hangs under its first side's message: one "You", two Leads.
     const turn = turnOfRun(state, run)
     if (turn !== run.id) drawnIn.set(run.id, turn)
     const requestId = requestIdOf(run, turn)
@@ -475,7 +474,7 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   }
   discussionPlaces(state, nodes, edges)
   agentLines(state, nodes, edges)
-  // (Drawn, laid out and picked as the turn they are: a comparison's sides as its first side's, a request's answers as its first.)
+  // (Drawn, laid out and picked as the turn they are: a request's answers as its first.)
   for (const node of nodes) node.runId = drawnIn.get(node.runId) ?? node.runId
   return { nodes, edges: edges.filter(e => !kolonis.has(e.source) && !kolonis.has(e.target)) }
 }

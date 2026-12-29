@@ -75,12 +75,6 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
               </div>
               <div className="msg-quote">{message.content}</div>
             </div>
-          ) : message.room_post_id ? (
-            // Handed to it from its room: said there for every member, as KOLONİ gave it over.
-            <div className="msg-from">
-              <div className="asked-by mono">handed to it from the room</div>
-              <div className="msg-quote">{message.content}</div>
-            </div>
           ) : message.role === 'memory' ? (
             <MemoryTold content={message.content} count={count} />
           ) : message.role === 'agent' ? (

@@ -1107,12 +1107,12 @@ test('slice 107: a message taken off the queue has no ⋯ and a click draws noth
   expect(onShowTurn).not.toHaveBeenCalled()
   unmount()
 
-  const compared = convState({
-    runs: [run('k1', 'completed', { compare_id: 'k' })],
-    messages: [userMessage('k1', 'compare it')],
+  const noCanvas = convState({
+    runs: [run('k1', 'completed')],
+    messages: [userMessage('k1', 'fix it')],
     fileChanges: [fileChange('fk', 'k1', { path: 'k.txt' })],
   })
-  const { container: plain } = render(<MessageList {...handlers} state={compared} />)
+  const { container: plain } = render(<MessageList {...handlers} state={noCanvas} />)
   expect(plain.querySelector('.msg-user')).toHaveAttribute('class', 'msg msg-user')
   await userEvent.click(screen.getByRole('button', { name: /^Copy, show its work/ }))
   expect(screen.getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual(['Copy'])
@@ -1512,8 +1512,8 @@ test('while a turn runs no line of it takes the answer’s look: its words keep 
   expect(screen.getByText('I’ll read a.py first.').closest('.msg-assistant')).not.toHaveClass('msg-answer')
 })
 
-test('a compare run and a turn with only the user’s message get no card', () => {
-  const { unmount } = render(
+test('a turn with only the user’s message gets no card', () => {
+  render(
     <MessageList
       {...handlers}
       state={convState({
@@ -1526,25 +1526,6 @@ test('a compare run and a turn with only the user’s message get no card', () =
   )
   // (Thinking… stays under the message, as before.)
   expect(screen.getByText('Thinking…').closest('.msg-group')).toHaveTextContent('hm')
-  expect(screen.queryByRole('article')).toBeNull()
-  unmount()
-  render(
-    <MessageList
-      {...handlers}
-      state={convState({
-        runs: [run('a', 'completed', { compare_id: 'k' }), run('b', 'completed', { compare_id: 'k' })],
-        agents: [agent('a', 'completed'), agent('b', 'completed')],
-        messages: [
-          userMessage('a', 'go'),
-          assistantMessage('ma', 'a', 'A side.'),
-          userMessage('b', 'go'),
-          assistantMessage('mb', 'b', 'B side.'),
-        ],
-        toolCalls: [toolCall('1', 'a', 'read_file', 'succeeded', '{"path":"a.py"}', { message_id: 'ma' })],
-      })}
-    />,
-  )
-  expect(screen.getByText(stepSaid('read_file a.py'))).toBeInTheDocument()
   expect(screen.queryByRole('article')).toBeNull()
 })
 
@@ -1971,30 +1952,6 @@ the rest`,
   expect(container.querySelector('details.turn-steps')!.nextElementSibling?.textContent ?? '').not.toMatch(/^↳/)
 })
 
-test('an old night’s closing line (0.2.0: its report is gone) stays a plain line in the new flow: outside the fold', () => {
-  const night = {
-    ...assistantMessage('w', 'r', 'While you were away: 2 done - on the canvas'),
-    role: 'away' as const,
-    agent_id: null,
-  }
-  const state = convState({
-    runs: [run('r', 'completed', { ended_at: ENDED })],
-    agents: [agent('r', 'completed')],
-    messages: [
-      userMessage('r', 'Meet on the greeting'),
-      assistantMessage('m', 'r', 'I read it first.'),
-      night,
-      assistantMessage('m2', 'r', 'It greets twice.'),
-    ],
-    toolCalls: [toolCall('61', 'r', 'read_file', 'succeeded', '{"path":"a.py"}', { message_id: 'm' })],
-  })
-  const { container } = render(<MessageList {...handlers} state={state} />)
-  const fold = container.querySelector('details.turn-steps') as HTMLElement
-  expect(fold).not.toBeNull()
-  expect(fold).not.toContainElement(screen.getByText('While you were away: 2 done - on the canvas'))
-  expect(screen.getByText('While you were away: 2 done - on the canvas').closest('.away-said')).toBeVisible()
-})
-
 test('the fold’s line says how the turn ended: completed in its time, or failed, stopped or interrupted after its steps', () => {
   const ended = (status: 'failed' | 'cancelled' | 'interrupted') => {
     const state = twoSteps('completed')
@@ -2113,7 +2070,7 @@ test('the focus on a step that folds as its turn ends goes to the fold’s line,
   expect(container.querySelector('details.turn-steps > summary')).toHaveFocus()
 })
 
-test('only the newest turn is "latest": a newer comparison leaves an older turn’s Copy and Read aloud to the pointer', () => {
+test('only the newest turn is "latest": a newer one leaves an older turn’s Copy and Read aloud to the pointer', () => {
   const older = convState({
     runs: [run('a', 'completed')],
     agents: [agent('a', 'completed')],
@@ -2126,15 +2083,9 @@ test('only the newest turn is "latest": a newer comparison leaves an older turn�
       {...handlers}
       state={{
         ...older,
-        runs: [...older.runs, run('b', 'completed', { compare_id: 'k' }), run('c', 'completed', { compare_id: 'k' })],
-        agents: [...older.agents, agent('b', 'completed'), agent('c', 'completed')],
-        messages: [
-          ...older.messages,
-          userMessage('b', 'go'),
-          assistantMessage('mb', 'b', 'B side.'),
-          userMessage('c', 'go'),
-          assistantMessage('mc', 'c', 'C side.'),
-        ],
+        runs: [...older.runs, run('b', 'completed')],
+        agents: [...older.agents, agent('b', 'completed')],
+        messages: [...older.messages, userMessage('b', 'go'), assistantMessage('mb', 'b', 'Done.')],
       }}
     />,
   )
@@ -2180,7 +2131,7 @@ test('0.1.10, rooms are gone: an old chat that held one still draws - its calls 
       userMessage('r', 'Fix the greeting together'),
       assistantMessage('m', 'r', ''),
       said('k', 'koloni', 'A room was opened here. Rooms were removed in 0.1.10.'),
-      said('p', 'agent', 'Done: hi there.', { agent_id: 'kid', room_post_id: 'post' }),
+      said('p', 'agent', 'Done: hi there.', { agent_id: 'kid' }),
       assistantMessage('m2', 'r', 'The room is over: hello.py says hi there.'),
     ],
     toolCalls: [
