@@ -26,7 +26,7 @@ import type {
 } from '../api/types'
 import { useConfirm } from '../shell/Confirm'
 import { limitUnkept } from '../usage/cost'
-import { AddProvider, type Way } from './AddProvider'
+import { AddProvider, type Have, type Way } from './AddProvider'
 import { paidOf, readingOf } from './cards'
 import { FillTiers } from './FillTiers'
 import type { LimitsChange } from './LimitsTab'
@@ -136,8 +136,11 @@ export type ProviderChange = Partial<Omit<NewProvider, 'kind' | 'models'>> &
 export interface Props {
   providers: Provider[]
   /** Open on this one (from Ctrl+K) rather than the first model: a provider's id, `setup:<its id>` (a chat's Open Setup),
-   *  `model:<its id>:<model>` (a chat's See in Models), or `new`. */
+   *  `model:<its id>:<model>` (a chat's See in Models), or `new`; the first steps' `new:plan`, `new:key`, `new:local` and
+   *  `server:<its id>`. */
   picked?: string
+  /** Back to the first steps, once a model is ready: what comes next there. */
+  onward?: { next: string; go: () => void }
   /** Adds it, and gives its id. */
   onCreate: (values: NewProvider) => Promise<string>
   onSave: (providerId: string, values: ProviderChange) => Promise<void>
@@ -233,7 +236,7 @@ function notUsable(avail: Availability): ReturnType<typeof stateOf> {
 type Shown =
   | { at: 'model'; provider: string; name: string }
   | { at: 'provider'; provider: string; tab: Tab; setup?: boolean }
-  | { at: 'new'; way?: Way }
+  | { at: 'new'; way?: Way; only?: Have }
   | { at: 'fill' }
   | { at: 'web' }
 
@@ -241,6 +244,8 @@ type Shown =
 function fromAddress(picked: string | undefined): Shown | null {
   if (!picked) return null
   if (picked === 'new') return { at: 'new' }
+  if (picked.startsWith('new:')) return { at: 'new', only: picked.slice(4) as Have }
+  if (picked.startsWith('server:')) return { at: 'provider', provider: picked.slice(7), tab: 'server' }
   const [, provider, name] = /^model:([^:]*):([\s\S]*)$/.exec(picked) ?? []
   if (provider !== undefined) return { at: 'model', provider, name }
   if (picked.startsWith('setup:')) return { at: 'provider', provider: picked.slice(6), tab: 'connection', setup: true }
@@ -275,6 +280,7 @@ function found(shown: Shown | null, providers: Provider[]): Shown | null {
 export function ModelsPage(props: Props) {
   const {
     picked,
+    onward,
     onFillAll,
     onSaveFillAll,
     onLimits,
@@ -563,9 +569,9 @@ export function ModelsPage(props: Props) {
       )}
     </>
   )
-  const readNew = (way?: Way) => (
+  const readNew = (way?: Way, only?: Have) => (
     <>
-      {way && (
+      {(way || only) && (
         <button type="button" className="link-btn" onClick={() => show({ at: 'new' })}>
           Other ways
         </button>
@@ -573,7 +579,11 @@ export function ModelsPage(props: Props) {
       <h2 id="mp-reading-title" tabIndex={-1}>
         Add a provider
       </h2>
-      {way ? editor(null, way) : <AddProvider providers={providers} onWay={way => show({ at: 'new', way })} />}
+      {way ? (
+        editor(null, way)
+      ) : (
+        <AddProvider providers={providers} only={only} onWay={way => show({ at: 'new', way })} />
+      )}
     </>
   )
   const readFill = () => (
@@ -596,7 +606,7 @@ export function ModelsPage(props: Props) {
     if (shown.at === 'web') return readFile()
     if (current && model) return readModel(current, model)
     if (current) return readProvider(current)
-    return shown.at === 'fill' ? readFill() : readNew(shown.at === 'new' ? shown.way : undefined)
+    return shown.at === 'fill' ? readFill() : shown.at === 'new' ? readNew(shown.way, shown.only) : readNew()
   }
 
   const some = providers.some(p => p.models.length > 0)
@@ -636,6 +646,7 @@ export function ModelsPage(props: Props) {
           </div>
           <aside ref={pane} className="mp-reading" aria-labelledby="mp-reading-title">
             {confirm.shown()}
+            <Onward onward={onward} />
             {reading()}
           </aside>
         </div>
@@ -643,6 +654,13 @@ export function ModelsPage(props: Props) {
     </div>
   )
 }
+
+const Onward = ({ onward }: Pick<Props, 'onward'>) =>
+  onward && (
+    <button type="button" className="btn btn-primary mp-onward" onClick={onward.go}>
+      {onward.next}
+    </button>
+  )
 
 /** Whether what is left of its plan can be read now: a CLI's, on an account; one not installed has nothing to read it with. */
 const canRead = (p: Provider, avail: Availability | null | undefined) =>

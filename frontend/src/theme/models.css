@@ -647,6 +647,12 @@
   scrollbar-width: thin;
 }
 
+/* The way on, over whatever is read there. */
+.mp-onward {
+  display: block;
+  margin-bottom: 14px;
+}
+
 .mp-reading h2 {
   font-size: var(--text-title);
   font-weight: var(--weight-title);
