@@ -149,7 +149,7 @@ test('every source is a cell that says its name and how it stands, the code in t
 test('nothing learned yet: the comb says so, and beside it the code is offered, free', async () => {
   const props = page({ items: [] })
   expect(screen.getByText('Nothing learned yet')).toBeInTheDocument()
-  expect(panel('This project’s code')).toHaveTextContent('Free: no model reads it.')
+  expect(panel('This project’s code')).toHaveTextContent('The scan is free: no model reads your code')
   await press('Scan the code')
   expect(props.onAdd).toHaveBeenCalledWith(typed('code:'))
   expect(props.onLearn).toHaveBeenCalledWith('k3')

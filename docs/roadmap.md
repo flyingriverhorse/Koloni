@@ -2,50 +2,43 @@
 
 What is out, what comes next, and what is planned after it. Plans change; nothing here is promised.
 
-## Out now: 0.2.3
+## Out now: 0.2.4
 
-- **[Memory](memory.md) that writes itself**: agents keep what they learned, and the next chat starts with it. The page is a
-  hive that shows at a look what the project knows.
-- **[Work](use/ready.md) begins with what stops you**: a question, a plan or a secret, answered right there. Below it, what
-  was decided for you, who is at work, and what is finished.
-- **[The Canvas](use/chat-and-canvas.md#the-canvas) goes down**, and one request is one picture: your message, its answer,
-  the agents, and the answers their reports started.
-- **[Plans you can read](use/plan-first.md)**, approved step by step, and
-  [the steps of a job](use/chat-and-canvas.md#the-steps-of-a-job) shown live while the work goes on.
-- **Say it in your own words**: [a plan first](use/plan-first.md#in-words), or
-  [several tries at one task](use/candidates.md#in-words). `/grill` asks you about a job before it starts, and `/explain`
-  tells you about it [afterwards](use/plan-first.md#grill-and-explain).
-- **[Put in uncommitted](use/workspace.md#put-in-uncommitted)**: take in an agent's work while you have changes of your own.
-- **New pages**: [Chats](use/chats.md), [Usage](money/usage.md), Models, Agents, Tools, Settings and
-  [Source control](use/source-control.md), under a top bar that says what is at work and what is left of your plans.
-
-See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#023).
-
-## Next: 0.2.4
-
-- **The Workspace beside the Canvas**, in tabs, and the plan you approved drawn as a map of its steps.
+- **[The Workspace](use/workspace.md#the-workspace) beside the Canvas**: your project's files, what changed, and a file in a
+  tab of its own.
+- **[The plan as a map](use/chat-and-canvas.md#the-map-of-the-steps)**: the steps you approved, who works on each, and what
+  went back to be mended.
 - **See the result**: a picture before and after the work, and a button to open it.
-- **Agents that run your app on their own branch**, on a free port. They can get your `.env` file
-  too: at Full auto a judge first checks that you allowed it.
-- **Ask another model**: a button for a second opinion.
-- **A switch for every tool of KOLONİ**: off there, no role has it.
+- **[Your app on an agent's branch](use/workspace.md#run-the-app)**, on a free port. It can get your `.env` file too: at Full
+  auto a judge first checks that you allowed it.
+- **[Seven roles](agents/roles.md)**, with a Worker for what is not code: documents, translations, slide decks, designs.
+- **[Learn a source from the chat](knowledge.md)**: a site, a repository, a folder or a topic. Every agent can use what was
+  learned.
+- **[One shelf of skills](tools/skills.md)**: every agent sees them all and opens the one that fits its work.
+- **[Ask another model](use/chat-and-canvas.md)**: a button for a second opinion.
+- **[A switch for every tool of KOLONİ](tools/built-in.md#the-switches)**: off there, no role has it.
+
+See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#024).
+
+## Next: 0.2.5
+
+- **An easier start**: install with one line, and a CLI you just installed is seen without a restart.
 
 ## Planned
 
 In the order we mean to do it:
 
-1. **An easier start**: install with one line, and a CLI you just installed is seen without a restart.
-2. **When a plan runs out**: hand the work to another model, or go on by itself when the plan refills. The computer stays
+1. **When a plan runs out**: hand the work to another model, or go on by itself when the plan refills. The computer stays
    awake while agents work.
-3. **From your phone**: read, answer a question, press Stop. How to do that safely comes first.
-4. **Git and teams**: a pull request, its commits and its tests joined on the Canvas; GitLab; a GitHub issue added to the
+2. **From your phone**: read, answer a question, press Stop. How to do that safely comes first.
+3. **Git and teams**: a pull request, its commits and its tests joined on the Canvas; GitLab; a GitHub issue added to the
    To-do (a chat can already start from one); and who wrote this line.
-5. **Watching long jobs**: a service, a file or a long command.
-6. **Starting with what is known**: KOLONİ says how it understood your project, and you can group agents on the Canvas.
-7. **Fewer gaps in permissions**, a page of measurements, and checked skills.
-8. **Remote MCP servers**, with sign-in, and **plugins**.
-9. **0.3.0**, a stable release: no new features, only what makes it solid.
-10. **Models that make images, audio and video**.
+4. **Watching long jobs**: a service, a file or a long command.
+5. **Starting with what is known**: KOLONİ says how it understood your project, and you can group agents on the Canvas.
+6. **Fewer gaps in permissions**, a page of measurements, and checked skills.
+7. **Remote MCP servers**, with sign-in, and **plugins**.
+8. **0.3.0**, a stable release: no new features, only what makes it solid.
+9. **Models that make images, audio and video**.
 
 ## May come later
 

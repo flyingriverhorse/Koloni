@@ -21,6 +21,8 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-29
+
 ### Added
 
 - **Canvas**: **Close the others**, in the list of open projects under **+N**, closes every tab but the one in front; the chats and projects stay ([docs](docs/use/chat-and-canvas.md)).
@@ -84,6 +86,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **This project's code** under Memory › Sources no longer says that agents look there before they search the files: they can, and often search the files instead.
 - A letter to print or a slide deck comes as a page or a PDF in your project, not as a `.md` file or in an online service you did not name.
 - **Take in**: the answer says that an agent's work went in as a commit; twice it said that none was made.
 - **Top bar**: where several chats wait, work or are queued, its panel lists them with their projects, and a press opens one. While the open chat itself waits or works, the others that wait stand under it. Before, **Go to it** led to Work, which shows the open project alone and could say that nothing waits.
