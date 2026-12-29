@@ -1,6 +1,6 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Message, Run } from '../api/types'
-import { shortWords } from '../chat/planText'
+import { shortWords, waitingPlan } from '../chat/planText'
 import { asksSecret } from '../chat/toolSummary'
 import { isBeside, isKept, withoutTrials } from '../changes/copies'
 import { type ConvState, TERMINAL } from '../state/applyEvent'
@@ -84,12 +84,12 @@ export const ENDED: Record<Run['status'], TurnEnded> = {
 
 function waitsIn(state: ConvState, run: Run): boolean {
   const here = <T extends { run_id: string }>(records: T[]) => records.filter(r => r.run_id === run.id)
-  return (
+  return Boolean(
     run.status === 'waiting_approval' ||
-    run.plan?.status === 'proposed' ||
+    (run.plan && waitingPlan(state.runs) === run) ||
     here(state.commands).some(c => c.status === 'proposed') ||
     here(state.questions).some(q => q.status === 'pending') ||
-    here(state.toolCalls).some(asksSecret)
+    here(state.toolCalls).some(asksSecret),
   )
 }
 

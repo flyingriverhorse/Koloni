@@ -7,6 +7,12 @@ export const isMeanwhile = (runs: Run[], plan: Run) => {
   return after.length > 0 && after.every(run => !TERMINAL.has(run.status))
 }
 
+/** The answer whose plan waits for your yes: the newest plan, and only while no later answer has left it behind. */
+export function waitingPlan(runs: Run[]): Run | undefined {
+  const run = runs.findLast(one => one.plan)
+  return run?.plan?.status === 'proposed' && (runs.at(-1) === run || isMeanwhile(runs, run)) ? run : undefined
+}
+
 export const meanwhilePlan = (what: string) =>
   `The ${what} waits. You can approve it once the answer being written now is over, unless that brings a new one.`
 
