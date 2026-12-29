@@ -148,7 +148,7 @@ export function planLayout(
   const each = around.map(row => row.flatMap(box => within.get(box.id) ?? [box]))
   const endAt = (box: Box, agent?: string) => {
     const boxes = within.get(box.id) ?? [box]
-    return boxes.find(one => one.id === agent) ?? boxes[0]
+    return boxes.find(one => `agent:${one.id}` === agent) ?? boxes[0]
   }
   const start = Math.min(...all.map(box => box.cross))
   const point = ([along, across]: Corner): Point =>

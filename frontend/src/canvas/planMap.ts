@@ -218,26 +218,6 @@ function reading(state: ConvState, list: StepList): Reading {
   return agents.some(one => one.try_round) ? { ...of, ...triedIn(of) } : of
 }
 
-function triedIn(of: Reading): Pick<Reading, 'ways' | 'crews'> {
-  const all = [...of.on, [0, of.loose] as const].map(([step, agents]) => ({ step, rounds: roundsOf(of, agents) }))
-  const ways = new Map(all.flatMap(({ rounds }) => waysOf(of, rounds)).map(way => [way.agent.id, way]))
-  const opened = all.flatMap(({ step, rounds }) =>
-    rounds.flat().map(agent => {
-      const [first, way] = [lineOf(of, agent).at(-1)!, ways.get(agent.id)]
-      return {
-        id: agent.id,
-        step,
-        run: first.run_id,
-        from: first.created_at,
-        to: overAt(of, first),
-        round: way?.origin.try_round ?? null,
-        taken: way?.taken?.decided_at ?? null,
-      }
-    }),
-  )
-  return { ways, crews: crewsOf(opened.sort((a, b) => a.from.localeCompare(b.from))) }
-}
-
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
  *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in
  *  is ticked - or, found in none, every step -, its finder back. */
@@ -291,6 +271,26 @@ function waysOf(of: Reading, rounds: Agent[][]) {
 }
 
 type Tried = ReturnType<typeof waysOf>[number]
+
+function triedIn(of: Reading): Pick<Reading, 'ways' | 'crews'> {
+  const all = [...of.on, [0, of.loose] as const].map(([step, agents]) => ({ step, rounds: roundsOf(of, agents) }))
+  const ways = new Map(all.flatMap(({ rounds }) => waysOf(of, rounds)).map(way => [way.agent.id, way]))
+  const opened = all.flatMap(({ step, rounds }) =>
+    rounds.flat().map(agent => {
+      const [first, way] = [lineOf(of, agent).at(-1)!, ways.get(agent.id)]
+      return {
+        id: agent.id,
+        step,
+        run: first.run_id,
+        from: first.created_at,
+        to: overAt(of, first),
+        round: way?.origin.try_round ?? null,
+        taken: way?.taken?.decided_at ?? null,
+      }
+    }),
+  )
+  return { ways, crews: crewsOf(opened.sort((a, b) => a.from.localeCompare(b.from))) }
+}
 
 export const points = (score: number) => String(Math.round(score * 100) / 100)
 
@@ -691,7 +691,7 @@ function withMap(graph: Graph, of: Reading): Graph {
   const goal: GraphNode[] = points.length
     ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data: { points, over: isOver(of, boxes) } }]
     : []
-  const inCrew = new Set(placed.flatMap(node => node.holds ?? []))
+  const inCrew = boxInCrew(of, placed)
   const loose = nested(
     of,
     of.loose.filter(agent => !inCrew.has(`agent:${agent.id}`)),
@@ -722,7 +722,13 @@ function withMap(graph: Graph, of: Reading): Graph {
       ...first.filter(node => node.kind === 'request').map(node => line(node.id, lead.id, { active: leadWorks(of) })),
       ...beside.map(node => besideLine(loose, beside, lead, node)),
       ...lines,
-      ...backLines(of, placeOf, inCrew),
+      // (Of those side by side, to and from the box of each: `ends`.)
+      ...backLines(of, id => inCrew.get(id) ?? placeOf(id)).map(edge => ({
+        ...edge,
+        source: placeOf(edge.source)!,
+        target: placeOf(edge.target)!,
+        ends: [edge.source, edge.target].some(id => inCrew.has(id)) ? ([edge.source, edge.target] as const) : undefined,
+      })),
       ...graph.edges
         .filter(edge => edge.shared && kept.some(card => card.id === edge.target))
         .map(edge => ({ ...edge, source: placeOf(edge.source)! })),
@@ -794,6 +800,17 @@ export function stepDetails(state: ConvState, node: GraphNode) {
 
 export type StepDetails = ReturnType<typeof stepDetails>
 
+const isOrdered = (steps: Step[]) => steps.some(step => step.after !== undefined)
+
+function lastSteps(steps: Step[], waits: Map<number, number[]>): number[] {
+  const left = steps.filter(step => step.status !== 'left_out').map(step => step.n)
+  return isOrdered(steps) ? left.filter(n => !left.some(one => waits.get(one)!.includes(n))) : left.slice(-1)
+}
+
+/** The last of those that stand under a step - 0: under the Orchestrator - and over this row: lines to it leave from there. */
+const crewUnder = (of: Reading, crews: GraphNode[], n: number, row = Infinity) =>
+  crews.findLast((crew, i) => of.crews[i].steps.includes(n) && (crew.data as CrewData).row < row)?.id
+
 /** Each round of ways, and those opened after one: a row of its own, under what they were opened for and before what waits
  *  for that. */
 function crewNodes(of: Reading, head: string, rows: Map<number, number>): GraphNode[] {
@@ -822,6 +839,19 @@ function crewNodes(of: Reading, head: string, rows: Map<number, number>): GraphN
     return { id: `crew:${head}:${i}`, kind: 'crew', runId: head, refId: '', holds, data }
   })
 }
+
+/** By each agent - also as it was in an earlier answer - that stands in one of `crews`: whose box is its. */
+const boxInCrew = (of: Reading, crews: GraphNode[]) =>
+  new Map<string, string>(
+    crews
+      .flatMap(node => (node.data as CrewData).team)
+      .flatMap(({ id }) =>
+        lineOf(
+          of,
+          of.state.agents.find(one => one.id === id)!,
+        ).map(was => [`agent:${was.id}`, `agent:${id}`] as const),
+      ),
+  )
 
 /** What is on record of a round. */
 interface Round {
@@ -906,17 +936,6 @@ function stepNodes(of: Reading, head: string, rows: Map<number, number>, crews: 
   })
 }
 
-const isOrdered = (steps: Step[]) => steps.some(step => step.after !== undefined)
-
-function lastSteps(steps: Step[], waits: Map<number, number[]>): number[] {
-  const left = steps.filter(step => step.status !== 'left_out').map(step => step.n)
-  return isOrdered(steps) ? left.filter(n => !left.some(one => waits.get(one)!.includes(n))) : left.slice(-1)
-}
-
-/** The last of those that stand under a step - 0: under the Orchestrator - and over this row: lines to it leave from there. */
-const crewUnder = (of: Reading, crews: GraphNode[], n: number, row = Infinity) =>
-  crews.findLast((crew, i) => of.crews[i].steps.includes(n) && (crew.data as CrewData).row < row)?.id
-
 /** From the Orchestrator to those that wait for nothing, from each step to those that wait for it - whole once it is done -,
  *  and from those nothing waits for to when it is done. What was tried several ways stands between a step and what waits for
  *  it. */
@@ -949,17 +968,15 @@ function stepLines(of: Reading, lead: string, waits: Map<number, number[]>, plac
 }
 
 /** From the step whose agents found something - or the box of one of no step - back to the one that mends it: one line for
- *  each two. (Inside a step its own box draws them.) Of those that stand side by side from box to box: `inCrew`. */
-function backLines(of: Reading, placeOf: (agentNode: string) => string | undefined, inCrew: Set<string>): GraphEdge[] {
+ *  each two. (Inside a step its own box draws them.) */
+function backLines(of: Reading, placeOf: (agentNode: string) => string | undefined): GraphEdge[] {
   const lines = new Map<string, GraphEdge>()
   for (const { from, to, found, active } of of.back) {
     const [source, target] = [placeOf(`agent:${from}`), placeOf(`agent:${to}`)]
-    if (!source || !target) continue
-    const ends: GraphEdge['ends'] = [from, to].some(id => inCrew.has(`agent:${id}`)) ? [from, to] : undefined
-    if (source === target && !ends) continue
-    const id = `findings:${(ends ?? [source, target]).join('>')}`
+    if (!source || !target || source === target) continue
+    const id = `findings:${source}>${target}`
     const { findings = 0, active: flows = false } = lines.get(id) ?? {}
-    lines.set(id, { ...line(source, target, { findings: findings + found, active: active || flows, ends }), id })
+    lines.set(id, { ...line(source, target, { findings: findings + found, active: active || flows }), id })
   }
   return [...lines.values()]
 }

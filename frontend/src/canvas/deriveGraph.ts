@@ -189,10 +189,10 @@ export interface GraphEdge {
   waits?: boolean
   /** From the agent whose report had findings to the one that mends them (handOns.ts): how many. */
   findings?: number
-  /** ...and which two, where a box at an end of it holds several (`crew`). */
-  ends?: [from: string, to: string]
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
+  /** Findings to or from one of those side by side (`crew`): the two agents' own nodes. */
+  ends?: readonly [from: string, to: string]
   /** K-shared-bagli: an agent's line to its card, in its colour. */
   shared?: { colour: string; dotted?: boolean }
   /**

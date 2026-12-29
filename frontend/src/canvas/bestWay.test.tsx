@@ -6,6 +6,7 @@ import type { ConvState } from '../state/applyEvent'
 import { agent, convState, fileChange, run, userMessage } from '../test-fixtures'
 import { type CrewData, crewsOf, placesOf } from './bestWay'
 import { CrewNode } from './CrewNode'
+import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph } from './layout'
 import { at, finding, handed, mapOf, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
 import { mapSize } from './planLayout'
@@ -13,10 +14,11 @@ import { NodeActions } from './toggleGroup'
 
 const way = (name: string, from: number, to?: number, over: Partial<Agent> = {}) =>
   worker(name, null, from, to, { try_round: 1, ...over })
+// (As the server keeps it: a card not taken is `interrupted` and `waits`, tests/test_chat_candidates.py.)
 const measured = (score: number | null, more: Partial<NonNullable<Merge['taken']>['tried']> = {}) =>
-  ({ waits: false, tried: { score, round: 1, rounds: 3, ...more } }) as NonNullable<Merge['taken']>
+  ({ waits: true, tried: { score, round: 1, rounds: 3, ...more } }) as NonNullable<Merge['taken']>
 const takenIn = (id: string, minute: number, tried = measured(null)): Merge => ({
-  ...taken(id, 'applied', tried),
+  ...taken(id, 'applied', { ...tried, waits: false }),
   decided_at: at(minute),
 })
 
@@ -220,6 +222,65 @@ test('a plan that has a step for each way: one frame still, under both', () => {
   ])
 })
 
+test('a plan and two rounds of one step: a frame under the other, and the steps as they were', () => {
+  const steps = [row(1, 'inProgress'), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [2] })]
+  const second = [
+    way('Coder 3', 10, 14, { step: 1, try_round: 2 }),
+    way('Coder 4', 10, undefined, { step: 1, try_round: 2 }),
+  ]
+  const state = planWork(
+    [shows(steps)],
+    [way('Coder', 1, 5, { step: 1 }), way('Coder 2', 1, 6, { step: 1 }), ...second],
+    {
+      merges: [
+        taken('Coder', 'interrupted', measured(70, { before: 62 })),
+        takenIn('Coder 2', 7, measured(74, { before: 62 })),
+      ],
+    },
+  )
+  expect(read(state)).toEqual([
+    [1, 'before 62', 'Coder 70 left', 'Coder 2 74 taken'],
+    [2, 'before 74', 'Coder 3', 'Coder 4'],
+  ])
+  const map = mapOf(state)
+  expect(map.boxes.map(box => box.name)).toEqual(['Step 1', 'Step 2', 'Step 3'])
+  expect(linesOf(map)).toEqual([
+    'step 1 > crew 0',
+    'crew 0 > crew 1',
+    'W > step 1',
+    'crew 1 .. step 2',
+    'step 2 .. step 3',
+  ])
+  for (const direction of ['down', 'right'] as const)
+    standClear(map.nodes, map.edges, layoutGraph(map.nodes, map.edges, direction, 5))
+})
+
+test('a way that goes on in the next answer is where its findings lead, also those it was handed before', () => {
+  const state = lookedAt(noPlan, null)
+  const on = way('Coder on', 20, undefined, {
+    continues_id: 'Coder',
+    try_round: null,
+    run_id: 'x',
+    parent_agent_id: 'x',
+  })
+  const next = {
+    ...state,
+    runs: [
+      { ...state.runs[0], status: 'completed' as const },
+      run('x', 'running', { woken: 'report', woken_by: 'w' } as never),
+    ],
+    agents: [
+      ...state.agents.map(one =>
+        one.id === 'Coder' ? { ...one, status: 'completed' as const, ended_at: at(15) } : one,
+      ),
+      agent('x'),
+      on,
+    ],
+  }
+  const found = mapOf(next).edges.filter(one => one.findings !== undefined)
+  expect(found.map(one => one.ends)).toEqual([['agent:Tester', 'agent:Coder on']])
+})
+
 test('a plan that waits comes after the ways that wrote it', () => {
   const base = planWaits([row(1), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [2] })])
   const state = { ...base, agents: [...base.agents, way('Coder', 1, 5), way('Coder 2', 1, 6)] }
@@ -264,6 +325,29 @@ const inPlan = (agents: Agent[], over: Partial<ConvState>) =>
     over,
   )
 
+/** Nothing stands on another, and no line of the steps runs through a box. */
+function standClear(nodes: GraphNode[], edges: GraphEdge[], layout: ReturnType<typeof layoutGraph>) {
+  const boxes = nodes.map(node => ({
+    id: node.id,
+    ...layout.positions[node.id],
+    ...(layout.sizes[node.id] ?? (node.kind === 'step' ? mapSize(node) : { width: 220, height: 80 })),
+  }))
+  for (const [i, a] of boxes.entries())
+    for (const b of boxes.slice(i + 1))
+      expect(
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height,
+        `${a.id} on ${b.id}`,
+      ).toBe(false)
+  for (const edge of edges.filter(one => one.step))
+    layout.trunks[edge.id].slice(1).forEach((to, i) => {
+      const from = layout.trunks[edge.id][i]
+      for (const box of boxes)
+        expect(crosses({ x1: from.x, y1: from.y, x2: to.x, y2: to.y }, [box]), `${edge.id} through ${box.id}`).toBe(
+          false,
+        )
+    })
+}
+
 test.each<[Direction, number, string]>([
   ['down', 5, 'no plan'],
   ['down', 1, 'no plan'],
@@ -276,25 +360,7 @@ test.each<[Direction, number, string]>([
   (direction, columns, plan) => {
     const { nodes, edges } = mapOf(plan === 'no plan' ? lookedAt(noPlan, null) : lookedAt(inPlan, 1))
     const layout = layoutGraph(nodes, edges, direction, columns)
-    const boxes = nodes.map(node => ({
-      id: node.id,
-      ...layout.positions[node.id],
-      ...(layout.sizes[node.id] ?? (node.kind === 'step' ? mapSize(node) : { width: 220, height: 80 })),
-    }))
-    for (const [i, a] of boxes.entries())
-      for (const b of boxes.slice(i + 1))
-        expect(
-          a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height,
-          `${a.id} on ${b.id}`,
-        ).toBe(false)
-    for (const edge of edges.filter(one => one.step))
-      layout.trunks[edge.id].slice(1).forEach((to, i) => {
-        const from = layout.trunks[edge.id][i]
-        for (const box of boxes)
-          expect(crosses({ x1: from.x, y1: from.y, x2: to.x, y2: to.y }, [box]), `${edge.id} through ${box.id}`).toBe(
-            false,
-          )
-      })
+    standClear(nodes, edges, layout)
     const inner = crewsIn({ nodes } as never).flatMap(node =>
       placesOf(node.data as CrewData, direction === 'down').boxes.map(box => ({
         ...box,
@@ -304,7 +370,7 @@ test.each<[Direction, number, string]>([
     )
     expect(inner.map(box => box.id)).toEqual(['Coder', 'Coder 2', 'Helper', 'Tester'])
     const found = edges.filter(one => one.findings !== undefined)
-    expect(found.map(one => [one.findings, one.active, one.ends])).toEqual([[2, true, ['Tester', 'Coder']]])
+    expect(found.map(one => [one.findings, one.active, one.ends])).toEqual([[2, true, ['agent:Tester', 'agent:Coder']]])
     const line = layout.trunks[found[0].id]
     const [tester, coder] = ['Tester', 'Coder'].map(id => inner.find(box => box.id === id)!)
     const edgeOf = (box: typeof coder) =>

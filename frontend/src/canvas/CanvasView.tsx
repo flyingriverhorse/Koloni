@@ -1112,7 +1112,7 @@ export function CanvasView({
     [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
   const foundTo = (e: GraphEdge) => {
     const to = byId.get(e.target)
-    if (to?.kind === 'crew' && e.ends) return nameOf(e.ends[1])
+    if (to?.kind === 'crew' && e.ends) return nameOf(e.ends[1].replace(/^agent:/, ''))
     return to?.kind === 'step' ? `step ${(to.data as StepData).n}` : whoOf(e.target)
   }
   // (On a trunk many run on each other: those at work, and lit, over the rest.)
