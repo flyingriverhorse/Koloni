@@ -80,9 +80,9 @@ test("a role's record reads as one short line in the list, all its models togeth
   ).toBe('Reads before the first write: 5 · 3 agents')
 })
 
-test('the panel says that nothing was stopped for it', () => {
+test('the panel says what it was counted from, and nothing of a stop', () => {
   render(<SignChip sign={sign} />)
-  expect(screen.getByText(/Nothing was stopped for it\./)).toBeInTheDocument()
+  expect(screen.getByText('Counted from its own tool calls.')).toBeInTheDocument()
 })
 
 test('the same message again is said as such, counted from its own messages', () => {

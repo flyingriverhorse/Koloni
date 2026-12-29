@@ -283,6 +283,13 @@ test('a merge that brought nothing new names no commit: none was made', () => {
   expect(said).not.toHaveTextContent('Committed')
 })
 
+test('a commit an old card only offered (before 0.2.0) leaves no card: nothing would be drawn of it', () => {
+  const offered = { state: 'not_offered' as const, message: 'gone in 0.2.0 - commit it with git', sha: null }
+  expect(hasCard(merge({ ...taken, commit: offered }))).toBe(false)
+  // (one that waits for a decision keeps its card)
+  expect(hasCard(merge({ commit: offered }))).toBe(true)
+})
+
 test('the chat shows the commit under the agent after its changes are in, and what was not taken beside it', () => {
   const state = convState({
     runs: [run('r', 'completed')],

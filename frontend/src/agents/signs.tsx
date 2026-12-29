@@ -41,7 +41,7 @@ export function SignChip({ sign }: { sign: Sign }) {
         onDoubleClick={stop}
       >
         <p>{sign.text}</p>
-        <p className="muted">Counted from {from}. Nothing was stopped for it.</p>
+        <p className="muted">Counted from {from}.</p>
       </div>
     </>
   )

@@ -135,10 +135,14 @@ test('a kept card with nothing left to take in - its files to copy by hand, or n
       ],
     })
   for (const state of ['conflict', 'refused'] as const) {
-    expect(waitingOf(left(state)).map(row => [row.kind, row.key, row.current])).toEqual([['decision', 'k', true]])
+    expect(waitingOf(left(state)).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
+      ['decision', 'merge', 'k', true],
+    ])
   }
   // With a file to take in it is ready to take in, and said so.
-  expect(waitingOf(left('ready')).map(row => [row.kind, row.key, row.current])).toEqual([['ready', 'k', true]])
+  expect(waitingOf(left('ready')).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
+    ['ready', 'merge', 'k', true],
+  ])
   // G55: a waiting branch's card whose files an older restart stamped "conflict" is ready to merge all the same.
   const branch = { name: 'koloni/x', into: 'main', conflicts: [], dirty: [], note: null }
   const stamped = convState({
@@ -170,14 +174,16 @@ test('B-156: a copy that changed nothing is no copy to take in - its Ready for y
     ],
     merges: [merge('kept', { status: 'interrupted', kept_in: 'C:/copies/x', files: [] })],
   })
-  expect(waitingOf(empty).map(row => [row.kind, row.key, row.current])).toEqual([['decision', 'ready', true]])
+  expect(waitingOf(empty).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
+    ['decision', 'question', 'ready', true],
+  ])
   // what its copy holds, as the records say: a change in it, or a command that ran there (what it wrote is known at Take in)
   for (const holds of [
     { fileChanges: [fileChange('fc', 'r', { status: 'in_copy' })] },
     { commands: [command('c', 'r')] },
   ]) {
     const rows = waitingOf({ ...empty, ...holds })
-    expect(rows.map(row => [row.kind, row.key, row.current])).toEqual([['ready', 'ready', true]])
+    expect(rows.map(row => [row.kind, row.what, row.key, row.current])).toEqual([['ready', 'question', 'ready', true]])
   }
 })
 
