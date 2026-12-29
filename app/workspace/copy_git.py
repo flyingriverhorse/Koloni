@@ -11,6 +11,8 @@ from app.workspace import has_other_names
 
 # Beside a copy's tree: an empty folder that git is told holds the hooks (`git_env`).
 NO_HOOKS = "no-hooks"
+# ...and, where git knew nobody who commits as its worktree was made, an empty file (`git_env`).
+NO_NAME = "no-name"
 
 
 def ceiling(tree: Path) -> str:
@@ -35,7 +37,10 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
     at a count with no key. It does not set `safe.bareRepository=explicit`, as KOLONİ's own git
     has it: a project's tests that use a bare repository by its folder (`git -C remote.git log`)
     would fail in a copy (measured), and what such a repository's config could run (hooks,
-    fsmonitor) is off here."""
+    fsmonitor) is off here. Where git knew no user (`NO_NAME`), a commit is KOLONİ's: refused one,
+    an agent committed with the account's name and e-mail (`git -c user.email=...`, live)."""
+    from app import git  # (here: git's executors import commands, which imports copies)
+
     # shortcut: an empty core.hooksPath stops the hooks git finds in a folder, not hooks set in its
     # config (`hook.<name>.command` / `.event`: git 2.53 ran none, probed 21 Nov); turn those off
     # here too once a git that runs them is seen.
@@ -56,6 +61,7 @@ def git_env(tree: Path, env: Mapping[str, str]) -> dict[str, str]:
                 ],
             )
         ),
+        **(git.KOLONI_ID if (tree.parent / NO_NAME).exists() else {}),
     }
 
 

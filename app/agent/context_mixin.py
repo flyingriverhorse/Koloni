@@ -367,7 +367,10 @@ GIT_PROMPT = (
     '"Is a git repository: false", that is an empty folder KOLONİ started you in, never the '
     "project: do not say or plan as if the project had no git. {where}{report}"
 )
-GIT_IN_PROJECT = "You work in the project itself."
+GIT_IN_PROJECT = (
+    "You work in the project itself. Where git has no name to commit with, ask the user which name "
+    "and e-mail to use: never take an account's."
+)
 # ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
 # another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
 GIT_TAKE_IN = (

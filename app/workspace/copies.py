@@ -38,8 +38,8 @@ from app.workspace import (
     write_bytes,
 )
 from app.workspace.copy_git import NO_HOOKS as NO_HOOKS
+from app.workspace.copy_git import NO_NAME, exclude, may_hold_work
 from app.workspace.copy_git import ceiling as ceiling
-from app.workspace.copy_git import exclude, may_hold_work
 from app.workspace.copy_git import git_env as git_env
 from app.workspace.copy_left import left_in as left_in
 
@@ -1143,6 +1143,8 @@ def make_branch(
                 project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES)
             )
             made = snapshot or sha  # (the commit the new branch is at)
+        if git.identity(project) is None:
+            (root.parent / NO_NAME).touch()
         files, _links, _size = _scan(root, stop=True)
         out: list[str] = []  # (what git ignores, by its top names)
         links = _to_link(project, held, out)
