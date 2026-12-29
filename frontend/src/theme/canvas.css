@@ -632,8 +632,7 @@ button.shared-row:hover,
 
 @media (prefers-reduced-motion: reduce) {
   .node-now .status::before,
-  .react-flow .react-flow__edge.animated path,
-  .step-back-run {
+  .react-flow .react-flow__edge.animated path {
     animation: none;
   }
 }
@@ -1909,6 +1908,12 @@ button.plan-step:hover {
   stroke-width: 2;
   stroke-dasharray: 5;
   animation: dashdraw 0.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-back-run {
+    animation: none;
+  }
 }
 
 .step-back-tip {

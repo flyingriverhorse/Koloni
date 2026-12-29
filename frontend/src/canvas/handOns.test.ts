@@ -195,4 +195,14 @@ test('an agent gone on with in a later answer of the request is sent back too; o
   }
   expect(lines(later({ woken: true, woken_by: 'w' }))).toEqual(['Tester > Coder 2: 1, at work'])
   expect(lines(later({}))).toEqual([])
+  // (Gone on with once more: what the first of them made is still its own work.)
+  const twice = later({ woken: true, woken_by: 'w' })
+  const third = worker('Coder 3', 1, 30, undefined, { run_id: 'x', parent_agent_id: 'x', continues_id: 'Coder 2' })
+  const again = [
+    ...twice.channelMessages.filter(one => one.to_agent_id !== 'Coder 2'),
+    ...handed(['x', 'Coder 3', 'task']),
+  ]
+  expect(lines({ ...twice, agents: [...twice.agents, third], channelMessages: again })).toContain(
+    'Tester > Coder 3: 1, at work',
+  )
 })

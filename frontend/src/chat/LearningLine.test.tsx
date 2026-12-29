@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import type { Message } from '../api/types'
 import { assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { useApp } from '../state/store'
 import { MessageList } from './MessageList'
 
 afterEach(() => {
@@ -53,10 +54,13 @@ test('a learning at work stands in sight after its answer, with how far it is an
 
 test('learned: See opens its card, Undo takes it out, and a refusal is said', async () => {
   const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(409, 'Pay was changed since'))
-  vi.spyOn(api, 'get').mockResolvedValue({ id: 'k1' })
+  vi.spyOn(api, 'get').mockResolvedValue([{ knowledge: { id: 'k1' } }])
+  useApp.setState({ projectId: 'p', knowledge: [] })
   const onSource = shown(line('Learned Pay, 24 pages', 'learned', true))
   await userEvent.click(screen.getByRole('button', { name: 'See Pay' }))
-  expect(onSource).toHaveBeenCalledWith('k1')
+  await waitFor(() => expect(onSource).toHaveBeenCalledWith('k1'))
+  // (Sources, open since before it was learned, has it too.)
+  expect(useApp.getState().knowledge).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Undo learning Pay' }))
   expect(post).toHaveBeenCalledWith('/learnings/l1/undo')
   expect(await screen.findByRole('alert')).toHaveTextContent('Pay was changed since')

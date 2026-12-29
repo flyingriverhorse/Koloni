@@ -2021,6 +2021,10 @@ async def _learn(
         and (before.get("removed", []) == knowledge.get("removed", []))
         and (guide(root, knowledge) is not None)
     ):
+        # (As they were read then, by which their files are numbered: a list may come reordered.)
+        order = {one["source"]: n for n, one in enumerate(before["pages"])}
+        read.sort(key=lambda one: order.get(web._line(one[0], 300), len(order)))
+        log.sort(key=lambda one: order.get(one["source"], len(order)))
         record = {
             **before,
             "learned_at": when.isoformat(),

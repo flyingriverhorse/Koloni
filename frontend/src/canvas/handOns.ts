@@ -95,8 +95,9 @@ function teams({ agents, fileChanges, runs }: Read, byId: Map<string, Agent>) {
   const made = new Set(fileChanges.filter(f => MADE.has(f.status) && !isBeside(f)).map(f => f.agent_id))
   /** It made changes, and is no checker itself. */
   const makes = (one: Agent) => {
-    const its = [one, before(one)]
-    return its.some(it => it && made.has(it.id)) && !its.some(it => it?.findings)
+    const its = [one]
+    for (let was = before(one); was; was = before(was)) its.push(was)
+    return its.some(it => made.has(it.id)) && !its.some(it => it.findings)
   }
   const team = new Map<string, Agent[]>()
   for (const one of agents) team.set(openerOf(one), [])

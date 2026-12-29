@@ -283,6 +283,14 @@ def _one_file(one: Path, two: Path) -> bool:
         return False
 
 
+def _stands_on(project: Path, git: str, sha: str) -> bool:
+    """Whether the user's commits stand on `sha` already, in one line: a rebase writes none anew."""
+    if core._in(project, git, "merge-base", "--is-ancestor", sha, "HEAD")[0] != 0:
+        return False
+    code, merges, _said = core._in(project, git, "rev-list", "-1", "--merges", f"{sha}..HEAD", "--")
+    return code == 0 and not merges.strip()
+
+
 def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[str]:
     """The files a pull of what was just fetched (`FETCH_HEAD`) would write over unasked
     (`_in_the_way`). A rebase begins from the remote's commit, and writes the user's own anew one by
@@ -302,7 +310,7 @@ def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[s
         deleted = {path for path, (letter, _mode) in touched.items() if letter == "D"}
         found |= touched.keys() - deleted
         gone |= deleted
-        if rebase:
+        if rebase and not _stands_on(project, git, sha):
             names = ("--format=", "--name-only", "-z", "--no-renames", "--diff-filter=d")
             asked = ("log", "--no-show-signature", *names, f"{sha}..HEAD", "--")
             code, out, said = core._in(

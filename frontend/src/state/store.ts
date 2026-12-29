@@ -452,8 +452,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   closeFile(tab?: string): void
   /** The file it was last asked to open (its path, or 'preview:' and a server's id), and how many times it was asked: asked again, it opens it again. */
   filesAt: { key: string | null; n: number; lines?: PickedLines }
-  /** Open a file on its tab, at those lines - or the Workspace, none named - from the project's own files. */
-  openFiles(key?: string, lines?: PickedLines): void
+  /** Open a file on its tab, at those lines - or the Workspace, none named - from the project's own files, or a branch's (`ref`). */
+  openFiles(key?: string, lines?: PickedLines, ref?: string | null): void
   /** A file or a server that comes by itself: on its tab, shown now only if `front`. */
   bringFile(key: string, front: boolean): void
   /** K-dallar: the branch the Workspace shows read only, by its full name (Look in the git map); null: the project. */
@@ -512,10 +512,10 @@ const picking = (s: AppStore, nodeId: string | null) => ({
   ...(nodeId !== null && onPhone() && middled(s, one => onTab(one, MAP))),
 })
 
-/** What `openFiles` sets: a file - or the Workspace - asked for, of the project itself. */
-const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
+/** What `openFiles` sets: a file - or the Workspace - asked for, of the project itself or of the branch `ref`. */
+const asking = (s: AppStore, key: string | null, lines?: PickedLines, ref: string | null = null) => ({
   ...middled(s, one => askedFor(one, key)),
-  filesRef: null,
+  filesRef: ref,
   filesAt: { key, n: s.filesAt.n + 1, lines },
 })
 
@@ -1755,8 +1755,8 @@ export const useApp = create<AppStore>()((set, get) => {
       })
     },
 
-    openFiles(key, lines) {
-      set(s => asking(s, key ?? null, lines))
+    openFiles(key, lines, ref) {
+      set(s => asking(s, key ?? null, lines, ref))
     },
 
     bringFile(key, front) {
@@ -1764,7 +1764,7 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     lookAt(ref) {
-      set(s => ({ ...asking(s, null), filesRef: ref }))
+      set(s => asking(s, null, undefined, ref))
     },
 
     openChange(changeId) {
