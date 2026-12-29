@@ -106,7 +106,7 @@ async function learnedOf(page: Page, topic: string, source: string, count: numbe
   writeFileSync(
     path.join(at, 'guide.md'),
     [
-      '## What it offers',
+      '## What there is',
       said('Checkout is a page Stripe hosts, where the customer pays'),
       said('A payment is a PaymentIntent, from its start to its end'),
       '## Pitfalls',
