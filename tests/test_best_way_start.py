@@ -107,20 +107,55 @@ def test_the_start_is_measured_once_with_what_the_user_had_not_committed(
     assert later.read_text(encoding="utf-8") == "x" * 7
 
 
+SHORT = {"number": 1, "why": "it is\n only 5. "}
+MISSED = {"number": 1, "what": "a.py is long", "why": "it is only 5"}
+
+
 @pytest.mark.parametrize(
-    ("given", "kept"),
+    ("given", "its", "other"),
     [
         (
-            {"why": "in the other,\n typing a date erased <b>its</b> day. ", "holds": [2, 1, 2]},
-            {"why": "in the other, typing a date erased <b>its</b> day", "holds": [1, 2]},
+            {
+                "why": "in the other,\n typing a date erased <b>its</b> day. ",
+                "judged": [
+                    {"agent": "coder  2", "misses": []},
+                    {"agent": "Coder", "misses": [SHORT]},
+                ],
+            },
+            {
+                "why": "in the other, typing a date erased <b>its</b> day",
+                "looked_for": 1,
+                "misses": [],
+            },
+            {"looked_for": 1, "misses": [MISSED]},
         ),
-        ({}, {}),
-        ({"why": 7, "holds": [0, "1", True, 9]}, {}),
-        ({"holds": "all"}, {}),
+        ({}, {}, {}),
+        # (Said of one alone: nothing is known of the other. A number that is none of them, or no
+        # list: not said, never "all hold".)
+        (
+            {"judged": [{"agent": "Coder", "misses": [{"number": 1}]}]},
+            {},
+            {"looked_for": 1, "misses": [{**MISSED, "why": None}]},
+        ),
+        (
+            {
+                "why": 7,
+                "judged": [
+                    {"agent": "Coder", "misses": [SHORT, {"number": 9, "why": "x"}]},
+                    {"agent": "Coder 2", "misses": "none"},
+                    {"agent": "Nobody", "misses": []},
+                    {"agent": 3},
+                    "Coder",
+                ],
+            },
+            {},
+            {},
+        ),
+        ({"judged": "all hold"}, {}, {}),
     ],
 )
-def test_the_step_is_given_why_one_was_taken_what_holds_and_the_value_before(
-    make_client, wait_run, project_dir, given, kept
+def test_the_cards_have_why_one_was_taken_what_each_misses_and_the_values(
+    make_client, wait_run, project_dir, given, its, other
 ):
     gates = [Gate(), Gate()]
     take = step(call("take_in", {"agent": "Coder 2", **given}, "t"))
@@ -139,12 +174,12 @@ def test_the_step_is_given_why_one_was_taken_what_holds_and_the_value_before(
     until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 60)
     tried = {name: merge_out(card)["taken"]["tried"] for name, card in cards(client, cid).items()}
     value = {"what": "Length", "before": "1"}
-    assert tried["Coder"] == {"values": [{**value, "now": "5"}], "round": 1, "rounds": 4}
-    its = {"values": [{**value, "now": "30"}], "round": 1, "rounds": 4}
-    assert tried["Coder 2"] == {**its, **kept}
+    of = {"round": 1, "rounds": 4}
+    assert tried["Coder"] == {"values": [{**value, "now": "5"}], **of, **other}
+    assert tried["Coder 2"] == {"values": [{**value, "now": "30"}], **of, **its}
     # take_in takes it in every answer (a CLI's tools stay as at its start), never as required.
     offers = take_ins(model)
-    assert all({"why", "holds"} <= {*one["properties"]} for one in offers)
+    assert all({"why", "judged"} <= {*one["properties"]} for one in offers)
     assert all(one["required"] == ["agent"] for one in offers)
 
 

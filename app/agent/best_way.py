@@ -222,8 +222,9 @@ NO_TESTS_RUN = (
     " KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under it."
 )
 TAKE_ONE = (
-    " Take in the one you judge best with take_in and say why, in its why too, with holds - or "
-    "none, where none is better than the project as it is; the rest wait on their cards."
+    " Take in the one you judge best with take_in and say why, in its why too, and "
+    "in judged what does not hold in each way - or take in none, where none is better than the "
+    "project as it is; the rest wait on their cards."
 )
 ORCHESTRATOR_TAKES = (
     " The Orchestrator takes in the one it judges best, or none; the rest wait on their cards."
@@ -679,23 +680,55 @@ def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
 
 
 def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, args: dict) -> None:
-    """Why the Orchestrator took a way in, and which of what it looks for `holds` in it (their
-    numbers), kept on its card (`_on_card`'s "tried"): its own words. None said, or a card this
-    answer's take_in did not bring in: nothing is."""
-    holds = args.get("holds")
-    holds = holds if isinstance(holds, list) else []
-    numbers = sorted({n for n in holds if type(n) is int and 0 < n <= LOOKS_MOST})
-    its = {"why": _sentence(args.get("why")), "holds": numbers}
+    """The Orchestrator's own words as it called take_in, kept on the cards (`_on_card`'s "tried"):
+    `why` it took this one in - where it did, in this answer -, and what does not hold in each way
+    of the round that it `judged`, this one or not. What does not fit is let go."""
     with runner._factory() as session:
         merge = session.get_one(Merge, merge_id)
-        taken = merge.taken or {}
-        ours = merge.status == "applied" and taken.get("run") == ctx.run_id
-        if not (any(its.values()) and ours and taken.get("tried")):
-            return
-        its = {key: one for key, one in its.items() if one}
-        merge.taken = {**taken, "tried": {**taken["tried"], **its}}
-        session.commit()
-        runner.bus.emit(ctx.cid, merge.run_id, "merge.updated", merge_out(merge))
+        its = _judged(runner, ctx, merge, args.get("judged"))
+        why = _sentence(args.get("why"))
+        if why and merge.status == "applied" and (merge.taken or {}).get("run") == ctx.run_id:
+            its.setdefault(merge.agent_id, {})["why"] = why
+        cards = select(Merge).where(Merge.agent_id.in_(its)).order_by(Merge.created_at)
+        for card in {one.agent_id: one for one in session.scalars(cards)}.values():
+            if tried := (card.taken or {}).get("tried"):
+                card.taken = {**(card.taken or {}), "tried": {**tried, **its[card.agent_id]}}
+                session.commit()
+                runner.bus.emit(ctx.cid, card.run_id, "merge.updated", merge_out(card))
+
+
+def _judged(runner: "AgentRunner", ctx: "Ctx", merge: Merge, said: object) -> dict[str, dict]:
+    """take_in's `judged` by the agent of each way of `merge`'s round it names: how many things
+    were looked for as it judged, and its misses."""
+    wish = of_agent(runner, merge.agent_id) or _ordered(runner).get(ctx.cid)
+    if wish is None or merge.agent_id not in wish.opened or not wish.looks_for:
+        return {}
+    named = {runner._name_of(one).casefold(): one for one in wish.opened}
+    named |= {_shown(runner, wish, one).casefold(): one for one in wish.opened}
+    found = {}
+    for one in said if isinstance(said, list) else ():
+        name = one.get("agent") if isinstance(one, dict) else None
+        agent = named.get(" ".join(name.split()).casefold()) if isinstance(name, str) else None
+        misses = _misses(wish, one.get("misses")) if agent else None
+        if agent and misses is not None:
+            found[agent] = {"looked_for": len(wish.looks_for), "misses": misses}
+    return found
+
+
+def _misses(wish: Wish, said: object) -> list[dict] | None:
+    """What does not hold in a way ([]: all does), by its number in what is looked for. None: not
+    said, or with a number that is none of them - without it more would seem to hold than was
+    said."""
+    if not isinstance(said, list):
+        return None
+    misses = {}
+    for one in said:
+        number = one.get("number") if isinstance(one, dict) else None
+        if type(number) is not int or not 0 < number <= len(wish.looks_for):
+            return None
+        what = wish.looks_for[number - 1]
+        misses[number] = {"number": number, "what": what, "why": _sentence(one.get("why")) or None}
+    return [misses[number] for number in sorted(misses)]
 
 
 def _why(said: object) -> str:
@@ -741,6 +774,8 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
             branch = (merge.branch or {}).get("name")
             was = (merge.taken or {})["tried"]
             tried = {**was, "values": [{**one, "now": None} for one in was.get("values", ())]}
+            for judged in ("looked_for", "misses"):
+                tried.pop(judged, None)
             rest = {key: said for key, said in (merge.taken or {}).items() if key != "measured"}
             merge.taken = {**rest, "tried": tried}
             session.commit()

@@ -574,7 +574,7 @@ def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
 def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     make_client, wait_run, project_dir, goes
 ):
-    # (Its card, and so the Canvas' table, had the 5 of before.)
+    # (Its card, and so the Canvas' table, had the 5 of before.) What was judged of it goes too.
     gates = [Gate(), Gate(), Gate()]
     more = coder(40, gates[2])
     client, model = make_client(
@@ -589,19 +589,24 @@ def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     )
     cid = chat(client, project_dir)
 
-    def values():
+    def values(judged=None):
         with client.app.state.session_factory() as session:
             cards = [
-                (one.taken or {}).get("tried")
+                one
                 for one in session.query(Merge).join(Agent, Agent.id == Merge.agent_id)
-                if session.get(Agent, one.agent_id).name == "Coder"
+                if session.get(Agent, one.agent_id).name == "Coder" and "tried" in (one.taken or {})
             ]
-        return {value["now"] for one in cards if one for value in one["values"]}
+            for one in cards if judged else ():
+                one.taken = {**one.taken, "tried": {**one.taken["tried"], **judged}}
+            session.commit()
+            cards = [one.taken["tried"] for one in cards]
+        assert judged or not any("misses" in one or "looked_for" in one for one in cards), cards
+        return {value["now"] for one in cards for value in one["values"]}
 
     wait_run(client, cid, send(client, cid, most=2), 30)
     gates[0].wait_partial()
     back(client, cid, gates[0], 1)
-    assert values() == {"5"}
+    assert values() == {"5"} == values(judged={"looked_for": 1, "misses": []})
     gates[1].release()
     if goes == "well":
         gates[2].wait_partial()
@@ -885,7 +890,7 @@ def test_one_that_looks_or_has_no_branch_takes_no_candidates_place_and_working_r
         gate.release()
     until_true(lambda: not best_way._wishes(client.app.state.runner), 60)
     (order,) = orders(client, cid)
-    assert TWO in order and "Length: 1 before; Coder 5, Worker 30." in order, order
+    assert TWO in order and "Coder (1 file, +1 −1); Worker (1 file, +1 −1)." in order, order
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Worker"], rounds["reader"]) == ([1], [1], [None]), rounds
     looks_only(client, cid, model)

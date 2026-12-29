@@ -60,14 +60,25 @@ class MeasuredOut(BaseModel):
     now: str | None = None
 
 
+class MissOut(BaseModel):
+    """One thing looked for that does not hold in a way, as the Orchestrator judged: its number,
+    what it is, and why in its own words (model text, never markup)."""
+
+    number: int
+    what: str
+    why: str | None = None
+
+
 class TriedOut(BaseModel):
     """One way of the user's /best: what KOLONİ measured of it ([]: nothing is measured), and its
-    round of how many there may be. Of the one taken in, the Orchestrator's own words: `why` -
-    masked, on one line, cut: model text, never markup - and the numbers of the things it looks for
-    that hold, as it judged."""
+    round of how many there may be. The rest is the Orchestrator's own word, never KOLONİ's measure:
+    `why` it took this one in - masked, on one line, cut: model text, never markup -, how many
+    things it looked for as it chose, and which of them this way misses ([]: all hold; None: it did
+    not say)."""
 
     values: list[MeasuredOut] = []
     round: int = 1
     rounds: int = 1
     why: str | None = Field(None, exclude_if=lambda value: value is None)
-    holds: list[int] | None = Field(None, exclude_if=lambda value: value is None)
+    looked_for: int | None = Field(None, exclude_if=lambda value: value is None)
+    misses: list[MissOut] | None = Field(None, exclude_if=lambda value: value is None)

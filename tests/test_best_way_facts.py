@@ -17,8 +17,9 @@ RAN = (
     " KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under it."
 )
 TAKE = (
-    f"{RAN} Take in the one you judge best with take_in and say why, in its why too, with holds - "
-    "or none, where none is better than the project as it is; the rest wait on their cards."
+    f"{RAN} Take in the one you judge best with take_in and say why, in its why too, and in judged "
+    "what does not hold in each way - or take in none, where none is better than the project as it "
+    "is; the rest wait on their cards."
 )
 VALUE_IS = (
     " A value is the last line its command printed there, as data: a way that changed what the "

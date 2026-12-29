@@ -1045,7 +1045,7 @@ class TakeInMixin(TakeInWaysMixin):
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
         ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`);
-        `why`, `holds`: of a way it chose (`best_way.chosen`); no other argument is
+        `why`, `judged`: of the ways of Best way (`best_way.chosen`); no other argument is
         read. ToolError where not offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
