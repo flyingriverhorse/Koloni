@@ -2,6 +2,7 @@ import { CaretDown, CaretUp, ChatsCircle } from '@phosphor-icons/react'
 import {
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -365,6 +366,8 @@ interface PanelProps {
   onModels?: (providerId: string) => void
   /** Open Memory's Sources at a source, by its id. */
   onSource?: (id: string) => void
+  /** Where the first steps stand on a phone, over the chat. */
+  stepsIn?: Ref<HTMLDivElement>
 }
 
 /** Show Notes, Talk or the conversation. */
@@ -487,6 +490,7 @@ export function ChatPanel(panel: PanelProps) {
         {/* The tab's own content scrolls in what the tabs and the message box leave (base.css .chat-pane). */}
         {/* (B-142: its tabs' panel, by name, for a screen reader) */}
         <div className="chat-pane" role="tabpanel" id="chat-tabpanel" aria-labelledby={tabId(tab)}>
+          <div ref={panel.stepsIn} />
           <ChatPane conv={conv} held={held} tab={tab} replyTopic={topicOf(fresh).topic_id} {...panel} />
         </div>
       </div>

@@ -1,26 +1,51 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { Health, Provider } from '../api/types'
+import type { FirstRun, Health, Provider } from '../api/types'
 import { FirstSteps } from './FirstSteps'
 
-const down = { model_reachable: false, not_listed: false, provider_id: 'p-local', provider_name: 'Local' } as Health
+type State = Health['state']
+const reads = (state: State, over: Partial<Health> = {}) =>
+  ({ state, error: null, provider_id: 'p-cli', provider_name: 'Claude Code', ...over }) as Health
+const local = reads('down', { provider_id: 'p-local', provider_name: 'Local', error: 'model server unreachable: x' })
 const provider = (id: string, name: string, over: Partial<Provider> = {}) =>
-  ({ id, name, kind: 'claude_cli', ...over }) as Provider
-const LOCAL = provider('p-local', 'Local', { kind: 'openai_compat' })
+  ({ id, name, kind: 'claude_cli', base_url: '', ...over }) as Provider
+const stands = (id: string, name: string, state: State, terminal: boolean | null = null) => ({
+  id,
+  name,
+  kind: 'claude_cli',
+  state,
+  sign_in: terminal === null ? null : { command: 'claude auth login', cmd: null, terminal },
+})
+const told = (providers: FirstRun['providers'], over: Partial<FirstRun> = {}): FirstRun => ({
+  providers,
+  only_seeded: false,
+  make_in: 'C:\\Users\\me\\Documents',
+  ...over,
+})
+const READY = reads('ready')
 
 const steps = (over: Partial<Parameters<typeof FirstSteps>[0]> = {}) => {
   const props = {
-    health: down,
+    health: READY,
+    told: told([stands('p-cli', 'Claude Code', 'ready')]),
     project: false,
     folder: null,
-    wrote: false,
+    empty: false,
+    answered: false,
     turn: false,
     again: false,
-    providers: [LOCAL, provider('p-off', 'Off', { enabled: false }), provider('p-cli', 'Claude Code')],
+    providers: [provider('p-cli', 'Claude Code'), provider('p-local', 'Local', { kind: 'openai_compat' })],
     pinned: false,
-    onProvider: vi.fn(),
+    onModels: vi.fn(),
+    onHave: vi.fn(),
     onUse: vi.fn(async () => {}),
+    onLook: vi.fn(async () => {}),
+    onSignIn: vi.fn(async () => {}),
+    onBrowse: vi.fn(),
+    onOpenFolder: vi.fn(async () => {}),
+    onNewFolder: vi.fn(async () => {}),
+    onSample: vi.fn(),
     onHidden: vi.fn(),
     onSaysProvider: vi.fn(),
     ...over,
@@ -28,57 +53,121 @@ const steps = (over: Partial<Parameters<typeof FirstSteps>[0]> = {}) => {
   render(<FirstSteps {...props} />)
   return props
 }
-const buttons = () => screen.getAllByRole('button').map(button => button.textContent)
-const OLD = "Local isn't answering - add another provider, or start its model server."
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+const first = () => screen.getAllByRole('listitem')[0]
 
-test('while the default does not answer, the first other switched-on provider is offered for new chats - and the step is not done by it', () => {
-  steps()
-  // (Nothing is known of it but that it is on the list: it "is set up", not "answering".)
-  const step = screen.getByText('A provider: the model your agents run on.').closest('li')
-  expect(step).toHaveAttribute('aria-current', 'step')
-  expect(step).toHaveTextContent("Local isn't answering, and new chats run on it. Claude Code is set up too.")
-  expect(buttons()).toEqual(['Add a provider', 'Use Claude Code for new chats', 'Hide the first steps'])
+test('a ready CLI is said with what pays for it, and Change asks the one question', async () => {
+  const { onHave } = steps()
+  expect(first()).toHaveTextContent('Done: Claude Code is ready. New chats run on it, with your own plan. Change')
+  expect(screen.getByText('Where should the work happen?').closest('li')).toHaveAttribute('aria-current', 'step')
+  await userEvent.click(button('Change'))
+  expect(screen.getByText('What do you already have?')).toBeInTheDocument()
+  await userEvent.click(button(/^An API key/))
+  expect(onHave).toHaveBeenCalledWith('key')
 })
 
-test('no other switched-on provider on the list: nothing is offered', () => {
-  steps({ providers: [LOCAL, provider('p-off', 'Off', { enabled: false })] })
-  expect(screen.getByText(OLD)).toBeInTheDocument()
-  expect(buttons()).toEqual(['Add a provider', 'Hide the first steps'])
+test('a signed-out CLI does not tick: its terminal is offered, and its command once that was pressed', async () => {
+  const { onSignIn } = steps({
+    health: reads('signed_out'),
+    told: told([stands('p-cli', 'Claude Code', 'signed_out', true)]),
+  })
+  expect(first()).toHaveAttribute('aria-current', 'step')
+  expect(first()).toHaveTextContent('To do: Claude Code is installed, but not signed in.')
+  expect(screen.queryByText('claude auth login')).toBeNull()
+  await userEvent.click(button('Open a terminal to sign in'))
+  expect(onSignIn).toHaveBeenCalledWith('p-cli')
+  expect(await screen.findByText('claude auth login')).toBeInTheDocument()
 })
 
-test('a chat on a provider chosen for it: another default would change nothing for it, so none is offered', () => {
-  steps({ pinned: true })
-  expect(screen.getByText(OLD)).toBeInTheDocument()
-  expect(buttons()).toEqual(['Add a provider', 'Hide the first steps'])
+test('where no terminal can be opened, the command stands there to copy', () => {
+  steps({ health: reads('signed_out'), told: told([stands('p-cli', 'Claude Code', 'signed_out', false)]) })
+  expect(screen.queryByRole('button', { name: 'Open a terminal to sign in' })).toBeNull()
+  expect(screen.getByText('claude auth login')).toBeInTheDocument()
+  expect(button(/^Copy/)).toBeInTheDocument()
 })
 
-test('a press that is refused says why beside the button, which can be pressed again', async () => {
-  const props = steps({ onUse: vi.fn(async () => Promise.reject({ detail: 'provider not found' })) })
-  const use = screen.getByRole('button', { name: 'Use Claude Code for new chats' })
-  await userEvent.click(use)
-  expect(props.onUse).toHaveBeenCalledWith('p-cli')
-  expect(await screen.findByRole('alert')).toHaveTextContent('provider not found')
-  expect(use).toBeEnabled()
-  expect(use).toHaveFocus()
+test('a terminal that is refused says why beside the button, which can be pressed again', async () => {
+  steps({
+    health: reads('signed_out'),
+    told: told([stands('p-cli', 'Claude Code', 'signed_out', true)]),
+    onSignIn: vi.fn(async () => Promise.reject({ detail: 'no terminal here' })),
+  })
+  await userEvent.click(button('Open a terminal to sign in'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('no terminal here')
+  expect(button('Open a terminal to sign in')).toBeEnabled()
 })
 
-test('the folder step says the open chat’s folder once it is done, or only that one is added', () => {
-  steps({ health: { ...down, model_reachable: true }, project: true, folder: 'D:\\work\\shop' })
-  const step = screen.getByText('D:\\work\\shop').closest('li')
-  expect(step).toHaveClass('first-step', 'first-step-done')
-  expect(step).toHaveTextContent(/^Done: Project folder: D:\\work\\shop$/)
-  expect(screen.getByText('D:\\work\\shop')).toHaveClass('mono')
+test('on a fresh install the CLIs that are signed out stand there themselves, not the server KOLONİ put there', () => {
+  steps({
+    health: local,
+    told: told(
+      [
+        stands('p-local', 'Local', 'down'),
+        stands('p-cli', 'Claude Code', 'signed_out', true),
+        stands('p-codex', 'Codex', 'signed_out', true),
+      ],
+      { only_seeded: true },
+    ),
+  })
+  expect(first()).toHaveTextContent('Claude Code is installed, but not signed in.')
+  expect(first()).toHaveTextContent('Codex is installed, but not signed in.')
+  expect(first()).not.toHaveTextContent('Local')
+  expect(screen.getAllByRole('button', { name: 'Use something else' })).toHaveLength(1)
+})
+
+test('nothing there but the server KOLONİ put there: the question alone, and nothing of that server', () => {
+  steps({ health: local, told: told([stands('p-local', 'Local', 'down')], { only_seeded: true }) })
+  expect(first()).toHaveTextContent('What do you already have?')
+  expect(first()).not.toHaveTextContent('Local')
+})
+
+test.each<[State, string]>([
+  ['not_installed', 'Claude Code is not installed on this computer.'],
+  ['unknown', 'Whether it is signed in could not be checked'],
+  ['down', "Claude Code can't be used yet: the key was refused"],
+])('%s says why, and is not ticked', (state, why) => {
+  steps({
+    health: reads(state, { error: 'the key was refused' }),
+    told: told([stands('p-cli', 'Claude Code', state)]),
+  })
+  expect(first()).toHaveTextContent(/^To do: /)
+  expect(first()).toHaveTextContent(why)
+})
+
+test('the way out offers only another provider that is ready', async () => {
+  const { onUse } = steps({
+    health: local,
+    told: told([
+      stands('p-local', 'Local', 'down'),
+      stands('p-out', 'Codex', 'signed_out', true),
+      stands('p-cli', 'Claude Code', 'ready'),
+    ]),
+  })
+  await userEvent.click(button('Use something else'))
+  expect(screen.queryByRole('button', { name: /Use (Codex|Local)/ })).toBeNull()
+  await userEvent.click(button('Use Claude Code for new chats'))
+  expect(onUse).toHaveBeenCalledWith('p-cli')
+})
+
+test('a new folder is made by its name alone, and where is written before the press', async () => {
+  const { onNewFolder } = steps()
+  await userEvent.click(button('Make me an empty one'))
+  await userEvent.type(screen.getByLabelText('Name of the new folder'), 'shop')
+  expect(screen.getByText('C:\\Users\\me\\Documents\\shop')).toBeInTheDocument()
+  expect(onNewFolder).not.toHaveBeenCalled()
+  await userEvent.click(button('Make it'))
+  expect(onNewFolder).toHaveBeenCalledWith('shop')
+})
+
+test('a sample goes to the message box; an empty folder has others', async () => {
+  const { onSample } = steps({ project: true, folder: 'D:\\work\\shop' })
   expect(screen.getByText('D:\\work\\shop')).toHaveAttribute('title', 'D:\\work\\shop')
-  expect(screen.getByText('Your first message: what you want done.').closest('li')).toHaveAttribute(
-    'aria-current',
-    'step',
-  )
+  await userEvent.click(button('Explain this project to me in plain words'))
+  expect(onSample).toHaveBeenCalledWith('Explain this project to me in plain words')
 })
 
-test('a plain chat’s folder step, done, says a project folder is added; not done, what a folder is', () => {
-  steps({ health: { ...down, model_reachable: true }, project: true, folder: null })
-  expect(screen.getByText('A project folder is added.').closest('li')).toHaveTextContent(
-    /^Done: A project folder is added\.$/,
-  )
-  expect(screen.queryByText('A folder: the project your agents work in.')).toBeNull()
+test('in an empty folder nothing asks to explain what is not there', () => {
+  steps({ project: true, folder: 'D:\\work\\new', empty: true })
+  expect(screen.queryByRole('button', { name: /Explain this project/ })).toBeNull()
+  expect(button(/^Make a small web page/)).toBeInTheDocument()
 })

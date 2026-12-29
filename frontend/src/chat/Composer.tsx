@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { ApiError, errorText, overWhat } from '../api/client'
 import type { PermissionMode } from '../api/types'
+import { answeredOf } from '../shell/firstRun'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
@@ -362,6 +363,8 @@ export function Composer({
   // Full auto and Full access: commands run on this machine unasked - said on the permission level and, in the small box,
   // which does not show the level, in a line of its own.
   const unasked = permissionMode !== null
+  // Until a first message was answered, what that means is a sentence, not a warning nobody explained yet.
+  const calm = useCalm(permissionMode, projectId)
   return (
     <div className={compact ? 'composer composer-compact' : 'composer'} {...drop}>
       <Notes
@@ -375,12 +378,14 @@ export function Composer({
           input.current?.focus()
         }}
         warn={unasked}
+        calm={calm}
+        onLevel={() => row.current?.querySelector<HTMLElement>('.composer-level')?.click()}
         compact={compact}
         goes={goesOf(compact, topic, fresh)}
       />
       {talk.line}
       {/* One framed box (0.1.5, "Kovan konsolu"): what the chat does now, the message, one row; under it, quiet words. */}
-      <div className="composer-row" ref={row}>
+      <div className="composer-row" ref={row} data-calm={calm ?? undefined}>
         <div className="composer-box">
           {/* What the chat does now, over the box: ready (its model chosen there), at work with Stop, or waiting for your answer. */}
           <ComposerStatus
@@ -638,6 +643,14 @@ function PastedNote({
   )
 }
 
+/** Full auto in a sentence, until a first message was answered; null: then, and at another level. */
+const useCalm = (mode: PermissionMode | null, projectId: string | null) =>
+  useApp(s =>
+    mode !== 'full_auto' || answeredOf(s)
+      ? null
+      : `Full auto: agents work ${projectId ? 'in this folder ' : ''}without asking each time.`,
+  )
+
 /** Over the box: files dropped on it, an error, the month's budget asked about, a reading that failed, Full auto's warning, where the message goes. */
 function Notes(p: {
   dropping: boolean
@@ -648,6 +661,9 @@ function Notes(p: {
   onGoOn: () => void
   onCancel: () => void
   warn: boolean
+  /** Full auto in a sentence, in place of the warning; null: a first message was answered since. */
+  calm: string | null
+  onLevel: () => void
   compact: boolean
   goes: string | null
 }) {
@@ -686,7 +702,17 @@ function Notes(p: {
       <ReadFailed />
       {/* (In the small box too: a message sent from it starts a turn as well. The open box says it on its permission
           level, which the small one does not show - 0.1.11.) */}
-      {p.warn && p.compact && (
+      {p.calm && (
+        <div className="composer-topic muted">
+          {p.calm}{' '}
+          {!p.compact && (
+            <button type="button" className="link-btn" onClick={p.onLevel}>
+              Change
+            </button>
+          )}
+        </div>
+      )}
+      {p.warn && !p.calm && p.compact && (
         <div role="note" className="composer-warning">
           {RUNS_UNASKED}
         </div>

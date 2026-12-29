@@ -2031,6 +2031,11 @@ button.turn-name:hover {
   background: var(--ok);
 }
 
+/* Its model is not ready, or not known to be: no green. */
+.composer-status-waits .composer-status-dot {
+  background: var(--muted);
+}
+
 .composer-status-running .composer-status-dot,
 .composer-status-asks .composer-status-dot {
   background: var(--accent);
@@ -2779,6 +2784,16 @@ button.turn-name:hover {
   stroke: var(--warn);
 }
 
+/* Until a first message was answered, a sentence over the box says it (`useCalm`): no mark, no colour. */
+.composer-row[data-calm] .composer-level-warn {
+  display: none;
+}
+
+.composer-row[data-calm] .composer-level .comb [data-cell='on'] {
+  fill: var(--muted);
+  stroke: var(--muted);
+}
+
 /* Full access (0.2.1): no judge, no card - the whole button in the warning's colour, its name too. */
 .composer-level[data-level='full_access'] {
   color: var(--warn);
@@ -3214,7 +3229,9 @@ button.turn-name:hover {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  width: min(420px, calc(100% - 32px));
+  width: min(460px, calc(100% - var(--chat-w, 0px) - 32px));
+  max-height: calc(66% - 68px);
+  overflow-y: auto;
   padding: 16px 18px;
   transform: translateX(-50%);
   border-radius: var(--radius-lg);
@@ -3245,17 +3262,28 @@ button.turn-name:hover {
 
 .first-step > svg {
   flex: none;
-  align-self: center;
+  transform: translateY(2px);
   color: var(--muted);
+}
+
+.first-step-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.first-step-body p {
+  margin: 0;
 }
 
 .first-step-done > svg {
   color: var(--ok);
 }
 
-/* The one to do now: it alone has a button, which goes where it is done. */
-.first-step[aria-current='step'] {
-  flex-wrap: wrap;
+/* The one to do now: it alone is open. */
+.first-step-ask {
   font-weight: 600;
 }
 
@@ -3263,11 +3291,37 @@ button.turn-name:hover {
   color: var(--accent);
 }
 
-/* Why the current step is not done, on a line of its own under it. */
-.first-step-note {
-  flex-basis: 100%;
-  padding-left: 22px;
-  font-weight: 400;
+.first-step-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.first-step-ways > .input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.first-step-have {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.first-step-new {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* On a phone they stand in the chat, over its messages (`App.stepsCard`): it alone is in sight. */
+.chat-pane .first-steps {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin: 12px;
+  transform: none;
 }
 
 .first-step .mono {

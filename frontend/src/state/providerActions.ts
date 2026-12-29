@@ -13,6 +13,8 @@ import type {
   LocalServerConfig,
   FilledProvider,
   FillAll,
+  FirstRun,
+  Project,
   TierOrder,
   Tiers,
   ModelFacts,
@@ -25,6 +27,16 @@ import type { ModelChange, NewProvider, ProviderChange } from '../models/ModelsP
 import type { AppStore } from './store'
 
 export interface ProviderActions {
+  /** How the providers stand, for the first steps (`app/api/first_run.py`); null: not read yet. */
+  firstRun: FirstRun | null
+  /** The first steps asked for (Help, the message box, a failed answer): shown even when done or hidden before. */
+  stepsAgain: boolean
+  /** Reads it. The server may make a ready CLI a fresh install's default as it does: the list and /health follow. */
+  loadFirstRun(): Promise<void>
+  /** A terminal opened on this computer with a provider's CLI's own sign-in. Throws ApiError (409: none can be). */
+  openSignIn(providerId: string): Promise<void>
+  /** A new, empty folder made where `firstRun` says, and opened as a project. Throws ApiError. */
+  newFolder(name: string): Promise<Project>
   loadProviders(): Promise<void>
   /** Provider edits; each throws ApiError with the server's reason. */
   createProvider(values: NewProvider): Promise<string>
@@ -70,8 +82,14 @@ export interface ProviderActions {
 // list, so two at once could put the older list over the newer on the server or on the page.
 const providerSaves = new Map<string, Promise<unknown>>()
 
+// The reading under way: whoever asks meanwhile waits for it.
+let firstRunRead: Promise<void> | null = null
+
 /** None of an earlier page's saves is waited for (`resetStoreForTests`). */
-export const forgetProviderSaves = () => providerSaves.clear()
+export const forgetProviderSaves = () => {
+  providerSaves.clear()
+  firstRunRead = null
+}
 
 export function providerActions(
   set: StoreApi<AppStore>['setState'],
@@ -92,7 +110,38 @@ export function providerActions(
     return saved
   }
 
+  async function readFirstRun() {
+    // (One that fails says nothing of the providers: the steps then go by /health alone.)
+    const told = await api
+      .post<FirstRun>('/first-steps')
+      .catch((): FirstRun => ({ providers: [], only_seeded: false, make_in: '' }))
+    if (told.providers[0] && told.providers[0].id !== get().providers[0]?.id) await get().loadProviders()
+    await get().loadHealth()
+    set({ firstRun: told })
+  }
+
   return {
+    firstRun: null,
+    stepsAgain: false,
+
+    loadFirstRun() {
+      const mine = (firstRunRead ??= readFirstRun().finally(() => {
+        if (firstRunRead === mine) firstRunRead = null
+      }))
+      return mine
+    },
+
+    openSignIn: providerId => api.post(`/first-steps/sign-in/${providerId}`),
+
+    async newFolder(name) {
+      const project = await api.post<Project>('/first-steps/folder', { name })
+      // (That its history began with nothing in it is no news; why it did not begin is.)
+      const git = project.git_start && !project.git_start.includes(' committed 0 files ') ? project.git_start : null
+      const said = git ? { project: project.id, said: git } : null
+      set(s => ({ projects: [...s.projects, project], gitSaid: said }))
+      return project
+    },
+
     async loadProviders() {
       set({ providers: await api.get<Provider[]>('/providers') })
     },
