@@ -1149,10 +1149,20 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> tuple[list[tuple[str, str, int, bool]], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now (path, text,
         bytes left, whether an agent wrote it), each with its digest, and the fact where a part is
-        the project's own measure (`measure`, the user's): its script as git has it, or not. One
-        KOLONİ cannot read goes into `unread`. Blocking."""
+        the project's own measure (`measure`, the user's): its script as git has it, or not. Only
+        one an agent wrote, one git has in the project, or the measure's: the text of any other (a
+        fetched `tmp/x.py`) is what a tool gave back, not shown. One KOLONİ cannot read goes into
+        `unread`. Blocking.
+        shortcut: in the project itself git's side is HEAD, a commit an agent may have made in the
+        turn: true, and the text shown is today's; read it from the turn's first HEAD if met."""
         rows, digests, facts = [], [], []
+        began = made_here.began(self._copy_of(ctx), root)
         for part, path in _line_files(root, command, cwd):
+            by_agent = _agents(self._factory, ctx.cid, root, path)
+            measures = cwd == "." and part == " ".join((measure or "").split())
+            same = _as_git_has(root, began or "HEAD", path) if measures or not by_agent else None
+            if not (by_agent or measures) and same is None:
+                continue
             try:
                 shown_now, digest = _program_read(path, root)
             except (OSError, ValueError):
@@ -1160,12 +1170,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
                 unread.extend([fact] if fact not in unread else [])
                 continue
-            rows.append((*shown_now, _agents(self._factory, ctx.cid, root, path)))
+            rows.append((*shown_now, by_agent))
             digests.append((path, digest))
-            if cwd != "." or part != " ".join((measure or "").split()):
+            if not measures:
                 continue
-            began = made_here.began(self._copy_of(ctx), root)
-            same = _as_git_has(root, began or "HEAD", path)
             how = command_facts.NOT_KNOWN
             if same is not None:
                 since = command_facts.BRANCH_BEGAN if began else command_facts.LAST_COMMIT

@@ -5405,9 +5405,10 @@ def hands_on(command: str, blind: bool = False, texts: bool = False) -> Iterator
     renames = bool(_RENAMES.search(command))
     read = joined if blind or renames else hidden(joined)  # (as before)
     pieces = _CHAIN.split(read)
-    # (the same parts: `flat` changes no quote and no join)
-    texts_out = _CHAIN.split(hidden(flat(joined))) if texts and not (blind or renames) else pieces
-    for part, bare_part in zip(pieces, texts_out, strict=True):
+    flat_pieces = _CHAIN.split(hidden(flat(joined))) if texts and not (blind or renames) else []
+    # (`flat` changes no quote and no join: the same parts, else as before)
+    flat_pieces = flat_pieces if len(flat_pieces) == len(pieces) else pieces
+    for part, bare_part in zip(pieces, flat_pieces, strict=True):
         first = shown(part.split("|")[0])
         stages = [shown(stage) for stage in bare_part.split("|")[1:]]
         part = shown(part)  # (its blocks read blind to quotes: `(cmd /c x)`, as before)
