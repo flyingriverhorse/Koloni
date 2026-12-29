@@ -12,7 +12,7 @@ import { useApp } from '../state/store'
 import { clock } from '../views/views'
 import { StopAndMessage } from './agentStop'
 import { type GraphNode, findingsOf } from './deriveGraph'
-import { stood } from './bestWay'
+import { holdsOf, stood } from './bestWay'
 import { type StepDetails, stepDetails } from './planMap'
 import { Took } from './PlanNodes'
 import { Bubble, SAID_LINES } from './Said'
@@ -76,6 +76,7 @@ function Who({ state, agent }: { state: ConvState; agent: Agent }) {
 function Way({ state, way }: { state: ConvState; way: StepDetails['ways'][number] }) {
   const { line, cards, taken, tried, origin } = way
   const decision = taken ?? cards.find(card => card.status === 'discarded')
+  const holds = holdsOf(tried)
   const words = (taken && tried?.why) || (decision && decisionWords(state, decision, origin.name))
   return (
     <section className="step-way">
@@ -95,6 +96,10 @@ function Way({ state, way }: { state: ConvState; way: StepDetails['ways'][number
           </p>
         )
       })}
+      {holds && <p>{holds.whole}</p>}
+      {holds?.misses.map(miss => (
+        <p key={miss}>Not: {miss}</p>
+      ))}
       {taken && <b className="step-taken">Taken{taken.taken?.by === 'orchestrator' && ' by the Orchestrator'}</b>}
       {words && <p>Orchestrator · {words}</p>}
       {decision?.taken?.said && (

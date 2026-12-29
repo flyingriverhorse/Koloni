@@ -2,7 +2,7 @@ import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
-import { saidOf, told } from './bestWay'
+import { type Holds, saidOf, told } from './bestWay'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
 import { type GoalData, type StepData, type StepLook, type Worker } from './planMap'
 import { took } from './timeline'
@@ -40,6 +40,13 @@ export function hangsFrom(team: Worker[], at: number): number {
 
 const wayClass = ({ way }: Worker) => (way ? ` way${way.taken ? ' way-taken' : way.left ? ' way-left' : ''}` : '')
 
+const HoldsOf = ({ short, whole, misses }: Holds) => (
+  <span className="way-holds" title={`${whole}.${misses.length ? ` Not: ${misses.join('; ')}` : ''}`}>
+    {short}
+    <span className="visually-hidden"> hold</span>
+  </span>
+)
+
 /** An agent of a step, hanging under it or under the one of them that opened it - of those side by side, `at` its place:
  *  pressed, its window. */
 export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: CSSProperties }) {
@@ -69,6 +76,7 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
             {way.now[0].value}
           </span>
         )}
+        {way?.holds && <HoldsOf {...way.holds} />}
       </span>
       {way?.what && (
         <span className="step-said way-what" title={way.what}>

@@ -198,8 +198,14 @@ test('all tries including earlier rounds keep their own model, times, files, mea
         ...taken('Two', 'applied', {
           by: 'orchestrator',
           waits: false,
-          tried: { round: 2, rounds: 2, values },
-        }),
+          tried: {
+            round: 2,
+            rounds: 2,
+            values,
+            looked_for: 3,
+            misses: [{ number: 2, what: 'Offline', why: 'asks a server' }],
+          },
+        } as never),
         decided_at: at(8),
       },
     ],
@@ -213,9 +219,9 @@ test('all tries including earlier rounds keep their own model, times, files, mea
   open(1)
   const ways = panel().querySelectorAll('.step-way')
   expect(ways[0]).toHaveTextContent(/Round 1 of 2.*tiny.*2m 00s.*a.py/)
-  expect(ways[0]).not.toHaveTextContent(/Search time|Taken|b.py/)
+  expect(ways[0]).not.toHaveTextContent(/Search time|things looked for|Taken|b.py/)
   expect(ways[1]).toHaveTextContent(
-    /Round 2 of 2.*large.*3m 00s.*Search time: 0.2 s, before 1.8 s.*Taken by the Orchestrator.*both checks.*b.py/,
+    /Round 2 of 2.*large.*3m 00s.*Search time: 0.2 s, before 1.8 s.*2 of 3 things.*Not: Offline - asks a server.*Taken by the Orchestrator.*both checks.*b.py/,
   )
   expect(panel()).toHaveTextContent('Two’s work taken in')
   fireEvent.click(button(/a.py/))

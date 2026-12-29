@@ -7,7 +7,7 @@ import { MADE } from '../chat/toolRuns'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
 import { type ConvState, type PlanPoint, type PlanRow, TERMINAL } from '../state/applyEvent'
-import { type Crew, type CrewData, type Stood, type WayMark, crewsOf, stood, told } from './bestWay'
+import { type Crew, type CrewData, type Stood, type WayMark, crewsOf, holdsOf, stood, told } from './bestWay'
 import {
   type AgentData,
   type GraphEdge,
@@ -1000,6 +1000,7 @@ function beforeOf(ways: Tried[], was: Round | undefined): Stood[] {
 const markOf = (way: Tried, round: Round, what?: string | null): WayMark => ({
   what: what || null,
   now: stood(way.tried, 'now'),
+  holds: holdsOf(way.tried),
   taken: !!way.taken,
   why: way.taken?.taken?.tried?.why ?? null,
   left: !way.taken && way.agent.status === 'completed' && (round.taken || round.none),

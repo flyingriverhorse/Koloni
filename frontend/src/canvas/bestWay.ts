@@ -26,20 +26,46 @@ export interface Crew extends Pick<CrewData, 'round'> {
   ids: string[]
 }
 
+/** shortcut: `looked_for` and `misses` are typed here until the server's own `TriedOut` has them (branch k-en-iyi); take
+ *  that one then. */
+type Tried = NonNullable<NonNullable<Merge['taken']>['tried']> & {
+  looked_for?: number | null
+  /** What of it does not hold; null: not said. */
+  misses?: { number: number; what: string; why?: string | null }[] | null
+}
+
 /** One thing KOLONİ measured of a way, as it stood at one time ("Search time", "1.8 s"). */
 export interface Stood {
   what: string
   value: string
 }
-export const stood = (tried: NonNullable<Merge['taken']>['tried'] | undefined, when: 'before' | 'now'): Stood[] =>
+export const stood = (tried: Tried | null | undefined, when: 'before' | 'now'): Stood[] =>
   (tried?.values ?? []).flatMap(one => (one[when] ? [{ what: one.what, value: one[when] }] : []))
 export const told = (all: Stood[]) => all.map(({ what, value }) => `${what}: ${value}`)
 
-/** Of a way: what was measured of it, whether it was taken - and why, in the Orchestrator's words - or left for another. */
+/** How much of what the Orchestrator looks for holds of a way, by its own word: "3/4", and in full. */
+export interface Holds {
+  short: string
+  whole: string
+  misses: string[]
+}
+export function holdsOf(tried: Tried | null | undefined): Holds | null {
+  const of = tried?.looked_for
+  if (!of || !tried.misses) return null
+  const holds = of - tried.misses.length
+  return {
+    short: `${holds}/${of}`,
+    whole: `${holds} of ${of} things looked for hold, by the Orchestrator`,
+    misses: tried.misses.map(({ what, why }) => (why ? `${what} - ${why}` : what)),
+  }
+}
+
+/** Of a way: what was measured of it, how much holds, whether it was taken - and why, in the Orchestrator's words - or left for another. */
 export interface WayMark {
   /** What way it is: the job its opener gave it; null: not named. */
   what: string | null
   now: Stood[]
+  holds: Holds | null
   taken: boolean
   why: string | null
   left: boolean

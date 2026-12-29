@@ -43,7 +43,7 @@
 .way-note {
   right: 16px;
   /* (Beside the round's name.) */
-  max-width: calc(100% - 180px);
+  max-width: calc(100% - 156px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -57,19 +57,24 @@
   flex-direction: column;
 }
 
-/* (Two ways differ by their names: the model gives way, then the time.) */
+/* (Two ways differ by their names: the time gives way, then the model.) */
 .step-agent.way .step-agent-head > b {
   flex: none;
 }
 
-.step-agent.way .step-model {
-  flex-shrink: 1000;
+.step-agent.way .step-time {
+  display: flex;
+  flex: 0 1000 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
 }
 
-.step-agent.way .step-time {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
+/* (All of it or none: "4m 30s" cut is another time. Beside this it has no room, and goes to the line below, unseen.) */
+.step-agent.way .step-time::before {
+  height: 1lh;
+  content: '';
 }
 
 .way-now {
@@ -80,6 +85,13 @@
   white-space: nowrap;
   margin-left: 2px;
   font-weight: var(--weight-strong);
+}
+
+/* (Fainter than what was measured: it is the Orchestrator's judgement.) */
+.way-holds {
+  flex: none;
+  margin-left: 2px;
+  color: var(--muted);
 }
 
 /* (Green once it is over: at work again it is drawn at work.) */

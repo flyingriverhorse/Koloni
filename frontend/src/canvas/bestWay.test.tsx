@@ -597,7 +597,7 @@ test('as the app loads its styles: no line of its own to a way, its name whole a
   expect(Array.from(best.querySelectorAll('.step-said'), lines)).toEqual(['1', '2'])
   const [name, model, time] = ['b', '.step-model', '.step-time'].map(one => left.querySelector(one)!)
   const shrinks = (of: Element) => Number(getComputedStyle(of).flexShrink)
-  expect([name, model, time].map(shrinks)).toEqual([0, 1000, 1])
+  expect([name, model, time].map(shrinks)).toEqual([0, 1, 1000])
   expect(model).toHaveAttribute('title', 'claude-haiku-5-5')
   // (jsdom reads no style of a ::before: of the rules that give it a line, the one of more classes takes it away.)
   const rules = Array.from(style.sheet!.cssRules) as CSSStyleRule[]
@@ -632,4 +632,36 @@ test('of more than one thing measured the first is seen, all in the title', () =
     const none = crew(state(card({ values, score: 80, before: 91 })))
     expect([none.note, none.team[0].way!.now]).toEqual(['', []])
   }
+})
+
+test('beside what was measured, how much of what is looked for holds - of each way; not said, nothing stands there', () => {
+  const tried = (looked: object) => ({ waits: true, tried: { values: [], round: 1, rounds: 1, ...looked } }) as never
+  const misses = [
+    { number: 2, what: 'Works offline', why: 'it asks a server' },
+    { number: 4, what: 'Nothing else changes', why: null },
+  ]
+  const merges = [
+    taken('Coder', 'interrupted', tried({ looked_for: 4, misses })),
+    { ...taken('Coder 2', 'applied', tried({ looked_for: 4, misses: [] })), decided_at: at(7) },
+    taken('Coder 3', 'interrupted', tried({ looked_for: 4, misses: null })),
+    taken('Coder 4', 'interrupted', tried({})),
+  ]
+  const names = ['Coder', 'Coder 2', 'Coder 3', 'Coder 4']
+  const { team } = crewsIn(
+    mapOf(
+      noPlan(
+        names.map(name => way(name, 1, 5)),
+        { merges },
+      ),
+    ),
+  )[0].data as CrewData
+  const { container } = render(team.map(one => <StepAgent key={one.id} agent={one} up={0} />))
+  const boxes = Array.from(container.querySelectorAll('.step-agent'), box => box.querySelector('.way-holds'))
+  expect(boxes.map(one => one?.textContent)).toEqual(['2/4 hold', '4/4 hold', undefined, undefined])
+  expect(boxes.map(one => one?.getAttribute('title'))).toEqual([
+    '2 of 4 things looked for hold, by the Orchestrator. Not: Works offline - it asks a server; Nothing else changes',
+    '4 of 4 things looked for hold, by the Orchestrator.',
+    undefined,
+    undefined,
+  ])
 })
