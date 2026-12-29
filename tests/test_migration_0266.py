@@ -122,29 +122,6 @@ def test_an_expert_is_an_ordinary_role_and_what_was_learned_stays(old):
     assert not {"weekly", "search_web"} & known["Tax"].keys()
 
 
-def test_a_role_s_model_that_could_not_run_is_not_what_its_source_learns_with(old):
-    """Switched off, it was passed over; with none named, its provider's default ran."""
-    db, cfg = old
-    models = [{"name": "cheap", "enabled": False}, {"name": "new", "enabled": False}]
-    with sqlite3.connect(db) as conn:
-        conn.execute("UPDATE providers SET models = ?", [json.dumps(models)])
-        off = {"kind": "codex_cli", "created_at": AT, "updated_at": AT, "enabled": 0}
-        _add(conn, "providers", id="off", name="Off", position=1, **off)
-        more = {"kind": "codex_cli", "created_at": AT, "updated_at": AT, "default_model": "own"}
-        _add(conn, "providers", id="d", name="D", position=2, **more)
-        _knowledge(conn, "Default", ["docs/d.md"], project_id=None)
-        _knowledge(conn, "Off", ["docs/o.md"], project_id=None)
-        _role(conn, "Standard", [], [("Default", "full")], provider_id="d")
-        _role(conn, "Shut", [], [("Off", "full")], provider_id="off", model_id="x")
-    command.upgrade(cfg, M.revision)
-    known = {name: one["learn_with"] for name, one in _held(db, "knowledge").items()}
-    models = {name: json.loads(one)["model_id"] for name, one in known.items() if one}
-    assert models == {
-        **{"Pay: fees": "map", "Code": "map", "Tax": "t", "Rates": "next", "Rules": "next"},
-        "Default": "own",
-    }
-
-
 def test_the_app_reads_and_writes_what_the_migration_left(old):
     db, cfg = old
     command.upgrade(cfg, M.revision)

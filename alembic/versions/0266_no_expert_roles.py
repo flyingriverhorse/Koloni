@@ -46,17 +46,6 @@ def _list(held) -> list:
     return value if isinstance(value, list) else []
 
 
-def _runs(one, providers: dict) -> dict | None:
-    """A role's model as its source learns with it: its provider's default where it names none;
-    None for one that could not run (deleted or switched off since: it was passed over)."""
-    if not isinstance(one, dict) or one.get("provider_id") not in providers:
-        return None
-    enabled, default, models = providers[one["provider_id"]]
-    model = one.get("model_id") or default
-    off = {row.get("name") for row in _list(models) if not row.get("enabled", True)}
-    return {**one, "model_id": model} if enabled and model and model not in off else None
-
-
 def _said(description) -> str | None:
     """The new description of one KOLONİ wrote for an expert; None for any other."""
     for end in ENDS:
@@ -68,12 +57,7 @@ def _said(description) -> str | None:
 def upgrade() -> None:
     bind = op.get_bind()
     learns_with: dict[str, tuple[int, dict]] = {}
-    providers = {
-        row[0]: row[1:]
-        for row in bind.execute(
-            sa.text("SELECT id, enabled, default_model, models FROM providers")
-        ).all()
-    }
+    there = set(bind.execute(sa.text("SELECT id FROM providers")).scalars())
     searching = set(bind.execute(sa.text("SELECT id FROM knowledge WHERE search_web")).scalars())
     for role_id, tools, knows, description, models, provider_id, model_id in bind.execute(
         sa.text(
@@ -99,8 +83,9 @@ def upgrade() -> None:
                 {"d": said, "i": role_id},
             )
         own = {"provider_id": provider_id, "model_id": model_id}
-        # (Its list is tried first.)
-        picks = [ran for one in [*_list(models), own] if (ran := _runs(one, providers))]
+        # (Its list is tried first; an entry of a provider deleted since was passed over.)
+        listed = [one for one in [*_list(models), own] if isinstance(one, dict)]
+        picks = [one for one in listed if one.get("provider_id") in there and one.get("model_id")]
         for one in _list(knows):
             # (An expert's before one's that used it as a map, then by name: as it was chosen.)
             rank = one.get("mode") != "full"
