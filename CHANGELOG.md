@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Removed
+
+- **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
+
 ## [0.2.4] - 2026-12-29
 
 ### Added

@@ -1833,7 +1833,6 @@ function busyTurn(status: 'running' | 'completed'): ConvState {
         agent_id: 'k',
         status: 'pending',
         kept_in: null,
-        check: null,
         commit: null,
         created_at: at,
         decided_at: null,

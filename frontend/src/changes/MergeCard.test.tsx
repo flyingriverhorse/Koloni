@@ -9,7 +9,7 @@ import { agent, assistantMessage, convState, run, toolCall, userMessage } from '
 import { cardMerges, hasCard } from './copies'
 import { MergeCard } from './MergeCard'
 
-/** The card: a branch's Merge, a kept copy's Take in (a file changed since is copied by hand), a check, a commit said. */
+/** The card: a branch's Merge, a kept copy's Take in (a file changed since is copied by hand), a commit said. */
 
 const DIFF = '--- a/lines.txt\n+++ b/lines.txt\n@@ -1,3 +1,3 @@\n one\n-two\n+TWO-agent\n three'
 
@@ -31,7 +31,6 @@ const merge = (over: Partial<Merge> = {}): Merge => ({
   status: 'pending',
   files: [file('a.txt', { kind: 'new' })],
   kept_in: null,
-  check: null,
   commit: null,
   created_at: '2026-10-13T10:00:00Z',
   decided_at: null,
@@ -110,112 +109,6 @@ test('a file your project changed since, on a kept card, says copy it by hand fr
   ).toBeInTheDocument()
   expect(screen.getByRole('group', { name: 'Copy by hand' })).toHaveTextContent('Take in leaves it:')
   expect(pressed()).toEqual(['Discard'])
-})
-
-// --- the check -------------------------------------------------------------------------------
-
-const check = (over: Partial<NonNullable<Merge['check']>> = {}): NonNullable<Merge['check']> => ({
-  command: 'python -m pytest -q',
-  state: 'not_run',
-  exit_code: null,
-  output: null,
-  note: null,
-  stale: false,
-  ...over,
-})
-
-test('a branch card with no check shows no Check block and nothing running (0.2.0: none runs before a take-in)', () => {
-  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null }
-  render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={vi.fn()} />)
-  expect(screen.queryByRole('group', { name: 'Test' })).not.toBeInTheDocument()
-  expect(screen.queryByText(/running|run_checks|tests of its own/)).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Merge' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
-})
-
-test("an old card's check with no command shows its note alone - no empty command", () => {
-  const said =
-    '.: its test command (python check.py) cannot run just these files (its runner is not one KOLONİ narrows) - not run'
-  render(
-    <MergeCard
-      merge={kept({ files: [file('lines.txt')], check: check({ command: '', note: said }) })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  const block = screen.getByRole('group', { name: 'Test' })
-  expect(within(block).getByText(said)).toBeInTheDocument()
-  expect(block.querySelector('pre')).toBeNull()
-  expect(block).not.toHaveTextContent('run_checks')
-})
-
-test('a stored check not run says why as a warning, and Take in is not held back (B-355)', () => {
-  const note = 'not run: declined on its card - a test command that is not yours'
-  const { rerender } = render(<MergeCard merge={kept({ check: check({ note }) })} name="Coder" onDecide={vi.fn()} />)
-  const block = within(screen.getByRole('group', { name: 'Test' }))
-  expect(block.getByText('not run')).toHaveClass('tag-warn')
-  expect(block.getByText(note)).not.toHaveClass('muted')
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
-  // (with no reason given it is the plain tag, as before)
-  rerender(<MergeCard merge={kept({ check: check() })} name="Coder" onDecide={vi.fn()} />)
-  expect(within(screen.getByRole('group', { name: 'Test' })).getByText('not run')).not.toHaveClass('tag-warn')
-})
-
-test('an old card shows its stored check as it was: "passed" only of exit code 0, a failed one its code and the end of what it wrote - and nothing waits on it', async () => {
-  const { rerender } = render(
-    <MergeCard merge={kept({ check: check({ state: 'running' }) })} name="Coder" onDecide={vi.fn()} />,
-  )
-  // (a row stored "running" holds nothing back: no check runs any more)
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
-  expect(screen.getByRole('group', { name: 'Test' })).not.toHaveTextContent('wait until the test is over')
-  rerender(
-    <MergeCard
-      merge={kept({ check: check({ state: 'passed', exit_code: 0, output: '2 passed' }) })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  const block = screen.getByRole('group', { name: 'Test' })
-  expect(within(block).getByText('python -m pytest -q')).toBeInTheDocument()
-  expect(within(block).getByText('passed')).toBeInTheDocument()
-  expect(within(block).getByText('exit code 0')).toBeInTheDocument()
-  expect(within(block).getByText('2 passed')).toBeInTheDocument()
-  expect(block).not.toHaveTextContent('earlier state')
-  rerender(
-    <MergeCard
-      merge={kept({ check: check({ state: 'failed', exit_code: 1, output: 'AssertionError' }) })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(within(screen.getByRole('group', { name: 'Test' })).getByText('failed')).toBeInTheDocument()
-  expect(screen.getByText('exit code 1')).toBeInTheDocument()
-  expect(screen.getByText('AssertionError')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
-  // one that never came to an end has no exit code, and says why instead - muted where it ran
-  rerender(
-    <MergeCard
-      merge={kept({ check: check({ state: 'failed', note: 'timed out after 600 seconds and was stopped' }) })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByText('timed out after 600 seconds and was stopped')).toHaveClass('muted')
-  expect(screen.queryByText(/exit code/)).not.toBeInTheDocument()
-})
-
-test('a stored result of an earlier state is said to be that - and nothing runs it again', () => {
-  render(
-    <MergeCard
-      merge={kept({ check: check({ state: 'passed', exit_code: 0, stale: true }) })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  const block = screen.getByRole('group', { name: 'Test' })
-  expect(block).toHaveTextContent('This result is of an earlier state: the files have changed since the test ran.')
-  expect(block).not.toHaveTextContent('runs it again')
 })
 
 test('a file with no diff to show, copied by hand, is not said to have changed in your project', () => {

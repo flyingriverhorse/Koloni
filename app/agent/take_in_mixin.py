@@ -876,7 +876,7 @@ class TakeInMixin(TakeInWaysMixin):
                     continue
                 card = merge.branch or {}
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
-                merge.check, merge.decided_at = None, now()
+                merge.decided_at = now()
                 where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
                 where |= {"brought": [*copy.brought]} if copy.brought else {}
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;

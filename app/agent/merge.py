@@ -26,7 +26,6 @@ from app.agent.ctx import TERMINAL
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
-    CHECK_CUT_SHORT,
     MAX_PATHS_TOLD,
     NO_TRIGGER_ALLOWS,
     OPEN,
@@ -76,12 +75,6 @@ NO_DIFF = "there is no diff to show of it, and the project holds another file th
 # A file of a kept card changed in the project since: never taken, nor merged (K3b-2) - the card
 # says the user copies it by hand; its note says the state alone.
 BY_HAND = "changed in the project since"
-
-# The card's Run the test is no more - its note on a card stored with it ("... before you Take
-# in", and "Apply" before that was the card's word) is dropped from a kept card (`_check_is_over`).
-CHECK_PRESS_RUN_WAS = (
-    "below Full auto it runs only when you say: press Run the test before you Apply"
-)
 
 # A card shows the diffs of this many of a branch's files; the rest by name.
 # shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
@@ -397,7 +390,6 @@ def kept_on_record(
     if merge.status != "interrupted":
         merge.status, merge.decided_at = "interrupted", now()
     merge.kept_in = str(folder)
-    _check_is_over(merge)
     return merge
 
 
@@ -437,17 +429,6 @@ def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
     merge.files = [one for _path, one in sorted({**files, **held}.items())]
 
 
-def _check_is_over(merge: Merge) -> None:
-    """A merge whose turn is over has no check running: one on record as running was
-    cut short (Stop, a restart) - it did not pass, and says so."""
-    if merge.check and merge.check.get("state") == "running":
-        merge.check = {**merge.check, "state": "failed", "note": CHECK_CUT_SHORT}
-    elif merge.check and merge.check.get("note"):  # (no card has a Run to press now)
-        was = (CHECK_PRESS_RUN_WAS, CHECK_PRESS_RUN_WAS.replace("Apply", "Take in"))
-        said = [one for one in merge.check["note"].split("; ") if one not in was]
-        merge.check = {**merge.check, "note": "; ".join(said) or None}
-
-
 def _no_diff_no_trust(one: dict) -> None:
     """A kept copy's file that has no diff to show: its label is all the card says of
     it, and what the copy was made from is only what its folder says (a command could
@@ -477,9 +458,8 @@ def _kept_files(copy: copies.Copy, unattended: bool) -> dict[str, dict]:
 
 
 def as_shown(files: dict[str, dict], how: bool = False) -> dict[str, list]:
-    """What a card shows of the files it still asks about, as digests: a check's result
-    is of these, and of no other state of them. `how`: and how each stands (a file asked
-    about another way with the same digests)."""
+    """What a card shows of the files it still asks about, as digests. `how`: and how each stands
+    (a file asked about another way with the same digests)."""
     return {
         path: [*(one.get("shown") or ()), *((one["state"], one.get("whole")) if how else ())]
         for path, one in files.items()
@@ -515,15 +495,6 @@ def not_as_seen(
     )
 
 
-def _is_stale(check: dict, files: dict[str, dict]) -> bool:
-    """Whether a check's result is of an earlier state than the card now shows: a file
-    it asks about is not as it was when the check ran ("checked"), or was not there."""
-    checked = check.get("checked")
-    return checked is not None and any(
-        checked.get(path) != shown for path, shown in as_shown(files).items()
-    )
-
-
 def _standing_note(project: Path, path: str, standing: str) -> str:
     """A card's note on a file that stands over later turns (`standing`, its name): the fact alone
     of one the Orchestrator takes in on its judgement - an instruction file, a file under .github
@@ -551,11 +522,8 @@ def _shown_again(one: dict, fresh: dict | None) -> None:
 
 def _show_kept(merge: Merge, fresh: dict[str, dict]) -> None:
     """Put what a kept copy holds (`_kept_files`) on its record, beside what of it is
-    in the project already. A check that ran on other files than these is said to be of
-    an earlier state: it is not run again on a kept copy."""
+    in the project already."""
     kept = {one["path"]: one for one in merge.files if one["state"] == "applied"}
-    if merge.check:
-        merge.check = {**merge.check, "stale": _is_stale(merge.check, fresh)}
     merge.files = [one for _path, one in sorted({**kept, **fresh}.items())]
 
 
@@ -870,7 +838,6 @@ def closed_gone(merge: Merge, gone: str) -> None:
     taken = any(one["state"] == "applied" for one in merge.files)
     merge.status, merge.decided_at = "applied" if taken else "discarded", now()
     merge.kept_in = None
-    _check_is_over(merge)
 
 
 def _on_ref(session) -> tuple[list[str], list[str]]:
@@ -1366,8 +1333,8 @@ def landed(session, run_id: str) -> str | None:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
             sent.append(f"Sent as a pull request{': ' + url if url else ''}.")
-        waits = merge.status == "pending" or (merge.status == "interrupted" and merge.kept_in)
-        branch = merge.branch and (merge.status == "pending" or (merge.taken or {}).get("waits"))
+        waits = merge.status == "interrupted" and merge.kept_in
+        branch = merge.branch and (merge.taken or {}).get("waits")
         for one in merge.files:
             # (what went in, as its merge counts it - unless the turn's own records name it too:
             # `_with_branches`, and a copy's Take in, whose records give its net change)

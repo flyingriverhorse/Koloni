@@ -56,53 +56,6 @@ function FileRow({ file }: { file: MergeFile }) {
   )
 }
 
-const CHECK_STATE: Record<NonNullable<Merge['check']>['state'], [text: string, tag: string]> = {
-  not_run: ['not run', 'tag'],
-  running: ['running…', 'tag tag-warn'],
-  // Only a check that ended with exit code 0 passed.
-  passed: ['passed', 'tag tag-ok'],
-  failed: ['failed', 'tag tag-del'],
-}
-
-/** How a check went: its state, its exit code once it ran, and its note. */
-function howItWent(check: NonNullable<Merge['check']>, ran: boolean) {
-  const [text, tag] = CHECK_STATE[check.state]
-  return (
-    <div className="cmd-approval-where">
-      {/* (B-355: one not run, and why, is a warning - a red suite went in unrun) */}
-      <span className={check.state === 'not_run' && check.note ? 'tag tag-warn' : tag}>{text}</span>
-      {ran && check.exit_code != null && <span className="mono muted">exit code {check.exit_code}</span>}
-      {check.note && <span className={check.state === 'not_run' ? undefined : 'muted'}>{check.note}</span>}
-    </div>
-  )
-}
-
-/**
- * The check a card of 0.1.13 stored - the agent's own tests, run by KOLONİ before Take in: shown as it was, read-only.
- * No check runs before a take-in since 0.2.0; a card without one shows nothing here.
- */
-function Check({ check }: { check: NonNullable<Merge['check']> }) {
-  const ran = check.state === 'passed' || check.state === 'failed'
-  return (
-    <div className="merge-files" role="group" aria-label="Test">
-      <div className="kicker">Test</div>
-      {check.command && <pre className="cmd-approval-command mono">{check.command}</pre>}
-      {howItWent(check, ran)}
-      {ran && check.stale && (
-        <div className="muted cmd-approval-note">
-          This result is of an earlier state: the files have changed since the test ran.
-        </div>
-      )}
-      {check.output && (
-        <details className="merge-file">
-          <summary>The end of what it wrote</summary>
-          <pre className="cmd-approval-command mono">{check.output}</pre>
-        </details>
-      )}
-    </div>
-  )
-}
-
 /** Where a kept copy is and that Discard deletes it, or what the working copy holds: in sight. (A branch's: behind its ⓘ.) */
 function copyNote(merge: Merge, name: string, kept: boolean, branch: boolean) {
   if (branch) return null
@@ -534,7 +487,6 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
       {heads()}
       {groups()}
       {notOffered(got)}
-      {open > 0 && merge.check && <Check check={merge.check} />}
       {branch && branchParts(branch)}
       {copyNote(merge, name, kept, !!branch)}
     </DecisionCard>

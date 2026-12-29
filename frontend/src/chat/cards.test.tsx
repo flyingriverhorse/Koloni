@@ -22,7 +22,6 @@ const merge = (over: Partial<Merge> = {}): Merge => ({
   agent_id: 'coder',
   status: 'pending',
   kept_in: null,
-  check: null,
   commit: null,
   created_at: '2026-11-07T10:00:00Z',
   decided_at: null,

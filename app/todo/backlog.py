@@ -4,7 +4,7 @@ decides. The API and the agents' tools both go through here."""
 import json
 import logging
 
-from sqlalchemy import and_, case, or_, select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -86,10 +86,10 @@ def waiting(session: Session, tasks: list[BacklogTask]) -> set[str]:
 
 
 def not_in(session: Session, tasks: list[BacklogTask]) -> set[str]:
-    """The tasks waiting for review whose chat holds work not in the project yet: changes waiting
-    for Take in, or a working copy kept for the user's word. So "done?" is not asked of a task whose
-    work stopped before Take in - and those an agent marked done (`po["done"]`), so that the
-    user's Done is not given before the work is in."""
+    """The tasks waiting for review whose chat holds work not in the project yet: a working copy
+    kept for the user's word. So "done?" is not asked of a task whose work stopped before Take in -
+    and those an agent marked done (`po["done"]`), so that the user's Done is not given before the
+    work is in."""
     review = [
         task.id
         for task in tasks
@@ -104,10 +104,8 @@ def not_in(session: Session, tasks: list[BacklogTask]) -> set[str]:
             .join(Merge, Merge.run_id == Run.id)
             .where(
                 Run.task_id.in_(review),
-                or_(
-                    Merge.status == "pending",
-                    and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-                ),
+                Merge.status == "interrupted",
+                Merge.kept_in.is_not(None),
             )
         )
         if one

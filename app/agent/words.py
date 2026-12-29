@@ -127,8 +127,6 @@ USERS_WORD_ONLY = (
 # {what}: `workspace.NOT_WRITTEN_UNATTENDED`'s words for its name.
 STEERS_NOTE = "{name}: {what}"
 
-CHECK_CUT_SHORT = "it was cut short before it ended"
-
 MAX_PATHS_TOLD = 20
 
 CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"

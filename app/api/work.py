@@ -96,8 +96,8 @@ def _where(merge, files: list[dict]) -> str | None:
     """Where a merge's work is: "branch" or "copy" while its card waits; None: not known, or a kept
     copy with no file, which has no card."""
     kept = merge.status == "interrupted" and merge.kept_in and files
-    if merge.status == "pending" or kept:
-        on_branch = merge.branch and (not kept or (merge.taken or {}).get("waits"))
+    if kept:
+        on_branch = merge.branch and (merge.taken or {}).get("waits")
         return "branch" if on_branch else "copy"
     if merge.status == "applied":
         return "pull_request" if (merge.commit or {}).get("state") == SENT else "project"
@@ -159,12 +159,9 @@ def _finished(session: Session, project_id: str) -> tuple[list[dict], bool, int]
     a copy (an older version's)."""
     mine = Conversation.project_id == project_id
     stands = select(Merge.agent_id).where(
-        or_(
-            Merge.status == "pending",
-            (Merge.status == "interrupted")
-            & Merge.kept_in.is_not(None)
-            & (func.json_array_length(Merge.files) > 0),
-        )
+        Merge.status == "interrupted",
+        Merge.kept_in.is_not(None),
+        func.json_array_length(Merge.files) > 0,
     )
     ended = func.coalesce(Agent.ended_at, Agent.created_at)
     of = (

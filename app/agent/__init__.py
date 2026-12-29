@@ -61,7 +61,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import candidates_plans, card_closed, lead_questions, on_top, secret_cards
+from app.agent import candidates_plans, lead_questions, on_top, secret_cards
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -143,7 +143,6 @@ from app.agent.merge import (
     _few,
     _forget_secrets,
     _git_parts,
-    _is_stale,
     _kept_as,
     _kept_branch,
     _kept_files,
@@ -162,7 +161,6 @@ from app.agent.merge import (
     kept_on_record,
     prune_commit_sides,
 )
-from app.agent.merge import _check_is_over as _check_is_over
 from app.agent.merge import as_shown as as_shown
 from app.agent.merge import not_as_seen as not_as_seen
 from app.agent.merge import recover_copies as recover_copies
@@ -970,10 +968,6 @@ class AgentRunner(
         # at a time, so that a project's way in held by another is a merge's.
         self._card_looks: dict[str, float] = {}
         self._card_looking = asyncio.Lock()
-        # merge id -> the wait of a live card on the user's word (`card_closed`). shortcut: since
-        # K3b-2 no card is waited on (a turn's card is a kept one): always empty; it goes with
-        # `card_closed`'s waits.
-        self._merge_decisions: dict[str, asyncio.Future[str]] = {}
         # The clock a turn's minutes are counted by: the event loop's `call_later`,
         # unless another is put here (a test holds the clock instead of waiting).
         self.call_later: Callable[..., asyncio.TimerHandle] | None = None
@@ -1736,7 +1730,7 @@ class AgentRunner(
                 # Withdrawn, not turned down: no files, so no card and no "not applied".
                 card = mine.branch or {}
                 mine.status, mine.files, mine.kept_in = "discarded", [], None
-                mine.check, mine.decided_at = None, now()
+                mine.decided_at = now()
                 session.commit()
                 payload = merge_out(mine)
             # (What of them is in the project is as the agent last saw it.)
@@ -1863,10 +1857,6 @@ class AgentRunner(
         if copy is None or known is None:
             return
         with self._factory() as session:
-            asked = session.scalars(
-                select(Merge).where(Merge.agent_id == owner, Merge.status == "pending")
-            ).all()
-            card_closed.close(self._merge_decisions, session, asked, owner)
             left = session.scalars(
                 select(FileChange).where(
                     *made_by(self._line_of(owner)),
@@ -1877,10 +1867,7 @@ class AgentRunner(
             for change in left:
                 change.status, change.decided_at = became, now()
             session.commit()
-            merges = [merge_out(merge) for merge in asked]
             changes = [file_change_out(change) for change in left]
-        for payload in merges:
-            self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
         for payload in changes:
             self.bus.emit(known.cid, known.run_id, "file_change.updated", payload)
         if leave:  # (a candidate no pick took in: its folder stays, leading nowhere)
@@ -1924,14 +1911,12 @@ class AgentRunner(
         owner: str,
         why: str,
         fresh: dict[str, dict] | None = None,
-        check: dict | None = None,
     ) -> None:
         """A working copy whose way into the project broke off where nothing more can be
         asked or recorded as usual: its folder is left on disk - without its links, so
         that nothing in it leads into the project - on record with where it is (as after
         a restart: `kept_on_record`), and its files are free. `why`: what broke it off.
-        `fresh`: what it holds, looked at already (`_kept_files`); `check`: what its card
-        says of the project's check command."""
+        `fresh`: what it holds, looked at already (`_kept_files`)."""
         copy = self._copies.pop(owner, None)
         self._copying.pop(owner, None)
         known = self._ctxs.get(owner)
@@ -1955,7 +1940,7 @@ class AgentRunner(
         with contextlib.suppress(Exception), self._factory() as session:
             line = self._line_of(owner)
             merge = kept_on_record(session, copy.root, line, why, always=True)
-            shown = card_closed.kept(self._merge_decisions, session, owner, merge)  # (ends waits)
+            session.commit()  # (on record whatever the look below meets)
             if merge is not None:
                 # Shown at once as after a restart: to be taken or discarded. Where it
                 # cannot be looked at it stays as on record - only to discard.
@@ -1964,8 +1949,6 @@ class AgentRunner(
                         merge,
                         fresh if fresh is not None else _kept_files(copy, False),
                     )
-                if check is not None and merge.check is None:
-                    merge.check = check
             if copy.branch:  # (the commit its card shows: Discard deletes the branch at it alone)
                 agent = session.get_one(Agent, owner)
                 agent.copy = {
@@ -1973,8 +1956,8 @@ class AgentRunner(
                     "shown": git.branch_tip(copy.project, copy.branch)[0],
                 }
             session.commit()
-            for one in shown:
-                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(one))
+            if merge is not None:
+                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(merge))
         self._release(owner)
 
     async def decide_kept(self, merge_id: str, decision: str, said: dict | None = None) -> bool:
@@ -2039,8 +2022,6 @@ class AgentRunner(
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             merge.files, merge.decided_at = list(files.values()), now()
-            if merge.check and left:
-                merge.check = {**merge.check, "stale": _is_stale(merge.check, files)}
             changes = []
             if not left:
                 # (A Discard after a Take in of some of it: what was taken is the card's. "sent":
@@ -2201,11 +2182,10 @@ class AgentRunner(
         copy: copies.Copy,
         why: str,
         fresh: dict[str, dict] | None = None,
-        check: dict | None = None,
     ) -> None:
         """Keep a copy for the user's Take in (`_keep_copy`) so that its agent, told to go on,
         gets it back as its own (`_give_back`)."""
-        self._keep_copy(owner, why, fresh, check)
+        self._keep_copy(owner, why, fresh)
         with self._factory() as session:
             kept_id = session.scalar(
                 select(Merge.id).where(Merge.agent_id == owner, Merge.kept_in == str(copy.root))

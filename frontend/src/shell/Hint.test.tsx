@@ -271,7 +271,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
         status: 'kept',
         files: [file],
         kept_in: 'C:/copies/c',
-        check: null,
         commit: null,
         created_at: 't',
         decided_at: null,

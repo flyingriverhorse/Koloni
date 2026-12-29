@@ -186,10 +186,8 @@ def branch_held(
                 .join(Agent, Agent.id == Merge.agent_id)
                 .where(
                     Merge.run_id.in_(runs),
-                    or_(
-                        Merge.status == "pending",
-                        and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-                    ),
+                    Merge.status == "interrupted",
+                    Merge.kept_in.is_not(None),
                 )
                 .order_by(Merge.created_at.desc())
             ).tuples()
@@ -199,12 +197,11 @@ def branch_held(
     )
     if merge:
         whose = title_of(merge[1].name or merge[1].role_name)
-        held = "finished work waits" if merge[0].status == "pending" else "work is kept in its copy"
         # (Take in finishes only a card with a file ready to take; one whose files are all to be
         # copied by hand is finished by Discard alone.)
         ready = any(one.get("state") == "ready" for one in merge[0].files or [])
         act = (
             "Take in or Discard it first" if ready else "copy what you want from it, or Discard it"
         )
-        return whose, f"{whose}'s {held} — {act}"
+        return whose, f"{whose}'s work is kept in its copy — {act}"
     return None

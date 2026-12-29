@@ -61,7 +61,6 @@ const kept = (id: string, runId: string): Merge =>
     agent_id: `lead-${runId}`,
     status: 'interrupted',
     kept_in: 'x',
-    check: null,
     commit: null,
     created_at: 't',
     decided_at: 't',

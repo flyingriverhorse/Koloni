@@ -9,7 +9,7 @@ title, a branch's name, a reason - is masked, cut, on one line and quoted (`_dat
 `app.nights.decisions.said`): data, never KOLONİ's own; where it reads like orders KOLONİ's
 note stands before it. The whole is cut by lines at MOST_CHARS, with a line that says so."""
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.usage import month_spend
@@ -169,10 +169,8 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
         .join(Agent, Agent.id == Merge.agent_id)
         .where(
             Conversation.project_id == project_id,
-            or_(
-                Merge.status == "pending",
-                and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-            ),
+            Merge.status == "interrupted",
+            Merge.kept_in.is_not(None),
         )
         .order_by(Merge.created_at)
     )
