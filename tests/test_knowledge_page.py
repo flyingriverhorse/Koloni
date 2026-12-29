@@ -631,3 +631,12 @@ def test_it_learns_with_the_orchestrators_own_model(client, project_dir):
         "name": "Second · cheap",
         "per_token": True,
     }
+
+
+def test_a_pages_title_is_its_first_words_and_a_long_run_of_marks_is_read_at_once():
+    title = kept_pages._title
+    assert title("\n---\n> ## **Prices** ##\nmore") == "Prices"
+    assert title("===\n\n") is None and title("snake_case") == "snake_case"
+    begun = time.perf_counter()
+    assert (title("a" + "#" * 16_384 + "!") or "").startswith("a#")
+    assert time.perf_counter() - begun < 0.2  # (0.5 s and four times that at twice the length)
