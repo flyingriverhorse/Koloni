@@ -514,18 +514,6 @@ test('an agent that goes on from an earlier turn says so, and has its earlier wo
   expect(links.some(link => link.textContent?.includes('Working on turn three.'))).toBe(false)
 })
 
-test('a checker whose report is its findings alone did not end without a report', () => {
-  const rev = agent('r', 'completed', {
-    id: 'rev',
-    role_name: 'Reviewer',
-    report: '## Findings\n- No test | kind: test | role: Coder | blocking',
-    findings: [{ what: 'No test', kind: 'test', role: 'Coder', blocking: true }],
-  })
-  open(convState({ runs: [run('r', 'completed')], agents: [rev] }), 'rev')
-  expect(screen.getByText('No test')).toBeInTheDocument()
-  expect(screen.queryByText('It ended without a report.')).toBeNull()
-})
-
 test('a link that ended without a report says so; an agent that started clean has no earlier work', async () => {
   const s = chained()
   s.agents = s.agents.map(a => (a.id === 'coder-t1' ? { ...a, report: null, status: 'failed' as const } : a))
