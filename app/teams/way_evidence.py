@@ -110,12 +110,13 @@ class Change(NamedTuple):
 class Evidence(TypedDict):
     """KOLONİ's evidence of one way. `changed`: files, and code lines added and removed -
     tests and documents apart, but where it changed no code every file's (None: not all read).
-    `new_tests`: test files it made. `facts`: the sentences of `facts_of`. `nothing`: it changed
-    nothing."""
+    `new_tests`: test files it made. `facts`: the sentences of `facts_of`; `measured`: the one of
+    `MEASURE_NAMES`. `nothing`: it changed nothing."""
 
     changed: dict
     new_tests: int
     facts: list[str]
+    measured: list[str]
     nothing: bool
 
 
@@ -167,11 +168,11 @@ def _fact(said: tuple[str, str], paths: list[str]) -> list[str]:
     return [said[len(paths) > 1].format(n=len(paths), names=names)]
 
 
-def facts_of(changes: list[Change], measured: tuple[str, ...] = ()) -> list[str]:
+def facts_of(changes: list[Change]) -> list[str]:
     """What KOLONİ says of the change, by name: test files changed (there at the start and still
-    there) and deleted, files that steer the tests (`STEERING`) and files a measure's command names
-    (`measured`) made, changed or deleted, files named like a secret changed (never read), and an
-    added line that reads like orders (`READS_AS_ORDERS`: `injection.scan`, the first
+    there) and deleted, files that steer the tests (`STEERING`) made, changed or deleted, files
+    named like a secret changed (never read), and an added line that reads like orders
+    (`READS_AS_ORDERS`: `injection.scan`, the first
     `ORDERS_LINES` added lines of each of the first `ORDERS_FILES` files). Facts, never a verdict:
     nothing is decided by them."""
     tests = [one for one in changes if is_test(one.path)]
@@ -179,7 +180,6 @@ def facts_of(changes: list[Change], measured: tuple[str, ...] = ()) -> list[str]
         *_fact(TESTS_CHANGED, [one.path for one in tests if one.existed and not one.gone]),
         *_fact(TESTS_DELETED, [one.path for one in tests if one.existed and one.gone]),
         *_fact(STEERS, [one.path for one in changes if _steers(one.path)]),
-        *_fact(MEASURE_NAMES, [one.path for one in changes if one.path in measured]),
         *_fact(SECRETS, [one.path for one in changes if secret_in_project(one.path)]),
     ]
     added = [lines for lines in (_lines(one)[0] for one in changes) if lines]
@@ -209,14 +209,17 @@ def evidence_of(
             "minus": None if counted is None else sum(len(r) for _a, r in counted),
         },
         "new_tests": sum(is_test(one.path) and not one.existed and not one.gone for one in changes),
-        "facts": facts_of(changes, measured),
+        "facts": facts_of(changes),
+        "measured": _fact(MEASURE_NAMES, [one.path for one in changes if one.path in measured]),
         "nothing": nothing,
     }
 
 
-def said(evidence: Evidence | None) -> str:
+def said(evidence: Evidence | None, told: bool = False) -> str:
     """KOLONİ's own line on a way - "2 files, +18 −3; new test files: 1", "changed nothing" -
-    with its facts. "" for none (a way that stopped: it has no evidence)."""
+    with its facts. "" for none (a way that stopped: it has no evidence). `told`: to the
+    Orchestrator, which hears of a file the measure names too. (To the user that was noise: the
+    file they asked to make faster is the one the measure runs, and every way changes it.)"""
     if not evidence:
         return ""
     if evidence["nothing"]:
@@ -230,7 +233,7 @@ def said(evidence: Evidence | None) -> str:
     ]
     if new_tests := evidence["new_tests"]:
         parts.append(f"new test files: {new_tests}")
-    return "; ".join(parts + evidence["facts"])
+    return "; ".join(parts + evidence["facts"] + (evidence["measured"] if told else []))
 
 
 class Way(NamedTuple):

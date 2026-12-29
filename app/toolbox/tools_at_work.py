@@ -281,7 +281,8 @@ TRY_WAYS_SCHEMA = _fn(
                     "command": {
                         "type": "string",
                         "description": "Run from the project's top folder; the last line it "
-                        "prints is the value, with its unit.",
+                        "prints is the value as a person says it in the user's language, short and "
+                        'with its unit: "2.4 s" and not "2415 ms", "12 of 12 tests".',
                     },
                 },
                 "required": ["what", "command"],

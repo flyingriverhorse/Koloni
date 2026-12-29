@@ -803,10 +803,10 @@ def _shown(runner: "AgentRunner", wish: Wish, agent: str) -> str:
     return way_evidence.shown_name(runner._name_of(agent), wish.opened.index(agent))
 
 
-def _change(scored: dict) -> str:
+def _change(scored: dict, say: Callable[[str], str] = str) -> str:
     """What a way that finished changed, or that KOLONİ has no evidence of it."""
     found = scored.get("evidence")
-    return NO_EVIDENCE if found is None else way_evidence.said(found)
+    return NO_EVIDENCE if found is None else way_evidence.said(found, told=say is quoted)
 
 
 def _value(one: Value | None, say: Callable[[str], str]) -> str:
@@ -855,7 +855,7 @@ def _said(runner: "AgentRunner", wish: Wish | None, agent: str, say: Callable[[s
     values = [
         f"{what} {_value(its[by], say)}" for what, by in (wish.measure if wish else ()) if by in its
     ]
-    return "; ".join([*values, _change(runner._scored.get(agent) or {})])
+    return "; ".join([*values, _change(runner._scored.get(agent) or {}, say)])
 
 
 def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = False) -> str:
@@ -982,7 +982,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         ways = WAYS.get(len(cands), f"{len(cands)} ways")
         said = ROUND.format(n=wish.round, ways=ways, note=note) + _values(runner, wish, say)
         changes = [
-            f"{cands[at].name} ({_change(runner._scored.get(wish.opened[at]) or {})})"
+            f"{cands[at].name} ({_change(runner._scored.get(wish.opened[at]) or {}, say)})"
             for at in passed
         ]
         said += LISTED.format(listed="; ".join(changes)) if passed else ""

@@ -1,4 +1,4 @@
-"""The project as it was before the candidates, measured once with the same command
+"""The project as it was before the ways, measured once with the same command
 (`Wish.before`): in a worktree of its own at the commit their branches began from, which goes
 whatever comes."""
 

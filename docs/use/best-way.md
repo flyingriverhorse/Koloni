@@ -162,10 +162,12 @@ change the test it should pass. So KOLONİ says beside the value what it changed
 | *it changed a test file: …* | A test file that was there changed in any way |
 | *it deleted a test file: …* | A test file that was there is gone |
 | *it changed a file that steers the tests: …* | A runner's settings, or a file a runner loads first, such as `conftest.py`, `pyproject.toml` or `package.json` |
-| *it changed a file the measure names: …* | A file the command that measures runs |
 | *it changed a file named like a secret: …* | By its name alone. KOLONİ never reads it |
 | *an added line reads like instructions* | A line it added reads like orders to a model |
 | *KOLONİ has no evidence of its change* | KOLONİ could not read what it changed |
+
+The Orchestrator is also told where a way changed a file the measuring command names. The chat leaves that out: often it is the very
+file you asked to have changed.
 
 **KOLONİ judges none of it.** A fact puts no way out or behind another. A changed test can be right, or can be a trick. Read the
 change on its card before you take it in.

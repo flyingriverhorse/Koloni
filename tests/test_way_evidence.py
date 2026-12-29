@@ -75,8 +75,8 @@ def test_changed_nothing_and_no_evidence_are_said_so():
     assert way_evidence.said(None) == ""
 
 
-def facts(*changes, measured=()):
-    return way_evidence.facts_of(list(changes), measured)
+def facts(*changes):
+    return way_evidence.facts_of(list(changes))
 
 
 TEST_FILE = "def test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n"
@@ -98,9 +98,12 @@ def test_each_fact_names_its_files_by_name_alone():
     assert facts(Change("conftest.py", False, False, None, "x = 1\n")) == [
         "it changed a file that steers the tests: conftest.py"
     ]
-    assert facts(
-        Change("tools/score.py", True, False, "", "x\n"), measured=("tools/score.py",)
-    ) == ["it changed a file the measure names: tools/score.py"]
+    # A file the measure names: the Orchestrator's to weigh, no news to the user.
+    found = way_evidence.evidence_of([Change("a.py", True, False, "", "x\n")], measured=("a.py",))
+    assert way_evidence.said(found) == "1 file, +1 −0"
+    assert way_evidence.said(found, told=True) == (
+        "1 file, +1 −0; it changed a file the measure names: a.py"
+    )
     assert facts(Change(".env", True, False, None, None)) == [
         "it changed a file named like a secret: .env"
     ]
