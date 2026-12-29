@@ -25,7 +25,6 @@ const tester = role({
   tools: ['read_file', 'run_command'],
   builtin: false,
   mcp: ['github'],
-  skills: ['tidy'],
   max_tokens: 4000,
   knows: [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }] as Role['knows'],
 })
@@ -41,7 +40,7 @@ const will = () =>
 test('a new role: its words, what it may do by side or tool by tool, its model; the summary says what it will be, and Create makes it', async () => {
   const { onCreate } = show([coder], {
     categories,
-    providers: [provider('p1', 'Local'), provider('p2', 'Claude Code')],
+    providers: [provider('p1', 'Local'), provider('p2', 'Claude Code', { kind: 'claude_cli', mode: 'native' })],
   })
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
   expect(form()).toHaveFocus()
@@ -67,6 +66,10 @@ test('a new role: its words, what it may do by side or tool by tool, its model; 
   await userEvent.type(inForm.getByLabelText('Model name'), 'opus')
   await userEvent.tab()
   expect(will()[1]).toBe('run on Local · opus')
+  await userEvent.selectOptions(inForm.getByLabelText('Provider'), 'p2')
+  expect(will()[3]).toBe(
+    'use its tools with no card: Claude Code’s own check looks at its own tools, Full auto’s judge at KOLONİ’s',
+  )
   await mode('One tier')
   await mode('Fast')
   await userEvent.type(inForm.getByLabelText('At most this many tokens'), '40000{Enter}')
@@ -96,7 +99,6 @@ test('a new role: its words, what it may do by side or tool by tool, its model; 
     max_tokens: 40000,
     effort: null,
     max_effort: null,
-    skills: [],
     inside_cli: false,
   })
   expect(await screen.findByRole('complementary', { name: 'Role Data checker' })).toHaveFocus()
@@ -117,7 +119,7 @@ test('a new role whose limit is no whole number is not made: the field is shown'
 })
 
 test('a new role is put in the frame it was asked for in, Build to begin with; with Build deleted, the first category', async () => {
-  const { unmount } = show([coder], { categories })
+  const { unmount } = show([coder, tester], { categories })
   await userEvent.click(screen.getByRole('button', { name: 'New role in Check' }))
   expect(within(form()).getByLabelText('Category')).toHaveValue('check')
   // Close and Cancel both give the focus back to New role
@@ -147,7 +149,7 @@ test('a copy is filled from its role; what was refused of it is said, and the ro
   const useKnowledge = vi.fn().mockRejectedValue({ detail: 'no such knowledge' })
   const shown = show([coder, tester], { categories, knowledge: [pay], knowledgeActions: { useKnowledge } })
   shown.onPatch.mockImplementation(async (id, change) => {
-    if ('skills' in change) throw { detail: 'unknown skill' }
+    if ('mcp' in change) throw { detail: 'unknown MCP server' }
     return shown.write(id, change)
   })
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
@@ -160,7 +162,7 @@ test('a copy is filled from its role; what was refused of it is said, and the ro
   expect(answer('Safety stop').now).toBe('At 4,000 tokens')
   await userEvent.click(within(form()).getByRole('button', { name: 'Create role' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Made Tester copy; not given: its skills (unknown skill); Pay (no such knowledge)',
+    'Made Tester copy; not given: its servers (unknown MCP server); Pay (no such knowledge)',
   )
   expect(shown.onPatch).toHaveBeenCalledWith('new', { mcp: ['github'] })
   expect(useKnowledge).toHaveBeenCalledWith('k1', 'new', 'map')

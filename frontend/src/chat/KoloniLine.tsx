@@ -6,6 +6,7 @@ import { MemoryLine } from '../memory/MemoryLine'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
 import { fileName } from '../views/views'
+import { LearningLine } from './LearningLine'
 
 // KOLONİ's own words for a line suggest_preference added or set aside (`app/memory/preference_words.py`: ADDED,
 // KEPT_HERE, UNDONE, NOT_KEPT, ON_A_CARD).
@@ -22,16 +23,16 @@ interface Props {
   onShowGit?: () => void
   /** Open the Models page at a model of a provider: `model:<provider id>:<model id>`. */
   onModels?: (at: string) => void
-  onRole?: (id: string) => void
+  /** Open Memory's Sources at a source, by its id. */
+  onSource?: (id: string) => void
   /** The attached files this turn put into the project that are still there: taken back on the line that says so. */
   put?: FileChange[]
   onRevert?: (changeId: string) => Promise<void>
 }
 
 /** A line of KOLONİ's own in the chat, which no agent wrote: on git, on where a turn's work is, or another. */
-export function KoloniLine({ message, onShowGit, onModels, onRole, put = [], onRevert = async () => {} }: Props) {
-  if (message.role === 'koloni' && message.chat_role)
-    return <RoleLine key={message.id} title={message.content} role={message.chat_role} onRole={onRole} />
+export function KoloniLine({ message, onShowGit, onModels, onSource, put = [], onRevert = async () => {} }: Props) {
+  if (message.learning) return <LearningLine message={message} learning={message.learning} onSource={onSource} />
   if (message.role === 'git') {
     // What a turn did to the project's git (slice 70): a branch switched, a worktree opened.
     return (
@@ -74,78 +75,6 @@ export function KoloniLine({ message, onShowGit, onModels, onRole, put = [], onR
     <p className="msg msg-from muted" role="note">
       {message.content}
     </p>
-  )
-}
-
-type ChatRole = NonNullable<Message['chat_role']>
-
-/** All of a chat's role that keeping it keeps. */
-function RoleDetails({ role }: { role: ChatRole }) {
-  return (
-    <>
-      <div className="msg-quote">{role.instructions || 'No instructions of its own.'}</div>
-      {role.sources.length > 0 && <div>Learns from: {role.sources.join(', ')}</div>}
-      <div>Tools: {role.tools.join(', ') || 'None'}</div>
-      <div>Servers: {role.servers.join(', ') || 'None'}</div>
-      <div>Skills: {role.skills.join(', ') || 'None'}</div>
-      {!role.why && <div>Model: {role.model}</div>}
-    </>
-  )
-}
-
-function RoleLine({ title, role, onRole }: Pick<Props, 'onRole'> & { title: string; role: ChatRole }) {
-  const { busy, error, ask } = useAsk()
-  const listed = useApp(s => s.roles.some(one => one.id === role.id))
-  const keep = () =>
-    void ask(async () => {
-      await api.post('/roles/' + encodeURIComponent(role.id) + '/keep')
-      await useApp.getState().loadRoles()
-    })
-  const can = [
-    `Model: ${role.model}`,
-    role.tools.length === 1 ? '1 tool' : `${role.tools.length} tools`,
-    ...role.servers.map(one => `server ${one}`),
-    ...role.skills.map(one => `skill ${one}`),
-  ]
-  if (!role.why)
-    return (
-      <details className="msg msg-from muted">
-        <summary>{title}</summary>
-        {role.description && <div>{role.description}</div>}
-        <RoleDetails role={role} />
-      </details>
-    )
-  return (
-    <div className="msg msg-from" role="note">
-      <div className="role-offer">
-        <strong>
-          {role.kept || listed ? `${title} is on your Agents page` : `Keep ${title} for your other chats?`}
-        </strong>
-        <div>{role.why}</div>
-        <div className="muted">
-          {role.description && <div>{role.description}</div>}
-          <div>{can.join(' · ')}</div>
-          <details>
-            <summary>What it is told, and all it may use</summary>
-            <RoleDetails role={role} />
-          </details>
-        </div>
-        {role.kept || listed ? (
-          <button type="button" className="usage-open" onClick={() => onRole?.(role.id)}>
-            Open it
-          </button>
-        ) : (
-          <button type="button" className="btn btn-small" disabled={busy} onClick={keep}>
-            Keep this role
-          </button>
-        )}
-        {error && (
-          <span role="alert" className="alert">
-            {error}
-          </span>
-        )}
-      </div>
-    </div>
   )
 }
 

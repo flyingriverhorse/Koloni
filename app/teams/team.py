@@ -668,7 +668,7 @@ def would_run(
         refused is None
         and role is not None
         and role.name != LEAD
-        and (would.source in ("conversation", "default") or role.chat_id is not None)
+        and would.source in ("conversation", "default")
         and closed_to_agents(would.provider, would.model_id)
     ):
         # Seen live: with no tier's model had, a sub-agent - a team's coordinator too, whose

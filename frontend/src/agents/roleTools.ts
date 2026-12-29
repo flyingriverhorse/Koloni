@@ -29,7 +29,7 @@ export interface RoleTool {
 
 /**
  * Every tool a role can be given, in the order the server keeps them.
- * shortcut: assess_task (the Scout's own job) has no tile; a role keeps it as saved, and a tile's
+ * shortcut: assess_task (the Orchestrator's alone) has no tile; a role keeps it as saved, and a tile's
  * save sends it back untouched. Give it one if other roles are to assess tasks.
  */
 export const ROLE_TOOLS: RoleTool[] = [
@@ -81,7 +81,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Run commands',
     line: 'tests, builds, git',
     // (0.2.1: no card - Full auto's judge looks at a command, KOLONİ's code limits refuse a few)
-    hint: 'run shell commands - Full auto’s judge looks at the risky ones, no card',
+    hint: 'run shell commands, no card - Full auto’s judge looks at the risky ones, on a CLI run Native its own check',
   },
   {
     name: 'web_search',
@@ -237,18 +237,11 @@ export const ROLE_TOOLS: RoleTool[] = [
     hint: 'hand work to sub-agents',
   },
   {
-    name: 'create_role',
-    group: 'Team',
-    label: 'Roles for this chat',
-    line: 'make one',
-    hint: 'make roles for this chat only',
-  },
-  {
     name: 'add_skill',
     group: 'Team',
     label: 'New skills',
     line: 'add one, judged',
-    hint: 'add a skill to KOLONİ, which Full auto’s judge looks at first; its scripts are judged each run until you let them run unasked',
+    hint: 'add a skill to KOLONİ for every agent, which Full auto’s judge looks at first; its scripts are judged each run until you let them run unasked',
     // (0.2.1's k-ag-kartsiz: no card - app/agent/skills_mixin.py)
   },
   {

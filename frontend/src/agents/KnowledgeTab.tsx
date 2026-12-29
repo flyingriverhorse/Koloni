@@ -131,8 +131,8 @@ export function KnowledgeTab({
                         {' '}
                         ·{' '}
                         {mode === 'full'
-                          ? 'Full: its guide at each step, up to 12,000 characters'
-                          : 'Map: its guide, read when its work touches it'}
+                          ? 'Full: its guide at each step (a CLI: once, as it starts), up to 12,000 characters'
+                          : 'Map: it also looks questions up in its pages'}
                       </>
                     )}
                   </span>
@@ -142,7 +142,7 @@ export function KnowledgeTab({
                         type="button"
                         className="view-run"
                         aria-pressed={mode === 'full'}
-                        title="An expert in it: its guide at each step, up to 12,000 characters"
+                        title="An expert in it: its guide at each step (a CLI: once, as it starts), up to 12,000 characters"
                         onClick={() => mode !== 'full' && use(item, 'full')}
                       >
                         Full

@@ -1,16 +1,6 @@
 import { type CSSProperties, type ReactNode, type Ref, useState } from 'react'
 import { errorText } from '../api/client'
-import type {
-  Category,
-  Colour,
-  KnowledgeItem,
-  KnowsMode,
-  Provider,
-  Role,
-  RoleJobs,
-  RoleModel,
-  Skill,
-} from '../api/types'
+import type { Category, Colour, KnowledgeItem, KnowsMode, Provider, Role, RoleJobs, RoleModel } from '../api/types'
 import type { LoadFacts, Takes } from '../models/levels'
 import type { LoadModels } from '../models/ModelNameInput'
 import { useConfirm } from '../shell/Confirm'
@@ -29,7 +19,6 @@ import { backFrom, type RoleChange } from './roleValues'
 import { RoleWords, type Words } from './RoleWords'
 import { type Here, toolsBack } from './sides'
 import { SixSides } from './SixSides'
-import { cannotRun } from './SkillWindow'
 import { ToolTiles } from './ToolTiles'
 import { type PatchRole, type ReadRole, useRoleSaves } from './useRoleSaves'
 
@@ -60,9 +49,6 @@ interface Props extends Omit<WindowsProps, 'atWork'> {
   here: Here
   /** The MCP servers switched off there: given to no agent. */
   serversOff?: string[]
-  /** The skills KOLONİ keeps, and the Tools page, where a role is given one: on that skill, by its name. */
-  skills?: Skill[]
-  onOpenSkills?: (skill?: string) => void
   /** Where its agents run now, and what stands in their way there (who uses what), with the levels that model takes. */
   runs?: RoleModel
   takes?: Takes
@@ -191,7 +177,7 @@ function RoleButtons({
           <button
             type="button"
             className="btn"
-            title="Its words, tools and category as it came, with no model, limit, server or skill of yours"
+            title="Its words, tools and category as it came, with no model, limit or server of yours"
             onClick={reset}
           >
             Reset to default
@@ -266,19 +252,12 @@ function WordsTab({ saves, typed, onType }: { saves: Saves } & Pick<Props, 'type
   )
 }
 
-/** Its servers and skills: given on the Tools page, listed here, each a way there. */
-function GivenThere({
-  role,
-  here,
-  serversOff = [],
-  skills = [],
-  onOpenTools,
-  onOpenSkills,
-}: Pick<Props, 'role' | 'here' | 'serversOff' | 'skills' | 'onOpenTools' | 'onOpenSkills'>) {
+/** Its servers: given on the Tools page, listed here, each a way there. */
+function GivenThere({ role, serversOff = [], onOpenTools }: Pick<Props, 'role' | 'serversOff' | 'onOpenTools'>) {
   return (
     <div className="tool-extra">
       <h4 className="tool-extra-head">
-        Servers and skills
+        Servers
         {onOpenTools && (
           <button type="button" className="link-btn" onClick={() => onOpenTools()}>
             on Tools →
@@ -286,7 +265,7 @@ function GivenThere({
         )}
       </h4>
       <div className="chips">
-        {role.mcp.length + role.skills.length === 0 && <span className="muted">none</span>}
+        {role.mcp.length === 0 && <span className="muted">none</span>}
         {role.mcp.map(name => {
           // Switched off on the Tools page: kept by the role, given to no agent.
           const isOff = serversOff.includes(name)
@@ -304,59 +283,59 @@ function GivenThere({
             </button>
           )
         })}
-        {role.skills.map(name => {
-          const skill = skills.find(one => one.name === name)
-          const why = skill && cannotRun(skill, role, here.off ?? [], serversOff)
-          return (
-            <button
-              key={name}
-              type="button"
-              className="chip"
-              aria-label={`${name}${why ? `, cannot run here: ${why}` : ''}, on the Tools page`}
-              title={why ? `Cannot run here: ${why}` : undefined}
-              disabled={!onOpenSkills}
-              onClick={() => onOpenSkills?.(name)}
-            >
-              {why && (
-                <span className="warn" aria-hidden="true">
-                  ⚠{' '}
-                </span>
-              )}
-              {name}
-            </button>
-          )
-        })}
       </div>
     </div>
   )
 }
 
-/** How many tools, servers and skills it has, and that none of them asks. */
-function ToolsSum({
-  role,
-  here,
-  skills = [],
-  serversOff = [],
-}: Pick<Props, 'role' | 'here' | 'skills' | 'serversOff'>) {
+/** What a role on a CLI run Native can do with that CLI's own tools though a tile for it is empty: a tile switched off
+ *  on the Tools page says so itself. (The web and Open sub-agents hold: app/agent/native_mixin.py `withheld`.) */
+function stillCan({ kind }: Provider, tools: string[], off: string[] = []): string[] {
+  const empty = (...names: string[]) => names.filter(name => !tools.includes(name) && !off.includes(name)).length
+  const runs = tools.includes('run_command')
+  const codex = kind === 'codex_cli'
+  const still = {
+    'read files': empty('list_dir', 'read_file', 'search', 'view_image') > 0 && (!codex || runs),
+    'both write and edit files':
+      empty('write_file', 'edit_file') === 1 && WRITES.some(one => tools.includes(one)) && writesBoth(kind, runs),
+    'open web pages': codex && tools.includes('web_search') && empty('http_request', 'read_page') === 2,
+  }
+  return Object.entries(still).flatMap(([can, does]) => (does ? [can] : []))
+}
+const WRITES = ['write_file', 'edit_file']
+const writesBoth = (kind: Provider['kind'], runs: boolean) =>
+  kind === 'claude_cli' || kind === 'agy_cli' || (kind === 'copilot_cli' && runs)
+
+/** How many tools and servers it has, that none of them asks, and what no empty tile holds where it runs. */
+function ToolsSum({ role, here, runs, providers }: Pick<Props, 'role' | 'here' | 'runs' | 'providers'>) {
   const { groups = TOOL_GROUPS, off = [] } = here
+  const on = providers.find(one => one.name === runs?.provider_name)
+  const native = on?.mode === 'native' ? on : undefined
+  const still = native ? stillCan(native, role.tools, off) : []
   const shown = ROLE_TOOLS.filter(tool => groups.includes(tool.group))
-  // As its agents have them (app/extensions/skills.py `split`): ticked, on, and with every group of tools it asks for.
-  const given = skills.filter(skill => role.skills.includes(skill.name) && !cannotRun(skill, role, off, serversOff))
   return (
-    <p className="muted tool-sum">
-      <span>
-        May use{' '}
-        <b>
-          {shown.filter(tool => role.tools.includes(tool.name)).length} of {shown.length}
-        </b>{' '}
-        tools · {plural(role.mcp.length, 'MCP server')} ·{' '}
-        {skills.length > 0 ? `${given.length} of ${skills.length} skills` : plural(role.skills.length, 'skill')}
-      </span>{' '}
-      <Hint doc={GUIDE.rolePanel}>
-        No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary. Only the
-        Orchestrator’s own questions come to you on a card.
-      </Hint>
-    </p>
+    <>
+      <p className="muted tool-sum">
+        <span>
+          May use{' '}
+          <b>
+            {shown.filter(tool => role.tools.includes(tool.name)).length} of {shown.length}
+          </b>{' '}
+          tools · {plural(role.mcp.length, 'MCP server')}
+        </span>{' '}
+        <Hint doc={GUIDE.rolePanel}>
+          No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary.
+          {native && ` On ${native.name}, run Native, its own check looks at its own tools.`} Only the Orchestrator’s
+          own questions come to you on a card.
+        </Hint>
+      </p>
+      {native && still.length > 0 && (
+        <p className="ag-note">
+          On {native.name} (Native) this role can still {still.join(' and ')}: the CLI does that with its own tools,
+          though a tile for it is empty.
+        </p>
+      )}
+    </>
   )
 }
 
@@ -392,7 +371,7 @@ function knowledgeSaver(saves: Saves, actions: KnowledgeActions | undefined, onP
   }
 }
 
-/** What is to be known of it before its tabs: made by an agent, at work, off, or that it could not run now. */
+/** What is to be known of it before its tabs: at work, off, or that it could not run now. */
 function RoleNotes({
   role,
   runs,
@@ -403,7 +382,6 @@ function RoleNotes({
   const where = providers.find(one => one.name === runs?.provider_name)
   return (
     <>
-      {role.created_by_agent && <span className="tag tag-accent">Created by an agent</span>}
       {!!working && <p className="ag-note">{working} at work now.</p>}
       {!role.enabled && <p className="ag-note">Off: it opens only in a chat where you name it.</p>}
       {runs?.cannot_run && (

@@ -1337,9 +1337,8 @@ test('what an event of the open chat has the page read again, in the order it as
     return at
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']
-  const roles = ['GET /api/roles', 'GET /api/categories']
   const rest = [...board, 'GET /api/conversations']
-  expect(await on('skill.created')).toEqual([...roles, 'GET /api/skills'])
+  expect(await on('skill.created')).toEqual(['GET /api/skills'])
   // (Nobody has looked at the memory or the backlog: neither is read.)
   expect(await on('memory.changed')).toEqual([])
   expect(await on('backlog.changed')).toEqual(rest)
@@ -1415,7 +1414,7 @@ test('a reading of To-do overtaken by a later one is over with that one: a chang
   expect(useApp.getState().backlog).toEqual([{ title: 'new' }])
 })
 
-test('k-tarif-model: the Hive keeper’s draft names the chat the page is open on, whose model is asked too', async () => {
+test('k-tarif-model: the draft of a rough note names the chat the page is open on, whose model is asked too', async () => {
   const asked: string[] = []
   vi.mocked(fetch).mockImplementation(async (url, init) => {
     asked.push(`${init?.method ?? 'GET'} ${String(url)}${init?.body ? ` ${String(init.body)}` : ''}`)

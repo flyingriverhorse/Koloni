@@ -346,7 +346,7 @@ def test_an_mcp_call_and_a_skill_go_unjudged_in_a_full_access_chat(
     client, _ = make(
         [
             step(call("fake__echo", {"text": "hi"}, "m1")),
-            step(call("add_skill", {"folder": str(folder), "roles": ["Coder"]}, "s1")),
+            step(call("add_skill", {"folder": str(folder)}, "s1")),
             text("done"),
         ]
     )

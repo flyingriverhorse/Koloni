@@ -10,7 +10,7 @@ from app.db.models import Provider, Role
 from app.teams.roles import check_name
 from app.teams.team import choose, describe, guide
 from tests.test_chat_flow import text
-from tests.test_spawn import begin, new_role, spawn
+from tests.test_spawn import begin, spawn
 
 ZERO_WIDTH, RIGHT_TO_LEFT, ISOLATE, BOM = chr(0x200B), chr(0x202E), chr(0x2066), chr(0xFEFF)
 BAD = [
@@ -50,14 +50,6 @@ def test_a_name_with_a_character_that_does_not_print_is_refused(client, name):
     assert (renamed.status_code, renamed.json()["detail"]) == (422, PROVIDER_WHY)
     assert name not in [r["name"] for r in client.get("/api/roles").json()]
     assert name not in [p["name"] for p in client.get("/api/providers").json()]
-
-
-def test_an_agent_cannot_create_a_role_with_such_a_name(make_client, wait_run, project_dir):
-    client, model = make_client([new_role(f"Doc{ZERO_WIDTH}writer", ["read_file"]), text("done")])
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    (asked,) = [t for t in snap["tool_calls"] if t["name"] == "create_role"]
-    assert (asked["status"], asked["result"]) == ("failed", f"error: {ROLE_WHY}")
 
 
 def test_a_role_from_before_is_shown_clean_and_its_agents_are_named_clean(

@@ -48,7 +48,7 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
   [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 **Role**
-: What an agent is for: its instructions, its tools and, if you like, its own model. Coder, Reviewer, Tester and Planner
+: What an agent is for: its instructions, its tools and, if you like, its own model. Coder, Reviewer, Tester and Researcher
   are roles, and you can add your own. The Orchestrator opens the ones it judges fit. A role you switched off opens in
   a chat where you name it in a message or in your answer to the Orchestrator's question. See [Roles](../agents/roles.md).
 
@@ -100,8 +100,8 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
   agents learned reaches the Orchestrator at the start of its work, and another agent when its task names the subject. See [Memory](../memory.md).
 
 **Knowledge**
-: Reading you hand to agents: a docs site, files, a repository or a topic, read once and turned into a short guide. A role
-  uses it only if you give it to the role. It is on the Memory page's **Sources** tab. See
+: Reading for your agents: a docs site, files, a repository or a topic, read once and turned into a short guide. Every
+  agent in the project is told of it. It is on the Memory page's **Sources** tab. See
   [Sources to look things up in](../knowledge.md).
 
 ## Work over time

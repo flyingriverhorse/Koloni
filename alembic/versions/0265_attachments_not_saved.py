@@ -4,15 +4,15 @@
 user wants it (save_attachment). A queued message that had the box ticked is simply sent; what was
 saved before stays, its change record too.
 
-Revision ID: 0263
-Revises: 0259
+Revision ID: 0265
+Revises: 0264
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0263"
-down_revision = "0259"
+revision = "0265"
+down_revision = "0264"
 branch_labels = None
 depends_on = None
 

@@ -24,7 +24,7 @@ from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import ChatRoleOut, CiWatchOut, QuestionNoteOut
+from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -538,20 +538,20 @@ class MessageOut(Out):
     spoken: str | None = None
     # The user said it aloud: a speech model wrote it down.
     by_voice: bool = False
-    # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) where KOLONİ appended it to
-    # this report; set by KOLONİ alone, never taken in. None for every other message.
+    # KOLONİ's record of what a sub-agent did (`ledger.did`'s line), at the end of this report.
     record: str | None = None
     # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set
     # by KOLONİ alone, never taken in. None for every other message.
     by_koloni: bool | None = None
     status: Literal["streaming", "complete"]
     created_at: datetime
-    chat_role: ChatRoleOut | None = None
+    # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
     question: QuestionNoteOut | None = None
-    # On KOLONİ's note of how GitHub's checks it watched ended: what was watched ("#12", a branch).
+    # On KOLONİ's note of an end: what was watched on GitHub, a command's line, what was learned.
     ci_watch: str | None = None
-    # On KOLONİ's note of how a command that went on after its answer ended: its line.
     command_over: str | None = None
+    learning_over: str | None = None
+    learning: LearningOut | None = None
     memory: list[str] | None = None  # (KOLONİ's "Learned" / "From memory" line: those records)
 
 
@@ -1276,8 +1276,6 @@ class FindingOut(BaseModel):
 class AgentSkills(BaseModel):
     given: list[str]
     left_out: dict[str, str]
-    # Those given whole in its instructions (it could not call use_skill), not to read.
-    in_brief: list[str] = []
 
 
 class AgentOut(Out):
@@ -1371,7 +1369,7 @@ class AgentOut(Out):
     handed_from: list[str] | None = None
     # A sub-agent whose role writes finished with no file changed (None: not judged so).
     changed_nothing: bool | None = None
-    # The role's skills it started with, and those left out with why.
+    # The skills it started with, and those left out with why.
     skills: AgentSkills | None = None
 
 
@@ -1566,19 +1564,16 @@ class Knowledge(BaseModel):
     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned."""
 
     model_config = ConfigDict(extra="forbid")
-    # Its folder's name: `.koloni/knowledge/<topic>/`. One line: it goes into agents' prompts.
-    topic: str = Field(min_length=1, max_length=40)
+    # Its folder's name, one line (agents are told it); "" as it is added: `learning.topic_of`.
+    topic: str = Field("", max_length=40)
     sources: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(
         min_length=1, max_length=10
     )
     # A learning reads everything under its sources, at most this many pages (or files: a
-    # safety cap), and spends at most this much on writing the guide where the model's price is
-    # known (migration 0136 raised the old default, 20).
+    # safety cap; migration 0136 raised the old default, 20).
     max_pages: int = Field(500, ge=1, le=1000, strict=True)
-    max_usd: float = Field(0.5, gt=0, le=100, allow_inf_nan=False)
-    # A repository's code files new to its guide a learning reads at most, the
-    # most central first - the cap that holds where no price is known (a CLI, a plan); 0: no
-    # guide to its code, its docs' and the free scan only.
+    # A repository's code files new to its guide a learning reads at most, the most central
+    # first; 0: no guide to its code, its docs' and the free scan only.
     max_code_files: int = Field(100, ge=0, le=1000, strict=True)
     # A cheaper model it learns with; None: its own.
     learn_with: LearnWith | None = None
@@ -1669,7 +1664,7 @@ class SkillNeeds(BaseModel):
     groups: list[str]
     mcp: list[str]
     unknown: list[str]
-    # Each group's tools: a role holding one of them has the group.
+    # Each group's tools: an agent holding one of them has the group.
     tools: dict[str, list[str]]
 
 
@@ -1680,13 +1675,13 @@ class SkillOut(SkillFound):
     # The stored copy, which no agent writes.
     folder: str
     scripts_run_unasked: bool
-    # Off on the Tools page, it is given to no role.
+    # Off on the Tools page, no agent sees it.
     enabled: bool
 
     @computed_field
     @property
     def needs(self) -> SkillNeeds:
-        """What its `allowed-tools` asks of a role (`app.extensions.skills.needs`)."""
+        """What its `allowed-tools` asks of an agent (`app.extensions.skills.needs`)."""
         found = skill_needs(self.text)
         return SkillNeeds.model_validate(
             {**found, "tools": {group: list(SKILL_GROUPS[group]) for group in found["groups"]}}
@@ -1732,7 +1727,7 @@ class SkillIn(BaseModel):
     scripts_run_unasked: bool = True
     # The preview's sum: when sent, what is added must still be what was shown.
     sha256: str | None = Field(default=None, max_length=64)
-    # The user's yes to replacing the skill of its name: the roles that have it keep it.
+    # The user's yes to replacing the skill of its name.
     replace: bool = False
 
 
@@ -1971,7 +1966,7 @@ class LearnedPage(BaseModel):
 
 class LearnedCode(BaseModel):
     """What a repository's code came to - its files scanned (no model) and their
-    names, its code files ranked for the guide, those in it, those read and left for the money,
+    names, its code files ranked for the guide, those in it, those read and left for the next,
     and what stopped the reading (None: nothing - all of them are in)."""
 
     scanned: int
@@ -1998,14 +1993,10 @@ class Learned(BaseModel):
     pages: list[LearnedPage]
     # Pages and files left unread for its page limit or its tries.
     unread: int = 0
-    # How many of the pages read the guide was written from (the money limit, the size).
+    # How many of the pages read the guide was written from.
     guide_from: int
-    # Characters of the pages read that are in none of its sections yet (its money limit): what
-    # Learn more writes.
+    # Characters of the pages read that are in none of its sections yet: what Learn more writes.
     left: int = 0
-    # The money limit paid for one request only (no section and the map): what it is to be
-    # raised to at least, in USD, to read further. None: it was not short.
-    short: float | None = None
     # None: not known (no price, or a plan or a CLI).
     cost: LearnedCost | None
     # How many of the guide's entries have each label (official, single source, unsure).
@@ -2113,7 +2104,6 @@ class RoleOut(Out):
     instructions: str
     tools: list[str]
     builtin: bool
-    created_by_agent: bool
 
     provider_id: str | None
     model_id: str | None
@@ -2142,8 +2132,6 @@ class RoleOut(Out):
     max_effort: Effort | None
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: list[str]
-    # The skills (their names) its agents are given.
-    skills: list[str]
     # Also offered to a Claude Code or Copilot Lead as one of its own sub-agents.
     inside_cli: bool
     # The knowledge it uses ("full": an expert in it), with each one's topic and project.
@@ -2216,8 +2204,6 @@ class RolePatch(BaseModel):
     max_effort: Effort | None = None
     # The names of the MCP servers the role may use; left out: kept.
     mcp: list[str] | None = Field(default=None, max_length=200)
-    # The names of the skills its agents are given; left out: kept.
-    skills: list[str] | None = Field(default=None, max_length=200)
     # Left out: kept.
     inside_cli: bool | None = None
 
@@ -3447,12 +3433,9 @@ class RecordRow(BaseModel):
 
 
 class SkillRecordRow(RecordRow):
-    """A row of the agents given one skill (`app.teams.record.rows` by_skill), and how many of them
-    read it whole, and how many were given it whole in their brief; the rest only had it."""
+    """A row of the agents that read one skill (`app.teams.record.rows` by_skill)."""
 
     skill: str
-    used: int
-    in_brief: int
 
 
 class RecordOut(BaseModel):
@@ -3616,7 +3599,7 @@ class BacklogDecideIn(BaseModel):
 
 
 class BacklogDrafter(BaseModel):
-    """Who "Write it with the Hive keeper" asks (`api.backlog._drafter`): its provider and
+    """Who "Split into tasks" asks (`api.backlog._drafter`): its provider and
     model (None: its default), or why nobody is asked now."""
 
     why: str | None
@@ -3633,7 +3616,7 @@ class BacklogDraftIn(BaseModel):
 
 class DraftStory(BaseModel):
     title: str
-    # Short lines the Hive keeper would have its notebook keep.
+    # Short lines its notebook is to keep.
     notes: list[str] = []
     tasks: list[BacklogTaskIn]
 

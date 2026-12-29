@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, editRole, openFreshConversation, rail } from './helpers'
+import { contrasts, openFreshConversation, rail } from './helpers'
 import { SKILL_DIR } from './paths.mjs'
 
 /** A skill's folder of the user's, made afresh. */
@@ -15,7 +15,7 @@ function skillFolder(name: string, files: Record<string, string>) {
   return folder
 }
 
-test('a skill is added on the Tools page and taught to a role in its panel there, and the Lead adds another', async ({
+test('a skill added on the Tools page is open to every agent, its jar says who read it, and the Lead adds another', async ({
   page,
 }) => {
   const tidy = skillFolder('tidy', {
@@ -28,10 +28,7 @@ test('a skill is added on the Tools page and taught to a role in its panel there
   skillFolder('plain', { 'SKILL.md': '---\nname: plain\ndescription: Say it plainly.\n---\nShort words.\n' })
   await openFreshConversation(page)
 
-  // 0.1.0-ui: the role's servers and skills say "on Tools →"; the Tools page's Skills tab is where the store is.
-  await page.getByRole('button', { name: 'Agents', exact: true }).click()
-  await editRole(page, 'Coder', 'Tools')
-  await page.getByRole('button', { name: 'on Tools →' }).click()
+  await rail(page, 'Tools').click()
   await page.getByRole('tab', { name: /^Skills/ }).click()
   const skills = page.getByRole('tabpanel', { name: /^Skills/ })
   await expect(skills).toBeVisible()
@@ -52,26 +49,19 @@ test('a skill is added on the Tools page and taught to a role in its panel there
   await skills.getByText('Show scripts/check.py').click()
   await expect(skills.getByText("print('ok')")).toBeVisible()
   await skills.getByRole('button', { name: 'Add skill' }).click()
-  // Kept: its jar, open, known to no role yet; its SKILL.md beside its files - the .env was not copied.
+  // Kept: its jar, open, read by no one yet; its SKILL.md beside its files - the .env was not copied.
   const jar = skills.getByRole('button', { name: /^Tidy/ })
   await expect(jar).toHaveAttribute('aria-expanded', 'true')
-  await expect(jar).toContainText('No one knows it yet')
+  await expect(jar).toContainText('Not read lately')
   const panel = skills.getByRole('region', { name: 'Keep changes small.' })
   await panel.getByRole('button', { name: 'Read it' }).click()
   await expect(panel.getByText(/Write the least code that works\./)).toBeVisible()
   await expect(panel.getByText('LICENSE, SKILL.md, scripts/check.py')).toBeVisible()
 
-  // The Coder is taught it there, saved at once; the panel says what it asks for, and the role lists it.
+  // Nobody is asked who should have it; the panel says what it asks for.
   await expect(panel.getByText('read files', { exact: true })).toBeVisible()
-  await panel.getByRole('button', { name: /^Coder/ }).click()
-  await expect(panel.getByRole('button', { name: /^Coder/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(jar).toContainText('Coder')
+  await expect(panel.getByRole('button', { name: /Coder/ })).toHaveCount(0)
   expect((await skills.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-  await page.getByRole('button', { name: 'Agents', exact: true }).click()
-  await editRole(page, 'Coder', 'Tools')
-  await expect(
-    page.getByRole('complementary', { name: 'Role Coder' }).getByRole('button', { name: 'tidy, on the Tools page' }),
-  ).toBeVisible()
 
   // The Lead adds one: no card (0.2.1's k-ag-kartsiz) - it goes to Full auto's judge (switched off as the e2e app
   // starts: it is added, and its row says so).
@@ -81,9 +71,19 @@ test('a skill is added on the Tools page and taught to a role in its panel there
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chat.getByText('The skill is added.')).toBeVisible()
   await expect(chat.getByText('Add this skill?')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Agents', exact: true }).click()
-  await editRole(page, 'Coder', 'Tools')
-  await expect(
-    page.getByRole('complementary', { name: 'Role Coder' }).getByRole('button', { name: 'plain, on the Tools page' }),
-  ).toBeVisible()
+
+  // The Lead reads the first one, given to nobody: a bee on its jar, and the panel says so.
+  await page.getByLabel('Message', { exact: true }).fill('read the tidy skill')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat.getByText('The skill is read.')).toBeVisible()
+  await rail(page, 'Tools').click()
+  await page.getByRole('tab', { name: /^Skills/ }).click()
+  await expect(skills.getByRole('button', { name: /^Plain/ })).toContainText('Not read lately')
+  await expect(jar).toContainText('Orchestrator')
+  await jar.click()
+  await expect(panel.getByText(/Read in 1 job in the last 30 days: Orchestrator 1\./)).toBeVisible()
+  // Turned off, it is empty and no agent sees it.
+  await panel.getByRole('button', { name: 'Turn off' }).click()
+  await expect(jar).toContainText('Turned off')
+  await expect(panel.getByText('It is turned off: no agent sees it.')).toBeVisible()
 })

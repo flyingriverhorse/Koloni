@@ -65,11 +65,14 @@ def shown_steps(said: object) -> list[dict]:
     and `why` only where they were written."""
     steps = []
     for one in said[:READ_MOST] if isinstance(said, list) else ():
+        if isinstance(one, str):
+            one = {"step": one}
         if not isinstance(one, dict):
             continue
         status, after = one.get("status"), one.get("after")
         step: dict = {
-            "step": _words(str(one.get("step") or "")),
+            # (haiku writes the words under another name at times)
+            "step": _words(str(one.get("step") or one.get("title") or one.get("text") or "")),
             "status": status if status in (*PLAN_STATUSES, LEFT_OUT) else "pending",
         }
         if own := number(one.get("id")):
@@ -167,9 +170,14 @@ def _ordered(steps: list[dict]) -> None:
 
 def begun_anew(steps: list[dict], before: list[dict]) -> bool:
     """Whether these steps are a new list: there was one, and none of them has the words of one of
-    its steps, or none at all."""
+    its steps, or none at all. One with nothing left to do is no new list: work does not begin done
+    (seen live: haiku's last call had the same steps in other words)."""
     old = {_same(one["step"]) for one in before} | {""}
-    return bool(before) and not any(_same(one["step"]) in old for one in steps)
+    return (
+        bool(before)
+        and any(one["status"] not in OVER for one in steps)
+        and not any(_same(one["step"]) in old for one in steps)
+    )
 
 
 def nobodys(given: list[dict], before: list[dict], approved: dict[int, str]) -> bool:

@@ -1,5 +1,6 @@
 import { titleOf } from '../agents/agentStatus'
-import type { Role, Skill, SkillRecordRow } from '../api/types'
+import type { Skill, SkillRecordRow } from '../api/types'
+import { count } from './paste'
 
 /** A skill's name as its jar says it: words, not a folder's name. (Its name as it is stands in its panel.) */
 export const readable = (name: string) => {
@@ -17,27 +18,27 @@ export const fromOf = (source: string) => {
   return repo ? `from ${repo[1]} on GitHub` : source.startsWith('uploaded') ? source : `from ${source}`
 }
 
-/** Two names, or one and how many more. */
-export const namesOf = (roles: Role[]) =>
-  roles.length > 2
-    ? `${titleOf(roles[0].name)} and ${roles.length - 1} more`
-    : roles.map(role => titleOf(role.name)).join(', ')
-
-/** The last 30 days in a line, from its rows of the record: given, read, or whole in the brief. */
-export function lately(rows: SkillRecordRow[]) {
-  const sum = (key: 'agents' | 'used' | 'in_brief') => rows.reduce((all, row) => all + row[key], 0)
-  const [jobs, read, brief] = [sum('agents'), sum('used'), sum('in_brief')]
-  if (jobs === 0) return 'No agent had it in the last 30 days.'
-  const whole = brief ? ` Given in full in the brief in ${brief}.` : ''
-  return `Read in ${read} of ${jobs} ${jobs === 1 ? 'job' : 'jobs'} in the last 30 days.${whole}`
+/** Who read a skill in the last 30 days, by its rows of the record: each role and in how many jobs, the most first. */
+export function readersOf(rows: SkillRecordRow[]): [role: string, jobs: number][] {
+  const jobs = new Map<string, number>()
+  for (const { role_name, agents } of rows) jobs.set(role_name, (jobs.get(role_name) ?? 0) + agents)
+  return [...jobs]
+    .map(([name, many]): [string, number] => [titleOf(name), many])
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
 
-/** A skill that is ready to add: where it is, what it does for you, and the role it is good for. */
+/** The last 30 days in a line: who read it, and in how many jobs. */
+export function lately(rows: SkillRecordRow[]) {
+  const readers = readersOf(rows)
+  if (readers.length === 0) return 'Not read lately.'
+  const jobs = readers.reduce((all, [, many]) => all + many, 0)
+  return `Read in ${count(jobs, 'job')} in the last 30 days: ${readers.map(([role, many]) => `${role} ${many}`).join(', ')}.`
+}
+
+/** A skill that is ready to add: where it is, and what it does for you. */
 export interface ReadySkill {
   name: string
   want: string
-  /** The role's name, as KOLONİ has it built in. */
-  role: string
 }
 
 // shortcut: read as the branch is that day (and shown whole before it is added); to offer one commit only, write
@@ -46,13 +47,13 @@ const AT = ''
 export const addressOf = (ready: ReadySkill) =>
   `https://github.com/obra/superpowers/tree/main/skills/${ready.name}${AT}`
 
-/** From obra/superpowers (MIT). None that plans or decides: given to the Orchestrator, it would do so in your place. */
+/** From obra/superpowers (MIT). None that plans or decides: the Orchestrator reads them too, and would do so in your place. */
 export const READY_SKILLS: ReadySkill[] = [
-  { name: 'test-driven-development', want: 'Writes the test first, then the code', role: 'Coder' },
-  { name: 'requesting-code-review', want: 'Has its work looked at before calling it done', role: 'Coder' },
-  { name: 'receiving-code-review', want: 'Checks whether a remark is right before acting on it', role: 'Coder' },
-  { name: 'systematic-debugging', want: 'Finds why something broke before anything is changed', role: 'Debugger' },
-  { name: 'verification-before-completion', want: 'Runs the check before it says “it works”', role: 'Tester' },
+  { name: 'test-driven-development', want: 'Writes the test first, then the code' },
+  { name: 'requesting-code-review', want: 'Has its work looked at before calling it done' },
+  { name: 'receiving-code-review', want: 'Checks whether a remark is right before acting on it' },
+  { name: 'systematic-debugging', want: 'Finds why something broke before anything is changed' },
+  { name: 'verification-before-completion', want: 'Runs the check before it says “it works”' },
 ]
 
 /** Whether two names are one skill's (extensions/skills.py `named`: whatever the case). */

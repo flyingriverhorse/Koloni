@@ -1,19 +1,18 @@
-"""Slice 45's acceptance set, the backend's part: skills for roles. Written before the code.
+"""Slice 45's acceptance set, the backend's part: skills, every agent's since 0.2.4.
 
 A skill is a folder in the shape Claude Code reads: a SKILL.md (name and description up top, the
 instructions below) and files beside it. KOLONİ keeps its own copy: taken from a folder the user
-names (secrets are not copied), or added by the Lead only through a card the user approves. A role
-is given skills; its agents are told each one's name and line, and read the whole of one with
-`use_skill`. A skill's own scripts run without asking once the user gave that leave, and only
-they; the stored copy is never a place an agent can write.
+names (secrets are not copied), or added by an agent the user asked. Every agent is told the name
+and line of each that is switched on, and reads the whole of one with `use_skill`. A skill's own
+scripts run without asking once the user gave that leave, and only they; the stored copy is never a
+place an agent can write.
 
 Contract:
 - `POST /api/skills` {"folder": str} from the app's own page → 201 `SkillOut` {id, name,
   description, source, license (its LICENSE's first line, or None), folder (the stored copy),
   files, scripts, scripts_run_unasked (default true)}; `GET /api/skills`.
-- `RolePatch.skills` / `RoleOut.skills`: the names of the role's skills.
 - Tools: `use_skill {name}`; `run_skill_script {skill, script}` (a path inside the skill);
-  `add_skill {folder, roles}`, on no card (0.2.1): at Full auto the judge looks first.
+  `add_skill {folder}`, on no card (0.2.1): at Full auto the judge looks first.
 """
 
 import json
@@ -22,18 +21,14 @@ from pathlib import Path
 
 import pytest
 
+from app.agent.skills_mixin import SEEN_BY
 from app.extensions import skills
-from app.shapes.schemas import RoleOut
 from app.shell.command_facts import SKILL_ASKED
-
-if "skills" not in RoleOut.model_fields:
-    pytest.skip("slice 45 is not built yet", allow_module_level=True)  # written before the code
-
-from tests.fakes import Script, ScriptedExecutor  # noqa: E402
-from tests.test_chat_flow import text  # noqa: E402
+from tests.fakes import Script, ScriptedExecutor
+from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judged, judging  # noqa: F401
-from tests.test_spawn import begin, call, role_id, spawn, step  # noqa: E402
+from tests.test_spawn import begin, call, spawn, step
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 SKILL_MD = (
@@ -59,14 +54,6 @@ def add(client, folder):
     return made.json()
 
 
-def give(client, role, *skills):
-    changed = client.patch(
-        f"/api/roles/{role_id(client, role)}", json={"skills": list(skills)}, headers=ORIGIN
-    )
-    assert changed.status_code == 200, changed.text
-    return changed.json()
-
-
 def test_a_skill_is_copied_from_a_folder_with_its_licence_and_without_secrets(
     make_client, skill_dir
 ):
@@ -85,7 +72,7 @@ def test_a_skill_is_copied_from_a_folder_with_its_licence_and_without_secrets(
     assert listed["description"] == "Keep changes small and plain."
 
 
-def test_a_role_s_agents_are_told_its_skills_by_name_and_read_one_whole_on_asking(
+def test_every_agent_is_told_the_skills_by_name_and_reads_one_whole_on_asking(
     make_client, wait_run, project_dir, skill_dir
 ):
     client, model = make_client(
@@ -98,21 +85,19 @@ def test_a_role_s_agents_are_told_its_skills_by_name_and_read_one_whole_on_askin
         ]
     )
     add(client, skill_dir)
-    assert give(client, "Coder", "tidy")["skills"] == ["tidy"]
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    coder_first = model.calls[1]
-    told = json.dumps(coder_first)
-    assert "tidy" in told and "Keep changes small and plain." in told
-    assert "SECRET-BODY" not in told  # the whole of it only on asking
-    assert "use_skill" in json.dumps(model.tool_args[1])
+    lead, coder = (model.calls[at][0]["content"] for at in (0, 1))
+    for told in (lead, coder):
+        assert "\n- tidy: Keep changes small and plain." in told, told[-600:]
+        assert "SECRET-BODY" not in told  # the whole of it only on asking
+    assert skills.HANDED_ON in lead  # (it opens others: what to leave out of their tasks)
+    assert all("use_skill" in json.dumps(model.tool_args[at]) for at in (0, 1))
     results = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "use_skill"}
     assert "SECRET-BODY" in results["c1"]["result"]
     assert results["c2"]["status"] in ("failed", "denied") and "SECRET-BODY" not in (
         results["c2"]["result"] or ""
     )
-    # The Lead has no skills: it is not told of this one.
-    assert "Keep changes small and plain." not in json.dumps(model.calls[0])
 
 
 def test_a_skill_s_own_script_runs_without_asking_once_given_leave_and_nothing_else_does(
@@ -128,7 +113,6 @@ def test_a_skill_s_own_script_runs_without_asking_once_given_leave_and_nothing_e
         executor=executor,
     )
     skill = add(client, skill_dir)
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")  # every other command would be asked
     snap = wait_run(client, cid, run_id)
     assert len(executor.started) == 1
@@ -160,7 +144,6 @@ def test_without_that_leave_a_skill_s_script_is_judged(
         f"/api/skills/{skill['id']}", json={"scripts_run_unasked": False}, headers=ORIGIN
     )
     assert changed.status_code == 200, changed.text
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "refused" and executor.started == []
@@ -207,7 +190,7 @@ def test_words_of_another_project_or_not_typed_are_not_told_to_the_judge_as_thei
 
         monkeypatch.setattr(OutsideMixin, "_file_asked", fine)
     steps = [
-        step(call("add_skill", {"folder": str(skill_dir), "roles": ["Lead"]}, "k1")),
+        step(call("add_skill", {"folder": str(skill_dir)}, "k1")),
         text("added"),
         step(call("run_skill_script", {**TITLE, "args": [".env", str(tmp_path / "x")]}, "s1")),
         text("could not"),
@@ -256,7 +239,6 @@ def test_a_script_s_own_place_in_the_store_is_no_fact_for_the_judge(
     skill = add(client, skill_dir)
     off = {"scripts_run_unasked": False}
     assert client.patch(f"/api/skills/{skill['id']}", json=off, headers=ORIGIN).is_success
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     assert asked.kinds(asked[0]) == ["skill"], asked.facts
@@ -293,7 +275,6 @@ def test_a_script_handed_arguments_is_judged_as_any_command_whatever_the_box_say
     if not ticked:
         off = {"scripts_run_unasked": False}
         assert client.patch(f"/api/skills/{skill['id']}", json=off, headers=ORIGIN).is_success
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "refused" and executor.started == [], ran
@@ -330,7 +311,7 @@ def test_a_skill_added_as_the_user_asked_is_told_so_to_the_judge_in_another_chat
     executor = ScriptedExecutor([])
     script = step(call("run_skill_script", {**TITLE, "args": ["a title; rm -rf ."]}, "s1"))
     steps = [
-        step(call("add_skill", {"folder": str(skill_dir), "roles": ["Lead"]}, "k1")),
+        step(call("add_skill", {"folder": str(skill_dir)}, "k1")),
         text("added"),
         *([script, text("could not")] * 2),
     ]
@@ -379,7 +360,6 @@ def test_a_skill_s_script_is_handed_its_arguments_with_no_shell_and_within_the_l
         executor=executor,
     )
     skill = add(client, skill_dir)
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     at = str(Path(skill["folder"], "scripts/check.py"))
@@ -401,7 +381,7 @@ def test_the_lead_adds_a_skill_on_full_autos_judges_word(
     make, held = judged(judging, [said("fine", "The user asked for it.")])
     client, _model = make(
         [
-            step(call("add_skill", {"folder": str(skill_dir), "roles": ["Coder"]}, "k1")),
+            step(call("add_skill", {"folder": str(skill_dir)}, "k1")),
             text("added"),
         ]
     )
@@ -409,9 +389,7 @@ def test_the_lead_adds_a_skill_on_full_autos_judges_word(
     snap = wait_run(client, cid, run_id)
     assert snap["questions"] == [] and len(held["judge"].calls) == 1
     assert [s["name"] for s in client.get("/api/skills").json()] == ["tidy"]
-    coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
-    assert coder["skills"] == ["tidy"]
-    assert snap["tool_calls"][0]["result"] == 'added the skill "tidy" and given to Coder.'
+    assert snap["tool_calls"][0]["result"] == f'added the skill "tidy"{SEEN_BY}'
 
 
 def test_the_stored_copy_is_no_place_an_agent_writes(make_client, wait_run, project_dir, skill_dir):

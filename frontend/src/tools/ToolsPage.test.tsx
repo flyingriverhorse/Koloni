@@ -63,6 +63,7 @@ const ALL = {
   ...Object.fromEntries(ROLE_TOOLS.map(tool => [tool.name, true])),
   read_attachment: true,
   recall_output: true,
+  learn_source: true,
   computer: true,
   computer_light: true,
 }
@@ -88,7 +89,12 @@ test('KOLONİ’s tools: a scene for each thing they do, one always open; every 
     seen.push(...items.map(item => item.querySelector('b')!.textContent!))
   }
   expect(seen.sort()).toEqual(
-    [...ROLE_TOOLS.map(tool => tool.label), 'Read attached files', 'Read earlier output again'].sort(),
+    [
+      ...ROLE_TOOLS.map(tool => tool.label),
+      'Read attached files',
+      'Read earlier output again',
+      'Learn a source from the chat',
+    ].sort(),
   )
   // the groups of a role's Tools tab are named where a scene holds more than one
   const together = listOf('Work together')
@@ -267,10 +273,7 @@ test('three tabs: a tablist the arrow keys move along, one tab stop; picked open
   ).toEqual([0, -1, -1])
   await userEvent.keyboard('{End}')
   expect(screen.getByRole('tab', { name: /^Skills/ })).toHaveAttribute('aria-selected', 'true')
-  // from Ctrl+K or a role: a skill opens Skills, a server Servers with its panel open; one for a tab not there, Servers
-  cleanup()
-  render(page('skill:none'))
-  expect(screen.getByRole('tab', { name: /^Skills/ })).toHaveAttribute('aria-selected', 'true')
+  // from Ctrl+K or a role: a server opens Servers with its panel open; one for a tab not there, Servers
   cleanup()
   render(page('s1'))
   expect(screen.getByRole('tab', { name: /^Servers/ })).toHaveAttribute('aria-selected', 'true')

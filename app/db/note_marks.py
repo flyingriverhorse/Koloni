@@ -10,10 +10,6 @@ class NoteMarks:
     blocks: Mapped[dict | None]
 
     @property
-    def chat_role(self) -> dict | None:
-        return (self.blocks or {}).get("chat_role") if self.role == "koloni" else None
-
-    @property
     def question(self) -> dict | None:
         """KOLONİ's note or line of a sub-agent's question to the Orchestrator - its part, the
         question, its Talk row and how it ended (`lead_questions._mark`) -, for the page alone:
@@ -31,6 +27,18 @@ class NoteMarks:
         """On KOLONİ's note of how a command ended that went on after its answer
         (`LongCommandMixin`): its line. None for every other."""
         return (self.blocks or {}).get("command_over") if self.role == "agent" else None
+
+    @property
+    def learning(self) -> dict | None:
+        """On KOLONİ's line of a source learned from the chat (`LearnMixin`): which knowledge, how
+        it stands, and whether Undo still takes it out. None for every other."""
+        mark = (self.blocks or {}).get("learning") if self.role == "koloni" else None
+        return mark and {**mark, "undo": bool(mark.get("stamp"))}
+
+    @property
+    def learning_over(self) -> str | None:
+        """On KOLONİ's note of how such a learning ended: its topic. None for every other."""
+        return (self.blocks or {}).get("learning_over") if self.role == "agent" else None
 
     @property
     def memory(self) -> list[str] | None:

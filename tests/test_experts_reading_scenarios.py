@@ -8,7 +8,6 @@ import asyncio
 import json
 import os
 from datetime import UTC, datetime
-from types import SimpleNamespace
 
 import pytest
 
@@ -134,14 +133,18 @@ def test_a_topic_is_no_name_windows_keeps_for_a_device(topic):
         known(topic=topic)
 
 
-def test_the_guide_is_asked_once_capped_and_only_once_the_money_limit_pays(
-    monkeypatch, project_dir
-):
-    site = Site(monkeypatch, {f"{SITE}/robots.txt": OPEN})
-    price = SimpleNamespace(input=3.0, output=15.0, currency="USD")
-    with pytest.raises(knowledge.LearnError, match="money limit"):
-        learn(project_dir, known(max_usd=0.01), price=price)
-    assert site.asked == []  # (a limit that pays for no guide reads nothing)
+@pytest.mark.parametrize("asked", ["GUIDE_ASKED", "MAP_ASKED", "CODE_ASKED", "CODE_MAP_ASKED"])
+def test_a_guide_says_what_the_documents_tell_not_what_the_name_is(asked):
+    """A shop's printing rules, kept under their folder's name, came back as "It does not mention
+    kivi-iki" and four parts of "No entries"."""
+    told = getattr(knowledge, asked).format(topic="kivi-iki")
+    assert told.count("kivi-iki") == 1
+    assert 'kept under the name "kivi-iki", which may be only a folder\'s name' in told
+    assert "even where it never mentions that name" in told
+    assert "leave out a part you have nothing for" in told
+
+
+def test_the_guide_is_asked_once_and_capped(project_dir):
     (project_dir / "api.md").write_text("pay()", encoding="utf-8")
     _record, asked = learn(project_dir, known("api.md"))
     assert asked[0][0]["content"].startswith("You are asked one thing: to write a short guide")
@@ -179,7 +182,7 @@ def test_a_folder_read_whole_is_old_once_a_file_comes_or_goes_and_its_pages_stay
 def test_a_role_of_any_tiles_can_be_an_expert_and_gets_lookup_and_learn_ticked(client, project_dir):
     # k-uzman-kutucuk: "an expert reads only" is gone - its tiles alone say what it may do.
     kid = expert(client, project_dir, EXPERT)["knowledge_id"]
-    for more in ("http_request", "spawn_agent", "create_role", "notify"):
+    for more in ("http_request", "spawn_agent", "notify"):
         role = client.post(
             "/api/roles",
             headers=OWN,

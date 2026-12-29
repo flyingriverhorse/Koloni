@@ -1,9 +1,11 @@
 import { expect, type Page, test } from './fixtures'
-import { OWN, contrasts, dropKnowledge, e2eProject, openFreshConversation, shot } from './helpers'
+import { OWN, contrasts, dropKnowledge, dropRole, e2eProject, openFreshConversation, shot } from './helpers'
 
-// K-bilgi part 1: the project's Knowledge page from the rail - a card for each knowledge, the ready experts' (every project's)
-// too, a card opened to its tabs, and "+ Add knowledge" in one window that adds to this project. What a spec makes it takes away.
+// K-bilgi part 1: the project's Knowledge page from the rail - a card for each knowledge,
+// a card opened to its tabs, and "+ Add knowledge" in one window that adds to this project. What a spec makes it takes away.
 test.afterEach(async ({ request }) => {
+  await dropRole(request, 'MLflow expert')
+  await dropKnowledge(request, 'MLflow')
   await dropKnowledge(request, 'Tomli')
   await dropKnowledge(request, 'KOLONİ guide')
 })
@@ -16,10 +18,16 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
     await openFreshConversation(page)
+    const pid = await e2eProject(page)
+    const expert = {
+      project_id: pid,
+      role: { name: 'MLflow expert', tools: ['read_file'] },
+      knowledge: { topic: 'MLflow', sources: ['docs/'] },
+    }
+    expect((await page.request.post('/api/roles/experts', { headers: OWN, data: expert })).ok()).toBe(true)
     await page.getByRole('button', { name: 'Memory', exact: true }).click()
     await page.getByRole('tab', { name: /^Sources/ }).click()
     const mlflow = page.getByRole('article', { name: 'MLflow' })
-    await expect(mlflow).toContainText('every project')
     await expect(mlflow.getByRole('checkbox', { name: 'MLflow expert full' })).toBeChecked()
     await mlflow.getByRole('button', { name: /MLflow/ }).click()
     await expect(mlflow.getByRole('tablist', { name: 'MLflow' })).toBeVisible()
@@ -48,7 +56,6 @@ for (const theme of ['light', 'dark'] as const) {
     await roles.getByRole('checkbox', { name: 'Coder' }).click()
     await expect(roles).toContainText('no role yet')
     // This project's, not every project's.
-    const pid = await e2eProject(page)
     const listed = (await (await page.request.get(`/api/projects/${pid}/knowledge`, { headers: OWN })).json()) as {
       project_id: string | null
       knowledge: { topic: string }
@@ -57,8 +64,8 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// KOLONİ's own guide: one click adds it - its source names only KOLONİ's docs/ - and nothing is learned until Learn, which
-// asks for a model as any knowledge's does (it costs model calls).
+// KOLONİ's own guide: one click adds it - its source names only KOLONİ's docs/ - and nothing is learned until Learn (it
+// costs model calls), which no role's use and no model chosen hold back.
 test('KOLONİ’s own guide is added in one click and learns only on Learn', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openFreshConversation(page)
@@ -77,8 +84,5 @@ test('KOLONİ’s own guide is added in one click and learns only on Learn', asy
   expect(kept.knowledge.sources).toEqual(['koloni-guide:'])
   expect(kept.state.learning).toBe(false)
   expect(kept.state.learned).toBeNull()
-  // No role uses it and it names no model: Learn says to choose one, and nothing starts.
-  await guide.getByRole('button', { name: 'Learn', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('choose a model')
-  await expect(guide).toContainText('not learned')
+  await expect(guide.getByRole('button', { name: 'Learn', exact: true })).toBeEnabled()
 })

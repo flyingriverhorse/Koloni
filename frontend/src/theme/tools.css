@@ -807,10 +807,11 @@ button:hover .jar-top {
   align-items: center;
   width: calc(100px * var(--jar));
   height: calc(62px * var(--jar));
-  padding: 0 3px;
+  padding: 0 2px;
   background: var(--jar-paper);
   color: var(--jar-ink);
-  font-size: var(--text-note);
+  /* (A small jar's 11px: "development" stays on one line.) */
+  font-size: calc(8px + 4px * var(--jar));
   font-weight: var(--weight-title);
   line-height: 1.2;
 }
@@ -823,7 +824,7 @@ button:hover .jar-top {
   overflow-wrap: anywhere;
 }
 
-/* Under it, on the board's edge: who knows it, or how it stands. */
+/* Under it, on the board's edge: who read it lately, or how it stands. */
 .jar-edge {
   position: absolute;
   inset: auto 0 0;
@@ -845,7 +846,7 @@ button:hover .jar-top {
   text-underline-offset: 4px;
 }
 
-/* One added a moment ago is filled; a role taught it a moment ago sends its bee. */
+/* One added a moment ago is filled. */
 .jar-poured {
   transform-origin: 65px 162px;
   animation: jar-poured 1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
@@ -854,17 +855,6 @@ button:hover .jar-top {
 @keyframes jar-poured {
   from {
     transform: scaleY(0);
-  }
-}
-
-.jar-guest {
-  animation: jar-guest 0.6s ease-out;
-}
-
-@keyframes jar-guest {
-  from {
-    opacity: 0;
-    transform: translate(60px, -50px);
   }
 }
 
@@ -945,68 +935,6 @@ button:hover .jar-top {
 .skill-read p {
   margin: 0 0 8px;
   font-size: var(--text-note);
-}
-
-.skill-who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.skill-role {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.skill-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 13px 4px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 99px;
-  background: none;
-  color: var(--text-soft);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.skill-pill:hover {
-  border-color: var(--text);
-}
-
-.skill-pill:disabled {
-  border-style: dashed;
-  color: var(--muted);
-  cursor: default;
-}
-
-.skill-pill .bee {
-  flex: none;
-  width: 20px;
-  height: 16px;
-  filter: grayscale(1);
-  opacity: 0.45;
-}
-
-.skill-pill[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-  font-weight: var(--weight-strong);
-}
-
-.skill-pill[aria-pressed='true'] .bee {
-  filter: none;
-  opacity: 1;
-}
-
-.skill-not {
-  color: var(--warn);
 }
 
 .skill-scripts legend {
@@ -1276,6 +1204,7 @@ button:hover .jar-top {
     --jar: 0.76;
     --jar-wide: 108px;
     --row: 220px;
+    max-height: none; /* (only the page scrolls) */
     gap: 0;
     padding: 0;
   }
@@ -1293,7 +1222,6 @@ button:hover .jar-top {
   }
 
   .jar-poured,
-  .jar-guest,
   .plant-grows,
   .plant-bee,
   .plant-bee .bee-wing {

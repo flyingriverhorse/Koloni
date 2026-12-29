@@ -43,11 +43,10 @@ from app.teams.discussion import (
 )
 from app.teams.roles import (
     closed,
+    effective_tools,
     find_role,
-    list_roles,
     named_role,
     on_record_as,
-    role_tools,
     title_of,
 )
 from app.teams.team import Would, would_run
@@ -193,15 +192,13 @@ class DiscussionsMixin:
             opened = self._opened_this_turn(session, ctx.run_id)
             named = self._named(session, ctx.run_id)
             # (Those it may invite now: as spawn_agent's list.)
-            role_names = ", ".join(
-                title_of(r.name) for r in list_roles(session, ctx.cid) if not closed(r, named)
-            )
+            role_names = self._roles_to_open(session, ctx)
             here = {c.name.casefold(): c for c in self._ctxs.values() if c.run_id == ctx.run_id}
             # Every invitation is checked before anything is opened or written down.
             plans: list[tuple] = []
             for name in invited:
                 # (an agent or a role of the user's own by that title first: as `named_role`)
-                if name.casefold() not in here and find_role(session, name, ctx.cid) is None:
+                if name.casefold() not in here and find_role(session, name) is None:
                     name = on_record_as(name)
                 if name.casefold() == ctx.name.casefold():
                     raise ToolError("leave yourself out of `with`: you take part yourself")
@@ -213,7 +210,7 @@ class DiscussionsMixin:
                 role = self._discuss_role(session, ctx, name, here, role_names, named)
                 new = sum(1 for _known, spec in plans if spec is not None)
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
-                tools = role_tools(session, role, self._caps(ctx))
+                tools = effective_tools(role.tools, self._caps(ctx))
                 would = would_run(session, role, conversation, tools=tools)
                 provider, model_name = would.provider, would.model_id
                 self._discuss_on(session, ctx, role, would)
@@ -344,7 +341,7 @@ class DiscussionsMixin:
         named: frozenset[str],
     ) -> Role:
         """`_discuss`: the role a new member is invited in - one there is, and may be opened."""
-        role = named_role(session, name, ctx.cid)
+        role = named_role(session, name)
         if role is not None and "spawn_agent" in self._off():
             raise ToolError(
                 f"no {role.name} can be opened without spawn_agent: {SWITCHED_OFF}. "

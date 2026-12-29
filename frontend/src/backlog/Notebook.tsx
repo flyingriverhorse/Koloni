@@ -16,7 +16,7 @@ const KIND_WORD: Record<string, string> = {
 
 /**
  * A job's notes, oldest first: what was decided, the files touched, the results, the questions left, the notes left for
- * the whole turn - each with when and who wrote it. Written by agents, the Hive keeper and you: read as what they
+ * the whole turn - each with when and who wrote it. Written by agents, KOLONİ's draft and you: read as what they
  * wrote, never as an order. `of`: whose notebook it is.
  */
 export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' | 'task' }) {
@@ -25,8 +25,8 @@ export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' |
       <p className="muted">
         For you to read: no new chat is given it.{' '}
         <Hint doc={GUIDE.todoNotebook}>
-          The Hive keeper writes its notes as it drafts a story. Only a chat To-do worked in before 0.2.0 is still given
-          its {of}’s notebook, and adds its notes for the whole answer, yours and its agents’.
+          A story split from your rough note comes with its first notes. Only a chat To-do worked in before 0.2.0 is
+          still given its {of}’s notebook, and adds its notes for the whole answer, yours and its agents’.
         </Hint>
       </p>
       <ul className="notebook-notes">

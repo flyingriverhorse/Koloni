@@ -152,7 +152,7 @@ def test_a_plan_candidate_is_offered_the_webs_reads_and_never_http_request(
     )
     with client.app.state.runner._factory() as session:
         tools = ["read_file", "web_search", "read_page", "http_request"]
-        session.add(Role(name="surveyor", tools=tools, created_by_agent=False))
+        session.add(Role(name="surveyor", tools=tools))
         session.commit()
     cid = chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
     run_id = sent(client, cid, "/candidates 2 fix the greeting with the surveyor", WISH)

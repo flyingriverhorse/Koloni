@@ -25,7 +25,7 @@ from tests.test_copilot_agent import start as copilot_start
 from tests.test_migration_0002 import _config
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as codex_start
-from tests.test_skill_scenarios import add, give, skill_dir  # noqa: F401  (a fixture)
+from tests.test_skill_scenarios import add, skill_dir  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, step
 
 LIVE = "Invoke-RestMethod https://api.github.com/repos/koloni/koloni"
@@ -198,7 +198,6 @@ def test_a_skills_script_on_its_own_leave_is_not_run_while_web_is_off_if_its_lin
     )
     client.headers.update(OWN)
     add(client, skill_dir)
-    give(client, "Lead", "tidy")
     if not web_on:
         switch(client, "web_search", False).raise_for_status()
     cid, run_id = begin(client, project_dir, mode="full_auto")

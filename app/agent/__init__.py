@@ -33,7 +33,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run.
   - `candidates_mixin`: a candidate of `/candidates` measured, and its evidence.
   - `chat_rows_mixin`: what the chat calls a role, and the turns that asked for candidates.
-  - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
+  - `rooms_mixin`: lookup and learn, a sub-agent's yes or no (no rooms are left).
   - a Reviewer's commands: `review_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
   - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`), `status_tool_mixin`;
     `at_work_mixin`: while its agents are at work;
@@ -360,7 +360,7 @@ log = logging.getLogger(__name__)
 NEW_CONVERSATION = "New conversation"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(
-    ("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS, *COMPUTER)
+    ("run_command", "run_skill_script", "learn_source", *WEB_SCHEMAS, *BROWSER_TOOLS, *COMPUTER)
 )
 CANARY_COMMANDS = frozenset(("run_command", "run_skill_script"))
 # An agent's question while a message of the user's waits behind its turn.
@@ -429,15 +429,15 @@ def _koloni_s(ws: Workspace, path: str) -> bool:
 
 
 def _kept_framed(ws: Workspace, name: str, args: dict, output: str) -> str:
-    """What read_file or search returns of another project's code a knowledge keeps
-    (`is_kept_code`) framed as data, as a fetched page is - its output, so the lines it numbers
-    stay the file's."""
-    path = args.get("path") if name in ("read_file", "search") else None
-    try:  # (by its path in the project - in a copy, through its link: `Workspace.rel`)
-        parts = ws.rel(ws.resolve(path)).split("/") if isinstance(path, str) else []
-    except (WorkspaceError, ValueError, OSError):
-        parts = []
-    return web.framed(output, knowledge.WHAT) if is_kept_code(parts[:4]) else output
+    """What read_file returns of code a knowledge keeps (`is_kept_code`), and a search with a hit in
+    what any keeps, wherever it began, framed as a fetched page is: line numbers stay the file's."""
+    hit = r"(?im)^(?:(?!:\d+: ).)*?\.koloni[\\/]knowledge[\\/]"  # (in a hit's path, not its text)
+    kept = name == "search" and re.search(hit, output) is not None
+    with contextlib.suppress(WorkspaceError, ValueError, OSError):
+        if name == "read_file" and isinstance(path := args.get("path"), str):
+            parts = Path(ws.rel(ws.resolve(path)).casefold()).parts  # (through a copy's link)
+            kept = any(is_kept_code(parts[at : at + 4]) for at in range(len(parts)))
+    return web.framed(output, knowledge.WHAT) if kept else output
 
 
 # A project's file is whoever wrote it - a cloned repository's, a downloaded one's - so
@@ -462,7 +462,6 @@ PLAIN_READS = ("read_file", "list_dir")
 PLAIN_TOOLS = (
     *WEB,
     "spawn_agent",
-    "create_role",
     "ask_user",
     "message_agent",
     "discuss",
@@ -1358,7 +1357,7 @@ class AgentRunner(
         self, session: Session, run: Run, project: Project | None, part_gone: str | None
     ) -> tuple[Role | None, list[str], str, bool]:
         """The lead's role, its tools and instructions in this turn, and whether it plans."""
-        lead = session.scalar(select(Role).filter_by(name=LEAD, chat_id=None))
+        lead = session.scalar(select(Role).where(Role.name == LEAD))
         off = tools_off(session)
         lead_tools = [tool for tool in (lead.tools if lead else ALL_TOOLS) if tool not in off]
         if project is None:  # a plain chat: what needs no folder, and so for all under it
@@ -2817,7 +2816,7 @@ class AgentRunner(
 
     def _now(self, ctx: Ctx) -> frozenset[str]:
         """This agent's tools less those switched off since it began."""
-        return frozenset(self._bounded(ctx).tools) - self._off()
+        return frozenset(ctx.tools) - self._off()
 
     def _caps(self, ctx: Ctx, off: frozenset[str] | None = None) -> tuple[str, ...]:
         """What a sub-agent this agent opens may be given at most: its own role's tiles within the
@@ -2970,6 +2969,8 @@ class AgentRunner(
 
     async def _run_call(self, ctx: Ctx, call_id: str, request: ToolCallRequest) -> tuple[str, str]:
         """Run one recorded call; returns its final status and the text for the model."""
+        # The project folder, or the working copy this agent changes files in. A plain chat
+        # has neither, and what it may call needs neither (refused below otherwise).
         ws = self._ws(ctx) if ctx.root is not None else cast(Workspace, None)
         if (read := spelled(request)) is not request:
             request = read
@@ -2978,7 +2979,6 @@ class AgentRunner(
         self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
         odd = ""
         try:
-            ctx = self._bounded(ctx)
             args = self._refuse_call(ctx, call_id, request)
             odd = unknown_arguments(request.name, args, ctx.arguments)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
@@ -3202,8 +3202,6 @@ class AgentRunner(
         looked at here (the same goes for each part after this one)."""
         if request.name == "spawn_agent":
             status, output = await self._spawn(ctx, call_id, args)
-        elif request.name == "create_role":
-            status, output = self._create_role(ctx, args)
         elif request.name == LEARN:
             status, output = await self._learn(ctx, args)
         elif request.name in (LOOKUP, "recall"):  # (one look-up, either name)
@@ -3300,7 +3298,6 @@ class AgentRunner(
             "read_attachment",
             "recall_output",
             "close_role",
-            "suggest_role",
             "note_decision",
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.
@@ -3540,7 +3537,7 @@ class AgentRunner(
         """Whether a sub-agent is told to end its report with findings (`FINDINGS_PROMPT`; on
         Claude Code, to hand it back in REPORT_SCHEMA): of a check role, at its own work - its
         task, or sent on by a message (`LOOK_AGAIN`) - not in an answer beside it."""
-        role = find_role(session, ctx.role, ctx.cid)
+        role = find_role(session, ctx.role)
         return ctx.depth > 0 and not ctx.answering and role is not None and role.kind == "check"
 
     def _found(self, child: Ctx, report: str | None) -> list | None:
@@ -3550,7 +3547,7 @@ class AgentRunner(
         if not report and given is None:
             return None
         with self._factory() as session:
-            kind_of = find_role(session, child.role, child.cid)
+            kind_of = find_role(session, child.role)
             if kind_of is None or kind_of.kind != "check":
                 return None
             roles = self._open_roles(session, child)

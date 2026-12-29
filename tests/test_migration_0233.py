@@ -145,7 +145,8 @@ def test_team_leads_and_the_judge_go_and_the_chat_stays(tmp_path, project_dir, s
         }
         assert not ids & set(leads) and "judge" not in ids, names
         assert {"mylead", "myjudge"} <= ids  # (the user's own: by their kind or name, kept)
-        assert conn.execute("SELECT count(*) FROM roles").fetchone()[0] == roles - len(leads) - 1
+        # (the Judge, and the two ready experts, which go with 0262)
+        assert conn.execute("SELECT count(*) FROM roles").fetchone()[0] == roles - len(leads) - 3
         assert not tables & set(GONE), tables
         for table, gone in COLUMNS.items():
             assert not _columns(conn, table) & gone, table

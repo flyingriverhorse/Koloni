@@ -25,7 +25,7 @@ test('its words have Save and Cancel; saved, they can be taken back; a built-in 
   expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
   const words = screen.getByRole('textbox', { name: 'Instructions' })
   expect(words).toHaveAccessibleDescription(
-    'Say what this role must do that a good model would not do by itself: what to hand back, what it must not touch, how it knows it is done. Two or three sentences are enough. For example: Before a release, compare CHANGELOG.md with the commits since the last tag. List what is missing. Change no file.',
+    'Say what this role must do that a good model would not do by itself: how it tries what it reports, what to hand back, what it must not touch, how it knows it is done. Two or three sentences are enough. Leave out today’s files: each task names them. For example: Before a release, compare CHANGELOG.md with the commits since the last tag. List what is missing. Change no file.',
   )
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   await userEvent.type(words, ' Read first.')
@@ -441,6 +441,11 @@ test('89g: a role may also run inside the CLI that opens it - off until ticked, 
   expect(as.getByText(/the instructions hold any of % & \| < > !/)).toHaveTextContent(
     'Not offered when Claude Code is installed as an npm .cmd',
   )
+  // ...and what of the role does not go with it there
+  expect(
+    as.getByText('works without skills, MCP servers, knowledge, thinking level and KOLONİ’s own tools'),
+  ).toBeInTheDocument()
+  expect(as.getByText(/in GitHub Copilot CLI always/)).toBeInTheDocument()
   await userEvent.click(inside)
   expect(onPatch).toHaveBeenLastCalledWith('r1', { inside_cli: true })
 })
@@ -551,12 +556,11 @@ test('what stands in a role’s way where it runs is said before any run, with t
   expect(onOpenModels).toHaveBeenCalledWith('p9')
 })
 
-test('a role an agent made says so; one at work, how many; one off, when it still opens', async () => {
-  show([role({ id: 'r3', name: 'Forager', builtin: false, created_by_agent: true, enabled: false })], {
+test('a role at work says how many; one off, when it still opens', async () => {
+  show([role({ id: 'r3', name: 'Forager', builtin: false, enabled: false })], {
     onActivity: vi.fn().mockResolvedValue({ last: {}, running: { Forager: 2 } }),
   })
   const read = await open('Forager')
-  expect(within(read).getByText('Created by an agent')).toBeInTheDocument()
   expect(await within(read).findByText('2 at work now.')).toBeInTheDocument()
   expect(within(read).getByText('Off: it opens only in a chat where you name it.')).toBeInTheDocument()
 })

@@ -78,15 +78,15 @@ from app.executors.host import shell_name, shell_writes
 from app.llm import catalog, copilot_offers, models_dev, own_check
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
-from app.memory import earlier, knowledge, knows, models_md, project_notes
+from app.memory import earlier, models_md, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
+from app.teams.roles import DIAGRAM, WRITE, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.toolbox.tools_at_work import KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT
+from app.toolbox.tools_at_work import KEEP_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, STEPS_PROMPT
 from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
@@ -182,14 +182,13 @@ FINDINGS_PROMPT = (
     "End your report with a section `## Findings`, one line per finding: "
     "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
     f"of {', '.join(FINDING_KINDS)} and role is the one of these that should take it: "
-    "{roles}. Mark blocking only what must change before the work is done - a bug, what was "
-    "asked and not done, a security problem or a test or command that fails (both always "
-    "blocking); a nicety, style or "
-    "idea is a suggestion: whether it is done is the judgement of whoever opened you. "
-    "With nothing found, end it with `Findings: none`. A finding is about the work "
-    "you were given to check; what was already failing before it (an old broken test, say) is "
-    "no finding: say it on a line of its own before that section, `Already failing before: "
-    "<what>`."
+    "{roles}. Mark blocking only what must change before the work is done - a bug, what was asked "
+    "and not done, a security problem or a test or command that fails (both always blocking); a "
+    "nicety, style, idea or a case those it is made for would hardly meet is a suggestion: whether "
+    "it is done is the judgement of whoever opened you. With nothing found, end it with "
+    "`Findings: none`. A finding is about the work you were given to check; what was already "
+    "failing before it (an old broken test, say) is no finding: say it on a line of its own before "
+    "that section, `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
@@ -198,9 +197,9 @@ SCHEMA_FINDINGS_PROMPT = (
     f"{', '.join(FINDING_KINDS)}), the role of these that should take it: {{roles}}, and "
     "`blocking`: true only for what must change before the work is done - a bug, what was asked "
     "and not done, a security problem or a test or command that fails (both always blocking); "
-    "a nicety, style or idea is not blocking. With nothing found, `findings` is empty. A finding "
-    "is about the work you were given to check; what was already failing before it (an old "
-    "broken test, say) is no finding: it goes in `failing_before`."
+    "a nicety, style, idea or a case those it is made for would hardly meet is not. With "
+    "nothing found, `findings` is empty. A finding is about the work you were given to check; what "
+    "was already failing before it (an old broken test, say) is no finding: `failing_before`."
 )
 
 # The line `ledger.did` adds under a report, said to whoever reads reports.
@@ -1093,7 +1092,7 @@ class ContextMixin:
                 if first:
                     taken_from = _led_before(session, ctx)
             else:
-                messages = self._history_sub(session, ctx, has, system, off, links)
+                messages = self._history_sub(session, ctx, has, system, links)
             self._history_told(ctx, has, messages, briefing, write_in, skills)
             messages[0]["content"] += self._off_told(session, ctx, turn, off)
             # The triggers that started turns of this conversation, by the turn.
@@ -1241,7 +1240,7 @@ class ContextMixin:
             # Only now: a request that could not be built gave the agent nothing.
             self._briefed_with(ctx, briefing, given)
         if skills and not quiet and "use_skill" not in has:
-            self._given_in_brief(ctx)  # (its skills whole in its instructions)
+            self._skills_not_given(ctx)
         if not quiet:
             self._showing[ctx.agent_id] = seen  # (on the cards once the request is made)
         return messages
@@ -1307,7 +1306,7 @@ class ContextMixin:
         if "update_plan" in has:
             system += "\n\n" + STEPS_PROMPT
         if "remember" in has:
-            system += "\n\n" + REMEMBER_PROMPT
+            system += "\n\n" + REMEMBER_PROMPT + (NOT_LEARNED if "learn_source" in has else "")
         if "message_agent" in (ctx.tools if ctx.depth or "spawn_agent" in ctx.tools else has):
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
@@ -1393,12 +1392,8 @@ class ContextMixin:
             others,
         ):
             system += f"\n\n{told}" if told else ""
+        system += self._knowledge_told(session, ctx, has)
         project_id = session.get_one(Conversation, cid).project_id
-        # A knowledge its role uses as a map: where its guide is, as a sub-agent's role is told.
-        if mapped := knows.map_of(
-            session, find_role(session, ctx.role, ctx.cid), project_id, ctx.root, has, ctx.tools
-        ):
-            system += "\n\n" + mapped
         system += self._project_told(session.get(Project, project_id) if project_id else None)
         if told := self._map_told(ctx):
             system += "\n\n" + told
@@ -1431,7 +1426,6 @@ class ContextMixin:
         ctx: Ctx,
         has: set[str],
         system: str,
-        off: frozenset[str],
         links: list[tuple[Agent, int]],
     ) -> list[dict]:
         """A sub-agent's first messages: `system` with what only it is told, and its task."""
@@ -1450,14 +1444,7 @@ class ContextMixin:
             + (" " + ASK_NOT_REPORT if "ask_user" in ctx.tools else "")
         )
         # Only at its task, whose report is read: not in a turn on a message or a speech.
-        kind_of = find_role(session, ctx.role, ctx.cid)
-        here = session.get_one(Conversation, ctx.cid).project_id
-        if (known := knows.known_here(session, kind_of, here)) is not None:
-            # Its guide as it is now - learned again a step ago, it is this one.
-            known = known if "web_search" not in off else {**known, "search_answering": False}
-            system += "\n\n" + knowledge.brief(ctx.root, known, LEARN in ctx.tools, ctx.tools)
-        if mapped := knows.map_of(session, kind_of, here, ctx.root, has, ctx.tools):
-            system += "\n\n" + mapped
+        system += self._knowledge_told(session, ctx, has)
         if about := self._about.get(ctx.agent_id):
             system += "\n\n" + about
         # One that writes and runs code runs the tests near its change; one that writes and has a
@@ -1499,7 +1486,7 @@ class ContextMixin:
     ) -> None:
         """What every agent's instructions end with."""
         if skills:
-            messages[0]["content"] += self._skills_told(ctx, "use_skill" in has)
+            messages[0]["content"] += self._skills_told(ctx, has)
         if briefing:
             # The user's rules and what the project learned, as they stood when this agent
             # started - after what does not change, for the prompt's cache. With neither,

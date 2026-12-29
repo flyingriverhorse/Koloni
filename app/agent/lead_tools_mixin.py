@@ -16,12 +16,13 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import chat_roles, plan_document, plan_list
+from app.agent import plan_document, plan_list
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
+from app.agent.learn_mixin import LearnMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
@@ -67,11 +68,13 @@ from app.toolbox.tools_at_work import (
     GIT_SCHEMA,
     HEARD_FROM,
     KEPT_HERE_TOLD,
+    LEARN_SOURCE_SCHEMA,
     LINE_MOST,
     MODEL_NOTED,
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
+    NOT_LEARNED,
     NOT_OPEN,
     NOT_REPLACED,
     NOT_THEIRS,
@@ -94,7 +97,6 @@ from app.toolbox.tools_at_work import (
     STEP_PROPERTY,
     STEPS_SO_FAR,
     SUGGEST_PREFERENCE_SCHEMA,
-    SUGGEST_ROLE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
@@ -116,7 +118,7 @@ BLANK_STEP = (
 )
 
 
-class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
+class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, PlanningMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
@@ -128,6 +130,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
         self._ci_watch_init()
+        self._learn_init()
         self._take_in_init()
         self._planning_init()
 
@@ -179,9 +182,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
         with self._factory() as session:
-            # (from the start where it may make one: a CLI's tools are listed once)
-            if "create_role" in ctx.tools or chat_roles.ready(session, ctx.cid):
-                schemas.append(SUGGEST_ROLE_SCHEMA)
             named = self._opens_agents(ctx) and self._said_in_chat(session, ctx.run_id)
             if named:  # (closed again too)
                 schemas.append(CLOSE_ROLE_SCHEMA)
@@ -193,6 +193,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)
         if self._watch_ci_offered(ctx):
             schemas.append(WATCH_CI_SCHEMA)
+        if self._learn_offered(ctx):
+            schemas.append(LEARN_SOURCE_SCHEMA)
+            for at, one in enumerate(schemas):
+                if (tool := one["function"])["name"] == "remember":  # (a copy: it is everyone's)
+                    told = tool["description"] + NOT_LEARNED
+                    schemas[at] = {**one, "function": {**tool, "description": told}}
         self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
@@ -200,29 +206,25 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
             return await self._update_plan(ctx, call_id, args)
+        alone = {
+            "try_ways": self._try_ways,
+            "ask_advisor": self._ask_advisor,
+            "watch_ci": self._watch_ci,
+        }
+        if name in alone:
+            return await alone[name](ctx, args)
         if name == "agree_first":
             return self._agree_first(ctx, args)
-        if name == "try_ways":
-            return await self._try_ways(ctx, args)
         if name == "close_role":
             return self._close_role(ctx, call_id, args)
-        if name == "ask_advisor":
-            return await self._ask_advisor(ctx, args)
         if name == "note_decision":
             return self._note_decision(ctx, call_id, args)
-        if name == "suggest_role":
-            with self._factory() as session:
-                note = chat_roles.suggest(session, ctx, args)
-                session.commit()
-                payload = message_out(note)
-            self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-            return "Proposed in the chat. The user decides whether to keep it."
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
         if name == "note_model":
             return self._note_model(ctx, args)
-        if name == "watch_ci":
-            return await self._watch_ci(ctx, args)
+        if name == "learn_source":
+            return await self._learn_source(ctx, call_id, args)
         if name == "take_in":
             return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
@@ -683,7 +685,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if "close_role" not in has:
             return ""
         names = self._named(session, ctx.run_id)
-        here = [role.name for role in list_roles(session, ctx.cid) if role.name.casefold() in names]
+        here = [role.name for role in list_roles(session) if role.name.casefold() in names]
         return "\n".join(ROLE_OPEN_HERE.format(role=title_of(name)) for name in here)
 
     # --- suggest_preference -------------------------------------------------

@@ -4,6 +4,7 @@
 import http from 'node:http'
 import path from 'node:path'
 import { guide, guideHolds } from './guide-shop.mjs'
+import { learnHolds } from './learn-gate.mjs'
 import { MODEL_NAME, OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
 import { planMap, planMapHolds } from './plan-map.mjs'
 
@@ -85,12 +86,12 @@ const takeInWaiting = everything => {
 
 const say = text => [...text.match(/.{1,6}/gs).map(piece => ({ choices: [{ delta: { content: piece } }] })), usage]
 
-// Slice 84c: a review's report that ends with its findings, one for the Coder and one for the UI designer.
+// Slice 84c: a review's report that ends with its findings, one for the Coder and one for the Tester.
 const FINDINGS84 = `Two problems.
 
 ## Findings
 - greet() prints "Helo" | kind: code | role: Coder
-- the button text is too light to read | kind: ui | role: UI designer`
+- nothing tests greet() | kind: test | role: Tester`
 
 // (0.1.8: as a goal, its stories and their tasks.)
 const TASKS_PO = {
@@ -286,6 +287,14 @@ function readFirst(messages, last) {
   return toolCall(`${id}-first`, 'write_file', JSON.parse(called(id.slice(0, -5)).function.arguments))
 }
 
+// An agent told to read a skill reads it (0.2.4): the Lead and a sub-agent alike.
+function readSkill(messages, last) {
+  const name = /^read the (\S+) skill$/im.exec(String(messages.findLast(m => m.role === 'user')?.content))?.[1]
+  if (!name) return null
+  if (last.role === 'user') return toolCall('c451', 'use_skill', { name })
+  return say(String(last.content).startsWith('error') ? `It was not read: ${last.content}` : 'The skill is read.')
+}
+
 function wake92(messages) {
   if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
   const asked = wakeAsked(messages)
@@ -412,6 +421,8 @@ function nextStep(all, tools = [], model = '') {
       ),
     )
   }
+  const skill = readSkill(messages, last)
+  if (skill) return skill
   // The push question (0.2.1: a push's one key), first of all too - its prompt carries the user's words, which the
   // branches below would take for what is asked: yes on their newest typed line (its marks off), naming main where it
   // says main - and, as a judge reads the kind it is told (20 Dec 2026), no for a push to main the line does not name.
@@ -528,6 +539,18 @@ function nextStep(all, tools = [], model = '') {
         why: 'One user and no server to run: a file is enough.',
       })
     return say('The cart keeps its items in SQLite - noted under Decided for you.')
+  }
+  // learn-source.spec.ts: the Orchestrator has a folder learned in the background (learn_source), and goes on once
+  // KOLONİ's note says how it ended. (Not a question asked of the side, not a sub-agent.)
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /\bdocs-ogren\b/.test(String(m.content)))
+  ) {
+    if (/of your learn_source: .* - learned: /.test(String(last.content)))
+      return say('I have read the prices: `pay(amount)` takes a payment.')
+    if (last.role === 'user') return toolCall('ls1', 'learn_source', { source: 'docs-ogren', topic: 'Örnek fiyatları' })
+    return say('I am learning it. Ask me anything meanwhile.')
   }
   // The guide's story strip (story-notebook.png): the Orchestrator reads To-do, marks "Send a code by mail" doing in this
   // chat (change_task) - the strip over the chat is drawn from it - then says so.
@@ -847,19 +870,6 @@ function nextStep(all, tools = [], model = '') {
         : 'It says goodbye now. I do not know what it said before.',
     )
   }
-  // The Planner asks for a role of its own before it reports.
-  if (String(messages[0].content).includes('Planner sub-agent')) {
-    if (last.role === 'user') {
-      return toolCall('c7', 'create_role', {
-        name: 'Documenter',
-        description: 'Writes the docs.',
-        tools: ['read_file'],
-      })
-    }
-    return say(
-      String(last.content).startsWith('created role') ? 'Plan: hand the docs to the Documenter.' : 'Plan: no new role.',
-    )
-  }
   // Two Coders on one file (19a), opened together and waited for: the Orchestrator takes the first one's card in;
   // the second, told the first's change was not in the project yet, is sent on with message_agent - and its card is
   // taken in when it is back.
@@ -1043,8 +1053,8 @@ function nextStep(all, tools = [], model = '') {
     if (/ask a coder/i.test(last.content))
       return toolCall('c52', 'spawn_agent', { role: 'Coder', task: 'Add farewell.py that says bye' })
     // "Plan it in a chat" (6 Nov): the Lead hears the To-do page's first message.
-    if (/Have the Hive keeper break this into To-do tasks: /.test(last.content))
-      return say('I will ask the Hive keeper for tasks.')
+    if (/Break this into To-do tasks, each with what makes it done: /.test(last.content))
+      return say('I will write the tasks.')
     // K-rol-cogul: the work split in two, a Coder a part, in one reply - both opened at once.
     if (/split it in two, rc/i.test(last.content)) {
       return toolCalls([
@@ -1077,9 +1087,9 @@ function nextStep(all, tools = [], model = '') {
           (listens ? '\n\nSay: It adds the tax once, twenty percent.' : ''),
       )
     }
-    // Slice 45: the Lead proposes a skill of the user's for the Coder: a card, at every level.
+    // Slice 45: the Lead adds a skill of the user's.
     if (/add the plain skill/i.test(last.content)) {
-      return toolCall('c450', 'add_skill', { folder: path.join(SKILL_DIR, 'plain'), roles: ['Coder'] })
+      return toolCall('c450', 'add_skill', { folder: path.join(SKILL_DIR, 'plain') })
     }
     // Slice 41: a file outside the project, which nobody named - so it is asked for.
     if (/read the outside notes/i.test(last.content))
@@ -1124,9 +1134,6 @@ function nextStep(all, tools = [], model = '') {
     }
     if (/which/i.test(last.content)) {
       return toolCall('c9', 'ask_user', { question: 'Which greeting should I use?', options: ['hello', 'hey'] })
-    }
-    if (/plan/i.test(last.content)) {
-      return toolCall('c8', 'spawn_agent', { role: 'Planner', task: 'Plan the docs' })
     }
     if (/discuss/i.test(last.content)) {
       return toolCall('c16', 'discuss', {
@@ -1354,7 +1361,6 @@ function nextStep(all, tools = [], model = '') {
   if (result.startsWith('Coder finished'))
     return say(result.includes('goodbye') ? 'The coder changed it: it says goodbye.' : 'The coder added a farewell.')
   if (result.startsWith('The user answered: ')) return say('Going with ' + result.slice(19) + '.')
-  if (result.startsWith('Planner finished')) return say('The plan is ready.')
   if (
     result.startsWith('Reviewer finished') &&
     messages.some(m => m.role === 'user' && /twice/i.test(String(m.content)))
@@ -1465,7 +1471,7 @@ http
       const answer = () => {
         if (res.destroyed) return
         // (plan-map.spec.ts lets the walk on, stage by stage)
-        if (planMapHolds(messages)) return setTimeout(answer, 100)
+        if (planMapHolds(messages) || learnHolds(messages)) return setTimeout(answer, 100)
         sse(res, told(waited(nextStep(messages, tools, model), tools)))
       }
       setTimeout(answer, wait)

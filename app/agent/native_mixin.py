@@ -69,7 +69,6 @@ from app.teams.roles import (
     can_change_things,
     closed,
     list_roles,
-    role_tools,
     shown_name,
     title_of,
 )
@@ -89,13 +88,11 @@ OVER_LONGEST = 60.0
 # What a turn of a CLI's used (`_Watch.spent`), in the order `_cut` takes it.
 SPENT = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_creation_input_tokens")
 # What a CLI working with its own tools still needs KOLONİ for.
-# shortcut: not add_skill - a native CLI Orchestrator proposes no skill; add it here (and to its
-# rules' words) when one should.
 # notify as an API model's Orchestrator has it, over the same call (`_run_call`): only where the
 # project has somewhere to send it (`_lead_tools`), at its limits.
 COLLABORATION_TOOLS = (
     "spawn_agent",
-    "create_role",
+    "add_skill",
     "ask_user",
     "message_agent",
     "discuss",
@@ -111,6 +108,9 @@ COLLABORATION_TOOLS = (
     "remember",
     "recall",
 )
+
+# The web tiles that open a page: either gives a CLI its own page read.
+PAGES = ("http_request", "read_page")
 
 NATIVE_NEEDS_THE_TOOLS = (
     "The {role} role cannot work on {provider}: there the CLI uses its own tools, which "
@@ -173,7 +173,6 @@ class NativeMixin:
         queued, and as running once it has it.
         Each start of the CLI goes by the Tools page as it is now: an agent sent on after its report
         still has the tools it began with."""
-        ctx = self._bounded(ctx)
         still = self._now(ctx)
         ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool in still))
         if refused := self._native_refused(ctx):
@@ -205,6 +204,17 @@ class NativeMixin:
         with self._factory() as session:
             provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             return provider is not None and closed_to_agents(provider, ctx.model_name)
+
+    def _some_closed(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether agents may not use every model of this agent's provider: which of its rows a
+        CLI's own name for a model ("opus") means, KOLONİ cannot tell."""
+        with self._factory() as session:
+            provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
+            return provider is not None and (
+                bool(provider.only_listed)
+                or closed_to_agents(provider, ctx.model_name)
+                or any(closed_to_agents(provider, one["name"]) for one in provider.models or [])
+            )
 
     def _native_refused(self: "AgentRunner", ctx: Ctx) -> str | None:
         """Why this agent cannot work as a CLI with tools of its own here, before anything is made
@@ -261,10 +271,11 @@ class NativeMixin:
         the CLI's own and, on Claude Code, its model where it runs on this agent's provider and that
         provider may run it. Nothing else of the role's or the user's goes. A role with no tools is
         not given (it would get every tool of the CLI); nor one that runs commands where this
-        agent's own run was started without them; nor, where this agent's own writes are withheld
+        agent's own run was started without them; nor, on Claude Code, one with web tools that run
+        was started without; nor, where this agent's own writes are withheld
         (it has no write tool), one that would change things (its Bash would write in that agent's
-        folder, past any diff); nor one given no model here where this agent's own model is closed
-        to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
+        folder, past any diff); nor one whose model there - its own, else this agent's - is closed
+        to agents (`closed_to_agents`): each is opened as an agent of KOLONİ's. Each is put on
         `watch` with its tools as `approve` is asked of them, and `_approve` holds it to those.
         An empty dict where spawn_agent is not among the tools offered, or could not go a level
         deeper.
@@ -279,12 +290,11 @@ class NativeMixin:
             if ctx.depth + 1 > app_settings(session).spawn_max_depth:
                 return {}
             named = self._named(session, ctx.run_id)
-            closed_here = self._closed_here(ctx)
             lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             caps = self._caps(ctx)
-            for role in list_roles(session, ctx.cid):
+            for role in list_roles(session):
                 name = inside_name(role.name)
-                capped = role_tools(session, role, caps)
+                capped = [t for t in role.tools if t in caps]
                 if copilot:
                     tools, held = copilot_tools(capped, withheld)
                 else:
@@ -299,6 +309,11 @@ class NativeMixin:
                     or name in given
                     or closed(role, named)
                     or ("run" in withheld and "run_command" in capped)
+                    or not copilot  # (inside Copilot no role has any)
+                    and (
+                        ("search" in withheld and "web_search" in capped)
+                        or ("fetch" in withheld and {*PAGES} & {*capped})
+                    )
                     or ("write" in withheld and can_change_things(capped))
                 ):
                     continue
@@ -314,8 +329,8 @@ class NativeMixin:
                     and not_listed(lead, role.model_id) is None
                     else None
                 )
-                if model is None and closed_here:
-                    continue  # (it would run on its opener's model, closed to agents)
+                if lead is not None and closed_to_agents(lead, model or ctx.model_name):
+                    continue
                 given[name] = {
                     "description": role.description or shown_name(role.name),
                     "prompt": role.instructions or role.description or role.name,
@@ -423,15 +438,16 @@ class NativeMixin:
                 # A role with no write tool starts without its own writes (Claude Code).
                 ("write", any(tool in ctx.tools for tool in WRITE_TOOLS)),
                 ("run", "run_command" in ctx.tools),
-                # Its own web tools, where KOLONİ's are switched off on the Tools page.
-                ("search", "web_search" not in off),
-                ("fetch", "read_page" not in off),  # (off with http_request too)
+                # Its own web tools, by the role's web tiles as this turn has them: its search, and
+                # what opens a page (neither with Read pages off on the Tools page).
+                ("search", "web_search" in ctx.tools),
+                ("fetch", "read_page" not in off and bool({*PAGES} & {*ctx.tools})),
                 # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
-                # Nor its own sub-agents (Claude Code's Agent) where none may be opened at all - its
-                # one that reads a page stays - or where they would run on its model and that is
-                # closed to agents. (agy's: refused by KOLONİ's hook.)
-                ("spawn", "spawn_agent" not in off),
+                # Nor its own sub-agents (Claude Code's Agent) where the role opens none, or where
+                # they would run on its model and that is closed to agents - its one that reads a
+                # page stays. (agy's: refused by KOLONİ's hook.)
+                ("spawn", "spawn_agent" in ctx.tools),
                 ("agents", not self._closed_here(ctx)),
                 *((own, False) for own in sorted(claude_off(off))),
             )
@@ -494,7 +510,7 @@ class NativeMixin:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
             model = cast(CodexNativeClient, self._model_of(ctx))
-            # Claude Code's skills go in its instructions as `run_native` gives them.
+            # Claude Code is told of its skills by `run_native`, which knows how it gives them.
             claude = isinstance(model, ClaudeNativeClient) and model.command == "claude"
             # Roles as sub-agents of its own - Claude Code's, and Copilot's.
             copilot = isinstance(model, CopilotNativeClient)
@@ -534,7 +550,7 @@ class NativeMixin:
                 pass_env=pass_env,
                 planted=self._planted(ctx.run_id),
                 skills={skill.name: skill.folder for skill in self._skills(ctx)},
-                skills_told=self._skills_told(told, False) if claude else "",
+                skills_told=self._skills_told(told, watch.koloni) if claude else "",
                 on_live=partial(self._native_work_door, ctx, transcript),
                 on_end=lambda end: setattr(watch, "end", end),
                 # Its findings come back in their schema, not to be read out of its words.
@@ -720,7 +736,7 @@ class NativeMixin:
         if not collaborates:
             # An agy older than the one measured with KOLONİ's tools (`cli_surface`).
             # shortcut: its version is known only once it runs, so it can still be picked - a
-            # reading Spec writer's step among them, whose document then is only its report.
+            # reading agent's step among them, whose document then is only its report.
             self._note(
                 ctx,
                 transcript,

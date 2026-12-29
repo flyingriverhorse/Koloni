@@ -22,7 +22,6 @@ const PAY: Knowledge = {
   topic: 'Pay',
   sources: ['https://docs.test/pay'],
   max_pages: 20,
-  max_usd: 0.5,
   max_code_files: 100,
   learn_with: null,
   weekly: false,
@@ -102,7 +101,6 @@ test('the Expert template asks only what it knows and its sources, and makes a r
     topic: 'Stripe',
     sources: ['https://docs.stripe.com/payments', 'docs/stripe.pdf'],
     max_pages: 500,
-    max_usd: 0.5,
     max_code_files: 100,
     learn_with: null,
     removed: [],
@@ -129,6 +127,12 @@ test('a role’s Knowledge tab switches each knowledge of the project on, as a m
   expect(onOpenKnowledge).toHaveBeenCalled()
 })
 
+test('Map says what the role gets that no other agent does', async () => {
+  // Every agent is told of the guide and reads it: that is no longer what Map gives.
+  await openTab(role({ knows: [{ knowledge_id: 'k1', project_id: 'p1', topic: 'Pay', mode: 'map' }] }))
+  expect(screen.getByText(/Map: it also looks questions up in its pages/)).toBeInTheDocument()
+})
+
 test('a knowledge on: Full or Map, and off; an expert says what it knows', async () => {
   const { useKnowledge } = await openTab(role({}))
   expect(screen.getByText('knows: Pay')).toBeInTheDocument()
@@ -150,7 +154,10 @@ test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one;
   const { unmount } = await openTab(writer)
   const full = within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })
   expect(full).toBeEnabled()
-  expect(full).toHaveAttribute('title', 'An expert in it: its guide at each step, up to 12,000 characters')
+  expect(full).toHaveAttribute(
+    'title',
+    'An expert in it: its guide at each step (a CLI: once, as it starts), up to 12,000 characters',
+  )
   unmount()
   const builtin = role({
     id: 'r3',

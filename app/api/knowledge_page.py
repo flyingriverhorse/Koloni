@@ -12,24 +12,19 @@ from pydantic import ValidationError
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app import memory as kept
 from app.api.deps import Seen, check_seen, get_session, require_own_origin
-from app.api.usage import over_limit, over_month
 from app.config import is_local
 from app.db.models import Flag, Project, ProjectKnowledge, Provider, Role
-from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import (
     CLI_KINDS,
     DASHED,
-    NotListed,
-    allowed,
     ask_own,
     dashed,
     mode_of,
-    resolved,
 )
 from app.memory import code_map, knowledge, knows
+from app.memory.learning import learner, source_of, start, topic_of, users
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
@@ -45,15 +40,11 @@ from app.shapes.schemas import (
     TryOut,
 )
 from app.teams import roles
-from app.teams.team import would_run
 from app.workspace import koloni
 from app.workspace.views import Refused
 
 router = APIRouter(prefix="/api", tags=["knowledge"])
 OWN = [Depends(require_own_origin)]
-
-# The learnings at work, held on to until they end.
-_learnings: set[asyncio.Task] = set()
 
 
 def project_of(session: Session, project_id: str) -> Project:
@@ -70,21 +61,6 @@ def row_in(session: Session, knowledge_id: str, project_id: str) -> ProjectKnowl
     if row is None or row.project_id not in (None, project_id):
         raise HTTPException(404, "knowledge not found")
     return row
-
-
-def users(
-    session: Session, row: ProjectKnowledge, *, all_chats: bool = False
-) -> list[tuple[Role, str]]:
-    """The roles that use it, and how, by their names."""
-    query = select(Role).order_by(Role.name)
-    if not all_chats:
-        query = query.where(Role.chat_id.is_(None))
-    return [
-        (role, one["mode"])
-        for role in session.scalars(query)
-        for one in role.knows or []
-        if one["knowledge_id"] == row.id
-    ]
 
 
 def state(root: str, known: dict) -> KnowledgeStateOut:
@@ -121,20 +97,19 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     if knowledge.is_code(known):  # (answered from the scan: no model)
         return found
     try:
-        provider, model = learner(session, row, answering=True)
-    except HTTPException as exc:
-        found.answers_refused = str(exc.detail)  # pyrefly: ignore[unnecessary-type-conversion]  # (a detail: any JSON)
+        provider, model = learner(session, row)
+    except knowledge.LearnError as exc:
+        found.answers_refused = str(exc)
         return found
     found.answers_on = f"{provider.name} · {model or 'its own default model'}"
     found.per_token = (
         provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
     )
-    # (Learn has no fallback: a knowledge no role uses and with no learn-with has no price.)
-    if knowledge.is_notes(known) or not (row.learn_with or users(session, row)):
+    if knowledge.is_notes(known):
         return found
     model = model or provider.default_model
     price = knowledge.price_of(session, provider, model) if model else None
-    found.estimate = knowledge.estimate(known, knowledge.learned(root, known), price)
+    found.estimate = knowledge.estimate(root, known, knowledge.learned(root, known), price)
     return found
 
 
@@ -161,7 +136,7 @@ def checked(session: Session, sent: Knowledge, root: str) -> dict:
     if sent.learn_with is not None and dashed(sent.learn_with.model_id):
         raise HTTPException(422, DASHED)
     try:
-        return knowledge.checked(sent.model_dump(), by_user=True, root=root)
+        return knowledge.checked(sent.model_dump(), root=root)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -201,8 +176,13 @@ def add_knowledge(project_id: str, body: Knowledge, session: Session = Depends(g
 
 
 def added(session: Session, project_id: str, body: Knowledge) -> ProjectKnowledge:
-    """A knowledge of the project, added (not committed); HTTPException 422 says why not."""
-    known = checked(session, body, project_of(session, project_id).root_path)
+    """A knowledge of the project, added (not committed); HTTPException 422 says why not. One sent
+    with no topic is as it was typed: what kind of source it is, and its name, are read off that."""
+    root = project_of(session, project_id).root_path
+    if not body.topic:
+        sources = [source_of(one, root) for one in body.sources]
+        body = body.model_copy(update={"sources": sources, "topic": topic_of(sources[0], root)})
+    known = checked(session, body, root)
     if taken := knows.folder_taken(session, project_id, known):
         raise HTTPException(422, taken)
     row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
@@ -286,7 +266,7 @@ def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depe
     if knowledge.learning(project.root_path, known):
         raise HTTPException(409, "it is learning: delete it once it is done")
     forgotten(project.root_path, known)
-    for role, _mode in users(session, row, all_chats=True):
+    for role, _mode in users(session, row):
         role.knows = [one for one in role.knows if one["knowledge_id"] != row.id]
     session.delete(row)
     session.commit()
@@ -318,7 +298,7 @@ def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -
 def _role(session: Session, role_id: str) -> Role:
     """The role row, or 404."""
     role = session.get(Role, role_id)
-    if role is None or role.chat_id is not None:
+    if role is None:
         raise HTTPException(404, "role not found")
     return role
 
@@ -362,39 +342,6 @@ def _any_row(session: Session, knowledge_id: str) -> ProjectKnowledge:
     return row
 
 
-def learner(
-    session: Session, row: ProjectKnowledge, answering: bool = False
-) -> tuple[Provider, str | None]:
-    """The model it learns (and answers Try it) with: its "learn with", else the model of a role
-    that uses it - in full first - as an agent of it would run, with nobody's turn
-    (`would_run`), else (`answering`: Try it, one question the user clicked for) what a
-    new chat would run on. HTTPException 409 says why there is none."""
-    chosen = row.learn_with
-    try:
-        if chosen:
-            provider = session.get(Provider, chosen["provider_id"])
-            if provider is None:
-                raise HTTPException(409, "its learn-with model's provider is gone: choose another")
-            allowed(provider, chosen["model_id"])
-            model = chosen["model_id"]
-        elif using := sorted(users(session, row), key=lambda one: one[1] != knows.FULL):
-            would = would_run(session, using[0][0], None)
-            if would.refused:
-                raise HTTPException(409, str(would.refused))
-            provider, model = would.provider, would.model_id
-        elif answering:
-            provider, model, _source = resolved(session, None, None)
-            allowed(provider, model)
-        else:
-            raise HTTPException(409, "choose a model it learns with: no role uses it")
-    except (NotListed, ModelUnavailable) as exc:  # (OwnStop too: no provider is set up)
-        raise HTTPException(409, str(exc)) from None
-    over = over_limit(session, provider)
-    if over:
-        raise HTTPException(409, f"Its model is {over}.")
-    return provider, model
-
-
 def start_learning(
     request: Request,
     session: Session,
@@ -402,92 +349,14 @@ def start_learning(
     project: Project,
     over_budget: bool = False,
 ) -> KnowledgeStateOut:
-    """Learn (again): its sources read and its guide written in the project, in the background -
-    the page reads how it went. What its requests spend is on Usage as "KOLONİ itself", in
-    KOLONİ's budget - and so it is held over that budget as a new turn is, unless the
-    user said to go on over it (`over_budget`)."""
-    root, known = project.root_path, knows.knowledge_of(row)
-    if knowledge.is_code(known):
-        return scanning(root, known)
-    if knowledge.is_notes(known):
-        raise HTTPException(409, "Project notes are lines you keep in Memory: nothing to learn")
-    provider, model = learner(session, row)
-    if (over := over_month(session)) and not over_budget:
-        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
-    client = request.app.state.providers.client(provider, model)
-    name, key, pid = provider.name, provider.api_key, provider.id
-    asked = (name, mode_of(provider))  # (the guide is asked in the background, after this)
-    factory = request.app.state.session_factory
-    search = knowledge.searching(app_settings(session))  # (the Learn click is their leave too)
-    write_in = kept.write_in(session, knowledge.GUIDE_KEPT)
-    tree = knowledge.tree_limits(session)  # (as it starts: a change after holds the next one)
-    project_id = project.id
+    """Learn (again), in the background (`learning.start`) - the page reads how it went;
+    HTTPException 409 says why it does not start."""
+    app = request.app.state
     try:
-        knowledge.begin(root, known)
+        start(app.providers, app.session_factory, session, row, project, over_budget)
     except knowledge.LearnError as exc:
         raise HTTPException(409, str(exc)) from None
-
-    async def ask(messages: list[dict]):
-        return await ask_own(
-            factory, asked, client, model_id, messages, project_id, **knowledge.most_written(client)
-        )
-
-    async def run() -> None:
-        nonlocal model_id
-        try:
-            model_id = model or (await client.info()).model_id
-            # (Priced by the model that answers: a provider's default is known only now.)
-            with factory() as priced:
-                price = knowledge.price_of(priced, priced.get_one(Provider, pid), model_id)
-            await knowledge.learn(
-                root,
-                known,
-                ask,
-                price,
-                f"{name} · {model_id}",
-                search,
-                write_in=write_in,
-                tree=tree,
-            )
-        except knowledge.LearnError:
-            pass  # (said by `knowledge.failed`)
-        except ModelUnavailable as exc:
-            reason = str(exc).replace(key, "[key]") if key else str(exc)
-            knowledge.fail(root, known, f"{name} isn't answering ({reason})")
-        except Exception as exc:  # (its kind only: nothing of what was read is repeated)
-            knowledge.fail(root, known, f"it stopped ({type(exc).__name__})")
-        finally:
-            knowledge.end(root, known)
-
-    model_id = model or ""
-    task = asyncio.get_running_loop().create_task(run())
-    _learnings.add(task)
-    task.add_done_callback(_learnings.discard)
-    return state(root, known)
-
-
-def scanning(root: str, known: dict) -> KnowledgeStateOut:
-    """The project's code scanned (`code_map.scan`) in the background, as a learning
-    is - no model, nothing spent."""
-    try:
-        knowledge.begin(root, known)
-    except knowledge.LearnError as exc:
-        raise HTTPException(409, str(exc)) from None
-
-    async def run() -> None:
-        try:
-            await asyncio.to_thread(code_map.scan, root, known)
-        except Refused as exc:
-            knowledge.fail(root, known, str(exc))
-        except Exception as exc:  # (its kind only, as a learning's)
-            knowledge.fail(root, known, f"it stopped ({type(exc).__name__})")
-        finally:
-            knowledge.end(root, known)
-
-    task = asyncio.get_running_loop().create_task(run())
-    _learnings.add(task)
-    task.add_done_callback(_learnings.discard)
-    return state(root, known)
+    return state(project.root_path, knows.knowledge_of(row))
 
 
 @router.post(
@@ -530,7 +399,10 @@ async def try_it(
         )
     if knowledge.guide(project.root_path, known) is None:
         raise HTTPException(409, "it has learned nothing in this project yet: Learn first")
-    provider, model = learner(session, row, answering=True)
+    try:
+        provider, model = learner(session, row)
+    except knowledge.LearnError as exc:
+        raise HTTPException(409, str(exc)) from None
     client = request.app.state.providers.client(provider, model)
     asked = (provider.name, mode_of(provider))
     messages = await asyncio.to_thread(knowledge.asked_of, project.root_path, known, body.question)

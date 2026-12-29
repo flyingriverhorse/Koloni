@@ -375,8 +375,8 @@ class BringMixin:
         return self._gets_a_copy(ctx)
 
     def _gets_a_copy(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether this agent's line works on a branch, or will at its first write or command (an
-        Architect's: `_line_on_branch`)."""
+        """Whether this agent's line works on a branch, or will at its first write or command (a
+        Researcher's: `_line_on_branch`)."""
         owner = self._copy_owner(ctx) or ""
         if owner in self._copies:
             return bool((copy := self._copies[owner]) and copy.branch)

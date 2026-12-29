@@ -26,7 +26,7 @@ from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import names  # noqa: E402
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
-CHANGES = {"write_file", "edit_file", "run_command", "spawn_agent", "open_room", "create_role"}
+CHANGES = {"write_file", "edit_file", "run_command", "spawn_agent", "open_room"}
 PLAN = "PLAN: 1. write a.txt with one line. 2. say done."
 
 

@@ -67,12 +67,11 @@ from app.llm.providers import (
 from app.teams import handoff
 from app.teams.roles import (
     closed,
+    effective_tools,
     find_role,
     named_role,
-    role_tools,
     shown_name,
     title_of,
-    was_named,
 )
 from app.teams.team import (
     ClosedToAgents,
@@ -100,34 +99,31 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
-# Said to the opener with the result of a spawn_agent where its role's skills were not all given.
-SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
-
 
 CLI_TEMP = _path_in_text(tempfile.gettempdir(), _SLASH + r"koloni-cli-[A-Za-z0-9_]+")
 
 
-# The project's specs and plans, after its path: said in full, for a copy of it may not hold them
-# (Spec and plan). To one that works in the project itself too: its full path opens there as well.
-_NOT_ITS_PLANS = rf"(?!{_SLASH}\.koloni{_SLASH}(?:specs|plans)(?![\w.-]))"
+# The project's specs, plans and knowledge, after its path: said in full, for a copy of it may not
+# hold them. To one that works in the project itself too: its full path opens there as well.
+_NOT_ITS_PLANS = rf"(?!{_SLASH}\.koloni{_SLASH}(?:specs|plans|knowledge)(?![\w.-]))"
 
 
 # One of them by a relative path (`.koloni/plans/a.md`, `./` before it): no longer path's tail, and
 # not the full stop after it.
 _ITS_PLAN = re.compile(
-    rf"(?<![\w.\\/-])(?:\.{_SLASH})?(\.koloni{_SLASH}(?:specs|plans){_SLASH}[\w.\\/-]*\w)"
+    rf"(?<![\w.\\/-])(?:\.{_SLASH})?(\.koloni{_SLASH}(?:specs|plans|knowledge){_SLASH}[\w.\\/-]*\w)"
 )
 
 
 def _plans_in_full(text: str, project: Path, copy: Path | None) -> str:
-    """`text` with each spec and plan it names from where it stands (models write them so though
-    told not to) by its full path in `project`, with the slashes it was written with - where that
-    file is there and not in `copy`, the opener's own."""
+    """`text` with each spec, plan and guide it names from where it stands (models write them so
+    though told not to), or a folder of them, by its full path in `project`, with the slashes it was
+    written with - where that is there and not in `copy`, the opener's own."""
 
     def full(one: re.Match) -> str:
         parts = re.split(_SLASH, one[1])
         there = project.joinpath(*parts)
-        if ".." in parts or not there.is_file() or copy and copy.joinpath(*parts).is_file():
+        if ".." in parts or not there.exists() or copy and copy.joinpath(*parts).exists():
             return one[0]
         return there.as_posix() if "/" in one[1] else str(there)
 
@@ -304,29 +300,6 @@ def _first_for(session, role: Role, would: Would) -> list[Entry]:
         )
 
     return sorted(would.pick_from, key=after)
-
-
-def role_model(
-    session, role: Role, conversation: Conversation, model: object, caps: tuple[str, ...]
-) -> None:
-    """Resolve the same named pick as spawn_agent before saving it on a chat role."""
-    if model is None or model == "":
-        return
-    if not isinstance(model, str) or not model.strip():
-        raise ToolError("model must be a model name")
-    would = would_run(session, role, conversation, tools=role_tools(session, role, caps))
-    try:
-        picked, named, _ = settled(_first_for(session, role, would), None, model.strip(), None)
-        entry, name = choose(would.pick_from, picked or "", named)
-    except ValueError:
-        raise ToolError(f"no model named {model.strip()} is available to agents") from None
-    provider = session.get_one(Provider, entry.provider_id)
-    name, refused, _ = for_agent(would, role, provider, name, None, not_listed(provider, name))
-    if refused:
-        raise ToolError(refused.to_agent)
-    if why := would.cannot_pick.get(entry.name) or past_its_limit(session, provider):
-        raise ToolError(why)
-    role.provider_id, role.model_id = provider.id, name
 
 
 def _past_limit(
@@ -643,7 +616,7 @@ class SpawnMixin(OpenHereMixin):
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut, unmoved, fell = False, None, None, "", None
         with self._factory() as session:
-            role = named_role(session, wanted, ctx.cid)
+            role = named_role(session, wanted)
             conversation = session.get_one(Conversation, ctx.cid)
             named = self._named(session, ctx.run_id)
             untiered = _untiered(role, tier)
@@ -657,7 +630,7 @@ class SpawnMixin(OpenHereMixin):
             early = (
                 self._not_in_yet(session, ctx) if role is not None and role.kind == "check" else []
             )
-            known = ", ".join(self._open_roles(session, ctx))
+            known = self._roles_to_open(session, ctx)
             if role is not None:
                 shut = closed(role, named) or untiered
             # The sub-agent's own model (its role's choice, else the tier, else the
@@ -667,7 +640,7 @@ class SpawnMixin(OpenHereMixin):
                 session,
                 role,
                 conversation,
-                tools=role_tools(session, role, self._caps(ctx)) if role else None,
+                tools=effective_tools(role.tools, self._caps(ctx)) if role else None,
                 tier=None if shut or named_model else tier,
             )
             provider, model_name = would.provider, would.model_id
@@ -702,7 +675,7 @@ class SpawnMixin(OpenHereMixin):
             # (The user's word holds also where the role runs on what they named already.)
             whose = users or (named_model and "own")
             if chosen and whose == "own" and not shut and role is not None:
-                tools = role_tools(session, role, self._caps(ctx))
+                tools = effective_tools(role.tools, self._caps(ctx))
                 if went := _past_limit(session, role, conversation, tools, provider, model_name):
                     would, fell = went
                     provider, model_name, chosen = would.provider, would.model_id, False
@@ -740,7 +713,7 @@ class SpawnMixin(OpenHereMixin):
                         f"{agent.name} is an agent of this turn, not a role: "
                         "message_agent reaches it"
                     )
-            raise ToolError(f"unknown role: {wanted}{was_named(wanted)}. Available roles: {known}")
+            raise ToolError(f"unknown role: {wanted}. Available roles: {known}")
         if shut:
             raise ToolError(f"{shut}. Available roles: {known}")
         if tier is not None and len(why or "") > MAX_WHY:
@@ -859,8 +832,8 @@ class SpawnMixin(OpenHereMixin):
         return task
 
     def _plans_said(self: "AgentRunner", ctx: Ctx, text: str) -> str:
-        """`text` of `ctx` to another agent - a task, a message - with the project's specs and
-        plans by their full paths: that one's copy may not hold them (`_plans_in_full`)."""
+        """`text` of `ctx` to another agent - a task, a message - with the project's specs, plans
+        and knowledge by full paths: that one's copy may not hold them (`_plans_in_full`)."""
         if ctx.root is None:
             return text
         copy = self._copy_of(ctx)
@@ -935,14 +908,6 @@ class SpawnMixin(OpenHereMixin):
             )
         if skipped:
             unmoved += FOLDER_SKIPPED.format(part=quoted(skipped))
-        # (Its opener is told which of the role's skills it lacked, and why; its window says so)
-        with self._factory() as session:
-            held = session.get_one(Agent, child.agent_id).skills or {}
-        if held.get("left_out"):
-            unmoved += SKILLS_LEFT_OUT.format(
-                given=", ".join(held.get("given") or []) or "none",
-                left=", ".join(f"{name} ({why})" for name, why in held["left_out"].items()),
-            )
         return unmoved
 
     async def _go_on(
@@ -962,12 +927,12 @@ class SpawnMixin(OpenHereMixin):
         ToolError, among them: its role is gone, or shut to this turn - a stop last time is no
         refusal."""
         with self._factory() as session:
-            role = find_role(session, earlier.role, ctx.cid)
+            role = find_role(session, earlier.role)
             if role is None:
                 raise ToolError(
                     f"{earlier.name} cannot be gone on with: its role, {earlier.role}, no longer "
-                    f"exists{was_named(earlier.role)} - it will not come back: open a sub-agent in "
-                    "a role that exists with spawn_agent and tell it what it needs to know."
+                    "exists - it will not come back: open a sub-agent in a role that exists with "
+                    "spawn_agent and tell it what it needs to know."
                 )
             conversation = session.get_one(Conversation, ctx.cid)
             # Going on with an agent opens one: the same door as spawn_agent's.
@@ -976,7 +941,7 @@ class SpawnMixin(OpenHereMixin):
                 raise ToolError(f"{earlier.name} cannot be gone on with: {shut}")
             past = session.get_one(Agent, earlier.agent_id)  # (the agent gone on with)
             # On the tier it was opened on, as a fresh agent of its role given that tier.
-            tools = role_tools(session, role, self._caps(ctx))
+            tools = effective_tools(role.tools, self._caps(ctx))
             would, tier = carried(session, role, conversation, past, tools)
             provider, model_name, chosen = would.provider, would.model_id, False
             before = self._ran_on_before(
@@ -1074,7 +1039,7 @@ class SpawnMixin(OpenHereMixin):
         if outside_rule(role, provider, model_name) or not on_list(provider, model_name):
             return None
         model = _in_its_chat(ctx, self.providers.client(provider, model_name))
-        tools = role_tools(session, role, self._caps(ctx))
+        tools = effective_tools(role.tools, self._caps(ctx))
         if cannot_pick(_needs_its_tools(model, tools), provider.name, tools, role.name):
             return None
         return provider.id, model_name
@@ -1122,7 +1087,7 @@ class SpawnMixin(OpenHereMixin):
                 f"limit of {max_agents} sub-agents per turn reached. Do the rest yourself.",
             )
             caps = self._caps(ctx)
-            tools = role_tools(session, role, caps)
+            tools = effective_tools(role.tools, caps)
             # PAID_SWITCH: KOLONİ's move of it, or its opener's pick, onto a provider paid per
             # token - a fact on its record and told, nobody asked.
             paid = self._paid_for(session, ctx, role, conversation, provider, tools, tier)

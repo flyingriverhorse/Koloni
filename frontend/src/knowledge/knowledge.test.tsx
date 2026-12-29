@@ -41,7 +41,6 @@ const MLFLOW: KnowledgeItem = {
     topic: 'MLflow',
     sources: ['https://mlflow.org/docs/latest/'],
     max_pages: 20,
-    max_usd: 1,
     max_code_files: 100,
     learn_with: null,
     weekly: false,
@@ -110,7 +109,7 @@ test('a card says how much of what was read is in its guide, how fresh, what it 
   expect(mlflow).toHaveTextContent('2 of 2 pages in the guide')
   expect(within(mlflow).getByRole('meter', { name: 'MLflow: pages in its guide' })).toHaveAttribute('value', '2')
   expect(mlflow).toHaveTextContent('Fresh: 2 days')
-  expect(mlflow).toHaveTextContent('Spent: 0.18 of 1.00 USD')
+  expect(mlflow).toHaveTextContent('Spent: 0.18 USD')
   expect(mlflow).toHaveTextContent('Learns with: a role’s model')
   // 0.1.10: who uses it, a tick each; an expert's own is changed on the role's Knowledge tab
   const roles = within(mlflow).getByRole('group', { name: 'Roles that use MLflow' })
@@ -223,7 +222,7 @@ test('0.1.10: the cards stand in a grid, one opened goes across the row; what is
   }
 })
 
-test('decision 4: the coverage sentence says only what the API says - the money limit, no known price, and Learn more with its requests', () => {
+test('decision 4: the coverage sentence says only what the API says - why a guide holds less, and Learn more with its requests', () => {
   const learned = learnedOf(LEARNED)
   const item = (id: string, state: KnowledgeState): KnowledgeItem => ({
     ...MLFLOW,
@@ -234,7 +233,6 @@ test('decision 4: the coverage sentence says only what the API says - the money 
   const two = [learned.pages[0], learned.pages[1], { ...learned.pages[0], source: 'x' }]
   page({
     items: [
-      item('short', { ...LEARNED, learned: { ...learned, short: 1.25 } }),
       item('unpriced', { ...LEARNED, estimate: null, requests: 39, learned: { ...learned, pages: two } }),
       item('unpriced, no count', { ...LEARNED, estimate: null, requests: null, learned: { ...learned, pages: two } }),
       item('priced', LEARNED),
@@ -242,16 +240,12 @@ test('decision 4: the coverage sentence says only what the API says - the money 
     ],
   })
   const why = (topic: string) => card(topic).querySelector('.knowledge-why')?.textContent ?? null
-  expect(why('short')).toBe('The money limit stopped it: raise it to at least 1.25 USD to read further.')
-  expect(within(card('short')).getByRole('button', { name: 'Learn again' })).toBeInTheDocument()
   expect(why('unpriced')).toBe(
-    'On a model with no known price one Learn stops after a set number of requests. Learn more adds the rest (≈39 requests).',
+    'One Learn stops after a set number of requests. Learn more adds the rest (≈39 requests).',
   )
   expect(card('unpriced')).toHaveTextContent('2 of 3 pages in the guide')
-  expect(why('unpriced, no count')).toBe(
-    'On a model with no known price one Learn stops after a set number of requests. Learn more adds the rest.',
-  )
-  expect(why('priced')).toBe('Learn more adds the rest (≈3 requests).')
+  expect(why('unpriced, no count')).toBe('One Learn stops after a set number of requests. Learn more adds the rest.')
+  expect(why('priced')).toBe('One Learn stops after a set number of requests. Learn more adds the rest (≈3 requests).')
   expect(why('done')).toBeNull()
 })
 
@@ -374,7 +368,6 @@ test('Add knowledge is the Settings form in its new mode: the kind on top, the p
     topic: 'Stripe',
     sources: ['research: stripe webhooks'],
     max_pages: 500,
-    max_usd: 0.5,
     max_code_files: 100,
     learn_with: null,
     removed: [],
@@ -424,15 +417,12 @@ test('its sources and limits are changed and saved in Settings, with the page ca
   expect(screen.getByLabelText('At most this many pages (a safety cap)').closest('details')).toBeNull()
   await userEvent.clear(screen.getByLabelText('Sources'))
   await userEvent.type(screen.getByLabelText('Sources'), 'https://mlflow.org/docs/latest/\ndocs/mlflow.md')
-  await userEvent.clear(screen.getByLabelText(/At most this much/))
-  await userEvent.type(screen.getByLabelText(/At most this much/), '2')
   await userEvent.click(screen.getByLabelText(/Agents may search the web/))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(props.onSave).toHaveBeenCalledWith('k1', {
     topic: 'MLflow',
     sources: ['https://mlflow.org/docs/latest/', 'docs/mlflow.md'],
     max_pages: 20,
-    max_usd: 2,
     max_code_files: 100,
     learn_with: null,
     removed: [],
@@ -448,14 +438,12 @@ test('Settings starts from what is saved - its model, weekly, its limits and cod
     sources: ['https://mlflow.org/docs/latest/', 'repo: https://github.com/acme/pay'],
     learn_with: { provider_id: 'cx', model_id: 'gpt 6' },
     weekly: true,
-    max_usd: 1.5,
     max_code_files: 40,
     removed: ['https://mlflow.org/docs/latest/old'],
   }
   const props = await open({ items: [{ ...MLFLOW, knowledge: saved }] })
   await tab('Settings')
   expect(screen.getByLabelText(/Learn again weekly/)).toBeChecked()
-  expect(screen.getByLabelText(/At most this much/)).toHaveValue('1.5')
   expect(screen.getByLabelText('At most this many code files a learning')).toHaveValue('40')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(props.onSave).toHaveBeenCalledWith('k1', saved)
@@ -471,11 +459,7 @@ test('no source, a limit out of its bounds or a code cap over 1000 holds Save ba
     await userEvent.clear(screen.getByLabelText(label))
     if (value) await userEvent.type(screen.getByLabelText(label), value)
   }
-  const [pages, usd, code] = [
-    'At most this many pages (a safety cap)',
-    'At most this much a learning (USD)',
-    'At most this many code files a learning',
-  ]
+  const [pages, code] = ['At most this many pages (a safety cap)', 'At most this many code files a learning']
   expect(save).toBeEnabled()
   await set('Sources', '')
   expect(save).toBeDisabled()
@@ -486,12 +470,6 @@ test('no source, a limit out of its bounds or a code cap over 1000 holds Save ba
   await set(pages, '1001')
   expect(save).toBeDisabled()
   await set(pages, '1000')
-  expect(save).toBeEnabled()
-  await set(usd, '0')
-  expect(save).toBeDisabled()
-  await set(usd, '100.5')
-  expect(save).toBeDisabled()
-  await set(usd, '100')
   expect(save).toBeEnabled()
   await set(code, '1001')
   expect(save).toBeDisabled()
@@ -687,7 +665,6 @@ test('KOLONİ’s own guide is added in one click, not learned, and offered no m
   expect(props.onAdd).toHaveBeenCalledWith({
     topic: 'KOLONİ guide',
     sources: ['koloni-guide:'],
-    max_usd: 0.5,
     learn_with: null,
   })
   expect(props.onLearn).not.toHaveBeenCalled()
@@ -736,9 +713,9 @@ test('a repository card adds its code files in the guide and its free code map; 
   expect(pay).toHaveTextContent('1 of 3 code files in the guide · stopped by the code-file cap (1)')
   expect(pay).toHaveTextContent('Code map: 340 files scanned · free')
   expect(within(pay).getByRole('meter', { name: 'Pay: code files in its guide' })).toHaveAttribute('value', '1')
-  // Code files left: Learn more goes on with them; what it spends is beside it, the code map free.
+  // Code files left: Learn more goes on with them; what it may spend is beside it, the code map free.
   const more = within(pay).getByRole('button', { name: 'Learn more' })
-  expect(more.previousElementSibling).toHaveTextContent('≈ 0.42 USD · code map free')
+  expect(more.previousElementSibling).toHaveTextContent('at most 0.42 USD · code map free')
   const mlflow = card('MLflow')
   expect(mlflow).not.toHaveTextContent('code files in the guide')
   expect(mlflow).not.toHaveTextContent('Code map')
@@ -763,7 +740,6 @@ test('a repository is added from its address, with its code-file cap under More'
     topic: 'Pay',
     sources: ['repo: https://github.com/acme/pay'],
     max_pages: 500,
-    max_usd: 0.5,
     max_code_files: 40,
     learn_with: null,
     removed: [],
@@ -786,7 +762,6 @@ test('a folder on this machine is added by its full path, as a repository is, wi
     topic: 'Mylib',
     sources: ['folder: C:\\work\\mylib'],
     max_pages: 500,
-    max_usd: 0.5,
     max_code_files: 100,
     learn_with: null,
     removed: [],
@@ -828,4 +803,17 @@ test('a learning held over the month’s budget asks to go on, as a new turn doe
   await userEvent.click(screen.getByRole('button', { name: 'Go on anyway' }))
   expect(props.onLearn).toHaveBeenLastCalledWith('k1', true)
   expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).not.toBeInTheDocument()
+})
+
+test('See, on the chat’s line of a learned source, opens the page at its card', () => {
+  const seen = vi.fn()
+  const was = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen(this.getAttribute('aria-label'))
+  }
+  page({ openAt: 'k2' })
+  Element.prototype.scrollIntoView = was
+  expect(seen.mock.calls).toEqual([['tomli']])
+  expect(screen.getByRole('button', { name: /tomli/ })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: /MLflow/ })).toHaveAttribute('aria-expanded', 'false')
 })

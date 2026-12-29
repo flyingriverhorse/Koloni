@@ -708,8 +708,6 @@ export function App() {
       picked={picked('agents')?.id}
       roles={roles}
       providers={providers}
-      skills={skills}
-      onOpenSkills={name => go('tools', name ? `skill:${name}` : 'skills')}
       onCreate={useApp.getState().createRole}
       onDelete={useApp.getState().deleteRole}
       onReset={useApp.getState().resetRole}
@@ -804,7 +802,6 @@ export function App() {
         onSkillOn: useApp.getState().setSkillOn,
         onDeleteSkill: useApp.getState().deleteSkill,
         onSkillRecord: useApp.getState().skillRecord,
-        onPatchRole: useApp.getState().patchDrawnRole,
       }}
     />
   )
@@ -952,6 +949,7 @@ export function App() {
     )
   const knowledgePart = (project: Project) => (
     <KnowledgePage
+      openAt={picked('knowledge')?.id}
       items={knowledge}
       error={knowledgeError}
       projectName={project.name}
@@ -1047,9 +1045,9 @@ export function App() {
         {!noneOpen && (
           <>
             <ChatPanel
-              onRole={id => go('agents', id)}
               onSetup={id => go('models', `setup:${id}`)}
               onModels={id => go('models', id)}
+              onSource={id => go('knowledge', id)}
             />
             <WorkArea>
               <span ref={setTurnsIn} />

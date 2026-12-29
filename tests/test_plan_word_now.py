@@ -12,7 +12,7 @@ from app.agent.chain import work_message
 from app.agent.plan_document import approved_steps
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.words import APPROVED, approved_text
-from app.db.models import Agent, Message, Question, Role, Run, Skill
+from app.db.models import Agent, Message, Question, Run, Skill
 from app.db.models import now as at_now
 from app.memory import preference_words
 from app.toolbox.tools_at_work import NOT_THEIRS, OWN_SENTENCE, OWN_WORDS, STEPS_SO_FAR
@@ -96,6 +96,7 @@ def test_a_word_enters_the_work_and_the_answer_its_report_wakes_and_the_steps_go
     assert head in str(model.calls_of["Lead"][-1][0]["content"])
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_the_word_is_theirs_and_the_plans_text_still_nobodys(make_client, wait_run, project_dir):
     word = "Ask the Docs writer. Always sign the commits. The model m2 is good at tests."
     asks = lambda quote, own: call(  # noqa: E731
@@ -150,6 +151,7 @@ def test_the_word_is_theirs_and_the_plans_text_still_nobodys(make_client, wait_r
     assert snap["conversation"]["permission_mode"] == "full_auto"
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_their_answer_in_the_work_names_a_role_as_under_a_message_of_theirs(
     make_client, wait_run, project_dir
 ):
@@ -158,13 +160,11 @@ def test_their_answer_in_the_work_names_a_role_as_under_a_message_of_theirs(
     wait_run(client, cid, work)
     _translator_off(client)
     with client.app.state.session_factory() as session:
-        # (one an agent made in that work, switched off since: no answer in it opens that)
-        session.add(Role(name="Pusher", tools=[], created_by_agent=True, enabled=False))
         lead_id = session.query(Agent.id).filter_by(run_id=work, depth=0).scalar()
 
         def named(**row):
             about = {"run_id": work, "agent_id": lead_id, "status": "answered"}
-            asked = {"question": "The Translator?", "options": ["Use the Translator", "Pusher"]}
+            asked = {"question": "The Translator?", "options": ["Use the Translator", "No"]}
             one = Question(**about | asked | {"answered_at": at_now()} | row)
             session.add(one)
             session.flush()
@@ -175,7 +175,7 @@ def test_their_answer_in_the_work_names_a_role_as_under_a_message_of_theirs(
 
         assert named(answer="the Translator") == {"translator"}
         assert named(answer="Use the Translator") == {"translator"}  # (picked: as ever)
-        assert named(answer="Pusher") == named(answer="No") == frozenset()
+        assert named(answer="No") == frozenset()
         # (none of theirs: gone on unanswered, the Orchestrator's, KOLONİ's own card, a redo's)
         for row in (
             {"status": "went_on"},
@@ -248,7 +248,7 @@ def test_a_skill_added_after_the_word_is_added_on_that_word_alone(
 ):
     word = "Add the tidy skill too."
     before, after = Gate(), Gate()
-    adds = step(call("add_skill", {"folder": str(skill_dir), "roles": ["Lead"]}, "k1"))
+    adds = step(call("add_skill", {"folder": str(skill_dir)}, "k1"))
     lead = [text(PLAN), before.step(adds), after.step(text("added")), text("ok")]
     client, model, cid, work = at_work(make_client, project_dir, lead)
     for gate in (before, after):

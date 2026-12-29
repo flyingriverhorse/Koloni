@@ -92,7 +92,6 @@ Where a page asks “Are you sure?” or for a text, the agent presses **Cancel*
 |---|---|
 | **Notify you** | Sends a message to where you set notifications to go |
 | **Open sub-agents** | Gives a task to another agent |
-| **Roles for this chat** | Makes a [role for this chat](../agents/roles.md#a-role-for-one-chat) with `create_role` |
 | **New skills** | Adds a skill. Judged, and so are its scripts at each run until you let them run |
 | **Ask questions** | The Orchestrator's come to you; an agent's go to the Orchestrator |
 | **Message agents**, **Discussions** | Agents can send a message using the name and short ID on a report, such as `Coder 2 #e9c744`, or join [discussions](../agents/discussions.md) |
@@ -171,8 +170,8 @@ role says. The role keeps its tile, which then says **off on the Tools page**, a
   comes back with the next answer, or the next agent opened.
 - **What the agent is told.** Which tools it would have now are off in every project, to use what it still has, not to
   get round a switch with a command, to say so where the task needed one, and to keep nothing of it in Memory.
-- **One tool has no switch:** the one the **Scout** judges a To-do task with (`assess_task`). It is that role's own job and
-  has no tile on any role. Switch the role off instead.
+- **One tool has no switch:** the one the **Orchestrator** judges a To-do task with (`assess_task`). It has no tile
+  on any role either.
 
 Some switches do more than take their own tool:
 
@@ -212,6 +211,8 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
       finds files by name with one tool that belongs to **List folders** and **Search** both: it goes when both are off.
     - **Search the web**, **Web requests** or **Read pages** off: Codex is also told to leave its connected apps off. That it does so
       is not measured.
+    - The web and **Open sub-agents** go in the same way where only a role's own tile is empty ([Tiles on a Native
+      CLI](../agents/roles.md#tiles-on-a-native-cli)).
     - **Open sub-agents** off: Claude Code and agy open none of their own. Claude Code keeps the one that reads a web page,
       while **Read pages** is on. Copilot is not given the roles you let run inside it. Codex opens none of its own here
       in any case.
@@ -269,6 +270,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **take_in** * | Takes an agent's finished work into the project ([below](#take-in)) |
 | **git** | Status, commit, branch, push, pull request and more ([Source Control](../use/source-control.md#the-orchestrators-git-tool)). Only in a git project |
 | **watch_ci** | Waits for GitHub's checks ([below](#waiting-for-githubs-checks)) |
+| **learn_source** | Has a source you name learned in the background ([Ask for it in the chat](../knowledge.md#ask-for-it-in-the-chat)). Its [switch](#the-switches) is **Learn a source from the chat** |
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
@@ -278,7 +280,6 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
-| **suggest_role** | Once a role made for this chat did its job well, asks you whether to keep it |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
 | **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 

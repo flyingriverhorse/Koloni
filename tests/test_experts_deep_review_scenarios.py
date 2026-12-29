@@ -1,5 +1,5 @@
-"""K-uzman-derin, its review round: a learning nobody clicked writes at most `UNATTENDED` new
-sections on an unknown price, and each of its requests is one of the turn's; a click at most
+"""K-uzman-derin, its review round: a learning nobody clicked writes as many
+sections as the guide had, and each of its requests is one of the turn's; a click at most
 `CLICKED`, and none after the writing's time; a folder of many skipped files is not old at once; the
 single request says what it left and keeps the sections; one slice answered empty blocks none of
 the others. Contract: `tests/test_experts_deep_scenarios.py`.
@@ -45,16 +45,15 @@ def counting(said=lambda messages: GUIDE, wait=0.0):
     return ask, asked
 
 
-def test_nobody_clicked_writes_few_sections_on_an_unknown_price_even_after_a_click(
-    monkeypatch, project_dir
-):
+def test_nobody_clicked_leaves_no_guide_shorter(monkeypatch, project_dir):
+    """A guide of 15 sections had 5 after a weekly learning that found every page changed."""
     pages(monkeypatch, count=90)  # (eight slices)
     kept = known()
     record, _asked = deep(project_dir, kept)  # (a click: all eight)
     assert len(record["sections"]) == 8
     pages(monkeypatch, count=90, fill="v")  # (every slice changed)
     again, asked = deep(project_dir, kept, extend=False)
-    assert len(asked) == knowledge.UNATTENDED + 1 and len(again["sections"]) == knowledge.UNATTENDED
+    assert len(asked) == 9 and len(again["sections"]) == 8 > knowledge.UNATTENDED
 
 
 def test_a_click_on_an_unknown_price_writes_at_most_its_cap_and_says_the_requests_left(
@@ -122,35 +121,27 @@ def test_a_folder_is_looked_into_as_far_as_its_cap_by_learning_and_stale_alike(
     assert 0 < len(read(record)) < 10 and knowledge.stale(str(project_dir), kept) is None
 
 
-def test_a_limit_for_one_section_and_the_map_writes_one_section(monkeypatch, project_dir):
-    pages(monkeypatch)
+def test_a_known_price_is_held_to_the_same_sections_as_an_unknown_one(monkeypatch, project_dir):
+    pages(monkeypatch, count=90)  # (eight slices)
+    record, asked = deep(project_dir, known(), PRICE, extend=False)
+    assert len(record["sections"]) == knowledge.UNATTENDED and len(asked) == 6
+    monkeypatch.setattr(knowledge, "CLICKED", 2)
+    record, asked = deep(project_dir, known(), PRICE)  # (two more, and the map)
+    assert len(record["sections"]) == 7 and len(asked) == 3 and record["left"] > 0
+    # What stands beside Learn more is what it comes to: one slice left, and the map.
+    left = knowledge.estimate(str(project_dir), known(), record, PRICE)
+    again, asked = deep(project_dir, known(), PRICE)
+    assert len(asked) == 2 and again["left"] == 0 and again["cost"]["amount"] <= left
+
+
+def test_what_fits_one_request_is_in_it_whole(project_dir):
+    """A long file beside a short one was cut to half the request, and Learn more asked the same."""
+    (project_dir / "long.md").write_text("w" * 40_000 + " the end", encoding="utf-8")
+    (project_dir / "small.md").write_text("pay()", encoding="utf-8")
     ask, asked = counting()
-    record = run(project_dir, known(max_usd=0.07), ask, PRICE)
-    assert len(record["sections"]) == 1 and len(asked) == 1 and record["left"] == 18 * PAGE
-
-
-def test_the_single_request_says_what_it_left_and_keeps_the_sections(monkeypatch, project_dir):
-    pages(monkeypatch)
-    kept = known()
-    record, _asked = deep(project_dir, kept)  # (three sections)
-    pages(monkeypatch, fill="v")  # (changed: none of them is this learning's)
-    dear = SimpleNamespace(input=15.0, output=75.0, currency="USD")  # (one request at most)
-    again, asked = deep(project_dir, kept, dear)
-    assert len(asked) == 1 and again["sections"] == [] and again["left"] > 80_000
-    # Learning again would pay for this same request: what one section and the map would cost.
-    assert again["short"] == 0.9 and record["short"] is None
-    for one in record["sections"]:  # (kept, for a learning on a cheaper model)
-        assert (project_dir / FOLDER / one["file"]).exists()
-
-
-def test_the_map_is_asked_only_where_the_money_limit_pays_for_it(monkeypatch, project_dir):
-    pages(monkeypatch)
-    ask, asked = counting(lambda messages: GUIDE + "\n" + "- z · docs/a.md · official\n" * 900)
-    run(project_dir, known(), ask)  # (three long sections, on an unknown price)
-    dear = SimpleNamespace(input=15.0, output=75.0, currency="USD")
-    again = run(project_dir, known(max_usd=0.3), ask, dear)
-    # Its sections as they are, and no map it cannot pay for: their openings stand for it.
-    assert len(asked) == 4 and len(again["sections"]) == 3 and again["cost"]["amount"] == 0
+    record = run(project_dir, known("long.md", "small.md"), ask)
+    assert len(asked) == 1 and record["left"] == 0 and record["guide_from"] == 2
+    assert "the end" in asked[0][1]["content"] and "pay()" in asked[0][1]["content"]
 
 
 def test_one_slice_answered_empty_blocks_none_of_the_others(monkeypatch, project_dir):

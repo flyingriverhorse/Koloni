@@ -652,8 +652,8 @@ class Agent(Base):
     # The ended agents of the project whose work its briefing carried ("Earlier
     # on this", `app.teams.handoff.earlier_on`): their ids. None: nothing was carried.
     handed_from: Mapped[list | None] = mapped_column(JSON, default=None)
-    # The skills its role had for it when it started - {"given": [names],
-    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before this.
+    # The skills there were for it when it started - {"given": [names],
+    # "left_out": {name: why}} (`skills.split`). None: there were none, or from before this.
     skills: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The CLI session its last native turn left ({"id", "under"}: what it was
     # started under, `ClaudeNativeClient._under`; Claude Code's - or Copilot's, with
@@ -1141,15 +1141,11 @@ class Role(Base):
     __tablename__ = "roles"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
-    chat_id: Mapped[str | None] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
-    maker_id: Mapped[str | None] = mapped_column(String(32))
-    proposal_id: Mapped[str | None] = mapped_column(String(32))
     description: Mapped[str] = mapped_column(Text, default="")
     # Added to the system prompt of an agent with this role.
     instructions: Mapped[str] = mapped_column(Text, default="")
     tools: Mapped[list] = mapped_column(JSON)
     builtin: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_by_agent: Mapped[bool] = mapped_column(Boolean, default=False)
     # The model agents in this role use; None means the conversation's.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
@@ -1168,8 +1164,7 @@ class Role(Base):
     kind: Mapped[str] = mapped_column(String(40), default="build", server_default="build")
     # Off: no agent opens it unless the user names it in the turn's message.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # When the user switched it off: a word of theirs before that opens it no more. None: it is on,
-    # comes switched off, or was off before 0.2.3 (any word of theirs counts).
+    # When the user switched it off: a word of theirs before that opens it no more (None: any does).
     off_at: Mapped[datetime | None] = mapped_column(default=None)
     # The providers (their ids) an agent may pick for a sub-agent of this role, out of the team
     # guide. None: every one in the guide; empty: none - the role runs on its own model.
@@ -1187,8 +1182,6 @@ class Role(Base):
     context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # The skills (their names) its agents are given (`app.extensions.skills`).
-    skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
     # (its guide at each step); "map": where its guide is. Replaced whole, not changed in
     # place (a JSON field changed in place is not seen).
@@ -1243,7 +1236,6 @@ class ProjectKnowledge(Base):
     topic: Mapped[str] = mapped_column(String(40))
     sources: Mapped[list] = mapped_column(JSON)
     max_pages: Mapped[int] = mapped_column(Integer)
-    max_usd: Mapped[float] = mapped_column(Float)
     # A repository's code files new to its guide a learning reads at most.
     max_code_files: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
     learn_with: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), default=None)
@@ -1260,7 +1252,7 @@ class Skill(Base):
 
     __tablename__ = "skills"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    # From its SKILL.md; a role names its skills by this.
+    # From its SKILL.md; an agent asks for it by this.
     name: Mapped[str] = mapped_column(String(64), unique=True)
     description: Mapped[str] = mapped_column(Text, default="")
     # The folder it was taken from, as it was named.
@@ -1279,7 +1271,7 @@ class Skill(Base):
     hashes: Mapped[dict] = mapped_column(JSON)
     # The user's leave for its scripts to run without asking.
     scripts_run_unasked: Mapped[bool] = mapped_column(Boolean, default=True)
-    # Off on the Tools page, it is given to no role's agent.
+    # On, every agent that can use it sees it; off on the Tools page, none does.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(default=now)
 

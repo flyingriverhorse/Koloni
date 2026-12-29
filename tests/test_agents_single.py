@@ -126,6 +126,7 @@ def test_a_tool_the_role_lacks_is_neither_offered_nor_run(make_client, wait_run,
         "note_decision",
         "suggest_preference",
         "note_model",
+        "learn_source",
         "recall_output",
     ]
     assert snap["agents"][0]["tools"] == ["list_dir", "read_file", "search"]

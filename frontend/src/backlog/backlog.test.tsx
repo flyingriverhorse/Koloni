@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { BacklogDrafter, BacklogTask, Board, NewBacklogTask, Provider, Story, TodoTreeIn } from '../api/types'
 import { waitingTotal } from '../board/waiting'
-import { BacklogPage, HIVE_KEEPER_DOES, PLAN_ASK } from './BacklogPage'
+import { BacklogPage, DRAFT_DOES, PLAN_ASK } from './BacklogPage'
 
 const task = (over: Partial<BacklogTask>): BacklogTask => ({
   id: over.title ?? 't',
@@ -501,7 +501,7 @@ test('Approve all: the proposed tasks one after another; one that fails stays on
   expect(screen.queryByRole('region', { name: /^Waiting for your word/ })).toBeNull()
 })
 
-// "Write it with the Hive keeper" (6 Nov): what is typed, written as tasks by a model asked once; nothing is added without the user.
+// "Split into tasks" (6 Nov): what is typed, written as tasks by a model asked once; nothing is added without the user.
 const paid = {
   id: 'p2',
   name: 'Cloud',
@@ -565,7 +565,7 @@ test('the note is written as stories and tasks (a goal it names is not shown: 0.
   expect(write).toBeDisabled() // (nothing typed yet)
   await userEvent.type(box.getByLabelText('Your rough note'), 'login mobilde bozuk')
   // Who writes them and what it costs, in sight - never behind a ⓘ.
-  expect(write).toHaveAccessibleDescription(`${HIVE_KEEPER_DOES} Cloud (mini) writes them: one request you pay for.`)
+  expect(write).toHaveAccessibleDescription(`${DRAFT_DOES} Cloud (mini) writes them: one request you pay for.`)
   await userEvent.click(write)
   expect(onDraft).toHaveBeenCalledWith('login mobilde bozuk')
   const drafts = await screen.findByRole('region', { name: 'Drafted tasks' })
@@ -610,7 +610,7 @@ test('the note is written as stories and tasks (a goal it names is not shown: 0.
   expect(screen.queryByRole('region', { name: 'Drafted tasks' })).toBeNull()
 })
 
-test('with no model to ask the button says why; Plan it in a chat asks for the Hive keeper', async () => {
+test('with no model to ask the button says why; Plan it in a chat asks for tasks', async () => {
   const props = page()
   const onPlan = vi.fn(async (_message: string, _typed: string, _pasted: [number, number][]) => {})
   const why = 'There is no model to ask: add a provider on the Models page.'
@@ -628,7 +628,7 @@ test('with no model to ask the button says why; Plan it in a chat asks for the H
   await userEvent.type(box.getByLabelText('Your rough note'), 'şifre sıfırlama lazım')
   const write = box.getByRole('button', { name: 'Split into tasks' })
   expect(write).toBeDisabled()
-  expect(write).toHaveAccessibleDescription(`${HIVE_KEEPER_DOES} ${why}`)
+  expect(write).toHaveAccessibleDescription(`${DRAFT_DOES} ${why}`)
   // What it does and uses, before it is pressed.
   expect(box.getByRole('button', { name: 'Plan it in a chat' })).toHaveAccessibleDescription(
     'Starts a chat with your note, to talk it through first. The note is sent at once, to the model your new chats start with.',
@@ -749,7 +749,7 @@ test('who writes the drafts is said by what is known: a model named for it, the 
   const box = await noteBox()
   await userEvent.type(box.getByLabelText('Your rough note'), 'x')
   const write = () => box.getByRole('button', { name: 'Split into tasks' })
-  expect(write()).toHaveAccessibleDescription(`${HIVE_KEEPER_DOES} Cloud (big) writes them: one request you pay for.`)
+  expect(write()).toHaveAccessibleDescription(`${DRAFT_DOES} Cloud (big) writes them: one request you pay for.`)
   expect(write()).toBeEnabled()
   // no chat to plan it in: no button for it
   expect(box.queryByRole('button', { name: 'Plan it in a chat' })).toBeNull()
@@ -763,10 +763,10 @@ test('who writes the drafts is said by what is known: a model named for it, the 
     />,
   )
   expect(write()).toHaveAccessibleDescription(
-    `${HIVE_KEEPER_DOES} Cloud (its default model) writes them: one request you pay for.`,
+    `${DRAFT_DOES} Cloud (its default model) writes them: one request you pay for.`,
   )
   rerender(<BacklogPage {...props} backlog={[]} providers={[]} drafter={drafter()} onDraft={vi.fn()} />)
-  expect(write()).toHaveAccessibleDescription(`${HIVE_KEEPER_DOES} Who writes them is not read yet.`)
+  expect(write()).toHaveAccessibleDescription(`${DRAFT_DOES} Who writes them is not read yet.`)
   expect(write()).toBeDisabled()
   // with no way to draft, neither the button nor its line - Plan it in a chat alone
   rerender(

@@ -17,12 +17,12 @@ import pytest
 
 from app import git, workspace
 from app.memory import knowledge
+from app.memory.keyless import keyless
 from app.shapes import schemas
 from tests.kept_helpers import OWN
-from tests.test_chat_flow import text
+from tests.test_first_commit import linked
 from tests.test_knowledge_page import _pid
 from tests.test_repo_knowledge import learn
-from tests.test_spawn import begin, call, step
 
 FILES = {
     "README.md": "# Mylib\nAdd with `add()`.",
@@ -58,11 +58,9 @@ def kept(top: Path | str, root: Path | None = None, **more) -> dict:
             "topic": "Mylib",
             "sources": [f"folder: {top}"],
             "max_pages": 50,
-            "max_usd": 0.5,
             "learn_with": None,
             **more,
         },
-        by_user=True,
         root=str(root) if root else None,
     )
 
@@ -95,6 +93,23 @@ def test_a_folder_is_learned_in_place_as_a_repository_and_nothing_is_written_int
     assert listing(mylib) == before and mylib.is_dir()
 
 
+def test_a_folder_of_documents_alone_is_learned(project_dir, tmp_path):
+    """No code to keep: its learning failed ("could not be read or kept (FileNotFoundError)")."""
+    top = tmp_path / "mylib"
+    top.mkdir()
+    (top / "code.py").write_text("def pay():\n    return 7\n", encoding="utf-8")
+    (top / "prices.md").write_text("# Prices\nA page costs 7 lira.", encoding="utf-8")
+    known = kept(top, project_dir)
+    learn(project_dir, known)
+    (top / "code.py").unlink()
+    for _again in range(2):
+        record, _asked = learn(project_dir, known)
+        assert [(one["source"], one["read"]) for one in record["pages"]] == [("prices.md", True)]
+    assert record["code"]["ranked"] == 0 and knowledge.guide(str(project_dir), known)
+    # What the last learning kept of code that is gone now is gone too.
+    assert not [one for one in (project_dir / KEPT / "files").rglob("*") if one.is_file()]
+
+
 def test_its_git_is_never_read_nor_run(project_dir, mylib, monkeypatch, tmp_path):
     marker = tmp_path / "ran"
     (mylib / ".git" / "hooks").mkdir(parents=True)
@@ -118,6 +133,64 @@ def test_its_git_is_never_read_nor_run(project_dir, mylib, monkeypatch, tmp_path
         if one.is_file()
     )
     assert "fsmonitor" not in everything and "not read" not in everything
+
+
+def test_a_folder_a_link_above_it_leads_elsewhere_now_is_not_read(project_dir, mylib, tmp_path):
+    other = tmp_path / "other"
+    (other / "mylib").mkdir(parents=True)
+    (other / "mylib" / "notes.md").write_text("somebody else's", encoding="utf-8")
+    above = tmp_path / "work"
+    above.mkdir()
+    mylib.rename(above / "mylib")
+    known = kept(above / "mylib", project_dir)
+    above.rename(tmp_path / "moved")
+    linked(above, other)
+    with pytest.raises(knowledge.LearnError, match="leads to another folder now"):
+        learn(project_dir, known)
+
+
+KEY = "sk-proj-" + "aB3dE5gH7jK9mN1pQ2rS4tU6"
+PRIVATE = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\nkqhkiG9w0B==\n-----END PRIVATE KEY-----"
+
+
+def test_a_key_in_its_files_goes_to_no_model_and_is_not_kept(project_dir, mylib):
+    (mylib / "README.md").write_text(f"# Mylib\nkey: {KEY}\nAdd with `add()`.", encoding="utf-8")
+    code = f'KEY = "{KEY}"\nPEM = """{PRIVATE}"""\ndef last():\n    return KEY\n'
+    (mylib / "core.py").write_bytes(code.encode() + b"# caf\xc3\xa9\r\n")
+    _record, asked = learn(project_dir, kept(mylib, project_dir))
+    held = [one for one in (project_dir / ".koloni").rglob("*") if one.is_file()]
+    for text_ in (str(asked), *(one.read_text(encoding="utf-8") for one in held)):
+        assert KEY not in text_ and "kqhkiG9w0B" not in text_
+    assert "Add with `add()`." in str(asked)  # (the rest of the file stays)
+    # (Line for line: the scan's line of a name is its line in what is kept.)
+    lines = (project_dir / KEPT / "files" / "core.py.md").read_bytes().split(b"\n")
+    assert lines[5:7] == [b"def last():", b"    return KEY"] and lines[7] == b"# caf\xc3\xa9\r"
+
+
+def test_a_private_key_with_no_end_is_hidden_and_what_only_names_one_stays():
+    begin, end = PRIVATE.splitlines()[0], PRIVATE.splitlines()[-1]
+    line = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj"
+    cut = f"first\n{begin}\r\n{line}\r\n\r\n{line}\r\nkqhkiG9w0B==\r\nthe rest"
+    assert keyless(cut) == f"first\n{begin}\r\n***\r\n\r\n***\r\n***\r\nthe rest"
+    whole = f"{PRIVATE}\nbetween\n{begin}\n{line}"
+    assert keyless(whole) == f"{begin}\n***\n***\n{end}\nbetween\n{begin}\n***"
+    # As a program holds it: in quotes, in a comment, on one line, with an old key's head.
+    head = "Proc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0011\n\n"
+    for held in (
+        f'" +\n  "{line}\\n" +\n  "{line}"',
+        f"\n# {line}",
+        f"\\n{line}\\n",
+        f"\n{head}{line}",
+    ):
+        said = keyless(f"{begin}{held}\ndone = True")
+        assert line not in said and "0011" not in said and said.endswith("\ndone = True"), held
+    # Only named, in a program and in a guide: what comes after it is read.
+    code = f'HEADER = "{begin}"\nimport os\n\ndef is_key(text):\n    return HEADER in text\n'
+    guide = f"Paste the key that starts with `{begin}`.\n\n## Install\n\nRun the setup.\n"
+    assert keyless(code).endswith("import os\n\ndef is_key(text):\n    return HEADER in text\n")
+    assert keyless(guide) == guide
+    # (An end alone hides nothing.)
+    assert keyless(f"first\n{end}\nlast") == f"first\n{end}\nlast"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a junction is Windows' own")
@@ -287,62 +360,7 @@ def test_a_path_that_is_not_a_plain_folder_is_refused(mylib, home, tmp_path, mon
         f"folder: {(home / 'Library' / 'x').resolve()}"
     ]
     with pytest.raises(ValueError, match="no other source"):
-        knowledge.checked({"topic": "Mylib", "sources": [f"folder: {mylib}", "docs"]}, by_user=True)
-
-
-@pytest.mark.parametrize(
-    "given", ["folder: {top}", "FOLDER:{top}", "  Folder: {top}  ", "folder: {top}/missing"]
-)
-def test_only_the_user_adds_a_folder_and_an_agent_learns_nothing_of_its_path(mylib, given):
-    with pytest.raises(ValueError) as refused:
-        knowledge.checked({"topic": "Mylib", "sources": [given.format(top=mylib)]})
-    assert str(refused.value) == knowledge.NOT_BY_AGENT
-
-
-def test_an_agent_cannot_make_an_expert_of_a_folder(make_client, wait_run, project_dir, mylib):
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    call(
-                        "create_role",
-                        {
-                            "name": "Lib expert",
-                            "tools": ["read_file", "search"],
-                            "sources": [f"folder: {mylib}"],
-                        },
-                        "r0",
-                    )
-                ),
-                step(
-                    call(
-                        "create_role",
-                        {
-                            "name": "Lib2 expert",
-                            "tools": ["read_file"],
-                            "sources": [f"Folder:{mylib}/nowhere"],
-                        },
-                        "r1",
-                    )
-                ),
-                text("made"),
-            ]
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make a lib expert")
-    snap = wait_run(client, cid, run_id)
-    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
-    for one in ("r0", "r1"):
-        assert by_id[one]["status"] == "failed"
-        assert knowledge.NOT_BY_AGENT in by_id[one]["result"]
-    names = {r["name"] for r in client.get("/api/roles").json()}
-    assert not {"Lib expert", "Lib2 expert"} & names
-    pid = _pid(client, project_dir)
-    assert not [
-        one
-        for one in client.get(f"/api/projects/{pid}/knowledge").json()
-        if knowledge.is_repo(one["knowledge"])
-    ]
+        knowledge.checked({"topic": "Mylib", "sources": [f"folder: {mylib}", "docs"]})
 
 
 def test_the_page_adds_it_will_not_change_it_while_it_learns_and_removes_what_it_kept(

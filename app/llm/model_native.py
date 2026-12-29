@@ -26,7 +26,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from app.checked.ledger import TESTS
-from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
+from app.llm import claude_skills, codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.codex_logins import CODEX_LOGINS
@@ -124,7 +124,7 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
 - ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
-- create_role adds a role agents can be opened in;
+- add_skill, where you have it, adds a skill for every agent;
 - watch_ci, where you have it, watches GitHub's checks after a push: call it rather than wait with
   gh yourself - it answers at once and their end reaches you as a note or a new answer;
 - start_server, where you have it, starts a server the user wants left on: it goes on after your
@@ -935,15 +935,13 @@ class CodexNativeClient(CliStepClient):
             # by step (`CodexCliClient.DISABLED`): nothing of a turn kept past it but its thread.
             "-c",
             "features.memories=false",
-            # web_search switched off on the Tools page, its own search is too.
-            # shortcut: the config key as Codex documents it, not measured with the real CLI;
-            # measure it before relying on it.
+            # No Search the web (the role's tile, or its switch on the Tools page): none of its own.
+            # shortcut: the key is measured with `codex exec` (0.164.0: `CodexCliClient.DISABLED`),
+            # not with this app-server; measure it before relying on it.
             *(("-c", "web_search='disabled'") if "search" in withheld else ()),
-            # And its apps (connectors: `codex_apps__github_fetch` read GitHub with no
-            # card) with either of KOLONİ's web tools off.
-            # shortcut: the `apps` feature key only seen among Codex 0.164's feature names (its
-            # binary's strings), not in --help nor measured live; an unknown key could refuse
-            # to start or be ignored - measure it before relying on it.
+            # And its apps (connectors: `codex_apps__github_fetch` read GitHub with no card) without
+            # either of KOLONİ's web tools. shortcut: the key is only known from Codex 0.164's list
+            # of features; an unknown one could refuse to start or be ignored - measure it.
             *(("-c", "features.apps=false") if {"search", "fetch"} & set(withheld) else ()),
             # Read-only for a role that may not run commands, no shell of its own at all:
             # its read-only sandbox keeps writes, not reads, and a command its own allow rules cover
@@ -1001,10 +999,10 @@ class CodexNativeClient(CliStepClient):
         each is offered by (`inside_name`): `--agents`, `OwnAgents.given`.
         `report_schema`: the shape its report is handed back in, for Claude Code (`_control`); a CLI
         that is not told one reports in words.
-        `skills`: its role's skills, by name, where KOLONİ keeps each - for a CLI that takes them as
+        `skills`: its skills, by name, where KOLONİ keeps each - for a CLI that takes them as
         skills of its own (Claude Code, `claude_plugin`). `skills_told`: what its instructions say
-        of them where it does not (`AgentRunner._skills_told`): Claude Code's, given as its own, are
-        only named there.
+        of them where it does not (`AgentRunner._skills_told`): Claude Code
+        lists those given as its own itself.
         `withheld`: what the agent may not do ("write", "run", …: `NativeMixin._native_work`), for a
         CLI that can be told to leave such tools of its own alone. `linked`: where `root` is a
         working copy, the project's folders that are linked into it, by where they really are -
@@ -1076,11 +1074,12 @@ class CodexNativeClient(CliStepClient):
                         "--plugin-dir",
                         str(workdir / "plugin"),
                     ]
-                # Those it has as its own only named, nothing of one it was not given
-                # (its text in the instructions would be there to run) - and that said once.
-                skills_told = (
-                    SKILLS_OWN + "".join(f"\n- {PLUGIN}:{name}" for name in held) if held else ""
-                )
+                # Claude Code lists its own skills, each with its line; it is told of none it was
+                # not given, and KOLONİ's tools for them go (its own reads them, runs the scripts).
+                theirs = claude_skills.SKILL_TOOLS
+                tools = [one for one in tools or () if one["function"]["name"] not in theirs]
+                server._tools = marked(self.command, tools)
+                skills_told = claude_skills.told_own(tools, bool(inside)) if held else ""
                 for name, why in left.items():  # pyrefly: ignore[missing-attribute]  # (`given` is reused below)
                     await on_item(
                         "completed", {"type": "skill_not_given", "name": name, "why": why}
@@ -1089,7 +1088,7 @@ class CodexNativeClient(CliStepClient):
             if claude and report_schema:
                 # (Compact, and with nothing a .cmd shim's interpreter acts on: `_fits`.)
                 arguments += ["--json-schema", json.dumps(report_schema, separators=(",", ":"))]
-            web = not {"fetch", "agents"} & set(withheld)
+            web = "fetch" not in withheld
             if claude and (inside or web):  # (after the schema: `_fits` measures the whole line)
                 # Before it, a tool of one is not known to name its role to the hook: it
                 # would be held to its Lead's rights only.
@@ -2376,11 +2375,11 @@ words if they want it.
 
 The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
 discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
-other agent, the Orchestrator), create_role adds a role, post_note and read_notes write and
-read the turn's shared notebook. watch_ci, where you have it, watches GitHub's checks after a
-push: call it rather than wait with gh yourself - it answers at once and their end reaches you
-as a note or a new answer. Notes the others leave reach you only with the result of
-one of these tools. Use them when the instructions call for it.
+other agent, the Orchestrator), add_skill, where you have it, adds a skill for every agent,
+post_note and read_notes write and read the turn's shared notebook. watch_ci, where you have it,
+watches GitHub's checks after a push: call it rather than wait with gh yourself - it answers at
+once and their end reaches you as a note or a new answer. Notes the others leave reach you only
+with the result of one of these tools. Use them when the instructions call for it.
 A command you run in the background keeps your answer open until it ends, and you are told then;
 once it printed nothing for about 15 minutes it is ended with your answer, so stop one you no
 longer need before you finish. A server the user wants left on is started with start_server,
@@ -2400,10 +2399,10 @@ CLAUDE_RUNS = ("Bash", "PowerShell", "Monitor")
 # shortcut: Monitor's events and a command it moves to the background by itself are not measured:
 # they end with the answer, as before; hold them too once their events are recorded.
 CLAUDE_SHELL = ("Bash", "PowerShell")
-# What only reads or ends a command it was let run in the background.
-CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash")
-# What a role without the run tool is not given at all: the shells and what goes with them.
-CLAUDE_SHELLS = (*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT, "REPL")
+# What only reads or ends a command it was let run in the background (Task…: 2.1.358's names).
+CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash", "TaskOutput", "TaskStop")
+# What a role without the run tool is not given at all (Task…: for a sub-agent of its own too).
+CLAUDE_SHELLS = (*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT[:3], "REPL")
 # Its tools that reach out of this machine: not given where nobody can be asked about them.
 CLAUDE_REACHES = ("WebFetch", "WebSearch")
 # The one hook KOLONİ registers with it, by the id its requests name (`_control`).
@@ -2459,11 +2458,6 @@ CLAUDE_READS = frozenset(
 # The first version whose setting sources alone keep the user's own plugins and skills out
 # (measured on 2.1.311, 27 Oct 2026: 2.1.310 let them in), so KOLONİ's can be given.
 SKILLS_FROM = (2, 1, 311)
-# What the instructions of a Claude Code given its skills as its own say of them.
-SKILLS_OWN = (
-    "\n\nYour skills - ready instructions for kinds of work - are skills of your own "
-    "here: load the one a job is for with your Skill tool."
-)
 # A role offered to Claude Code as one of its own sub-agents (`--agents`) is named so; its
 # tools reach KOLONİ's hook with that name as their `agent_type` (measured on 2.1.311, 27 Oct).
 INSIDE = "koloni-"
@@ -2471,7 +2465,7 @@ INSIDE = "koloni-"
 INSIDE_FROM = (2, 1, 311)
 # A role's tools (KOLONİ's names) as Claude Code's own: never its Agent, nor KOLONİ's tools.
 # shortcut: the names are those of the constants above, not measured in an `--agents` tools
-# list (LS and NotebookRead may be gone from 2.1.311); and a role run so gets none of its skills,
+# list (LS and NotebookRead may be gone from 2.1.311); and a role run so gets none of the skills,
 # MCP servers or expert's knowledge. Measure and give them once a live run shows the need.
 # agy's `--agent` and a Lead on an API model offer no role so; Copilot: `OwnAgents`.
 CLAUDE_OF = {
@@ -2480,7 +2474,7 @@ CLAUDE_OF = {
     "search": ("Grep", "Glob"),
     "write_file": ("Write",),
     "edit_file": ("Edit", "MultiEdit", "NotebookEdit"),
-    "run_command": CLAUDE_SHELLS,
+    "run_command": (*CLAUDE_SHELLS, *CLAUDE_SHELL_OUTPUT[3:]),
     "web_search": ("WebSearch",),
     "http_request": ("WebFetch",),
     "read_page": ("WebFetch",),
@@ -2494,10 +2488,11 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
         without += CLAUDE_WRITES
     if "run" in withheld:
         without += CLAUDE_SHELLS
-    # (its model is closed to agents, or none may be opened and none reads a page for it)
-    if "agents" in withheld or {"spawn", "fetch"} <= {*withheld}:
+    # (none may be opened, or its model is closed to agents, and none reads a page for it: where one
+    # does, any other is refused as it asks - `AgentRunner._own_reach`)
+    if "fetch" in withheld and {"spawn", "agents"} & {*withheld}:
         without += CLAUDE_AGENTS
-    # What is switched off on the Tools page (its own by their names: `approvals_mixin.claude_off`).
+    # Its web tools without a tile, and the Tools page's switches (`approvals_mixin.claude_off`).
     web = dict(zip(("fetch", "search"), CLAUDE_REACHES, strict=True))
     own = {one for tools in CLAUDE_OF.values() for one in tools}
     without += [web.get(one, one) for one in withheld if web.get(one, one) in own]
@@ -2506,7 +2501,7 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
 
 def claude_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> list[str]:
     """A role's tools as Claude Code's own, less what its parent agent's run is started without."""
-    off = set(claude_without(withheld))
+    off = {*claude_without(withheld), *(CLAUDE_SHELL_OUTPUT if "run" in withheld else ())}
     return list(
         dict.fromkeys(one for tool in tools for one in CLAUDE_OF.get(tool, ()) if one not in off)
     )
@@ -2651,11 +2646,11 @@ class ClaudeNativeClient(CodexNativeClient):
     async def _skills_given(
         self, folder: Path, given: dict[str, str], root: Path
     ) -> tuple[list[str], dict[str, str]] | None:
-        """The role's skills as a plugin in `folder` (`claude_plugin`: those it holds, and why each
+        """The agent's skills as a plugin in `folder` (`claude_plugin`: those it holds, and why each
         other is not given). This is for a version that keeps the user's own out by its setting
         sources alone (asked each run), in a project with no skills or commands of its own - they
         would load with KOLONİ's, unasked (a cloned repo's, a line of which can run as it loads).
-        None: none given so (its instructions hold them whole)."""
+        None: none given so (it opens them with KOLONİ's use_skill)."""
         if self._plugins_off:
             return None
         try:

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app import levels
-from app.agent.cards import _handed, _shows_a_key, folders_of, within
+from app.agent.cards import _handed, _in_open_koloni, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.risk_judge_mixin import (
     FAILED,
@@ -333,7 +333,7 @@ class OutsideMixin:
             expert = (
                 knows.known_here(
                     session,
-                    find_role(session, ctx.role, ctx.cid),
+                    find_role(session, ctx.role),
                     (project.id if project is not None else None),
                 )
                 is not None
@@ -644,7 +644,7 @@ class OutsideMixin:
             ctx, call_id, "mcp", shown, facts, look=look, args=args, where=where, keep=keep
         )
         # As the server stands now: the user may have changed it while its judge looked.
-        now_found = self._mcp(self._bounded(ctx)).get(name)
+        now_found = self._mcp(ctx).get(name)
         if now_found is None:
             raise ToolError(f"{name} is no longer available")
         server, tool = now_found
@@ -1175,16 +1175,16 @@ class OutsideMixin:
     async def _reads_left_out(self: "AgentRunner", ctx: Ctx, name: str, target: Path) -> bool:
         """Whether a read tool may open a place of the project itself from the agent's copy: one
         a copy of what git tracks left out (`Copy.left_out`), another part than the one a copy of a
-        part holds, or of the project's `.koloni/` (a plan). A read alone, never a change or a
-        command.
+        part holds, or of the project's `.koloni/` (a plan) - this last with no copy too: one that
+        only reads has none, nor one that answers a message after its work. A read alone, never a
+        change or a command.
         shortcut: KOLONİ's own read tools; a CLI's own Read there - another part's too - is as
         any read outside its copy: let its hook through too if CLIs are seen to need it."""
-        copy = self._copies.get(self._copy_owner(ctx) or "")
-        return (
-            name in READ_TOOLS
-            and copy is not None
-            and (await asyncio.to_thread(copy.left_out, target))
-        )
+        if name not in READ_TOOLS:
+            return False
+        if (copy := self._copy_of(ctx)) is None:
+            return await asyncio.to_thread(_in_open_koloni, Path(ctx.folder), target)
+        return await asyncio.to_thread(copy.left_out, target)
 
     def _noted_for(self: "AgentRunner", call_id: str, template: str, place: Path) -> None:
         """A fact of a run_command call's folder, for its gate (`_command_call`)."""

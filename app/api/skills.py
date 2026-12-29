@@ -9,7 +9,7 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
-from app.db.models import Role, Skill
+from app.db.models import Skill
 from app.extensions import skill_upload, skills
 from app.shapes.schemas import SkillIn, SkillOut, SkillPatch, SkillPreview
 
@@ -60,7 +60,7 @@ def preview_skill(body: SkillIn):
 def add_skill(body: SkillIn, request: Request, session: Session = Depends(get_session)):
     """Keep a skill: a copy of the source, read again; 409 if it changed since the user read it
     (`sha256`), or a skill of that name exists and `replace` is not set. A skill it replaces keeps
-    its switch, and the roles that named it name the new one."""
+    its switch."""
     found = _found(body)
     if body.sha256 is not None and body.sha256 != found.digest:
         raise HTTPException(409, "it has changed since it was read: read it again")
@@ -72,12 +72,6 @@ def add_skill(body: SkillIn, request: Request, session: Session = Depends(get_se
         # (One it replaces that was switched off stays off.)
         enabled = taken is None or taken.enabled
         if taken is not None:
-            # A role names its skills exactly: one that had "tidy" has the "Tidy" put in.
-            for role in session.scalars(select(Role)):
-                if taken.name in role.skills:
-                    role.skills = [
-                        found.name if name == taken.name else name for name in role.skills
-                    ]
             # (One commit with the new one: a failed add leaves the old one as it was.)
             session.delete(taken)
             session.flush()
@@ -97,15 +91,10 @@ def add_skill(body: SkillIn, request: Request, session: Session = Depends(get_se
 
 @router.delete("/{skill_id}", status_code=204, dependencies=OWN)
 def delete_skill(skill_id: str, request: Request, session: Session = Depends(get_session)):
-    """Delete a kept skill and its copy, and its name from every role that named it."""
+    """Delete a kept skill and its copy."""
     skill = session.get(Skill, skill_id)
     if skill is None:
         raise HTTPException(404, "skill not found")
-    # No role is left naming a skill that is gone - or one added later under its name.
-    gone = skill.name.lower()
-    for role in session.scalars(select(Role)):
-        if any(name.lower() == gone for name in role.skills):
-            role.skills = [name for name in role.skills if name.lower() != gone]
     folder = skill.folder
     session.delete(skill)
     session.commit()

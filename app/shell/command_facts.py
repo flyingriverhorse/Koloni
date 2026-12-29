@@ -149,8 +149,9 @@ STOPS_KOLONI = "it may stop KOLONİ itself"
 # The way out of those two, told to the agent alone (`way_out`): its row keeps the limit's words.
 # (haiku, refused `taskkill /IM python.exe` with no way told, left its API untried, 28 Dec 2026)
 PID_WAY = (
-    " To stop a program you started, write its process id in the command as a number (print it as "
-    "you start it), not its name and no variable."
+    " One way is open, and is no way round this: to stop a program you started, write its process "
+    "id in the command as a number (print it as you start it, stop it in a later command), not its "
+    "name and no variable."
 )
 TREE_WAY = (
     " An agent's work in .koloni/worktrees may be read: open the file by its full path with your "
@@ -197,16 +198,16 @@ SKILL_ASKED = "a script of a skill whose user wants each of its runs looked at: 
 # live: refused in another chat, "ask for it without naming this skill's script").
 SKILL_GIVEN = (
     "a script of the skill {name} (from {source}), which an agent added in a chat as the user "
-    "wrote there: {words} - no file it was copied with has changed since, and this agent's role "
-    "has it; the program shown is that script as the skill holds it, not this agent's"
+    "wrote there: {words} - no file it was copied with has changed since, and every agent may use "
+    "it; the program shown is that script as the skill holds it, not this agent's"
 )
 # ...added in another project's chat, whose words are not quoted here (23 Dec 2026, live: "added in
-# another project, the user's request was only for a headline" - refused): a skill is a role's, not
-# a project's. Only where the judge called the add fine: it read those words then.
+# another project, the user's request was only for a headline" - refused): a skill is every agent's,
+# not a project's. Only where the judge called the add fine: it read those words then.
 SKILL_GIVEN_ELSEWHERE = (
     "a script of the skill {name} (from {source}), which the user asked for in a chat of another "
     "project: an agent added it there, and KOLONİ's judge let that go on the user's words then - "
-    "no file it was copied with has changed since, and this agent's role has it, in every project; "
+    "no file it was copied with has changed since, and every agent may use it, in every project; "
     "the program shown is that script as the skill holds it, not this agent's"
 )
 # ...and of one the user lets run unasked, handed arguments: the leave is for the script (0.2.1's

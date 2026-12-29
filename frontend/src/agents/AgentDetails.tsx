@@ -144,13 +144,15 @@ function ModelFacts({ state, agent, providers }: { state: ConvState; agent: Agen
   )
 }
 
-/** The skills of its role an agent is not given, each with why (K-skill-uyum; on its spawn card before 0.2.1). */
+/** The skills an agent is not given, by why (K-skill-uyum; on its spawn card before 0.2.1). */
 export function LeftOut({ agent }: { agent: Agent }) {
-  const leftOut = Object.entries(agent.skills?.left_out ?? {})
+  const leftOut = new Map<string, string[]>()
+  for (const [name, why] of Object.entries(agent.skills?.left_out ?? {}))
+    leftOut.set(why, [...(leftOut.get(why) ?? []), name])
   return (
-    leftOut.length > 0 && (
+    leftOut.size > 0 && (
       <p className="muted provider-note">
-        Skills: {leftOut.map(([name, why]) => `${name} (${why})`).join(', ')} left out
+        Skills not given: {[...leftOut].map(([why, names]) => `${names.join(', ')} (${why})`).join('; ')}
       </p>
     )
   )

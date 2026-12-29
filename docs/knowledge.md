@@ -1,17 +1,53 @@
 # Sources to look things up in
 
 A knowledge is a source that KOLONİ reads once and turns into a short guide: a documentation site, a repository, a
-folder, a topic. Agents then look things up in it. **A role uses a knowledge only if you give it to the role.**
+folder, a topic. **Every agent that works in the project is told what is there** and reads it when its work touches it.
+You need not give it to a role.
 
 Open **Memory** on the left rail and press its last tab, **Sources**. What the project itself
 remembers is on the first tab ([Memory](memory.md)).
+
+## Ask for it in the chat
+
+Write it in your message, as in *"Learn the pricing docs of ornek.com/docs"*. The Orchestrator starts it with **learn_source**
+and the chat goes on. You can name a web address, a public GitHub repository, a file or folder of the project, the project's own
+code, a folder on this machine or a topic to research. Where a source would help and you did not ask, it asks you first.
+
+| KOLONİ's line in the chat | What you can press |
+|---|---|
+| "Learning Ornek prices · 7 of 24 pages" (the count only where the site lists its pages) | **Stop** |
+| "Learned Ornek prices, 24 pages" | **See** opens its card. **Undo** takes it out again |
+| "Ornek prices: nothing changed since it was learned", for one you have already | **See** |
+| "Not learned: …" with the reason, or "… stopped by you" | **See**, and **Undo** for a new one |
+
+When it ends, the Orchestrator reads the result in the answer at work, or in a new one. So *"learn X, then write Y with it"*
+works. A learning you stop, or KOLONİ closing, starts no answer.
+
+??? note "More on learning from the chat"
+    - It learns with the source's own model or that of a role that uses it. With neither, as for a new source, it learns with
+      the model of the Orchestrator you ask.
+    - What it spends counts to your message, so to its token limit too. Your monthly budget holds it, and only you can go over
+      the budget: with **Learn** on the card.
+    - A source the project has already is learned again under its name: only what changed is read and written. With nothing
+      changed, no model is asked. To have its guide written anew, press **Learn again** on its card.
+    - If learning again is stopped or fails, the guide from before stays. Of a repository or a folder, the kept code may
+      already be the new one.
+    - **Undo** is there only for a source added by asking in this chat. If its first learning failed and you ask again, Undo
+      moves to the new line. It is refused once the guide was changed, learned again or given to a role: remove it on its
+      card instead.
+    - A folder outside the project that your message does not name is put to Full auto's judge first, as any read there is. A site or a
+      topic needs the Orchestrator's own web tools on the [Tools page](tools/built-in.md#the-switches).
+    - Only the Orchestrator has the tool, in an answer to your message. **Learn a source from the chat** on the Tools page
+      switches it off.
 
 ## Adding knowledge
 
 1. Press **+ Add knowledge** and pick what it is.
 2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
-3. Press **Add and learn**, or **Add without learning** to learn later.
-4. Under **Used by:**, choose a role in **+ Role…** and press **Give** ([below](#giving-knowledge-to-a-role)).
+3. Choose the model that writes the guide in **Learn with**. Left as it is, that is the model of a role that uses it, or
+   else the Orchestrator's.
+4. Press **Add and learn**, or **Add without learning** to learn later.
+5. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
 
 | Kind | What it reads |
 |---|---|
@@ -26,14 +62,18 @@ no model reads it.
 
 ### What it may cost
 
-Learning asks a model. The cost stands beside the button.
+Learning asks a model. What it may cost stands beside the button, where the model's price is known. Before the first
+learning that is the most one press can cost. The project's own files are counted by their sizes. How much a site, a topic,
+a repository or a folder on this machine holds is not known yet, so most of those cost far less.
+
+One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
+on from there. A learning nobody pressed writes at most 5, or as many as the guide already has.
 
 | Setting | What it holds |
 |---|---|
-| **At most this much a learning (USD)** | 0.5 unless you change it. **Only where the model's price is known**: not on a CLI or a plan |
 | **At most this many pages (a safety cap)** | 500 unless you change it (under **More**) |
 | **At most this many code files a learning** | 100 for a repository or a folder; 0 writes no guide to its code (under **More**) |
-| **Learn with** | The model that writes the guide. At first, the model of a role that uses it. With no such role and no model picked, learning stops and says so |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's, or that of a role that uses it |
 | **Learn again weekly** | Web sources only |
 
 Reading stops after 10 minutes. What a learning spends counts toward your monthly budget; over it, **Learn** asks you
@@ -42,16 +82,21 @@ first.
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. The guide can be wrong: try it with
-**Try it**, which asks a question as an agent would.
+what is ready to use, short examples, pitfalls. A part the pages have nothing for is left out. The documents need not be
+about code, and the topic is only a name. Each entry is marked as official, from a single source, or unsure. A file you give counts as official
+too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: try it with **Try it**, which
+asks a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
+- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept. A private key
+  that is cut off is hidden as far as it goes.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
-- **Learn again** reads only what changed. If nothing changed, no model is asked.
+- **Learn again** reads only what changed, then has the guide written again. A repository or a folder with nothing
+  changed asks no model.
 
 ## The sources part {#the-knowledge-page}
 
-![The Memory page's Sources tab: the Databricks and MLflow cards side by side, each with its cell, and This project's code and KOLONİ's own guide offered as dashed cards](images/knowledge.png)
+![The Memory page's Sources tab: the card of KOLONİ's guide, not learned yet, and This project's code offered as a dashed card](images/knowledge.png)
 
 Each knowledge is a card. Its topic opens **Guide**, **Pages**, **Settings** and **Copy** (to another project). The cell says how
 it stands:
@@ -77,13 +122,19 @@ take it away. For **Full**, open the role's **Knowledge** tab on the Agents page
 
 | Choice | What the role gets |
 |---|---|
-| **Map** | It is told of the guide, and reads it when its work touches it |
-| **Full** | The guide itself at each step, **up to 12,000 characters**. The rest it looks up. Each step costs more |
+| **Map** | It is told of this guide first, and **Look up** or **Recall** searches its pages for it |
+| **Full** | The guide itself at each step (a CLI: once, as it starts), **up to 12,000 characters**. The rest it looks up. Each step costs more |
 
 A role is **Full** in one knowledge of a project; choosing another turns the first to **Map**. Both ticks **Look up** on the
 role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
 
 ## How agents look things up
+
+An agent is told the topic, where the guide is, and that the pages it was written from lie beside it. It opens them as it opens
+any file, also from a working copy of its own; it cannot change them from there. One that may open no files, or runs on a
+model that takes no tools, is told nothing. An agent that may open others is told to read
+the guide first and to put what decides the job in their task. With more than ten knowledges, ten are named and the rest
+counted.
 
 With **Recall** an agent searches the project's memory, earlier messages and the pages of its role's knowledge. It gets the parts that
 hold most of the question's words, each with its page and line, marked as data. A role with **Look up** and no
@@ -129,7 +180,8 @@ If the card says **N of M code files in the guide**, press **Learn more** to go 
 Give its full path, for example `folder: C:\work\mylib`. It is learned as a repository is, with the same limits, and is
 its knowledge's only source. Nothing is written into the folder, and nothing in it is run.
 
-**Only you can add a folder.** No agent can add or change one, and its expert never learns it by itself.
+**Only you can add a folder**, here or by [asking for it in the chat](#ask-for-it-in-the-chat). No other agent can add or
+change one, and its expert never learns it by itself. If its path later leads to another folder, **Learn** refuses it.
 
 These are refused: a drive's root, your home folder or one that holds it, its `AppData` (`Library` on a Mac) and its hidden folders
 (`.ssh`, `.config`), a folder named as secrets are, a link, KOLONİ's own folder, and this project.

@@ -186,6 +186,7 @@ export const MADE = new Set<FileChange['status']>(['applied', 'merged', 'in_copy
 const ICONS: Record<string, Icon> = {
   read_file: BookOpen,
   list_dir: BookOpen,
+  learn_source: BookOpen,
   search: MagnifyingGlass,
   recall: MagnifyingGlass,
   run_command: TerminalWindow,

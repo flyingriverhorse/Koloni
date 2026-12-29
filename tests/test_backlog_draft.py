@@ -1,4 +1,4 @@
-"""The To-do page's "Write it with the Hive keeper" (6 Nov): the user's rough note written as
+"""The To-do page's "Split into tasks" (6 Nov): the user's rough note written as
 tasks by a model asked once with no tools - a fast one if there is one, else the Lead's - and
 nothing saved until the user adds them; the page reads who is asked, or why nobody is."""
 
@@ -163,7 +163,7 @@ def test_a_fast_model_that_does_not_answer_passes_it_to_the_leads(team, project_
 
 
 def test_the_po_draft_asks_the_model_of_the_chat_it_is_opened_from(team, project_dir):  # noqa: F811
-    """k-tarif-model: the Hive keeper's draft follows the same chain - the chat's model."""
+    """k-tarif-model: the draft follows the same chain - the chat's model."""
     from app.llm.model_client import ModelUnavailable
     from app.llm.providers import looked_down
 
@@ -271,7 +271,7 @@ def test_a_drafted_tree_is_added_in_one_go(client, project_dir):
     ((story,),) = [tree["stories"]]
     assert (goal["title"], story["goal_id"], story["title"]) == ("Login holds", goal["id"], "Reset")
     ((note,),) = [story["notes"]]
-    assert (note["by"], note["text"]) == ("Hive keeper", "mail through the queue")
+    assert (note["by"], note["text"]) == ("KOLONİ", "mail through the queue")
     tasks = {t["title"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
     assert {(t["status"], t["created_by"]) for t in tasks.values()} == {("todo", "user")}
     assert tasks["Rate-limit it"]["kind"] == "bug"

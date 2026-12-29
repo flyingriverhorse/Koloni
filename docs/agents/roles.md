@@ -6,93 +6,54 @@ Open **Agents** on the left rail. The tab **Roles** shows them all; **History** 
 ## The roles
 
 You talk to the **Orchestrator**. It does small jobs itself. It opens another role as a sub-agent when a part of the
-work is a separate job for that role, or when a big job splits into independent parts. Which one is its judgement. You
-steer it in three ways:
+work is a separate job for that role, or when a big job splits into independent parts. Which one is its judgement. For
+more than a small change it is told to look at a good example of its kind first, and to use the result as you would
+before it shows it to you. Where it is a matter of taste, it is told to show you an early version with its own pick.
+
+You steer it in three ways:
 
 - **Name a role in your message**: "have the Reviewer look at it".
 - **Switch a role off** on its cell. The Orchestrator then opens it only in a chat where you name it, in a message (one you
   send into a running answer too) or in your answer to its question. Named once, it stays open in that chat, and in no other. Say "do not use it any more" and the
   Orchestrator closes it there again, until you next name it.
-  To say it for every chat of the project, say so: "in this project never use the Translator". Switching it off after you
+  To say it for every chat of the project, say so: "in this project never use the Tester". Switching it off after you
   named it closes it there too. A name in text you pasted does not count.
 - **Say an order of work**: a spec first, then the build, then a review ([Which way to
   work](which-way.md#an-order-of-work-that-sticks)).
 
 The Orchestrator is always on. Every other role can be switched off.
 
-KOLONİ comes with 31 roles, grouped here by what they do. As they come, those marked ✎ can change files, and those marked ▶ can run commands.
-
-**Plan and find out**
+KOLONİ comes with seven roles. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web and open sub-agents too.
 
 | Role | What it is for |
 |---|---|
 | **Orchestrator** ✎ ▶ | Talks with you and carries the work, alone or by handing parts on |
-| **Planner** | Breaks a job into steps and says which role does each |
-| **Researcher** | Finds things out in the code and on the web, with its own browser |
-| **Architect** | Designs how something should be built and weighs the options |
-| **Spec writer** ✎ | Makes a request precise: requirements and test scenarios |
-| **Hive keeper** | Turns a goal into To-do tasks, each with what makes it done, in order |
-| **Scout** | Keeps watch on the To-do list: vague, duplicate, stale and blocked tasks |
-
-**Build**
-
-| Role | What it is for |
-|---|---|
-| **Coder** ✎ ▶ | Writes and changes code |
-| **Debugger** ✎ ▶ | Finds why something fails and fixes the cause |
-| **Refactorer** ✎ ▶ | Simplifies code without changing what it does |
-| **UI designer** ✎ | Designs and fixes how a page looks and reads |
-| **Designer** ✎ | Makes standalone designs, page mockups and slide decks as HTML |
-| **DevOps** ✎ ▶ | Looks after CI, Docker, build and deployment scripts |
-| **Dependency keeper** ✎ ▶ | Updates dependencies, checks licences and security notices |
-| **Database engineer** ✎ ▶ | The schema, migrations and queries |
-| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
-
-**Check**
-
-| Role | What it is for |
-|---|---|
-| **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails |
+| **Coder** ✎ ▶ | Writes and changes code: features, faults, refactoring, tests, data and models, databases, CI and dependencies |
+| **Worker** ✎ ▶ | Does any other piece of work from start to end: documents, letters, translations, slide decks, designs, checking a list, working something out |
+| **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
-| **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
+| **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
+
+You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
+such as a translator that knows your words, press [**New role**](#a-new-role). The Orchestrator makes none.
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
 start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
-nothing more is wrong. That takes longer: say so where you want it quick. What is only a matter of taste may stay, and
-the answer names it.
+nothing is wrong that the people it is made for, or someone misusing it, could meet. An unlikely case is left, and named
+in the answer or on the To-do list. A later look keeps to what was mended: what it finds new beside what you asked for is
+named the same way. What is only a matter of taste may stay. All this takes longer: say so where you want it quick.
 
-**Write**
-
-| Role | What it is for |
-|---|---|
-| **Docs writer** ✎ | Writes and updates documentation |
-| **Translator** ✎ | Translates interface text and documents |
-| **Summarizer** ✎ | Turns long work or a discussion into a short summary |
-| **Copywriter** ✎ | Writes a site's headlines, buttons and messages |
-| **SEO specialist** ✎ | Makes a site easy to find: titles, meta, sitemap |
-
-**Data and machine learning**
-
-| Role | What it is for |
-|---|---|
-| **Data analyst** ✎ ▶ | Reads data, analyses it and shows a chart |
-| **Data engineer** ✎ ▶ | Builds and changes data pipelines |
-| **Data scientist** | Designs the experiment and says what the results show |
-| **ML engineer** ✎ ▶ | Writes training and evaluation code |
-| **Model evaluator** ▶ | Runs a model's evaluation and compares it with the one before |
-| **MLOps engineer** ✎ ▶ | Looks after the model registry, deployment and monitoring |
-
-A role of your own that already had the name of a new built-in one keeps it; the built-in one then has "(built-in)"
-after its name.
+A role of your own that already had the name of a new one of KOLONİ's keeps it. KOLONİ's is then not added until you give
+yours another name. Where both were there before, KOLONİ's has "(built-in)" after its name.
 
 ## The page
 
 ![The Agents page: each role a six-sided cell in its category's frame, and the Reviewer read beside them](../images/agents-page.png)
 
 The **Orchestrator** has the row on top, with how many agents are at work as you open the page. Under it each role is a
-six-sided cell, in the frame of its category: **Plan**, **Build**, **Data**, **ML**, **Ops**, **Check** and **Write & keep up**, and your
-own. The sides of a cell say what the role can do:
+six-sided cell, in the frame of its category: **Plan**, **Build** and **Check**, and your own. KOLONİ's **Data**, **ML**,
+**Ops** and **Write & keep up** show once you put a role in them. The sides of a cell say what the role can do:
 
 | Side | The tools it stands for |
 |---|---|
@@ -133,15 +94,21 @@ at it as it is now, and press **Reset to default** again if you still want it.
 |---|---|
 | **Overview** | What it can do, its model, its category; **Make a copy**, and **Reset to default** or **Delete role** |
 | **Instructions** | Its name, what it does ("The Orchestrator reads it to pick the role.") and what it is told, with **Save**. Left empty, it is told what stands under **What it does** (not the Orchestrator you talk to) |
-| **Tools** | The tools it may use, one by one. Under them, its MCP servers and skills, which you change on the **Tools** page |
+| **Tools** | The tools it may use, one by one. Under them, its MCP servers, which you change on the **Tools** page. [Skills](../tools/skills.md) belong to no role |
 | **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
 | **Lately** | Its last jobs: the task, the model, how hard it thought, why that model, when, and how it ended. Click one to open its chat |
 
 ### What to write as instructions
 
-Say what the role must do that a good model would not do by itself: what to hand back, what it must not touch, how it
-knows it is done. Two or three sentences are enough. For example: "Before a release, compare CHANGELOG.md with the
-commits since the last tag. List what is missing. Change no file."
+Say what a good model would not do by itself: how the role tries what it reports, what to hand back, what it must not
+touch, how it knows it is done. Two or three sentences are enough. Leave out today's files and goal, as each task says
+them. For example:
+
+> Check subtitles against the film's script. Work out overlaps and reading speed with a small script, not by eye; read
+> the words yourself. Report each fault with its time, the line as it is and as it should be, and say how many lines you
+> checked and which you could not judge. Change no file.
+
+Give the role the tools for that too: this one needs **Read files** and **Run commands**.
 
 What you typed and did not save stays while KOLONİ's page is open, also when you look at another role or another page:
 back on **Agents**, that role is open on what you typed. **Save** keeps it, **Cancel** throws it away.
@@ -163,13 +130,35 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
   a folder writes nothing at all). KOLONİ removes the folder at the end; on Windows what a test left in it may stay in
   your temp folder.
 - **No tool waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
-  levels](../use/permissions.md)).
-- **Writing means a branch.** A role that can write files works on a branch of its own. One that cannot looks at the work
-  where it is, and the Orchestrator reads "changes no files" beside it when it picks a role.
+  levels](../use/permissions.md)). On a CLI run **Native**, the CLI's own check looks at its own tools.
+- **On a CLI run Native** an empty tile takes the CLI's own tool of that kind too: commands, the web and opening agents.
+  A few it cannot take. The **Tools** tab names those of this role in a line, and has no line where every tile holds
+  ([Tiles on a Native CLI](#tiles-on-a-native-cli)).
+- **Writing means a branch.** A role that can write files or run commands works on a branch of its own. One that can do
+  neither looks at the work where it is, and so do the built-in **Reviewer** and **Security reviewer**, their commands
+  too. Beside a role that cannot write files the Orchestrator reads "changes no files" when it picks one.
 - **The Orchestrator** comes with every tool. To have it hand every change on, untick **Write files**, **Edit files**
   and **Diagram pictures** on its **Tools** tab. It is then told not to make the change through a command.
 - **A sub-agent has its own role's tools**, also those its opener lacks. MCP servers differ: an agent has none its
   opener lacks ([MCP servers](../tools/mcp.md)).
+
+### Tiles on a Native CLI
+
+| Empty tile | Claude Code | Codex | Copilot | agy |
+|---|---|---|---|---|
+| **Search the web** | does not search | does not search | does not search | does not search |
+| **Web requests** and **Read pages**, both | opens no page | its search, where the role has it, still opens pages | opens no page | opens no page |
+| **Open sub-agents** | opens none but the one that reads a page, where the role may open pages | opens none in any case | opens none | opens none |
+| Reading files | still reads | still reads, by command, where the role has **Run commands** | still reads | still reads |
+| One of **Write files** and **Edit files** | still does both | holds | still does both, where the role has **Run commands** | still does both |
+
+- **A role with Run commands** can reach the web by a command, on every model. Switch the web off on the [Tools
+  page](../tools/built-in.md#the-switches) to have such a command refused.
+- **While the Orchestrator plans** it has no web tools, on a CLI run Native either. Only where you asked for [several
+  plans](../use/candidates.md#with-plan-first-on-the-candidates-write-plans) does a CLI run Native keep its own.
+- **Codex** leaves its connected apps off too where the role has not both, the search and a tile that opens pages. That it leaves
+  its search and its apps off is not measured for Native.
+- **An agy provider saved to only read** does not ask KOLONİ about its own tools: there the web tiles take nothing from it.
 
 ## Editing a role
 
@@ -191,8 +180,8 @@ An agent runs only on a model you allowed for agents ([Agents may use](../models
 is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ??? note "What this limit does not cover"
-    A role run inside a CLI by the CLI itself, a CLI's web search or page read, and a role set to a provider with no
-    model list whose **Agents may use this provider** is off.
+    A role run inside a CLI by the CLI itself on a model your list does not name, a CLI's web search or page read, and a
+    role set to a provider with no model list whose **Agents may use this provider** is off.
 
 ### How hard it thinks
 
@@ -233,9 +222,10 @@ one**.
 ### Runs as
 
 **Its own agent**, or, with **Run inside the CLI of the agent that opens it** ticked, a helper inside the CLI: Claude Code
-or GitHub Copilot, run **Native**, may then open the role as a sub-agent of its own. It is cheaper. In return it gets none of KOLONİ's tools, has no place of its own on the
-canvas, does not count toward the limits on sub-agents, and stops with its opener. In Copilot it runs on the opener's
-model. Not for the Orchestrator.
+or GitHub Copilot, run **Native**, may then open the role as a sub-agent of its own. It is cheaper. In return it works
+without skills, MCP servers, knowledge, thinking level and KOLONİ's own tools, has no place of its own on the canvas,
+does not count toward the limits on sub-agents, and stops with its opener. In Copilot it runs on the opener's model. In
+Claude Code a role with web tools opens as its own agent where its opener has none. Not for the Orchestrator.
 
 ### Safety stop
 
@@ -245,31 +235,17 @@ The most tokens one agent of the role may use ([What stops an agent](step-limits
 
 1. On the **Roles** tab, press **New role**, or the one in a category's frame.
 2. Start from **Blank**, **An expert** (it carries a [knowledge](../knowledge.md#experts) and can be asked) or **A
-   copy** of a role, with its tools, model, servers, skills and knowledge.
-3. Give it a name, and under **It may** press the sides it needs, or **Pick tools one by one**. A new role has only the
-   tools you give it here.
-4. **This role will** sums it up. Press **Create role**: there is no role before that. Until it has a name and a tool,
+   copy** of a role, with its tools, model, servers and knowledge.
+3. Give it a name. Under **What it does** say when it is to be used, such as "Checks subtitles against the script,
+   before we send them out". The Orchestrator picks a role by this line. **Instructions** are for the role itself
+   ([what to write](#what-to-write-as-instructions)).
+4. Under **It may** press the sides it needs, or **Pick tools one by one**. A new role has only the tools you give it
+   here.
+5. **This role will** sums it up. Press **Create role**: there is no role before that. Until it has a name and a tool,
    the button is off, and what is missing stands beside it.
 
 **Close** leaves what you filled in for later: **New role** shows it again, also after another page. **Cancel** throws it
 away.
-
-### A role for one chat
-
-When no role fits, an agent can make one just for this chat. Open **Made a role for this chat** to see its tools,
-MCP servers, skills and model. It can only use tools, servers and skills its maker still has and you have switched on.
-Its model must be open to agents. An expert may have **Ask questions**, **Learn** and **Look up** beside that, and its maker
-needs the web tools its sources call for.
-
-If the role did its job well and would help elsewhere, the Orchestrator asks whether to keep it. The same happens if you
-say you want the role again, for example: *I will check price lists like this often, I want a role for it.*
-
-The question says why. Open **What it is told, and all it may use** to read the role's instructions, tools and sources first.
-**Keep this role** adds it to **Agents** for every chat, with no more than what is shown there. If its maker has lost a
-tool since, or its model is closed to agents now, the role goes without it. If you do nothing, the role goes when the
-chat is deleted. What an expert learned stays on the project's **Knowledge** page.
-
-If a name is taken only in another chat, the new role gets a number, including when you create it on **Agents**.
 
 ## History
 

@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { KnowledgeItem, Role, Skill } from '../api/types'
+import type { KnowledgeItem, Provider, Role, RoleModel } from '../api/types'
 import type { Props } from './AgentsPage'
 import { groupsHere, ROLE_TOOLS, switchedOff } from './roleTools'
-import { role, show } from './testPage'
+import { provider, role, show } from './testPage'
 
 // Slice 81d: a role's Tools tab is a tile for each tool, grouped; a click turns one on or off and saves at once.
 const coder = role({
@@ -13,7 +13,6 @@ const coder = role({
   instructions: '',
   tools: ['list_dir', 'read_file', 'search', 'run_command', 'assess_task'],
   mcp: ['github'],
-  skills: ['ponytail'],
 })
 async function open(one: Role, props: Partial<Props> = {}) {
   const { onPatch } = show([one], { picked: one.id, ...props })
@@ -25,7 +24,7 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 45 tools · 1 MCP server · 1 skill')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44 tools · 1 MCP server')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
   expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 8')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
@@ -51,6 +50,49 @@ test('no tile asks: Full auto’s judge looks at what leaves the ordinary; that 
   expect(screen.getAllByText(/waits for your yes/)).toHaveLength(1)
 })
 
+const READS = ['list_dir', 'read_file', 'search', 'view_image']
+const on = (kind: Provider['kind'], mode: Provider['mode'], tools: string[], off: string[] = []) =>
+  open(role({ name: 'Coder', tools }), {
+    providers: [provider('p1', 'My CLI', { kind, mode })],
+    onRoleModels: vi.fn().mockResolvedValue([{ role: 'Coder', provider_name: 'My CLI' } as RoleModel]),
+    off,
+  })
+
+test.each([
+  ['claude_cli', ['run_command'], 'read files'],
+  ['claude_cli', [...READS, 'edit_file'], 'both write and edit files'],
+  ['agy_cli', ['read_file', 'write_file'], 'read files and both write and edit files'],
+  ['copilot_cli', ['read_file'], 'read files'],
+  ['copilot_cli', [...READS, 'edit_file', 'run_command'], 'both write and edit files'],
+  ['codex_cli', ['run_command'], 'read files'],
+  ['codex_cli', [...READS, 'web_search'], 'open web pages'],
+] as const)('on %s run Native, %j: what no empty tile holds is said in a line: %s', async (kind, tools, can) => {
+  await on(kind, 'native', [...tools])
+  expect(await screen.findByText(/^On My CLI \(Native\)/)).toHaveTextContent(
+    `On My CLI (Native) this role can still ${can}: the CLI does that with its own tools, though a tile for it is empty.`,
+  )
+})
+
+test.each([
+  ['claude_cli', 'native', [...READS, 'write_file', 'edit_file'], []], // (the web and sub-agent tiles hold)
+  ['claude_cli', 'native', READS.slice(1), ['list_dir']], // (switched off on the Tools page: said on the tile)
+  ['claude_cli', 'session', ['edit_file'], []],
+  ['copilot_cli', 'native', [...READS, 'edit_file'], []],
+  ['codex_cli', 'native', ['edit_file'], []],
+  ['codex_cli', 'native', [...READS, 'web_search', 'read_page'], []],
+  ['openai_compat', null, ['edit_file'], []],
+] as const)('on %s run %s, %j: every empty tile holds, and no line is there', async (kind, mode, tools, off) => {
+  await on(kind, mode, [...tools], [...off])
+  // (what it runs on is read by now: the "?" says who looks at a CLI's own tools)
+  const says = screen.getByRole('button', { name: 'About this' })
+  await waitFor(() =>
+    mode === 'native'
+      ? expect(says).toHaveAccessibleDescription(/On My CLI, run Native, its own check looks at its own tools\./)
+      : expect(says).not.toHaveAccessibleDescription(/run Native/),
+  )
+  expect(screen.queryByText(/this role can still/)).toBeNull()
+})
+
 test('a click saves the role’s tools at once, with the one changed, and says so', async () => {
   const onPatch = await open(coder)
   await userEvent.click(tile('Write files'))
@@ -69,7 +111,7 @@ test('a save that fails puts the tile back as saved and says why', async () => {
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 45')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 44')
 })
 
 test('a tile is toggled from the keyboard', async () => {
@@ -108,42 +150,28 @@ test('a built-in Coder has an off switch', async () => {
   expect(screen.getAllByRole('switch', { name: 'Coder on' }).length).toBeGreaterThan(0)
 })
 
-test("0.1.0-ui: the role's MCP servers and skills are a list, each opening the Tools page on it; nothing is given here", async () => {
+test("0.1.0-ui: the role's MCP servers are a list, each opening the Tools page on it; nothing is given here", async () => {
   const onOpenTools = vi.fn()
-  const onOpenSkills = vi.fn()
-  const onPatch = await open(coder, { onOpenTools, onOpenSkills })
+  const onPatch = await open(coder, { onOpenTools })
   // no box, no ✕, no "+ add" to give or take one here
   expect(screen.queryByRole('combobox', { name: /MCP server/ })).toBeNull()
   expect(screen.queryByRole('button', { name: /^Take / })).toBeNull()
-  expect(screen.queryByRole('checkbox', { name: /^Skill / })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'github, on the Tools page' }))
   expect(onOpenTools).toHaveBeenLastCalledWith('github')
-  await userEvent.click(screen.getByRole('button', { name: 'ponytail, on the Tools page' }))
-  expect(onOpenSkills).toHaveBeenLastCalledWith('ponytail')
-  // one heading for both, and one small way to the Tools page
-  expect(screen.getByRole('heading', { name: /^Servers and skills/ })).toBeInTheDocument()
+  // one small way to the Tools page
+  expect(screen.getByRole('heading', { name: /^Servers/ })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'on Tools →' }))
   expect(onOpenTools).toHaveBeenLastCalledWith()
   expect(onPatch).not.toHaveBeenCalled()
 })
 
-test('a server switched off on the Tools page says off on the role, and a skill that asks for it cannot run there', async () => {
-  const ponytail = {
-    id: 'k1',
-    name: 'ponytail',
-    description: '',
-    enabled: true,
-    needs: { groups: [], mcp: ['github'], unknown: [], tools: {} },
-  } as unknown as Skill
-  await open(coder, { serversOff: ['github'], skills: [ponytail], onOpenTools: vi.fn(), onOpenSkills: vi.fn() })
+test('a server switched off on the Tools page says off on the role', async () => {
+  await open(coder, { serversOff: ['github'], onOpenTools: vi.fn() })
   expect(screen.getByRole('button', { name: 'github, off, on the Tools page' })).toHaveTextContent('github · off')
-  expect(
-    screen.getByRole('button', { name: 'ponytail, cannot run here: no MCP server github, on the Tools page' }),
-  ).toHaveTextContent('⚠ ponytail')
 })
 
-test('a role with no server and no skill says none', async () => {
-  await open({ ...coder, mcp: [], skills: [] })
+test('a role with no server says none', async () => {
+  await open({ ...coder, mcp: [] })
   expect(screen.getAllByText('none')).toHaveLength(1)
   // with nowhere to open, no way to the Tools page
   expect(screen.queryByRole('button', { name: 'on Tools →' })).toBeNull()
@@ -155,7 +183,6 @@ test('0.1.0-ui: the texts the user named are gone from the Tools and Knowledge t
   ] as unknown as KnowledgeItem[]
   await open(coder, {
     onOpenTools: vi.fn(),
-    onOpenSkills: vi.fn(),
     projectId: 'p1',
     knowledge,
     onOpenKnowledge: vi.fn(),

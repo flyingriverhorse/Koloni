@@ -1154,6 +1154,10 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-note);
 }
 
+.tool-sum + .ag-note {
+  margin-bottom: 12px;
+}
+
 .tool-sum b {
   color: var(--text);
   font-weight: var(--weight-strong);
@@ -1303,10 +1307,6 @@ fieldset.choice > label .choice-note {
 
 .skill-bar > :last-child {
   grid-column: 1 / -1;
-}
-
-.skill-bar-given {
-  opacity: 0.6;
 }
 
 .tool-extra {
@@ -2622,23 +2622,6 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
-/* A role of this chat, proposed for keeping: a choice waits here. */
-.role-offer {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-}
-
-.role-offer > button {
-  justify-self: start;
-}
-
-.role-offer details > div {
-  margin-top: 4px;
-}
-
 .msg-quote {
   border-left: 2px solid var(--border-strong);
   padding: 2px 0 2px 10px;
@@ -3084,7 +3067,7 @@ fieldset.choice > label .choice-note {
 
 .knowledge-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   align-items: start;
   gap: 14px;
 }

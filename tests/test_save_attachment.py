@@ -624,7 +624,7 @@ def test_one_the_user_s_tick_saved_before_0_2_4_is_taken_back_as_then(
     assert revert(client, change).is_success and not (project_dir / "logo.png").exists()
 
 
-def test_migration_0263_and_back(tmp_path):
+def test_migration_0265_and_back(tmp_path):
     db = tmp_path / "k.db"
     config = _config(db)
     engine = create_engine(f"sqlite:///{Path(db).as_posix()}")
@@ -633,9 +633,9 @@ def test_migration_0263_and_back(tmp_path):
         with engine.connect() as reading:
             return {row[1] for row in reading.execute(sql("PRAGMA table_info(attachments)"))}
 
-    alembic.upgrade(config, "0259")
+    alembic.upgrade(config, "0264")
     assert "keep_in_project" in columns()
-    alembic.upgrade(config, "0263")
+    alembic.upgrade(config, "0265")
     assert "keep_in_project" not in columns() and "message_id" in columns()
-    alembic.downgrade(config, "0259")
+    alembic.downgrade(config, "0264")
     assert "keep_in_project" in columns()

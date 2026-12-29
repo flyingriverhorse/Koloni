@@ -28,15 +28,6 @@ from tests.test_spawn import begin, call, spawn, step
 # --- an agent and its expert ----------------------------------------------------------------
 
 URL_EXPERT = {**EXPERT, "knowledge": {"topic": "Pay", "sources": [f"{SITE}/pay"]}}
-STRIPE = call(
-    "create_role",
-    {
-        "name": "Stripe expert",
-        "tools": ["read_file", "search"],
-        "sources": ["https://docs.stripe.com/payments"],
-    },
-    "r1",
-)
 
 
 def without_http(client):
@@ -46,17 +37,6 @@ def without_http(client):
         client.patch(f"/api/roles/{lead['id']}", json={"tools": tools}, headers=OWN).status_code
         == 200
     )
-
-
-def test_an_agent_that_makes_no_web_request_makes_no_expert_that_does(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client({"Lead": [step(STRIPE), text("could not")]})
-    without_http(client)
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make a Stripe expert")
-    snap = wait_run(client, cid, run_id)
-    made = snap["tool_calls"][0]
-    assert made["status"] == "failed" and "makes none" in made["result"]
 
 
 @pytest.mark.parametrize("http_off", [False, True])

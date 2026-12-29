@@ -35,7 +35,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openFreshConversation(page)
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     await page.getByRole('button', { name: 'New role', exact: true }).click()
-    await page.getByRole('button', { name: 'An expert', exact: true }).click() // (not the MLflow or Databricks expert)
+    await page.getByRole('button', { name: 'An expert', exact: true }).click()
     await page.getByLabel('Knows', { exact: true }).fill('Pay')
     await page.getByLabel('Sources', { exact: true }).fill('docs-uzman/pay.md')
     await shot(page, `k-uzman-template-${theme}`)

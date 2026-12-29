@@ -20,7 +20,7 @@ from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
 from app.checked import ledger
 from app.db.models import Agent, Flag, Message, Run, ToolCall
 from app.shell.commands import RECALL_HINT
-from app.teams.roles import on_record_as
+from app.teams.roles import ORCHESTRATOR, on_record_as
 from app.workspace import attachments
 
 # (That line is skipped, in a Findings section a model writes it in too.)
@@ -453,29 +453,34 @@ def _blocking(findings: list[dict] | None) -> list[dict]:
 
 def _hand_on(findings: list[dict] | None) -> str:
     """What its opener is told after a report with findings: which roles the blocking ones
-    are for, and how many suggestions there are (its to hand on or not)."""
+    are for (not its own: with the Orchestrator named as one to hand on to, it opened a second one),
+    and how many suggestions there are (its to hand on or not)."""
     blocking = _blocking(findings)
     ideas = len(findings or ()) - len(blocking)
-    said = [
-        f"{role} ({count})"
-        for role, count in Counter(f["role"] for f in blocking if f["role"]).items()
-    ]
+    counts = Counter(f["role"] for f in blocking if f["role"])
+    own = counts.pop(ORCHESTRATOR, 0)
+    said = [f"{role} ({count})" for role, count in counts.items()]
     nobody = sum(1 for f in blocking if not f["role"])
     if nobody:
         said.append(f"no role named ({nobody})")
-    return ("\n\nFindings to hand on: " + ", ".join(said) if said else "") + (
-        f"\n\nSuggestions, yours to mend, to hand on or to leave with a reason: {ideas}"
-        if ideas
-        else ""
+    return (
+        ("\n\nFindings to hand on: " + ", ".join(said) if said else "")
+        + (f"\n\nFindings for you, to mend or to hand on in a task's words: {own}" if own else "")
+        + (
+            f"\n\nSuggestions, yours to mend, to hand on or to leave with a reason: {ideas}"
+            if ideas
+            else ""
+        )
     )
 
 
 # Told to a check role sent on by a message once it reported, after FINDINGS_PROMPT (before it, that
 # one's `Findings: none` had the last word, also for a question): its newest look stands.
 LOOK_AGAIN = (
-    "You reported on this work before. Where the message has you look at it again, that section "
-    "holds all that is wrong now, also what you found before and is not mended: it takes the place "
-    "of your earlier findings. "
+    "You reported on this work before. Where the message has you look at it again, look at what "
+    "was mended and what that touched: a new thing beside what the user asked for is a "
+    "suggestion. That section holds all that is wrong now, also what you found before and is not "
+    "mended: it takes the place of your earlier findings. "
 )
 ONLY_ASKED = (
     "Where the message only asks you something, leave the section out, `Findings: none` too: what "

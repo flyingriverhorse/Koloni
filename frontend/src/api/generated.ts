@@ -1678,6 +1678,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/learnings/{message_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Learning
+         * @description KOLONİ learns this source no more: no note comes of it, and no answer wakes. A guide that
+         *     was there before stays as it was (a repository's or a folder's kept code may be the new one).
+         *     409 where it is over, or there is none by that id.
+         */
+        post: operations["stop_learning_api_learnings__message_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learnings/{message_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Learning
+         * @description What a learning newly made goes, however it ended: its source on Memory's page, its guide and
+         *     the pages it kept. 409 where it made none, or somebody changed it or learned it again since.
+         */
+        post: operations["undo_learning_api_learnings__message_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/limits/claude-session": {
         parameters: {
             query?: never;
@@ -2806,10 +2849,9 @@ export interface paths {
         put?: never;
         /**
          * Draft Tasks
-         * @description The user's rough note written as tasks by a model asked once, with no tools, as the
-         *     Hive keeper breaks a goal (`backlog.DRAFT`): nothing is saved - the page shows them, and
-         *     each is added by the user's word. What it spends is on Usage as KOLONİ itself, in this
-         *     project.
+         * @description The user's rough note written as tasks by a model asked once, with no tools
+         *     (`backlog.DRAFT`): nothing is saved - the page shows them, and each is added by the user's
+         *     word. What it spends is on Usage as KOLONİ itself, in this project.
          */
         post: operations["draft_tasks_api_projects__project_id__backlog_draft_post"];
         delete?: never;
@@ -2827,7 +2869,7 @@ export interface paths {
         };
         /**
          * Read Drafter
-         * @description Who "Write it with the Hive keeper" asks first - its provider and model (None: its
+         * @description Who "Split into tasks" asks first - its provider and model (None: its
          *     default) - or why nobody is asked now.
          */
         get: operations["read_drafter_api_projects__project_id__backlog_drafter_get"];
@@ -2850,7 +2892,7 @@ export interface paths {
         put?: never;
         /**
          * Add Tree
-         * @description The Hive keeper's draft - a goal, its stories and their tasks, as the user changed it -
+         * @description The draft - a goal, its stories and their tasks, as the user changed it -
          *     added at once by the user's word: the tasks todo, each the user's (`backlog.add_tree`).
          */
         post: operations["add_tree_api_projects__project_id__backlog_tree_post"];
@@ -4652,8 +4694,8 @@ export interface paths {
         head?: never;
         /**
          * Patch Role
-         * @description Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
-         *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
+         * @description Change a role: its name, words, tools, model, limits, kind, tier rule and MCP
+         *     servers. Every field is the user's to change, from the app's own page. 422 for anything
          *     refused; 409 for a name already taken, or a role changed since `updated_at`.
          */
         patch: operations["patch_role_api_roles__role_id__patch"];
@@ -4673,27 +4715,6 @@ export interface paths {
         get: operations["jobs_api_roles__role_id__jobs_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/roles/{role_id}/keep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Keep Role
-         * @description The user's word on a role made for one chat: it is every chat's from now on, with no more
-         *     than its proposal showed and its maker still has. Its line then says what was kept.
-         */
-        post: operations["keep_role_api_roles__role_id__keep_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4752,7 +4773,7 @@ export interface paths {
         /**
          * Reset Role
          * @description Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
-         *     limits, MCP server or skill of the user's; 409 for any other role, or one changed since
+         *     limits or MCP server of the user's; 409 for any other role, or one changed since
          *     `updated_at`.
          */
         post: operations["reset_role_api_roles__role_id__reset_post"];
@@ -4935,7 +4956,7 @@ export interface paths {
          * Add Skill
          * @description Keep a skill: a copy of the source, read again; 409 if it changed since the user read it
          *     (`sha256`), or a skill of that name exists and `replace` is not set. A skill it replaces keeps
-         *     its switch, and the roles that named it name the new one.
+         *     its switch.
          */
         post: operations["add_skill_api_skills_post"];
         delete?: never;
@@ -4977,7 +4998,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Skill
-         * @description Delete a kept skill and its copy, and its name from every role that named it.
+         * @description Delete a kept skill and its copy.
          */
         delete: operations["delete_skill_api_skills__skill_id__delete"];
         options?: never;
@@ -5483,11 +5504,6 @@ export interface components {
         AgentSkills: {
             /** Given */
             given: string[];
-            /**
-             * In Brief
-             * @default []
-             */
-            in_brief: string[];
             /** Left Out */
             left_out: {
                 [key: string]: string;
@@ -5809,7 +5825,7 @@ export interface components {
         };
         /**
          * BacklogDrafter
-         * @description Who "Write it with the Hive keeper" asks (`api.backlog._drafter`): its provider and
+         * @description Who "Split into tasks" asks (`api.backlog._drafter`): its provider and
          *     model (None: its default), or why nobody is asked now.
          */
         BacklogDrafter: {
@@ -6337,41 +6353,6 @@ export interface components {
             run_id: string;
             /** To Agent Id */
             to_agent_id: string;
-        };
-        /** ChatRoleOut */
-        ChatRoleOut: {
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /** Id */
-            id: string;
-            /**
-             * Instructions
-             * @default
-             */
-            instructions: string;
-            /**
-             * Kept
-             * @default false
-             */
-            kept: boolean;
-            /** Model */
-            model: string;
-            /** Servers */
-            servers: string[];
-            /** Skills */
-            skills: string[];
-            /**
-             * Sources
-             * @default []
-             */
-            sources: string[];
-            /** Tools */
-            tools: string[];
-            /** Why */
-            why: string;
         };
         /**
          * ChatRulesOut
@@ -8291,18 +8272,16 @@ export interface components {
              * @default 500
              */
             max_pages: number;
-            /**
-             * Max Usd
-             * @default 0.5
-             */
-            max_usd: number;
             /** Removed */
             removed?: string[];
             /** Search Answering */
             search_answering?: boolean | null;
             /** Sources */
             sources: string[];
-            /** Topic */
+            /**
+             * Topic
+             * @default
+             */
             topic: string;
             /**
              * Weekly
@@ -8486,8 +8465,6 @@ export interface components {
             model: string;
             /** Pages */
             pages: components["schemas"]["LearnedPage"][];
-            /** Short */
-            short?: number | null;
             /** Symbols */
             symbols?: number | null;
             /**
@@ -8506,7 +8483,7 @@ export interface components {
         /**
          * LearnedCode
          * @description What a repository's code came to - its files scanned (no model) and their
-         *     names, its code files ranked for the guide, those in it, those read and left for the money,
+         *     names, its code files ranked for the guide, those in it, those read and left for the next,
          *     and what stopped the reading (None: nothing - all of them are in).
          */
         LearnedCode: {
@@ -8554,6 +8531,24 @@ export interface components {
             source: string;
             /** Why */
             why: string | null;
+        };
+        /**
+         * LearningOut
+         * @description KOLONİ's line of a source learned from the chat (learn_source): which knowledge and its
+         *     topic, how it stands, and whether `undo` still takes out what it made.
+         */
+        LearningOut: {
+            /** Knowledge Id */
+            knowledge_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "learning" | "learned" | "failed" | "stopped" | "undone";
+            /** Topic */
+            topic: string;
+            /** Undo */
+            undo: boolean;
         };
         /** LimitCredits */
         LimitCredits: {
@@ -9373,7 +9368,6 @@ export interface components {
              * @default false
              */
             by_voice: boolean;
-            chat_role?: components["schemas"]["ChatRoleOut"] | null;
             /** Ci Watch */
             ci_watch?: string | null;
             /** Command Over */
@@ -9395,6 +9389,9 @@ export interface components {
             from_agent_id: string | null;
             /** Id */
             id: string;
+            learning?: components["schemas"]["LearningOut"] | null;
+            /** Learning Over */
+            learning_over?: string | null;
             /** Memory */
             memory?: string[] | null;
             question?: components["schemas"]["QuestionNoteOut"] | null;
@@ -10880,8 +10877,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Created By Agent */
-            created_by_agent: boolean;
             /** Description */
             description: string;
             /** Effort */
@@ -10914,8 +10909,6 @@ export interface components {
             pick_from: string[] | null;
             /** Provider Id */
             provider_id: string | null;
-            /** Skills */
-            skills: string[];
             /** Tier */
             tier: ("fast" | "balanced" | "strongest" | "conversation") | null;
             /** Tier Max */
@@ -10963,8 +10956,6 @@ export interface components {
             pick_from?: string[] | null;
             /** Provider Id */
             provider_id?: string | null;
-            /** Skills */
-            skills?: string[] | null;
             /** Tier */
             tier?: ("fast" | "balanced" | "strongest" | "conversation") | null;
             /** Tier Max */
@@ -11264,7 +11255,7 @@ export interface components {
             license: string | null;
             /** Name */
             name: string;
-            /** @description What its `allowed-tools` asks of a role (`app.extensions.skills.needs`). */
+            /** @description What its `allowed-tools` asks of an agent (`app.extensions.skills.needs`). */
             readonly needs: components["schemas"]["SkillNeeds"];
             /** Scripts */
             scripts: string[];
@@ -11355,8 +11346,7 @@ export interface components {
         };
         /**
          * SkillRecordRow
-         * @description A row of the agents given one skill (`app.teams.record.rows` by_skill), and how many of them
-         *     read it whole, and how many were given it whole in their brief; the rest only had it.
+         * @description A row of the agents that read one skill (`app.teams.record.rows` by_skill).
          */
         SkillRecordRow: {
             /** Agents */
@@ -11365,8 +11355,6 @@ export interface components {
             compared: components["schemas"]["RecordCompared"];
             cost: components["schemas"]["CostOut"] | null;
             ended: components["schemas"]["RecordEnded"];
-            /** In Brief */
-            in_brief: number;
             /** Input Tokens */
             input_tokens: number | null;
             /** Model Id */
@@ -11388,8 +11376,6 @@ export interface components {
             taken_in: number;
             /** Turned Down */
             turned_down: number;
-            /** Used */
-            used: number;
         };
         /**
          * SkillUpload
@@ -15096,6 +15082,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TryOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_learning_api_learnings__message_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_learning_api_learnings__message_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -20013,37 +20057,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleJobsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    keep_role_api_roles__role_id__keep_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleOut"];
                 };
             };
             /** @description Validation Error */

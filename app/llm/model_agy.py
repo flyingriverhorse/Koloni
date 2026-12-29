@@ -182,7 +182,7 @@ NO_SESSION = (
     'agy from version 1.4.9 on): update agy, or on the Models page set "How it runs" to Native'
 )
 # What no tool of agy's own can do: an agent offered one whose role does not run commands (a
-# Hive keeper, not a Lead: it does the work itself) is not run the old way. Nor, started
+# role of the user's own, not a Lead: it does the work itself) is not run the old way. Nor, started
 # read-only for its role, one that writes only with KOLONİ's.
 NEEDS_KOLONI = frozenset(BACKLOG)
 WRITES_KOLONI = frozenset({"write_file", "edit_file", "save_attachment"})

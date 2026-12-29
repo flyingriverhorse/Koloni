@@ -12,6 +12,7 @@ import pytest
 
 from app.agent import UNASKED_BY_CLI as NOTE
 from app.llm import model_cli, model_native, raw
+from app.llm.claude_skills import SKILLS_OWN
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
@@ -30,7 +31,7 @@ from tests.test_claude_native import (
 )
 from tests.test_codex_app_server_scenarios import steered, watched
 from tests.test_secret_read_scenarios import SECRET
-from tests.test_skill_scenarios import add, give
+from tests.test_skill_scenarios import add
 from tests.test_spawn import role_id, spawn
 from tests.turn_helpers import judge_says
 
@@ -144,6 +145,38 @@ def test_at_full_auto_reading_a_background_commands_output_is_no_card(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert "waiting_approval" not in statuses
     assert hooked(claude_app) == [None, None]
+
+
+@pytest.mark.parametrize("ends", ["KillShell", "TaskStop"])
+def test_a_role_that_runs_commands_but_writes_nothing_ends_the_one_it_started(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+    ends,
+):
+    """(live, 28 Dec 2026: a Tester was refused the stop of its own server, and its answer stood
+    open for 15 minutes more)"""
+    client, provider, _ = claude_app(
+        [{"tool": ends, "input": {"task_id": "b1"}, "result": "ended"}, {"say": "It works."}],
+        default_steps=[spawn("Tester", "Try the page"), text("ok")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Tester')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert hooked(claude_app) == [None], reasons(claude_app)
+
+
+def test_a_role_without_the_run_tool_ends_no_command(claude_app, wait_run, project_dir):  # noqa: F811
+    client, provider, _ = claude_app(
+        [{"tool": "TaskStop", "input": {"task_id": "b1"}, "result": "ended"}, {"say": "Read it."}],
+        default_steps=[spawn("Reader", "Read the page"), text("ok")],
+    )
+    reader = {"name": "Reader", "description": "Reads.", "tools": ["read_file"]}
+    made = client.post("/api/roles", json={**reader, "provider_id": provider["id"]})
+    assert made.status_code == 201, made.text
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert [bool(why) for why in hooked(claude_app)] == [True]
 
 
 # --- 4. KOLONİ's own tools, and one it does not know ----------------------------------------
@@ -379,7 +412,7 @@ def kept(client, tmp_path, text):
     ("version", "plugin"),
     [("2.1.310", False), ("2.1.311", True), ("2.2.0", True), ("garbled", False)],
 )
-def test_the_roles_skills_go_as_koloni_s_plugin_from_2_1_311_and_load_without_a_card(
+def test_the_skills_go_as_koloni_s_plugin_from_2_1_311_and_load_without_a_card(
     claude_app,
     wait_run,
     project_dir,
@@ -399,7 +432,6 @@ def test_the_roles_skills_go_as_koloni_s_plugin_from_2_1_311_and_load_without_a_
     )
     kept(client, tmp_path, TIDY)
     kept(client, tmp_path, BANG)
-    give(client, "Lead", "tidy", "bang")
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
@@ -408,18 +440,22 @@ def test_the_roles_skills_go_as_koloni_s_plugin_from_2_1_311_and_load_without_a_
     # before 2.1.311 (or not known) every command and skill is off, KOLONİ's too
     assert ("--disable-slash-commands" in argv) is not plugin
     assert ("--plugin-dir" in argv) is plugin
-    # B-151: given as its own, a skill is only named in its instructions; one that runs a
-    # command as it loads is not given at all - and that is said once. Else both are there.
+    # Given as its own, Claude Code lists them itself, and KOLONİ's use_skill is not there; one
+    # that runs a command as it loads is not given at all (B-151), and its record says so. Else it
+    # is told each one's line, and opens them with use_skill.
     told = seen["stdin"]
-    assert ("koloni:tidy" in told, "Write less." in told, "echo BANG" in told) == (
-        (True, False, False) if plugin else (False, True, True)
+    assert (SKILLS_OWN.strip() in told, "tidy: Keep it small." in told) == (
+        plugin,
+        not plugin,
     )
-    said = [(c["status"], c["result"]) for c in snap["tool_calls"] if c["name"] == "use_skill"]
-    assert said == (
-        [("denied", "skill bang was not given to Claude Code: it runs a command when it loads")]
+    assert "Write less." not in told and "echo BANG" not in told
+    assert ("use_skill" in seen["tools"]) is not plugin
+    given, left = (
+        (["tidy"], {"bang": "it runs a command when it loads"})
         if plugin
-        else []
+        else (["tidy", "bang"], {})
     )
+    assert snap["agents"][0]["skills"] == {"given": given, "left_out": left}
     if plugin:
         # its own skill, and a file of it, only read what KOLONİ gave: no limit is asked
         assert hooked(claude_app) == [None, None]
@@ -458,7 +494,6 @@ def test_a_run_with_no_skill_to_give_safely_keeps_every_command_off(
     client, provider, _ = claude_app([{"say": "done"}], version="2.1.311")
     if skill:
         kept(client, tmp_path, skill)
-        give(client, "Lead", "bang" if skill == BANG else "tidy")
     if projects:
         (project_dir / ".claude" / projects).parent.mkdir(parents=True)
         (project_dir / ".claude" / projects).write_text("x", encoding="utf-8")
@@ -467,11 +502,14 @@ def test_a_run_with_no_skill_to_give_safely_keeps_every_command_off(
     assert snap["runs"][0]["status"] == "completed"
     argv = claude_app.record()["argv"]
     assert "--disable-slash-commands" in argv and "--plugin-dir" not in argv
-    # B-151: a skill that runs a command as it loads is not in its instructions either
-    assert "echo BANG" not in claude_app.record()["stdin"]
-    assert [c["name"] for c in snap["tool_calls"]] == (["use_skill"] if skill == BANG else [])
-    # (a project with skills of its own: given whole in the instructions, as before)
-    assert ("Write less." in claude_app.record()["stdin"]) is bool(projects)
+    # B-151: a skill that runs a command as it loads is not told of; the record says why
+    seen = claude_app.record()
+    assert "bang" not in seen["stdin"] and snap["tool_calls"] == []
+    left = {"bang": "it runs a command when it loads"} if skill == BANG else {}
+    assert (snap["agents"][0]["skills"] or {"left_out": {}})["left_out"] == left
+    # (a project with skills of its own: told each one's line, opened with KOLONİ's use_skill)
+    told = "tidy: Keep it small." in seen["stdin"], "use_skill" in seen["tools"]
+    assert told == (bool(projects), bool(projects))
 
 
 def test_only_a_file_inside_the_runs_plugin_is_read_without_a_card(tmp_path):
@@ -496,7 +534,6 @@ def test_only_a_file_inside_the_runs_plugin_is_read_without_a_card(tmp_path):
 def test_its_version_is_asked_each_run(claude_app, wait_run, project_dir, tmp_path):  # noqa: F811
     client, provider, _ = claude_app([{"say": "done"}])  # 2.1.310
     kept(client, tmp_path, TIDY)
-    give(client, "Lead", "tidy")
     cid, run_id = start(client, project_dir, provider, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert "--plugin-dir" not in claude_app.record()["argv"]
@@ -518,7 +555,6 @@ def test_the_users_own_setup_goes_as_it_is_without_koloni_s_plugin(
 ):
     client, provider, _ = claude_app([{"say": "done"}], version="2.1.311", own_setup=True)
     kept(client, tmp_path, TIDY)
-    give(client, "Lead", "tidy")
     cid, run_id = start(client, project_dir, provider, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     argv = claude_app.record()["argv"]
@@ -542,7 +578,6 @@ def test_a_read_only_role_loads_only_koloni_s_skills(
     )
     # (Without its Bash: a skill that needs a shell is never given to a role with none.)
     kept(client, tmp_path, TIDY.replace("allowed-tools: Bash\n", ""))
-    give(client, "Reviewer", "tidy")
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
     cid, run_id = start(client, project_dir, None, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
@@ -574,7 +609,6 @@ def test_a_claude_code_that_loads_commands_koloni_did_not_give_is_stopped_before
         [write("hello.py"), {"say": "done"}], version="2.1.311", commands=commands
     )
     kept(client, tmp_path, TIDY)
-    give(client, "Lead", "tidy")
     cid, run_id = start(client, project_dir, provider, "full_auto")
     run = wait_run(client, cid, run_id, timeout=15)["runs"][0]
     assert run["status"] == "failed"

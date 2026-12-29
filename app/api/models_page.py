@@ -110,7 +110,7 @@ async def patch_model(
     return provider
 
 
-def _by(session: Session, agent: Agent, cid: str) -> str | None:
+def _by(session: Session, agent: Agent) -> str | None:
     """How the model came to a job whose opener named none.
     shortcut: a role's own model is read from the role as it is now; keep it on the agent's row if
     a role changed since is ever seen telling it wrong."""
@@ -118,7 +118,7 @@ def _by(session: Session, agent: Agent, cid: str) -> str | None:
         return None
     if agent.continues_id:
         return "goes_on"
-    role = find_role(session, agent.role_name, cid)
+    role = find_role(session, agent.role_name)
     if role is not None and role.provider_id:
         return "role"
     return "order" if agent.tier else None
@@ -177,7 +177,7 @@ def lately(provider_id: str, model: str, session: Session = Depends(get_session)
                 "task": (agent.task or "")[:300] or None,
                 "effort": agent.effort,
                 "why": agent.chosen_why,
-                "by": _by(session, agent, chats[agent.run_id]),
+                "by": _by(session, agent),
                 "chosen": agent.chosen,
                 "status": agent.status,
                 "stopped_by_koloni": agent.stopped_by_koloni,

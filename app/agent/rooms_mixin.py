@@ -1,4 +1,4 @@
-"""The role and knowledge tools (`_create_role`, `_lookup`, `_learn`), the channel between agents
+"""The knowledge tools (`_lookup`, `_learn`), the channel between agents
 and a turn's last answer - `RoomsMixin`. The class
 keeps the name of the rooms it once ran; there are none now: a discussion lets agents talk, and
 sub-agents work at once."""
@@ -11,21 +11,17 @@ from collections.abc import Callable, Collection, Iterable
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
-from pydantic import ValidationError
 from sqlalchemy import Select, literal_column, or_, select, text
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.agent import chat_roles, plan_document
+from app.agent import plan_document
 from app.agent.ctx import Ctx
-from app.agent.spawn_mixin import role_model
-from app.agent.words import NOT_WORK
 from app.api.usage import over_limit
 from app.db.models import (
     ChannelMessage,
     Conversation,
     Message,
-    ProjectKnowledge,
     Provider,
     Role,
     Run,
@@ -35,22 +31,16 @@ from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import NotListed, allowed, ask_once, mode_of, per_token
 from app.memory import knowledge, knows
-from app.shapes.schemas import Knowledge
 from app.shapes.serialize import (
     channel_message_out,
     message_out,
 )
 from app.teams.roles import (
+    LEAD,
+    LEARN,
     LOOKUP,
-    check_name,
-    check_tools,
     find_role,
-    free_name,
-    grants,
-    landing_kind,
-    name_taken,
     title_of,
-    tools_off,
 )
 from app.toolbox.tools import ToolError
 
@@ -68,9 +58,9 @@ _DOTS = re.compile(r"(?:\*{0,2}Say:\*{0,2} *)?(?:[\"'`*]{0,3}(?:\.\.|…)[.…]*
 WAITS = "..."
 # The tools that only write a sentence down and give nothing back to work with (`_last_text`).
 # The page has the same (`answersOf`, frontend/src/chat/splitTurn.ts).
-KEEPS = frozenset(
-    {"post_note", "remember", "note_decision", "note_model", "suggest_preference", "suggest_role"}
-)
+KEEPS = frozenset({"post_note", "remember", "note_decision", "note_model", "suggest_preference"})
+# The tools one of which it takes to read a guide where it is (`_knowledge_told`).
+OPENS_FILES = {"read_file", "search", "run_command"}
 _SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")
 
 
@@ -178,7 +168,7 @@ def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
 
 
 class RoomsMixin:
-    """The part of the agent runner for the role and knowledge tools, the channel between agents
+    """The part of the agent runner for the knowledge tools, the channel between agents
     and the last answer of a turn."""
 
     def _channel(
@@ -342,99 +332,33 @@ class RoomsMixin:
 
             return "\n\n".join(_final_words(rows, calls_of, self._commentary.get(agent_id, ())))
 
-    def _create_role(self: "AgentRunner", ctx: Ctx, args: dict) -> tuple[str, str]:
-        """Create a role for this chat and record what it was given."""
-        description, instructions = args.get("description", ""), args.get("instructions", "")
-        if not isinstance(description, str) or not isinstance(instructions, str):
-            raise ToolError("description and instructions must be strings")
-        name, tools, known = self._create_role_args(args)
-        with self._factory() as session:
-            chat = session.get_one(Conversation, ctx.cid)
-            project_id = chat.project_id
-            if known and (needs := knowledge.web_tools(known) & tools_off(session)):
-                raise ToolError(f"{', '.join(sorted(needs))} is switched off on the Tools page")
-            if existing := name_taken(session, name, ctx.cid):
-                raise ToolError(f"there is already a role named {existing.name}")
-            name = free_name(session, name)
-            if known and (taken := knows.folder_taken(session, project_id, known)):
-                raise ToolError(taken)  # (and its knowledge's folder)
-            role = Role(
-                name=name,
-                chat_id=ctx.cid,
-                description=description.strip(),
-                instructions=instructions.strip(),
-                tools=tools,
-                created_by_agent=True,
-                kind=landing_kind(session, "plan") if known else landing_kind(session),
-            )
-            chat_roles.give(session, ctx, role, args, known)
-            if args.get("model") is not None:
-                role_model(session, role, chat, args["model"], self._caps(ctx))
-            if known:
-                row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
-                session.add(row)
-                session.flush()
-                role.knows = [{"knowledge_id": row.id, "mode": knows.FULL}]
-            session.add(role)
-            note = chat_roles.row(session, ctx, role)
-            session.commit()
-            payload = message_out(note)
-            tools = role.tools
-        self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-        return "succeeded", (
-            f'created role "{name}" with tools: {", ".join(tools)}. '
-            + ("It is an expert. " if known else "")
-            + "Open a sub-agent in it with spawn_agent. Only this chat has it: once it did its "
-            "job well and would help in other chats, or the user wants to keep it, propose it "
-            "with suggest_role."
-        )
+    def _knowledge_told(self: "AgentRunner", session: Session, ctx: Ctx, has: set[str]) -> str:
+        """What an agent's instructions say of the project's knowledge: a sub-agent's own guide
+        where its role is an expert here (`knowledge.brief`, as it is now: learned again a step ago,
+        it is this one), and where every other is (`knows.map_of`) - to one that can open a file: by
+        its role's tools (a CLI's own are not in `has`), on a model that takes tools (`has` is empty
+        for one that takes none). "" where nothing is learned."""
+        role = find_role(session, ctx.role)
+        here = session.get_one(Conversation, ctx.cid).project_id
+        known = knows.known_here(session, role, here) if ctx.depth else None
+        brief = known and knowledge.brief(ctx.root, known, LEARN in ctx.tools, ctx.tools)
 
-    def _create_role_args(self: "AgentRunner", args: dict) -> tuple[str, list[str], dict | None]:
-        """`_create_role`'s name, tools and what it knows (None: no expert), as they were checked;
-        ToolError where one is refused."""
-        try:
-            name = check_name(args.get("name"))
-            tools = check_tools(args.get("tools", []))
-            # An expert - what it knows and where it reads it.
-            known = (
-                None
-                if args.get("sources") is None and args.get("knows") is None
-                else (
-                    knowledge.checked(
-                        Knowledge.model_validate(
-                            {
-                                "topic": args.get("knows") or name,
-                                "sources": args.get("sources") or [],
-                            }
-                        ).model_dump()
-                    )
-                )
-            )
-        except ValidationError as exc:
-            if not args.get("sources"):
-                raise ToolError(
-                    "sources: name at least one page or file it reads, or leave knows out"
-                ) from None
-            raise ToolError(f"knows and sources: {exc.errors()[0]['msg']}") from None
-        except ValueError as exc:
-            raise ToolError(str(exc)) from None
-        works = set(tools) - NOT_WORK - {"notify"}  # (none: opening it would be refused)
-        if not (works or known or args.get("servers")):
-            raise ToolError("tools: give it at least one to work with, read_file for one")
-        return name, tools, known
+        def opens() -> list[Role]:
+            may = self._roles_open(session, ctx)
+            return [one for one in may if one is not role and one.name != LEAD]
 
-    def _mapped(self: "AgentRunner", ctx: Ctx) -> list[dict]:
-        """The knowledge its role uses as a map (`knows.MAP_MODE`) where it works, as dicts."""
+        others = ""
+        if OPENS_FILES & set(ctx.tools) and (has or getattr(ctx.model, "native", False)):
+            may_open = opens if "spawn_agent" in has else None
+            others = knows.map_of(session, role, here, ctx.root, has, ctx.tools, known, may_open)
+        return "".join(f"\n\n{told}" for told in (brief, others) if told)
+
+    def _used(self: "AgentRunner", ctx: Ctx, mode: str | None = None) -> list[dict]:
+        """The knowledge its role uses in `mode` (None: either) where it works, as dicts."""
         with self._factory() as session:
-            return [
-                knows.knowledge_of(row)
-                for row in knows.used_here(
-                    session,
-                    find_role(session, ctx.role, ctx.cid),
-                    session.get_one(Conversation, ctx.cid).project_id,
-                    knows.MAP_MODE,
-                )
-            ]
+            role = find_role(session, ctx.role)
+            here = session.get_one(Conversation, ctx.cid).project_id
+            return [knows.knowledge_of(row) for row in knows.used_here(session, role, here, mode)]
 
     async def _lookup(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """Answer the lookup tool: a question looked up in the pages of the knowledge its role uses
@@ -443,7 +367,7 @@ class RoomsMixin:
         uses any knowledge here."""
         if LOOKUP not in ctx.tools:  # (its tile is offered only where it uses a knowledge here)
             with self._factory() as session:
-                role = find_role(session, ctx.role, ctx.cid)
+                role = find_role(session, ctx.role)
                 ticked = role is not None and LOOKUP in role.tools
             if not ticked:
                 raise ToolError(f"lookup is not available to the {title_of(ctx.role)} role")
@@ -454,16 +378,7 @@ class RoomsMixin:
             raise ToolError("question: say what you want to know")
         if topic is not None and not isinstance(topic, str):
             raise ToolError("topic: a knowledge's topic, as text")
-        with self._factory() as session:
-            known = [
-                knows.knowledge_of(row)
-                for row in knows.used_here(
-                    session,
-                    find_role(session, ctx.role, ctx.cid),
-                    session.get_one(Conversation, ctx.cid).project_id,
-                )
-            ]
-        if not known:
+        if not (known := self._used(ctx)):
             raise ToolError(f"the {title_of(ctx.role)} role uses no knowledge here any more")
         # (In a thread: it reads every page each knowledge kept.)
         return await asyncio.to_thread(knows.looked_up, ctx.folder, known, question, topic)
@@ -479,13 +394,9 @@ class RoomsMixin:
         under an opener that makes web requests)."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
-            role = find_role(session, ctx.role, ctx.cid)
-            known = knows.known_here(session, role, project.id if project is not None else None)
-            if known and role is not None and role.chat_id:
-                maker = session.get(Role, role.maker_id)
-                tools = grants(session, maker)[0] if maker else []
-                if missing := knowledge.web_tools(known) - set(tools):
-                    raise ToolError(f"the maker no longer has {', '.join(sorted(missing))}")
+            known = knows.known_here(
+                session, find_role(session, ctx.role), project.id if project is not None else None
+            )
             if known is None:
                 raise ToolError(f"the {title_of(ctx.role)} role has no sources to learn")
             # (Checked as it runs too: its sources may have changed since the step offered it.)

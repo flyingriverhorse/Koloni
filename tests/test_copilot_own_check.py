@@ -806,6 +806,7 @@ def test_no_step_goes_while_its_check_is_being_turned_on():
 # --- a role that only reads, and its own sub-agents ----------------------------------------------
 
 
+@pytest.mark.usefixtures("kept_roles")
 @pytest.mark.parametrize("level", ["full_auto", FULL])
 def test_a_read_only_copilot_has_its_view_alone_in_the_same_mode(
     clis, wait_run, project_dir, level

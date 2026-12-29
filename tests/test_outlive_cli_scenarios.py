@@ -374,6 +374,7 @@ def test_a_message_noted_while_a_cli_answer_runs_and_left_unread_wakes_one_as_it
     held.release()
 
 
+@pytest.mark.usefixtures("kept_roles")
 def test_a_sub_agent_of_a_living_agent_noted_while_the_cli_answer_runs_wakes_one_too(
     session_app,  # noqa: F811
     project_dir,

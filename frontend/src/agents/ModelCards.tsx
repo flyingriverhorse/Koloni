@@ -843,13 +843,14 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
           <ul>
             <li>not its own agent on the canvas</li>
             <li>stops when the agent that opened it stops</li>
+            <li>works without skills, MCP servers, knowledge, thinking level and KOLONİ’s own tools</li>
           </ul>
         </div>
       </div>
       <LearnMore>
         <p>
-          Its own model is used only where it is on the same provider as the agent opening it; otherwise it runs on that
-          agent’s model.
+          Its own model is used only where it is on the same provider as the agent opening it; otherwise, and in GitHub
+          Copilot CLI always, it runs on that agent’s model.
         </p>
         <p>
           Not offered when Claude Code is installed as an npm .cmd and the instructions hold any of % &amp; | &lt; &gt;
