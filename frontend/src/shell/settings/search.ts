@@ -153,8 +153,8 @@ const PROJECT: Elsewhere[] = [
   {
     name: 'Tests and git',
     on: 'Project',
-    says: 'On this project’s own page: its test commands, its measure command and its git repository.',
-    find: 'test command measure commit repository',
+    says: 'On this project’s own page: its test commands and its git repository.',
+    find: 'test command commit repository',
     to: 'project',
   },
   {

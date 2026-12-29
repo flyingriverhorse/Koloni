@@ -1,5 +1,5 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
-import type { Agent, Merge, Run } from '../api/types'
+import type { Agent, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
@@ -7,7 +7,7 @@ import { MADE } from '../chat/toolRuns'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
 import { type ConvState, type PlanPoint, type PlanRow, TERMINAL } from '../state/applyEvent'
-import { type Crew, type CrewData, type Measured, type Stood, type WayMark, crewsOf, stood, told } from './bestWay'
+import { type Crew, type CrewData, type Stood, type WayMark, crewsOf, stood, told } from './bestWay'
 import {
   type AgentData,
   type GraphEdge,
@@ -302,9 +302,7 @@ function lineOf(of: Reading, agent: Agent): Agent[] {
   return [agent, ...(before ? lineOf(of, before) : [])]
 }
 
-type TakenTried = NonNullable<NonNullable<Merge['taken']>['tried']>
-
-// A continuation may have the original try's score and files on the earlier agent.
+// A continuation may have the original try's values and files on the earlier agent.
 function waysOf(of: Reading, rounds: Agent[][]) {
   return rounds.flat().flatMap(agent => {
     const line = lineOf(of, agent)
@@ -312,7 +310,7 @@ function waysOf(of: Reading, rounds: Agent[][]) {
     if (!origin) return []
     const cards = of.state.merges.filter(one => line.some(each => each.id === one.agent_id))
     const taken = cards.find(card => card.status === 'applied')
-    const tried = cards.findLast(card => card.taken?.tried)?.taken?.tried as (TakenTried & Measured) | undefined
+    const tried = cards.findLast(card => card.taken?.tried)?.taken?.tried
     return [{ agent, origin, cards, line, taken, tried }]
   })
 }

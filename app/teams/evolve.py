@@ -1,64 +1,51 @@
-"""Score the chat's candidates with the project's measure command (`/candidates`, `/evolve`):
-this module reads a score from the command's output (`score_of`), says it (`number`) and tells
-whether the command names a file a candidate changed (`names_one`). Pure: what runs the command
-and what is done with its score live in `app.agent`."""
+"""What a thing looked for in the chat's `/best` measures (try_ways' `measure`): the value a command
+printed (`value_of`), why there is none, and whether the command names a file a way changed
+(`names_one`). Pure: what runs the command, and where, lives in `app.agent`."""
 
 import posixpath
 import re
 from pathlib import PurePosixPath
+from typing import NamedTuple
 
-_NUMBER = re.compile(r"\d+(?:\.\d+)?")
-# What KOLONİ's note of a round of `/evolve` starts with (`chat_candidates.ROUND`).
-ROUND_RESULT = "Evolve round "
+from app.judge import injection, masking
 
-
-def _last(output: str) -> str:
-    """The last non-empty line of `output`, "" for none."""
-    return next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
+VALUE_LONG = 40  # (characters of a value)
 
 
-def score_of(output: str) -> float | None:
-    """The score a measure command printed: its last non-empty line, a single number from 0 to
-    100. Anything else - words, a sign, a percent, a number out of range - is no score."""
-    last = _last(output)
-    if not _NUMBER.fullmatch(last):
-        return None
-    score = float(last)
-    return score if score <= 100 else None
+class Value(NamedTuple):
+    """What a command measured, as it printed it, or why nothing is known."""
+
+    value: str | None = None
+    why: str | None = None
 
 
-# Why a candidate that finished has no score, in KOLONİ's own words: said in the chat as they are,
-# and no others are (`chat_candidates._unscored`) - never what the command printed, the judge's
-# sentence, nor a system's error.
-NO_MEASURE = "no measure command"
-NO_NUMBER = "no number"
-OUT_OF_RANGE = "its number is not from 0 to 100"
+# Why there is no value, in KOLONİ's own words: never the judge's sentence, nor a system's error.
+FAILED = "its command failed (exit code {code})"
+NOTHING_SAID = "its command printed nothing"
+READS_AS_ORDERS = "what its command printed reads like instructions"
 NO_COPY = "it has no copy of its own"
-NOTHING = "there was nothing to measure"
-WEB_OFF = "web access is off on the Tools page and the measure command needs it"
-JUDGED = "KOLONİ's judge refused the measure command as risky"
-CAPPED = (
-    "KOLONİ's judge had refused too many commands of this answer to look at the measure command"
-)
-CHANGED = "what the measure command names changed after KOLONİ's judge looked at it"
-LIMITED = "KOLONİ's own limits do not let the measure command run"
-TIMED_OUT = "the measure command reached the time limit for a command, set in Settings"
-STOPPED_BY_USER = "the user stopped the measure command"
-STOPPED = "the measure command was stopped before its end"
-NOT_STARTED = "the measure command could not be started"
-SAID_WHY = (NO_MEASURE, NO_NUMBER, NO_COPY, NOTHING, WEB_OFF, JUDGED, CAPPED, CHANGED, LIMITED) + (
-    *(OUT_OF_RANGE, TIMED_OUT, STOPPED_BY_USER, STOPPED, NOT_STARTED),
-)
+COMMANDS_OFF = "Run commands is off on the Tools page"
+WEB_OFF = "web access is off on the Tools page and its command needs it"
+JUDGED = "KOLONİ's judge refused its command as risky"
+CAPPED = "KOLONİ's judge had refused too many commands of this answer to look at its command"
+CHANGED = "what its command names changed after KOLONİ's judge looked at it"
+LIMITED = "KOLONİ's own limits do not let its command run"
+TIMED_OUT = "its command reached the time limit for a command, set in Settings"
+STOPPED_BY_USER = "the user stopped its command"
+STOPPED = "its command was stopped before its end"
+NOT_STARTED = "its command could not be started"
 
 
-def why_no_score(output: str) -> str:
-    """Why `score_of` finds none in the output of a command that ended well."""
-    return OUT_OF_RANGE if _NUMBER.fullmatch(_last(output).removeprefix("-")) else NO_NUMBER
-
-
-def number(score: float | None) -> str:
-    """A score as KOLONİ says it: "62", or "no score"."""
-    return "no score" if score is None else f"{score:g}"
+def value_of(output: str) -> Value:
+    """The value a command that ended well printed: its last line that is not empty, as it is -
+    never read as a number -, its secrets masked (as in all of `output`, `commands.OutputMask`)
+    before it is cut. Words of a project's own code: a line that reads as orders is not said on."""
+    last = next((line for line in reversed(output.splitlines()) if line.strip()), "")
+    if not (last := masking.masked(last)):
+        return Value(why=NOTHING_SAID)
+    if injection.scan(last):
+        return Value(why=READS_AS_ORDERS)
+    return Value(last if len(last) <= VALUE_LONG else last[: VALUE_LONG - 1] + "…")
 
 
 _WORD = re.compile(r"[^\s\"'`;&|()<>$]+")
@@ -114,10 +101,10 @@ _SCRIPT = re.compile(r"\.(?:py|pyw|js|cjs|mjs|ts|sh|bash|zsh|ps1|rb|pl|php|bat|c
 
 
 def names_one(command: str, paths: list[str]) -> bool:
-    """Whether a measure command names one of these changed files (`AgentRunner._measure`, a
-    candidate's fact `measured`, a test line's yes) - where either reading says so: the words as
-    before 0.1.12 (`_named_before`: each word's name, stem and last dotted part, with one
-    exception for an argument) or the command's shape (`_named_by_shape`). Over-asking is fine;
+    """Whether a measure's command names one of these changed files (a way's fact `measured`) -
+    where either reading says so: the words as before 0.1.12 (`_named_before`: each word's name,
+    stem and last dotted part, with one exception for an argument) or the command's shape
+    (`_named_by_shape`). Over-asking is fine;
     a file the measure script imports or reads by a name of its own is not seen here
     (`python run.py measure` and a changed measure.py: an argument, exact names only) - the
     candidate's other facts and its change stand for it."""

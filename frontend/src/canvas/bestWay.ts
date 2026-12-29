@@ -1,3 +1,4 @@
+import type { Merge } from '../api/types'
 import type { GraphNode } from './deriveGraph'
 import type { Worker } from './planMap'
 
@@ -25,17 +26,12 @@ export interface Crew extends Pick<CrewData, 'round'> {
   ids: string[]
 }
 
-/** What KOLONİ measured of a way, each in words of its own ("Search time", "1.8 s").
- *  shortcut: typed here until the server's own `TriedOut` has them (branch k-en-iyi); take that one then. */
-export interface Measured {
-  values?: { what: string; before: string | null; now: string | null }[]
-}
-/** One of them, as it stood at one time. */
+/** One thing KOLONİ measured of a way, as it stood at one time ("Search time", "1.8 s"). */
 export interface Stood {
   what: string
   value: string
 }
-export const stood = (tried: Measured | null | undefined, when: 'before' | 'now'): Stood[] =>
+export const stood = (tried: NonNullable<Merge['taken']>['tried'] | undefined, when: 'before' | 'now'): Stood[] =>
   (tried?.values ?? []).flatMap(one => (one[when] ? [{ what: one.what, value: one[when] }] : []))
 export const told = (all: Stood[]) => all.map(({ what, value }) => `${what}: ${value}`)
 

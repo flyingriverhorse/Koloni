@@ -310,31 +310,28 @@ test('as you type the list is sifted, what else on the page has it is a link awa
   expect(within(found).queryByRole('button')).toBeNull()
 })
 
-test('the ways behind a sentence: a place and a number only where one was measured, equal scores said, each round apart', () => {
+test('the ways behind a sentence: what was measured of each, or why nothing is known, each round apart', () => {
   const way = (over: object) => ({
-    ...{ round: 1, name: 'Coder', place: 1, score: 62, tied: false, why: null },
+    ...{ round: 1, name: 'Coder', values: ['Search time 0.9 s, 1.8 s before'], why: null },
     ...{ change: '1 file, +5 −1', branch: 'koloni/coder-1', ...over },
   })
-  const none = { place: null, score: null, change: null, branch: null }
   const items = () => screen.getAllByRole('listitem').map(one => one.textContent)
   const { container, rerender } = render(
     <Ways
       ways={[
-        way({ tied: true }),
-        way({ name: 'Coder 2', place: 2, tied: true }),
-        way({ name: 'Coder 3', ...none, why: 'it failed' }),
+        way({}),
+        way({ name: 'Coder 2', values: [] }),
+        way({ name: 'Coder 3', values: [], change: null, branch: null, why: 'it failed' }),
       ]}
     />,
   )
   expect(items()).toEqual([
-    '1.Coder: score 62, the same as another1 file, +5 −1 · branch koloni/coder-1',
-    '2.Coder 2: score 62, the same as another1 file, +5 −1 · branch koloni/coder-1',
-    '–Coder 3: no score, it failed',
+    'Coder: Search time 0.9 s, 1.8 s before1 file, +5 −1 · branch koloni/coder-1',
+    'Coder 21 file, +5 −1 · branch koloni/coder-1',
+    'Coder 3: it failed',
   ])
   rerender(<Ways ways={[way({}), way({ round: 2, name: 'Coder 4' })]} />)
   expect(screen.getByRole('list', { name: 'Ways of round 2' })).toHaveTextContent('Coder 4')
-  rerender(<Ways ways={[way({ ...none, why: 'no measure command' })]} />)
-  expect(container).toHaveTextContent('None has a score, so KOLONİ puts none before another.')
   rerender(<Ways ways={[]} />)
   expect(container).toBeEmptyDOMElement()
 })

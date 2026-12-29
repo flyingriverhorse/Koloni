@@ -37,6 +37,7 @@ from app.shapes.serialize import message_out
 from app.teams import handoff
 from app.teams.roles import title_of
 from app.teams.team import quoted
+from app.todo import backlog
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
 
@@ -489,7 +490,7 @@ class MemoryMixin:
                 )
             if kind == "continue" and not began:  # (cut in line for its place: over, as it was)
                 self._set_agent(ctx.cid, target.agent_id, status=previous)
-            chat_candidates.after(self, target, False, stopped=True)
+            self._candidate_cut(ctx, target)
             raise
         finally:
             self._in_reply.discard(target.agent_id)
@@ -509,6 +510,15 @@ class MemoryMixin:
         # (A candidate sent on: KOLONİ's new measure of it, and the round's order it held up.)
         looked = chat_candidates.after(self, target, done_well)
         return status, result + became + _hand_on(found) + looked
+
+    def _candidate_cut(self: "AgentRunner", ctx: Ctx, target: Ctx) -> None:
+        """A candidate sent on whose turn was cut (`chat_candidates.after`). Stopped alone, not with
+        the turn or by Stop everything, its round goes on: its opener is told what came of it."""
+        with self._factory() as session:
+            every = self._turn_ends(ctx) or backlog.held(session)
+        looked = chat_candidates.after(self, target, False, stopped=every)
+        if looked and not every:
+            self._send(ctx, ctx, looked.strip(), delivered=False, koloni=True)
 
     def _reply_turn_send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, koloni: bool, inbound_id, left=None

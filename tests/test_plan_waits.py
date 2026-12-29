@@ -280,7 +280,7 @@ def test_its_steps_may_be_shown_while_it_waits(make_client, wait_run, project_di
 @needs_git
 @pytest.mark.parametrize("goes_on", [True, False])
 @pytest.mark.parametrize("how", ["approve", "message", "reject"])
-def test_an_evolves_round_over_while_a_plan_waits_goes_on_in_the_answer_that_reads_it(
+def test_a_round_over_while_a_plan_waits_goes_on_in_the_answer_that_reads_it(
     make_client, wait_run, project_dir, how, goes_on
 ):
     gates = [Gate(), Gate()]
@@ -297,13 +297,13 @@ def test_an_evolves_round_over_while_a_plan_waits_goes_on_in_the_answer_that_rea
     )
     cid = in_git(client, project_dir)
     set_settings(client, evolve_rounds=3)
-    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    wait_run(client, cid, send(client, cid, 2), 30)
     for gate in gates:
         gate.wait_partial()
     run_id = planned(client, wait_run, cid, "agree_first")
     for gate in gates:
         gate.release()
-    until_true(lambda: any("order of the 2" in line for line in said(client, cid)), 60)
+    until_true(lambda: any(", two ways tried" in line for line in said(client, cid)), 60)
     until_true(lambda: WAKE_PLANNED in said(client, cid), 30)
     if how == "approve":
         done = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN).json()
@@ -314,20 +314,20 @@ def test_an_evolves_round_over_while_a_plan_waits_goes_on_in_the_answer_that_rea
         rejected(client, run_id)
         until_true(lambda: woken_runs(client, cid), 30)
     line = (
-        "Evolve: round 2 of 3 opened by the Orchestrator - one more try."
+        "Best way: round 2 of 3 opened by the Orchestrator - one more try."
         if goes_on
-        else "Evolve ended after round 1 of 3 by the Orchestrator - It is long enough."
+        else "Best way ended after round 1 of 3 by the Orchestrator - It is long enough."
     )
     until_true(lambda: line in said(client, cid), 60)
-    # (the second round wrote nothing, so no score tells it: the evolve is over, never silent)
+    # (the second round wrote nothing, so no score tells it: it is over, never silent)
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 60)
     settled(client, cid, 60)
     # The answer that reads the round has round_why, and what is asked of it, from its first step on.
     at = next(at for at, sent in enumerate(model.calls) if "Yours to decide" in str(sent))
     (spawn,) = [t for t in model.tool_args[at] if t["function"]["name"] == "spawn_agent"]
     assert "round_why" in spawn["function"]["parameters"]["properties"]
-    assert str(model.calls[at]).count("/evolve waits for your word after round 1 of 3") == 1
-    orders = [one for one in said(client, cid) if "order of the 2" in one]
+    assert str(model.calls[at]).count("(/best) waits for your word after round 1 of 3") == 1
+    orders = [one for one in said(client, cid) if ", two ways tried" in one]
     assert len(orders) == 1 + goes_on, said(client, cid)
 
 

@@ -1,7 +1,7 @@
-"""A candidate of the user's `/candidates` or `/evolve` (`chat_candidates`), measured as it ends:
-the project's measure command run in its own copy (`_measure`), once for them all on the project as
-it was before them (`_measure_start`), and KOLONİ's evidence of what each changed (`_evidence`) -
-`CandidatesMixin`."""
+"""A candidate of the user's `/best` (`chat_candidates`), looked at as it ends: the commands of
+what is measured (try_ways' `measure`) run in its own copy (`_measure_in`), once for them all on the
+project as it was before them (`_measure_start`), and KOLONİ's evidence of what each changed
+(`_evidence`) - `CandidatesMixin`."""
 
 import asyncio
 import contextlib
@@ -17,13 +17,14 @@ from sqlalchemy import literal_column, select
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD
 from app.checked.ledger import MEASURE_CALL
-from app.db.models import Conversation, Message, Project, now
+from app.db.models import Message, now
 from app.judge import risk_judge
 from app.llm.model_client import ToolCallRequest
 from app.shell.foreground import STOPPED
 from app.shell.web_reach import web_off_reason
 from app.teams import evolve
 from app.teams.candidates import Change, Evidence, evidence_of
+from app.teams.evolve import Value
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_project
 
@@ -32,8 +33,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-NO_MEASURE = evolve.NO_MEASURE
-MEASURE_TAIL = 10  # (lines)
 # Before what the start's run said, on its record under the candidate: it is no run of its work.
 OF_THE_START = "(KOLONİ ran this on the project as it was before the candidates.)\n"
 GONE_TRIES = 20  # (half a second apart: `_start_gone`)
@@ -44,22 +43,8 @@ LINES_READ = 4000  # (a diff of two such texts stays short: difflib is quadratic
 FILES_READ = 200
 
 
-def changes_of(
-    runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
-) -> tuple[list[Change], tuple[str, ...]]:
-    """What `CandidatesMixin._evidence` reads of a candidate: its change since its seed
-    (`seeded`, `moved`) and the changed files its project's measure command names. Blocking: in a
-    thread."""
-    changes = runner._changes_of(child.run_id, child.agent_id, copy, seeded, moved)
-    with runner._factory() as session:
-        measure = runner._project(session, child.cid)
-        command = measure.measure_command if measure else None
-    measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
-    return changes, measured
-
-
 def why_none(ended: str | None, said: str, refused: dict | None) -> str:
-    """Why a measure command gave no exit code (`evolve.SAID_WHY`): `refused`, the record it was
+    """Why a measure's command gave no exit code, in `evolve`'s words: `refused`, the record it was
     kept from running by (`_GateRefused`); else how its own record ended (None: it has none) and
     what the run said of it."""
     if refused is not None:
@@ -79,24 +64,20 @@ def why_none(ended: str | None, said: str, refused: dict | None) -> str:
 class CandidatesMixin:
     """The part of the agent runner that measures a candidate and reads its evidence."""
 
-    async def _measure(self: "AgentRunner", child: Ctx) -> dict:
-        """A candidate that finished, scored (`_measure_in`): in its own copy."""
-        return await self._measure_in(child, self._copies.get(child.agent_id))
-
-    async def _measure_start(self: "AgentRunner", child: Ctx, copy: copies.Copy) -> dict | None:
-        """The project as it was before the candidates, scored as they are: in a worktree of its
+    async def _measure_start(
+        self: "AgentRunner", child: Ctx, copy: copies.Copy, command: str
+    ) -> Value:
+        """The project as it was before the candidates, measured as they are: in a worktree of its
         own at the commit this one's branch (`copy`) began from, so with what the user had not
-        committed. The worktree and its branch go whatever comes: its end, an error, Stop. None:
-        no measure command. One that could not be made has no score, and no candidate is lost.
+        committed. The worktree and its branch go whatever comes: its end, an error, Stop. One that
+        could not be made has no value, and no candidate is lost.
         shortcut: a file git ignores that a candidate was given (`bring`) is not in it: a measure
         that needs it fails here, which is said; bring it here too if that is met.
         shortcut: KOLONİ killed meanwhile leaves the branch, with nothing of anyone's on it, for
         the user to delete; put it on record if that is ever seen."""
         commit = copy.snapshot_sha or (copy.start[1] if copy.start else None)
-        with self._factory() as session:
-            project = self._project(session, child.cid)
-            if project is None or not project.measure_command or commit is None:
-                return None
+        if commit is None:
+            return Value(why=evolve.NOT_STARTED)
         root = self.settings.runtime_root
         # (not begun with an agent's id: a start would take it for that agent's copy)
         name = copies.free(root, f"before-{child.agent_id}")
@@ -105,10 +86,10 @@ class CandidatesMixin:
         )
         try:
             made = await asyncio.shield(making)
-            return await self._measure_in(child, made, OF_THE_START)
+            return await self._measure_in(child, made, command, OF_THE_START)
         except Exception as exc:
             log.warning("run %s: the project before was not measured: %r", child.run_id, exc)
-            return {"score": None, "line": None, "exit_code": None, "why": None}
+            return Value(why=evolve.NOT_STARTED)
         finally:
             gone = asyncio.ensure_future(self._start_gone(making))
             self._removing.add(gone)  # (to its end, whatever Stop comes meanwhile)
@@ -131,37 +112,30 @@ class CandidatesMixin:
             log.warning("the folder and branch of a start's measure stay: %s", made.root)
 
     async def _measure_in(
-        self: "AgentRunner", child: Ctx, copy: copies.Copy | None, of: str = ""
-    ) -> dict:
-        """The project's measure command run in `copy` - KOLONİ's call, on the candidate's record
-        (`of` before what it said), asked about as any command of its own is
-        (`self.commands.run`'s card, the level, the rules; never in the project). What it writes
-        there is put back (`Copy.put_back`). Returns its score (None: none), the line
-        it was read from, its exit code, why there is none, and its last lines.
-        shortcut: a candidate may change in its copy what the command reads (a test, the
-        measure script) and so print 100 - as an agent may with its tests for the check; read
-        the command's files from the project if that is ever seen.
+        self: "AgentRunner", child: Ctx, copy: copies.Copy | None, command: str, of: str = ""
+    ) -> Value:
+        """`command` - the Orchestrator's, never the user's own word - run in `copy`: KOLONİ's call,
+        on the candidate's record (`of` before what it said), held to the limits and put to the
+        judge as any command of an agent's (`_run_in_copy`), each time; never in the project. What
+        it writes there is put back (`Copy.put_back`). Returns the value it printed
+        (`evolve.value_of`), or why there is none.
+        shortcut: a candidate may change in its copy what the command reads, and so what it prints:
+        said beside it as a fact (`candidates.MEASURE_NAMES`), not undone - what is measured is
+        often the very file it was to change.
         shortcut: `Command.output` keeps the first 1 MiB - a measure that prints more loses its
-        last line, and so its score."""
+        last line, and so its value."""
         with self._factory() as session:
-            command = session.get_one(
-                Project, session.get_one(Conversation, child.cid).project_id
-            ).measure_command
             message_id = session.scalar(
                 select(Message.id)
                 .where(Message.agent_id == child.agent_id, Message.role == "assistant")
                 .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)
             )
-        if not command or copy is None or message_id is None:
-            return {
-                "score": None,
-                "line": None,
-                "exit_code": None,
-                "why": NO_MEASURE if not command else evolve.NO_COPY,
-            }
-        if web_off_reason(command, self._off()):
-            return {"score": None, "line": None, "exit_code": None, "why": evolve.WEB_OFF}
+        if copy is None or message_id is None:
+            return Value(why=evolve.NO_COPY)
+        off = self._off()
+        if "run_command" in off or web_off_reason(command, off):
+            return Value(why=evolve.COMMANDS_OFF if "run_command" in off else evolve.WEB_OFF)
         moved = await asyncio.to_thread(lambda: [path for path, _kind, _state in copy.changes()])
         was, held = await asyncio.to_thread(copy.snapshot, moved)
         # (Under its own kind of call: KOLONİ's run, never one of the candidate's - `on_the_work`.)
@@ -193,44 +167,32 @@ class CandidatesMixin:
             result=of + said,
             ended_at=now(),
         )
-        score = evolve.score_of(output) if code == 0 else None
-        line = next((one.strip() for one in reversed(output.splitlines()) if one.strip()), None)
-        why = (
-            None
-            if score is not None
-            else evolve.why_no_score(output)
-            if code == 0
-            else f"the measure command failed (exit code {code})"
-            if code is not None
-            else why_none(ended, said, refused)
-        )
-        # (Its last lines, for a next round's candidates - `MEASURED_SO_FAR`.)
-        tail = "\n".join(output.rstrip().splitlines()[-MEASURE_TAIL:])[-MEASURE_TAIL * 150 :]
-        return {
-            "score": score,
-            "line": line and line[:200],
-            "exit_code": code,
-            "why": why,
-            "tail": tail or None,
-        }
+        if code is None:
+            return Value(why=why_none(ended, said, refused))
+        return evolve.value_of(output) if code == 0 else Value(why=evolve.FAILED.format(code=code))
 
-    async def _evidence(self: "AgentRunner", child: Ctx) -> Evidence | None:
+    async def _evidence(
+        self: "AgentRunner", child: Ctx, commands: list[str] | None = None
+    ) -> Evidence | None:
         """KOLONİ's evidence of a candidate that finished (`candidates.evidence_of`): what it
         changed in its copy since that was seeded (`_seeded`) - read from disk, never from its
-        records nor its words - and the facts read from that change. KOLONİ runs none of its tests:
-        what it ran is its report's and its record's (`ledger.did`). Kept with its score
-        (`_scored`): KOLONİ's record, no file of a copy. None where it has no copy of its own,
+        records nor its words - and the facts read from that change (`commands`: those of what is
+        measured, a file they name among them). KOLONİ runs none of its tests: what it ran is its
+        report's and its record's (`ledger.did`). Kept with its values (`_scored`): KOLONİ's record,
+        no file of a copy. None where it has no copy of its own,
         or its evidence failed (logged): none made up."""
         copy, seeded = self._copies.get(child.agent_id), self._seeded.get(child.agent_id)
         if copy is None or seeded is None:
             return None
         try:
-            moved = await asyncio.to_thread(copy.moved_since, seeded[0])
+            moved = await asyncio.to_thread(copy.moved_since, seeded)
             if not moved or await self._changed_nothing(copy):
                 return evidence_of([], nothing=True)
-            changes, measured = await asyncio.to_thread(
-                changes_of, self, child, copy, seeded[0], moved
+            changes = await asyncio.to_thread(
+                self._changes_of, child.run_id, child.agent_id, copy, seeded, moved
             )
+            by = commands or []
+            measured = tuple(p for p in moved if any(evolve.names_one(one, [p]) for one in by))
             return await asyncio.to_thread(evidence_of, changes, False, measured)
         except asyncio.CancelledError:
             raise

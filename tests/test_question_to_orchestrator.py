@@ -1092,7 +1092,7 @@ def test_a_plan_turns_candidate_asks_and_the_orchestrator_answers_it(
     assert run["plan"]["text"] == plans.PLAN, run["plan"]
     assert "PLAN A: add a cache, strictly." in str(lead_steps(model)[-1])
     no_card(client, cid)
-    assert lines(snap) == ["2 of 2 plan candidates reported: Coder, Coder 2."]  # (no "no answer")
+    assert lines(snap) == ["2 of 2 plans reported: Coder, Coder 2."]  # (no "no answer")
 
 
 def test_a_plan_turns_spawn_is_answered_with_its_plan_when_nobody_asks(

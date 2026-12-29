@@ -76,8 +76,6 @@ class ProjectOut(Out):
     name: str
     root_path: str
     created_at: datetime
-    # The command whose last line of output scores a candidate (0-100); None: none.
-    measure_command: str | None
     # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
     git_start: str | None = None
     # Other projects whose memory and earlier turns `recall` also looks in (ids), read only.
@@ -123,8 +121,6 @@ class ProjectPatch(BaseModel):
     def refused_here(cls, data):
         return _refused(data, "project")
 
-    # Left out: kept as it is. Empty: none.
-    measure_command: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
     # Left out: kept as it is. The whole list, as it is to be.

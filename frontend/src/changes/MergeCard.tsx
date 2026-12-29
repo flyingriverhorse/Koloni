@@ -190,16 +190,18 @@ const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string
     .filter(Boolean)
     .join(' ')
 
-/** Of a way of the user's /candidates or /evolve: that another of its round is in, and whose; null: none is.
+/** Of a way of the user's /best: that another of its round is in, and whose; null: none is, or this
+ * card was made after it: its agent was sent on, so it is wanted too.
  * shortcut: a round is known by its number and who opened it; of two in one answer, one way taken in is said on both.
  * Put the round's own id on record if that is met. */
-function chosenOver(conv: ConvState | null, { id, agent_id, taken }: Merge) {
+function chosenOver(conv: ConvState | null, { agent_id, created_at, taken }: Merge) {
   const agent = (of: string) => conv?.agents.find(a => a.id === of)
   const opener = agent(agent_id)?.parent_agent_id
   const other = conv?.merges.find(
     one =>
-      one.id !== id &&
+      one.agent_id !== agent_id &&
       one.status === 'applied' &&
+      !(one.decided_at && one.decided_at < created_at) &&
       one.taken?.tried?.round === taken?.tried?.round &&
       agent(one.agent_id)?.parent_agent_id === opener,
   )

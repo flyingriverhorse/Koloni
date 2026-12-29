@@ -1,4 +1,4 @@
-"""What /candidates or /evolve asks reaches the Orchestrator as words of its answer, not only on
+"""What /best asks reaches the Orchestrator as words of its answer, not only on
 spawn_agent. Live (26 Dec 2026): Claude Code loads KOLONİ's tools late, so haiku saw spawn_agent's
 name alone, opened none and did the work itself, 2 of 2; with the words after the message it
 opened two."""
@@ -23,9 +23,9 @@ from tests.test_spec_and_plan import WAYS
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = needs_git
-ASKED = "the user asked for /candidates in this message"
-AT_WORK = "the user's candidates are at work (Coder, Coder 2)"
-NEXT = "the user's /evolve waits for your word after round 1 of 3"
+ASKED = "the user asked for the best way (/best) in this message"
+AT_WORK = "the ways are at work (Coder, Coder 2)"
+NEXT = "the user's best way (/best) waits for your word after round 1 of 3"
 
 
 def lead(model) -> list[list[dict]]:
@@ -54,7 +54,7 @@ def test_it_stands_after_the_users_words_and_changes_as_they_are_opened(
     run_id = send(client, cid, most=2)
     wait_run(client, cid, run_id, 30)
     first, then = lead(model)[:2]
-    assert words(first).startswith("/candidates make a.py long\n\n(KOLONİ, for this answer only: ")
+    assert words(first).startswith("/best make a.py long\n\n(KOLONİ, for this answer only: ")
     assert ASKED in words(first) and "open 2 (the user's number)" in words(first)
     assert AT_WORK in words(then) and ASKED not in words(then)
     # Said in one place: neither on spawn_agent nor in its instructions, and not in the user's chat.
@@ -65,7 +65,7 @@ def test_it_stands_after_the_users_words_and_changes_as_they_are_opened(
         for one in client.get(f"/api/conversations/{cid}").json()["messages"]
         if one["role"] == "user"
     ]
-    assert mine == "/candidates make a.py long"
+    assert mine == "/best make a.py long"
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -90,7 +90,7 @@ def test_an_answer_a_report_woke_is_told_of_the_next_round(make_client, wait_run
     )
     cid = in_git(client, project_dir)
     set_settings(client, evolve_rounds=3)
-    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    wait_run(client, cid, send(client, cid, 2), 30)
     for at, gate in enumerate(gates[:2], 1):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -121,7 +121,7 @@ def test_a_cli_orchestrator_is_told_of_the_next_round_too(
     cid = in_git(client, project_dir)
     client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=OWN)
     set_settings(client, evolve_rounds=3)
-    wait_run(client, cid, send(client, cid, "evolve", 2), 60)
+    wait_run(client, cid, send(client, cid, 2), 60)
     for at, gate in enumerate(gates, 1):
         native_app.rescript([{"say": f"{at} back"}])
         gate.wait_partial()
@@ -131,7 +131,7 @@ def test_a_cli_orchestrator_is_told_of_the_next_round_too(
 
 def test_with_plan_first_on_it_asks_for_plans(make_client, wait_run, project_dir):
     client, model = make_client({"Lead": [text("a plan")]})
-    cid = in_git(client, project_dir, measure=None)
+    cid = in_git(client, project_dir)
     on = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
     assert on.status_code == 200, on.text
     wait_run(client, cid, send(client, cid, most=2), 30)
@@ -141,17 +141,17 @@ def test_with_plan_first_on_it_asks_for_plans(make_client, wait_run, project_dir
 @WAYS
 def test_every_cli_is_told_with_the_message(chat, kind, native, project_dir, wait_run):  # noqa: F811
     repository(project_dir)
-    wish = {"kind": "candidates", "most": 2}
+    wish = {"most": 2}
     posted = chat.client.post(
         f"/api/conversations/{chat.cid}/messages",
-        json={"content": "/candidates tidy it", "candidates": wish},
+        json={"content": "/best tidy it", "best": wish},
         headers=OWN,
     )
     assert posted.status_code == 201, posted.text
     wait_run(chat.client, chat.cid, posted.json()["run"]["id"], 30.0)
     saw = chat.stand.record()["stdin"]
     assert saw.count(json.dumps(ASKED)[1:-1]) == 1, saw[-2000:]
-    after = saw.split("/candidates tidy it", 1)[1]  # (in the message itself, not before it)
+    after = saw.split("/best tidy it", 1)[1]  # (in the message itself, not before it)
     assert after.startswith(json.dumps("\n\n(KOLONİ, for this answer", ensure_ascii=False)[1:-1])
     chat("and the docs")  # (its session goes on: what is new has no wish)
     assert ASKED not in chat.stand.record()["stdin"]

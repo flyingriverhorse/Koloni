@@ -1,4 +1,4 @@
-"""The user's candidates with Plan first on (0.2.0): a `/candidates` message in a chat that plans
+"""The user's candidates with Plan first on (0.2.0): a `/best` message in a chat that plans
 first is a plan turn (`Run.plan_turn`) whose Orchestrator may open agents (`opens`) - its
 candidates, each answering with a plan (`chat_candidates`). Nothing of the project, its git or
 `.koloni/` changes in that turn: every agent of it may call only an allow-list (`allowed`) - a
@@ -20,17 +20,17 @@ if TYPE_CHECKING:
 
 # What a plan's candidate is told before its first step.
 TOLD = (
-    "KOLONİ: you are one of the user's candidates, and Plan first is on: write a plan only. Read "
-    "and search the project as much as you need, but change nothing - you have no tool that "
-    "writes or runs. Answer with your plan: the steps in order, the files that will change, and "
-    "the risks. The Orchestrator reads each candidate's plan and proposes one to the user."
+    "KOLONİ: several agents work on this job, each its own way, and Plan first is on: write a plan"
+    " only. Read and search the project as much as you need, but change nothing - you have no tool"
+    " that writes or runs. Answer with your plan: the steps in order, the files that will change, "
+    "and the risks. The Orchestrator reads each plan and proposes one to the user."
 )
 CLI_CANNOT = (
-    "{provider} cannot be held to reading as a plan's candidate: its own tools neither ask KOLONİ "
-    "first nor start read-only. Open this candidate on another provider with spawn_agent's "
-    "provider - a model of KOLONİ's own tools, or Claude Code, Codex, GitHub Copilot CLI or agy"
+    "{provider} cannot be held to reading while it writes a plan: its own tools neither ask KOLONİ"
+    " first nor start read-only. Open this one on another provider with spawn_agent's provider - a"
+    " model of KOLONİ's own tools, or Claude Code, Codex, GitHub Copilot CLI or agy"
 )
-NOT_FOR_PLAN = "{tool} is not available: a candidate that writes a plan only reads"
+NOT_FOR_PLAN = "{tool} is not available: an agent that writes a plan only reads"
 NOT_IN_PLANS = (
     "{tool} is not available: this turn plans - nothing changes before the user approves its plan"
 )

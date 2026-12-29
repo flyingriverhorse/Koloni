@@ -1000,15 +1000,14 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- 0.1.12, Candidates and Evolve from the chat (docs/use/candidates.md) -------------------------------------------------
-test.describe('Candidates from the chat (0.1.12)', () => {
-  test('the / menu offers candidates and evolve', async ({ page }) => {
+// --- Best way from the chat (docs/use/best-way.md) -------------------------------------------------
+test.describe('Best way from the chat', () => {
+  test('the / menu offers best', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 766 }) // (the menu is half as high: it ends under a whole row)
     await openFreshConversation(page, { leadWrites: false, root: (await shop(page)).root })
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByLabel('Message', { exact: true }).fill('/')
-    await expect(chat.getByRole('option', { name: /^\/candidates/ })).toBeVisible()
-    await expect(chat.getByRole('option', { name: /^\/evolve/ })).toBeVisible()
+    await expect(chat.getByRole('option', { name: /^\/best/ })).toBeVisible()
     await cropped(page, 'candidates-chat', [chat.getByRole('listbox'), chat.locator('.composer')])
   })
 })
@@ -1161,19 +1160,17 @@ test('the candidates of one round, with KOLONİ’s order', async ({ page }) => 
   test.setTimeout(120_000)
   const own = await newShop(page.request)
   try {
-    const measured = { measure_command: 'python measure.py' }
-    expect((await page.request.patch(`/api/projects/${own.id}`, { headers: OWN, data: measured })).ok()).toBe(true)
     const id = await openFreshConversation(page, { root: own.root })
     await setProject(page, { spawn_max_parallel: 3 }, own.root)
     await page.setViewportSize({ width: 1280, height: 1000 })
     const box = page.getByLabel('Message', { exact: true })
-    await box.fill('/candidates 3 make the search faster')
+    await box.fill('/best 3 make the search faster')
     await box.press('Enter')
     await expect(chatOf(page).getByText('I took in Coder 2’s')).toBeVisible({ timeout: 90_000 })
     await nameChat(page, id, 'Make the search faster')
     await expect(mergeCards(page)).toHaveCount(2)
     await settled(page)
-    const order = chatOf(page).getByText(/^KOLONİ.s order of the 3 candidates/)
+    const order = chatOf(page).getByText(/^Best way: round 1, three ways tried/)
     await expect(order).toBeVisible()
     // (One card at a time stands over the message box, "1 of 2".)
     await cropped(page, 'candidates-order', [chatOf(page)], 0)

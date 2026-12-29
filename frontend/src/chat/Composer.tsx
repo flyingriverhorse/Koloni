@@ -21,7 +21,7 @@ import { stopReading, useVoice } from '../voice/voice'
 import { AttachMenu, Chips } from './Attach'
 import { linksIn, MAX_BYTES, sizeText } from './attachments'
 import { leadQuestion } from './chatLine'
-import { candidatesArgs, candidatesWrong } from './candidates'
+import { bestArgs, bestWrong } from './candidates'
 import { ComposerStatus, OPENING } from './ComposerStatus'
 import { asCode } from './pastedCode'
 import { type Range, sentRanges, typedInput } from './pastedMarks'
@@ -87,8 +87,8 @@ interface Props {
   model?: ReactNode
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
   unseen?: string | null
-  /** A message's Candidates (`/candidates`, `/evolve`): why not here (null: they may be asked for), Settings' bounds. */
-  candidates?: { off: string | null; most: number | null; rounds: number | null }
+  /** A message's `/best`: why not here (null: it may be asked for), Settings' bounds. */
+  best?: { off: string | null; most: number | null; rounds: number | null }
   /** What waits for you outside this chat (tek-ev §1): its count under the box, and what opens the Work page. */
   waits?: { count: number; onOpen: () => void }
   /**
@@ -148,7 +148,7 @@ export function Composer({
   ownCheck,
   model,
   unseen = null,
-  candidates = { off: null, most: 3, rounds: 4 },
+  best = { off: null, most: 3, rounds: 4 },
   waits,
   topic = null,
   other = null,
@@ -183,7 +183,7 @@ export function Composer({
     fresh,
     startTopic: () => setFreshIn(scope),
     model: Boolean(model),
-    candidates,
+    best,
     planFirst,
     onPlanFirst: planFirstSet,
     row,
@@ -243,7 +243,7 @@ export function Composer({
     // (Nothing written: what is being said in a talk goes at once.)
     if (!canSend) return talk.waits ? talk.now() : undefined
     const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
-    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length, planFirst)
+    const { wrong, into } = wishIn(role ? '' : content, best.most, now, files.length, planFirst)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
@@ -501,13 +501,13 @@ function useFresh(topic: ComposerTopic | 'new' | null, scope: string) {
 }
 
 /**
- * A message's Candidates (`/candidates`, `/evolve`): a number the server would refuse, said here and nothing sent; and
- * whether it goes into the turn at work - never: Candidates start a turn of their own. And `/grill`, `/explain` or `/onboarding` with Plan first on.
+ * A message's `/best`: a number the server would refuse, said here and nothing sent; and
+ * whether it goes into the turn at work - never: it starts a turn of its own. And `/grill`, `/explain` or `/onboarding` with Plan first on.
  */
 function wishIn(content: string, most: number | null, now: boolean, files: number, planFirst: PlanFirst) {
   return {
-    wrong: candidatesWrong(content, most, files) ?? talkWrong(content, planFirst),
-    into: now && !candidatesArgs(content),
+    wrong: bestWrong(content, most, files) ?? talkWrong(content, planFirst),
+    into: now && !bestArgs(content),
   }
 }
 

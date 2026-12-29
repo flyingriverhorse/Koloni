@@ -5,9 +5,9 @@ import { agent, assistantMessage, convState, run, toolCall, userMessage } from '
 import { MessageList } from './MessageList'
 
 // KOLONİ's own lines that stay in sight beside an answer's fold (`UNFOLDED`): a push not sent (`push_ask.NOT_PUSHED`),
-// a force push that dropped commits of the remote's branch (`DROPPED_LINE`), and what the candidates at work are
+// a force push that dropped commits of the remote's branch (`DROPPED_LINE`), and what the ways at work are
 // compared by, which the user may change while they work (`chat_candidates.STARTED`, `LOOKS`, `LOOKS_NOW`), and KOLONİ's
-// word on a round of them (`ORDER`, `UNORDERED`, `ONE_OF_ROUND`) or that none was opened (`NOT_OPENED`, `OTHERS_OPENED`).
+// word on a round of them (`ROUND`) or that none was opened (`NOT_OPENED`, `OTHERS_OPENED`).
 
 const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
 
@@ -28,15 +28,13 @@ test.each([
   'Force pushed main to origin: it dropped 1 commit origin\'s main held: "README: a line from someone else".',
   "A force push of main to origin did not end well, but this repository's record of origin's branch shows it there: if it went, it dropped 1 commit origin's main held: \"theirs\".",
   'Force pushed main to origin: it dropped at least 1 commit origin\'s main held (this repository is a shallow clone: it cannot count further back): "theirs".',
-  'Candidates started by the Orchestrator. It looks for: 1. "tags can be added". Write here to add or change one.',
-  'Evolve started by the Orchestrator.',
+  'Best way started by the Orchestrator. It looks for: 1. "tags can be added". Write here to add or change one.',
   'The Orchestrator looks for: 1. "tags can be added". Write here to add or change one.',
   'What it looks for now: 1. "tags can be added"; 2. "it works on a phone".',
-  "KOLONİ's order of the 2 candidates - by score, then the smaller change, then the one opened first: 1. Coder 2 (score 30).",
-  "KOLONİ's facts on the 2 candidates, as they were opened: Coder (1 file, +3 −0); Coder 2 (1 file, +1 −0).",
-  'This round had 1 candidate: KOLONİ has no order to give for one.',
-  'Candidates were not opened in this answer: the Orchestrator answered without them.',
-  'Candidates were not opened in this answer: an agent that only looks at work, or gets no branch of its own, is none.',
+  'Best way: round 1, two ways tried. Search time: 1.8 s before; Coder 0.9 s, Coder 2 0.2 s.',
+  'Best way: round 2 of 3 opened by the Orchestrator - why.',
+  'Best way ended after round 1 of 3.',
+  'Best way did not begin: the Orchestrator answered without opening any.',
 ])('KOLONİ’s line stays in sight beside the fold: %s', line => {
   const state = done()
   const said: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }

@@ -1045,7 +1045,7 @@ class TakeInMixin(TakeInWaysMixin):
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
         ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`);
-        `why`: of a candidate it chose (`chat_candidates.chosen`); no other argument is
+        `why`, `holds`: of a candidate it chose (`chat_candidates.chosen`); no other argument is
         read. ToolError where not offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
@@ -1063,7 +1063,7 @@ class TakeInMixin(TakeInWaysMixin):
                 return answer
             said, told = self._said_theirs(ctx, said)
             answer = await self._take_kept(ctx, merge_id, said, way, call_id, message)
-            chat_candidates.chosen(self, ctx, merge_id, args.get("why"))
+            chat_candidates.chosen(self, ctx, merge_id, args)
             return answer if answer.startswith("WAITS") else answer + told  # (WAITS: no record)
 
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:

@@ -7,7 +7,7 @@ pick."""
 import time
 
 from app.agent import chat_candidates
-from tests.kept_helpers import MEASURE, SCRIPT
+from tests.kept_helpers import SCRIPT
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
@@ -28,16 +28,10 @@ def coders(*sizes):
     }
 
 
-def chat(client, project_dir, mode="full_auto", measure=MEASURE, **patch):
-    """A project chat at `mode`, the measure script in the folder (and as the project's measure
-    command where `measure`)."""
+def chat(client, project_dir, mode="full_auto", **patch):
+    """A project chat at `mode`, the measure script in the folder."""
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if measure:
-        patched = client.patch(
-            f"/api/projects/{pid}", json={"measure_command": measure}, headers=OWN
-        )
-        assert patched.status_code == 200, patched.text
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     patched = client.patch(
         f"/api/conversations/{cid}",
@@ -51,7 +45,7 @@ def chat(client, project_dir, mode="full_auto", measure=MEASURE, **patch):
 def send(client, cid, content="fix the login form", wish=None, headers=OWN, **more):
     body = {"content": content, **more}
     if wish is not None:
-        body["candidates"] = wish
+        body["best"] = wish
     return client.post(f"/api/conversations/{cid}/messages", json=body, headers=headers)
 
 
@@ -111,7 +105,7 @@ def test_a_message_that_says_candidates_in_words_starts_none(make_client, wait_r
     wish held, and the Orchestrator is told of none."""
     client, model = make_client({"Lead": [text("done")]})
     cid = chat(client, project_dir)
-    run_id = sent(client, cid, "/candidates 2 x")
+    run_id = sent(client, cid, "/best 2 x")
     wait_run(client, cid, run_id)
     assert not chat_candidates._wishes(client.app.state.runner)
     assert "for this answer only" not in str(model.calls[0])

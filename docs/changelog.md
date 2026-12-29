@@ -13,10 +13,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
-- **Candidates**: before `/candidates` and `/evolve` begin, the chat says the two to four things the Orchestrator will judge the tries by. Write in the chat to add or change one, also while they work. The answer ends with a small table of them, and is asked to say where something got worse than before ([docs](use/candidates.md#what-it-looks-for)).
-- **Candidates**: your measure command is run on the project as it was before the candidates too, and its score stands beside theirs: "The project before them: score 91. None scored above it." Before, a try that made things worse could pass unnoticed ([docs](use/candidates.md#what-happens)).
-- **Candidates**: `/evolve` has no fixed target of 80 any more. It goes on until what the Orchestrator looks for holds and it sees nothing that another round would make clearly better, and has all its rounds without a measure command too. A number you want reached goes into your message ([docs](use/candidates.md#evolve)).
-- **Candidates**: where the project's folder has no git, the refusal says why git is needed and which button on the Project page sets it up ([docs](use/candidates.md#when-it-does-not-start)).
+- **Breaking:** **Chat**: `/best` takes the place of `/candidates` and `/evolve`. Several agents each do the whole job their own way, and the Orchestrator takes in the best. It looks for what your message asks for: one round, or more where that would make the work clearly better. `/best 3` asks for three ways ([docs](use/candidates.md)).
+- **Best way**: before the ways begin, the chat says the two to four things the Orchestrator will judge them by. Write in the chat to add or change one, also while they work. The answer ends with a small table of them, and is asked to say where something got worse than before ([docs](use/candidates.md#what-it-looks-for)).
+- **Best way**: there is no score from 0 to 100 any more. Where a number tells which way is better for what you asked, the Orchestrator says what to measure and by which command. KOLONİ runs it on your project as it was and on each way, and shows what it printed: "Search time: 1.8 s before; Coder 0.9 s, Coder 2 0.2 s." Where it could not be measured, the chat says why. Nothing is ranked by it: the Orchestrator chooses, and says why ([docs](use/candidates.md#what-happens)).
+- **Best way**: another round has no fixed target of 80 to reach. The Orchestrator ends when what it looks for holds, and opens another round only where that would make the work clearly better. It asks you first, in one short question, unless you said how far to go ([docs](use/candidates.md#evolve)).
+- **Best way**: where the project's folder has no git, the refusal says why git is needed and which button on the Project page sets it up ([docs](use/candidates.md#when-it-does-not-start)).
 - **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](agents/roles.md#the-page)).
 - **Agents**: a page or two is now for a Tester to try as well, not only big work that shows on the screen. A small edit needs nobody else ([docs](agents/roles.md#the-roles)).
 - **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](agents/roles.md#the-roles)).
@@ -27,13 +28,12 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
-- **Candidates**: a Tester or another agent opened only to look at the work is no longer counted as one of the tries. It could open the next round of an `/evolve`, or take a try's place. Nor does one opened to mend the chosen try open a round, which then never ended: only an agent the Orchestrator opens for another round does. The `/evolve` waits for all of them before it ends, and for a command the Orchestrator left running ([docs](use/candidates.md#what-happens)).
-- **Candidates**: what the tries are judged by, and KOLONİ's order of them or its facts on them, stay in sight in the chat. Before, they were folded away with the answer's steps ([docs](use/candidates.md#what-happens)).
-- **Candidates**: a try that was done while the Orchestrator was still opening the others keeps its score in KOLONİ's order. Before, the order said it had none ([docs](use/candidates.md#what-happens)).
-- **Candidates**: a try the Orchestrator sent back to work after it was measured no longer keeps its earlier score. It is measured again when it is done, and KOLONİ's order waits for it ([docs](use/candidates.md#what-happens)).
-- **Candidates**: the card of a try that was not chosen says first that another way was taken in and that you can discard it. Before, it only told you how to get it merged ([docs](use/candidates.md#what-happens)).
-- **Candidates**: on the Canvas, the step says why a try was chosen, in the Orchestrator's words, and shows the score of your project before the tries. Before, it only said "Coder 2 taken, 69" beside another's 77 ([docs](use/candidates.md#what-happens)).
-- **Candidates**: where no try has a score, KOLONİ no longer ranks them by size. It says what each one changed, in the order they were opened, and that what the Orchestrator looks for decides. The lines of a try that wrote only texts or tests are counted, instead of "+0 −0" ([docs](use/candidates.md#what-happens)).
+- **Best way**: a Tester or another agent opened only to look at the work, or to mend the chosen way, is not counted as a way and opens no round. The round waits for all of them before it ends, and for a command the Orchestrator left running ([docs](use/candidates.md#what-happens)).
+- **Best way**: what the ways are judged by, and KOLONİ's facts on them, stay in sight in the chat. Before, they were folded away with the answer's steps ([docs](use/candidates.md#what-happens)).
+- **Best way**: a way the Orchestrator sent back to work after KOLONİ looked at it is looked at again when it is done, and the round waits for it. An agent you had opened beside it, for the docs say, is not counted as a way, and a **Stop** of that one way no longer ends all of them ([docs](use/candidates.md#what-happens)).
+- **Best way**: the card of a way that was not chosen says first that another way was taken in and that you can discard it. Before, it only told you how to get it merged. It does not say so of a way that was sent on after that, as you want that one too ([docs](use/candidates.md#what-happens)).
+- **Best way**: on the Canvas, the step says why a way was chosen, in the Orchestrator's words, and shows what was measured of your project before them. Before, it only said "Coder 2 taken" ([docs](use/candidates.md#what-happens)).
+- **Best way**: KOLONİ no longer ranks the ways by size. It says what each one changed, in the order they were opened. The lines of a way that wrote only texts or tests are counted, instead of "+0 −0" ([docs](use/candidates.md#what-happens)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](agents/roles.md#the-roles)).
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
@@ -62,6 +62,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](knowledge.md#a-site)).
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
+
+### Removed
+
+- **Project page**: **Measure command** is gone. What is measured is said with each `/best`, and the Orchestrator picks the command; name one in your message to have it used. A command you had set is no longer run.
 
 ## [0.2.4] - 2026-12-29
 

@@ -76,7 +76,7 @@ class ChatRowsMixin:
         return f"\n\n{chat_candidates.THIS_ANSWER.format(said=said)}" if said else ""
 
     def _wish_read(self: "AgentRunner", ctx: Ctx) -> None:
-        """Before an answer's tools are made: where it is about to read the round of an `/evolve`
+        """Before an answer's tools are made: where it is about to read a round
         that waits for the Orchestrator's word (`_adopt_notes`), it is that wish's already - a
         CLI's tools stay as they were at its start."""
         if chat_candidates.waits(self, ctx.cid):
@@ -105,32 +105,37 @@ class ChatRowsMixin:
             its = chat_candidates.of_run(self, ctx.run_id) or self._ways_open(session, ctx)
         if not its:
             raise ToolError(NOT_ASKED.format(tool="try_ways"))
-        return await chat_candidates.changed(self, ctx, args.get("looks_for"))
+        measure = self._measure_asked(ctx, args)
+        return await chat_candidates.changed(self, ctx, args.get("looks_for"), measure)
+
+    def _measure_asked(self: "AgentRunner", ctx: Ctx, args: dict) -> list[tuple[str, str]] | None:
+        """What try_ways has measured; None: it says nothing of it."""
+        if "measure" not in args:
+            return None
+        can_run = "run_command" in self._now(ctx)
+        return chat_candidates.measures_of(args["measure"], can_run)
 
     async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The try_ways tool: the round `/candidates` or `/evolve` starts, in the answer at work -
+        """The try_ways tool: the round `/best` starts, in the answer at work -
         the same checks (`chat_candidates.refused`), the same wish; said in the chat. The model is
         told what the wish asks of it (`told`): a CLI's tools stay as they were at its start. Where
-        a round is open - the user's own command started it, say - it is told the same again, what
-        it looks for put on it (`chat_candidates.looks`). With `change` that alone is done
-        (`_ways_changed`). ToolError, in words for the user, where it cannot start."""
+        a round is at work - the user's own command started it, say - it is told the same again,
+        what it looks for put on it (`chat_candidates.looks`); one that is done ends, for this one.
+        With `change` that alone is done (`_ways_changed`). ToolError, in words for the user, where
+        it cannot start."""
         if args.get("change") is True:
             return await self._ways_changed(ctx, args)
-        kind, count, looks_for = args.get("kind"), args.get("count"), args.get("looks_for")
-        if kind not in ("candidates", "evolve"):
-            raise ToolError("kind: candidates or evolve")
+        count, looks_for = args.get("count"), args.get("looks_for")
         if count is not None and (type(count) is not int or count < 2):
             raise ToolError("count: a whole number, 2 or more")
+        measure = self._measure_asked(ctx, args)
 
         async def one_open() -> str | None:
-            """That a round is open in this answer, with what it asks now; None: none is - one
-            alone that is done (`ONLY_ONE`) makes way for the next."""
-            if (wish := chat_candidates.of_run(self, ctx.run_id)) is None:
+            """That a round is at work in this answer, with what it asks now; None: none is."""
+            wish = chat_candidates.of_run(self, ctx.run_id)
+            if wish is None or wish.over or ctx.run_id in wish.beside:
                 return None
-            if chat_candidates.told(self, ctx) is None:
-                chat_candidates._close(self, wish)
-                return None
-            heard = await chat_candidates.looks(self, wish, ctx.run_id, looks_for)
+            heard = await chat_candidates.looks(self, wish, ctx.run_id, looks_for, measure)
             now = chat_candidates.told(self, ctx)
             return f"The round is open in this answer already: {now}.{heard}"
 
@@ -150,10 +155,11 @@ class ChatRowsMixin:
         # (one more call of the same step may have started it meanwhile)
         if already := await one_open():
             return already
-        wish = chat_candidates.asked(self, ctx.run_id, ctx.cid, kind, count)
-        wish.looks_for = chat_candidates.criteria(looks_for)
+        if (done := chat_candidates.of_run(self, ctx.run_id)) is not None and done.over:
+            chat_candidates.lets_go(self, done, ctx.run_id)
+        wish = chat_candidates.asked(self, ctx.run_id, ctx.cid, count)
+        wish.looks_for, wish.measure = chat_candidates.criteria(looks_for), measure or []
         with self._factory() as session:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)
-        what = "Evolve" if kind == "evolve" else "Candidates"
         self._koloni_line(ctx.cid, ctx.run_id, chat_candidates.started(wish))
-        return f"{what} started: {chat_candidates.told(self, ctx)}."
+        return f"Best way started: {chat_candidates.told(self, ctx)}."

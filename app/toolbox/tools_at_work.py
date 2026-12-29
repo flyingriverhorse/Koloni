@@ -116,6 +116,7 @@ UPDATE_PLAN_SCHEMA = _fn(
     "update_plan",
     "Show the user your plan for this request, in your own words: all its steps, each time it "
     "changes. They see it over the message box and in your answer; it changes nothing else. "
+    "Ways tried side by side (try_ways) and their rounds are no steps: they all do one step. "
     "At most 30 steps of 200 characters.",
     {
         "steps": {
@@ -274,12 +275,11 @@ AGREE_PROMPT = (
 # Several tries of one job, measured, by the user's plain words (`ChatRowsMixin._try_ways`).
 TRY_WAYS_SCHEMA = _fn(
     "try_ways",
-    "Have several agents each do the whole job their own way, measured by KOLONİ, where the user "
+    "Have several agents each do the whole job their own way, side by side, where the user "
     "asked for it or said yes to it. Call it before you open them: it starts the round and tells "
-    "you what to open. kind candidates: once, the best is taken. kind evolve: round after round "
-    "until it is good enough. KOLONİ tells the user what you look for, and they may add to it.",
+    "you what to open; after each round you decide whether another is worth it. KOLONİ tells the "
+    "user what you look for, and they may add to it.",
     {
-        "kind": {"type": "string", "enum": ["candidates", "evolve"]},
         "looks_for": {
             "type": "array",
             "items": {"type": "string"},
@@ -287,6 +287,29 @@ TRY_WAYS_SCHEMA = _fn(
             "whether it is good enough: from what the user asked, in the user's language, each one "
             "that can be seen to hold or not. A number the user named is one. Name what must not "
             "get worse too.",
+        },
+        "measure": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "what": {
+                        "type": "string",
+                        "description": "What it measures, in two or three words of the user's "
+                        "language.",
+                    },
+                    "command": {
+                        "type": "string",
+                        "description": "Run from the project's top folder; the last line it "
+                        "prints is the value, with its unit.",
+                    },
+                },
+                "required": ["what", "command"],
+            },
+            "description": "Optional, and mostly left out: only where a number really tells which "
+            "way is better for what the user asked. KOLONİ runs the command on the project as it "
+            "is and on each way, and tells you and the user what it printed. Never look for "
+            "something because it is easy to measure.",
         },
         "count": {
             "type": "integer",
@@ -299,7 +322,7 @@ TRY_WAYS_SCHEMA = _fn(
             "something.",
         },
     },
-    ["kind", "looks_for"],
+    ["looks_for"],
 )
 # ...and when: the Orchestrator's rule beside it (`LeadToolsMixin._spec_told`).
 WAYS_PROMPT = (

@@ -22,7 +22,7 @@ const way = (name: string, from: number, to?: number, over: Partial<Agent> = {})
 const measured = (now: number | null, { before, ...more }: { before?: number; round?: number; why?: string } = {}) => {
   // (What is not known of it is null.)
   const values = [{ what: 'Load', before: before ? `${before}` : null, now: now === null ? null : `${now}` }]
-  return { waits: true, tried: { values, round: 1, rounds: 3, ...more } } as unknown as NonNullable<Merge['taken']>
+  return { waits: true, tried: { values, round: 1, rounds: 3, ...more } } as NonNullable<Merge['taken']>
 }
 const takenIn = (id: string, minute: number, tried = measured(null)): Merge => ({
   ...taken(id, 'applied', { ...tried, waits: false }),

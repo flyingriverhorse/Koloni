@@ -18,8 +18,8 @@ Have several agents try the same job, each on a branch of its own, and keep the 
 6. **The Orchestrator takes one in** and says why, with a small table of what it looked for. It judges whether a high score was earned or came from a change to the
    tests. The others wait on their cards: merge one, or **Discard** it.
 
-**Round after round:** `/evolve make the search faster` does the same again from the best result so far, until the
-Orchestrator judges that what it looks for holds, or the rounds run out. No score ends it by itself: a candidate can make the
+**Round after round:** `/evolve make the search faster` does the same again from your project as it is then, with the best
+result in it if the Orchestrator took it, until the Orchestrator judges that what it looks for holds, or the rounds run out. No score ends it by itself: a candidate can make the
 measure print 99. It works without a measure command too.
 
 **With [Plan first](../use/plan-first.md) on**, each candidate writes a plan and changes nothing. The Orchestrator proposes

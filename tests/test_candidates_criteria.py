@@ -1,10 +1,11 @@
-"""What the tries of a /candidates or an /evolve are judged by (`Wish.looks_for`): the Orchestrator
+"""What the ways of a /best are judged by (`Wish.looks_for`): the Orchestrator
 writes it from the user's message with try_ways, KOLONİ says it in the chat and gives it to each
 candidate, and the user's next words may change it while they work."""
 
 import pytest
 
 from app.agent import chat_candidates
+from app.toolbox.tools import ToolError
 from tests.conftest import Gate
 from tests.test_agree_first import said_by
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
@@ -25,16 +26,21 @@ WORK = (
     "Do the job so that each holds, and say for each in your report what you did and how you "
     "checked it, or that you did not check it."
 )
-GIVEN = f"KOLONİ: you are one of the user's candidates. They are compared by: {TOLD}. {WORK}"
+GIVEN = f"KOLONİ: several agents do this job at once, each its own way, and the user gets the best. They are compared by: {TOLD}. {WORK}"
 GIVEN_NOW = (
-    "KOLONİ: what the user's candidates are compared by has changed. It is now: "
+    "KOLONİ: what the ways of this job are compared by has changed. It is now: "
     f'{TOLD}; 3. "it works on a phone". {WORK}'
 )
+
+CHANGED = (
+    "The chat says now what you look for. Where you showed a plan, put it in its done_when too."
+)
+CLOCK = {"what": "Search time", "command": "python clock.py"}
 
 
 def ways(looks_for=LIST, id="w", **more):
     given = {} if looks_for is None else {"looks_for": looks_for}
-    return call("try_ways", {"kind": "candidates", **given, **more}, id)
+    return call("try_ways", {**given, **more}, id)
 
 
 def wishes(client):
@@ -68,7 +74,7 @@ def test_the_list_is_said_in_the_chat_and_given_to_each_candidate(
     snap = wait_run(client, cid, run_id, 90)
     (wish,) = wishes(client)  # (after the command too: one round, started once)
     assert (wish.looks_for, len(wish.opened)) == (LIST, 2)
-    begins = "Candidates started by the Orchestrator. It" if by == "words" else "The Orchestrator"
+    begins = "Best way started by the Orchestrator. It" if by == "words" else "The Orchestrator"
     assert said(client, cid) == [
         f"{begins} looks for: {TOLD}. Write here to add or change one.",
     ]
@@ -77,7 +83,7 @@ def test_the_list_is_said_in_the_chat_and_given_to_each_candidate(
     assert "first call try_ways" not in result, result
     if by == "command":  # (asked for with the user's words, before anything is opened)
         first = str(model.calls_of["Lead"][0][-1]["content"])
-        assert "first call try_ways with kind candidates and looks_for" in first, first
+        assert "first call try_ways with looks_for" in first, first
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -94,14 +100,14 @@ def test_left_out_the_round_starts_and_the_list_is_asked_for_in_the_answer(
     cid = chat(client, project_dir)
     snap = wait_run(client, cid, say(client, cid), 90)
     (_, first), (_, second), (_, third) = said_by(snap, "try_ways")
-    assert first.startswith("Candidates started: ")
-    assert first.count("first call try_ways with kind candidates and looks_for") == 1, first
+    assert first.startswith("Best way started: ")
+    assert first.count("first call try_ways with looks_for") == 1, first
     assert "first call try_ways" not in second and second.endswith(
         ". The chat says now what you look for."
     ), second
     assert third.startswith("The round is open") and "The chat says now" not in third, third
     assert said(client, cid)[:2] == [
-        "Candidates started by the Orchestrator.",
+        "Best way started by the Orchestrator.",
         f"The Orchestrator looks for: {TOLD}. Write here to add or change one.",
     ]
 
@@ -117,6 +123,39 @@ def test_each_thing_is_one_line_masked_and_cut():
     assert found[3:] == ["fast", "a"] and not any("\n" in one for one in found)
     assert chat_candidates.criteria("fast\nsmall\n") == ["fast", "small"]
     assert [chat_candidates.criteria(one) for one in (None, 3, {"a": 1}, [])] == [[]] * 4
+
+
+@needs_git
+def test_what_is_measured_is_said_in_the_chat_and_may_change(make_client, wait_run, project_dir):
+    calls = [step(ways(measure=[CLOCK]))]
+    calls += [step(ways(LIST, f"w{at}", change=True, **more)) for at, more in enumerate(CHANGES)]
+    client, _model = make_client([*calls, text("x")])
+    cid = chat(client, project_dir)
+    snap = wait_run(client, cid, say(client, cid), 90)
+    results = [result for _status, result in said_by(snap, "try_ways")]
+    assert results[0].startswith("Best way started: "), results
+    assert results[1:3] == [chat_candidates.AS_IT_WAS, CHANGED], results
+    assert "leave it out" in results[3], results
+    lines = said(client, cid)
+    assert lines[0].endswith(
+        "KOLONİ measures, now and on each way: Search time (python clock.py)."
+    ), lines
+    assert lines[1] == f"What it looks for now: {TOLD}.", lines
+
+
+CHANGES = ({}, {"measure": []}, {"measure": [{"what": "Search time"}]})  # (left out: as it was)
+
+
+def test_what_is_measured_has_a_name_and_a_command():
+    assert chat_candidates.measures_of([CLOCK], True) == [("Search time", "python clock.py")]
+    assert chat_candidates.measures_of(CLOCK, True) == [("Search time", "python clock.py")]
+    assert chat_candidates.measures_of(None, False) == chat_candidates.measures_of([], False) == []
+    for wrong in ("python clock.py", [{**CLOCK, "command": " "}], [CLOCK, "x"], [{"what": 3}]):
+        with pytest.raises(ToolError, match="what, command"):
+            chat_candidates.measures_of(wrong, True)
+    # (an Orchestrator that may run no commands has KOLONİ run none for it)
+    with pytest.raises(ToolError, match="Run commands is off"):
+        chat_candidates.measures_of([CLOCK], False)
 
 
 def at_work_and_a_message(make_client, wait_run, project_dir, answer):
@@ -153,10 +192,10 @@ def test_the_users_next_words_change_it_for_the_ones_still_at_work(
         make_client, wait_run, project_dir, [step(ways(MORE, "w2", change=True)), text("added")]
     )
     told = str(model.calls_of["Lead"][4])
-    assert "candidates of an earlier message are at work (Coder, Coder 2)." in told, told
+    assert "ways of an earlier message (/best) are at work (Coder, Coder 2)." in told, told
     assert "call try_ways with change true" in told and LIST[1] in told, told
     results = said_by(snap, "try_ways")  # (of two answers: in no order)
-    assert ("succeeded", "The chat says now what you look for.") in results, results
+    assert ("succeeded", CHANGED) in results, results
     assert wish.looks_for == MORE and wishes(client) == [wish]
     lines = said(client, cid)
     assert f'What it looks for now: {TOLD}; 3. "it works on a phone".' in lines, lines
@@ -229,7 +268,7 @@ def test_a_cli_with_its_own_tools_opened_by_an_earlier_answer_hears_the_change(
     until_true(lambda: all(one in runner._doors for one in wish.opened), 60)
     snap = wait_run(client, cid, say(client, cid, "on a phone too"), 60)
     results = said_by(snap, "try_ways")
-    assert ("succeeded", "The chat says now what you look for.") in results, results
+    assert ("succeeded", CHANGED) in results, results
     until_true(lambda: not wishes(client), 60)
     (steer,) = native_app.record()["steers"]  # (each of the two its own: the last one's record)
     assert GIVEN_NOW in steer["input"][0]["text"], steer

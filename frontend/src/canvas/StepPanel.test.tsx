@@ -189,16 +189,17 @@ test('the checker’s own findings, file and clock stay on the step that went ba
 test('all tries including earlier rounds keep their own model, times, files, measure and decision', () => {
   const first = worker('One', 1, 1, 3, { try_round: 1, model_id: 'tiny' })
   const last = worker('Two', 1, 4, 7, { try_round: 2, model_id: 'large' })
+  const values = [{ what: 'Search time', before: '1.8 s', now: '0.2 s' }]
   const take = toolCall('t', 'w', 'take_in', 'succeeded', '{"agent":"Two"}', { message_id: 'why' })
   const state = planWork([shows([row(1, 'completed', { why: 'Try both' }), row(2)]), take], [first, last], {
     merges: [
-      taken('One', 'discarded', { waits: false, tried: { round: 1, rounds: 2 } }),
+      taken('One', 'discarded', { waits: false, tried: { round: 1, rounds: 2, values: [] } }),
       {
         ...taken('Two', 'applied', {
           by: 'orchestrator',
           waits: false,
-          tried: { round: 2, rounds: 2, values: [{ what: 'Search time', before: '1.8 s', now: '0.4 s' }] },
-        } as never),
+          tried: { round: 2, rounds: 2, values },
+        }),
         decided_at: at(8),
       },
     ],
@@ -214,7 +215,7 @@ test('all tries including earlier rounds keep their own model, times, files, mea
   expect(ways[0]).toHaveTextContent(/Round 1 of 2.*tiny.*2m 00s.*a.py/)
   expect(ways[0]).not.toHaveTextContent(/Search time|Taken|b.py/)
   expect(ways[1]).toHaveTextContent(
-    /Round 2 of 2.*large.*3m 00s.*Search time: 0.4 s, before 1.8 s.*Taken by the Orchestrator.*both checks.*b.py/,
+    /Round 2 of 2.*large.*3m 00s.*Search time: 0.2 s, before 1.8 s.*Taken by the Orchestrator.*both checks.*b.py/,
   )
   expect(panel()).toHaveTextContent('Two’s work taken in')
   fireEvent.click(button(/a.py/))

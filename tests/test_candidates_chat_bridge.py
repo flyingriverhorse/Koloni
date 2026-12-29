@@ -26,7 +26,7 @@ def bridged(runner, ctx):
 
 def sent(client, cid, content="fix the login form", wish=None):
     """The user's message, with its wish where given; its turn's id."""
-    body = {"content": content, **({"candidates": wish} if wish else {})}
+    body = {"content": content, **({"best": wish} if wish else {})}
     posted = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
     assert posted.status_code == 201, posted.text
     return posted.json()["run"]["id"]
@@ -47,18 +47,18 @@ def test_the_wish_is_told_to_its_orchestrator_alone_and_leaves_the_bridge_as_it_
     )
     runner = client.app.state.runner
     cid = chat(client, project_dir)
-    plain = sent(client, cid, "/candidates 2 in words only")
+    plain = sent(client, cid, "/best 2 in words only")
     plain_gate.wait_partial()
     before = bridged(runner, held_lead(client, cid, plain))
     assert runner._wish_told(held_lead(client, cid, plain), {"spawn_agent"}) == ""
     plain_gate.release()
     wait_run(client, cid, plain)
-    wish = sent(client, cid, wish={"kind": "candidates", "most": 2})
+    wish = sent(client, cid, wish={"most": 2})
     wish_gate.wait_partial()
     lead = held_lead(client, cid, wish)
     assert bridged(runner, lead) == before and "ways" not in before[0]
     told = runner._wish_told(lead, {"spawn_agent"})
-    assert "the user asked for /candidates in this message" in told, told
+    assert "the user asked for the best way (/best) in this message" in told, told
     # Never to one under it, nor in an answer, nor where it has no spawn_agent.
     assert runner._wish_told(replace(lead, depth=1), {"spawn_agent"}) == ""
     assert runner._wish_told(replace(lead, answering=True), {"spawn_agent"}) == ""

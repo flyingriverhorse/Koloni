@@ -1,4 +1,4 @@
-"""Plan first with /candidates (0.2.0): the message's turn is a plan turn whose Orchestrator opens
+"""Plan first with /best (0.2.0): the message's turn is a plan turn whose Orchestrator opens
 the candidates as ordinary agents that only read - no branch, no copy, nothing written - and waits
 for them in the same answer; KOLONİ says who reported, ranks and picks nothing. The Orchestrator's
 own answer is the ONE plan, proposed as any Plan-first turn's, and approved as any plan. No
@@ -18,9 +18,9 @@ from tests.test_spawn import call, names, step
 from tests.test_take_in_scenarios import needs_git
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-WISH = {"kind": "candidates", "most": 2}
+WISH = {"most": 2}
 PLAN = "I take Coder 2's plan, the fuller one:\n1. Validate the form.\n2. Show the error."
-REPORTED = "2 of 2 plan candidates reported: Coder, Coder 2."
+REPORTED = "2 of 2 plans reported: Coder, Coder 2."
 APPROVED = "Go ahead: carry out the approved plan below."
 # A plan candidate's own reads beside the plan turn's tools (`candidates_plans.OWN_READS`), and
 # the web's that only read (`WEB_READS`).
@@ -35,11 +35,11 @@ def opens_two():
 
 
 def planning(client, project_dir):
-    return chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
+    return chat(client, project_dir, mode="full_auto", plan_first=True)
 
 
 def asked(client, cid):
-    return sent(client, cid, "/candidates 2 fix the login form", WISH)
+    return sent(client, cid, "/best 2 fix the login form", WISH)
 
 
 def files(project_dir):
@@ -128,8 +128,8 @@ def test_plan_candidates_need_no_repository(make_client, wait_run, project_dir):
         {"Lead": [opens_two(), text(PLAN)], "Coder": [text("A")], "Coder 2": [text("B")]}
     )
     assert not (project_dir / ".git").exists()
-    cid = chat(client, project_dir, mode="full_auto", measure=None)
-    refused = send(client, cid, "/candidates 2 fix it", WISH)
+    cid = chat(client, project_dir, mode="full_auto")
+    refused = send(client, cid, "/best 2 fix it", WISH)
     assert refused.status_code == 422 and "git repository" in refused.text, refused.text
     patched = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
     assert patched.status_code == 200, patched.text
@@ -185,7 +185,7 @@ def test_candidates_opened_one_reply_at_a_time_are_all_candidates(
     run_id = asked(client, cid)
     snap = wait_run(client, cid, run_id, 60)
     lines = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert "1 of 1 plan candidates reported: Coder." in lines, lines
+    assert "1 of 1 plans reported: Coder." in lines, lines
     assert REPORTED in lines, lines
     assert not client.app.state.runner.__dict__.get("_chat_wishes")  # (let go at its end)
 
@@ -340,7 +340,6 @@ def test_a_cli_koloni_cannot_hold_to_reading_is_no_plan_candidate(
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert len(said) == 2 and all("cannot be held to reading" in one for one in said), said
     lines = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert (
-        "None of the 2 plan candidates reported. Coder, Coder 2 ended before its plan was done."
-        in (lines)
+    assert "None of the 2 plans reported. Coder, Coder 2 ended before its plan was done." in (
+        lines
     ), lines

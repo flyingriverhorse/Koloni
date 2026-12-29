@@ -51,14 +51,23 @@ class CiWatchOut(BaseModel):
     created_at: datetime
 
 
-class TriedOut(BaseModel):
-    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-    command printed (None: none), and its round of how many there may be. `before`: the project's
-    score before them, where it was measured; `why`: of the one taken in, the Orchestrator's reason
-    in its own words - masked, on one line, cut: model text, never markup."""
+class MeasuredOut(BaseModel):
+    """One thing measured of a way: its name, and the last line its command printed on the project
+    before this round and on the way's branch - as it is, masked and cut; None: not measured."""
 
-    score: float | None = None
+    what: str
+    before: str | None = None
+    now: str | None = None
+
+
+class TriedOut(BaseModel):
+    """One way of the user's /best: what KOLONİ measured of it ([]: nothing is measured), and its
+    round of how many there may be. Of the one taken in, the Orchestrator's own words: `why` -
+    masked, on one line, cut: model text, never markup - and the numbers of the things it looks for
+    that hold, as it judged."""
+
+    values: list[MeasuredOut] = []
     round: int = 1
     rounds: int = 1
-    before: float | None = Field(None, exclude_if=lambda value: value is None)
     why: str | None = Field(None, exclude_if=lambda value: value is None)
+    holds: list[int] | None = Field(None, exclude_if=lambda value: value is None)

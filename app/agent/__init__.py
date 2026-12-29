@@ -31,7 +31,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `context_mixin`: the history a step is sent, compaction and summaries, what a turn found.
   - `loop_mixin`: opening an agent, its step loop and model step, a CLI session, tool calls.
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run.
-  - `candidates_mixin`: a candidate of `/candidates` measured, and its evidence.
+  - `candidates_mixin`: a candidate of `/best` measured, and its evidence.
   - `chat_rows_mixin`: what the chat calls a role, and the turns that asked for candidates.
   - `rooms_mixin`: what an agent is told the project has learned, a turn's last answer (no rooms
     are left).
@@ -73,8 +73,6 @@ from app.agent.attachments_mixin import AttachmentsMixin
 from app.agent.bring_mixin import HELD_BROUGHT, BringMixin, Grant
 from app.agent.bring_mixin import known as brought_secrets
 from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
-from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
-from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import CandidatesMixin
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
 from app.agent.cards import _then as _then
@@ -1020,7 +1018,7 @@ class AgentRunner(
         # What a chat candidate's measure gave (`chat_candidates.measured`), till its order is said;
         # and its copy as it was once it began: what it changed since (`_evidence`).
         self._scored: dict[str, dict] = {}
-        self._seeded: dict[str, tuple[dict, dict]] = {}
+        self._seeded: dict[str, dict] = {}
         # A spawn call of a reply's several -> the reply's calls not opened yet, and
         # the event their agents start on (`_run_tools`, `_arrive`). (Not `_opening`, below.)
         self._at_once: dict[str, tuple[set[str], asyncio.Event]] = {}
@@ -1848,7 +1846,7 @@ class AgentRunner(
             a for a, known in self._ctxs.items() if a == owner or self._copy_owner(known) == owner
         ]
 
-    def _drop_copy(self, owner: str, became: str = "discarded", leave: bool = False) -> None:
+    def _drop_copy(self, owner: str, became: str = "discarded") -> None:
         """A working copy is done with - taken in, merged, turned down, or its turn stopped: what
         of it is still open is closed as not taken, its folder deleted (never what its links lead
         to: `copies.remove`; kept while the app closes, unless turned down), its files free.
@@ -1862,7 +1860,7 @@ class AgentRunner(
             # what is turned down: a branch holding a secret given this turn among it.
             self._keep_copy(owner, "interrupted by a restart")
             return
-        if owner in self._given_back and became == "discarded" and not leave:
+        if owner in self._given_back and became == "discarded":
             # What it had when it stopped was a card of the user's before it went on - a
             # Stop keeps it as one again, with what it did since (`_keep_given_back`, before).
             # shortcut: here only where the turn broke off in an error - looked at on the
@@ -1898,10 +1896,6 @@ class AgentRunner(
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
         for payload in changes:
             self.bus.emit(known.cid, known.run_id, "file_change.updated", payload)
-        if leave:  # (a candidate no pick took in: its folder stays, leading nowhere)
-            with contextlib.suppress(OSError, ValueError):
-                copies.unlink(self.settings.runtime_root, copy.name)
-            return self._release(owner)
         # Thrown away from here on, also where its folder cannot be deleted yet.
         copies.forget(self.settings.runtime_root, copy.name)
         ending = self.commands.ending(copy.workspace().root)  # as its commands knew it
@@ -2577,7 +2571,7 @@ class AgentRunner(
         command: str,
         call_id: str,
     ) -> tuple[int | None, str, str, str | None]:
-        """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
+        """KOLONİ's own run of a command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id` (a candidate's measure): held to
         KOLONİ's code limits and put to Full auto's judge as an agent's own `run_command` is, with
         what KOLONİ knows of it beside its line - what may empty the project's linked dependency
@@ -2590,6 +2584,7 @@ class AgentRunner(
         in_copy = ws.root != Path(ctx.folder).resolve()
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
+        context += await self._searched(command, ws.root, ".")
         judged = await self._limited(ctx, command, ".", root=ws.root) or await self._risk_judged(
             ctx, command, ".", ws.root, context, exempt=False
         )
@@ -3094,8 +3089,7 @@ class AgentRunner(
     def _shared_install(self, ctx: Ctx, command: str, linked: bool) -> str:
         """Why an agent's command in a copy with the project's dependency folders linked in
         (`linked`) is asked at every level, in any turn - it installs into them (`installs`):
-        they are the project's own, and every agent's. "" otherwise. KOLONİ's own runs of the
-        project's tests do not come here (`_run_in_copy`)."""
+        they are the project's own, and every agent's. "" otherwise."""
         return installs(command) if linked else ""
 
     async def _command_call(

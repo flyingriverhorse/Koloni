@@ -444,24 +444,6 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
-  // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
-  // the letter whose change is the longest 90, any other 60 - the same first, whatever the letters.
-  if (/^KOLONİ asks you to compare \d+ (candidates|plans)/.test(String(messages[0].content))) {
-    const parts = String(messages[0].content)
-      .split('\n\nAnswer with one JSON')[0]
-      .split(/\n\nCandidate ([A-Z])\n/)
-    const shown = Object.fromEntries(parts.slice(1).flatMap((one, at) => (at % 2 ? [] : [[one, parts[at + 2]]])))
-    const most = Math.max(...Object.values(shown).map(one => one.length))
-    const each = value => Object.fromEntries(Object.keys(shown).map(letter => [letter, value(letter)]))
-    return say(
-      JSON.stringify({
-        scores: each(letter => (shown[letter].length === most ? 90 : 60)),
-        why: each(() => 'It does what was asked.'),
-        // A gap named, so an Evolve runs its rounds; a brief saying JUDGE-NOTHING-MISSING gets "nothing missing" (the stop).
-        misses: each(() => (String(messages[0].content).includes('JUDGE-NOTHING-MISSING') ? [] : ['a gap'])),
-      }),
-    )
-  }
   // The guide's pictures: a small shop's sentences (guide-shop.mjs).
   const pictured = guide(messages) ?? planMap(messages)
   if (pictured)
@@ -627,7 +609,7 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c1', 'read_file', { path: 'hello.py' })
     return say('It prints hi.')
   }
-  // Plan first with /candidates (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
+  // Plan first with /best (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     /, pl1\b/.test(String(messages[1]?.content))
@@ -668,20 +650,23 @@ function nextStep(all, tools = [], model = '') {
     return last.role === 'user'
       ? toolCall(`cc1ew${messages.length}`, 'write_file', { path: 'c1e.py', content: 'x'.repeat(messages.length) })
       : say('Wrote c1e.py.')
-  // ...and its Orchestrator (0.2.0): told the user asked for candidates, it opens two Coders in the background, each on a
-  // branch of its own; an answer a report wakes waits for KOLONİ's order - its facts, with no score -, then takes Coder 2 in.
+  // ...and its Orchestrator (0.2.0): told the user asked for the best way, it opens two Coders in the background, each on a
+  // branch of its own; an answer a report wakes waits for KOLONİ's order, then takes Coder 2 in.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    messages.some(m => m.role === 'user' && /try it, c1e/.test(String(m.content)))
+    messages.some(m => m.role === 'user' && /try it( timed)?, c1e/.test(String(m.content)))
   ) {
-    const ordered = messages.findLastIndex(m => /KOLONİ's (order of|facts on) the 2 candidates/.test(String(m.content)))
+    const ordered = messages.findLastIndex(m => /Best way: round 1, two ways tried/.test(String(m.content)))
     if (ordered >= 0)
       return messages.slice(ordered).some(m => m.tool_calls?.length)
         ? say('Took in Coder 2.')
         : toolCall('cc1et', 'take_in', { agent: 'Coder 2' })
     if (messages.some(m => /^Message from Coder/.test(String(m.content)))) return say('One is back.')
     if (messages.some(m => m.tool_calls?.length)) return say('Two Coders try it.')
+    const timed = messages.some(m => m.role === 'user' && /try it timed, c1e/.test(String(m.content)))
+    const measure = [{ what: 'Time', command: 'echo 0.2 s' }]
     return toolCalls([
+      ...(timed ? [['cc1e0', 'try_ways', { looks_for: ['it is fast'], measure }]] : []),
       ['cc1e1', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
       ['cc1e2', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
     ])
