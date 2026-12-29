@@ -27,6 +27,9 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Candidates**: before `/candidates` and `/evolve` begin, the chat says the two to four things the Orchestrator will judge the tries by. Write in the chat to add or change one, also while they work. The answer ends with a small table of them, and is asked to say where something got worse than before ([docs](docs/use/candidates.md#what-it-looks-for)).
+- **Candidates**: your measure command is run on the project as it was before the candidates too, and its score stands beside theirs: "The project before them: score 91. None scored above it." Before, a try that made things worse could pass unnoticed ([docs](docs/use/candidates.md#what-happens)).
+- **Candidates**: `/evolve` has no fixed target of 80 any more. It goes on until what the Orchestrator looks for holds, and has all its rounds without a measure command too. A number you want reached goes into your message ([docs](docs/use/candidates.md#evolve)).
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).

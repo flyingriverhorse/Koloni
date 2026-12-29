@@ -17,10 +17,12 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 ## Use it
 
 1. **Set a measure command** if a number can tell which try is better, such as a speed or a size
-   ([The Project page](project-page.md#tests-and-git) › **Measure command**). You can do without. `/evolve` then has only one round.
+   ([The Project page](project-page.md#tests-and-git) › **Measure command**). You can do without: `/evolve` goes on without one too.
 2. **Write `/candidates`** or `/evolve` and the task in the message box. A number after the command is how many.
-3. **Go on with your work.** The candidates work in the background, each with its own card and its own **Stop**.
-4. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
+3. **Read what the Orchestrator will look for**, a short list in the chat. To add or change one, write it in the chat
+   ([below](#what-it-looks-for)).
+4. **Go on with your work.** The candidates work in the background, each with its own card and its own **Stop**.
+5. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
    **Discard** it.
 
 ![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /spec, /grill, /explain, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds)](../images/candidates-chat.png)
@@ -47,17 +49,31 @@ You do not need the command. The Orchestrator reads what you ask for, in any lan
 | A small job, or one with a clear way | No question. It is just done |
 
 It is the same round as the command starts, held to the same numbers in Settings. The chat says "Candidates started by the
-Orchestrator." or "Evolve started by the Orchestrator." One answer has one open at a time; once it is over, the Orchestrator can
+Orchestrator" or "Evolve started by the Orchestrator", and what it looks for. One answer has one open at a time; once it is over, the Orchestrator can
 start another in that answer.
 
 - **It costs about as many times the quota as there are candidates**, and that does not come back. KOLONİ does not check that you
   asked: a model may misread you. **Stop** on a candidate's card ends that one.
-- **Evolve without a measure command has one round.** The chat says so as it starts. The Orchestrator may propose a command to you in words. Only you set it, on
-  the Project page.
 - **Only the work on a message of yours starts it**, or the work of a plan you approved, also in the answers its agents' reports
   start: the third job of a long list can have its own candidates. A sub-agent and a To-do task's work do not.
 - **With Plan first on**, words start nothing before you approve the plan. For several plans, write `/candidates`
   ([below](#with-plan-first-on-the-candidates-write-plans)).
+
+## What the tries are judged by { #what-it-looks-for }
+
+The Orchestrator writes two to four things it will look for, from your message, and the chat says them before the work begins:
+
+> Candidates started by the Orchestrator. It looks for: 1. tags can be added and removed; 2. the page loads as fast as before.
+> Write here to add or change one.
+
+- **Each candidate is given the list.** Its report says for each what it did and how it checked it, or that it did not.
+- **You can change it while they work.** Write "it must work on a phone too". The chat says "What it looks for now: …", and the
+  candidates still at work are told. One that is done is not told, but is judged by the new list too.
+- **The answer ends with a small table:** a row for each thing, and one for the score where there is one; a column for the project before,
+  and one for each candidate. Where nobody looked, it says so.
+- **A number you want reached is one of them.** Say it in your message, such as "until the score is 90". KOLONİ sets no target of its own.
+
+Whether each holds is the Orchestrator's judgement, and it can be wrong. Only the score is measured by KOLONİ.
 
 ## What happens
 
@@ -66,7 +82,8 @@ start another in that answer.
 2. **KOLONİ measures each one as it ends**, with your measure command, on its branch. The chat says: "KOLONİ measured Coder 2's work
    on its branch: score 72; 2 files, +18 −3."
 3. **KOLONİ gives the order** when the last one has reported: the highest score first, then the smaller change, then the one opened
-   first. A candidate is out only where it did not finish or changed nothing.
+   first. A candidate is out only where it did not finish or changed nothing. It says the score of your project before them too:
+   "The project before them: score 91. None scored above it."
 4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
    A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
 5. **The others wait on their cards.** Their branches are deleted only by **Discard**.
@@ -84,6 +101,9 @@ count, put them in your measure command.
 
 ??? note "Helpers, a single candidate and a stopped one"
 
+    - The project before them is measured once, when the first candidate ends, with your measure command, on a branch of its own that
+      goes afterwards. Your changes that were not committed when the candidates began are in it. Where it gave no score, the line says why. It
+      keeps no candidate out: the Orchestrator may still take one in, and is told to say where something got worse.
     - Every agent the Orchestrator opens on a branch in that answer is ranked as a candidate, also a helper.
     - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
@@ -146,24 +166,26 @@ change on its card before you take it in.
 
 ## Evolve { #evolve }
 
-KOLONİ measures and counts the rounds. The Orchestrator decides when it is done. After each round KOLONİ tells it the best score,
-whether that is at the target of 80, the facts of the best one's change and how many rounds are left. Then the Orchestrator either:
+KOLONİ measures and counts the rounds. The Orchestrator decides when it is done: when each thing [it looks for](#what-it-looks-for)
+holds. After each round KOLONİ tells it the best score and the one before the evolve ("best 83, before the evolve 91"), the facts of the
+best one's change and how many rounds are left. With no measure command it goes on by the list alone. Then the Orchestrator either:
 
 - **opens another round**, from the project as it is then, and the chat says why: "Evolve: round 2 of 4 opened by the Orchestrator - the
   99 came from a rewritten measure.py, not from the work."
 - **ends it**, taking in the one it judges best or none: "Evolve ended after round 1 of 4 by the Orchestrator - …"
 
-Reaching the target ends nothing by itself, because a score can be gamed.
+No score ends it by itself, because a score can be gamed.
 
-These end an evolve without a decision: the last round Settings allows, a round in which no candidate has a score, a candidate that was
-stopped, and an answer that was stopped or failed. Its sentence in Memory is written when it ends, and has every round under it. With no measure command there is one round. To go on, send `/evolve` again. It
-starts from the project as it is.
+These end an evolve without a decision: the last round Settings allows, a round in which no candidate finished with a change, a candidate
+that was stopped, and an answer that was stopped or failed. Its sentence in Memory is written when it ends, and has every round under it.
+To go on, send `/evolve` again. It starts from the project as it is.
 
 ## With Plan first on: the candidates write plans { #with-plan-first-on-the-candidates-write-plans }
 
 In a chat with [Plan first](plan-first.md) on, the candidates of `/candidates` write **plans** for the task, not the work.
 
-1. The Orchestrator opens them, and each reads the project and answers with its own plan.
+1. The chat says [what the Orchestrator looks for](#what-it-looks-for). It opens them, and each reads the project and answers with
+   its own plan, which says how each of these is met.
 2. The chat says who reported: "2 of 2 plan candidates reported: Coder, Coder 2". KOLONİ does not rank plans.
 3. The Orchestrator tells you the plans and takes one, saying why. That one waits on the usual plan card: **Approve**, **Edit** or
    **Reject**.
