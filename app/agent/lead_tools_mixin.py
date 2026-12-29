@@ -74,6 +74,7 @@ from app.toolbox.tools_at_work import (
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
+    NOT_LEARNED,
     NOT_OPEN,
     NOT_REPLACED,
     NOT_THEIRS,
@@ -194,6 +195,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             schemas.append(WATCH_CI_SCHEMA)
         if self._learn_offered(ctx):
             schemas.append(LEARN_SOURCE_SCHEMA)
+            for at, one in enumerate(schemas):
+                if (tool := one["function"])["name"] == "remember":  # (a copy: it is everyone's)
+                    told = tool["description"] + NOT_LEARNED
+                    schemas[at] = {**one, "function": {**tool, "description": told}}
         self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:

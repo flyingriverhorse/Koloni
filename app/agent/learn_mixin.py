@@ -39,9 +39,9 @@ OVER = (
     "and money, or learn it over the budget themselves on Memory › Sources"
 )
 LEARNING = (
-    "KOLONİ is learning {topic} in the background, from {source}. Go on with other work or end "
-    "your answer: when it ends, the result comes to you as a note or starts a new answer. Until "
-    "then, never say that it is learned."
+    "KOLONİ is learning {topic} in the background, from {source}. Go on with work that does not "
+    "need it, or end your answer: when it ends, the result comes to you as a note or starts a new "
+    "answer. Until then, never say that it is learned."
 )
 AGAIN = " It was learned before, under this name: only what changed is read and written anew."
 ANEW = (
