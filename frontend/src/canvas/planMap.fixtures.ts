@@ -60,15 +60,17 @@ export function planWaits(sent: PlanRow[], over: Partial<Run> = {}, more: Partia
   })
 }
 
-/** What agents handed each other, in the order it was: who, to whom, as what, and the words. */
-export const handed = (...rows: [string, string, ChannelMessage['kind'], string?][]): ChannelMessage[] =>
-  rows.map(([from, to, kind, content = 'x'], i) => ({
+/** What agents handed each other, in the order it was: who, to whom, as what, the words, and what a look found. */
+type Handed = [string, string, ChannelMessage['kind'], string?, ChannelMessage['findings']?]
+export const handed = (...rows: Handed[]): ChannelMessage[] =>
+  rows.map(([from, to, kind, content = 'x', findings = null], i) => ({
     id: `c${i}`,
     run_id: 'w',
     from_agent_id: from,
     to_agent_id: to,
     kind,
     content,
+    findings,
     created_at: at(40 + i),
   }))
 

@@ -6337,6 +6337,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Findings */
+            findings?: components["schemas"]["FindingOut"][] | null;
             /** From Agent Id */
             from_agent_id: string;
             /** Id */

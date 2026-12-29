@@ -2,13 +2,14 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { View } from '../api/types'
 import { stepLists } from '../chat/stepList'
-import type { ConvState } from '../state/applyEvent'
+import type { ConvState, PlanRow } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
 import { type GoalData, waitsOf, withPlanMaps } from './planMap'
 import {
   at,
   finding,
+  handed,
   mapOf,
   mendsItself,
   planWaits,
@@ -484,9 +485,10 @@ test('sent back: the step is in its second round, the line of its findings goes 
   expect(box(4).team.map(one => one.id)).toEqual(['Coder 2', 'Coder 3'])
   expect([box(4).said, box(6).said]).toEqual(['Second round: mends 2 findings', 'Looks again after 4'])
   expect(said(6)).toEqual(['wait', '2 findings. Looks again after 4'])
-  const back = (all: typeof edges) => all.filter(e => e.findings).map(e => [e.source, e.target, e.findings])
+  const back = (all: typeof edges) => all.filter(e => e.findings).map(e => [e.source, e.target, e.past ?? e.findings])
   expect(back(edges)).toEqual([['step:w:6', 'step:w:4', 2]])
-  // Mended: the round stays on the box, the line back is gone.
+  const doneWith = [['step:w:6', 'step:w:4', '2 findings']]
+  // Mended: the round stays on the box, and the line back, quiet.
   const mendedBy = (minute: number) =>
     state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed' as const, ended_at: at(minute) } : a))
   const mended = mapOf({
@@ -495,7 +497,7 @@ test('sent back: the step is in its second round, the line of its findings goes 
     toolCalls: [...lists, shows(steps('completed', 'pending'))],
   })
   expect(mended.said(4)).toEqual(['done', 'Done, second round'])
-  expect(back(mended.edges)).toEqual([])
+  expect(back(mended.edges)).toEqual(doneWith)
   // Begun once more for another reason: what was mended is not said again.
   const third = mapOf({
     ...state,
@@ -504,7 +506,7 @@ test('sent back: the step is in its second round, the line of its findings goes 
   })
   expect(third.said(4)[1]).not.toContain('finding')
   expect(third.said(4)[1]).toContain('Third round')
-  expect(back(third.edges)).toEqual([])
+  expect(back(third.edges)).toEqual(doneWith)
   // Looked at again by the same agent, which finds nothing: its step says so.
   const clean = (all: typeof state.agents) => all.map(a => (a.id === 'Reviewer' ? { ...a, findings: [] } : a))
   const looked = mapOf({
@@ -513,7 +515,7 @@ test('sent back: the step is in its second round, the line of its findings goes 
     toolCalls: [...lists, shows(steps('completed', 'completed'))],
   })
   expect(looked.said(6)).toEqual(['done', 'No findings, second round'])
-  expect(back(looked.edges)).toEqual([])
+  expect(back(looked.edges)).toEqual(doneWith)
   // By a new Reviewer: the step goes by that look, and each box says what its own agent found.
   const anew = mapOf({
     ...state,
@@ -522,7 +524,7 @@ test('sent back: the step is in its second round, the line of its findings goes 
   })
   expect(anew.said(6)).toEqual(['done', 'No findings, second round'])
   expect(anew.box(6).team.map(one => one.line)).toEqual(['2 findings', 'No findings'])
-  expect(back(anew.edges)).toEqual([])
+  expect(back(anew.edges)).toEqual(doneWith)
   // The first is asked something after that: its end moves, its look does not.
   const asked = mapOf({
     ...state,
@@ -546,7 +548,7 @@ test('sent back by a message inside one step: its box has the lines, and there i
   const back = (state: ConvState) =>
     mapOf(state)
       .box(1)
-      .back.map(one => [one.from, one.found, one.active])
+      .back.map(one => [one.from, one.past ?? one.found, one.active])
   const { edges } = mapOf(sentBack())
   expect(back(sentBack())).toEqual([
     ['Tester', 1, false],
@@ -556,7 +558,94 @@ test('sent back by a message inside one step: its box has the lines, and there i
   // Ticked, with nobody at work on it: nothing there says something is wrong.
   const over = sentBack({ toolCalls: [shows([row(1, 'completed'), row(2)])] })
   const agents = over.agents.map(one => (one.id === 'Coder' ? { ...one, status: 'completed' as const } : one))
-  expect(back({ ...over, agents })).toEqual([])
+  expect(back({ ...over, agents })).toEqual([
+    ['Tester', '1 finding', false],
+    ['Security reviewer 2', '1 finding', false],
+  ])
+})
+
+/** A record of 29 Dec, second for second: a Tester found two things, the Orchestrator mended them, the same Tester found one
+ *  more, the Orchestrator tried that too and took it back, and ticked the step - or did, at `ticked`. */
+const clock = (time: string) => `2026-12-29T${time}Z`
+const recorded = (ticked = '22:27:10') => {
+  const steps = (four: 'inProgress' | 'completed') => [...[1, 2, 3].map(n => row(n, 'completed')), row(4, four)]
+  const own = (path: string, time: string) => fileChange(time, 'w', { path, created_at: clock(time) })
+  const [must, idea] = [finding(null), finding(null, false)]
+  const times = ['22:23:12', '22:24:20', '22:24:50', '22:26:17']
+  return planWork(
+    [
+      { ...shows(steps('inProgress')), ended_at: clock('22:23:10') },
+      { ...shows(steps('completed')), ended_at: clock(ticked) },
+    ],
+    [worker('Tester', 4, 0, 1, { role_name: 'Tester', created_at: clock('22:23:12'), findings: [must] })],
+    {
+      fileChanges: [
+        own('web/app.js', '22:24:38'),
+        own('web/style.css', '22:24:39'),
+        own('web/app.js', '22:26:40'),
+        own('web/app.js', '22:26:55'),
+      ],
+      channelMessages: handed(
+        ['w', 'Tester', 'task'],
+        ['Tester', 'w', 'report', 'Two.', [must, must, idea, idea, idea, idea]],
+        ['w', 'Tester', 'message', 'Look again'],
+        ['Tester', 'w', 'reply', 'One more.', [must]],
+      ).map((one, i) => ({ ...one, created_at: clock(times[i]) })),
+    },
+  )
+}
+const went = (state: ConvState) =>
+  mapOf(state)
+    .edges.filter(e => e.findings !== undefined)
+    .map(e => [e.source, e.target, e.past ?? e.findings, e.active])
+
+test('a round that is over stays on the finished map: a quiet line, round by round, and the finder’s box says its looks', () => {
+  const { box } = mapOf(recorded())
+  expect(went(recorded())).toEqual([['step:w:4', 'agent:w', '2 findings, then 1', false]])
+  expect(box(4).team[0].line).toBe('Looked 2 times: 2 findings, then 1')
+  expect(box(4).said).toBe('')
+  // Changed once the step was ticked: for something else.
+  expect(went(recorded('22:26:20'))).toEqual([['step:w:4', 'agent:w', '2 findings', false]])
+  // Without the map there is no line of what is over.
+  expect(deriveGraph(recorded()).edges.filter(e => e.findings !== undefined)).toEqual([])
+})
+
+test('a Coder sent back and looked at again: its line is quiet too, red again only while the next round is on its way', () => {
+  const state = (rows: Parameters<typeof handed>, two: PlanRow['status'], left: ReturnType<typeof finding>[]) =>
+    planWork(
+      [shows([row(1, two), row(2, two), row(3)])],
+      [worker('Coder', 1, 1, 5), worker('Reviewer', 2, 40, 41, { role_name: 'Reviewer', findings: left })],
+      {
+        fileChanges: [fileChange('made', 'w', { agent_id: 'Coder', created_at: at(4) })],
+        channelMessages: handed(
+          ['w', 'Reviewer', 'task'],
+          ['Reviewer', 'w', 'report', 'x', [finding(), finding()]],
+          ['w', 'Coder', 'message'],
+          ['Coder', 'w', 'reply'],
+          ['w', 'Reviewer', 'message'],
+          ...rows,
+        ),
+      },
+    )
+  const clean = state([['Reviewer', 'w', 'reply', 'x', []]], 'completed', [])
+  expect(went(clean)).toEqual([['step:w:2', 'step:w:1', '2 findings', false]])
+  expect(mapOf(clean).box(2).team[0].line).toBe('Looked 2 times: 2 findings, then none')
+  const more: Parameters<typeof handed> = [
+    ['Reviewer', 'w', 'reply', 'x', [finding()]],
+    ['w', 'Coder', 'message'],
+  ]
+  expect(went(state(more, 'inProgress', [finding()]))).toEqual([['step:w:2', 'step:w:1', 1, false]])
+  expect(went(state(more, 'completed', [finding()]))).toEqual([['step:w:2', 'step:w:1', '2 findings, then 1', false]])
+  // Many rounds: the first and the last.
+  const again = (n: number) =>
+    [...more, ['w', 'Reviewer', 'message'], ['Reviewer', 'w', 'reply', String(n), [finding()]]] as typeof more
+  const four = [
+    ...again(3),
+    ['w', 'Coder', 'message'],
+    ['w', 'Reviewer', 'message'],
+    ['Reviewer', 'w', 'reply', 'x', []],
+  ] as typeof more
+  expect(mapOf(state(four, 'completed', [])).box(2).team[0].line).toBe('Looked 4 times: 2 findings, …, then none')
 })
 
 test('mended by the Orchestrator itself: the line goes to its box, and the finder’s says that it looks again', () => {

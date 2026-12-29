@@ -5,7 +5,9 @@ import { handOns } from './handOns'
 import { at, finding, handed, mendsItself, sentBack, worker } from './planMap.fixtures'
 
 const lines = (state: ConvState) =>
-  handOns(state).map(({ from, to, found, active }) => `${from} > ${to}: ${found}${active ? ', at work' : ''}`)
+  handOns(state).map(
+    ({ from, to, found, active, over }) => `${from} > ${to}: ${found}${over ? ', over' : active ? ', at work' : ''}`,
+  )
 const changed = (state: ConvState, id: string, over: object): ConvState => ({
   ...state,
   agents: state.agents.map(one => (one.id === id ? { ...one, ...over } : one)),
@@ -213,7 +215,7 @@ test('mended by the Orchestrator itself: its changes after the report take up wh
   expect(lines(mendsItself(again))).toEqual(['Reviewer > w: 3'])
   // Looked at again: gone, and anew with what was found then, once it changes something for that.
   const looked = (over: Partial<ConvState> = {}) =>
-    mendsItself([...again, ['Reviewer', 'w', 'reply', 'One left.\n- x | kind: code | role: Coder']], {
+    mendsItself([...again, ['Reviewer', 'w', 'reply', 'One left.', [finding()]]], {
       reviewer: { findings: [finding()] },
       ...over,
     })

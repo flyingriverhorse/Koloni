@@ -17,7 +17,7 @@ import {
   statusOf,
   wantsSecret,
 } from './deriveGraph'
-import { type HandOn, handOns } from './handOns'
+import { type HandOn, handOns, mustChange } from './handOns'
 import type { SharedData } from './sharedColumn'
 import { lastEnd, took } from './timeline'
 import { answersOf, atWorkIn, endedOf, workedOn } from './turns'
@@ -38,6 +38,9 @@ export interface Try {
   atWork: boolean
   taken: boolean
 }
+
+/** What went back from one box to another; `past`: all of it is done with, and how many it was, round by round. */
+export type Back = Pick<HandOn, 'from' | 'to' | 'found' | 'active'> & { past?: string }
 
 /** An agent of a step: a box of its own, hanging under the step's. */
 export interface Worker {
@@ -62,7 +65,7 @@ export interface StepData {
   /** Those opened for it, in their order; `more` says how many are not shown. */
   team: Worker[]
   /** What one of `team` found, on its way back to another. */
-  back: HandOn[]
+  back: Back[]
   /** How it stands, in words; `said`: what of it its box says, beside what its agents' boxes do. */
   line: string
   said: string
@@ -193,7 +196,7 @@ interface Reading {
   on: Map<number, Agent[]>
   /** The agents no step has. */
   loose: Agent[]
-  /** What went back to the one that mends it, till its step is done again. */
+  /** What went back to the one that mends it; `over` once its step is done again. */
   back: HandOn[]
 }
 
@@ -215,23 +218,60 @@ function reading(state: ConvState, list: StepList): Reading {
     else on.set(step, [...(on.get(step) ?? []), agent])
   }
   const leads = agents.filter(one => one.depth === 0)
-  return { state, list, steps, runs, leads, on, loose, back: backTo(state, steps, on) }
+  return { state, list, steps, runs, leads, on, loose, back: backTo(state, list, steps, on) }
 }
 
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
- *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in
- *  is ticked - or, found in none, every step -, its finder back. */
-function backTo(state: ConvState, steps: Step[], on: Map<number, Agent[]>): HandOn[] {
+ *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in is ticked - or, found in
+ *  none, every step -, its finder back. The rest is `over`; what the Orchestrator changed once that was ticked was for
+ *  something else. */
+function backTo(state: ConvState, list: StepList, steps: Step[], on: Map<number, Agent[]>): HandOn[] {
   const over = new Set(steps.filter(step => ['completed', 'left_out'].includes(step.status)).map(step => step.n))
   const stepWith = (id: string) => [...on].find(([, all]) => all.some(one => one.id === id))
   const looks = (id: string) => state.agents.some(one => one.id === id && AT_WORK.has(one.status))
-  return handOns(state).filter(({ from, to, active, at, own }) => {
+  const isLive = ({ from, to, active, at, own }: HandOn) => {
     const foundIn = stepWith(from)?.[0]
     if (own) return looks(from) || (foundIn === undefined ? over.size < steps.length : !over.has(foundIn))
     const [n, agents] = stepWith(to) ?? [0, []]
     const role = agents.find(one => one.id === to)?.role_name
     return active || (!over.has(n) && !agents.some(one => one.role_name === role && one.created_at > at))
+  }
+  const tickedBefore = ({ from, at }: HandOn) => {
+    const foundIn = stepWith(from)?.[0]
+    const its = steps.filter(step => foundIn === undefined || step.n === foundIn)
+    return its.every(step => {
+      const then = historyOf({ list }, step).findLast(was => (was.at ?? '') <= at)
+      return then?.status === 'completed' || then?.status === 'left_out'
+    })
+  }
+  return handOns(state).flatMap(one => {
+    if (one.over || isLive(one)) return one
+    return one.own && tickedBefore(one) ? [] : { ...one, active: false, over: true }
   })
+}
+
+/** What went from one box to another, as one: what is on its way now, or else each round of it. */
+function together({ state }: Reading, all: HandOn[]): Pick<Back, 'found' | 'active' | 'past'> {
+  const now = all.filter(one => !one.over)
+  if (now.length) return { found: now.reduce((sum, one) => sum + one.found, 0), active: now.some(one => one.active) }
+  const rounds: number[] = []
+  // (A round is a look: of an agent, or of the next one of its role.)
+  const looks = new Map<string, number[]>()
+  for (const { from, look, found } of [...all].sort((a, b) => a.look - b.look)) {
+    const role = state.agents.find(one => one.id === from)!.role_name
+    const its = looks.get(role) ?? []
+    if (!its.includes(look)) looks.set(role, [...its, look])
+    const round = looks.get(role)!.indexOf(look)
+    rounds[round] = (rounds[round] ?? 0) + found
+  }
+  return { found: rounds[0], active: false, past: roundsSaid(rounds) }
+}
+
+/** "2 findings, then 1, then none"; of many, the first and the last. */
+function roundsSaid(found: number[]): string {
+  const first = found.findIndex(n => n > 0)
+  const words = found.map((n, i) => (!n ? 'none' : i === first ? plural(n, 'finding') : String(n)))
+  return words.length > 3 ? `${words[0]}, …, then ${words.at(-1)}` : words.join(', then ')
 }
 
 /** When an agent was over: its first report. (What it is sent after that moves its `ended_at`.) */
@@ -305,7 +345,7 @@ function triedLine(rows: Try[], over: boolean, round: number, most: number, best
 }
 
 // A new list can reuse the numbers from one it shares no steps with.
-function historyOf({ list }: Reading, step: Step) {
+function historyOf({ list }: Pick<Reading, 'list'>, step: Step) {
   const all = list.calls.map(call => numbered(shownBy(call)?.steps ?? []))
   const goesOn = (steps: Step[], i: number) => !i || steps.some(one => all[i - 1].some(old => old.step === one.step))
   const start = Math.max(
@@ -328,8 +368,21 @@ function timesBack(was: ReturnType<typeof historyOf>): number {
 const ROUNDS = ['Second', 'Third', 'Fourth', 'Fifth']
 const roundName = (back: number) => (ROUNDS[back - 1] ? `${ROUNDS[back - 1]} round` : `Round ${back + 1}`)
 
-/** What an agent's work came to: its files, else its findings, else its report's first words; null: nothing is known. */
-function cameTo({ state }: Reading, agents: Agent[]): string | null {
+/** What it found, look by look, where there was more than one; null: it looked once, or never found anything. */
+function looksOf(of: Reading, agent: Agent): string | null {
+  const ids = lineOf(of, agent).map(one => one.id)
+  const found = of.state.channelMessages.flatMap(({ from_agent_id, findings }) =>
+    findings && ids.includes(from_agent_id) ? findings.filter(mustChange).length : [],
+  )
+  return found.length > 1 && found.some(Boolean) ? `Looked ${found.length} times: ${roundsSaid(found)}` : null
+}
+
+/** What an agent's work came to: its looks, else its files, else its findings, else its report's first words; null: nothing
+ *  is known. */
+function cameTo(of: Reading, agents: Agent[]): string | null {
+  const { state } = of
+  const looked = agents.length === 1 && looksOf(of, agents[0])
+  if (looked) return looked
   const ids = agents.map(agent => agent.id)
   const changes = withoutTrials(state.fileChanges).filter(
     f => ids.includes(f.agent_id) && MADE.has(f.status) && !isBeside(f),
@@ -348,8 +401,7 @@ function cameTo({ state }: Reading, agents: Agent[]): string | null {
 const reported = (agents: Agent[]) =>
   firstLine((agents.at(-1)?.report ?? '').replace(/^([^\n]*:\s*\n)+/, '')).replace(/^[#*\-\s]+|\.$/g, '') || null
 
-const foundBy = (agents: Agent[]) =>
-  agents.flatMap(agent => agent.findings ?? []).filter(one => one.blocking !== false).length
+const foundBy = (agents: Agent[]) => agents.flatMap(agent => agent.findings ?? []).filter(mustChange).length
 
 const byLead = (who: string | undefined) => !!who && /^(the )?(orchestrator|lead)$/i.test(who.trim())
 
@@ -775,7 +827,7 @@ function stepNodes(of: Reading, head: string, waits: Map<number, number[]>) {
       look,
       row: rows.get(step.n)!,
       team,
-      back: of.back.filter(({ from, to }) => [from, to].every(id => team.some(one => one.id === id))),
+      back: backIn(of, team),
       line,
       said: besideTeam(line, team),
       lost: lost && !tried,
@@ -793,6 +845,22 @@ function stepNodes(of: Reading, head: string, waits: Map<number, number[]>) {
       data,
     }
   })
+}
+
+function grouped(all: HandOn[], by: (one: HandOn) => string): HandOn[][] {
+  const groups = new Map<string, HandOn[]>()
+  for (const one of all) groups.set(by(one), [...(groups.get(by(one)) ?? []), one])
+  return [...groups.values()]
+}
+
+/** What went back from one of a step's agents to another: one for each two. */
+function backIn(of: Reading, team: Worker[]): Back[] {
+  const its = of.back.filter(({ from, to }) => [from, to].every(id => team.some(one => one.id === id)))
+  return grouped(its, ({ from, to }) => `${from}>${to}`).map(all => ({
+    from: all[0].from,
+    to: all[0].to,
+    ...together(of, all),
+  }))
 }
 
 /** From the Orchestrator to those that wait for nothing, from each step to those that wait for it - whole once it is done -,
@@ -819,13 +887,11 @@ function stepLines(of: Reading, lead: string, waits: Map<number, number[]>, step
 /** From the step whose agents found something - or the box of one of no step - back to the one that mends it: one line for
  *  each two. (Inside a step its own box draws them.) */
 function backLines(of: Reading, placeOf: (agentNode: string) => string | undefined): GraphEdge[] {
-  const lines = new Map<string, GraphEdge>()
-  for (const { from, to, found, active } of of.back) {
-    const [source, target] = [placeOf(`agent:${from}`), placeOf(`agent:${to}`)]
-    if (!source || !target || source === target) continue
-    const id = `findings:${source}>${target}`
-    const { findings = 0, active: flows = false } = lines.get(id) ?? {}
-    lines.set(id, { ...line(source, target, { findings: findings + found, active: active || flows }), id })
-  }
-  return [...lines.values()]
+  const ends = ({ from, to }: HandOn) => [placeOf(`agent:${from}`), placeOf(`agent:${to}`)]
+  const drawn = of.back.filter(one => ends(one).every(Boolean) && ends(one)[0] !== ends(one)[1])
+  return grouped(drawn, one => ends(one).join('>')).map(all => {
+    const [source, target] = ends(all[0]) as [string, string]
+    const { found, ...more } = together(of, all)
+    return { ...line(source, target, { ...more, findings: found }), id: `findings:${source}>${target}` }
+  })
 }

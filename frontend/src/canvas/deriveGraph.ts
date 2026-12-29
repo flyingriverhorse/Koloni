@@ -185,6 +185,8 @@ export interface GraphEdge {
   waits?: boolean
   /** From the agent whose report had findings to the one that mends them (handOns.ts): how many. */
   findings?: number
+  /** ...on a map of steps, once looked at again or ticked: how many, round by round ("2 findings, then 1"). */
+  past?: string
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
   /** K-shared-bagli: an agent's line to its card, in its colour. */
@@ -723,8 +725,8 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
 function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   const drawn = new Set(nodes.map(n => n.id))
   talkLines(state, drawn, edges)
-  for (const { from, to, found, active, own } of handOns(state)) {
-    if (own) continue
+  for (const { from, to, found, active, own, over } of handOns(state)) {
+    if (own || over) continue
     const [source, target] = [`agent:${from}`, `agent:${to}`]
     if (drawn.has(source) && drawn.has(target))
       edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found })

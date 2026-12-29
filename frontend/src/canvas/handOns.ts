@@ -15,10 +15,11 @@ export interface HandOn {
   at: string
   /** The Orchestrator mends it itself: drawn on the map of the steps, whose ticks say when it is over. */
   own?: boolean
+  /** Which look found it: that report's place on the record. */
+  look: number
+  /** It was looked at again since: only the map of the steps still shows it. */
+  over?: boolean
 }
-
-/** What makes a line of a report a finding (the server's `_findings_read`). */
-const FINDING = /\|\s*(kind|role)\s*:/i
 
 const ANSWERS = new Set<string>(['report', 'reply'])
 
@@ -38,9 +39,47 @@ export function handOns({ agents, channelMessages, fileChanges, runs }: Read): H
   const last = known.get(channelMessages)
   if (last?.of.agents === agents && last.of.fileChanges === fileChanges && last.of.runs === runs) return last.all
   const of = { agents, channelMessages, fileChanges, runs }
-  const all = read(of)
+  const now = read(of)
+  const names = new Set(now.map(nameOf))
+  // (Looked at by another that said nothing of findings: it is still on its way.)
+  const all = [...past(of).filter(one => !names.has(nameOf(one))), ...now]
   known.set(channelMessages, { of, all })
   return all
+}
+
+const nameOf = (one: HandOn) => [one.from, one.to, one.look].join('|')
+
+export const mustChange = (one: Finding) => one.blocking !== false
+
+/** What was on its way when it was looked at again: read from the record as it stood before each new look. */
+function past(state: Read): HandOn[] {
+  const { agents, channelMessages: rows, fileChanges } = state
+  const byId = new Map(agents.map(one => [one.id, one]))
+  const { lookOf } = teams(state, byId)
+  /** By agent, what its last look found; and by what is looked at, whether something was found there. */
+  const [said, open] = [new Map<string, Finding[]>(), new Set<string>()]
+  const all = new Map<string, HandOn>()
+  for (const [i, row] of rows.entries()) {
+    const from = byId.get(row.from_agent_id)
+    if (!from || !ANSWERS.has(row.kind) || from.parent_agent_id !== row.to_agent_id) continue
+    const what = lookOf(from)
+    if (open.has(what)) {
+      const then = read({
+        runs: state.runs,
+        agents: agents
+          .filter(one => one.created_at <= row.created_at)
+          .map(one => ({ ...one, findings: said.get(one.id) ?? null })),
+        channelMessages: rows.slice(0, i),
+        fileChanges: fileChanges.filter(one => one.created_at < row.created_at),
+      })
+      for (const one of then)
+        if (lookOf(byId.get(one.from)!) === what) all.set(nameOf(one), { ...one, active: false, over: true })
+    }
+    if (!row.findings) continue
+    said.set(from.id, row.findings)
+    if (row.findings.some(mustChange)) open.add(what)
+  }
+  return [...all.values()]
 }
 
 /**
@@ -69,7 +108,8 @@ function read(state: Read): HandOn[] {
     if ((anew.get(lookOf(from)) ?? -1) > row) return
     const pair = `${from.id}>${to.id}`
     const found = count + (all.get(pair)?.found ?? 0)
-    all.set(pair, { from: from.id, to: to.id, found, active: false, at: rows[row].created_at, row })
+    const look = looked.get(from.id) ?? -1
+    all.set(pair, { from: from.id, to: to.id, found, active: false, at: rows[row].created_at, look, row })
   }
   for (const [i, row] of rows.entries()) {
     const [by, to] = [byId.get(row.from_agent_id), byId.get(row.to_agent_id)]
@@ -135,7 +175,7 @@ function ownMends(
       // (Looked at by a new one of its role before that: the changes are for something else.)
       if (stands.anew > row) return []
       const to = after[after.length - 1].agent_id
-      return [{ from: one.from.id, to, found: stands.left, active: false, at, own: true, row }]
+      return [{ from: one.from.id, to, found: stands.left, active: false, at, own: true, look: stands.since, row }]
     }),
   )
 }
@@ -175,9 +215,7 @@ function teams({ agents, fileChanges, runs }: Read, byId: Map<string, Agent>) {
       opener,
       finders.map(from => ({
         from,
-        found: from
-          .findings!.filter(one => one.blocking !== false)
-          .map(one => ({ one, to: isFor(one.role, stepOf(from)) })),
+        found: from.findings!.filter(mustChange).map(one => ({ one, to: isFor(one.role, stepOf(from)) })),
       })),
     )
   }
@@ -193,11 +231,11 @@ function teams({ agents, fileChanges, runs }: Read, byId: Map<string, Agent>) {
 function looks(rows: Read['channelMessages'], byId: Map<string, Agent>, lookOf: (one: Agent) => string) {
   const [looked, opened, anew] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()]
   const quiet = new Set<string>()
-  for (const [i, { kind, from_agent_id, to_agent_id, content }] of rows.entries()) {
+  for (const [i, { kind, from_agent_id, to_agent_id, findings }] of rows.entries()) {
     if (kind === 'task') opened.set(to_agent_id, i)
     const from = byId.get(from_agent_id)
     if (!from || !ANSWERS.has(kind) || from.parent_agent_id !== to_agent_id) continue
-    if (looked.has(from.id) && !FINDING.test(content)) quiet.add(from.id)
+    if (looked.has(from.id) && !findings) quiet.add(from.id)
     else quiet.delete(from.id)
     looked.set(from.id, i)
     if (!from.findings) continue
