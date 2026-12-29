@@ -117,8 +117,7 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
               return <OwnSubAgentBlock key={call.id} state={state} call={call} onOpenChange={onOpenChange} />
             }
             const ran = commandsOf(state.commands, call.id)
-            if (ran.length)
-              return ran.map(one => <CommandRow key={one.id} command={one} failed={call.status === 'failed'} />)
+            if (ran.length) return ran.map(one => <CommandRow key={one.id} command={one} call={call} />)
             const change = state.fileChanges.find(f => f.tool_call_id === call.id)
             if (change) {
               return (

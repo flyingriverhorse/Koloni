@@ -112,11 +112,12 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
   left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
-- **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
+- **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A [skill](../tools/skills.md) is named: "Used the
+  skill letters", in an agent's window too. A command opens by itself while
   its output comes, or when it failed. What an agent says between its steps stands where it said it, also with Claude
   Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
-- **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
+- **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s", with the skills it used. It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
   Orchestrator kept a sentence for later as it wrote it.
 - **Before and after.** An answer can show [screenshots](../tools/built-in.md#browser) of the page side by side.
