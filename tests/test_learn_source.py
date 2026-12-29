@@ -4,6 +4,7 @@ Stop, See and Undo; its end wakes an answer, as a background command's does."""
 
 import asyncio
 import json
+import os
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ from app.db.models import Message, OwnRequest, Project, ProjectKnowledge
 from app.llm.model_client import ModelUnavailable
 from app.memory import knowledge, learning
 from app.shapes.schemas import Knowledge
+from app.workspace import NETWORK
 from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_chat_flow import text
@@ -26,6 +28,7 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
 from tests.test_outlive_scenarios import until_true
 from tests.test_outside_read_full_auto import asked_of, home, judging, other, read_in  # noqa: F401
+from tests.test_providers import two_models  # noqa: F401
 from tests.test_spawn import begin, call, names, spawn, step
 from tests.test_wake_scenarios import settled, until, woken_one, woken_runs
 
@@ -237,7 +240,14 @@ def test_a_first_learning_that_failed_can_be_undone_or_tried_again(make_client, 
         says(client, wait_run, cid)
         snap = over(client, cid)
     assert "learned before" not in said(snap, "k3")[1]
-    assert lines(snap)[-1] == ("Learned docs, 1 file", "learned", False)
+    # The Undo stands on the last of them alone, and takes out what the first one made.
+    failed = ("Not learned: Local isn't answering (down)", "failed", False)
+    assert lines(snap)[1:] == [failed, ("Learned docs, 1 file", "learned", True)]
+    *_, second, last = [one["id"] for one in snap["messages"] if one["learning"]]
+    path = "/api/learnings/{}/undo"
+    assert client.post(path.format(second), headers=OWN).status_code == 409
+    assert client.post(path.format(last), headers=OWN).status_code == 204
+    assert rows(client) == [] and not (docs / ".koloni" / "knowledge" / "docs").exists()
 
 
 def test_the_answer_koloni_stops_takes_its_learning_with_it(make_client, wait_run, docs, gate):
@@ -348,17 +358,21 @@ def test_what_it_spends_counts_to_the_message_that_asked_for_it(make_client, wai
         assert client.app.state.runner._turn_spent(session, run_id)[0] > 7_011
 
 
-def test_a_source_that_is_there_keeps_its_model_as_the_user_left_it(make_client, wait_run, docs):
-    client, model = make_client([text("hi"), learns("docs"), text("ok"), text("x")])
-    asked = teaches(model, text(GUIDE))
-    cid, run_id = begin(client, docs, content="hello")
+def test_a_source_that_is_there_keeps_its_model_as_the_user_left_it(two_models, wait_run, docs):  # noqa: F811
+    """With none of its own and no role, the Orchestrator's that was asked learns it - not a new
+    chat's -, and the card still names none."""
+    client, new_chats, model, fast = two_models([], [text("hi"), learns("docs"), text("ok")])
+    model.steps.append(text("x"))
+    asked, not_asked = teaches(model, text(GUIDE)), teaches(new_chats, text(GUIDE))
+    cid, run_id = begin(client, docs, content="hello", provider_id=fast["id"])
     pid = wait_run(client, cid, run_id)["conversation"]["project_id"]
     body = {"topic": "Pay", "sources": ["docs"]}
     path = f"/api/projects/{pid}/knowledge"
     assert client.post(path, json=body, headers=OWN).status_code == 201
     says(client, wait_run, cid)
     snap = over(client, cid)
-    assert lines(snap) == [("Learned Pay, 1 file", "learned", False)] and len(asked) == 1
+    assert lines(snap) == [("Learned Pay, 1 file", "learned", False)]
+    assert len(asked) == 1 and not_asked == []
     with client.app.state.session_factory() as session:
         (row,) = session.query(ProjectKnowledge).filter_by(project_id=pid)
         assert row.learn_with is None
@@ -627,6 +641,35 @@ def test_a_folder_the_judge_refuses_is_not_learned(judging, project_dir, code, s
 def test_a_place_koloni_never_opens_is_refused_unasked(judging, project_dir, home):  # noqa: F811
     client, judge, asked, snap = outside(judging, project_dir, home / ".ssh")
     assert said(snap)[0] == "failed" and asked_of(judge) == [] and rows(client) == []
+
+
+@pytest.mark.parametrize("spelled", ["{}", "folder: {}"])
+@pytest.mark.parametrize("share", ["\\\\host\\share\\x", "//host/share/x"])
+def test_a_network_path_is_refused_before_anything_of_it_is_looked_at(
+    judging,  # noqa: F811
+    project_dir,
+    monkeypatch,
+    share,
+    spelled,
+):
+    """A look at one dials its host, and Windows hands it the user's login."""
+    looked, real = [], os.path.realpath
+
+    def local_folder(path, root=None):
+        looked.append(path)
+        raise ValueError("looked at")
+
+    def realpath(path, **how):
+        if str(path).startswith(NETWORK):
+            looked.append(path)
+            raise OSError("looked at")
+        return real(path, **how)
+
+    monkeypatch.setattr(knowledge, "local_folder", local_folder)
+    monkeypatch.setattr(os.path, "realpath", realpath)
+    client, judge, asked, snap = outside(judging, project_dir, spelled.format(share))
+    assert said(snap)[0] == "failed" and looked == [], said(snap)
+    assert asked_of(judge) == [] and rows(client) == [] and asked == []
 
 
 def test_what_its_read_refuses_is_not_learned_either(judging, project_dir, code, monkeypatch):  # noqa: F811

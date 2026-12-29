@@ -24,14 +24,17 @@ When it ends, the Orchestrator reads the result in the answer at work, or in a n
 works. A learning you stop, or KOLONİ closing, starts no answer.
 
 ??? note "More on learning from the chat"
-    - A new source learns with the model of the Orchestrator you ask. What it spends counts to your message, so to its token
-      limit too. Your monthly budget holds it, and only you can go over the budget: with **Learn** on the card.
+    - It learns with the source's own model or that of a role that uses it. With neither, as for a new source, it learns with
+      the model of the Orchestrator you ask.
+    - What it spends counts to your message, so to its token limit too. Your monthly budget holds it, and only you can go over
+      the budget: with **Learn** on the card.
     - A source the project has already is learned again under its name: only what changed is read and written. With nothing
       changed, no model is asked. To have its guide written anew, press **Learn again** on its card.
     - If learning again is stopped or fails, the guide from before stays. Of a repository or a folder, the kept code may
       already be the new one.
-    - **Undo** is there only for a source this learning added. It is refused once the guide was changed, learned again or
-      given to a role: remove it on its card instead.
+    - **Undo** is there only for a source added by asking in this chat. If its first learning failed and you ask again, Undo
+      moves to the new line. It is refused once the guide was changed, learned again or given to a role: remove it on its
+      card instead.
     - A folder outside the project that your message does not name is put to Full auto's judge first, as any read there is. A site or a
       topic needs the Orchestrator's own web tools on the [Tools page](tools/built-in.md#the-switches).
     - Only the Orchestrator has the tool, in an answer to your message. **Learn a source from the chat** on the Tools page
@@ -82,7 +85,8 @@ too, unless it shows it is someone else's, such as a saved web page. The guide c
 a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
-- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept.
+- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept. After a private key's
+  first line with no last line, the rest of the file is `***` too.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
 - **Learn again** reads only what changed, then has the guide written again. A repository or a folder with nothing
   changed asks no model.

@@ -19,7 +19,7 @@ from app.memory import knowledge, knows, learning
 from app.shapes.schemas import Knowledge
 from app.shapes.serialize import message_out
 from app.toolbox.tools import ToolError
-from app.workspace import WorkspaceError, koloni
+from app.workspace import Workspace, WorkspaceError, koloni
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -97,6 +97,23 @@ def _ended(session, mark: dict, status: str) -> dict:
     return ended
 
 
+def _taken_over(session, cid: str, root: str, row: ProjectKnowledge) -> Message | None:
+    """The line of this chat that made `row` and can still take it out (`learning.stamp`), though
+    it was never learned: its Undo goes to the line of the learning that tries again."""
+    mark = Message.blocks["learning"]
+    line = session.scalar(
+        select(Message).where(
+            Message.conversation_id == cid,
+            mark["knowledge_id"].as_string() == row.id,
+            mark["stamp"].as_string() == learning.stamp(root, row),
+        )
+    )
+    if line is not None:
+        kept = {key: one for key, one in line.blocks["learning"].items() if key != "stamp"}
+        line.blocks = {"learning": kept}
+    return line
+
+
 def _unchanged(before: dict | None, record: dict) -> bool:
     """Whether learning a source again found nothing of it changed (the project's code: no file
     read again, and as many as before)."""
@@ -125,6 +142,20 @@ def _asked(args: dict, root: str) -> tuple[str, str]:
 def _local(source: str) -> str:
     """The folder of a "folder: <path>" source; "" for another."""
     return source[len(knowledge.LOCAL) :].strip() if source.startswith(knowledge.LOCAL) else ""
+
+
+def _checked(ws: Workspace, root: str, source: str, topic: str) -> dict:
+    """What will be learned, as it is kept (`knowledge.checked`). A folder outside the project is
+    held to what was let through (`ws`) before anything of it is looked at on disk - `_outside`
+    leaves a network path to its tool, and a look would dial the host -, and once more by where it
+    leads. ValueError or WorkspaceError says why not."""
+    if folder := _local(source):
+        ws.resolve(folder)
+    sent = Knowledge(topic=topic, sources=[source]).model_dump()
+    known = knowledge.checked(sent, by_user=True, root=root)
+    if folder := _local(known["sources"][0]):
+        ws.resolve(folder)
+    return known
 
 
 def _count(known: dict, record: dict) -> str:
@@ -171,8 +202,9 @@ class LearnMixin:
         """The learn_source tool: a source named outright (`learning.named`: the model knows which
         it means, and nobody sees a guess), let through as reading it by hand would be, a folder
         outside the project of the whole of it (`_outside`), and learned - again, where the project
-        has it already, only what changed: nobody clicked. A new one learns with this Orchestrator's
-        model. ToolError says why nothing is, and then nothing is kept."""
+        has it already, only what changed: nobody clicked. It learns with this Orchestrator's model
+        where it has none of its own (`learning.learner`). ToolError says why nothing is, and then
+        nothing is kept."""
         if not self._learn_offered(ctx):
             raise ToolError(NOT_HERE)
         root = ctx.folder
@@ -184,6 +216,7 @@ class LearnMixin:
             model = ctx.model_name or (await self._model_of(ctx).info()).model_id
         except ModelUnavailable as exc:
             raise ToolError(NOTHING.format(why=exc)) from None
+        lead = {"provider_id": ctx.provider_id, "model_id": model}
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
@@ -191,21 +224,20 @@ class LearnMixin:
             if over := over_month(session):  # (over it only on the user's own click)
                 raise ToolError(OVER.format(over=over))
             try:
-                sent = Knowledge(topic=topic, sources=[source]).model_dump()
-                known = knowledge.checked(sent, by_user=True, root=root)
-                if folder := _local(known["sources"][0]):
-                    ws.resolve(folder)  # (the folder it leads to is the one let through)
-                row, before, made = learning.known_as(session, project.id, known), None, False
+                known = _checked(ws, root, source, topic)
+                row, before, earlier = learning.known_as(session, project.id, known), None, None
                 if row is not None:  # (all its sources are read, not the named one alone)
                     known = knows.knowledge_of(row)
-                    before = knowledge.learned(root, known)
+                    if (before := knowledge.learned(root, known)) is None:
+                        earlier = _taken_over(session, ctx.cid, root, row)
+                made = earlier is not None
                 self._web_held(ctx, known)
                 if row is None:
                     made = not os.path.lexists(
                         Path(root, koloni.FOLDER, knowledge.folder_of(known))
                     )
                     row = ProjectKnowledge(project_id=project.id, **knows.columns_of(known))
-                    row.learn_with = {"provider_id": ctx.provider_id, "model_id": model}
+                    row.learn_with = lead
                     session.add(row)
                     session.flush()
                     known = knows.knowledge_of(row)
@@ -226,16 +258,19 @@ class LearnMixin:
                     row,
                     project,
                     run_id=ctx.run_id,
+                    lead=lead,
                     extend=before is None,
                 )
-            except (ValueError, WorkspaceError, knowledge.LearnError) as exc:  # (none of it kept)
-                raise ToolError(NOTHING.format(why=exc)) from None
+            except (ValueError, OSError, WorkspaceError, knowledge.LearnError) as exc:
+                raise ToolError(NOTHING.format(why=exc)) from None  # (none of it kept)
             session.commit()
-            payload = message_out(line)
+            payloads = [message_out(shown) for shown in (line, earlier) if shown is not None]
             one = AtWork(ctx.run_id, root, known, before, task)
-        self._learnings[payload["id"]] = one
-        self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-        self._telling.add(watch := asyncio.create_task(self._learning(ctx, payload["id"], one)))
+        line_id = payloads[0]["id"]
+        self._learnings[line_id] = one
+        for payload in payloads:
+            self.bus.emit(ctx.cid, payload["run_id"], "message.completed", payload)
+        self._telling.add(watch := asyncio.create_task(self._learning(ctx, line_id, one)))
         watch.add_done_callback(self._telling.discard)
         said = LEARNING.format(topic=known["topic"], source=", ".join(known["sources"]))
         return said + (AGAIN if before is not None else "")
