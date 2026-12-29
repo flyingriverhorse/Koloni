@@ -14,7 +14,7 @@ export type Kind = 'site' | 'repo' | 'folder' | 'file' | 'topic' | 'code' | 'gui
 
 /** Each kind of source: its mark, its name, and what learning it does. */
 export const KINDS: Record<Kind, { icon: Icon; name: string; note: string }> = {
-  site: { icon: Globe, name: 'A site', note: 'only the pages under this address are read' },
+  site: { icon: Globe, name: 'A site', note: 'this page first, then the others of its section' },
   repo: {
     icon: GitBranch,
     name: 'A repository',

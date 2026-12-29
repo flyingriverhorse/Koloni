@@ -372,7 +372,7 @@ def test_what_cannot_be_read_as_text_is_not_a_source(project_dir):
         ("empty.md", 1, 2),
         ("long.md", 1, 201),
         ("hello.py", 2, 2),
-        ("hello.py", 1, 5),
+        ("hello.py", 2, 5),
     ):
         with pytest.raises(kept.Refused):
             kept.read_source(project_dir, path, start, end)

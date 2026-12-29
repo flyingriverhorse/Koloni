@@ -66,8 +66,8 @@ Then run it again.
 ### CLIs
 
 **The Setup box says "Not installed" or "Not signed in"**
-: Run the command it shows in your own terminal, then press **Check again**. Installed, and still not found? Restart
-  KOLONİ (a running program does not see a changed `PATH`), or fill in **Path to the command**.
+: Run the command it shows in your own terminal, then press **Check again**. Installed, and still not found? Fill
+  in **Path to the command** ([how to find it](models/setup-cli.md#the-setup-box)).
 
 **"The {command} command was found. It was not run, so sign-in is not checked."**
 : This is what **Test** says for a CLI. **Try a real run** checks sign-in too; it counts against your plan.

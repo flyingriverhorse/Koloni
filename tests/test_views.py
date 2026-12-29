@@ -11,6 +11,7 @@ from alembic import command
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
+from app.agent.talk_mixin import MOVES
 from app.main import NoFrame
 from app.workspace import sha256_text, views
 from tests.conftest import Gate
@@ -72,6 +73,86 @@ def test_a_change_whose_file_is_not_there_now_is_said_to_be_gone(
         ("first.txt", "applied", True),
         (".env.example", "applied", False),
     }
+
+
+@pytest.mark.usefixtures("this_python_first")
+def test_a_trial_page_its_agent_deleted_is_on_record_as_deleted_and_nothing_to_open(
+    make_client, wait_run, project_dir
+):
+    """K172: a page written, tried and deleted by a command stayed an output, its file on record as
+    added. So did a picture only a command made."""
+    delete = "import os; [os.remove(one) for one in ('trial.html', 'chart.png')]"
+    client, _model = make_client(
+        [
+            write("trial.html", "<p>trial</p>", "w1"),
+            write("page.html", "<p>page</p>", "w2"),
+            step(call("run_command", {"command": MADE}, "c1")),
+            step(call("run_command", {"command": f'python -c "{delete}"'}, "c2")),
+            text("ok"),
+        ]
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert not (project_dir / "trial.html").exists(), snap["commands"]
+    assert [(c["path"], c["kind"], c["status"]) for c in snap["file_changes"]] == [
+        ("trial.html", "create", "applied"),
+        ("page.html", "create", "applied"),
+        ("trial.html", "delete", "applied"),
+    ]
+    assert snap["file_changes"][-1]["tool_call_id"] is None  # (the command's row stays its own)
+    listed = client.get(f"/api/conversations/{cid}/views").json()
+    assert [one["path"] for one in listed] == ["page.html"]
+
+
+@pytest.mark.usefixtures("this_python_first")
+def test_a_trial_page_deleted_in_a_copy_does_not_come_in_with_the_work(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    git_project(project_dir, monkeypatch)
+    waited = call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s")
+    delete = "python -c \"import os; os.remove('trial.html')\""
+    scripts = {
+        "Lead": [step(waited), take("Coder"), text("done")],
+        "Coder": [
+            write("trial.html", "<p>trial</p>", "w1"),
+            write("page.html", "<p>page</p>", "w2"),
+            step(call("run_command", {"command": delete}, "c1")),
+            text("Coder done"),
+        ],
+    }
+    client, _model, cid, run_id = setup(make_client, project_dir, scripts)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert (project_dir / "page.html").is_file(), snap["tool_calls"]
+    of = [(c["path"], c["kind"], c["status"]) for c in snap["file_changes"]]
+    assert [(kind, status) for path, kind, status in of if path == "trial.html"] == [
+        ("create", "discarded"),
+        ("delete", "discarded"),
+    ]
+    listed = client.get(f"/api/conversations/{cid}/views").json()
+    assert "trial.html" not in [one["path"] for one in listed]
+
+
+@pytest.mark.parametrize(
+    ("line", "moves"),
+    [
+        ("git -C site checkout main", True),
+        ("git add a.html && git stash -u", True),
+        ("rm trial.html && git status --short", False),
+        ("rm checkout.html", False),
+        ("gh pr checkout 12", True),
+        ("git mv a.py b.py", True),
+        ("cd src && mv a.py b.py", True),
+        ('cmd /c "ren a.py b.py"', True),
+        ("move a.py b.py", True),
+        ("rename 's/a/b/' a.py", True),
+        ("Move-Item a.py b.py", True),
+        ("rename-item a.py b.py", True),
+        ("rm move.html mv-test.html remove", False),
+    ],
+)
+def test_a_file_a_line_only_moved_is_not_taken_for_deleted(line, moves):
+    """The rename's own file is on no record: counted deleted, its answer changed no file."""
+    assert bool(MOVES.search(line)) is moves
 
 
 def test_a_page_written_and_then_shown_is_one_line_with_the_note(

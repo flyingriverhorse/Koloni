@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Price, Run, Usage } from '../api/types'
 import { lastEnd, took } from '../canvas/timeline'
 import { answersOf, overIn, requestsByRun, workOf, workText } from '../canvas/turns'
-import { isBeside, isKept } from '../changes/copies'
+import { isBeside, isKept, withoutTrials } from '../changes/copies'
 import { partTokens, ranIn, tokensSaid, tokensShort, tokensSpent, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 import { costShort, knownCost, unknownOf } from '../usage/cost'
@@ -205,7 +205,7 @@ function Details({
   const settled = read !== null || failed
   useEffect(onGrown, [onGrown, settled])
 
-  const changed = state.fileChanges.find(
+  const changed = withoutTrials(state.fileChanges).find(
     f => f.run_id === run.id && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
   )
   const columns = whole ? [[run], whole.runs] : [[run]]

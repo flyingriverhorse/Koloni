@@ -3181,9 +3181,9 @@ class AgentRunner(
         made_in = self._copies.get(owner) if owner else None
         if status != "denied" and (made_in is not None or not owner):
             root = made_in.root if made_in else ws.root
-            await self._record_made(
-                ctx, root, await asyncio.to_thread(views.made_since, root, started_ns), made_in
-            )
+            found = await asyncio.to_thread(views.made_since, root, started_ns)
+            await self._record_made(ctx, root, found, made_in)
+            await self._record_deleted(ctx, root, made_in, planned.command)
         if owner and self._copies.get(owner) is not None:
             output += self._told_of_copy(ctx, owner)
         return status, output

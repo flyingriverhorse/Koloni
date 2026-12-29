@@ -3,7 +3,7 @@ import { failureText } from '../agents/failure'
 import { isOwnSubAgent } from '../agents/ownWork'
 import type { Agent, Run, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
-import { isBeside, isBesideCall, pendingMerge } from '../changes/copies'
+import { isBeside, isBesideCall, pendingMerge, withoutTrials } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
 import { asksSecret, kolonisAgent, skillOf, toolSummary } from '../chat/toolSummary'
@@ -629,7 +629,11 @@ function agentNodes(
   const subs = mine.filter(isOwnSubAgent)
   const subIds = new Set(subs.map(s => s.id))
   const commands = state.commands.filter(c => c.agent_id === agent.id)
-  const changes = state.fileChanges.filter(f => f.agent_id === agent.id && !isBeside(f))
+  const files = new Set(
+    withoutTrials(state.fileChanges)
+      .filter(f => f.agent_id === agent.id && !isBeside(f))
+      .map(f => f.path),
+  )
   // Its tools, counted on its node (the user's, 5 Nov: what it did is in the side panel). A message to another agent is
   // drawn on the line between the two; a command, an agent it opened or a sub-agent is counted apart.
   const shown = mine.filter(
@@ -661,7 +665,7 @@ function agentNodes(
     findings: findingsLine(agent.findings),
     inside: 0,
     job: agent.job,
-    summary: summaryOf(shown.length, commands.length, changes.length, subs.length),
+    summary: summaryOf(shown.length, commands.length, files.size, subs.length),
     attention: attentionOf(agent, state),
     finished: status in ENDED,
     open: true,
