@@ -125,8 +125,9 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
         *(5, 30),
     )
     snap = settled(client, cid, 30)
-    ((status, result), (again, _)) = said_by(snap, "try_ways")
-    assert (status, again) == ("succeeded", "succeeded") and "with spawn_agent" in result, result
+    ((status, result), (again, then)) = said_by(snap, "try_ways")
+    assert (status, again) == ("succeeded", "succeeded"), (result, then)
+    assert "with spawn_agent" in result, result
     lines = said(client, cid)
     assert lines.count("Candidates started by the Orchestrator.") == 2, lines
     assert sum(line.startswith("KOLONİ's order of the 2 candidates") for line in lines) == 1, lines
