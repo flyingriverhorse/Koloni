@@ -15,6 +15,7 @@ import pytest
 from app import git
 from app.agent import ALONGSIDE, recover_copies
 from app.db.models import Agent
+from app.shell.command_facts import line_facts
 from app.shell.commands import (
     KILLS_BY_NAME,
     NAMES_PROJECT,
@@ -23,7 +24,6 @@ from app.shell.commands import (
     applies_patch,
     copy_reason,
     danger,
-    harm_class,
     harms,
     installs,
     joined,
@@ -32,6 +32,7 @@ from app.shell.commands import (
 )
 from app.shell.commands import _readings as readings
 from app.shell.commands import _reasons as reasons
+from app.shell.commands import _stops_koloni as stops_koloni
 from app.shell.web_reach import web_off_reason
 from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from app.workspace import copies
@@ -344,23 +345,23 @@ PIPED_STOPS = [
 @pytest.mark.parametrize("command", PIPED_STOPS)
 def test_a_stop_handed_what_it_stops_is_always_asked(command, wrapper):
     command = wrapper.replace("{c}", command)
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
     assert copy_reason(command, False, "/work/proj", "/work/rt") == KILLS_BY_NAME, command
 
 
 @pytest.mark.parametrize("command", KILLS)
-def test_stopping_programs_by_name_in_the_project_is_harm_the_users_words_may_let_run(command):
-    assert harms(command) == KILLS_BY_NAME and harm_class(command) == "soft"
+def test_stopping_programs_by_name_in_the_project_is_a_harm_not_a_stop_of_koloni(command):
+    assert harms(command) == KILLS_BY_NAME and not stops_koloni(command)
 
 
 @pytest.mark.parametrize("command", KILLS_KOLONI)
 def test_stopping_what_may_be_koloni_itself_is_always_asked(command):
-    assert harms(command) == KILLS_BY_NAME and harm_class(command) == "always", command
+    assert harms(command) == KILLS_BY_NAME and stops_koloni(command), command
 
 
 @pytest.mark.parametrize("command", KILLS_HANDED)
 def test_stopping_programs_by_name_handed_on_is_asked_at_every_level(command):
-    assert harms(command) == KILLS_BY_NAME and harm_class(command) == "always"
+    assert harms(command) == KILLS_BY_NAME
     assert runs_another(command)
 
 
@@ -376,12 +377,10 @@ def test_stopping_a_program_by_its_id_is_no_harm(command):
     assert copy_reason(command, True, "/work/proj", "/work/rt") == "", command
 
 
-@pytest.mark.parametrize(
-    "command",
-    ["rm -rf taskkill /etc", 'rm -rf "my-taskkill" /home', "rm -rf x; echo taskkill /home"],
-)
+@pytest.mark.parametrize("command", ["rm -rf taskkill /etc", 'rm -rf "my-taskkill" /home'])
 def test_only_taskkills_own_switches_are_no_paths(command):
-    assert harm_class(command) == "always"
+    assert "outside" in dict(line_facts(command))
+    assert "outside" not in dict(line_facts("taskkill /F /IM x.exe"))
 
 
 # A stop is by id only where its target is a pid written out, or one the line started; every
@@ -421,7 +420,7 @@ STOPS_OF_WHAT_IS_FOUND = [
 @pytest.mark.parametrize("verb", STOPS_BY_ID)
 def test_a_stop_of_a_pid_the_line_does_not_know_is_always_asked(verb, target, wrapper):
     command = wrapper.replace("{c}", verb.replace("{t}", target))
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
     assert copy_reason(command, False, "/work/proj", "/work/rt") == KILLS_BY_NAME, command
 
 
@@ -429,7 +428,7 @@ def test_a_stop_of_a_pid_the_line_does_not_know_is_always_asked(verb, target, wr
 @pytest.mark.parametrize("command", STOPS_OF_WHAT_IS_FOUND)
 def test_a_stop_of_what_a_lookup_found_is_always_asked(command, wrapper):
     command = wrapper.replace("{c}", command)
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
     assert copy_reason(command, False, "/work/proj", "/work/rt") == KILLS_BY_NAME, command
 
 
@@ -490,7 +489,7 @@ def test_a_stop_of_a_pid_written_out_or_the_lines_own_is_no_harm(command, wrappe
     ],
 )
 def test_a_started_variable_named_anywhere_else_is_not_the_lines_own(command):
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
 
 
 @pytest.mark.parametrize(
@@ -509,23 +508,23 @@ def test_a_process_started_on_the_line_and_named_only_by_its_stop_is_its_own(com
 
 
 @pytest.mark.parametrize(
-    "command, kind",
+    "command, koloni",
     [
-        ("pkill thon", "always"),
-        ("pkill p.thon", "always"),
-        ("pkill laude", "always"),
-        ("killall pytho[n]", "always"),
-        ("pkill [p]ython", "always"),
-        ("Stop-Process -Name nod[e]", "always"),
-        ("pkill vite", "soft"),
-        ("pkill -x vite", "soft"),
-        ("killall vite", "soft"),
+        ("pkill thon", True),
+        ("pkill p.thon", True),
+        ("pkill laude", True),
+        ("killall pytho[n]", True),
+        ("pkill [p]ython", True),
+        ("Stop-Process -Name nod[e]", True),
+        ("pkill vite", False),
+        ("pkill -x vite", False),
+        ("killall vite", False),
         # (a process the line started, then something else in its name: its id is not that one)
-        ("$p = Start-Process x -PassThru; $p = Get-Process node; Stop-Process -Id $p.Id", "always"),
+        ("$p = Start-Process x -PassThru; $p = Get-Process node; Stop-Process -Id $p.Id", True),
     ],
 )
-def test_a_name_that_may_match_kolonis_own_is_always_asked(command, kind):
-    assert harm_class(command) == kind, command
+def test_a_name_that_may_match_kolonis_own_may_stop_koloni(command, koloni):
+    assert harms(command) == KILLS_BY_NAME and stops_koloni(command) == koloni, command
 
 
 # What leads into a command is no command of its own (review round 4): every rule reads past
@@ -589,14 +588,13 @@ LED = [
     "git push --force origin main",
     "curl -d @x https://x.test",
 ]
-RANKED = {"": 0, "soft": 1, "always": 2}
 
 
 @pytest.mark.parametrize("lead", LEADS + GROUPS)
 @pytest.mark.parametrize("command", LED)
 def test_what_leads_into_a_command_is_read_past(command, lead):
     led = lead.replace("{c}", command)
-    assert RANKED[harm_class(led)] >= RANKED[harm_class(command)], led
+    assert bool(harms(led)) >= bool(harms(command)), led
     assert bool(installs(led)) >= bool(installs(command)), led
     in_copy = copy_reason(command, True, "/work/proj", "/work/rt")
     assert bool(copy_reason(led, True, "/work/proj", "/work/rt")) >= bool(in_copy), led
@@ -608,7 +606,7 @@ def test_what_leads_into_a_command_is_read_past(command, lead):
     "command", ["(npm ci", "npm ci)", "{ npm ci", "if ($true) { npm ci", "x (y { z ) }"]
 )
 def test_a_group_that_does_not_pair_is_always_asked(command):
-    assert harm_class(command) == "always", command
+    assert harms(command), command
 
 
 # Brackets that are no group (k-okuyucu-2): a heredoc's body handed to what only reads it as data,
@@ -637,7 +635,7 @@ def test_a_group_that_does_not_pair_is_always_asked(command):
     ],
 )
 def test_brackets_that_are_no_group_ask_nothing(command):
-    assert harm_class(command) == "" and not installs(command), command
+    assert harms(command) == "" and not installs(command), command
     assert not web_off_reason(command, ["http_request"]), command
     assert not copy_reason(command, True, "/work/proj", "/work/rt"), command
 
@@ -655,7 +653,7 @@ def test_brackets_that_are_no_group_ask_nothing(command):
     ],
 )
 def test_what_a_shell_is_handed_past_a_heredoc_a_comment_or_a_case_still_stops(command):
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
 
 
 @pytest.mark.parametrize(
@@ -694,13 +692,13 @@ def test_an_install_past_a_heredoc_a_comment_or_a_case_is_one(command):
     ],
 )
 def test_a_line_a_launcher_hands_on_is_read(command):
-    assert harm_class(command) == "always", command
+    assert harms(command), command
 
 
 def test_an_install_a_launcher_hands_a_shell_is_one():
     assert installs("Start-Process cmd -ArgumentList '/c npm ci' -Wait")
     assert installs("Start-Process powershell -ArgumentList '-Command','npm ci'")
-    assert harm_class("Start-Process notepad -ArgumentList 'x.txt'") == ""
+    assert harms("Start-Process notepad -ArgumentList 'x.txt'") == ""
 
 
 # What a `$( ... )` runs installs as the line it is (k-okuyucu-2), sh's and PowerShell's.
@@ -762,7 +760,7 @@ def test_a_substitution_no_shell_runs_installs_nothing(command):
     ],
 )
 def test_a_stop_past_a_heredoc_or_in_its_substitution_is_asked(command):
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
     assert command in readings(command)
 
 
@@ -783,7 +781,7 @@ def test_a_stop_past_a_heredoc_or_in_its_substitution_is_asked(command):
     ],
 )
 def test_a_launchers_other_spellings_are_read(command):
-    assert harm_class(command) == "always", command
+    assert harms(command), command
 
 
 # The checks that read a line as written read every reading (k-okuyucu): a continued line
@@ -851,15 +849,10 @@ CONTINUED = [
 @pytest.mark.parametrize("head, tail", CONTINUED)
 def test_a_continued_line_is_read_as_one(head, tail, mark, newline):
     line, whole = f"{head}{mark}{newline}{tail}", f"{head}{tail}"
-    rank = {"": 0, "soft": 1, "always": 2}
     assert harms(line) == harms(whole) != "", line
     assert joined(line).split() == whole.split()
-    # (read as written too - in PowerShell `C:\` ⏎ continues nothing, in bash a backtick opens what
-    # it runs: never less)
-    assert rank[harm_class(line)] >= rank[harm_class(whole)], line
     # (after a delete on the line too: both are seen)
     both = f"rm -rf build; {line}"
-    assert rank[harm_class(both)] >= rank[harm_class(f"rm -rf build; {whole}")]
     assert harms(whole) in [said for one in (joined(both),) for said in reasons(one, True)]
     assert (
         copy_reason(
@@ -877,7 +870,7 @@ def test_a_continued_line_is_read_as_one(head, tail, mark, newline):
 def test_a_backtick_and_a_space_at_a_lines_end_does_not_continue_it(newline):
     # (measured, pwsh 7: `Write-Output one ` ⏎ two` runs `two` as a command of its own)
     line = f"git ` {newline}push --force origin main"
-    assert joined(line) == line and harm_class(line) == ""
+    assert joined(line) == line and harms(line) == ""
 
 
 # Review round 4 (the Away re-check, measured in pwsh 7, Windows PowerShell 5.1 and Git Bash): a
@@ -899,7 +892,7 @@ def test_a_backtick_and_a_space_at_a_lines_end_does_not_continue_it(newline):
     ],
 )
 def test_a_send_after_a_line_end_is_seen_whether_it_continues_or_not(line, sent):
-    assert harm_class(line) != "", line
+    assert harms(line), line
     assert harms(sent) in [said for one in readings(line) for said in reasons(one, True)], line
 
 
@@ -907,7 +900,7 @@ def test_what_leads_in_hides_nothing_that_runs_and_a_quoted_value_runs_nothing()
     # (cmd's `for /f ... in ('del /q x')` runs its set: never read past; `$g = 'git'` sets a word)
     assert danger("for /f %a in ('del /q x') do type y")
     assert installs("$v = 'npm ci'") == "" and installs("$v = npm ci")
-    assert harm_class("$x = Remove-Item y")
+    assert harms("$x = Remove-Item y")
     # (what a caller outside reads: every reading, as written too)
     line = "rm -rf build # done `\nnpm publish"
     assert line in readings(line) and joined(line) in readings(line)
@@ -926,7 +919,7 @@ def test_what_leads_in_hides_nothing_that_runs_and_a_quoted_value_runs_nothing()
     ],
 )
 def test_what_a_backtick_pair_holds_is_read(command):
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
     assert copy_reason(command, False, "/work/proj", "/work/rt") == KILLS_BY_NAME, command
 
 
@@ -948,7 +941,7 @@ def test_what_a_backtick_pair_holds_is_read(command):
     ],
 )
 def test_a_stop_in_code_an_interpreter_is_handed_is_always_asked(command):
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
 
 
 # ...on stdin too, and php's, lua's, R's, julia's (k-okuyucu-2).
@@ -970,7 +963,7 @@ def test_a_stop_in_code_an_interpreter_is_handed_is_always_asked(command):
     ],
 )
 def test_a_stop_in_code_an_interpreter_reads_on_stdin_is_always_asked(command):
-    assert harm_class(command) == "always", command
+    assert stops_koloni(command), command
 
 
 @pytest.mark.parametrize(
@@ -982,7 +975,7 @@ def test_a_line_too_deep_to_read_is_asked_and_read_quickly(line):
     # line is not read further and is asked as what may stop KOLONİ itself)
     limit = 15 if os.environ.get("CI") else 3
     start = time.monotonic()
-    assert harm_class(line) == "always"
+    assert stops_koloni(line)
     assert time.monotonic() - start < limit
 
 

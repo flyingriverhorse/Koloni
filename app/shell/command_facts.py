@@ -351,8 +351,8 @@ def _unread(plain: str) -> list[tuple[str, str]]:
 
 
 def _harmful(plain: str) -> list[tuple[str, str]]:
-    """The facts a harmful line's old card said beside its harm (`_asked_anyway`'s reasons, but
-    those `line_facts` says already)."""
+    """The facts a harmful line's old card said beside its harm (but those `line_facts`
+    says already)."""
     words = re.split(r"[\s;&|(){}]+", _TASKKILL.sub(lambda part: _SWITCH.sub(" ", part[0]), plain))
     facts = []
     built = [word for word in words if re.search(r"[$%`{}]", word)]

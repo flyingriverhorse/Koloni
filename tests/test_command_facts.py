@@ -15,7 +15,7 @@ from app import judge
 from app.judge import push_ask, risk_judge
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
-from app.shell.commands import harm_class, with_cwd
+from app.shell.commands import harms, with_cwd
 
 
 def kinds(line: str) -> list[str]:
@@ -227,7 +227,7 @@ def test_the_rest_of_koloni_is_open_as_any_folder_of_the_project(line):
 def test_all_of_koloni_is_the_judges_told_what_goes_with_it(line):
     assert limit(line) == ""
     assert ("sweep", command_facts.KOLONI_ALL) in line_facts(line)
-    assert harm_class(line)  # (so it is asked)
+    assert harms(line)  # (so it is asked)
 
 
 SHUT = [
