@@ -1,0 +1,94 @@
+"""No page of the agents' browser starts a program of the computer: an address of a scheme that is
+not the browser's own (mailto:, tel:, ...) goes nowhere, and the agent is told what it was."""
+
+import asyncio
+import http.server
+import os
+import sys
+import threading
+import time
+
+import pytest
+
+from tests.conftest import scaled
+from tests.test_browser import REAL, _real, chrome_waits  # noqa: F401
+
+# On Linux Chrome hands a mailto: address to the `xdg-email` on PATH: a stand-in notes it. On
+# Windows and a Mac it would open the user's own mail program, so there a scheme is used that no
+# program has; Chrome then says in the page's log that it looked for one.
+SCHEME = "mailto" if sys.platform == "linux" else "koloni-yok"
+TO = f"{SCHEME}:ann@example.com?subject=Hi%20Ann&body=one%0Atwo"
+PAGE = f"""<title>Contact</title>
+<p><a id="link" href="{TO}">write</a></p>
+<form action="{TO}" method="post" enctype="text/plain"><button id="form">send</button></form>
+<button id="location" onclick="location = '{TO}'">location</button>
+<button id="window" onclick="window.open('{TO}')">window</button>
+<button id="frame" onclick="const f = document.createElement('iframe'); f.src = '{TO}';
+document.body.append(f)">frame</button>
+<p><a id="redirect" href="/redirect">redirect</a> <a id="refresh" href="/refresh">refresh</a></p>
+"""
+
+
+@pytest.fixture
+def contact():
+    """A page with every way to such an address."""
+
+    class Contact(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(302 if self.path == "/redirect" else 200)
+            if self.path == "/redirect":
+                self.send_header("Location", TO)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            refresh = f'<meta http-equiv="refresh" content="0; url={TO}">'
+            self.wfile.write((refresh if self.path == "/refresh" else PAGE).encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Contact)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+
+
+@pytest.fixture
+def started(monkeypatch, tmp_path):
+    """What the programs that open an address on Linux were started with."""
+    calls, programs = tmp_path / "calls.txt", tmp_path / "programs"
+    programs.mkdir()
+    for name in ("xdg-open", "xdg-email"):
+        (programs / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\n')
+        (programs / name).chmod(0o755)
+    if sys.platform == "linux":
+        monkeypatch.setenv("PATH", f"{programs}{os.pathsep}{os.environ['PATH']}")
+    return lambda: calls.read_text() if calls.exists() else ""
+
+
+@REAL
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "way", ["link", "form", "location", "window", "frame", "redirect", "refresh"]
+)
+async def test_the_real_chrome_starts_no_program_and_says_what_the_page_tried(
+    way, contact, started, tmp_path
+):
+    (tmp_path / "proj").mkdir()
+    one = await _real(tmp_path)
+    said = ""
+    try:
+        await one.open(contact)
+        await one.click_at(*await one.point(f"#{way}", None, None, None))
+        end = time.monotonic() + scaled(10)
+        while not (started() or f"a {SCHEME}: address" in said) and time.monotonic() < end:
+            await asyncio.sleep(0.1)
+            said += one.refused()
+        # (A program Chrome starts comes after it asked the system for one: given that time.)
+        await asyncio.sleep(scaled(1))
+        assert started() == "", (way, said)
+        assert " launch" not in one.console(), (way, said)
+        assert "'" + TO.replace("%20", " ").replace("%0A", " ") in said, way
+        # The browser goes on, and so do its own pages.
+        assert await one.open(contact) == f"{contact} - Contact"
+    finally:
+        await one.close()
