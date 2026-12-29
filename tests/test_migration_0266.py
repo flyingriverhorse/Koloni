@@ -63,6 +63,8 @@ def old(tmp_path):
         _knowledge(conn, "Pay: fees", ["docs/fees.md"])
         _knowledge(conn, "Code", ["code:"], learn_with="null")
         _knowledge(conn, "Tax", ["research: tax"], learn_with={"provider_id": "p", "model_id": "t"})
+        _knowledge(conn, "Rates", ["docs/rates.md"], search_web=0)
+        _knowledge(conn, "Rules", ["docs/rules.md"], search_web=None)
         says = "Knows {}: carries its {}guide and answers from its sources."
         both = ["read_file", "recall", "learn", "lookup"]
         new = says.format("Pay: fees", "")
@@ -70,6 +72,10 @@ def old(tmp_path):
         _role(conn, "Old", both, [("Tax", "full")], says.format("Tax", "whole "), model_id="old")
         chosen = {"provider_id": "p", "model_id": "map"}
         _role(conn, "Map", ["lookup"], [("Pay: fees", "map"), ("Code", "map")], **chosen)
+        # (Each tried its list first: one beside a dearer model of its own, one with nothing else.)
+        cheap = [{"provider_id": "p", "model_id": one} for one in ("cheap", "next")]
+        _role(conn, "List", ["search"], [("Rates", "full")], models=cheap, **chosen)
+        _role(conn, "Only", ["web_search"], [("Rules", "full"), ("Tax", "full")], models=cheap)
         _role(conn, "Lead", ["spawn_agent", *both[2:]], builtin=1)
         _role(conn, "Plain", ["search"])
         _role(conn, "Looks", ["read_file", "lookup"])
@@ -86,25 +92,29 @@ def test_an_expert_is_an_ordinary_role_and_what_was_learned_stays(old):
     assert {
         name: (json.loads(one["tools"]), one["description"]) for name, one in roles.items()
     } == {
+        # (Searching the web was on where these two answered in full: it needed no tile.)
         "New": (
-            ["read_file", "recall"],
+            ["read_file", "recall", "web_search"],
             "Answers questions about Pay: fees from what the project has learned.",
         ),
         "Old": (
-            ["read_file", "recall"],
+            ["read_file", "recall", "web_search"],
             "Answers questions about Tax from what the project has learned.",
         ),
         "Map": (["recall"], "Mine."),
+        "List": (["search"], "Mine."),
+        "Only": (["web_search"], "Mine."),
         "Lead": (["spawn_agent", "recall"], "Mine."),
         "Plain": (["search"], "Mine."),
         "Looks": (["read_file", "recall"], "Mine."),
         "Bare": ([], "Mine."),
     }
     assert roles["Plain"] == {key: one for key, one in plain.items() if key != "knows"}
-    assert known.keys() == {"Pay: fees", "Code", "Tax"}
+    assert known.keys() == {"Pay: fees", "Code", "Tax", "Rates", "Rules"}
     # (Its expert's model, else that of a role that used it as a map; its own where it had one.)
     models = {name: json.loads(one["learn_with"])["model_id"] for name, one in known.items()}
-    assert models == {"Pay: fees": "new", "Code": "map", "Tax": "t"}
+    first = {"Rates": "cheap", "Rules": "cheap"}
+    assert models == {"Pay: fees": "new", "Code": "map", "Tax": "t", **first}
     assert not {"weekly", "search_web"} & known["Tax"].keys()
 
 
@@ -126,6 +136,6 @@ def test_going_back_gives_the_columns_empty_and_the_orchestrator_its_two_tools(o
     assert {one["knows"] for one in roles.values()} == {"[]"}
     assert {(one["weekly"], one["search_web"]) for one in known.values()} == {(0, None)}
     assert json.loads(roles["Lead"]["tools"]) == ["spawn_agent", "recall", "lookup", "learn"]
-    assert json.loads(roles["New"]["tools"]) == ["read_file", "recall"]
+    assert json.loads(roles["New"]["tools"]) == ["read_file", "recall", "web_search"]
     command.upgrade(cfg, M.revision)
     assert json.loads(_held(db, "roles")["Lead"]["tools"]) == ["spawn_agent", "recall"]
