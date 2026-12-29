@@ -44,7 +44,6 @@ export function SkillToAdd({
   skill,
   kept,
   busy,
-  add,
   onAdd,
   onCancel,
 }: {
@@ -53,8 +52,6 @@ export function SkillToAdd({
   /** The skills kept already: one of its name is replaced, and said so. */
   kept: Skill[]
   busy: boolean
-  /** What the yes says. */
-  add: string
   onAdd: (unasked: boolean, replace: boolean) => void
   onCancel?: () => void
 }) {
@@ -72,8 +69,7 @@ export function SkillToAdd({
       />
       {replacing && (
         <p id={`${id}-replaces`} className="choice-note">
-          A skill named <span className="mono">{skill.name}</span> is kept already: this replaces it, and the roles that
-          have it keep it.
+          A skill named <span className="mono">{skill.name}</span> is kept already: this replaces it.
         </p>
       )}
       <div className="change-actions">
@@ -84,7 +80,7 @@ export function SkillToAdd({
           aria-describedby={replacing ? `${id}-replaces` : undefined}
           onClick={() => onAdd(unasked, replacing)}
         >
-          {replacing ? 'Replace skill' : add}
+          {replacing ? 'Replace skill' : 'Add skill'}
         </button>
         {onCancel && (
           <button type="button" className="btn btn-small" onClick={onCancel}>
@@ -249,7 +245,6 @@ export function AddSkill({
           skill={found.skill}
           kept={kept}
           busy={busy}
-          add="Add skill"
           onAdd={(unasked, replace) => void act(() => onAdd(found.from, unasked, found.skill.sha256, replace))}
         />
       )}

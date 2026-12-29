@@ -1240,7 +1240,7 @@ class ContextMixin:
             # Only now: a request that could not be built gave the agent nothing.
             self._briefed_with(ctx, briefing, given)
         if skills and not quiet and "use_skill" not in has:
-            self._given_in_brief(ctx)  # (its skills whole in its instructions)
+            self._skills_not_given(ctx)
         if not quiet:
             self._showing[ctx.agent_id] = seen  # (on the cards once the request is made)
         return messages
@@ -1486,7 +1486,7 @@ class ContextMixin:
     ) -> None:
         """What every agent's instructions end with."""
         if skills:
-            messages[0]["content"] += self._skills_told(ctx, "use_skill" in has)
+            messages[0]["content"] += self._skills_told(ctx, has)
         if briefing:
             # The user's rules and what the project learned, as they stood when this agent
             # started - after what does not change, for the prompt's cache. With neither,

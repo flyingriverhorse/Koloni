@@ -99,9 +99,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
-# Said to the opener with the result of a spawn_agent where its role's skills were not all given.
-SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
-
 
 CLI_TEMP = _path_in_text(tempfile.gettempdir(), _SLASH + r"koloni-cli-[A-Za-z0-9_]+")
 
@@ -911,14 +908,6 @@ class SpawnMixin(OpenHereMixin):
             )
         if skipped:
             unmoved += FOLDER_SKIPPED.format(part=quoted(skipped))
-        # (Its opener is told which of the role's skills it lacked, and why; its window says so)
-        with self._factory() as session:
-            held = session.get_one(Agent, child.agent_id).skills or {}
-        if held.get("left_out"):
-            unmoved += SKILLS_LEFT_OUT.format(
-                given=", ".join(held.get("given") or []) or "none",
-                left=", ".join(f"{name} ({why})" for name, why in held["left_out"].items()),
-            )
         return unmoved
 
     async def _go_on(

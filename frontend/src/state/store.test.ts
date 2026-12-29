@@ -1337,9 +1337,8 @@ test('what an event of the open chat has the page read again, in the order it as
     return at
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']
-  const roles = ['GET /api/roles', 'GET /api/categories']
   const rest = [...board, 'GET /api/conversations']
-  expect(await on('skill.created')).toEqual([...roles, 'GET /api/skills'])
+  expect(await on('skill.created')).toEqual(['GET /api/skills'])
   // (Nobody has looked at the memory or the backlog: neither is read.)
   expect(await on('memory.changed')).toEqual([])
   expect(await on('backlog.changed')).toEqual(rest)

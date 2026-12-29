@@ -234,7 +234,6 @@ const role = (over: Partial<Role>): Role => ({
   effort: null,
   max_effort: null,
   mcp: [],
-  skills: [],
   inside_cli: false,
   knows: [],
   created_at: '2026-10-06T10:00:00Z',

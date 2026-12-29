@@ -161,7 +161,7 @@ TOOL_SCHEMAS.append(
 )
 ADD_SKILL_SCHEMA = _fn(
     "add_skill",
-    "Add a skill to KOLONİ, and the roles to give it: a folder on this machine, or a public "
+    "Add a skill to KOLONİ, for every agent: a folder on this machine, or a public "
     "GitHub repository (or a folder in it), in the shape Claude Code reads - a SKILL.md with "
     "name and description up top, the files it needs beside it. KOLONİ's judge looks at it "
     "first; nothing is added, and from GitHub nothing more is downloaded, before that. Its "
@@ -174,26 +174,21 @@ ADD_SKILL_SCHEMA = _fn(
             "description": "Its address on GitHub: "
             "https://github.com/<owner>/<repository>[/tree/<branch>/<folder>].",
         },
-        "roles": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Roles to give it to, such as Orchestrator; none: no agent uses it.",
-        },
     },
     [],
 )
 
 
 def skill_schemas(skills, run: bool) -> list[dict]:
-    """use_skill for an agent whose role has skills ([]: none), and run_skill_script where it may
-    run commands (`run`) and one of them has scripts."""
+    """use_skill for an agent with skills ([]: none), and run_skill_script where it may run commands
+    (`run`) and one of them has scripts. Their names are in its instructions, a skill's scripts in
+    what use_skill reads: not said here again."""
     if not skills:
         return []
     schemas = [
         _fn(
             "use_skill",
-            "Read the whole of one of your skills before you follow it - or another of its "
-            f"files. Your skills: {', '.join(skill.name for skill in skills)}.",
+            "Read the whole of one of your skills before you follow it - or another of its files.",
             {
                 "name": {"type": "string", "description": "The skill's name."},
                 "file": {
@@ -204,15 +199,12 @@ def skill_schemas(skills, run: bool) -> list[dict]:
             ["name"],
         )
     ]
-    scripts = "; ".join(
-        f"{skill.name}: {', '.join(skill.scripts)}" for skill in skills if skill.scripts
-    )
-    if run and scripts:
+    if run and any(skill.scripts for skill in skills):
         schemas.append(
             _fn(
                 "run_skill_script",
                 "Run one of a skill's own scripts in the project folder, as a command, and get "
-                f"its output and exit code. The scripts: {scripts}.",
+                "its output and exit code. use_skill says what files it has.",
                 {
                     "skill": {"type": "string", "description": "The skill's name."},
                     "script": {"type": "string", "description": "Its path in the skill."},

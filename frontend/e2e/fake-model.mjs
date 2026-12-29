@@ -287,6 +287,14 @@ function readFirst(messages, last) {
   return toolCall(`${id}-first`, 'write_file', JSON.parse(called(id.slice(0, -5)).function.arguments))
 }
 
+// An agent told to read a skill reads it (0.2.4): the Lead and a sub-agent alike.
+function readSkill(messages, last) {
+  const name = /^read the (\S+) skill$/im.exec(String(messages.findLast(m => m.role === 'user')?.content))?.[1]
+  if (!name) return null
+  if (last.role === 'user') return toolCall('c451', 'use_skill', { name })
+  return say(String(last.content).startsWith('error') ? `It was not read: ${last.content}` : 'The skill is read.')
+}
+
 function wake92(messages) {
   if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
   const asked = wakeAsked(messages)
@@ -413,6 +421,8 @@ function nextStep(all, tools = [], model = '') {
       ),
     )
   }
+  const skill = readSkill(messages, last)
+  if (skill) return skill
   // The push question (0.2.1: a push's one key), first of all too - its prompt carries the user's words, which the
   // branches below would take for what is asked: yes on their newest typed line (its marks off), naming main where it
   // says main - and, as a judge reads the kind it is told (20 Dec 2026), no for a push to main the line does not name.
@@ -1077,9 +1087,9 @@ function nextStep(all, tools = [], model = '') {
           (listens ? '\n\nSay: It adds the tax once, twenty percent.' : ''),
       )
     }
-    // Slice 45: the Lead proposes a skill of the user's for the Coder: a card, at every level.
+    // Slice 45: the Lead adds a skill of the user's.
     if (/add the plain skill/i.test(last.content)) {
-      return toolCall('c450', 'add_skill', { folder: path.join(SKILL_DIR, 'plain'), roles: ['Coder'] })
+      return toolCall('c450', 'add_skill', { folder: path.join(SKILL_DIR, 'plain') })
     }
     // Slice 41: a file outside the project, which nobody named - so it is asked for.
     if (/read the outside notes/i.test(last.content))

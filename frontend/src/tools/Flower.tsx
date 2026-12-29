@@ -25,7 +25,7 @@ export function FlowerHead({ kind, look }: { kind: Kind; look: Look }) {
   )
 }
 
-/** A bee: flying to a flower while an agent has a call open, sitting on a jar for a role that knows a skill. */
+/** A bee: flying to a flower while an agent has a call open, sitting on a jar for a role that read the skill. */
 export function Bee() {
   return (
     <svg className="bee" width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">

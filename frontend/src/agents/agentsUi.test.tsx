@@ -25,7 +25,6 @@ const tester = role({
   tools: ['read_file', 'run_command'],
   builtin: false,
   mcp: ['github'],
-  skills: ['tidy'],
   max_tokens: 4000,
   knows: [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }] as Role['knows'],
 })
@@ -100,7 +99,6 @@ test('a new role: its words, what it may do by side or tool by tool, its model; 
     max_tokens: 40000,
     effort: null,
     max_effort: null,
-    skills: [],
     inside_cli: false,
   })
   expect(await screen.findByRole('complementary', { name: 'Role Data checker' })).toHaveFocus()
@@ -151,7 +149,7 @@ test('a copy is filled from its role; what was refused of it is said, and the ro
   const useKnowledge = vi.fn().mockRejectedValue({ detail: 'no such knowledge' })
   const shown = show([coder, tester], { categories, knowledge: [pay], knowledgeActions: { useKnowledge } })
   shown.onPatch.mockImplementation(async (id, change) => {
-    if ('skills' in change) throw { detail: 'unknown skill' }
+    if ('mcp' in change) throw { detail: 'unknown MCP server' }
     return shown.write(id, change)
   })
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
@@ -164,7 +162,7 @@ test('a copy is filled from its role; what was refused of it is said, and the ro
   expect(answer('Safety stop').now).toBe('At 4,000 tokens')
   await userEvent.click(within(form()).getByRole('button', { name: 'Create role' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Made Tester copy; not given: its skills (unknown skill); Pay (no such knowledge)',
+    'Made Tester copy; not given: its servers (unknown MCP server); Pay (no such knowledge)',
   )
   expect(shown.onPatch).toHaveBeenCalledWith('new', { mcp: ['github'] })
   expect(useKnowledge).toHaveBeenCalledWith('k1', 'new', 'map')

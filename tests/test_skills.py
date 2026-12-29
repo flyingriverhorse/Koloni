@@ -1,6 +1,6 @@
 """Slice 45, past its acceptance set: how a skill's folder is read, what the routes refuse,
-what runs unasked and what does not, and what an agent is told of its skills where it
-cannot ask for one."""
+what runs unasked and what does not, and what an agent is told of the skills where it
+cannot open one."""
 
 import contextlib
 import os
@@ -11,14 +11,14 @@ from pathlib import Path
 import pytest
 
 from app.agent import Ctx
+from app.agent.skills_mixin import SHUT_WHY, SKILLS_PROMPT, SKILLS_SHUT, TURNED_OFF
 from app.extensions import skills
 from app.shell.command_facts import SKILL_CHANGED
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
-from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
-from tests.test_skill_scenarios import ORIGIN, SKILL_MD, add, give
-from tests.test_spawn import begin, call, role_id, step
+from tests.test_skill_scenarios import ORIGIN, SKILL_MD, add
+from tests.test_spawn import begin, call, role_id, spawn, step
 
 
 def folder_of(tmp_path, files: dict[str, str | bytes]) -> Path:
@@ -222,30 +222,20 @@ def test_the_routes_are_the_app_s_own_and_unknown_skills_are_refused(
     skill = add(client, folder)
     again = client.post("/api/skills", json={"folder": str(folder)}, headers=ORIGIN)
     assert again.status_code == 409
-    coder = role_id(client, "Coder")
     assert (
         client.patch(f"/api/skills/{skill['id']}", json={"scripts_run_unasked": False}).status_code
         == 403
     )
-    refused = client.patch(f"/api/roles/{coder}", json={"skills": ["tidy"]}, headers=NO_ORIGIN)
-    assert refused.status_code == 403
-    unknown = client.patch(f"/api/roles/{coder}", json={"skills": ["nope"]}, headers=ORIGIN)
-    assert unknown.status_code == 422
-    assert give(client, "Coder", "tidy")["skills"] == ["tidy"]
-    reset = client.post(f"/api/roles/{coder}/reset", headers=ORIGIN).json()
-    assert reset["skills"] == []
-    # (R125: by its id too, as the Tools page lists it; the role keeps its name)
-    by_id = client.patch(f"/api/roles/{coder}", json={"skills": [skill["id"]]}, headers=ORIGIN)
-    assert by_id.json()["skills"] == ["tidy"]
+    # (a page open since before 0.2.4 still sends a role's skills: not read)
+    coder = f"/api/roles/{role_id(client, 'Coder')}"
+    old = client.patch(coder, json={"skills": ["nope"], "effort": "low"}, headers=ORIGIN)
+    assert (old.status_code, old.json()["effort"], "skills" in old.json()) == (200, "low", False)
 
 
-def test_a_skill_is_replaced_when_the_user_says_so_and_deleted_from_every_role(
-    make_client, tmp_path
-):
+def test_a_skill_is_replaced_when_the_user_says_so_and_deleted(make_client, tmp_path):
     client, _model = make_client([])
     folder = folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD})
     first = add(client, folder)
-    give(client, "Coder", "tidy")
     # the same name but for its case is the same skill
     (folder / "SKILL.md").write_text(SKILL_MD.replace("name: tidy", "name: Tidy"), "utf-8")
     assert (
@@ -256,18 +246,12 @@ def test_a_skill_is_replaced_when_the_user_says_so_and_deleted_from_every_role(
     )
     assert replaced.status_code == 201, replaced.text
     second = replaced.json()
-
-    def coder_skills():
-        return next(r["skills"] for r in client.get("/api/roles").json() if r["name"] == "Coder")
-
-    # one skill of its name, the new copy only; the role that had it keeps it, by its new name
+    # one skill of its name, the new copy only
     assert [s["id"] for s in client.get("/api/skills").json()] == [second["id"]]
     assert second["name"] == "Tidy" and not Path(first["folder"]).exists()
-    assert coder_skills() == ["Tidy"]
     assert client.delete(f"/api/skills/{second['id']}").status_code == 403
     assert client.delete(f"/api/skills/{second['id']}", headers=ORIGIN).status_code == 204
     assert client.get("/api/skills").json() == [] and not Path(second["folder"]).exists()
-    assert coder_skills() == []
     assert client.delete(f"/api/skills/{second['id']}", headers=ORIGIN).status_code == 404
     # and the name is free again
     add(client, folder)
@@ -309,7 +293,6 @@ def test_a_skill_changed_since_it_was_copied_has_its_scripts_judged(
     )
     skill = add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "check.py": "1"}))
     Path(skill["folder"], changed).write_text("changed", encoding="utf-8")
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     (refused,) = snap["commands"]
@@ -346,7 +329,6 @@ def test_a_script_runs_on_a_python_named_by_its_path_with_no_shell(
             f"/api/skills/{skill['id']}", json={"scripts_run_unasked": False}, headers=ORIGIN
         )
         assert patched.status_code == 200, patched.text
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and "it ran" in ran["output"], ran
@@ -403,10 +385,6 @@ def test_a_skill_let_in_by_the_judge_asks_for_its_scripts(
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert "could not look" in snap["tool_calls"][0]["why_asked"]
-    # (for no role: nobody uses it, and the agent is told so and who can change it)
-    told = snap["tool_calls"][0]["result"]
-    assert told.startswith('added the skill "tidy". No role has it yet, so no agent uses it'), told
-    assert 'on the Tools page, tab Skills ("Who knows this")' in told
     (kept,) = client.get("/api/skills").json()
     assert kept["scripts_run_unasked"] is False
 
@@ -423,7 +401,6 @@ def test_use_skill_reads_only_the_skill_s_own_files(make_client, wait_run, proje
         ]
     )
     add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "notes.md": "NOTES"}))
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     said = {t["provider_call_id"]: t for t in snap["tool_calls"]}
@@ -431,33 +408,81 @@ def test_use_skill_reads_only_the_skill_s_own_files(make_client, wait_run, proje
     assert said["u2"]["status"] == "failed" and "print" not in said["u2"]["result"]
 
 
-def test_an_agent_without_use_skill_is_given_its_skills_whole(make_client, tmp_path):
+def test_what_use_skill_says_of_the_scripts_and_of_one_turned_off(
+    make_client, wait_run, project_dir, tmp_path
+):
+    """Live, 29 Dec 2026: a Worker looked for a skill's script in its project, and gave up."""
+    client, _model = make_client(
+        [
+            spawn("Researcher", "write the quote"),
+            *(step(call("use_skill", {"name": name}, name)) for name in ("tidy", "old", "none")),
+            text("no"),
+            step(call("use_skill", {"name": "tidy"}, "lead")),
+            text("read"),
+        ]
+    )
+    more = {"SKILL.md": SKILL_MD, "notes.md": "NOTES", "scripts/quote.py": "1"}
+    add(client, folder_of(tmp_path / "tidy", more))
+    old = add(client, folder_of(tmp_path / "old", {"SKILL.md": SKILL_MD.replace("tidy", "old")}))
+    off = client.patch(f"/api/skills/{old['id']}", json={"enabled": False}, headers=ORIGIN)
+    assert off.status_code == 200, off.text
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    calls = wait_run(client, cid, run_id)["tool_calls"]
+    told = {one["provider_call_id"]: one["result"] for one in calls}
+    other = "[Its other files, for use_skill with file: notes.md]"
+    its = "\n\n[Its scripts, not in your project - {}: scripts/quote.py]"
+    assert told["lead"].endswith(other + its.format("run them with run_skill_script")), told
+    # (the Researcher runs no command)
+    assert told["tidy"].endswith(other + its.format("you cannot run them here")), told
+    assert told["old"].endswith(f"is not one of your skills: {TURNED_OFF}"), told
+    assert told["none"].endswith("'none' is not one of your skills"), told
+
+
+def test_a_very_long_description_is_told_cut(make_client, tmp_path):
+    client, _model = make_client([])
+    runner, ctx = client.app.state.runner, Ctx("r", "c", str(tmp_path), "a", "Coder", (), 1)
+    assert runner._skills_told(ctx, {"use_skill"}) == ""  # nothing on the shelf: not a word
+    long = SKILL_MD.replace("Keep changes small and plain.", "plain " * 150)
+    add(client, folder_of(tmp_path / "tidy", {"SKILL.md": long}))
+    (line,) = runner._skills_told(ctx, {"use_skill"}).split("\n- ")[1:]
+    assert line.endswith("…") and len(line) <= len("tidy: …") + skills.MAX_LINE
+
+
+def test_the_list_says_whose_words_its_lines_are_and_writes_out_what_does_not_show(
+    make_client, tmp_path
+):
+    client, _model = make_client([])
+    hidden = SKILL_MD.replace("Keep changes", "Keep\u200b \u202e✍️ changes")
+    add(client, folder_of(tmp_path / "tidy", {"SKILL.md": hidden}))
+    runner, ctx = client.app.state.runner, Ctx("r", "c", str(tmp_path), "a", "Coder", (), 1)
+    for has in ({"use_skill"}, ()):
+        told = runner._skills_told(ctx, has)
+        assert told.startswith(f"\n\n{skills.LISTED}")
+        assert "\n- tidy: Keep\\u200b \\u202e✍️ changes small and plain." in told, told
+
+
+def test_an_agent_without_use_skill_is_told_the_names_and_what_to_say(make_client, tmp_path):
     client, _model = make_client([])
     add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD}))
-    give(client, "Coder", "tidy")
     runner = client.app.state.runner
     ctx = Ctx("r", "c", str(tmp_path), "a", "Coder", (), 1)
-    assert "SECRET-BODY" in runner._skills_told(ctx, can_ask=False)
-    told = runner._skills_told(ctx, can_ask=True)
-    assert "tidy: Keep changes small and plain." in told and "SECRET-BODY" not in told
-    assert runner._skills_told(Ctx("r", "c", str(tmp_path), "a", "Reviewer", (), 1), True) == ""
+    line = "\n- tidy: Keep changes small and plain."
+    assert runner._skills_told(ctx, ()) == f"\n\n{SKILLS_SHUT}{line}"
+    assert runner._skills_told(ctx, {"use_skill"}) == f"\n\n{SKILLS_PROMPT}{line}"
 
 
 @pytest.mark.parametrize("tools", [True, False])
-def test_skills_given_whole_in_its_brief_are_on_its_record_so(
+def test_skills_it_could_not_open_are_on_its_record_so(
     make_client, wait_run, project_dir, tmp_path, tools
 ):
-    # R190: one that cannot call use_skill (here a model that takes no tools; an agy older than 1.4.9) is
-    # given them whole - Tools › Skills says so, not "given, not read".
+    # (one that cannot call use_skill: here a model that takes no tools; an agy older than 1.4.9)
     client, _model = make_client([text("done")], tools_supported=tools)
     add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD}))
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     (lead,) = [a for a in wait_run(client, cid, run_id)["agents"] if a["depth"] == 0]
-    assert lead["skills"]["given"] == ["tidy"]
-    assert lead["skills"]["in_brief"] == ([] if tools else ["tidy"])
-    (row,) = client.get("/api/record").json()["skills"]
-    assert (row["used"], row["in_brief"]) == (0, 0 if tools else 1)
+    given, left = (["tidy"], {}) if tools else ([], {"tidy": SHUT_WHY})
+    assert lead["skills"] == {"given": given, "left_out": left}
+    assert client.get("/api/record").json()["skills"] == []  # (nobody read it)
 
 
 # --- slice 92: the card says what a skill may use and run ------------------------------------
