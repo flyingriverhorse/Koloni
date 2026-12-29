@@ -109,11 +109,6 @@ export function agentOf(
   return agent ? `agent:${agent}` : selected
 }
 
-/** The turn (by its id) a selection is in; null when it is no node of the graph. */
-export function turnOf(graph: Graph, selected: string): string | null {
-  return nodeOf(graph, selected)?.runId ?? null
-}
-
 /**
  * The folds with which what is selected is drawn: every closed box around it is opened,
  * and put down as the user's choice - they picked the node. The same folds are handed back

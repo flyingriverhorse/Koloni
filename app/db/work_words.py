@@ -11,8 +11,7 @@ def sent_into_work() -> ColumnElement[bool]:
     """Which messages are such words, as a condition on `Message` joined to its `Run`: those the
     page sent (`Message.typed`) into a turn the user's click started, after its first one - the
     work's own, which holds the plan, a model's words, and never counts here. Read what this finds
-    by its `typed`, never by its `content`. (That turn is never `Run.by_user`; Change and redo's,
-    a click's too, takes no word: `takes_word`.)"""
+    by its `typed`, never by its `content`. (That turn is never `Run.by_user`.)"""
     first = aliased(Message, name="first_message")
     opens = (
         select(first.id)

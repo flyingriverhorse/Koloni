@@ -46,6 +46,9 @@ class Turn:
         return one.id
 
 
+KEPT = {"kept_in": "x", "taken": {"waits": True}}  # (a branch's work waiting on its card)
+
+
 def wrote(agent, path, **over):
     """A file an agent wrote in the project itself, on record."""
     return FileChange(
@@ -103,7 +106,7 @@ def test_each_finished_piece_says_where_its_work_is(client, tmp_path):
     with client.app.state.session_factory() as session:
         turn = Turn(session, cid)
         old = turn.agent("Old", days=30, task="\nAddress book\nfor the checkout")
-        waits = turn.merge(old, "pending", branch=branch, files=[file("a.py")])
+        waits = turn.merge(old, "interrupted", **KEPT, branch=branch, files=[file("a.py")])
         landed = turn.agent("Coder", days=1, report=f"Done. The key is {SECRET}")
         turn.merge(
             landed,
@@ -210,7 +213,7 @@ def test_more_that_wait_than_the_page_lists_are_counted(client, tmp_path, monkey
     with client.app.state.session_factory() as session:
         turn = Turn(session, cid)
         for name in ("One", "Two", "Three", "Four", "Five"):
-            turn.merge(turn.agent(name), "pending", files=[file("a.py")])
+            turn.merge(turn.agent(name), "interrupted", **KEPT, files=[file("a.py")])
         session.commit()
     told = work(client, pid)
     assert (len(told["finished"]), told["waiting_more"], told["more"]) == (2, 3, False)

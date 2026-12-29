@@ -3,7 +3,6 @@ import type { Agent } from '../api/types'
 import { Markdown } from '../chat/Markdown'
 import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
-import { pendingMerge } from '../changes/copies'
 import { callWaits } from '../claims/claims'
 import { CommandRow } from '../commands/CommandRow'
 import { commandsOf } from '../commands/CallCommands'
@@ -168,9 +167,7 @@ const BODY: Record<Phase['kind'], (props: BodyProps) => ReactNode> = {
   opened: ({ state, phase, onSelectAgent }) =>
     state.agents
       .filter(a => a.tool_call_id === phase.calls[0].id)
-      .map(child => (
-        <SpawnRow key={child.id} agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
-      )),
+      .map(child => <SpawnRow key={child.id} agent={child} onSelect={onSelectAgent} />),
   own: ({ state, phase, onOpenChange }) => (
     <OwnSubAgentBlock state={state} call={phase.calls[0]} onOpenChange={onOpenChange} />
   ),

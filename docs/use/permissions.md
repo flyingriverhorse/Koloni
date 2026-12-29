@@ -226,7 +226,7 @@ auto, judged, also in a Full access chat:
 
 - an answer an agent's report wakes, and an agent that works on after its answer ended,
 - the rest of an answer once its Orchestrator went on without you,
-- **Change** or a redo from Decided for you, and a To-do task's own work.
+- **Change** from Decided for you, and a To-do task's own work.
 
 **Where it is not offered.** While KOLONİ runs as administrator (Windows) or root (Linux, macOS): start it as your own user.
 

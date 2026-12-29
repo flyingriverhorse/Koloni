@@ -1,7 +1,7 @@
 """What of the user's words the push question reads (0.2.0, `JudgeMixin._push_leave`) - facts
 of who typed which characters, read from the records; what they mean is the question's.
 
-`timeline`: all their words in this chat, oldest first, as the question shows them - the lines
+`read`: all their words in this chat, oldest first, as the question shows them - the lines
 they typed into a message (`Message.typed`, written for each message the app's own page sends: the
 whole message, or - where the page wrote it around their words, Fix it - those words alone), which
 may ask, each line that holds a character the page marked as pasted (`Message.pasted`) apart; and
@@ -81,7 +81,12 @@ def read(
     session, cid: str, run_id: str, woken: bool = False, chain: Sequence[str] = ()
 ) -> tuple[list[push_ask.Said], bool]:
     """What the question reads of chat `cid` (`JudgeMixin._push_words`): all their words in one
-    timeline (`timeline`), `run_id`'s message marked as the one being answered - of ONE window,
+    timeline - oldest first, masked, each where it came (`push_ask.Said`): what they typed of each
+    message, which may ask, and their words that can only take an ask back - a message of theirs not
+    quotable (queued, of a turn KOLONİ started, not marked), the lines they pasted, each in the
+    order it stands in its message (`_parts_of`), their answers to questions (not the Orchestrator's
+    for them; one to the Orchestrator's own question may ask: `_others`), and their words to an
+    agent at work -, `run_id`'s message marked as the one being answered - of ONE window,
     the newest of all their words merged by time and cut by count and by characters
     (`judge.MOST_MESSAGES`, `MOST_CHARS`; the newest, where it cannot ask, counts no characters):
     nothing later than an ask it shows is ever missing, an
@@ -180,16 +185,6 @@ def _aloud(parts: list[push_ask.Said], voice: bool | None) -> list[push_ask.Said
     """`parts` of a word of theirs, marked where a speech model wrote it down (`push_ask.ALOUD`):
     never the question, nor what counts as pasted (heard over a reading: maybe KOLONİ's voice)."""
     return [one._replace(aloud=not (one.asked or one.pasted)) for one in parts] if voice else parts
-
-
-def timeline(session, cid: str) -> list[push_ask.Said]:
-    """The user's words in chat `cid`, oldest first, masked, each where it came (`push_ask.Said`;
-    `read`'s window): what they typed of each message, which may ask, and their words that can
-    only take an ask back - a message of theirs not quotable (queued, of a turn KOLONİ started,
-    not marked), the lines they pasted, each in the order it stands in its message
-    (`_parts_of`), their answers to questions (not the Orchestrator's for them; one to the
-    Orchestrator's own question may ask: `_others`), and their words to an agent at work."""
-    return read(session, cid, "")[0]
 
 
 def _others(
@@ -323,8 +318,8 @@ def _users_own():
     unanswered (`went_on`), nor asked again (`superseded`) - and the answer the page sent
     (`api/questions.answer`, or their typed words sent now, `conversations._as_answer`:
     the app's own page alone, `require_own_origin`), never one the
-    Orchestrator gave for them (`lead_why`, left out above) nor one a Change and redo put in
-    (`seen_at`: that click is never their word)."""
+    Orchestrator gave for them (`lead_why`, left out above) nor one an earlier
+    version's Change and redo put in (`seen_at`: that click is never their word)."""
     return and_(
         Agent.depth == 0,
         Question.leave.is_(False),

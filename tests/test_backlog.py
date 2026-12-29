@@ -36,27 +36,19 @@ def setup(client, project_dir, *titles):
 
 
 def task_turn(client, cid, task_id) -> str:
-    """A turn of a To-do task's own in chat `cid` as the app started one until 0.2.0 (S4):
-    ☾ Away's Try again (`api.away.try_again`) - the task a job of an earlier night, over, that could
-    not be done, worked on again in its chat. The run's id."""
+    """A turn of a To-do task's own in chat `cid` as the app started one until 0.2.0 (S4). The
+    run's id."""
     state = client.app.state
     with state.session_factory() as session:
         task = session.get_one(BacklogTask, task_id)
-        night = models.AwayRun(
-            project_id=task.project_id, conversation_id=cid, run_id="r", status="ended"
-        )
-        night.seen_at = models.now()
-        session.add(night)
-        session.flush()
-        task.away_run_id, task.conversation_id, task.away_state = night.id, cid, "failed"
+        task.conversation_id = cid
         session.commit()
 
     async def again() -> None:
-        # (Try again's route went with ☾ Away in 0.2.0, S4, and `backlog.say` with its runner in
-        # S5b: its turn, as it started one - a turn of the task's own on KOLONİ's words)
+        # (a turn of the task's own on KOLONİ's words: no route starts one now)
         with state.session_factory() as session:
             task = session.get_one(BacklogTask, task_id)
-            task.status, task.away_state, task.away_why = "doing", None, None
+            task.status = "doing"
             topic, _ = topics.for_message(session, cid, AGAIN)
             run = Run(conversation_id=cid, topic_id=topic.id, status="running", task_id=task.id)
             run.started_at = models.now()
@@ -78,20 +70,8 @@ def task_turn(client, cid, task_id) -> str:
         )
 
 
-def night_task(client, pid, task_id) -> None:
-    """The task as a job of an earlier night, over now: ☾ Away's Try again works such a task in
-    its chat."""
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:
-        night = models.AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="done")
-        session.add(night)
-        session.flush()
-        session.get_one(BacklogTask, task_id).away_run_id = night.id
-        session.commit()
-
-
 def run_todo(client, pid, mode=None) -> dict:
-    """Each task to do - not one waiting for your OK, nor a night's - gets a turn in a new chat of
+    """Each task to do - not one waiting for your OK - gets a turn in a new chat of
     its own (`task_turn`); at `mode` where given, else at the level `full_auto` set for the client.
     The first's task id and chat."""
     mode = mode or getattr(client, "todo_mode", None)

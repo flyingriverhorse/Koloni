@@ -899,7 +899,7 @@ class CommandRunner:
     ) -> None:
         """Why a command may not keep running here, as a ToolError: said before anything of
         it is on record. A sub-agent's goes with its work (`end_with`).
-        `lead`: the agent is the turn's Lead, in a copy only in a side's or a night job's turn."""
+        `lead`: the agent is the turn's Lead."""
         if lead and (where is not None or ws.root != Path(project.root_path).resolve()):
             raise ToolError(
                 "keep_running does not run in the copy you work in: start it once the work is "

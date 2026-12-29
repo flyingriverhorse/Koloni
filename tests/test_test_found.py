@@ -28,7 +28,7 @@ from app.checked.test_found import Counts
         ),
         (
             "ok  \texample.com/a\t0.012s\nok  \texample.com/b\t(cached)\n",
-            Counts(2, 0, 0, "packages"),
+            Counts(2, 0, 0),
         ),
         # cargo, two test binaries
         (
