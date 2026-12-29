@@ -382,6 +382,7 @@ class PlanOut(BaseModel):
     strongest: bool
     why: str | None = None  # Why the user turned it down, in their words, if they said.
     design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
+    of: str | None = None  # The turn that wrote it, where it went on waiting on a later answer.
 
 
 class RunOut(Out):
@@ -428,7 +429,6 @@ class CompareChoice(BaseModel):
 class PlanApproveIn(BaseModel):
     """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 
-    # The plan as the user edited it; left out or empty: as it was proposed.
     # (Longer than a model's answer: a plan turn's plan has no other limit, and what the user
     # left out and added stands under it.)
     text: str | None = Field(default=None, max_length=200_000)

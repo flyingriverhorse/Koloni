@@ -1,7 +1,8 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
 import type { Agent, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
-import { type StepList, doneOf, shownBy, standing, stepLists } from '../chat/stepList'
+import { isMeanwhile, planParts, planSteps } from '../chat/planText'
+import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
 import { isBeside } from '../changes/copies'
 import { modelName } from '../shell/modelName'
@@ -18,7 +19,7 @@ import {
 import { type HandOn, handOns } from './handOns'
 import type { SharedData } from './sharedColumn'
 import { lastEnd, took } from './timeline'
-import { atWorkIn, endedOf, workedOn } from './turns'
+import { answersOf, atWorkIn, endedOf, workedOn } from './turns'
 
 /**
  * A request's list of steps, drawn as a map of them (0.2.4): the message, the Orchestrator beside it, and each step one box
@@ -200,7 +201,8 @@ function reading(state: ConvState, list: StepList): Reading {
   const runs = state.runs.filter(run => list.runIds.includes(run.id))
   const agents = state.agents.filter(agent => list.runIds.includes(agent.run_id))
   const byId = new Map(agents.map(agent => [agent.id, agent]))
-  const known = new Set(steps.map(step => step.n))
+  // (Of a plan that waits, nobody works on a step yet.)
+  const known = new Set(list.look === 'proposed' ? [] : steps.map(step => step.n))
   // (One a step's agent opened works on that step.)
   const stepOf = (agent: Agent | undefined): number | null =>
     !agent ? null : agent.step && known.has(agent.step) ? agent.step : stepOf(byId.get(agent.parent_agent_id ?? ''))
@@ -353,6 +355,10 @@ function waitLine(step: Step, waits: number[]): string {
   return [role, after].filter(Boolean).join(', ') || 'Not begun'
 }
 
+/** "By the Coder": who is meant for a step of a plan that waits. */
+const byLine = ({ who = '' }: Step) =>
+  byLead(who) ? `By the ${ORCHESTRATOR}` : who.trim() && `By the ${who.trim().replace(/^(the|an?) /i, '')}`
+
 /** A step under way again, by what sent it back: the findings handed to its agent, else the Orchestrator's reason. */
 const againLine = (back: number, found: number, step: Step, now: string) =>
   `${roundName(back)}: ${found ? `mends ${plural(found, 'finding')}` : (step.why ?? now)}`
@@ -429,6 +435,7 @@ function notAtWork(of: Reading, step: Step, undone: number[], back: number): Sta
     return { look: 'run', line: back ? againLine(back, 0, step, line) : line }
   }
   if (step.status === 'inProgress') return { look: 'begun', line: `Begun, the ${ORCHESTRATOR} says` }
+  if (of.list.look === 'proposed') return { look: 'wait', line: byLine(step) }
   const added = step.added ? '. Added on the way' : ''
   return { look: 'wait', line: (of.list.look === 'working' ? waitLine(step, undone) : 'Not ticked') + added }
 }
@@ -550,6 +557,7 @@ function busy(of: Reading, boxes: StepData[]): string[] {
 /** "1 of 6 done, 3 at work", from the boxes under it. */
 function summary(of: Reading, boxes: StepData[]): string {
   const { list, steps, state, runs } = of
+  if (list.look === 'proposed') return 'Waits for your yes'
   const [done, all] = [doneOf(steps), standing(steps).length]
   if (isOver(of, boxes)) {
     const [from, to] = [Date.parse(runs[0]?.started_at ?? ''), lastEnd(state, runs)]
@@ -562,17 +570,45 @@ function summary(of: Reading, boxes: StepData[]): string {
     : [`${done} of ${all} done`, ...now].join(', ')
 }
 
-/** Whether a list is drawn: an approved plan's, or one of three steps and more; never one side of a comparison. One nobody
+/** The steps of the plan that waits on its card, as the Orchestrator sent them with it (`PLAN_MAP`, tools_at_work.py): the
+ *  card's words, and of each what it waits for and who is meant for it. None where it sent none, or their numbers are not
+ *  the card's: nothing is guessed. */
+function proposed(state: ConvState): StepList[] {
+  const run = state.runs.findLast(one => one.plan)
+  const plan = run?.plan
+  if (!run || plan?.status !== 'proposed' || (state.runs.at(-1) !== run && !isMeanwhile(state.runs, run))) return []
+  const lead = state.agents.find(one => one.run_id === (plan.of ?? run.id) && one.depth === 0)
+  const calls = state.toolCalls.filter(
+    one => one.agent_id === lead?.id && showsSteps(one) && one.status === 'succeeded',
+  )
+  const sent = shownBy(calls.sort((a, b) => a.seq - b.seq).at(-1))?.steps ?? []
+  const card = planSteps(planParts(plan.text).plain) ?? []
+  const steps = card.flatMap(({ title }, i): PlanRow[] => {
+    const own = sent.find(one => one.id === i + 1)
+    return own ? [{ id: i + 1, step: title, status: 'pending', after: own.after, who: own.who }] : []
+  })
+  if (!steps.length || steps.length !== card.length || sent.length !== card.length) return []
+  const runIds = answersOf(state, run).map(one => one.id)
+  return [{ steps, points: [], look: 'proposed', turns: false, runIds, calls: [] }]
+}
+
+/** Every list there is a map of: the requests' own, and that of the plan that waits, where its request has none. */
+function mapped(state: ConvState): StepList[] {
+  const own = [...stepLists(state).lists.values()]
+  return [...own, ...proposed(state).filter(list => !own.some(one => one.runIds[0] === list.runIds[0]))]
+}
+
+/** Whether a list is drawn: a plan's, approved or waiting, or one of three steps and more; never one side of a comparison. One nobody
  *  numbered - a chat's of before 0.2.4, a CLI's own plan - is none: no agent can say which step of it is its own. */
-export function drawn(state: ConvState, { steps, runIds }: StepList): boolean {
+export function drawn(state: ConvState, { steps, runIds, look }: StepList): boolean {
   const at = state.runs.findIndex(run => run.id === runIds[0])
   if (at < 0 || state.runs[at].compare_id || !numbered(steps).length) return false
-  return steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
+  return look === 'proposed' || steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
 }
 
 /** The graph with each request's list of steps as its map; the rest of it as it was. */
 export function withPlanMaps(state: ConvState, graph: Graph): Graph {
-  return [...stepLists(state).lists.values()]
+  return mapped(state)
     .filter(list => drawn(state, list))
     .reduce((all, list) => withMap(all, reading(state, list)), graph)
 }
@@ -655,7 +691,7 @@ export const stepId = (head: string, n: number) => `step:${head}:${n}`
 
 export function stepDetails(state: ConvState, node: GraphNode) {
   const box = node.data as StepData
-  const list = [...stepLists(state).lists.values()].find(one => one.runIds[0] === node.runId)!
+  const list = mapped(state).find(one => one.runIds[0] === node.runId)!
   const of = reading(state, list)
   const step = of.steps.find(one => one.n === box.n)!
   const agents = of.on.get(step.n) ?? []

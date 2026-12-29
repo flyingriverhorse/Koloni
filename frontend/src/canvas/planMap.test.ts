@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest'
 import { agent, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { View } from '../api/types'
+import { stepLists } from '../chat/stepList'
 import type { ConvState } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
 import { type GoalData, waitsOf, withPlanMaps } from './planMap'
-import { at, mapOf, planWork, row, sentBack, shows, taken, worker } from './planMap.fixtures'
+import { at, mapOf, planWaits, planWork, row, sentBack, shows, taken, worker } from './planMap.fixtures'
 
 const jobOf = (state: ReturnType<typeof planWork>) =>
   (mapOf(state).nodes.find(node => node.kind === 'agent')!.data as AgentData).job
@@ -24,6 +25,64 @@ test('an approved plan is its steps by what they wait for, under one Orchestrato
   expect(boxes.map(box => box.row)).toEqual([0, 1, 1, 2])
   expect(lines).toEqual(['W..1', '1..2', '1..3', '2..4', '3..4'])
   expect(jobOf(state)).toBe('4 steps, none started')
+})
+
+const sentWith = [
+  row(1, 'pending', { after: [], who: 'the Coder' }),
+  row(2, 'inProgress', { after: [1], who: 'Orchestrator' }),
+  row(3, 'pending', { after: [1] }),
+]
+const kindsOf = (state: ConvState) => mapOf(state).nodes.map(node => node.kind)
+
+test('a plan that waits is drawn by the steps sent with it, in its card’s words, and stands nowhere else', () => {
+  const state = planWaits(sentWith)
+  const { boxes, lines, edges } = mapOf(state)
+  expect(kindsOf(state)).toEqual(['request', 'agent', 'step', 'step', 'step'])
+  expect(boxes.map(({ name, look, said, row, team }) => [name, look, said, row, team.length])).toEqual([
+    ['Keep it', 'wait', 'By the Coder', 0, 0],
+    ['Show it', 'wait', 'By the Orchestrator', 1, 0],
+    ['Test it', 'wait', '', 1, 0],
+  ])
+  expect(lines).toEqual(['W..1', '1..2', '1..3'])
+  expect(edges.some(edge => edge.plan)).toBe(false)
+  expect(jobOf(state)).toBe('Waits for your yes')
+  // The chat has the card: no list of steps, nor a row of the call.
+  expect([stepLists(state).lists.size, stepLists(state).calls]).toEqual([0, []])
+})
+
+test('with no steps sent, or others than the card’s, a plan that waits is its small box', () => {
+  const small = ['request', 'plan', 'agent']
+  for (const sent of [[], sentWith.slice(0, 2), [...sentWith, row(4)], [row(1), row(2), row(4)]])
+    expect(kindsOf(planWaits(sent))).toEqual(small)
+  const bare = sentWith.map(({ id: _id, ...step }) => step)
+  expect(kindsOf(planWaits(bare))).toEqual(small)
+})
+
+test('turned down, or left behind by a later answer, it is its small box; while that is written it waits', () => {
+  const plan = planWaits(sentWith).runs[0].plan!
+  expect(kindsOf(planWaits(sentWith, { plan: { ...plan, status: 'rejected' } }))).toEqual(['request', 'plan', 'agent'])
+  const later = (status: 'running' | 'completed') =>
+    planWaits(sentWith, {}, { runs: [run('w', 'completed', { plan }), run('x', status)] })
+  expect(kindsOf(later('completed'))).toContain('plan')
+  expect(kindsOf(later('running'))).toContain('step')
+})
+
+test('a plan that went on to a later answer’s card is drawn there; one being written shows no list', () => {
+  const plan = { ...planWaits(sentWith).runs[0].plan!, of: 'p' }
+  const went = planWaits(
+    [],
+    {},
+    {
+      runs: [run('p', 'completed'), run('w', 'completed', { plan })],
+      agents: [agent('p', 'completed'), agent('w', 'completed')],
+      toolCalls: [{ ...shows(sentWith, undefined, 'p'), agent_id: 'p' }],
+    },
+  )
+  expect(kindsOf(went)).toEqual(['request', 'agent', 'step', 'step', 'step'])
+  expect(stepLists(went).lists.size).toBe(0)
+  const writing = planWaits(sentWith, { plan: null, plan_turn: true, status: 'running' })
+  expect(kindsOf(writing)).toEqual(['request', 'plan', 'agent'])
+  expect(stepLists(writing).lists.size).toBe(0)
 })
 
 test('a line another one leads to already is not drawn; a circle and a number no step has are dropped, the rest drawn', () => {

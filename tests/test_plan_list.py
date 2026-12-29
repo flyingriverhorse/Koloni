@@ -16,7 +16,7 @@ from app.agent.plan_document import ADDED, LEFT_OUT, approved_steps
 from app.agent.words import PLAN_LISTED, PLAN_STEPS
 from app.checked.proof import LISTED_CALL
 from app.teams import record
-from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN, STEPS_SO_FAR
+from app.toolbox.tools_at_work import PLAN_MAP, PLAN_OPEN, PLAN_SHOWN, STEPS_PROMPT, STEPS_SO_FAR
 from tests.conftest import Gate
 from tests.test_agree_first import PLAN
 from tests.test_background_spawn import bg, tool_result
@@ -703,6 +703,82 @@ def test_whatever_cli_runs_it_the_list_is_there_and_goes_on(
     done = "x" if calls else " "
     assert document.startswith(f"- [{done}] 1. Part 1\n- [ ] 2. Part 2\n")
     assert snap["file_changes"] == []
+
+
+# --- sent with the plan, before it is approved ----------------------------------------------------
+
+
+def test_what_waits_for_a_step_left_out_waits_for_what_that_one_did():
+    sent = [
+        row(1, after=[], who="Coder"),
+        row(2, after=[1], who="Coder"),
+        row(3, after=[1, 2], who="Tester"),
+        {**row(4, after=[3], who="Coder"), "step": "Another thing"},
+        {"step": "Part 5", "status": "pending", "who": "Coder"},  # (no number)
+    ]
+    kept = [row(1), row(3), {**row(4), "step": "part 4."}, row(5)]
+    assert plan_list.as_proposed(kept, sent) == [
+        row(1, after=[], who="Coder"),
+        row(3, after=[1], who="Tester"),
+        {**row(4), "step": "part 4."},  # (its words are others)
+        row(5),
+    ]
+    assert plan_list.as_proposed(kept, []) == kept
+
+
+@pytest.mark.parametrize("by", ["Plan first", "agree_first"])
+def test_an_approved_plans_steps_keep_what_was_said_of_them_beside_it(
+    make_client, wait_run, project_dir, by
+):
+    waits = {1: [], 2: [1], 3: [2], 4: [2], 5: [3, 4], 6: [5]}
+    sent = [row(n, after=after, who="Coder") for n, after in waits.items()]
+    shown = step(call("update_plan", {"steps": sent}, "u"))
+    card = step(call("agree_first", {"way": "plan", "plan": SIX}, "a"))
+    first = by == "Plan first"
+    then = [text(SIX)] if first else [card, text("On its card.")]
+    client, model = make_client([shown, *then, text("Done.")])
+    if first:
+        cid, run_id, snap = planned(client, project_dir, wait_run)
+        assert tool_result(model.calls[1], "u") == PLAN_SHOWN.format(k=0, m=6)
+    else:
+        cid, run_id = begin(client, project_dir, "full_auto")
+        snap = wait_run(client, cid, run_id)
+    assert snap["runs"][-1]["plan"]["text"] == SIX and lists(snap) == [{"steps": sent}]
+    system = model.calls[0][0]["content"]
+    assert (PLAN_MAP in system, STEPS_PROMPT in system) == (first, not first)
+    offered = {one["function"]["name"]: str(one) for one in model.tool_args[0]}
+    assert "update_plan" in offered and (first or PLAN_MAP in offered["agree_first"])
+    assert not first or not {"git", "note_decision", "stop_agent"} & {*offered}
+
+    left_out = f"{SIX}\n\n{LEFT_OUT[0]}\n- 2. Part 2\n\n{ADDED[0]}\n- Tell them"
+    work = approve(client, run_id, text=left_out)
+    snap = wait_run(client, cid, work)
+    now = {1: [], 3: [1], 4: [1], 5: [3, 4], 6: [5]}
+    assert lists(snap, work) == [
+        {
+            "steps": [
+                *(row(n, after=after, who="Coder") for n, after in now.items()),
+                {**row(7), "step": "Tell them"},
+            ]
+        }
+    ]
+
+
+@EVERY
+@pytest.mark.parametrize("native", [True, False])
+def test_whatever_cli_plans_it_may_send_its_steps_with_the_plan(chat, kind, native):  # noqa: F811
+    if (kind, native) == ("codex", True):
+        pytest.skip("it plans a step at a time (test_plan_first.py): not this stand-in's protocol")
+    url = f"/api/conversations/{chat.cid}"
+    chat.client.patch(url, json={"plan_first": "plan"}, headers=OWN)
+    calls = (kind, native) != ("claude", True)  # (that stand-in makes no call to KOLONİ's server)
+    sent = [row(n, after=[1] if n > 1 else [], who="Coder") for n in range(1, 7)]
+    chat.stand.plan([*([calling(kind, "update_plan", steps=sent)] if calls else []), {"say": SIX}])
+    snap = chat("do six things")
+    assert snap["runs"][-1]["plan"]["text"].strip() == SIX
+    assert lists(snap) == ([{"steps": sent}] if calls else [])
+    told = str(chat.stand.record())
+    assert PLAN_MAP in told and STEPS_PROMPT not in told
 
 
 @pytest.mark.parametrize("kind", ["codex"])

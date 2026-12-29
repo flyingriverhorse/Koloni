@@ -276,6 +276,28 @@ def brought_up(
     return steps, told + not_fit
 
 
+def as_proposed(steps: list[dict], proposed: list[dict]) -> list[dict]:
+    """An approved plan's steps, each with the `after` and `who` it was sent with beside the plan
+    (`proposed`), where its number and its words are the same. What waited for a step the user left
+    out waits for what that one did, as the page draws it."""
+    said = {one["id"]: one for one in proposed if "id" in one}
+    kept = {one["id"] for one in steps}
+
+    def waits(ids: Iterable[int]) -> list[int]:  # (it ends: a kept list has no circle, `_ordered`)
+        past = ([on] if on in kept else waits(said.get(on, {}).get("after", ())) for on in ids)
+        return list(dict.fromkeys(one for some in past for one in some))
+
+    found = []
+    for one in steps:
+        sent = said.get(one["id"], {})
+        if _same(sent.get("step", "")) == _same(one["step"]):
+            one = one | {key: sent[key] for key in ("after", "who") if key in sent}
+            if "after" in one:
+                one["after"] = waits(one["after"])
+        found.append(one)
+    return found
+
+
 def _fitted(steps: list[dict], approved: dict[int, str]) -> tuple[list[dict], str]:
     """A list with no more steps than fit, and what is said of the others: the last go, never one
     of the approved plan's."""

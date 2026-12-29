@@ -187,6 +187,45 @@ for (const theme of ['light', 'dark'] as const)
     await expect(step(2)).toContainText('Left out')
   })
 
+test('a plan is drawn before your yes, and its work in the same place after it', async ({ page }) => {
+  test.setTimeout(80_000)
+  letMapOn(0)
+  await page.addInitScript(() => localStorage.setItem('koloni-theme', 'light'))
+  await openFreshConversation(page, { root: mkdtempSync(path.join(os.tmpdir(), 'koloni-before-')) })
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const canvas = page.locator('.canvas-flow')
+  const step = (n: number) => canvas.locator(`.react-flow__node-step[data-id$=":${n}"]`)
+  const lead = canvas.locator('.react-flow__node-agent')
+  const looks = async (name: string) => {
+    await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
+    const pieces = (
+      await Promise.all((await canvas.locator('.plan-step').all()).map(one => one.evaluate(contrasts)))
+    ).flat()
+    expect(pieces.length).toBeGreaterThan(10)
+    expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+    if (!process.env.KOLONI_SHOTS) return
+    await page.waitForTimeout(500) // (the view is on its way)
+    await shot(page, `plan-before-${name}`)
+  }
+  await messageBox(page).fill('Let customers keep a delivery address, but show me a plan first')
+  await messageBox(page).press('Enter')
+  const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this plan?' })
+  await expect(card).toBeVisible({ timeout: 20_000 })
+  await expect(lead).toContainText('Waits for your yes')
+  await expect(canvas.locator('.plan-step-wait')).toHaveCount(6)
+  await expect(step(1)).toContainText('By the Coder')
+  await expect(step(5)).toContainText('By the Orchestrator')
+  await expect(canvas.locator('.step-agent, .react-flow__node-plan')).toHaveCount(0)
+  // The card has them already: the chat shows them once.
+  await expect(chat.locator('.step-list, .steps-line')).toHaveCount(0)
+  await looks('once')
+
+  await card.getByRole('button', { name: /^Approve/ }).click()
+  await expect(step(5)).toContainText('For the Orchestrator, after 2, 3 and 4', { timeout: 20_000 })
+  await expect(lead).toContainText('6 steps, none started')
+  await looks('sonra')
+})
+
 test('a step from Chat opens beside the map or below it and leaves the draft in your hands', async ({ page }) => {
   test.setTimeout(90_000)
   letMapOn(0)

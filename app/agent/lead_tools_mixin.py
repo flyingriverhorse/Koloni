@@ -61,6 +61,7 @@ from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
+    AGENTS_AT_WORK_SCHEMA,
     AGREE_PROMPT,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
@@ -97,6 +98,7 @@ from app.toolbox.tools_at_work import (
     STANDING_SCOPE,
     STEP_PROPERTY,
     STEPS_SO_FAR,
+    STOP_AGENT_SCHEMA,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
@@ -117,6 +119,34 @@ BLANK_STEP = (
     '{"id": 1, "step": "what is done in it", "status": "pending"} - status pending, inProgress, '
     "completed or left_out"
 )
+
+
+def _lists_shown(session, runs: list[str]) -> list[tuple[str, str]]:
+    """What the Orchestrator's update_plan calls of those turns showed, oldest first, and the id of
+    each."""
+    rows = session.execute(
+        select(ToolCall.arguments, ToolCall.provider_call_id)
+        .join(Agent, Agent.id == ToolCall.agent_id)
+        .where(
+            ToolCall.run_id.in_(runs),
+            ToolCall.name == "update_plan",
+            ToolCall.status == "succeeded",
+            Agent.depth == 0,
+        )
+        .order_by(literal_column("tool_calls.rowid"))
+    )
+    return [(said, made) for said, made in rows]
+
+
+def _proposed_steps(session, cid: str, plan: str) -> list[dict]:
+    """The steps the Orchestrator sent with the approved `plan` (`PLAN_MAP`), as shown last by the
+    turn that wrote it (`of`: `_plan_goes_on`); [] where it sent none."""
+    newest = literal_column("runs.rowid").desc()
+    said = session.scalars(select(Run).where(Run.conversation_id == cid).order_by(newest))
+    known = (one for one in said if one.plan and one.plan["status"] == "approved")
+    wrote = next((one.plan.get("of") or one.id for one in known if one.plan["text"] == plan), None)
+    rows = _lists_shown(session, [wrote]) if wrote else []
+    return json.loads(rows[-1][0])["steps"] if rows else []
 
 
 class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, PlanningMixin):
@@ -152,10 +182,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         pr_comments hold to more where they are called."""
         if ctx.depth or ctx.answering or ctx.discussion:
             return False
-        if self._opens_agents(ctx):
-            return True
+        return self._opens_agents(ctx) or not self._plans(ctx)
+
+    def _plans(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether this is a plan turn's Orchestrator, at its plan."""
+        if ctx.depth or ctx.answering or ctx.discussion:
+            return False
         with self._factory() as session:
-            return not session.scalar(select(Run.plan_turn).where(Run.id == ctx.run_id))
+            return bool(session.scalar(select(Run.plan_turn).where(Run.id == ctx.run_id)))
 
     def _opens_agents(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this is the Orchestrator at its own work and it may open agents now: its role's
@@ -165,6 +199,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _as_offered(self: "AgentRunner", ctx: Ctx, name: str) -> None:
         """ToolError where one of the tools beside the turn's agents is not this agent's now."""
+        if name == "update_plan" and self._plans(ctx):
+            return
         if not self._at_work_open(ctx):
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
         if name in OF_AGENTS and not self._opens_agents(ctx):
@@ -172,10 +208,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             raise ToolError(f"{name} is not available without spawn_agent: {why}")
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
-        """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (not a plan
-        turn), those about agents (`OF_AGENTS`) where it may open them - each where it is this
-        one's. The same all through a turn: the tools are the prompt cache's first part."""
-        schemas.append(UPDATE_PLAN_SCHEMA)
+        """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (in a plan turn
+        update_plan alone, for the map its plan waits as), those about agents (`OF_AGENTS`) where it
+        may open them - each where it is this one's. The same all through a turn: the tools are the
+        prompt cache's first part."""
+        if not self._at_work_open(ctx):
+            schemas += [UPDATE_PLAN_SCHEMA] if self._plans(ctx) else []
+            return
+        schemas += [STOP_AGENT_SCHEMA, AGENTS_AT_WORK_SCHEMA, UPDATE_PLAN_SCHEMA]
         for one in (s["function"] for s in schemas):
             if one["name"] in ("spawn_agent", "message_agent"):
                 one["parameters"]["properties"]["step"] = STEP_PROPERTY
@@ -261,7 +301,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
         told += plan_list.taken_back(steps, before)
-        shown = PLAN_SHOWN.format(k=done, m=most) + (PLAN_OPEN if done < most else "")
+        # (Of a plan nobody approved yet, none is to be ticked.)
+        waits = ctx.run_id in self._plan_waits or self._plans(ctx)
+        shown = PLAN_SHOWN.format(k=done, m=most) + (PLAN_OPEN if done < most and not waits else "")
         return shown + told + not_met
 
     def _off_the_old_steps(self: "AgentRunner", ctx: Ctx) -> list[str]:
@@ -308,17 +350,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         plan is on its card), when it is done (`done_when`), and the words of those KOLONİ listed
         from its approved plan, by their number."""
         runs = session.scalars(select(Run).where(Run.id.in_(answers)))
-        rows = session.execute(
-            select(ToolCall.arguments, ToolCall.provider_call_id)
-            .join(Agent, Agent.id == ToolCall.agent_id)
-            .where(
-                ToolCall.run_id.in_([one.id for one in runs if not one.plan]),
-                ToolCall.name == "update_plan",
-                ToolCall.status == "succeeded",
-                Agent.depth == 0,
-            )
-            .order_by(literal_column("tool_calls.rowid"))
-        ).all()
+        rows = _lists_shown(session, [one.id for one in runs if not one.plan])
         plan = next((said for said, made in rows if made.startswith(LISTED_CALL)), None)
         approved = json.loads(plan)["steps"] if plan else []
         last = json.loads(rows[-1][0]) if rows else {"steps": []}
@@ -328,7 +360,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     def _plan_listed(self: "AgentRunner", ctx: Ctx) -> None:
         """An approved plan's work begins: KOLONİ puts its steps on the request's list itself,
         by the plan's own numbers, as the user approved them (`plan_document.approved_steps`) - the
-        Orchestrator goes on with them (`PLAN_LISTED`). Under its own kind of call (`LISTED_CALL`).
+        Orchestrator goes on with them (`PLAN_LISTED`) - and what each waits for and who does it as
+        it sent them with the plan (`plan_list.as_proposed`). Its own kind of call (`LISTED_CALL`).
         Not where the plan is no list of steps, nor for one with no update_plan to go on with it."""
         with self._factory() as session:
             message = work_message(session, ctx.run_id)
@@ -339,9 +372,11 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                 or not getattr(ctx.model, "collaborates", True)
             ):
                 return
-            words = plan_document.approved_steps(approved_text(message))
+            plan = approved_text(message)
+            words = plan_document.approved_steps(plan)
             if not words:
                 return
+            proposed = _proposed_steps(session, ctx.cid, plan)
             note = Message(
                 conversation_id=ctx.cid,
                 run_id=ctx.run_id,
@@ -354,6 +389,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             message_id, payload = note.id, message_out(note)
         self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
         steps = plan_list.shown_steps([{"id": at, "step": one} for at, one in words.items()])
+        steps = plan_list.as_proposed(steps, proposed)
         request = ToolCallRequest(
             f"{LISTED_CALL}{uuid.uuid4().hex[:16]}",
             "update_plan",

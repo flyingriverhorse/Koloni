@@ -6,13 +6,13 @@ import { TERMINAL, type ConvState, type PlanPoint, type PlanRow as Step } from '
 /**
  * A request's list of steps, as the Orchestrator showed it last in any of its answers. `working` while an answer or an
  * agent of it is at work or waits for the user, `stopped` where its last answer failed or was stopped with steps left,
- * else `over`. `turns`: somebody is at work right now - not only waited for. `points`: when it is done. `calls`: every
+ * else `over`; `proposed` of a plan that waits on its card (planMap.ts: no list of the chat's). `turns`: somebody is at work right now - not only waited for. `points`: when it is done. `calls`: every
  * list of the request, oldest first, the last one this.
  */
 export type StepList = {
   steps: Step[]
   points: PlanPoint[]
-  look: 'working' | 'stopped' | 'over'
+  look: 'working' | 'stopped' | 'over' | 'proposed'
   turns: boolean
   runIds: string[]
   calls: ToolCall[]
@@ -23,7 +23,7 @@ export const doneOf = (steps: Step[]) => steps.filter(step => step.status === 'c
 export const standing = (steps: Step[]) => steps.filter(step => step.status !== 'left_out')
 
 /** A call that shows the Orchestrator's steps (update_plan; a Codex plan of its own is kept as one): never a row, unless it went wrong. */
-const showsSteps = (call: ToolCall) =>
+export const showsSteps = (call: ToolCall) =>
   call.name === 'update_plan' && ['pending', 'running', 'succeeded'].includes(call.status)
 
 /** What a call shows, as KOLONİ kept it (`plan_list.py`: masked, cut). A list of one step is none. */
@@ -61,13 +61,17 @@ function listsOf(state: ConvState): Lists {
   const withSteps = new Set(shows.map(call => call.run_id))
   const heads = headsOf(state.runs)
   const asked = new Set(state.runs.filter(run => withSteps.has(run.id)).map(run => heads.get(run.id)))
+  // (An answer whose plan is on its card, there or gone on to a later one's, or being written, shows its steps there: they
+  // move only once approved, in another answer.)
+  const onCard = new Set(
+    state.runs.flatMap(run => [run.plan || run.plan_turn ? run.id : null, run.plan?.of]).filter(id => id != null),
+  )
   const lists = new Map<string, StepList>()
   for (const run of state.runs) {
     if (!asked.delete(heads.get(run.id))) continue
     const answers = answersOf(state, run)
-    // (An answer whose plan is on its card shows its steps there: they move only once approved, in another answer.)
     const mine = answers
-      .filter(one => !one.plan)
+      .filter(one => !onCard.has(one.id))
       .flatMap(one =>
         shows.filter(call => call.run_id === one.id && call.status === 'succeeded').sort((a, b) => a.seq - b.seq),
       )

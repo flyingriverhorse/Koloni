@@ -125,9 +125,9 @@ def test_a_cli_with_tools_of_its_own_plans_with_them_off(team, wait_run, project
     cid, run_id = begin(client, project_dir, "full_auto", plan_first=True, provider_id=codex)
     run = wait_run(client, cid, run_id)["runs"][0]
     assert (run["status"], run["plan"]["text"]) == ("completed", PLAN), run["error"]
-    assert team.stubs["Codex"].started == 0 and not {"write_file", "run_command"} & {
-        t["function"]["name"] for t in talker.tool_args[0]
-    }
+    offered = {t["function"]["name"] for t in talker.tool_args[0]}
+    assert team.stubs["Codex"].started == 0 and not {"write_file", "run_command"} & offered
+    assert "update_plan" in offered  # (its plan's steps, for the map)
     # one that cannot be had so says why, and starts nothing
     team.stubs["Codex"].talker = lambda: team.stubs["Codex"]
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}).json()

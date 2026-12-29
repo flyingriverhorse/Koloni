@@ -9922,6 +9922,8 @@ export interface components {
             design?: boolean | null;
             /** Model Id */
             model_id: string | null;
+            /** Of */
+            of?: string | null;
             /**
              * Status
              * @enum {string}

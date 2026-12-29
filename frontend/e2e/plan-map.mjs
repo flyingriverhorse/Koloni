@@ -154,7 +154,9 @@ function next(messages) {
   const plan = STEPS.slice(0, 6).map((step, i) => `${i + 1}. ${step}`)
   return {
     stage: 0,
-    said: taken(asked) ? 'The plan is on its card.' : [['agree_first', { way: 'plan', plan: plan.join('\n') }]],
+    said: taken(asked)
+      ? 'The plan is on its card.'
+      : [list('wwwwww'), ['agree_first', { way: 'plan', plan: plan.join('\n') }]],
   }
 }
 

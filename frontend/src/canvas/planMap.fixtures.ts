@@ -1,4 +1,4 @@
-import type { Agent, ChannelMessage, Merge, View } from '../api/types'
+import type { Agent, ChannelMessage, Merge, Run, View } from '../api/types'
 import type { ConvState, PlanPoint, PlanRow } from '../state/applyEvent'
 import { agent, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
@@ -44,6 +44,19 @@ export function planWork(lists: ReturnType<typeof shows>[], agents: Agent[] = []
     agents: [agent('p', 'completed'), agent('w'), ...agents],
     toolCalls: lists,
     ...over,
+  })
+}
+
+/** A plan of three steps that waits on its card, and the steps the Orchestrator sent with it. */
+export function planWaits(sent: PlanRow[], over: Partial<Run> = {}, more: Partial<ConvState> = {}) {
+  const text = 'You get it.\n\n1. **Keep it** — in the shop\n2. Show it\n3. Test it\n\n## Details\n\n1. shop.py'
+  const plan = { text, status: 'proposed' as const, model_id: 'big', strongest: false }
+  return convState({
+    runs: [run('w', 'completed', { plan, ...over })],
+    messages: [userMessage('w', 'Keep a delivery address')],
+    agents: [agent('w', 'completed')],
+    toolCalls: [shows(sent)],
+    ...more,
   })
 }
 

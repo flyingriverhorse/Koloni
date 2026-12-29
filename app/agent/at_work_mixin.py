@@ -72,7 +72,6 @@ from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
-    AGENTS_AT_WORK_SCHEMA,
     AT_WORK_HEAD,
     AT_WORK_LINE,
     AT_WORK_NONE,
@@ -85,7 +84,6 @@ from app.toolbox.tools_at_work import (
     SPAWN_BACKGROUND_PROPERTY,
     SPAWN_GOES_ON,
     SPAWN_WAIT_PROPERTY,
-    STOP_AGENT_SCHEMA,
     WAITS_FOR_IT,
 )
 from app.toolbox.waits import waits_for
@@ -179,9 +177,7 @@ class AtWorkMixin:
                     one["parameters"]["properties"]["background"] = SPAWN_BACKGROUND_PROPERTY
                 elif one["name"] == "message_agent":
                     one["parameters"]["properties"]["how"] = HOW_PROPERTY
-        if self._at_work_open(ctx) and getattr(ctx.model, "collaborates", True):
-            schemas.append(STOP_AGENT_SCHEMA)
-            schemas.append(AGENTS_AT_WORK_SCHEMA)  # (who of them is at work)
+        if getattr(ctx.model, "collaborates", True):
             self._lead_offered(ctx, schemas)
         if self._background_offered(ctx) and self._serving_not(ctx) is None:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
