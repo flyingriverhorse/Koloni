@@ -697,10 +697,8 @@ class CodexNativeClient(CliStepClient):
     # Whether it looks at files only by running commands (Codex: measured on Windows, 24 Oct
     # 2026): asking first or not, it is of no use to a role that may not run them.
     looks_by_running = True
-    # Whether the CLI itself refuses whatever would change something, so that it only
-    # reads; and whether this kind of provider can be set to run that way.
+    # Whether the CLI itself refuses whatever would change something, so that it only reads.
     reads = False
-    can_read_only = False
     # Whether it can be started read-only for a role not allowed both to write and run
     # (`team.reads_only`) - its own writes refused, KOLONİ's write tools over the bridge - and
     # whether its commands then run in a sandbox that writes nothing (Codex's "read-only").

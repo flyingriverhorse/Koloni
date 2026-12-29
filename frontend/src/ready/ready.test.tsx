@@ -36,16 +36,16 @@ const merge = (over: Partial<Merge> = {}): Merge => ({
   id: 'g',
   run_id: 'rx',
   agent_id: 'coder',
-  status: 'pending',
+  status: 'kept',
   files: [
     { path: 'a.txt', kind: 'new', state: 'ready', whole: false, diff: '', additions: 1, deletions: 0, note: null },
   ],
-  kept_in: null,
-  check: null,
+  kept_in: 'C:/koloni/kept',
   commit: null,
   created_at: '2026-10-05T10:06:00Z',
   decided_at: null,
   branch: { name: 'koloni/coder', into: 'main', conflicts: [], dirty: [], note: null },
+  taken: { waits: true, by: null, said: null },
   ...over,
 })
 const done = (id: string, over: Partial<WorkDone> = {}): WorkDone => ({

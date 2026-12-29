@@ -658,7 +658,7 @@ class ObserveMixin:
         self._note(ctx, transcript, "report_schema", {}, status, said, transcript.said())
         if "report" in item:
             self._schema_reports[ctx.agent_id] = item["report"]  # (what `_found` reads)
-            if item["report"]["report"].strip():  # (else its words stand: `report_line`)
+            if item["report"]["report"].strip():  # (else its words stand)
                 await transcript.on_text(item["report"]["report"].strip())  # (its last word)
 
     async def _observe_use(

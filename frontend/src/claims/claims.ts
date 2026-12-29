@@ -22,8 +22,6 @@ export function waitLine(agent: Pick<Agent, 'status' | 'waiting_for'>, cid?: str
 const holder = (wait: NonNullable<Agent['waiting_for']>, cid?: string) =>
   `${titleOf(wait.agent_name) || ELSEWHERE}${wait.conversation_id && cid && wait.conversation_id !== cid ? ` in «${wait.conversation_title ?? 'another chat'}»` : ''}`
 
-const sameFile = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-
 /**
  * What a call that waits for a file, or for its turn at the computer, says in the chat: "waiting for Coder to finish with
  * cart.py". Null for every call that does not: the call is one that changes a file, it has
@@ -53,12 +51,4 @@ export const waitsForPause = (wait: Agent['waiting_for']): boolean => wait?.agen
 /** The files an agent holds now, by their paths. */
 export function heldBy(state: Pick<ConvState, 'claims'>, agentId: string): string[] {
   return state.claims.filter(claim => claim.agent_id === agentId).map(claim => claim.path)
-}
-
-/** Who holds a file now, by name; null when nobody does. */
-export function holderOf(state: Pick<ConvState, 'claims' | 'agents'>, path: string): string | null {
-  const claim = state.claims.find(c => sameFile(c.path, path))
-  if (!claim) return null
-  const agent = state.agents.find(a => a.id === claim.agent_id)
-  return agent ? agent.name || agent.role_name : ELSEWHERE
 }

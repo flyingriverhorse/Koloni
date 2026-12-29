@@ -2,7 +2,7 @@
 an agent's read of a file, or list or search of a folder, outside the project and the folders it
 also works in is put to the judge, told what KOLONİ knows of the place (`place_facts`) - its
 "fine" reads, its "risky" is not read. This is its pure part: the one rule (`decide`), what kind of
-place a path is (`kind_of`, `app_data`, `too_wide`) and the judge's request (`prompt`). The gate is
+place a path is (`kind_of`, `own_data`, `too_wide`) and the judge's request (`prompt`). The gate is
 `OutsideMixin._judged`."""
 
 import contextlib
@@ -308,11 +308,6 @@ def own_data(real: Path) -> tuple[str, ...] | None:
             if cased.is_relative_to(root):
                 return _below_root(("AppData", at, *cased.relative_to(root).parts))
     return None
-
-
-def app_data(real: Path) -> bool:
-    """Whether a place is in the user's own program data (`own_data`)."""
-    return own_data(real) is not None
 
 
 def not_own(real: Path) -> bool:

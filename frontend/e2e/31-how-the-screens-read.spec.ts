@@ -447,10 +447,6 @@ for (const theme of ['light', 'dark'] as const)
       await root
         .locator('details.more')
         .evaluateAll(folds => folds.forEach(fold => ((fold as HTMLDetailsElement).open = true)))
-      // (Settings' More, 0.1.10: a button over what it folds)
-      await root
-        .locator('.set-more-rows')
-        .evaluateAll(rows => rows.forEach(row => ((row as HTMLElement).hidden = false)))
       await root
         .locator('.hint-bubble')
         .evaluateAll(hints => hints.forEach(hint => ((hint as HTMLElement).hidden = false)))

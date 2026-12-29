@@ -1,7 +1,7 @@
 import pytest
 
 from app.toolbox.browser_tools import BROWSER_TOOLS
-from app.toolbox.computer_tools import COMPUTER_TOOLS
+from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.toolbox.tools import TOOL_SCHEMAS, ToolError, parse_arguments, run_read_tool
 from app.workspace import Workspace
 
@@ -22,7 +22,7 @@ def test_schemas_name_the_seven_tools_and_the_browsers():
         "edit_file",
         "run_command",
         *BROWSER_TOOLS,
-        *COMPUTER_TOOLS,
+        *(t["function"]["name"] for t in COMPUTER_SCHEMAS),
         "diagram_image",
     ]  # (slice 51; K-drawio)
 

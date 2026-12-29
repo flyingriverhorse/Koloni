@@ -281,7 +281,7 @@ SCOPE_WORDS = re.compile(
             ),
             # a stop
             _WORD.format(r"taskkill|stop-process|spps|kill|pkill|killall"),
-            # an installer with its verb (risk_judge._ANY_TASK, commands._INSTALLERS)
+            # an installer with its verb (commands._INSTALLERS)
             _WORD.format(r"npm|pnpm|yarn|pip3?|uv|poetry|pdm|bun")
             + _OPTIONS
             + r"(?:i|in|ins|inst|insta|instal|install|isnt\w*|it|ic|cit|sit|ci|clean-install"
@@ -322,14 +322,16 @@ def test_the_scope_s_words_catch_each_family_and_not_an_analysis_pipeline():
         # (relative paths: no path out of the folder to catch them instead)
         for spelt in (name, rf"tools\{name}.exe", f"./bin/{name}.cmd", name.upper()):
             assert SCOPE_WORDS.search(f"mypy src | {spelt} x"), spelt
-    for table in (risk_judge._ANY_TASK, commands._INSTALLERS):
-        for program, verbs in table.items():
-            for verb in verbs:
-                assert SCOPE_WORDS.search(f"x; {program} -q {verb} y"), (program, verb)
+    for program, verbs in commands._INSTALLERS.items():
+        for verb in verbs:
+            assert SCOPE_WORDS.search(f"x; {program} -q {verb} y"), (program, verb)
     for hit in (
         "git -C web push",
         "git stash drop",
         "git branch -D old",
+        "git remote add up x",
+        "docker -q compose up",
+        "docker run x",
         "python -m pip install x",
         ". ./env.ps1",
         "x | Invoke-Expression",
