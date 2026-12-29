@@ -33,7 +33,7 @@ took back is left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn** before you press it. |
+| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
@@ -61,7 +61,7 @@ Take care when sharing your screen.
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
     are gone. **Revert** remains.
 
-    **Knowledge**: `max_usd` is neither taken nor given any more. A request that still sends it is refused (422).
+    **Knowledge**: `max_usd` is neither taken nor given any more, and `requests` is not given. A request that still sends it is refused (422).
 
 #### Migrations { #024-migrations }
 

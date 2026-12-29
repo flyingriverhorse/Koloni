@@ -16,7 +16,7 @@ code, a folder on this machine or a topic to research. Where a source would help
 | KOLONİ's line in the chat | What you can press |
 |---|---|
 | "Learning Ornek prices · 7 of 24 pages" (the count only where the site lists its pages) | **Stop** |
-| "Learned Ornek prices, 24 pages" | **See** opens its card. **Undo** takes it out again |
+| "Learned Ornek prices, 24 pages" | **See** opens it in **Sources**. **Undo** takes it out again |
 | "Ornek prices: nothing changed since it was learned", for one you have already | **See** |
 | "Not learned: …" with the reason, or "… stopped by you" | **See**, and **Undo** for a new one |
 
@@ -27,14 +27,14 @@ works. A learning you stop, or KOLONİ closing, starts no answer.
     - It learns with the source's own model or that of a role that uses it. With neither, as for a new source, it learns with
       the model of the Orchestrator you ask.
     - What it spends counts to your message, so to its token limit too. Your monthly budget holds it, and only you can go over
-      the budget: with **Learn** on the card.
+      the budget: with **Learn** in **Sources**.
     - A source the project has already is learned again under its name: only what changed is read and written. With nothing
-      changed, no model is asked. To have its guide written anew, press **Learn again** on its card.
+      changed, no model is asked. To have its guide written anew, press **Learn again** in **Sources**.
     - If learning again is stopped or fails, the guide from before stays. Of a repository or a folder, the kept code may
       already be the new one.
     - **Undo** is there only for a source added by asking in this chat. If its first learning failed and you ask again, Undo
-      moves to the new line. It is refused once the guide was changed, learned again or given to a role: remove it on its
-      card instead.
+      moves to the new line. It is refused once the guide was changed, learned again or given to a role: remove it in
+      **Sources** instead.
     - A folder outside the project that your message does not name is put to Full auto's judge first, as any read there is. A site or a
       topic needs the Orchestrator's own web tools on the [Tools page](tools/built-in.md#the-switches).
     - Only the Orchestrator has the tool, in an answer to your message. **Learn a source from the chat** on the Tools page
@@ -52,7 +52,10 @@ Write what KOLONİ should learn into the box and press **Learn**. The line under
 | `docs/` or `docs/api.md` | **A file or folder of this project** |
 | `stripe webhooks` | **A topic**: what it finds on the web about it |
 
-It is named after what you wrote. If KOLONİ refuses it, the reason stands under the box and your words stay.
+One word is read as this project's folder of that name, where it has one.
+
+It is named after what you wrote. A source you have already is learned again, not added twice, however you write it. If KOLONİ
+refuses it, the reason stands under the box and your words stay.
 
 **This project's code** is always there, dashed until you press **Scan the code**. That is free: no model reads it.
 [KOLONİ's own guide](#kolonis-own-guide) is in the page's **More** menu.
@@ -70,8 +73,9 @@ It is named after what you wrote. If KOLONİ refuses it, the reason stands under
 
 ### What it may cost
 
-Learning asks a model. Where the model is paid per token, **Settings** over the source's name says what one press can cost
-at most; most cost far less. What it spends counts toward your monthly budget; over it, **Learn** asks you first.
+Learning asks a model. Where the model is paid per token, the line under the box says so before you press **Learn**, and what
+one press can cost at most stands beside **Learn again**; most cost far less. With no known price for the model, only
+"paid per token" stands there. What it spends counts toward your monthly budget; over it, **Learn** asks you first.
 
 One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
 on from there. A learning nobody pressed writes at most 5, or as many as the guide already has. Reading stops after 10
@@ -105,14 +109,17 @@ Each source is a cell. A new one goes to the comb's edge, so the others keep the
 | **failed** | The last learning failed. Press it for the reason |
 | Dashed, **not learned** | Not learned yet |
 
-Pull the comb with the mouse or a finger. Zoom with the mouse wheel, or with **+** and **−**.
+Pull the comb with the mouse or a finger. Zoom with the mouse wheel, or with **+** and **−**. In a small window, where the comb
+stands over the source, the wheel scrolls the page. By keyboard, **Tab** goes into the comb, the arrow keys go from cell to cell, and
+**Enter** opens one.
 
 Press a cell and its source opens beside the comb:
 
 - **Learn again**, **Settings**, **Copy to a project** and **Remove** stand on top. A source that is removed leaves its guide in the
   folder; a repository's kept code and pages are deleted.
 - **Ask it something** asks its guide a question. The model that answers is named before you ask.
-- **The guide** opens by its headings.
+- **The guide** opens by its headings. What an agent found while answering and was told to keep is under **Found while
+  answering**: **Leave this out** takes an entry out from the next learning on.
 - **Pages** has every page it read, each opened to the text KOLONİ kept of it. **Find a word in them** shows only the pages
   that have it, and **Open the original** opens the page itself. What was not read is at the end, with why. A page that a
   search found can be left out.
@@ -178,7 +185,6 @@ If it says that only some of its code files are in the guide, press **Learn more
       limits (100 to 1,000,000 files, 1 to 10,240 MB) under [Settings](#settings) here, or in Settings › Memory and web.
     - The guide, the pages and the code are kept as text in `.koloni/knowledge/<topic>/`, out of git, search and the list of
       changes. Hidden folders are not kept. The code map reads at most 4 MB a file and 64 MB in all.
-    - Changing it to another kind of source deletes the kept code and pages too. A knowledge cannot be changed while it learns.
 
 ## A folder on this machine
 
