@@ -48,8 +48,8 @@ export const hasCode = (kind: Kind) => kind === 'repo' || kind === 'folder'
 export const plainSource = (source: string) =>
   source.replace(/^(repo|folder|research):\s*/i, '').replace(/^https?:\/\/(www\.)?/i, '')
 
-const GITHUB = /^(https?:\/\/)?(www\.)?github\.com\/[^/\s]+\/[^/\s]+(\/(tree\/.*)?)?$/i
-const ELSEWHERE = /^([a-z]:[\\/]|\/|~|\\\\|\.\.[\\/])/i
+const GITHUB = /^(https?:\/\/)?(www\.)?github\.com\/[^/\s]+\/[^/\s]+(\/(tree(\/.*)?)?)?$/i
+const ELSEWHERE = /^([a-z]:[\\/]|\/|~|\\\\|\.\.([\\/]|$))/i
 // A name alone is a file of the project by its ending ("README.md" is no site) - not by .js: "node.js" is a topic.
 const FILE =
   /[\p{L}\p{N}_]\.(pdf|mdx?|txt|rst|docx?|xlsx?|csv|html?|json|ya?ml|toml|py|tsx?|jsx|go|rs|java|cs|cpp|rb|php|sh)$/iu
@@ -57,12 +57,14 @@ const SITE = /^(?![^/]+\.js$)([\p{L}\p{N}_-]+\.)+\p{L}{2,}(:\d+)?([/?#]\S*)?$/iu
 
 /**
  * What the words typed are, said as they are typed; the server reads them for itself (`source_of`,
- * app/memory/learning.py): both are held to tests/typed_sources.json.
+ * app/memory/learning.py): both are held to tests/typed_sources.json. Null: nothing to learn from, as it says once asked.
  */
-export function typedKind(text: string): Kind {
-  const typed = text.trim()
-  if (GITHUB.test(typed)) return 'repo'
+export const typedKind = (text: string): Kind | null => (/^\s*notes:/i.test(text) ? null : readAs(text.trim()))
+
+function readAs(typed: string): Kind {
   const named = kindOf(typed)
+  // (With a space in it only a whole address is one.)
+  if (GITHUB.test(typed) && (named === 'site' || !/\s/.test(typed))) return 'repo'
   if (named !== 'file') return named
   if (ELSEWHERE.test(typed)) return 'folder'
   const path = /[\\/]/.test(typed)

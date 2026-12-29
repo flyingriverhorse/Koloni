@@ -32,6 +32,7 @@ function Found({
               type="button"
               className="link-btn"
               aria-label={`Leave this out: ${text}`}
+              title={`Everything found at ${plainSource(source)} goes with it`}
               disabled={busy}
               onClick={() => onLeaveOut(source)}
             >

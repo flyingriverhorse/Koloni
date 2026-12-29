@@ -148,7 +148,8 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
   // Narrower: one below the other, nothing cut off sideways.
   for (const width of [800, 390]) {
     await page.setViewportSize({ width, height: 800 })
-    await expect.poll(async () => (await page.locator('.source-desk').boundingBox())!.height).toBe(360)
+    // (Zoomed in above: as high as its cells need.)
+    await expect.poll(async () => (await page.locator('.source-desk').boundingBox())!.height).toBeGreaterThan(360)
     const [comb_, panel] = [
       (await page.locator('.source-desk').boundingBox())!,
       (await page.locator('.source-panel').boundingBox())!,
@@ -161,6 +162,41 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
     await page.mouse.wheel(0, 150)
     await expect.poll(() => page.locator('.memory-page').evaluate(it => it.scrollTop)).toBeGreaterThan(0)
     await page.locator('.memory-page').evaluate(it => it.scrollTo(0, 0))
+  }
+})
+
+test('on a phone the page’s own scroll shows every cell, however near the comb is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const pid = await e2eProject(page)
+  const topics = Array.from({ length: 20 }, (_, at) => `Phone ${at + 1}`)
+  try {
+    for (const topic of topics) {
+      const data = { topic, sources: ['docs/'], learn_with: null }
+      expect((await page.request.post(`/api/projects/${pid}/knowledge`, { headers: OWN, data })).ok()).toBe(true)
+    }
+    await openSources(page)
+    const cells = comb(page).getByRole('button')
+    await expect(cells).toHaveCount(topics.length + 1)
+    const cut = (sides: string[]) =>
+      comb(page).evaluate((pile, of) => {
+        const box = pile.getBoundingClientRect()
+        return [...pile.querySelectorAll('.source-cell')].filter(cell => {
+          const at = cell.getBoundingClientRect()
+          return of.some(side =>
+            side === 'x' ? at.left < box.left || at.right > box.right : at.top < box.top || at.bottom > box.bottom,
+          )
+        }).length
+      }, sides)
+    await expect.poll(() => cut(['x', 'y'])).toBe(0)
+    // Nearer, more of them lies sideways, and is pulled in; none lies over or under the comb.
+    await page.getByRole('button', { name: 'Closer' }).click()
+    await expect.poll(() => cut(['x'])).toBeGreaterThan(0)
+    await expect.poll(() => cut(['y'])).toBe(0)
+    // Nothing lies on a cell: + and − have their own strip.
+    const [zoom, pile] = [(await page.locator('.source-zoom').boundingBox())!, (await comb(page).boundingBox())!]
+    expect(zoom.y).toBeGreaterThanOrEqual(pile.y + pile.height)
+  } finally {
+    for (const topic of topics) await dropKnowledge(page.request, topic)
   }
 })
 

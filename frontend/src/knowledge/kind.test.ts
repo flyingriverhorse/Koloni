@@ -6,7 +6,8 @@ import { original, staleLine, when } from './words'
 
 test('what is typed says what it is, as the server takes it', () => {
   // (tests/test_source_named.py holds the server to the same list; run from frontend/)
-  const typed: [string, string][] = JSON.parse(readFileSync('../tests/typed_sources.json', 'utf8'))
+  // (null: the server refuses it, and says why.)
+  const typed: [string, string | null][] = JSON.parse(readFileSync('../tests/typed_sources.json', 'utf8'))
   // A path of Windows is one only there.
   for (const [text, kind] of [...typed, ['C:\\work\\my lib', 'folder'], ['D:/work', 'folder']])
     expect(typedKind(text), text).toBe(kind)

@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   Fragment,
   type KeyboardEvent,
   type PointerEvent,
@@ -26,7 +27,9 @@ import {
   placesOf,
   shown,
   sizeOf,
+  stackedOf,
   stepOf,
+  tallOf,
   zoomed,
 } from './cells'
 import type { Standing } from './fresh'
@@ -148,11 +151,16 @@ function EmptyCells({ view, size, box }: { view: View; size: number; box: Box })
 /** Pulled by the mouse or a finger: a press that moves less than this chooses a cell. */
 const PULLED = 5
 
+/** Whether the page scrolls under the comb: sources.css says so by the comb's touch-action. */
+const isStacked = (pile: HTMLElement) => getComputedStyle(pile).touchAction === 'pan-y'
+
 /** The comb's place in its box: every cell in sight until the person has moved it, then as they left it. */
-function useView(pile: RefObject<HTMLDivElement | null>, places: Point[], chosen: number) {
+function useView(pile: RefObject<HTMLDivElement | null>, count: number, chosen: number) {
   const [view, setView] = useState<View & { eased?: boolean }>({ x: 0, y: 0, z: 1 })
   const [box, setBox] = useState<Box>({ width: 0, height: 0 })
   const [moved, setMoved] = useState(false)
+  const stackedIn = box.stacked ? box.width : null
+  const places = useMemo(() => (stackedIn === null ? placesOf(count) : stackedOf(count, stackedIn)), [count, stackedIn])
   // What a listener or an observer made once reads: as it stands now.
   const now = useRef({ places, chosen, moved, box, view })
   useLayoutEffect(() => {
@@ -163,7 +171,7 @@ function useView(pile: RefObject<HTMLDivElement | null>, places: Point[], chosen
     const el = pile.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const read = () => {
-      const size = { width: el.clientWidth, height: el.clientHeight }
+      const size = { width: el.clientWidth, height: el.clientHeight, stacked: isStacked(el) }
       if (!size.width || !size.height) return // (its tab is not shown)
       setBox(size)
       const at = now.current
@@ -192,7 +200,8 @@ function useView(pile: RefObject<HTMLDivElement | null>, places: Point[], chosen
     setMoved(true)
     setView(was => ({ ...to(was), eased }))
   }, [])
-  return { view, box, see, move, now }
+  // (Stacked, the box has the height of every cell: only sideways is there more of them to pull into it.)
+  return { places, view: box.stacked ? { ...view, y: 0 } : view, box, see, move, now }
 }
 
 /** What KOLONİ has learned, a cell for each source: pulled about, zoomed with the wheel, one chosen. */
@@ -206,14 +215,13 @@ export function Comb({
   cells: CombCell[]
   chosen: string
   onChoose: (id: string) => void
-  /** Nothing is learned yet: said in the comb. */
+  /** No source at all yet: said in the comb. */
   empty: boolean
 }) {
   const pile = useRef<HTMLDivElement>(null)
-  const places = useMemo(() => placesOf(cells.length), [cells.length])
   const size = sizeOf(cells.length)
   const at = cells.findIndex(cell => cell.id === chosen)
-  const { view, box, see, move, now } = useView(pile, places, at)
+  const { places, view, box, see, move, now } = useView(pile, cells.length, at)
   // Where the focus is in the comb; null: not in it.
   const [focused, setFocused] = useState<number | null>(null)
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -230,8 +238,8 @@ export function Comb({
       const by = Math.exp(-Math.max(-160, Math.min(160, event.deltaY * (event.deltaMode ? 30 : 1))) * 0.0016)
       const { view: was, places: all } = now.current
       // The browser's own zoom, a turn sideways, one that would change nothing, and one where the page
-      // scrolls under the comb (sources.css says so by its touch-action) are the page's.
-      if (event.ctrlKey || zoomed(was, by, all).z === was.z || getComputedStyle(el).touchAction === 'pan-y') return
+      // scrolls under the comb are the page's.
+      if (event.ctrlKey || zoomed(was, by, all).z === was.z || isStacked(el)) return
       event.preventDefault()
       const on = el.getBoundingClientRect()
       const about = { x: event.clientX - on.left - on.width / 2, y: event.clientY - on.top - on.height / 2 }
@@ -273,8 +281,11 @@ export function Comb({
     setPulling(false)
   }
   const nearer = (by: number) => move(was => zoomed(was, by, places), true)
+  // (The cell with the focus may be gone: the stop is the chosen one's again.)
+  const stop = focused !== null && focused < cells.length ? focused : at
+  const tall = box.stacked ? ({ '--comb-tall': `${tallOf(places, view.z)}px` } as CSSProperties) : undefined
   return (
-    <div className="source-desk">
+    <div className="source-desk" style={tall}>
       <div
         ref={pile}
         role="group"
@@ -302,7 +313,7 @@ export function Comb({
               place={places[index]}
               size={size}
               chosen={cell.id === chosen}
-              stop={index === (focused ?? at)}
+              stop={index === stop}
               onChoose={() => onChoose(cell.id)}
               onSeen={() => {
                 setFocused(index)
