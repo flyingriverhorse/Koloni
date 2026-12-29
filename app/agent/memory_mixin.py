@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent import chat_candidates
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
+from app.agent.living_mixin import USERS_STOP
 from app.agent.summary import _became, _hand_on
 from app.agent.words import (
     ANSWER_TOOLS,
@@ -37,7 +38,6 @@ from app.shapes.serialize import message_out
 from app.teams import handoff
 from app.teams.roles import title_of
 from app.teams.team import quoted
-from app.todo import backlog
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
 
@@ -512,10 +512,12 @@ class MemoryMixin:
         return status, result + became + _hand_on(found) + looked
 
     def _candidate_cut(self: "AgentRunner", ctx: Ctx, target: Ctx) -> None:
-        """A candidate sent on whose turn was cut (`chat_candidates.after`). Stopped alone, not with
-        the turn or by Stop everything, its round goes on: its opener is told what came of it."""
-        with self._factory() as session:
-            every = self._turn_ends(ctx) or backlog.held(session)
+        """A candidate whose work was cut (`chat_candidates.after`). By the turn's Stop, or by Stop
+        everything past its answer (`stop_living`, which halts none), its round is over. Stopped
+        alone, or its CLI let go of the call it hung on, the round goes on: its opener is told what
+        came of it."""
+        why = self._stopped_one.get(target.agent_id)
+        every = why == USERS_STOP and target.agent_id not in self._halted or self._turn_ends(ctx)
         looked = chat_candidates.after(self, target, False, stopped=every)
         if looked and not every:
             self._send(ctx, ctx, looked.strip(), delivered=False, koloni=True)

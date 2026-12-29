@@ -150,13 +150,13 @@ LOOKED_PLAN = "Say for each in your plan how it is met."
 SAID_LOOKS = " The chat says now what you look for."
 IN_THE_PLAN = " Where you showed a plan, put it in its done_when too."
 # What is measured (try_ways' `measure`), after the list in the chat.
-MEASURES = " KOLONİ measures, now and on each way: {list}."
+MEASURES = " KOLONİ measures now and on each way: {list}."
 MEASURE_IS = (
     "measure: a list of {what, command}, what in two or three words - or leave it out, where no "
     "number tells which way is better"
 )
 NO_COMMANDS = "Run commands is off for you, so nothing can be measured: leave measure out"
-WHAT_LONG, COMMAND_LONG = 40, 80  # (characters of each, as KOLONİ says it)
+WHAT_LONG = 40  # (characters)
 NOT_REACHED = " {names} could not be told: the work there goes on by the list before."
 AS_IT_WAS = "What you look for is as it was: nothing is changed."
 NONE_AT_WORK = (
@@ -381,11 +381,10 @@ def measures_of(said: object, can_run: bool) -> list[tuple[str, str]]:
 
 
 def _measures(wish: Wish) -> str:
-    """What is measured and by which command, as the chat says it; "" for nothing."""
-    from app.agent.waiting import cleaned  # (it imports the agent's modules)
-
-    its = [f"{what} ({cleaned(command, COMMAND_LONG)})" for what, command in wish.measure]
-    return MEASURES.format(list="; ".join(its)) if its else ""
+    """What is measured, as the chat says it - its command stands on each run's record -; "" for
+    nothing."""
+    its = ", ".join(what for what, _command in wish.measure)
+    return MEASURES.format(list=its) if its else ""
 
 
 def started(wish: Wish) -> str:

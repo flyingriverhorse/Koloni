@@ -1257,9 +1257,9 @@ class SpawnMixin(OpenHereMixin):
                 )
                 looked = moved
             except asyncio.CancelledError:
-                # (A candidate of the user's /best cancelled before it was measured - the
-                # turn's Stop, Stop everything: its round's order is still said, without it.)
-                chat_candidates.after(self, child, False, stopped=True)
+                # (A way of the user's /best cancelled before it was measured: its
+                # round's order is still said, without it.)
+                self._candidate_cut(ctx, child)
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
