@@ -135,19 +135,17 @@ def plain(value, root: str):
         # question in words (B-204); a turn's end (S2); a source to learn is no note (0.2.4).
         for later in (
             *(NOT_LEARNED, "\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
-            " " + FINDINGS_PROMPT,
             *(
                 "\n\n" + one
                 for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
             ),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
-            "\n\n" + ONBOARDING_PROMPT,
             *(" " + RAN, " " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
-            *("\n\n" + handoff.HEAD, " " + ASKED_IN_WORDS),
+            *("\n\n" + handoff.HEAD, " " + ASKED_IN_WORDS, " " + FINDINGS_PROMPT),
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
             *("\n\n" + looked_at(one, ["browser_screenshot"]) for one in (TESTS_YOURS, OWN_TESTS)),
-            *("\n\n" + REVIEW_YOURS, "\n\n" + FAULTS_YOURS),
+            *("\n\n" + REVIEW_YOURS, "\n\n" + FAULTS_YOURS, "\n\n" + ONBOARDING_PROMPT),
         ):
             # ({roles}: whatever roles a finding may name; a CLI's JSON keeps its letters as they are)
             for told in (
