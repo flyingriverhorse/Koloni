@@ -18,6 +18,7 @@ import { handOns } from './handOns'
 import { outputCards } from './outputs'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
+import type { CrewData } from './bestWay'
 import type { GoalData, StepData } from './planMap'
 
 export type NodeKind =
@@ -34,6 +35,8 @@ export type NodeKind =
   // A step of the request's list, and when all of it is done (planMap.ts).
   | 'step'
   | 'goal'
+  // Those opened side by side for a step or for none: the ways of a round (bestWay.ts).
+  | 'crew'
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
 export const FOLD_FILES = 4
@@ -148,6 +151,7 @@ export interface GraphNode {
   size?: { width: number; height: number }
   data:
     | StepData
+    | CrewData
     | GoalData
     | RequestData
     | AgentData
@@ -185,6 +189,8 @@ export interface GraphEdge {
   waits?: boolean
   /** From the agent whose report had findings to the one that mends them (handOns.ts): how many. */
   findings?: number
+  /** ...and which two, where a box at an end of it holds several (`crew`). */
+  ends?: [from: string, to: string]
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
   /** K-shared-bagli: an agent's line to its card, in its colour. */

@@ -1,0 +1,137 @@
+import type { Worker } from './planMap'
+
+/**
+ * "Best way" on the map: the ways of a round side by side, each a box of its own, in one frame - and, under it, those opened
+ * to look at them or to mend, in none. Grouped by what is on record of each (`try_round`), whatever plan was written.
+ */
+
+/** One the Orchestrator opened, as it is grouped. */
+export interface Opened {
+  id: string
+  /** The step it was opened for; 0: none. */
+  step: number
+  run: string
+  from: string
+  /** When it was over; null: it is not. */
+  to: string | null
+  /** The round it is a way of; null: it is none. */
+  round: number | null
+  /** When its work was taken in. */
+  taken: string | null
+}
+export interface Crew extends Pick<CrewData, 'round'> {
+  steps: number[]
+  ids: string[]
+}
+
+/** Of a way: its score, whether it was taken - and why, in the Orchestrator's words - or left for another. */
+export interface WayMark {
+  score: number | null
+  taken: boolean
+  why: string | null
+  left: boolean
+}
+/** Those that stand side by side, right under each those it opened. */
+export interface CrewData {
+  /** The round they are the ways of, in its frame; null: no ways, no frame. */
+  round: number | null
+  /** What the frame says at its right. */
+  note: string
+  team: Worker[]
+  row: number
+  running: boolean
+  /** Something comes after them: they join. */
+  joins: boolean
+}
+
+/** Whether what these are is over before `next` is opened: one of them was taken by then, or an answer after theirs opens it.
+ *  shortcut: two jobs of one answer whose first took none are one frame - nothing on record parts them. */
+function isPast(team: Opened[], next: Opened): boolean {
+  if (team.some(one => one.taken !== null && one.taken <= next.from)) return true
+  return team.every(one => one.to !== null && one.to <= next.from) && (next.round === null || team[0].run !== next.run)
+}
+
+/** `all`, in the order they were opened, as they stand under their steps - or, of no step, under the Orchestrator. Of those
+ *  that are no way only the ones after a round: none without one. */
+export function crewsOf(all: Opened[]): Crew[] {
+  const crews: (Crew & { team: Opened[] })[] = []
+  for (const one of all) {
+    const last = crews.findLast(crew => (one.round === null ? crew.steps.includes(one.step) : crew.round !== null))
+    if (!last && one.round === null) continue
+    if (!last || last.round !== one.round || isPast(last.team, one)) {
+      crews.push({ round: one.round, steps: [one.step], ids: [one.id], team: [one] })
+      continue
+    }
+    last.team.push(one)
+    last.ids.push(one.id)
+    // (Of several steps where the plan has one for each way; of none only where none of them has any.)
+    last.steps = [...new Set([...last.steps, one.step])].filter((n, _, steps) => n || steps.length === 1)
+  }
+  return crews
+}
+
+/** A box, the height of two lines under its name, the gap between two ways, and from one that a way opened to the next. */
+const WAY_W = 246
+const BOX_H = 50
+const WHY_H = 18
+const GAP = 36
+const NEXT = 58
+const IN = 26
+/** How many letters of why it was taken fit on one of its two lines. */
+const WHY_LINE = 30
+
+export const saidOf = (way: WayMark) => (way.why ? `Taken: ${way.why}` : 'Taken')
+const heightOf = ({ way }: Worker) =>
+  BOX_H + (way?.taken ? Math.min(2, Math.ceil(saidOf(way).length / WHY_LINE)) * WHY_H : 0)
+
+/** Where the lines to them part and join, from the frame's edges; and the room before, after and beside its boxes. */
+const FORK = 17
+const JOIN = 13
+const roomOf = (round: number | null, count: number) =>
+  round !== null
+    ? { before: 38, after: 26, side: 20 }
+    : count > 1
+      ? { before: 24, after: 26, side: 0 }
+      : { before: 0, after: 0, side: 0 }
+
+/** Where each of them stands from the corner of their place, how big that is, and the lines that part to them and join after
+ *  them: side by side where the work goes down, one under the other where it goes to the right. */
+export function placesOf({ round, team, joins }: Pick<CrewData, 'round' | 'team' | 'joins'>, down: boolean) {
+  const columns: Worker[][] = []
+  for (const one of team) {
+    if (one.under) columns.at(-1)!.push(one)
+    else columns.push([one])
+  }
+  const { before, after, side } = roomOf(round, columns.length)
+  const high = Math.max(...columns.map(([way]) => heightOf(way)))
+  const deep = (column: Worker[]) => high + (column.length - 1) * NEXT
+  let at = side
+  const boxes = columns.flatMap(column => {
+    const [x, y] = down ? [at, before] : [before, at]
+    at += (down ? WAY_W : deep(column)) + GAP
+    return column.map(({ id, under }, i) => {
+      const inset = Math.min(under, 3) * IN
+      const top = i ? y + high + 8 + (i - 1) * NEXT : y
+      return { id, x: x + inset, y: top, width: WAY_W - inset, height: i ? BOX_H : high }
+    })
+  })
+  const wide = at - GAP + side
+  const foot = before + (down ? Math.max(...columns.map(deep)) : WAY_W)
+  const long = foot + after
+  const lines = columns.flatMap(column => {
+    const { x, y } = boxes.find(box => box.id === column[0].id)!
+    const middle = down ? x + WAY_W / 2 : y + high / 2
+    const line = (...corners: [along: number, across: number][]) =>
+      `M${corners.map(([a, b]) => (down ? `${b} ${a}` : `${a} ${b}`)).join('L')}`
+    const [fork, join, end] = [before - FORK, foot + JOIN, before + (down ? deep(column) : WAY_W)]
+    return [
+      line([0, wide / 2], [fork, wide / 2], [fork, middle], [before, middle]),
+      ...(joins ? [line([end, middle], [join, middle], [join, wide / 2], [long, wide / 2])] : []),
+    ]
+  })
+  return {
+    boxes,
+    lines: before ? lines : [],
+    size: down ? { width: wide, height: long } : { width: long, height: wide },
+  }
+}

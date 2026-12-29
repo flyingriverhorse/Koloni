@@ -1,0 +1,80 @@
+/* The ways of a round of "Best way", side by side in their frame (canvas/bestWay.ts places them). */
+.way-frame {
+  box-sizing: border-box;
+  border: 1.5px dashed var(--accent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+
+.way-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.step-agent-top::before {
+  content: none;
+}
+
+.way-badge,
+.way-note {
+  position: absolute;
+  top: -11px;
+  padding: 1px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 20px;
+  font-size: var(--text-meta);
+  line-height: 18px;
+}
+
+.way-badge {
+  left: 16px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.way-note {
+  right: 16px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* (As high as the highest of its round, its words at the top.) */
+.step-agent.way {
+  display: flex;
+  flex-direction: column;
+}
+
+.way-score {
+  flex: none;
+  margin-left: 2px;
+  font-family: var(--mono);
+  font-weight: var(--weight-strong);
+}
+
+/* (Green once it is over: at work again it is drawn at work.) */
+.step-agent-done.way-taken {
+  border: 2px solid var(--ok);
+}
+
+.way-taken .way-score,
+.step-agent .way-why {
+  color: var(--ok);
+}
+
+.step-agent .way-why {
+  -webkit-line-clamp: 2;
+}
+
+/* (Not see-through: what it says is still to be read.) */
+.way-left,
+.way-left b,
+.way-left svg {
+  background: var(--bg);
+  color: var(--muted);
+}

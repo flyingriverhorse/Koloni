@@ -1,9 +1,10 @@
-import { Check, Circle, ClockCounterClockwise, Robot, X } from '@phosphor-icons/react'
+import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
+import { saidOf } from './bestWay'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
-import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
+import { type GoalData, type StepData, type StepLook, type Worker, points as scored } from './planMap'
 import { took } from './timeline'
 import { NodeActions } from './toggleGroup'
 
@@ -18,7 +19,7 @@ const LOOKS: Record<StepLook, string> = {
 }
 
 /** Where a map's lines are held; they run by the layout's own corners. */
-const Doors = () => (
+export const Doors = () => (
   <>
     <Handle type="target" position={Position.Top} isConnectable={false} className="found-handle" />
     <Handle type="source" position={Position.Bottom} isConnectable={false} className="found-handle" />
@@ -32,19 +33,23 @@ export function Took({ since, until }: { since: string; until: string | null }) 
 }
 
 /** How far over a box the line it hangs on begins: at the foot of the one it hangs under, or at the last beside it. */
-function hangsFrom(team: Worker[], at: number): number {
+export function hangsFrom(team: Worker[], at: number): number {
   const beside = team.findLastIndex((one, i) => i < at && one.under <= team[at].under)
   return beside < 0 || team[beside].under < team[at].under ? 10 : (at - beside) * CREW - 22
 }
 
-/** An agent of a step, hanging under it or under the one of them that opened it: pressed, its window. */
-function StepAgent({ agent, up }: { agent: Worker; up: number }) {
+const wayClass = ({ way }: Worker) => (way ? ` way${way.taken ? ' way-taken' : way.left ? ' way-left' : ''}` : '')
+
+/** An agent of a step, hanging under it or under the one of them that opened it - of those side by side, `at` its place:
+ *  pressed, its window. */
+export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: CSSProperties }) {
   const { openAgent } = useContext(NodeActions)
+  const { way } = agent
   return (
     <button
       type="button"
-      className={`step-agent step-agent-${agent.look}`}
-      style={{ '--up': `${up}px`, '--under': agent.under } as CSSProperties}
+      className={`step-agent step-agent-${agent.look}${at && !agent.under ? ' step-agent-top' : ''}${wayClass(agent)}`}
+      style={{ '--up': `${up}px`, '--under': agent.under, ...at } as CSSProperties}
       onClick={event => {
         event.stopPropagation() // (not a press on the step)
         openAgent?.(agent.id)
@@ -56,10 +61,21 @@ function StepAgent({ agent, up }: { agent: Worker; up: number }) {
         <b>{agent.name}</b>
         <span className="step-model">{agent.model}</span>
         {agent.since && <Took since={agent.since} until={agent.until} />}
+        {way && way.score !== null && (
+          <span className="way-score">
+            <span className="visually-hidden">Score </span>
+            {scored(way.score)}
+          </span>
+        )}
       </span>
       <span className="step-said" title={agent.line}>
         {agent.line}
       </span>
+      {way?.taken && (
+        <span className="step-said way-why" title={saidOf(way)}>
+          {saidOf(way)}
+        </span>
+      )}
     </button>
   )
 }
@@ -106,21 +122,6 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
   )
 }
 
-/** One of the ways a step was tried, or the project before them: its score only where KOLONİ measured one. */
-const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
-  <span className={`step-try${over && !one.taken ? ' step-try-left' : ''}`}>
-    {one.taken ? (
-      <Check size={12} weight="bold" aria-hidden />
-    ) : one.before ? (
-      <ClockCounterClockwise size={12} aria-hidden />
-    ) : (
-      <Robot size={12} aria-hidden />
-    )}
-    <span>{one.name}</span>
-    <span className="step-time">{one.score === null ? (one.atWork ? 'at work' : '') : scored(one.score)}</span>
-  </span>
-)
-
 function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
   const icon: ReactNode =
     look === 'done' ? <Check size={13} aria-hidden /> : look === 'out' ? <X size={13} aria-hidden /> : null
@@ -135,7 +136,7 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
 }
 
 export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData & Record<string, unknown>>>) {
-  const { n, name, look, team, back, said, line, lost, tries, more } = data
+  const { n, name, look, team, back, said, line, lost, more } = data
   return (
     <>
       <Doors />
@@ -157,9 +158,6 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
             {said}
           </span>
         )}
-        {tries.map(one => (
-          <TryRow key={one.name} one={one} over={look === 'done'} />
-        ))}
         {more > 0 && <span className="step-said">and {more} more</span>}
       </button>
       {team.length > 0 && (

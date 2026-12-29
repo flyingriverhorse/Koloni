@@ -6,19 +6,7 @@ import type { ConvState } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
 import { type GoalData, waitsOf, withPlanMaps } from './planMap'
-import {
-  at,
-  finding,
-  mapOf,
-  mendsItself,
-  planWaits,
-  planWork,
-  row,
-  sentBack,
-  shows,
-  taken,
-  worker,
-} from './planMap.fixtures'
+import { at, finding, mapOf, mendsItself, planWaits, planWork, row, sentBack, shows, worker } from './planMap.fixtures'
 
 const jobOf = (state: ReturnType<typeof planWork>) =>
   (mapOf(state).nodes.find(node => node.kind === 'agent')!.data as AgentData).job
@@ -692,7 +680,6 @@ test('two agents on one step: both are named, and the one at work says how it st
   expect(mapOf(planWork([shows([row(1, 'inProgress'), row(2)])], two)).box(1)).toMatchObject({
     look: 'run',
     team: [{ look: 'done' }, { id: 'Coder 2', look: 'run' }],
-    tries: [],
   })
   const back = planWork([shows([row(1, 'inProgress'), row(2)])], [worker('Coder', 1, 1, 3, { report: 'It is in' })])
   expect(mapOf(back).said(1)).toEqual(['begun', 'It is in. Not ticked'])
@@ -746,78 +733,4 @@ test('when it is done: a box under what nothing waits for, a point not met as it
   )
   expect(nodes.at(-1)).toMatchObject({ id: 'goal:w', kind: 'goal', data: { points, over: true } })
   expect(lines).toEqual(['W>1', '1>2', '2..3', '2>G'])
-})
-
-const tries = (names: string[], from: number, to?: number, round = 1) =>
-  names.map(name => worker(name, 2, from, to, { created_at: at(from), try_round: round }))
-const tried = (score: number | null, round = 1, rounds = 1) => ({ waits: false, tried: { score, round, rounds } })
-const trying = (status: 'inProgress' | 'completed') =>
-  shows([row(1, 'completed'), row(2, status, { after: [1] }), row(3)])
-
-test('a step tried several ways: a row for each, a score only where one was measured, and the one taken', () => {
-  const names = ['Coder', 'Coder 2', 'Coder 3']
-  const agents = tries(names, 1).map((one, i) => (i ? one : { ...one, status: 'completed' as const, ended_at: at(4) }))
-  const under = planWork([trying('inProgress')], agents, { merges: [taken('Coder', 'interrupted', tried(84))] })
-  expect(mapOf(under).box(2)).toMatchObject({
-    look: 'run',
-    line: 'Tries 3 ways',
-    tries: [
-      { name: 'Coder', score: 84, atWork: false, taken: false },
-      { name: 'Coder 2', score: null, atWork: true, taken: false },
-      { name: 'Coder 3', score: null, atWork: true, taken: false },
-    ],
-    more: 0,
-  })
-  const over = (merges: ReturnType<typeof taken>[]) =>
-    mapOf(planWork([trying('completed')], tries(names, 1, 5), { merges })).box(2).line
-  expect(over([taken('Coder', 'interrupted', tried(84)), taken('Coder 2', 'applied', tried(91))])).toBe(
-    'Coder 2 taken, 91',
-  )
-  expect(over([taken('Coder 2', 'applied', tried(null))])).toBe('Coder 2 taken')
-  // The Orchestrator's reason, and the project before them: a lower number then reads right.
-  const typed = 'in the other, typing a date erased its day'
-  const record = (score: number, why?: string) => ({ waits: false, tried: { ...tried(score).tried, before: 91, why } })
-  const chosen = [taken('Coder', 'interrupted', record(77)), taken('Coder 2', 'applied', record(69, typed))]
-  expect(over(chosen)).toBe(`Coder 2 taken, 69: ${typed}`)
-  const box = mapOf(planWork([trying('completed')], tries(names, 1, 5), { merges: chosen })).box(2)
-  expect(box.said).toBe(box.line)
-  expect(box.tries.map(one => [one.name, one.score])).toEqual([
-    ['Before', 91],
-    ['Coder', 77],
-    ['Coder 2', 69],
-    ['Coder 3', null],
-  ])
-  expect(over([taken('Coder', 'discarded', tried(84))])).toBe('None taken')
-})
-
-test('past four ways the rest is counted, the one taken among those shown; agents that are no tries by the record are none, whatever was tried before', () => {
-  const names = ['A', 'B', 'C', 'D', 'E', 'F']
-  const state = planWork([trying('completed')], tries(names, 1, 5), {
-    merges: [taken('F', 'applied', tried(9))],
-  })
-  expect(mapOf(state).box(2)).toMatchObject({ more: 2 })
-  expect(
-    mapOf(state)
-      .box(2)
-      .tries.map(one => one.name),
-  ).toEqual(['A', 'B', 'C', 'F'])
-  const next = [worker('Reviewer', 3, 6, 8, { findings: [] }), worker('Tester', 3, 6, 8)]
-  const step = mapOf({ ...state, agents: [...state.agents, ...next] }).box(3)
-  expect([step.tries, step.line]).toEqual([[], 'No findings. Runs again'])
-})
-
-test('an evolve says its round and the best so far, and shows this round’s ways', () => {
-  const state = planWork(
-    [trying('inProgress')],
-    [...tries(['Coder', 'Coder 2'], 1, 5), ...tries(['Coder 3', 'Coder 4'], 6, undefined, 2)],
-    {
-      merges: [taken('Coder', 'interrupted', tried(70, 1, 4)), taken('Coder 2', 'applied', tried(84, 1, 4))],
-    },
-  )
-  expect(mapOf(state).box(2)).toMatchObject({ line: 'Round 2 of 4, best 84' })
-  expect(
-    mapOf(state)
-      .box(2)
-      .tries.map(one => one.name),
-  ).toEqual(['Coder 3', 'Coder 4'])
 })

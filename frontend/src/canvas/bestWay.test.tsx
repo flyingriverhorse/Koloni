@@ -1,0 +1,373 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { type Node, type NodeProps, Position, ReactFlowProvider } from '@xyflow/react'
+import { expect, test, vi } from 'vitest'
+import type { Agent, Merge, View } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
+import { agent, convState, fileChange, run, userMessage } from '../test-fixtures'
+import { type CrewData, crewsOf, placesOf } from './bestWay'
+import { CrewNode } from './CrewNode'
+import { type Direction, crosses, layoutGraph } from './layout'
+import { at, finding, handed, mapOf, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
+import { mapSize } from './planLayout'
+import { NodeActions } from './toggleGroup'
+
+const way = (name: string, from: number, to?: number, over: Partial<Agent> = {}) =>
+  worker(name, null, from, to, { try_round: 1, ...over })
+const measured = (score: number | null, more: Partial<NonNullable<Merge['taken']>['tried']> = {}) =>
+  ({ waits: false, tried: { score, round: 1, rounds: 3, ...more } }) as NonNullable<Merge['taken']>
+const takenIn = (id: string, minute: number, tried = measured(null)): Merge => ({
+  ...taken(id, 'applied', tried),
+  decided_at: at(minute),
+})
+
+/** A request with no list of steps: its Orchestrator, at work, and those it opened. */
+const noPlan = (agents: Agent[], over: Partial<ConvState> = {}) =>
+  convState({
+    runs: [run('w', 'running', { started_at: at(0) })],
+    messages: [userMessage('w', 'Two ways, take the best')],
+    agents: [agent('w'), ...agents],
+    ...over,
+  })
+
+const crewsIn = ({ nodes }: ReturnType<typeof mapOf>) => nodes.filter(node => node.kind === 'crew')
+/** Of each row under the boxes: its round, what its frame says, and each box as it reads. */
+const read = (state: ConvState) =>
+  crewsIn(mapOf(state)).map(({ data }) => {
+    const { round, note, team } = data as CrewData
+    const said = team.map(({ name, way: mark, look }) =>
+      [name, mark?.score, mark?.taken && 'taken', mark?.why, mark?.left && 'left', look === 'lost' && 'lost']
+        .filter(Boolean)
+        .join(' '),
+    )
+    return [round, note, ...said]
+  })
+/** "W>0", "0>1", "2>G": every line between the boxes, a row of ways by its place. */
+const linesOf = ({ edges }: ReturnType<typeof mapOf>) => {
+  const name = (id: string) => (id === 'agent:w' ? 'W' : id === 'goal:w' ? 'G' : id.replace(/^(step|crew):w:/, '$1 '))
+  return edges.filter(e => e.step).map(e => `${name(e.source)} ${e.step === 'done' ? '>' : '..'} ${name(e.target)}`)
+}
+
+test('a job of no ways has no frame, whoever looks at it, and a request of no list is drawn as it was', () => {
+  const plain = [worker('Coder', 1, 1, 3), worker('Tester', 1, 4, 5, { role_name: 'Tester', findings: [finding()] })]
+  const listed = mapOf(planWork([shows([row(1, 'inProgress'), row(2), row(3)])], plain))
+  expect(crewsIn(listed)).toEqual([])
+  expect(listed.box(1).team.map(one => [one.name, one.way])).toEqual([
+    ['Coder', undefined],
+    ['Tester', undefined],
+  ])
+  const { nodes } = mapOf(noPlan(plain.map(one => ({ ...one, step: null }))))
+  expect(nodes.map(node => node.kind)).toEqual(['request', 'agent', 'agent', 'agent'])
+})
+
+test('with no plan: a frame under the Orchestrator, a box for each way, its score once there is one', () => {
+  const both = [way('Coder', 1), way('Coder 2', 1)]
+  const begun = mapOf(noPlan(both))
+  expect(read(noPlan(both))).toEqual([[1, '', 'Coder', 'Coder 2']])
+  expect(linesOf(begun)).toEqual(['W > crew 0'])
+  expect(begun.nodes.map(node => node.kind)).toEqual(['request', 'agent', 'crew'])
+  expect(begun.nodes[1].data).toMatchObject({ job: '2 ways in 1 round' })
+  // One is measured, the other works on: nothing is taken, and nobody says none was.
+  const one = noPlan([way('Coder', 1, 5), both[1]], {
+    merges: [taken('Coder', 'interrupted', measured(78, { before: 91 }))],
+  })
+  expect(read(one)).toEqual([[1, 'before 91', 'Coder 78', 'Coder 2']])
+})
+
+test('the one taken says why, the other is left; one that failed says so and stays; a Tester stands outside, after them', () => {
+  const state = noPlan(
+    [
+      way('Coder', 1, 5),
+      way('Coder 2', 1, 6),
+      way('Coder 3', 1, 3, { status: 'failed', error: 'boom' }),
+      worker('Tester', null, 8, 9, { role_name: 'Tester', findings: [] }),
+    ],
+    {
+      merges: [
+        taken('Coder', 'interrupted', measured(78, { before: 91 })),
+        takenIn('Coder 2', 7, measured(80, { before: 91, why: 'lighter' })),
+      ],
+    },
+  )
+  expect(read(state)).toEqual([
+    [1, 'before 91', 'Coder 78 left', 'Coder 2 80 taken lighter', 'Coder 3 lost'],
+    [null, '', 'Tester'],
+  ])
+  expect(linesOf(mapOf(state))).toEqual(['W > crew 0', 'crew 0 > crew 1'])
+  expect(crewsIn(mapOf(state)).map(node => (node.data as CrewData).joins)).toEqual([true, false])
+  // Taken by the user, with no reason and no score on record: nothing is made up.
+  const bare = noPlan([way('Coder', 1, 5), way('Coder 2', 1, 6)], {
+    merges: [{ ...takenIn('Coder', 7), taken: null }],
+  })
+  expect(read(bare)).toEqual([[1, '', 'Coder taken', 'Coder 2 left']])
+})
+
+test('a later round is a frame of its own under the first, and begins with what that one left; one sent back opens none', () => {
+  const second = [way('Coder 3', 10, 14, { try_round: 2 }), way('Coder 4', 10, undefined, { try_round: 2 })]
+  const merges = [
+    taken('Coder', 'interrupted', measured(70, { before: 62 })),
+    takenIn('Coder 2', 7, measured(74, { before: 62 })),
+    taken('Coder 3', 'interrupted', measured(85, { round: 2, before: 62 })),
+  ]
+  const state = noPlan([way('Coder', 1, 5), way('Coder 2', 1, 6), worker('Mender', null, 8, 9), ...second], { merges })
+  expect(read(state)).toEqual([
+    [1, 'before 62', 'Coder 70 left', 'Coder 2 74 taken'],
+    [null, '', 'Mender'],
+    [2, 'before 74', 'Coder 3 85', 'Coder 4'],
+  ])
+  expect(mapOf(state).nodes.find(node => node.id === 'agent:w')!.data).toMatchObject({ job: '4 ways in 2 rounds' })
+  // What it left is not known where it was not measured: the score before the first is not the second's.
+  const blind = state.merges.map(card => (card.agent_id === 'Coder 2' ? takenIn('Coder 2', 7) : card))
+  expect(read({ ...state, merges: blind })[2][1]).toBe('')
+  // The one taken goes on in the next answer, to mend: the same box, in its own round.
+  const on = way('Coder 2 on', 20, undefined, {
+    continues_id: 'Coder 2',
+    try_round: null,
+    run_id: 'x',
+    parent_agent_id: 'x',
+  })
+  const next = {
+    ...state,
+    runs: [
+      { ...state.runs[0], status: 'completed' as const },
+      run('x', 'running', { woken: 'report', woken_by: 'w' } as never),
+    ],
+    agents: [...state.agents, agent('x'), on],
+  }
+  expect(read(next).map(([round, , ...names]) => [round, names.length])).toEqual([
+    [1, 2],
+    [null, 1],
+    [2, 2],
+  ])
+  expect(read(next)[0]).toContain('Coder 2 on 74 taken')
+})
+
+test('none was taken is said once the round is over, never while the Orchestrator may still choose', () => {
+  const both = [way('Coder', 1, 5), way('Coder 2', 1, 6)]
+  const merges = [
+    taken('Coder', 'interrupted', measured(78, { before: 91 })),
+    taken('Coder 2', 'interrupted', measured(74, { before: 91 })),
+  ]
+  expect(read(noPlan(both, { merges }))).toEqual([[1, 'before 91', 'Coder 78', 'Coder 2 74']])
+  const over = { runs: [run('w', 'completed')], merges }
+  expect(read(noPlan(both, over))).toEqual([[1, 'before 91 · none taken', 'Coder 78 left', 'Coder 2 74 left']])
+  // With nothing on record that could be taken - plans that were only written -, it is not known.
+  expect(read(noPlan(both, { runs: [run('w', 'completed', { plan_turn: true })] }))).toEqual([
+    [1, 'plans', 'Coder', 'Coder 2'],
+  ])
+})
+
+const planned = (n: number, first: 'inProgress' | 'completed', more: Agent[] = [], over: Partial<ConvState> = {}) =>
+  planWork(
+    [shows([row(1, first), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [2] })])],
+    [way('Coder', 1, 5, { step: 1 }), way('Coder 2', 1, 6, { step: n }), ...more],
+    {
+      merges: [taken('Coder', 'interrupted', measured(78)), takenIn('Coder 2', 7, measured(80, { why: 'lighter' }))],
+      ...over,
+    },
+  )
+
+test('with a plan: under the step they were opened for, before those that wait for it; its steps stay as they are', () => {
+  const state = planned(1, 'completed', [worker('Tester', 2, 8, undefined, { role_name: 'Tester' })], {
+    fileChanges: ['Coder', 'Coder 2'].map((id, i) =>
+      fileChange(id, 'w', { agent_id: id, path: `${i}.py`, status: 'in_copy', additions: 5 + i }),
+    ),
+  })
+  const map = mapOf(state)
+  expect(map.boxes.map(box => box.name)).toEqual(['Step 1', 'Step 2', 'Step 3'])
+  expect(linesOf(map)).toEqual(['step 1 > crew 0', 'W > step 1', 'crew 0 > step 2', 'step 2 .. step 3'])
+  expect([map.box(1).team, map.box(1).more]).toEqual([[], 0])
+  // The step came to what the one taken did, which its box says already.
+  expect(map.box(1).line).toMatch(/^1 file, \+6 /)
+  expect(map.box(1).said).toBe('')
+  expect(map.box(2).team.map(one => one.name)).toEqual(['Tester'])
+  // One opened for the same step after them stands under their frame.
+  const looked = planned(1, 'inProgress', [worker('Tester', 1, 8, undefined, { role_name: 'Tester' })])
+  expect(read(looked).map(([round, , ...names]) => [round, names.length])).toEqual([
+    [1, 2],
+    [null, 1],
+  ])
+  expect(linesOf(mapOf(looked))).toContain('crew 1 .. step 2')
+  expect(mapOf(planned(1, 'completed', [], { merges: [] })).box(1).line).toBe('None taken')
+})
+
+test('a plan that has a step for each way: one frame still, under both', () => {
+  const steps = [
+    row(1, 'completed', { after: [] }),
+    row(2, 'completed', { after: [] }),
+    row(3, 'pending', { after: [1, 2] }),
+  ]
+  const state = { ...planned(2, 'completed'), toolCalls: [shows(steps)] }
+  expect(read(state)).toEqual([[1, '', 'Coder 78 left', 'Coder 2 80 taken lighter']])
+  expect(linesOf(mapOf(state)).sort()).toEqual([
+    'W > step 1',
+    'W > step 2',
+    'crew 0 > step 3',
+    'step 1 > crew 0',
+    'step 2 > crew 0',
+  ])
+  // One of them waits for the other: no line goes back up.
+  const chained = [
+    row(1, 'completed', { after: [] }),
+    row(2, 'completed', { after: [1] }),
+    row(3, 'pending', { after: [2] }),
+  ]
+  expect(linesOf(mapOf({ ...state, toolCalls: [shows(chained)] })).sort()).toEqual([
+    'W > step 1',
+    'crew 0 > step 3',
+    'step 1 > crew 0',
+    'step 1 > step 2',
+    'step 2 > crew 0',
+  ])
+})
+
+test('a plan that waits comes after the ways that wrote it', () => {
+  const base = planWaits([row(1), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [2] })])
+  const state = { ...base, agents: [...base.agents, way('Coder', 1, 5), way('Coder 2', 1, 6)] }
+  state.runs = [{ ...state.runs[0], plan_turn: true }]
+  expect(read(state)).toEqual([[1, 'plans', 'Coder', 'Coder 2']])
+  expect(linesOf(mapOf(state)).slice(0, 2)).toEqual(['W > crew 0', 'crew 0 .. step 1'])
+})
+
+test('two jobs of one request, both of a first round, are two frames once one of the first was taken', () => {
+  const one = { step: 0, run: 'w', from: at(1), to: at(3), round: 1, taken: null }
+  const all = [
+    { ...one, id: 'a' },
+    { ...one, id: 'b', taken: at(4) },
+    { ...one, id: 'c', from: at(5) },
+  ]
+  expect(crewsOf(all).map(crew => crew.ids)).toEqual([['a', 'b'], ['c']])
+  // None taken, in another answer: after all of the first were over.
+  const later = all.map(each => ({ ...each, taken: null, run: each.id === 'c' ? 'x' : 'w' }))
+  expect(crewsOf(later).map(crew => crew.ids)).toEqual([['a', 'b'], ['c']])
+  // Opened one after another in one answer they are one round.
+  expect(crewsOf(all.map(each => ({ ...each, taken: null }))).map(crew => crew.ids)).toEqual([['a', 'b', 'c']])
+})
+
+const lookedAt = (state: (agents: Agent[], over: Partial<ConvState>) => ConvState, step: number | null) =>
+  state(
+    [
+      way('Coder', 1, undefined, { step }),
+      way('Coder 2', 1, 6, { step }),
+      worker('Tester', step, 8, 9, { role_name: 'Tester', findings: [finding(), finding()] }),
+      worker('Helper', step, 2, 3, { parent_agent_id: 'Coder 2', depth: 2 }),
+    ],
+    {
+      merges: [takenIn('Coder', 7, measured(80, { why: 'It leaves the old notes as they are, and is far lighter' }))],
+      fileChanges: [fileChange('f', 'w', { agent_id: 'Coder' })],
+      channelMessages: handed(['w', 'Tester', 'task'], ['Tester', 'w', 'report'], ['w', 'Coder', 'message']),
+    },
+  )
+const inPlan = (agents: Agent[], over: Partial<ConvState>) =>
+  planWork(
+    [shows([row(1, 'inProgress'), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [1] })])],
+    agents,
+    over,
+  )
+
+test.each<[Direction, number, string]>([
+  ['down', 5, 'no plan'],
+  ['down', 1, 'no plan'],
+  ['right', 5, 'no plan'],
+  ['down', 5, 'a plan'],
+  ['down', 1, 'a plan'],
+  ['right', 5, 'a plan'],
+])(
+  'going %s, %i in a row, %s: nothing on another, and what a Tester found leads to the box of the way',
+  (direction, columns, plan) => {
+    const { nodes, edges } = mapOf(plan === 'no plan' ? lookedAt(noPlan, null) : lookedAt(inPlan, 1))
+    const layout = layoutGraph(nodes, edges, direction, columns)
+    const boxes = nodes.map(node => ({
+      id: node.id,
+      ...layout.positions[node.id],
+      ...(layout.sizes[node.id] ?? (node.kind === 'step' ? mapSize(node) : { width: 220, height: 80 })),
+    }))
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1))
+        expect(
+          a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height,
+          `${a.id} on ${b.id}`,
+        ).toBe(false)
+    for (const edge of edges.filter(one => one.step))
+      layout.trunks[edge.id].slice(1).forEach((to, i) => {
+        const from = layout.trunks[edge.id][i]
+        for (const box of boxes)
+          expect(crosses({ x1: from.x, y1: from.y, x2: to.x, y2: to.y }, [box]), `${edge.id} through ${box.id}`).toBe(
+            false,
+          )
+      })
+    const inner = crewsIn({ nodes } as never).flatMap(node =>
+      placesOf(node.data as CrewData, direction === 'down').boxes.map(box => ({
+        ...box,
+        x: box.x + layout.positions[node.id].x,
+        y: box.y + layout.positions[node.id].y,
+      })),
+    )
+    expect(inner.map(box => box.id)).toEqual(['Coder', 'Coder 2', 'Helper', 'Tester'])
+    const found = edges.filter(one => one.findings !== undefined)
+    expect(found.map(one => [one.findings, one.active, one.ends])).toEqual([[2, true, ['Tester', 'Coder']]])
+    const line = layout.trunks[found[0].id]
+    const [tester, coder] = ['Tester', 'Coder'].map(id => inner.find(box => box.id === id)!)
+    const edgeOf = (box: typeof coder) =>
+      direction === 'down'
+        ? { x: box.x + box.width, y: box.y + box.height / 2 }
+        : { x: box.x + box.width / 2, y: box.y + box.height }
+    expect([line[0], line.at(-1)]).toEqual([edgeOf(tester), edgeOf(coder)])
+    // ...past the other ways, through none of them.
+    line.slice(1).forEach((to, i) => {
+      expect(crosses({ x1: line[i].x, y1: line[i].y, x2: to.x, y2: to.y }, inner)).toBe(false)
+    })
+  },
+)
+
+test('what a way made stands under its frame where no step has a panel for it', () => {
+  const made = {
+    id: 'v',
+    agent_id: 'Coder',
+    run_id: 'w',
+    path: 'out/a.html',
+    kind: 'page',
+    note: null,
+  } as unknown as View
+  const { nodes, edges } = mapOf(noPlan([way('Coder', 1, 5), way('Coder 2', 1)]), [made])
+  const card = nodes.find(node => node.kind === 'shared')!
+  expect(edges.find(e => e.target === card.id)?.source).toBe('crew:w:0')
+  const { positions, sizes } = layoutGraph(nodes, edges, 'down', 5)
+  expect(positions[card.id].y).toBeGreaterThan(positions['crew:w:0'].y + sizes['crew:w:0'].height)
+})
+
+test('the frame says its round and the score before; each box its own, is read whole and opens the agent', () => {
+  const state = noPlan([way('Coder', 1, 5), way('Coder 2', 1, 6), worker('Tester', null, 8)], {
+    merges: [
+      taken('Coder', 'interrupted', measured(78.333333, { before: 91 })),
+      takenIn('Coder 2', 7, measured(80, { before: 91, why: 'lighter' })),
+    ],
+  })
+  const openAgent = vi.fn()
+  render(
+    <ReactFlowProvider>
+      <NodeActions.Provider value={{ openAgent }}>
+        {crewsIn(mapOf(state)).map(({ id, data }) => (
+          <CrewNode
+            key={id}
+            {...({ data, sourcePosition: Position.Bottom } as unknown as NodeProps<
+              Node<CrewData & Record<string, unknown>>
+            >)}
+          />
+        ))}
+      </NodeActions.Provider>
+    </ReactFlowProvider>,
+  )
+  const frame = within(screen.getByRole('group', { name: 'Best way · round 1' }))
+  expect(frame.getByText('Best way · round 1')).toBeVisible()
+  expect(frame.getByText('before 91')).toBeVisible()
+  const [left, best] = frame.getAllByRole('button')
+  expect(left).toHaveClass('way-left')
+  expect(left).toHaveTextContent('Score 78.33')
+  expect(best).toHaveClass('way-taken')
+  expect(best).toHaveTextContent(/Score 80.*Taken: lighter/)
+  const tester = screen.getByRole('button', { name: /Tester/ })
+  expect(tester.closest('.way-frame')).toBeNull()
+  expect(tester).not.toHaveTextContent(/Score|Taken/)
+  fireEvent.click(left)
+  expect(openAgent).toHaveBeenCalledWith('Coder')
+})

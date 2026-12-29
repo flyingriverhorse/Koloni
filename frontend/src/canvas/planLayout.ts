@@ -1,3 +1,4 @@
+import { type CrewData, placesOf } from './bestWay'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { CARD_STEP, type Direction, type Layout, blockSize } from './layout'
 import type { GoalData, StepData } from './planMap'
@@ -59,7 +60,9 @@ interface Box {
 /** A corner of a line: along the work, and across it. */
 type Corner = [main: number, cross: number]
 
-export const isMap = (nodes: GraphNode[]) => nodes.some(node => node.kind === 'step')
+/** One that stands in a row of the map: a step, or those opened side by side for one. */
+export const inRow = ({ kind }: GraphNode) => kind === 'step' || kind === 'crew'
+export const isMap = (nodes: GraphNode[]) => nodes.some(inRow)
 
 /** How big the box of a step, or of when it is done, is: as measured (`size`), before that by its words. */
 export function mapSize(node: GraphNode): Size {
@@ -67,12 +70,11 @@ export function mapSize(node: GraphNode): Size {
   if (node.kind === 'goal') {
     return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
   }
-  const { name, said, tries, more } = node.data as StepData
+  const { name, said, more } = node.data as StepData
   const lines = (text: string, most: number, at = 2) => Math.min(at, Math.ceil(text.length / most))
-  const rows = tries.length + (more ? 1 : 0)
   return {
     width: STEP_W,
-    height: 24 + lines(name, 32, 4) * 19 + rows * 20 + lines(said, 38) * 18 + crewOf(node),
+    height: 24 + lines(name, 32, 4) * 19 + (more ? 20 : 0) + lines(said, 38) * 18 + crewOf(node),
   }
 }
 
@@ -142,6 +144,12 @@ export function planLayout(
   const all = [...rows.flat(), ...before, ...behind]
   const around = [[top, ...behind], ...rows.slice(1)]
   const at = new Map(all.map(box => [box.id, box]))
+  const within = new Map(nodes.map(node => [node.id, boxesIn(node, at.get(node.id), down)]))
+  const each = around.map(row => row.flatMap(box => within.get(box.id) ?? [box]))
+  const endAt = (box: Box, agent?: string) => {
+    const boxes = within.get(box.id) ?? [box]
+    return boxes.find(one => one.id === agent) ?? boxes[0]
+  }
   const start = Math.min(...all.map(box => box.cross))
   const point = ([along, across]: Corner): Point =>
     down ? { x: across - start, y: along + head } : { x: along, y: across - start }
@@ -151,7 +159,7 @@ export function planLayout(
     if (!from || !to) continue
     const way =
       edge.findings !== undefined
-        ? wayBack(around, from, to)
+        ? wayBack(each, endAt(from, edge.ends?.[0]), endAt(to, edge.ends?.[1]))
         : edge.step
           ? wayOn(rows, inGap, railOf(edges, edge), from, to)
           : from.main < 0
@@ -173,6 +181,20 @@ export function planLayout(
     groups: [],
     trunks,
   }
+}
+
+/** The boxes of those side by side, each for itself: a line back leads to one of them. */
+function boxesIn(node: GraphNode, place: Box | undefined, down: boolean): Box[] | undefined {
+  if (node.kind !== 'crew' || !place) return undefined
+  const { boxes } = placesOf(node.data as CrewData, down)
+  const last = Math.max(...boxes.map(box => (down ? box.x : box.y)))
+  return boxes.map(({ id, x, y, width, height }) => {
+    const [main, cross, long, wide] = down ? [y, x, height, width] : [x, y, width, height]
+    // (To the edge of their frame, for the last of them.)
+    const back = cross === last ? place.wide - cross - wide : 0
+    const at = { main: place.main + main, cross: place.cross + cross }
+    return { id, ...at, long, wide, own: long, foot: 0, aside: 0, back, past: 0 }
+  })
 }
 
 interface Card {
@@ -201,8 +223,8 @@ function hang(
 
 /** The steps' rows, each broken where more would stand side by side than have room, and in the order of what they wait for. */
 function rowsOf(nodes: GraphNode[], edges: GraphEdge[], most: number, boxOf: (node: GraphNode) => Box): Box[][] {
-  const steps = nodes.filter(node => node.kind === 'step')
-  const rowOf = (node: GraphNode) => (node.data as StepData).row
+  const steps = nodes.filter(inRow)
+  const rowOf = (node: GraphNode) => (node.data as StepData | CrewData).row
   const place = new Map<string, number>()
   const rows: Box[][] = []
   for (const row of [...new Set(steps.map(rowOf))].sort((a, b) => a - b)) {
