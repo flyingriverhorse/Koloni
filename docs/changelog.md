@@ -6,6 +6,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+
 ## [0.2.4] - 2026-12-29
 
 ### Added

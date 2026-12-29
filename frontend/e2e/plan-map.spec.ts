@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
-import { answerAsk, contrasts, messageBox, middleTabs, openFreshConversation, putAppBack, shot } from './helpers'
+import { OWN, answerAsk, contrasts, messageBox, middleTabs, openFreshConversation, putAppBack, shot } from './helpers'
 import { letMapOn } from './plan-map.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -46,6 +46,8 @@ for (const theme of ['light', 'dark'] as const)
     letMapOn(0)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page, { root: mkdtempSync(path.join(os.tmpdir(), 'koloni-map-')) })
+    // (Seven agents work on it.)
+    expect((await page.request.patch('/api/settings', { headers: OWN, data: { spawn_max_agents: 9 } })).ok()).toBe(true)
     const chat = page.getByRole('region', { name: 'Chat' })
     const canvas = page.locator('.canvas-flow')
     const step = (n: number) => canvas.locator(`.react-flow__node-step[data-id$=":${n}"]`)
@@ -133,6 +135,13 @@ for (const theme of ['light', 'dark'] as const)
     await expect(step(3)).toContainText('Asks: May a guest keep one?', { timeout: 30_000 })
     await expect(step(2)).toContainText('Left out: My account has such a page')
     await expect(step(7)).toContainText('For a Coder, after 3. Added on the way')
+    // The one that step 4's Coder opened hangs under that Coder, a little further in.
+    const crew = step(4).locator('.step-agent')
+    await expect(crew.nth(1)).toContainText(/Tester.*The receipt holds/, { timeout: 20_000 })
+    // (Both at once: the view may be on its way.)
+    const [over, under] = await crew.evaluateAll(all => all.map(one => one.getBoundingClientRect().toJSON() as DOMRect))
+    expect(under.top).toBeGreaterThan(over.bottom)
+    expect(under.left).toBeGreaterThan(over.left + 10)
     // What the agent of step 4 made is in the step's panel: no card on the map.
     await expect(canvas.locator('.react-flow__node-shared')).toHaveCount(0)
     await step(4).locator('.plan-step').click()

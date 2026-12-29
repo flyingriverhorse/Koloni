@@ -107,12 +107,22 @@ const AGENTS = {
     [['ask_user', { question: 'May a guest keep one?', options: ['Yes', 'No'] }], write('checkout.py', 58)],
     'One can be picked.',
   ],
-  4: [2, [write('receipt.py', 12), write('receipt.html', 9)], 'The receipt shows it.'],
+  // (It opens one of its own.)
+  4: [
+    2,
+    [
+      write('receipt.py', 12),
+      write('receipt.html', 9),
+      ['spawn_agent', { role: 'Tester', task: 'Try the receipt (map 9)', background: false }],
+    ],
+    'The receipt shows it.',
+  ],
   6: [
     0,
     [],
     'Two things on the receipt.\n\n## Findings\n- a long street is cut | kind: code | role: Coder\n- the city is missing | kind: code | role: Coder',
   ],
+  9: [0, [], 'The receipt holds.'],
   8: [5, [write('receipt.py', 19)], 'Both are mended.'],
 }
 

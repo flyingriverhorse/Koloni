@@ -1,6 +1,6 @@
 import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import { type ReactNode, useContext } from 'react'
+import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
 import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
@@ -31,13 +31,20 @@ export function Took({ since, until }: { since: string; until: string | null }) 
   return <span className="step-time">{took((until ? Date.parse(until) : now) - Date.parse(since))}</span>
 }
 
-/** An agent of a step, hanging under it: pressed, its window. */
-function StepAgent({ agent }: { agent: Worker }) {
+/** How far over a box the line it hangs on begins: at the foot of the one it hangs under, or at the last beside it. */
+function hangsFrom(team: Worker[], at: number): number {
+  const beside = team.findLastIndex((one, i) => i < at && one.under <= team[at].under)
+  return beside < 0 || team[beside].under < team[at].under ? 10 : (at - beside) * CREW - 22
+}
+
+/** An agent of a step, hanging under it or under the one of them that opened it: pressed, its window. */
+function StepAgent({ agent, up }: { agent: Worker; up: number }) {
   const { openAgent } = useContext(NodeActions)
   return (
     <button
       type="button"
       className={`step-agent step-agent-${agent.look}`}
+      style={{ '--up': `${up}px`, '--under': agent.under } as CSSProperties}
       onClick={event => {
         event.stopPropagation() // (not a press on the step)
         openAgent?.(agent.id)
@@ -151,8 +158,8 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
       </button>
       {team.length > 0 && (
         <div className="step-crew">
-          {team.map(one => (
-            <StepAgent key={one.id} agent={one} />
+          {team.map((one, i) => (
+            <StepAgent key={one.id} agent={one} up={hangsFrom(team, i)} />
           ))}
           <Back team={team} back={back} />
         </div>

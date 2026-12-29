@@ -31,7 +31,16 @@ const step = (over: Partial<StepData>) => {
 const shown = (over: Partial<StepData>) => render(step(over))
 const LONG =
   'A page to add an address, to change it and to take it away again, for guests and for those who are signed in too'
-const coder = { id: 'a', name: 'Coder', model: null, since: null, until: null, line: 'Reads', look: 'run' as const }
+const coder = {
+  id: 'a',
+  name: 'Coder',
+  model: null,
+  since: null,
+  until: null,
+  line: 'Reads',
+  look: 'run' as const,
+  under: 0,
+}
 
 test('a long name is whole under the pointer, and to who hears the page', () => {
   shown({ name: LONG, look: 'run', running: true, line: 'Reads', said: '', team: [coder] })
@@ -76,6 +85,23 @@ test('a step’s agents are boxes of their own under it: pressed, their window o
   fireEvent.click(second)
   expect(openAgent.mock.calls).toEqual([['Coder 2']])
   expect(pressed).not.toHaveBeenCalled()
+})
+
+test('one an agent opened stands further in, on a line from that one’s foot; the next beside it hangs on the last beside it', () => {
+  const { container } = shown({
+    team: [0, 1, 2, 1, 0].map((under, i) => ({ ...coder, id: `a${i}`, name: `A${i}`, under })),
+  })
+  const styles = Array.from(container.querySelectorAll<HTMLElement>('.step-agent'), one => [
+    one.style.getPropertyValue('--under'),
+    one.style.getPropertyValue('--up'),
+  ])
+  expect(styles).toEqual([
+    ['0', '10px'],
+    ['1', '10px'],
+    ['2', '10px'],
+    ['1', '94px'],
+    ['0', '210px'],
+  ])
 })
 
 test('what one of a step’s agents found and to whom it went back is said at its box, moving while it is mended', () => {
