@@ -38,16 +38,17 @@ _ESCAPES = ("\\", "`", "${", "$'", '$"', "$(")
 
 
 @functools.lru_cache(maxsize=256)  # (one decision reads a line many times; bounded)
-def hidden(line: str) -> str:
+def hidden(line: str, paths: bool = False) -> str:
     """`line` with what joins commands (`;` `&` `|` a line's end) made a stand-in where it is text
     in quotes - in sh's reading and in PowerShell's both (its literal here-strings `@'...'@` text
     too), so neither shell runs a command there: `git log --format="%an | %cn"` is one stage; one
     either reading has outside quotes stays (`"$(a | b)"` is a pipe to both). A line
     holding what neither reading follows - an escape, a comment, an unclosed quote or bracket,
-    `_UNFOLLOWED`, `_ESCAPES` - is given back as it is: split blind to quotes, as before.
+    `_UNFOLLOWED`, `_ESCAPES` - is given back as it is: split blind to quotes, as before. `paths`:
+    a path's backslash is no escape (`_path_readings`): for what the judge is told alone.
     shortcut: a CLI that runs its lines in cmd.exe, where `'` is no quote, is not read so (none is
     measured to); read a third reading if one is."""
-    if (readings := _readings(line)) is None:
+    if (readings := _path_readings(line) if paths else _readings(line)) is None:
         return line
     sh, ps = readings
     return "".join(
@@ -89,6 +90,12 @@ def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
         return None
     sh, ps = _quoted(line, False), _quoted(line, True)
     return None if sh is None or ps is None else (sh, ps)
+
+
+def _path_readings(line: str) -> tuple[list[bool], list[bool]] | None:
+    """`_readings` of a line, a path's backslashes (`_PATH_SLASH`) read as `/` where they are in
+    the way: they stand before neither a quote, a join nor a line's end, so they move none."""
+    return _readings(line) or _readings(_PATH_SLASH.sub(lambda run: "/" * len(run[0]), line))
 
 
 # G35: `| Where-Object { $_.X -notmatch '<re>' }` (or `where`, `?`; -notlike; G46: -notin,
@@ -139,8 +146,7 @@ def filtered_out(line: str) -> str:
     words name no file (`commands._path_parts`, `commands._reasons`). A path's backslash elsewhere
     on the line is read as `unseen_join` reads it (`.\\src`): one before a quote, a join or a
     line's end is not followed."""
-    readings = _readings(line) or _readings(_PATH_SLASH.sub(lambda run: "/" * len(run[0]), line))
-    if readings is None:
+    if (readings := _path_readings(line)) is None:
         return line
     sh, ps = readings
 
@@ -167,12 +173,12 @@ def filtered_out(line: str) -> str:
     return _FILTER.sub(lambda found: found[1] + "''" if plain(found) else found[0], line)
 
 
-def flat(line: str) -> str:
+def flat(line: str, paths: bool = False) -> str:
     """`line` with a bracket, an `@` and a `<` made a `_` where both readings hold it in quotes:
     there it opens nothing (`Select-String "^(a|b)"`). So is a `$` where no double quote stands on
     the line, in which one is a variable (`Select-String 'ok$'`). As it is where one is not
-    followed."""
-    if (readings := _readings(line)) is None:
+    followed (`paths`: as in `hidden`)."""
+    if (readings := _path_readings(line) if paths else _readings(line)) is None:
         return line
     sh, ps = readings
     opens = "(){}@<" if re.search('["\u201c-\u201e]', line) else "(){}@<$"

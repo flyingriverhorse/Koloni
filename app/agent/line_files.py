@@ -3,6 +3,7 @@ auto's judge is shown of them (`RiskJudgeMixin`) and what a line's key holds - o
 `app.agent.risk_judge_mixin`."""
 
 import hashlib
+import json
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -11,10 +12,12 @@ from typing import NamedTuple
 from sqlalchemy import func, literal_column, select
 
 from app import git
+from app.agent.ctx import Ctx
 from app.checked import ledger, proof
-from app.db.models import Conversation, FileChange, Run
+from app.db.models import Conversation, FileChange, Run, ToolCall
 from app.judge import risk_judge
-from app.shell import commands, planted
+from app.judge.outside_read import TEMP_NAMES
+from app.shell import command_facts, commands, planted
 from app.shell.commands import (
     _INTERPRETER,
     _SHELLS,
@@ -231,27 +234,35 @@ def _sees_python_path(command: str, in_copy: bool) -> bool:
     return True
 
 
-def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
+def _said(root: Path, path: Path) -> str:
+    """A file's path as it is said: from `root`, or whole where it is not in it."""
+    home = root.resolve()
+    return (path.relative_to(home) if path.is_relative_to(home) else path).as_posix()
+
+
+def _named_file(root: Path, command: str, cwd: str, temp: bool = False) -> tuple[Path | None, bool]:
     """The file `command` (run in `cwd` of `root`: the project, or a copy of it) runs as its
     program (`_files`: `node x.js`, `node x`, `python -m x`, `./x.sh`, `bash x.sh`, `powershell
     -File x.ps1`, `.\\x`, the first word of a shell's code, make's Makefile, a Dockerfile, a
     package.json), its full path - the first that is a file in `root` -, and whether it is all
     of what the line runs (`_Files.exact`). (None, False): none found - and, never looked up, where
-    `cwd` or the name is a share's or a device's (`far_or_device`: a share would be dialled)."""
+    `cwd` or the name is a share's or a device's (`far_or_device`: a share would be dialled).
+    `temp`: one in this machine's temporary folder too."""
     # (`node x.js; npm test`: the `;` touches the name)
     words = [word.rstrip(";").strip("'\"") for word in _words(command)]
     words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
     names, exact = _files(words) if words else _NONE
     if any(map(far_or_device, [cwd, *names])):
         return None, False
-    home = root.resolve()
+    homes = [root.resolve()]
+    homes += [Path(place).resolve() for place in _temp_places()] if temp else []
     for name in names:
         try:
             path = (root / cwd / name).resolve()
             # (by its own spelling: on macOS's case-blind disk `makefile` would find Makefile)
             if (
                 name
-                and path.is_relative_to(home)
+                and any(map(path.is_relative_to, homes))
                 and path.is_file()
                 and path.name in os.listdir(path.parent)
             ):
@@ -260,6 +271,12 @@ def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
         except (OSError, ValueError):
             continue
     return None, False
+
+
+def _temp_places() -> list[str]:
+    """This machine's temporary folder, as the environment says it."""
+    said = [os.environ.get(name, "") for name in TEMP_NAMES]
+    return [one for one in said if os.path.isabs(one) and not far_or_device(one)]
 
 
 # The files a line's parts run that the judge is shown, at most (each its first PROGRAM_BYTES).
@@ -282,21 +299,26 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     each once: its part's words, the file, and whether a part KOLONİ does not know to only read
     stands before it or beside it (it may be another by the time it runs: the judge is told). None
     named like a secret. The look ends where which file a name is can no longer be known: after a
-    `cd`, a value or a name set, a block, a dot-sourced file, a `git switch` (`_ELSEWHERE`)."""
+    `cd`, a value or a name set, a block, a dot-sourced file, a `git switch` (`_ELSEWHERE`). One in
+    the temporary folder too, by its variable or not (`temp_known`)."""
     found: dict[Path, tuple[str, bool]] = {}
+    # (PowerShell and sh read `%TEMP%` as a folder of that name)
+    if "%" not in command or not (far_or_device(cwd) or any(Path(root, cwd).glob("%*%"))):
+        command = command_facts.temp_known(command)
     changed = False
-    for part in commands._CHAIN.split(hidden(_THROWN.sub(" ", command))):
+    for part in commands._CHAIN.split(hidden(_THROWN.sub(" ", command), True)):
         first, *stages = map(shown, part.split("|"))
         if not (whole := shown(part).strip()):
             continue
-        path = _named_file(root, first, cwd)[0]
-        beside = changed or any(not commands._filters(flat(stage)) for stage in stages)
-        if path and not is_secret(path.relative_to(root.resolve()).as_posix()):
+        path = _named_file(root, first, cwd, temp=True)[0]
+        beside = changed or any(not commands._filters(flat(stage, True)) for stage in stages)
+        if path and not is_secret(_said(root, path)):
             words, before = found.get(path, (" ".join(first.split()), False))
             if path in found or len(found) < MOST_SHOWN:
                 found[path] = (words, before or beside)
         lost = any(map(_ELSEWHERE.match, [first, *stages])) and not only_reads(whole)
-        lost = lost or bool(re.search(r"[{}()]", flat(whole)) or commands._RENAMES.search(whole))
+        blocks = re.search(r"[{}()]", flat(whole, True))
+        lost = lost or bool(blocks or commands._RENAMES.search(whole))
         if lost or path is not None and path.suffix.lower() == ".ps1":  # (run in this PowerShell)
             break
         changed = changed or not only_reads(whole)
@@ -395,6 +417,43 @@ def _agents(factory, cid: str, root: Path, path: Path) -> bool:
     return bool(planted.still_written(root, found))
 
 
+def _told(factory, ctx: Ctx, path: Path) -> bool:
+    """Whether a file outside the project is as this agent wrote it in the turn: all its text stands
+    in what one of its calls was handed (a here-string, a here-document, a file tool's text) - no
+    write there is on record. Any other's text is what a tool gave back, not shown.
+    shortcut: not one written in pieces, or in another encoding than UTF-8; add them if met."""
+    try:
+        if path.stat().st_size > MAX_WRITE_BYTES:
+            return False
+        text = path.read_text("utf-8-sig").strip()  # (its line ends read as `\n`)
+    except (OSError, ValueError):
+        return False
+    with factory() as session:
+        handed = session.scalars(
+            select(ToolCall.arguments)
+            .where(
+                ToolCall.run_id == ctx.run_id,
+                ToolCall.agent_id == ctx.agent_id,
+                ToolCall.status.in_(("succeeded", "failed")),
+                ~ToolCall.provider_call_id.startswith(proof.LISTED_CALL),  # (KOLONİ's)
+                func.length(ToolCall.arguments) >= len(text),
+            )
+            .order_by(literal_column("tool_calls.rowid").desc())
+            .limit(risk_judge.EARLIER)
+        ).all()
+    given = [one for said in handed for one in _texts(said)]
+    return bool(text) and any(text in one.replace("\r\n", "\n") for one in given)
+
+
+def _texts(arguments: str) -> list[str]:
+    """The texts a call was handed, as they were."""
+    try:
+        said = json.loads(arguments)
+    except ValueError:
+        return []
+    return [one for one in said.values() if isinstance(one, str)] if isinstance(said, dict) else []
+
+
 def _digest(path: Path) -> str:
     """The digest of all of a file ("" where it cannot be read: gone, say)."""
     try:
@@ -412,5 +471,4 @@ def _program_read(path: Path, root: Path) -> tuple[tuple[str, str, int], str]:
     with path.open("rb") as file:
         head = file.read(risk_judge.PROGRAM_BYTES)
     left = max(0, path.stat().st_size - len(head))
-    rel = path.relative_to(root.resolve()).as_posix()
-    return (rel, head.decode("utf-8", "replace"), left), _digest(path)
+    return (_said(root, path), head.decode("utf-8", "replace"), left), _digest(path)

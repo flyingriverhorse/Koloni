@@ -46,8 +46,9 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.own_data import as_shell_splits
+from app.shell.quoting import flat, hidden
 from app.shell.web_reach import reaches_network
-from app.workspace import INSTRUCTION_FILES
+from app.workspace import INSTRUCTION_FILES, far_or_device
 
 # The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "orders", "cut",
 # "written_cut") -
@@ -310,7 +311,7 @@ def line_facts(
     if _stops_by_name(plain):
         facts.append(("kills", KILLS))
     harmful = bool(harms(plain, False))
-    outside = _outside_facts(plain, harmful, roots)
+    outside = _outside_facts(plain if harmful else temp_known(plain), harmful, roots)
     if harmful:  # (as its old card said them: what is built first, then what is outside)
         found = _harmful(plain)
         built = [one for one in found if one[0] == "unread"]
@@ -485,6 +486,44 @@ def _inside(word: str, roots: Sequence[Path]) -> bool:
     here = os.path.normcase(os.path.normpath(read))
     tops = [os.path.normcase(os.path.normpath(one)).rstrip("\\/") for one in roots]
     return any(here == top or here.startswith(top + os.sep) for top in tops)
+
+
+# The temporary folder by its variable, at the start of a path: what a line's own environment holds.
+# shortcut: a read-only Codex's is another (`codex_own.temp_env`), PowerShell reads `%TEMP%` and
+# `$TMPDIR` as they stand: a file is shown only as the agent wrote it (`line_files.told`).
+_TEMP_READ = re.compile(
+    r"(?<![^\s\"])(?:(?i:\$env:(temp|tmp)|%(temp|tmp)%)|\$(TMPDIR)\b|\$\{(TMPDIR)\})(?=[\\/])"
+)
+# What may give one another value: any other word of theirs, an `env:` place worked out, .NET's
+# setter, a file or a text run in this shell.
+_TEMP_MOVED = re.compile(
+    r"(?i)(?<![\w.\\/-])(?:temp|tmp|tmpdir)(?![\w-])|env:\W|setenvironmentvariable"
+    r"|(?:^|[\s;&|({])(?:\.|source|eval|iex|invoke-expression)\s"
+)
+
+
+def temp_known(line: str) -> str:
+    """`line` with the temporary folder in place of its variable where a path starts with it, in no
+    single quotes: up to the end of the first command that does more than read, and as it is where
+    the line may set one (`_TEMP_MOVED`, a block)."""
+    if _TEMP_MOVED.search(_TEMP_READ.sub("", line)):
+        return line
+    read, start, end = hidden(line, True), 0, len(line)
+    for cut in re.finditer(r"&&|[|;&\r\n]", read):
+        if not only_reads(line[start : cut.start()]):
+            end = cut.start()
+            break
+        start = cut.end()
+    if re.search(r"[(){}`]", _TEMP_READ.sub("", flat(line, True)[:end])):
+        return line
+
+    def folder(found: re.Match) -> str:
+        place = os.environ.get(str(found[1] or found[2] or found[3] or found[4]).upper(), "")
+        before = line[: found.start()]
+        known = os.path.isabs(place) and not far_or_device(place) and not before.count("'") % 2
+        return place if known and (before.endswith('"') or " " not in place) else found[0]
+
+    return _TEMP_READ.sub(folder, line[:end]) + line[end:]
 
 
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:

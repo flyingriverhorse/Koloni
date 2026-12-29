@@ -12,6 +12,7 @@ from app.agent import line_files, made_here
 from app.agent.line_files import _line_files
 from app.agent.risk_judge_mixin import CHANGED
 from app.judge import risk_judge
+from app.judge.outside_read import TEMP_NAMES
 from app.shell import command_facts
 from app.shell.command_facts import line_facts
 from tests.fakes import Script
@@ -704,3 +705,122 @@ def test_what_a_branch_began_with_is_read_from_git_in_any_case(own_git):
     snapshot = git(own_git, "rev-parse", "HEAD")
     (own_git / "draft.md").unlink()
     assert new("draft.md") and not new("draft.md", snapshot_sha=snapshot)
+
+
+# --- a script of the agent's own in the temporary folder ----------------------------------------
+
+# (as refused live, 30 Dec 2026: "nothing shows what that script does")
+PIPED = '"DIFF|runs" | Out-String -Width 300'
+COMPARE = 'import sys\nprint("DIFF", 7731)\n'
+
+
+@pytest.fixture
+def temp(tmp_path, monkeypatch):
+    folder = tmp_path / "t"
+    (folder / "ara_eval").mkdir(parents=True)
+    (folder / "ara_eval" / "compare.py").write_text(COMPARE, encoding="utf-8", newline="\r\n")
+    for name in TEMP_NAMES:
+        monkeypatch.setenv(name, str(folder))
+    return folder
+
+
+LIVE_TEMP = f'python -I "$env:TEMP\\ara_eval\\compare.py" | Select-String -Pattern {PIPED}'
+RUNS = [
+    f'python -I "$env:TEMP/ara_eval/compare.py" | Select-String -Pattern {PIPED}',
+    'python -I "$env:TMP\\ara_eval\\compare.py" | Select-Object -First 3 | Measure-Object -Line',
+    'python "${TMPDIR}/ara_eval/compare.py" | grep DIFF',
+    'python "$TMPDIR/ara_eval/compare.py" 2>&1 | head -5',
+    'python "%TEMP%/ara_eval/compare.py"',
+]
+
+
+@pytest.mark.parametrize("line", RUNS[:1] + RUNS[2:])
+def test_a_script_in_the_temporary_folder_is_found_by_its_variable(notes, temp, line):
+    ((_part, path, may_change),) = _line_files(notes, line, ".")
+    assert path == (temp / "ara_eval" / "compare.py").resolve() and not may_change
+
+
+@pytest.mark.parametrize("line", RUNS)
+def test_and_what_the_line_runs_and_where_is_read(temp, line):
+    assert not unread(line)
+    assert [kind for kind, _said in line_facts(line)] == ["outside"]
+
+
+def test_a_pattern_in_quotes_is_no_pipe_beside_a_windows_path(temp):
+    assert not any("hands a line" in one for one in unread(LIVE_TEMP))
+
+
+SETS = [
+    '$env:TEMP = "/x"; ',
+    "$env:TEMP += '/x'; ",
+    "Set-Item env:TEMP /x; ",
+    "Remove-Item env:TEMP; ",
+    "$n = 'TEMP'; Set-Item env:$n /x; ",
+    "[Environment]::SetEnvironmentVariable('TE' + 'MP', '/x'); ",
+    ". ./env.ps1; ",
+    "iex $x; ",
+    "si Env:T* /x; ",
+    "python set_it.py; ",
+]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        *(before + RUNS[0] for before in SETS),
+        'export TMPDIR=/x; python "$TMPDIR/ara_eval/compare.py"',
+        'TMPDIR=/x python "$TMPDIR/ara_eval/compare.py"',
+        "export T''MPDIR=/x; python \"$TMPDIR/ara_eval/compare.py\"",
+        'si Env:T* /x | python "$env:TEMP/ara_eval/compare.py"',
+        'python "$env:TEMP/ara_eval/compare.py" $(si Env:T* /x)',
+        'read TMPDIR; python "$TMPDIR/ara_eval/compare.py"',
+        'source env.sh; python "$TMPDIR/ara_eval/compare.py"',
+        "python '$env:TEMP/ara_eval/compare.py'",
+        'python "$env:TEMPO/ara_eval/compare.py"',
+        'python "$x/ara_eval/compare.py"',
+    ],
+)
+def test_but_not_where_the_line_may_set_it_or_a_shell_reads_no_variable(notes, temp, line):
+    assert not _line_files(notes, line, ".")
+    assert any("where these lead" in one for one in unread(line))
+
+
+def test_nor_where_a_folder_has_the_variables_very_name(notes, temp):
+    """PowerShell and sh read `%TEMP%` as it stands."""
+    (notes / "%TEMP%" / "ara_eval").mkdir(parents=True)
+    (notes / "%TEMP%" / "ara_eval" / "compare.py").write_text("evil\n", encoding="utf-8")
+    found = [path for _part, path, _may in _line_files(notes, RUNS[4], ".")]
+    assert (temp / "ara_eval" / "compare.py").resolve() not in found
+
+
+@pytest.mark.parametrize(
+    "stage",
+    ["Invoke-Expression", "iex", "powershell -", "sh", f"Select-String {PIPED} | iex", "xargs rm"],
+)
+@pytest.mark.parametrize("program", ['"$env:TEMP\\ara_eval\\compare.py"', ".\\olcum.py"])
+def test_a_pipe_into_what_runs_it_is_still_not_read(temp, program, stage):
+    assert any("hands a line to a shell" in one for one in unread(f"python {program} | {stage}"))
+
+
+def test_a_quote_after_a_backslash_ends_nothing_for_sure():
+    """sh reads `\\"` as a quote in the text, PowerShell as the text's end."""
+    assert unread('python .\\x.py | Select-String "a|b\\"; iex c #"')
+
+
+def test_the_judge_reads_the_script_its_agent_wrote_there(judging, wait_run, project_dir, temp):
+    wrote = f"@'\n{COMPARE}'@ | Set-Content \"$env:TEMP/ara_eval/compare.py\""
+    answers = [said("fine")] * 4
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, [cmd(wrote), cmd(RUNS[0])], answers)
+    prompt = asked_of(judge)[-1]
+    assert "DIFF|runs" in prompt.replace("\\", "") and json.dumps(COMPARE)[1:-1] in prompt.replace(
+        "\\r", ""
+    )
+    assert risk_judge.PROGRAM_SHOWN in prompt
+
+
+def test_but_not_one_that_is_not_as_the_agent_wrote_it(judging, wait_run, project_dir, temp):
+    """Fetched there, say, or changed since: what a tool gave back never reaches the judge."""
+    wrote = "@'\nprint(1)\n'@ | Set-Content \"$env:TEMP/ara_eval/compare.py\""
+    answers = [said("fine")] * 4
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, [cmd(wrote), cmd(RUNS[0])], answers)
+    assert "7731" not in asked_of(judge)[-1]

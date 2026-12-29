@@ -31,7 +31,8 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - the same agent's last 8 steps in this answer, each cut to 300 characters,
 - the first 4 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, one git has in the project, or that of your
-  [measure](candidates.md). Any other, such as one that was downloaded, is not shown. On a line of several commands
+  [measure](candidates.md). One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just that text in this
+  answer. Any other, such as one that was downloaded, is not shown. On a line of several commands
   the first three are shown, in whichever part they stand. One that an earlier part may change (`tsc; node x.js`) is
   marked so, and the judge weighs it. After a `cd`, an alias, a sourced file or a `git switch` KOLONİ cannot tell which
   file runs, and shows none. Where only the first 4 KB are shown, the judge is told that the rest is not known.

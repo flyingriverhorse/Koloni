@@ -35,7 +35,9 @@ from app.agent.line_files import (
     _named_file,
     _no_local_code,
     _program_read,
+    _said,
     _sees_python_path,
+    _told,
 )
 from app.checked import proof
 from app.db.judge_models import PICK, JudgedRead
@@ -815,14 +817,20 @@ class RiskJudgeMixin(JudgeRoomMixin):
         with it, its script not as git had it as the branch or the turn began (`_words_start`: an
         agent's own commit since hides nothing), or - said only of a branch's start, and not where
         it may change before it runs - as it was. Only one an agent wrote, one git
-        has in the project, or the measure's: the text of any other (a fetched `tmp/x.py`) is what
+        has in the project, the measure's, or one of the temporary folder's as this agent wrote it
+        in the turn (`_told`): the text of any other (a fetched `tmp/x.py`) is what
         a tool gave back, not shown. One KOLONİ cannot read goes into `unread`. Blocking."""
         rows, digests, facts = [], [], []
         began = made_here.began(self._copy_of(ctx), root)
         in_project = bool(ctx.root) and root.resolve() == Path(ctx.root).resolve()
         turn = (self._words_start(ctx)[0] or {}).get("head") if in_project else None
         for part, path, may_change in _line_files(root, command, cwd):
-            by_agent = _agents(self._factory, ctx.cid, root, path)
+            outside = not path.is_relative_to(root.resolve())
+            by_agent = (
+                _told(self._factory, ctx, path)
+                if outside
+                else _agents(self._factory, ctx.cid, root, path)
+            )
             measures = cwd == "." and part == " ".join((measure or "").split())
             commit = began or (measures and turn) or "HEAD"
             same = _as_git_has(root, commit, path) if measures or not by_agent else None
@@ -831,7 +839,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             try:
                 shown_now, digest = _program_read(path, root)
             except (OSError, ValueError):
-                rel = path.relative_to(root.resolve()).as_posix()
+                rel = _said(root, path)
                 fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
                 unread.extend([fact] if fact not in unread else [])
                 continue
