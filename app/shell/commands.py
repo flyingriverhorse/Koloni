@@ -19,7 +19,7 @@ from app.db.models import AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, git_reads, quoting, read_edges, recall_held
 from app.shell.push_forms import unread_push
-from app.shell.quoting import PS_SPACES, hidden, shown
+from app.shell.quoting import PS_SPACES, flat, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
     SEARCH_DOES,
@@ -5391,12 +5391,25 @@ def runs_another(command: str, blind: bool = False) -> str:
     quote; read quotes once measured).
     shortcut: `reg add` is in no rule (`taskkill` is a stop by name, `py -m pip` an install), and a
     name renamed and run outside a pipe (`Set-Alias` splicing) is not seen; add them when met."""
-    renames = bool(_RENAMES.search(command))
-    if _CALLED.search(_JOINED.sub(" ", command)):
-        return ANOTHER
+    return ANOTHER if any(True for _part in hands_on(command, blind)) else ""
+
+
+def hands_on(command: str, blind: bool = False, texts: bool = False) -> Iterator[str]:
+    """Each part of a line that `runs_another` says so of - the line itself where a value worked
+    out on it is called. `texts`: a filter's pattern in quotes is text, its brackets too
+    (`quoting.flat`): for what the judge is told alone, no limit of KOLONİ's goes by it."""
     joined = _JOINED.sub(" ", command)
-    for part in _CHAIN.split(joined if blind or renames else hidden(joined)):  # (as before)
-        first, *stages = map(shown, part.split("|"))
+    if _CALLED.search(joined):
+        yield command
+        return
+    renames = bool(_RENAMES.search(command))
+    read = joined if blind or renames else hidden(joined)  # (as before)
+    pieces = _CHAIN.split(read)
+    # (the same parts: `flat` changes no quote and no join)
+    texts_out = _CHAIN.split(hidden(flat(joined))) if texts and not (blind or renames) else pieces
+    for part, bare_part in zip(pieces, texts_out, strict=True):
+        first = shown(part.split("|")[0])
+        stages = [shown(stage) for stage in bare_part.split("|")[1:]]
         part = shown(part)  # (its blocks read blind to quotes: `(cmd /c x)`, as before)
         if (
             is_wrapped(first)
@@ -5408,8 +5421,7 @@ def runs_another(command: str, blind: bool = False) -> str:
                 for piece in _BLOCKS.split(part)
             )
         ):
-            return ANOTHER
-    return ""
+            yield part
 
 
 def _runs_a_shell(piece: str) -> bool:

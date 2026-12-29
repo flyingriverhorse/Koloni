@@ -807,6 +807,7 @@ from app.git.merge import (  # noqa: E402, F401
     merge_branch,
     merge_file,
     merge_in,
+    paths_at,
     resolved,
     tip_with,
     undo_merge_in,

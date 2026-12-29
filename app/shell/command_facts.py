@@ -19,6 +19,7 @@ from app.shell.commands import (
     _DOT_GLOB,
     _ENCODED,
     _HOME_VARIABLE,
+    _JOINED,
     _PARTS,
     _SWITCH,
     _TASKKILL,
@@ -33,6 +34,7 @@ from app.shell.commands import (
     _stops_koloni,
     _sweep,
     _words,
+    hands_on,
     harms,
     names_koloni_key,
     only_reads,
@@ -71,6 +73,10 @@ KOLONI_ALL = (
 )
 ENCODED = "KOLONİ could not read what this runs: PowerShell is handed it encoded"
 HANDED = "KOLONİ could not read what this runs: a part hands a line to a shell or a wrapper"
+HANDED_PART = (
+    "KOLONİ could not read what this part of the line runs, as it hands a line to a shell or a "
+    "wrapper: {names}"
+)
 TOO_DEEP = (
     "KOLONİ could not read what this runs: it hands shells or wrappers more than KOLONİ reads"
 )
@@ -216,6 +222,13 @@ SKILL_ARGS = (
     "a script the user lets run without asking, of the skill {said}: that leave is for the script "
     "- its arguments are this agent's own; the program shown is that script as the skill holds it"
 )
+# The project's own measure on the line (`Project.measure_command`: the user's page alone sets it),
+# and whether its script is as git has it (`RiskJudgeMixin._shown_files`: measured, not guessed).
+MEASURE = "{part} is the command the user set as this project's measure; its script {script} {how}"
+AS_COMMITTED = "holds what git has of it in"
+NOT_AS_COMMITTED = "does not hold what git has of it in"
+BRANCH_BEGAN, LAST_COMMIT = "the commit this agent's branch began from", "the project's last commit"
+NOT_KNOWN = "may have changed: KOLONİ could not tell"
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
@@ -348,7 +361,11 @@ def _unread(plain: str) -> list[tuple[str, str]]:
         return [("unread", ENCODED)]
     if [UNREAD] in _commands_in(plain, at=_BLOCKS):
         return [("unread", TOO_DEEP)]
-    return [("unread", HANDED)] if runs_another(plain) else []
+    handed = [" ".join(part.split()) for part in hands_on(plain, texts=True)]
+    if not handed:
+        return []
+    whole = " ".join(_JOINED.sub(" ", plain).split())  # (one part: nothing to tell apart)
+    return [("unread", HANDED if handed == [whole] else HANDED_PART.format(names=_said(handed)))]
 
 
 def _harmful(plain: str) -> list[tuple[str, str]]:

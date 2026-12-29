@@ -162,6 +162,17 @@ def filtered_out(line: str) -> str:
     return _FILTER.sub(lambda found: found[1] + "''" if plain(found) else found[0], line)
 
 
+def flat(line: str) -> str:
+    """`line` with a bracket, an `@` and a `<` made a `_` where both readings hold it in quotes:
+    there it opens nothing (`Select-String "^(a|b)"`). As it is where one is not followed."""
+    if (readings := _readings(line)) is None:
+        return line
+    sh, ps = readings
+    return "".join(
+        "_" if char in "(){}@<" and sh[at] and ps[at] else char for at, char in enumerate(line)
+    )
+
+
 def shown(text: str) -> str:
     """Text of a `hidden` line as it was written."""
     return text.translate(_SHOW)

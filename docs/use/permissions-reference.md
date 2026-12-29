@@ -40,6 +40,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | harms, and names a path that leads elsewhere through a link | by where it lands |
 | names a file named like a secret (`.env`, a key), or sends the whole folder | risky if it opens, prints, copies or sends the file, unless your words ask for that file. Adding it to git or committing it where you asked for a commit is not opening it |
 | cannot be read by KOLONİ (see below) | by what the judge can read; risky where it cannot tell what the line does |
+| runs the command you set as the project's [measure](candidates.md) | by what its script does. It is told whether the script still is as git has it |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook), sets git's config, tells git what to run, or applies a patch | risky, unless your words ask for it |
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
@@ -63,7 +64,8 @@ with no fact is judged on its own words and [the judge's rules](permissions-judg
     - a look of KOLONİ's own that the agent's input broke
 
     The judge is then told, for example, "KOLONİ could not read what this runs: …" or "KOLONİ could not read the
-    program it runs: …".
+    program it runs: …". Where only one part of a line cannot be read, that part is named and the rest is judged by
+    what it says. A pipe into `Select-String`, `Select-Object` or `Out-String` hands nothing to a shell.
 
 ## What never runs, exactly { #what-never-runs }
 
@@ -88,7 +90,7 @@ that the line builds as it runs is not seen ([Known limits](../reference/known-l
 
 **A judge's fine holds only for what it saw.** The command is not run, and the agent is told to run it again, where:
 
-- what the line names, or the program it runs, changed after the judge looked,
+- what the line names, or a script of the project it runs, changed after the judge looked,
 - you wrote something while the judge was reading, and again while it was asked once more.
 
 A harmful line that names more than 256 paths, or is longer than 16,000 characters, is not run: the agent is told to

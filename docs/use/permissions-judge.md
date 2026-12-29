@@ -29,7 +29,10 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - [what KOLONİ found](permissions-reference.md#what-koloni-tells-the-judge), and links in the folder that lead out of
   the project,
 - the same agent's last 8 steps in this answer, each cut to 300 characters,
-- the first 4 KB of a file the line runs, where an agent wrote that file.
+- the first 4 KB of a script of the project the line runs (`python measure.py`), as it is on the disk at that moment, and
+  whether an agent wrote it. On a line of several commands it is shown up to three, in whichever part they stand. Where
+  an earlier part may change what a later one runs (`cd web; python x.py`, `cp a.py b.py; python b.py`), the later one
+  is not shown.
 
 Everything but your own words is marked as data an agent wrote. The judge never sees an agent's replies or what a tool
 gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
@@ -54,7 +57,9 @@ is risky unless you asked for that too. Also fine: build output and caches a bui
 (`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), and what only
 shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agent made on the way, such as a page to look
 at. KOLONİ tells the judge that a file is such a one only where its record is sure: agents made it with KOLONİ's own file
-tools since your last message, and nobody else wrote into it. A file you asked for is not one of these.
+tools since your last message, and nobody else wrote into it; or they came into the project with an agent's work since
+then. To a sub-agent on its own branch it also says which files were not in the project as that branch began and are not
+in your folder now, however they were made. A file you asked for is not one of these.
 
 One delete outside the project is fine though you did not ask for it: clearing a single folder of its own name under the
 computer's temp folder (`/tmp/shop-try`), to put a trial copy of the app there. Clearing the temp folder itself, or all that
@@ -131,9 +136,11 @@ Stopping only an agent that works on after its answer leaves your message's word
   inside a script or a program, by an alias kept in git's settings (`git p`) or in an encoded line, and a `gh pr create`
   typed as a command. Only the judge looks at these. With the judge off, or where it cannot look, they run.
   `npm run <script>` is ordinary work and not judged, unless an agent wrote its `package.json`.
-- **A script is read only in part**: its first 4 KB, not what it imports, not a tool an agent changed but did not write,
-  not a file an agent made by copying (`cp x.txt x.py`). An ordinary `pytest -q` runs an agent's test and settings code
+- **A script is read only in part**: its first 4 KB, not what it imports. Of one an agent changed or copied by a command
+  (`cp x.txt x.py`) the judge sees the text, but not that an agent did it. An ordinary `pytest -q` runs an agent's test and settings code
   with no judge.
+- **Files the Orchestrator made by a command**, in the project itself, are not told to be its own: you may have made them
+  meanwhile. The judge may then refuse to delete them. Those made with KOLONİ's file tools are told.
 - **A sub-agent can reach out of its copy** on a judge's fine: into the project, another copy, a branch under another
   agent's work.
 - **Nothing undoes a delete or a send.** KOLONİ checks the way to what a delete names, not what is inside a folder it

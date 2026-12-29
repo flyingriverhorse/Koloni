@@ -50,6 +50,9 @@ How to write an entry (every release looks the same):
 - **Agents**: the window of an agent whose work was taken in and committed no longer says "Waits for you". Its commit and **Undo** are still there.
 - **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](docs/knowledge.md#a-site)).
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
+- **Permissions**: at Full auto the judge is shown the text of a project script a command runs, such as `python measure.py`, also when nobody but you wrote it and when it is one part of a longer line. It is told when that command is the measure you set, and whether the script has changed. Before, it refused such lines because it could not see the script ([docs](docs/use/permissions-judge.md)).
+- **Permissions**: where KOLONİ cannot read one part of a line, the judge is told which part. A pipe into `Select-String` with a pattern in quotes no longer counts as one ([docs](docs/use/permissions-reference.md#what-koloni-tells-the-judge)).
+- **Permissions**: an agent can clean up its own try-out files more often. The judge is told which files came only after the agent's branch began, or came in with an agent's work. A file you had before is never told to be one ([docs](docs/use/permissions-judge.md#what-it-finds-risky)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 
 ## [0.2.4] - 2026-12-29
