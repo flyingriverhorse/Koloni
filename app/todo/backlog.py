@@ -35,8 +35,8 @@ MAX_ASSESSMENT = 1500
 # read_backlog lists this many tasks at a time (`from` gives the next), and the first
 # characters of their criteria.
 LISTED, CRITERIA_SHOWN = 60, 300
-# What an agent may set a task's status to (review is a night's job's, set as its turn ends). Doing
-# starts nothing: it marks the task worked on in the chat that set it (`_apply`).
+# What an agent may set a task's status to (review is an older version's: nothing sets it
+# now). Doing starts nothing: it marks the task worked on in the chat that set it (`_apply`).
 PROPOSED_STATUSES = ("todo", "doing", "blocked", "done")
 # Who did it, where it was the turn's own agent (its sub-agents go by their names).
 ORCHESTRATOR = "the Orchestrator"
@@ -668,10 +668,7 @@ def _new_status(session: Session, task: BacklogTask, status: object) -> str:
     too (the change is on its log) - not of one at "done?" (its Done? card is the user's). Refused
     otherwise."""
     if status not in PROPOSED_STATUSES:
-        raise Refused(
-            f"status must be one of {', '.join(PROPOSED_STATUSES)}: review is set by KOLONİ "
-            "as a job of a night ends"
-        )
+        raise Refused(f"status must be one of {', '.join(PROPOSED_STATUSES)}")
     if task.status == "review":
         raise Refused("this task waits for the user's word on its Done? card: leave it to them")
     return str(status)
@@ -768,8 +765,8 @@ def _apply(
     po = {**(task.po or {}), **({"reworded": True} if set(change) & set(SIZES) else {})}
     if "status" in change:
         po["done"] = done if change["status"] == "done" else None
-        if change["status"] == "doing" and chat and task.away_run_id is None:
-            task.conversation_id = chat  # (an old night's job keeps its own chat)
+        if change["status"] == "doing" and chat:
+            task.conversation_id = chat
     task.po = {key: value for key, value in po.items() if value is not None}
     if "status" in change:
         earlier.index_task(session, task, now())

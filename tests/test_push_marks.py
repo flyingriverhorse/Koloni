@@ -145,8 +145,8 @@ def test_an_answer_a_click_started_with_no_typed_words_says_so(
     wait_run,
     pushed,  # noqa: F811
 ):
-    # (k-push review 3, point 8: Decided for you's changed answer - `nights/redo.py`: a run of the
-    # user's click whose message carries no typed words - is no message of theirs being answered)
+    # (k-push review 3, point 8: a run of the user's click whose message carries no typed words is
+    # no message of theirs being answered)
     client, _lead, judged, _executor = measured(
         [text("ok"), cmd("git push"), text("x")], [day("no")], [Script([])]
     )

@@ -23,7 +23,7 @@ CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on it
 # `PR_SAYS`): the card's reason in place of "what it sends is not seen", which is not so here.
 PR_SHOWN_HEAD = "It reaches beyond this machine (gh) and opens this pull request, as it is sent:"
 
-# The families of why a card was asked, in KOLONİ's words (a parked card's why: `parked`).
+# The families of why a card was asked, in KOLONİ's words.
 REASONS = {
     "delete": "Deletes or overwrites",
     "send": "Sends off this machine",

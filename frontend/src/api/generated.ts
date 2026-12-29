@@ -860,70 +860,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/compares/{compare_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Compare
-         * @description A comparison, with each side.
-         */
-        get: operations["get_compare_api_compares__compare_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/compares/{compare_id}/choose": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Choose
-         * @description Take the chosen side's changes into the project and throw the other's copy away.
-         *     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-         *     for the user: that side's kept card stays - the file is copied by hand from it, or Discarded.
-         */
-        post: operations["choose_api_compares__compare_id__choose_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/compares/{compare_id}/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discard
-         * @description Throw both sides' copies away: nothing of either reaches the project. A side still at
-         *     work, or queued, is stopped: a stopped side keeps nothing, and one that ends meanwhile
-         *     sets nothing aside once this is on record (`AgentRunner.execute`).
-         */
-        post: operations["discard_api_compares__compare_id__discard_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations": {
         parameters: {
             query?: never;
@@ -985,7 +921,7 @@ export interface paths {
          * @description A chat as it is: every turn - or, of `turns` (the page opening a long chat), its newest that
          *     many, every older one that still waits for the user, and how many are left out (`older`):
          *     `before` reads the page before that run. What needs the whole history (search, the decision
-         *     log, the night's report) reads it on the server, not here.
+         *     log) reads it on the server, not here.
          */
         get: operations["snapshot_api_conversations__conversation_id__get"];
         put?: never;
@@ -1264,26 +1200,6 @@ export interface paths {
          * @description The user's OK on a noted decision: it stays in the log, seen.
          */
         post: operations["noted_ok_api_decisions__decision_id__ok_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/decisions/{question_id}/redo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Redo Plain
-         * @description The same on a card of a chat with no project (`redo`).
-         */
-        post: operations["redo_plain_api_decisions__question_id__redo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2824,7 +2740,7 @@ export interface paths {
         /**
          * Delete Project
          * @description KOLONİ's record of the project gone for good, in one transaction: its chats with all
-         *     of their turns, its memory, knowledge, To-do, nights and usage. Not
+         *     of their turns, its memory, knowledge, To-do and usage. Not
          *     while anything of it is at work (409, why in words). Its folder, files, git and .koloni/
          *     are never touched - but KOLONİ's own worktrees and copies in .koloni/ go
          *     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
@@ -3112,27 +3028,6 @@ export interface paths {
         get: operations["read_api_projects__project_id__decisions_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/decisions/{question_id}/redo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Redo
-         * @description Change and redo (`app.redo`): the user's answer in place of the Orchestrator's on a card of
-         *     the project's whose agent has finished, and a new turn of its chat that goes on with it.
-         */
-        post: operations["redo_api_projects__project_id__decisions__question_id__redo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6470,7 +6365,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked" | "unknown";
+            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "unknown";
             /** Timeout Seconds */
             timeout_seconds: number;
             /** Tool Call Id */
@@ -6486,57 +6381,6 @@ export interface components {
         Compaction: {
             /** Compact At */
             compact_at: number;
-        };
-        /** CompareChoice */
-        CompareChoice: {
-            /** Run Id */
-            run_id: string;
-        };
-        /** CompareOut */
-        CompareOut: {
-            /** Chosen Run Id */
-            chosen_run_id: string | null;
-            /** Conversation Id */
-            conversation_id: string;
-            /** Id */
-            id: string;
-            /** Sides */
-            sides: components["schemas"]["CompareSideOut"][];
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "running" | "ready" | "chosen" | "discarded";
-        };
-        /** CompareSideOut */
-        CompareSideOut: {
-            /** Answer */
-            answer: string;
-            /** Changed Files */
-            changed_files: string[];
-            /** Cost */
-            cost: components["schemas"]["CostOut"][] | null;
-            /** Error */
-            error: string | null;
-            /** Input Tokens */
-            input_tokens: number | null;
-            /** Kept */
-            kept: boolean;
-            /** Model Id */
-            model_id: string | null;
-            /** Output Tokens */
-            output_tokens: number | null;
-            /** Provider Id */
-            provider_id: string;
-            /** Run Id */
-            run_id: string;
-            /** Seconds */
-            seconds: number | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "queued" | "running" | "waiting_approval" | "completed" | "failed" | "cancelled" | "interrupted";
         };
         /**
          * ComputerAccessOut
@@ -6985,8 +6829,6 @@ export interface components {
             /** Lines */
             lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
-            /** Options */
-            options?: string[] | null;
             /** Quote */
             quote: string | null;
             /** Seen */
@@ -6997,7 +6839,7 @@ export interface components {
              * Undo
              * @enum {string}
              */
-            undo: "change" | "change_and_redo" | "revert" | "none";
+            undo: "change" | "revert" | "none";
             /** Undo Reason */
             undo_reason: string | null;
             /** What */
@@ -9374,9 +9216,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "user" | "assistant" | "agent" | "memory" | "trigger" | "away" | "git" | "koloni" | "landed" | "checked";
-            /** Room Post Id */
-            room_post_id: string | null;
+            role: "user" | "assistant" | "agent" | "memory" | "trigger" | "git" | "koloni" | "landed" | "checked";
             /** Run Id */
             run_id: string;
             /** Spoken */
@@ -10517,7 +10357,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked" | "went_on";
+            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "went_on";
             /** Tool Call Id */
             tool_call_id: string | null;
         };
@@ -10593,13 +10433,6 @@ export interface components {
             /** Taken */
             taken: number;
         };
-        /** RecordCompared */
-        RecordCompared: {
-            /** Chosen */
-            chosen: number;
-            /** Not Chosen */
-            not_chosen: number;
-        };
         /**
          * RecordEnded
          * @description How the agents of a row ended. `stopped_by_koloni`: a limit or rule of KOLONİ's own stopped
@@ -10645,7 +10478,6 @@ export interface components {
             /** Agents */
             agents: number;
             changes: components["schemas"]["RecordChanges"];
-            compared: components["schemas"]["RecordCompared"];
             cost: components["schemas"]["CostOut"] | null;
             ended: components["schemas"]["RecordEnded"];
             /** Input Tokens */
@@ -11007,8 +10839,6 @@ export interface components {
         RunOut: {
             /** By User */
             by_user: boolean;
-            /** Compare Id */
-            compare_id: string | null;
             /** Conversation Id */
             conversation_id: string;
             /**
@@ -11323,7 +11153,6 @@ export interface components {
             /** Agents */
             agents: number;
             changes: components["schemas"]["RecordChanges"];
-            compared: components["schemas"]["RecordCompared"];
             cost: components["schemas"]["CostOut"] | null;
             ended: components["schemas"]["RecordEnded"];
             /** Input Tokens */
@@ -13660,103 +13489,6 @@ export interface operations {
             };
         };
     };
-    get_compare_api_compares__compare_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                compare_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompareOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    choose_api_compares__compare_id__choose_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                compare_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CompareChoice"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompareOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    discard_api_compares__compare_id__discard_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                compare_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompareOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_every_conversation_api_conversations_get: {
         parameters: {
             query?: never;
@@ -14293,39 +14025,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    redo_plain_api_decisions__question_id__redo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerIn"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -17335,40 +17034,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DecisionLog"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    redo_api_projects__project_id__decisions__question_id__redo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

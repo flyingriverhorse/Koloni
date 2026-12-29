@@ -167,7 +167,6 @@ from app.agent.merge import as_shown as as_shown
 from app.agent.merge import not_as_seen as not_as_seen
 from app.agent.merge import recover_copies as recover_copies
 from app.agent.merge import recover_interrupted as recover_interrupted
-from app.agent.merge import unchosen as unchosen
 from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
@@ -476,10 +475,6 @@ PART_GONE = (
 )
 # Triggers are gone since 0.1.10: a run one started (`runs.unattended`) never runs again.
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
-# Nor a side of a comparison (`runs.compare_id`): none is made since 0.1.12 (`_old_side_turn`).
-OLD_SIDE_TURN = (
-    "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
-)
 
 # --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
 # Said once, with the result of the first change an agent makes in a copy.
@@ -1201,7 +1196,7 @@ class AgentRunner(
     # --- one run -------------------------------------------------------------
 
     async def execute(self, run_id: str) -> None:
-        if not (self._old_trigger_turn(run_id) or self._old_side_turn(run_id)):
+        if not self._old_trigger_turn(run_id):
             await self._execute(run_id)
 
     async def _execute(self, run_id: str) -> None:
@@ -1260,20 +1255,6 @@ class AgentRunner(
             if run is None or not run.unattended:
                 return False
         if cid := self._force_fail(run_id, OLD_TRIGGER_TURN):
-            self.start_next(cid)
-        return True
-
-    def _old_side_turn(self, run_id: str) -> bool:
-        """Fail closed: a side of a comparison (`runs.compare_id`) - none is made since 0.1.12;
-        only a database from before, or written by hand, holds one not ended - ends interrupted,
-        as a restart leaves a side it cut off, before anything of it is opened, copied or asked
-        of a model; the chat's queue goes on. Its comparison is still decided by the user
-        (`app.api.compares`). One already ended is left as it is."""
-        with self._factory() as session:
-            run = session.get(Run, run_id)
-            if run is None or run.compare_id is None:
-                return False
-        if cid := self._force_fail(run_id, OLD_SIDE_TURN, "interrupted"):
             self.start_next(cid)
         return True
 
@@ -1637,7 +1618,7 @@ class AgentRunner(
         """The working copy an agent is about to change a file or run a command in, made now if
         this is the first of its line. None where there is none - a project too big to copy or
         one that could not be copied (its record says which): the agent works in the project as
-        before, but a side, a job while the user is away and a candidate do not start."""
+        before, but a candidate does not start."""
         async with self._copying.setdefault(owner, asyncio.Lock()):
             if owner not in self._copies:
                 started = now()
@@ -3498,8 +3479,8 @@ class AgentRunner(
         """The agents this one opened whose work waits in a copy of its own, not in the
         project yet - changed there (the copy is made at its first change), its call not
         returned: at work, or its Take in to come. Only the Orchestrator's helpers each have
-        one; where the Orchestrator works in a copy (`_works_in`: a side's, a branch's,
-        a night's job's or a Fix it turn) all work in it, which a check reads: none is listed.
+        one; where the Orchestrator works in a copy (`_works_in`) all work in it, which a check
+        reads: none is listed.
         (Opened together in one reply, none has changed anything yet: they work at once.)
         A check opened meanwhile is told them, and where a finished one's work is read
         (`spawn_mixin.CHECK_BESIDE`, G41): no refusal."""

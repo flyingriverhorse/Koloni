@@ -205,5 +205,5 @@ same and tells you.
 
 ## Compare is gone { #compare-is-gone }
 
-**Compare…** and `/compare` are gone. Comparisons you made before still show in their chats, and an open one can still be decided
-there. For a second model's answer to a question, choose that model in the chat's model picker and ask again.
+**Compare…** and `/compare` are gone. Comparisons you made before still show in their chats, as two ordinary answers. Work of a side
+you had not decided waits on that side's own card: take it in or discard it there. For a second model's answer to a question, choose that model in the chat's model picker and ask again.

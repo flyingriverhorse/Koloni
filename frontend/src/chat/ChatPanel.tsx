@@ -395,8 +395,6 @@ function ChatPane({
         providers={providers}
         onUsage={turnUsage}
         prices={prices}
-        onLoadCompare={app.loadCompare}
-        onDecideCompare={app.decideCompare}
         onShowTurn={app.showTurn}
         onShowGit={app.showGit}
         {...panel}

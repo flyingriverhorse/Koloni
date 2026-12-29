@@ -69,7 +69,6 @@ from app.db.models import (
     Project,
     Provider,
     Question,
-    Room,
     Run,
     ToolCall,
 )
@@ -147,7 +146,7 @@ ASK_PROMPT = (
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
 # has ASK_NOT_REPORT). Deciding comes first, the card only where the decision is the user's: a
 # model takes the first way it reads, and this is no call to ask more. A turn that ends on a
-# question is not forbidden, but not offered either: a night job's question waits for nobody.
+# question is not forbidden, but not offered either.
 ASKED_IN_WORDS = (
     "Never write a question to the user and then carry on in the same turn as if it were "
     "answered: decide yourself and say what you decided, or, where the decision is theirs, ask "
@@ -547,7 +546,6 @@ class _Said:
     off: frozenset[str]
     read_how: str
     told_files: dict[str | None, tuple[str, list[dict]]]
-    told_of_rooms: dict[str, str]
     far: dict[str, str | None]
     notes_of: dict[str, BoardPost]
     # Each agent's turn: a report of an earlier answer's agent is handed framed, as data.
@@ -1106,20 +1104,6 @@ class ContextMixin:
                     )
                 ).all()
             )
-            # For the Orchestrator: what it was given of each room of the conversation that is
-            # over, by the turn - it stands after that turn's message, which was its goal.
-            # (Rooms are gone since 0.1.10: an old chat's go on being read.)
-            told_of_rooms = (
-                dict(
-                    session.execute(
-                        select(Room.run_id, Room.told)
-                        .join(Run, Run.id == Room.run_id)
-                        .where(Run.conversation_id == cid, Room.told.is_not(None))
-                    ).all()
-                )
-                if ctx.depth == 0
-                else {}
-            )
             rows = session.scalars(
                 select(Message)
                 .join(Run, Run.id == Message.run_id)
@@ -1128,7 +1112,7 @@ class ContextMixin:
                 # from the queue, was never given to the agent.
                 .where(Message.conversation_id == cid, Run.started_at.is_not(None))
                 .where(Message.status == "complete")
-                .where(mine, topics.in_history(ctx.run_id))
+                .where(mine)
                 # What it said in a discussion is in the shared place, not here - but
                 # the speech it is making right now is.
                 .where(Message.discussion_id.is_(None) | Message.id.in_(speech))
@@ -1206,7 +1190,6 @@ class ContextMixin:
             off,
             read_how,
             told_files,
-            told_of_rooms,
             far,
             notes_of,
             run_of=run_of,
@@ -1685,8 +1668,8 @@ class ContextMixin:
             if row.role == "agent":
                 self._history_note(h, row)
                 continue
-            if row.role in ("away", "git", "koloni", "landed", "checked"):
-                continue  # (KOLONİ's line in the chat - a night's end, git: the user's to read)
+            if row.role in ("git", "koloni", "landed", "checked"):
+                continue  # (KOLONİ's line in the chat: the user's to read)
             if row.role == "trigger":
                 # What started an unattended turn: the trigger's message, said to be one.
                 head = STARTED_BY.format(trigger=quoted(started_by.get(row.run_id) or ""))
@@ -1703,10 +1686,6 @@ class ContextMixin:
         ctx, messages, family = h.ctx, h.messages, h.family
         if row.delivered_at is None:
             return  # a note it never read, in a turn that is over
-        if row.room_post_id:
-            # A post of its room, as KOLONİ handed it over then: said so in it.
-            messages.append({"role": "user", "content": row.content})
-            return
         if row.board_post_id and row.run_id != ctx.run_id:
             return  # an earlier turn's notebook: the block before the next turn has it
         if row.board_post_id:
@@ -1790,8 +1769,6 @@ class ContextMixin:
                 words["content"] += h.to_say + h.wish + h.plans_left
                 h.wish = h.plans_left = ""
             words.message_id = row.id
-        if row.role == "user" and row.run_id in h.told_of_rooms:
-            messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})
 
     def _history_calls_row(
         self: "AgentRunner", h: _Said, row: Message, made: list[ToolCall]

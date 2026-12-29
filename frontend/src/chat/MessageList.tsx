@@ -1,9 +1,9 @@
-import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
+import { ArrowDown, ChatsCircle, Clock, Copy, DotsThree, Graph } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { goesOnFrom, wokeBy } from './woken'
 import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
-import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
 import { approvedPlan, isMeanwhile, unlisted } from './planText'
@@ -18,7 +18,6 @@ import type {
   Agent,
   Attachment,
   Command,
-  Compare,
   Discussion,
   FileChange,
   Merge,
@@ -68,9 +67,7 @@ import type { Waiting } from './waiting'
 import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
 import { TurnSteps } from './TurnSteps'
 import { took } from '../canvas/timeline'
-import { CompareView } from './CompareView'
 import { isCli } from '../models/ModelsPage'
-import { modelName } from '../shell/modelName'
 import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
 import { when } from '../canvas/turns'
@@ -96,9 +93,6 @@ interface Props {
   /** What a turn's agents spent and its known cost, read when an answer's details are opened; without it the cost is a dash. */
   onUsage?: (runId: string, whole?: boolean) => Promise<Usage>
   prices?: Price[]
-  /** A comparison of two models (slice 54): read, and decided - one side's work taken (its turn), or both thrown away (null). */
-  onLoadCompare?: (compareId: string) => Promise<Compare>
-  onDecideCompare?: (compareId: string, runId: string | null) => Promise<Compare>
   /** Show a message's work on the canvas: its turn. */
   onShowTurn?: (runId: string) => void
   /** Open Source control's Branches, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
@@ -108,12 +102,6 @@ interface Props {
   /** Open a provider's window on the Models page, by its id: from KOLONİ's line on a model's note. */
   onModels?: (providerId: string) => void
   onSource?: (id: string) => void
-}
-
-/** A side of a comparison as its section names it: "provider · model", from its lead's record. */
-function sideName(state: ConvState, runId: string): string {
-  const lead = state.agents.find(a => a.run_id === runId && a.depth === 0)
-  return [lead?.provider_name ?? 'A side', lead?.model_id && modelName(lead.model_id)].filter(Boolean).join(' · ')
 }
 
 type Notice = {
@@ -672,8 +660,6 @@ export function MessageList({
   providers = NONE,
   onUsage,
   prices,
-  onLoadCompare,
-  onDecideCompare,
   onShowTurn,
   onShowGit,
   onSetup,
@@ -697,20 +683,6 @@ export function MessageList({
   }
   // Scrolled up: a button back to the latest, as a terminal has.
   const [away, setAway] = useState(false)
-  // Each comparison's pick as its view last read it: the side not used folds into one closed row (slice 54).
-  const [picks, setPicks] = useState<Record<string, string | null>>({})
-  const [loadCompare, decideCompare] = useMemo(() => {
-    const seen = (compare: Compare) => {
-      setPicks(was =>
-        was[compare.id] === compare.chosen_run_id ? was : { ...was, [compare.id]: compare.chosen_run_id },
-      )
-      return compare
-    }
-    return [
-      onLoadCompare && ((id: string) => onLoadCompare(id).then(seen)),
-      onDecideCompare && ((id: string, runId: string | null) => onDecideCompare(id, runId).then(seen)),
-    ]
-  }, [onLoadCompare, onDecideCompare])
 
   // Follow new content only while the reader is already at the bottom.
   useEffect(() => {
@@ -756,22 +728,6 @@ export function MessageList({
 
   const dividers = topicDividers(state, ordered, runs)
   const todoOf = (run: Run | undefined) => (run?.task_id ? backlog.find(task => task.id === run.task_id) : undefined)
-
-  // A comparison (slice 54): its message once, under the first side's turn, with the two side by side;
-  // each side's answer is there, and what it did - with whatever waits for you - under its model's name.
-  const firstSide = new Map<string, string>()
-  for (const run of state.runs)
-    if (run.compare_id && !firstSide.has(run.compare_id)) firstSide.set(run.compare_id, run.id)
-  const withCalls = new Set(state.toolCalls.map(call => call.message_id))
-  const sideWork = new Map<string, string>()
-  for (const message of ordered) {
-    if (runs.get(message.run_id)?.compare_id && withCalls.has(message.id) && !sideWork.has(message.run_id))
-      sideWork.set(message.run_id, message.id)
-  }
-  // Once one side is picked, what the other did is one closed row (the user's word, 25 Oct). (Both thrown away: as they were.)
-  const unused = new Set(
-    state.runs.filter(r => r.compare_id && picks[r.compare_id] && picks[r.compare_id] !== r.id).map(r => r.id),
-  )
 
   /**
    * B-128: a Take in that met a clash waits on the Lead's card - under the Ready for you its turn's last Take in answered,
@@ -962,15 +918,13 @@ export function MessageList({
     const view = views.get(call.id)
     return inLine.has(call.id) || !view ? [] : [{ key: call.id, node: view.node, folds: view.folds, calls: [call] }]
   }
-  const rowsOf = (calls: ToolCall[]) =>
-    calls.flatMap(callPiece).map(piece => <Fragment key={piece.key}>{piece.node}</Fragment>)
   // Each turn's answer, in its parts. It opens with its point, and its foot copies and reads it.
   const answerOf = answersOf(
     ordered.filter(m => m.role !== 'assistant' || !waitsForRest(m, ordered)),
     callsOf,
   )
   const lastWords = ordered.findLast(m => m.role === 'user' || m.role === 'assistant')
-  // The chat's newest turn: a comparison or a turn with no Lead as the newest leaves no older card "latest".
+  // The chat's newest turn: one with no Lead as the newest leaves no older card "latest".
   const latestRun = newestTurn(state)
   const lastAnswer = state.runs.findLast(run => run.topic_id === replyTopic && answerOf.has(run.id))
   /**
@@ -1001,8 +955,7 @@ export function MessageList({
   }
   /**
    * A Lead turn's groups after its opener in one card (0.1.4), what it did in the card's foot once it is over. No card
-   * for a comparison - its sides stand under their models' names -, a turn with no Lead or nothing after its opener:
-   * their groups stand as they are, what it did under them.
+   * for a turn with no Lead or nothing after its opener: its groups stand as they are, what it did under them.
    */
   const card = (runId: string, inside: Group[]): ReactNode[] => {
     const run = runs.get(runId)
@@ -1011,7 +964,7 @@ export function MessageList({
     const parts = answerOf.get(runId)
     const answer = parts && { ...parts.at(-1)!, content: parts.map(one => one.content).join('\n\n') }
     const summary =
-      run.started_at && TERMINAL.has(run.status) && !run.compare_id ? (
+      run.started_at && TERMINAL.has(run.status) ? (
         <TurnSummary
           key={`did:${runId}`}
           state={state}
@@ -1022,7 +975,7 @@ export function MessageList({
         />
       ) : null
     const queued = <QueuedNote key={`queued:${runId}`} state={state} asks={q => q.run_id === runId} />
-    if (inside.length === 0 || run.compare_id || !lead) return [...inside.map(drawGroup), queued, summary]
+    if (inside.length === 0 || !lead) return [...inside.map(drawGroup), queued, summary]
     return [
       // (It waits while the server says the turn does - for a question, a card, a role: as the canvas has it.)
       <TurnCard
@@ -1044,40 +997,27 @@ export function MessageList({
     ]
   }
 
-  /** The user's message - a To-do task's own (0.1.8) as the task - with the comparison it started. */
-  const userBody = (message: Message, run: Run | undefined, compare: string | null) => (
-    <>
-      {todoOf(run) ? (
-        <TodoMessage task={todoOf(run)!} label={todoLabel(todoOf(run)!, backlog)} brief={message.content} />
-      ) : (
-        <UserMessage
-          message={message}
-          run={run}
-          files={state.attachments.filter(one => one.message_id === message.id && !one.frame_of)}
-          saved={state.fileChanges.filter(
-            // (a tick's, before 0.2.4: one an agent put there has that agent's own row)
-            change =>
-              change.run_id === message.run_id &&
-              change.attachment_id &&
-              !change.tool_call_id &&
-              change.status === 'applied',
-          )}
-          onRemove={() => onRemoveQueued(message.run_id)}
-          onShow={onShowTurn}
-        />
-      )}
-      {compare && loadCompare && decideCompare && (
-        <CompareView
-          compareId={compare}
-          state={state}
-          providers={providers}
-          onLoad={loadCompare}
-          onDecide={decideCompare}
-          onDecideMerge={onDecideMerge}
-        />
-      )}
-    </>
-  )
+  /** The user's message - a To-do task's own (0.1.8) as the task. */
+  const userBody = (message: Message, run: Run | undefined) =>
+    todoOf(run) ? (
+      <TodoMessage task={todoOf(run)!} label={todoLabel(todoOf(run)!, backlog)} brief={message.content} />
+    ) : (
+      <UserMessage
+        message={message}
+        run={run}
+        files={state.attachments.filter(one => one.message_id === message.id && !one.frame_of)}
+        saved={state.fileChanges.filter(
+          // (a tick's, before 0.2.4: one an agent put there has that agent's own row)
+          change =>
+            change.run_id === message.run_id &&
+            change.attachment_id &&
+            !change.tool_call_id &&
+            change.status === 'applied',
+        )}
+        onRemove={() => onRemoveQueued(message.run_id)}
+        onShow={onShowTurn}
+      />
+    )
 
   /** A plan turn's words: while its plan is still to be chosen from, the card under them lists its steps. */
   const planWords = (message: Message, run: Run) => {
@@ -1104,28 +1044,12 @@ export function MessageList({
     )
 
   /** What the message says, as its kind is drawn; `folds`: a step of its turn, not a line that stays in sight. */
-  const messageBody = (
-    message: Message,
-    run: Run | undefined,
-    count: number,
-    compare: string | null,
-  ): Omit<Piece, 'key'> | null => {
+  const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
     switch (message.role) {
       case 'user':
-        return { folds: false, node: userBody(message, run, compare) }
+        return { folds: false, node: userBody(message, run) }
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
-      case 'away':
-        // An old ☾ Away's one summary (no night starts since 0.2.0, and its report is gone): its line, as it was written.
-        return {
-          folds: false,
-          node: (
-            <p className="msg msg-from away-said" role="note">
-              <Moon size={13} />
-              {message.content}
-            </p>
-          ),
-        }
       case 'trigger':
         return { folds: false, node: <TriggerMessage message={message} run={run} onShow={onShowTurn} /> }
       case 'agent':
@@ -1155,7 +1079,7 @@ export function MessageList({
           />
         ),
       }
-    if (!message.content || compare) return null
+    if (!message.content) return null
     return {
       folds: true,
       node: (
@@ -1168,9 +1092,9 @@ export function MessageList({
   }
 
   /** Where the topic changes, its line; then what the message says. */
-  const bodyOf = (message: Message, run: Run | undefined, count: number, compare: string | null): Piece[] => {
+  const bodyOf = (message: Message, run: Run | undefined, count: number): Piece[] => {
     const divider = dividers.get(message.id)
-    const body = messageBody(message, run, count, compare)
+    const body = messageBody(message, run, count)
     const line = (
       <div role="separator" className="topic-divider">
         <span>{divider}</span>
@@ -1180,33 +1104,6 @@ export function MessageList({
       ...(divider ? [{ key: 'divider', folds: false, leads: true, node: line }] : []),
       ...(body ? [{ key: 'body', ...body }] : []),
     ]
-  }
-
-  /** The message's calls; a comparison's side not used, every call of it at its first message in one closed row. */
-  const rowPieces = (message: Message, mine: ToolCall[]): Piece[] => {
-    const side = sideWork.get(message.run_id) === message.id
-    if (unused.has(message.run_id)) {
-      if (!side) return []
-      const node = (
-        // Every call of the side, at its first: the turn's later messages show none of them.
-        <details className="tool-run">
-          <summary className="tool-run-head">
-            <CaretRight size={12} className="muted" aria-hidden />
-            <span className="tool-run-what">The other side (not used)</span>
-          </summary>
-          <div className="tool-run-body">
-            {rowsOf(ordered.filter(m => m.run_id === message.run_id).flatMap(m => callsOf.get(m.id) ?? []))}
-          </div>
-        </details>
-      )
-      return [{ key: 'unused', folds: true, node }]
-    }
-    const head = (
-      <div role="separator" className="topic-divider">
-        <span>{sideName(state, message.run_id)}’s work</span>
-      </div>
-    )
-    return [...(side ? [{ key: 'side', folds: true, node: head }] : []), ...mine.flatMap(callPiece)]
   }
 
   /**
@@ -1288,8 +1185,6 @@ export function MessageList({
     const count = repeated.get(message.id)
     if (count === undefined) return null
     const run = runs.get(message.run_id)
-    const compare = run?.compare_id ?? null
-    if (compare && message.role === 'user' && firstSide.get(compare) !== run?.id) return null
     const mine = callsOf.get(message.id) ?? []
     const last = lastOfRun.get(message.run_id) === message.id
     // A step whose words are none and whose calls are all in a line above, or its steps' card: nothing of it to show (not
@@ -1299,8 +1194,8 @@ export function MessageList({
     return {
       message,
       pieces: [
-        ...bodyOf(message, run, count, compare),
-        ...rowPieces(message, mine),
+        ...bodyOf(message, run, count),
+        ...mine.flatMap(callPiece),
         ...statusPieces(message, run),
         ...endPieces(message, run),
       ],
@@ -1311,9 +1206,7 @@ export function MessageList({
   const leadOf = (runId: string) => state.agents.find(a => a.run_id === runId && a.depth === 0)
   // (Those `card` puts in a card of their own.)
   const answers = new Set(
-    ordered
-      .filter((m, i) => groups[i] && !OPENERS.has(m.role) && !runs.get(m.run_id)?.compare_id && leadOf(m.run_id))
-      .map(m => m.run_id),
+    ordered.filter((m, i) => groups[i] && !OPENERS.has(m.role) && leadOf(m.run_id)).map(m => m.run_id),
   )
   const goesOn = goesOnFrom(state, ordered, answers)
   /** What woke an answer, under the answer it goes on from or on its own. */

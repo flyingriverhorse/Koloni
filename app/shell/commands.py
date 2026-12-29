@@ -2664,7 +2664,7 @@ def _copy_reason(
     it is not seen - nor a delete in a script, or by a program `_through_links` does not list.
     shortcut: a line PowerShell is handed encoded (`-EncodedCommand`), a name spliced by
     backticks (`ki`ll`), and what code handed to `python -c` / `node -e` does are not read;
-    `runs_another` asks of a shell or a wrapper where a night's rules hold."""
+    `runs_another` asks of a shell or a wrapper."""
     command = copy_venv.as_the_copys(command, project) if linked else command
     own = str(own) if own is not None else None
     # (its own tree out first - a worktree, or a copy with no git, is in the project)
@@ -4949,11 +4949,11 @@ def for_model(output: str, call_id: str | None = None) -> str:
     )
 
 
-# What sends work or data off this machine - asked in a job while the user is away,
-# whatever the chat's level: a word that pushes, publishes, uploads, deploys or mails anywhere in
-# it (`npm --prefix x publish`, `docker buildx build --push`; not `git stash push`), a program
-# that only moves things elsewhere, and any request from the command line - whatever it asks,
-# what it sends is not seen (a GET carries a file in its address as well as a POST in its body).
+# What sends work or data off this machine: a word that pushes, publishes, uploads, deploys or
+# mails anywhere in it (`npm --prefix x publish`, `docker buildx build --push`; not `git stash
+# push`), a program that only moves things elsewhere, and any request from the command line -
+# whatever it asks, what it sends is not seen (a GET carries a file in its address as well as a
+# POST in its body).
 # shortcut: words and programs, not a sandbox: a script that uploads, or a program not listed
 # here, is not seen; add what the user meets.
 _SENDING_WORDS = frozenset({"push", "publish", "upload", "deploy", "send-email"})
@@ -5097,9 +5097,8 @@ def _only_fetches(words: list[str]) -> bool:
     """Whether one part of a command, of a program that reaches the network, only fetches: curl,
     wget or Invoke-WebRequest/RestMethod with nothing on the line that sends, `gh` with a read
     subcommand (`gh pr list`, `gh api` with nothing to send). A watched Full
-    auto turn does not ask about one (`harms`); a job while the user is away asks about any
-    (`_sends`). shortcut: what a config file (`curl -K`, `--config`) or a variable makes it
-    send is not seen; look inside if a POST gets through one."""
+    auto turn does not ask about one (`harms`). shortcut: what a config file (`curl -K`,
+    `--config`) or a variable makes it send is not seen; look inside if a POST gets through one."""
     program = _program(words[0])
     line = " ".join(
         _spelt(word, *_SPELT[program]) if program in _SPELT else word for word in words[1:]
@@ -5122,16 +5121,15 @@ def harms(command: str, instructions: bool = True) -> str:
     something off this machine (`_sends`, but for a line that only fetches: `_only_fetches`)
     - in one sentence; "" for none; what a shell or a wrapper is handed is looked at too
     (`_commands_in`: `cmd /c "git push"`, `sh -c 'rm -rf x'`). Full auto asks about nothing but
-    harm, so this is asked at every level in a watched turn as in a job while the user is away;
-    there an instruction file alone is no harm (`instructions`
-    False, `standing_asked`).
+    harm, so this is asked at every level; with `instructions` False an instruction file alone
+    is no harm (`standing_asked`).
     shortcut: `robocopy /MIR`, `mail` / `sendmail` and `ssh host 'cmd'` are in neither `danger`
     nor `_sends` today; add them there when the user meets one. shortcut: a shell nested in
     a shell with escaped quotes (`cmd /c "powershell -c \\"git push\\""`) is not looked into
-    (`_commands_in` opens one quoted level; a night job still asks through `runs_another`).
+    (`_commands_in` opens one quoted level).
     shortcut: at Full auto this check is a courtesy for honest commands, not a wall against
     obfuscation - a name spliced or escaped (`r`i`, `& (gcm ri)`, `&('r'+'i')`, `$c='ri'; & $c`)
-    is not seen, and no wall stands behind it (`runs_another` at night).
+    is not seen, and no wall stands behind it.
     shortcut: no harm is seen in `ssh host 'rm -rf /'`, `find . -exec rm {} ;` or `python -c
     "shutil.rmtree('..')"` - they run at Full auto, and are never put to the check of the user's
     words (no harm, no check); add them to `danger` / `_sends` when the user meets one. A line
@@ -5329,7 +5327,7 @@ def _leads_out(word: str) -> bool:
     )
 
 
-# What a pipe may hand a command's output to, at night too (seen live) - it only picks,
+# What a pipe may hand a command's output to (seen live) - it only picks,
 # counts, sorts or lays out the text, and runs nothing it is handed (`_filters`).
 _FILTERS = SINKS | {
     "where-object",

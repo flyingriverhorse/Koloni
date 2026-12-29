@@ -56,7 +56,6 @@ const row = (over: Partial<SkillRecordRow> = {}): SkillRecordRow => ({
   input_tokens: null,
   output_tokens: null,
   changes: { taken: 0, rejected: 0 },
-  compared: { chosen: 0, not_chosen: 0 },
   rediscovery: null,
   taken_in: 5,
   turned_down: 0,

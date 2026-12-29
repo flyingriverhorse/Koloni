@@ -225,8 +225,8 @@ class Run(Base):
     # The user's own message, from the app's own page: a role it names opens though off. Never a
     # trigger's, a plan's, a task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The user's click started it, with no words of theirs (an approved plan's work, Change and
-    # redo): it takes work in as a plain chat's turn - its message is never the user's word.
+    # The user's click started it, with no words of theirs (an approved plan's work): it takes
+    # work in as a plain chat's turn - its message is never the user's word.
     users_click: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # An agent's report, or the end of GitHub's checks it watched (`CiWatch`), started it, no
     # message; `woken_by`: that agent's - or watch's - turn (`app.agent.chain`);
@@ -239,27 +239,10 @@ class Run(Base):
     # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}, and
     # `decided_at` once turned down.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # One side of a comparison (the same message on a model the user chose, in its own copy).
-    compare_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # The Scout's request after the turn: no longer read or written since 0.2.0 (no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The To-do task this turn works on (None: any other); not a key, as a task's chat is not.
     task_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
-
-
-class Compare(Base):
-    """One message sent to two models side by side, each a turn of its own in a
-    working copy of its own: nothing of either reaches the project before the user picks one.
-    "open" until then; "chosen" (its turn is the conversation's from then on) or "discarded"."""
-
-    __tablename__ = "compares"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
-    status: Mapped[str] = mapped_column(String(12), default="open")
-    chosen_run_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # [{"run_id", "provider_id", "model_id"}], in the order the user gave them.
-    sides: Mapped[list] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class Topic(Base):
@@ -290,9 +273,8 @@ class Message(NoteMarks, Base):
     agent_id: Mapped[str | None] = mapped_column(ForeignKey("agents.id"), default=None, index=True)
     # "user", "assistant", "agent": a message another agent sent to `agent_id`, "memory": KOLONİ
     # telling `agent_id` that a fact it was given no longer stands, or "trigger": what started an
-    # unattended turn - the trigger's message, not the user's words of that moment. Or "away":
-    # KOLONİ's one line at the end of a night while the user was away, which no agent is
-    # given. KOLONİ's lines in the chat: "git", "koloni", "landed" (where a turn's work is),
+    # unattended turn - the trigger's message, not the user's words of that moment. KOLONİ's lines
+    # in the chat, which no agent is given: "git", "koloni", "landed" (where a turn's work is),
     # "checked" (what KOLONİ checked at the turn's end, its rows in `blocks`: `checked`).
     role: Mapped[str] = mapped_column(String(12))
     from_agent_id: Mapped[str | None] = mapped_column(String(32), default=None)
@@ -302,8 +284,6 @@ class Message(NoteMarks, Base):
     discussion_id: Mapped[str | None] = mapped_column(String(32), default=None)
     # Set on a notebook note as it was handed to `agent_id`: the record it was given the note.
     board_post_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # On a room's post as handed to `agent_id`, a member: the content is what it was told of it.
-    room_post_id: Mapped[str | None] = mapped_column(String(32), default=None)
     content: Mapped[str] = mapped_column(Text, default="")
     # The line the lead wrote to be said aloud, off the end of `content`.
     spoken: Mapped[str | None] = mapped_column(Text, default=None)
@@ -751,9 +731,8 @@ class Merge(Base):
     # "dirty", "note", ...} (`take_in_mixin._branch_ready`). None: a copy's, taken in file by file.
     branch: Mapped[dict | None] = mapped_column("branch_state", JSON, default=None)
     # The Orchestrator's take_in (`take_in_mixin`): {"waits": True} until it decides, then {"by",
-    # "said", "run"}. None: the user's card alone. The room whose copy this is: `room_id` (no key).
+    # "said", "run"}. None: the user's card alone.
     taken: Mapped[dict | None] = mapped_column(JSON, default=None)
-    room_id: Mapped[str | None] = mapped_column(String(32), default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
 
@@ -815,117 +794,6 @@ class DiscussionPost(Base):
     kind: Mapped[str] = mapped_column(String(8), default="said")  # "said" | "left"
     content: Mapped[str] = mapped_column(Text)
     passed: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(default=now)
-
-
-class Room(Base):
-    """Two to six agents working on one goal at the same time, in one working copy. The user opens
-    it, and it is the whole of its turn until it is over: then the turn's lead, who took no part, is
-    given `told` and answers the user. Or an agent opens it, waits for it, and is given its record
-    as its call's answer. Rooms are no longer made (a discussion lets agents talk; sub-agents
-    work at once, each in its own copy): this table and its members', items' and posts' are kept as
-    they were - what was said there is the user's - and nothing writes them. An old chat's Lead
-    still reads `told` (`_history`); migration 0193 ended any left running."""
-
-    __tablename__ = "rooms"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
-    goal: Mapped[str] = mapped_column(Text)
-    # The agent that opened it with `open_room`, and is given its record as that call's
-    # answer; None: the user opened it.
-    agent_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # "sharing": its members share the work out, a step each | "working" | "ended" |
-    # "cancelled" (Stop, or its turn failed under it) | "interrupted" (a restart)
-    status: Mapped[str] = mapped_column(String(12), default="sharing")
-    # The user paused it while it runs - its members take no step and post nothing, and
-    # its clock stands, until Resume.
-    paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Of a room the user opened: "on" while they let the turn's Lead follow it, as an
-    # opener does; "stopped" once the Lead follows it no further, whatever they say; else "off".
-    # (and of one an agent opened, "on" while that opener follows it.)
-    lead_follows: Mapped[str] = mapped_column(String(8), default="off", server_default="off")
-    # agreed | budget | ended_by_user | ended_by_opener | too_few; None while it runs or when
-    # cut off
-    outcome: Mapped[str | None] = mapped_column(String(16), default=None)
-    # Which of its reasons: for "budget" the limit reached (posts | tokens | minutes); for
-    # "too_few" "unanswered" where every member's work was over with a question still open.
-    why: Mapped[str | None] = mapped_column(String(12), default=None)
-    # What it may spend: posts by its members, tokens as their models report them,
-    # minutes. None: no limit.
-    max_posts: Mapped[int | None] = mapped_column(Integer, default=None)
-    max_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
-    max_minutes: Mapped[int | None] = mapped_column(Integer, default=None)
-    # The tokens held against its budget - all its members' steps sent and wrote while
-    # it ran, and its opener's while it followed it (the column keeps its older name).
-    # None: none reported.
-    tokens: Mapped[int | None] = mapped_column("opener_tokens", Integer, default=None)
-    # Its minutes: the seconds counted so far, and since when they are being counted
-    # now (None: its clock stands - it is over, or only kept waiting for places).
-    seconds: Mapped[float] = mapped_column(Float, default=0.0)
-    clock_since: Mapped[datetime | None] = mapped_column(default=None)
-    # What the lead was given when it was over: its record, as KOLONİ wrote it then.
-    told: Mapped[str | None] = mapped_column(Text, default=None)
-    created_at: Mapped[datetime] = mapped_column(default=now)
-    ended_at: Mapped[datetime | None] = mapped_column(default=None)
-
-
-class RoomMember(Base):
-    """One agent of a room (no longer made; kept as it was), in the order the user named them."""
-
-    __tablename__ = "room_members"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id"), index=True)
-    position: Mapped[int] = mapped_column(Integer)  # the order the user named them in
-    role: Mapped[str] = mapped_column(String(60))
-    # The provider and model the user named for it here; None: its role's own.
-    provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    model_id: Mapped[str | None] = mapped_column(String(200), default=None)
-    # The agent it is in the turn; None until that is opened (and for one that never was).
-    agent_id: Mapped[str | None] = mapped_column(ForeignKey("agents.id"), default=None)
-    # "in" | "waiting" (for a post) | "done" (its work is over) | "left" (it failed)
-    status: Mapped[str] = mapped_column(String(8), default="in")
-    # The number of the last post of the room it has been given.
-    seen: Mapped[int] = mapped_column(Integer, default=0)
-
-
-class RoomItem(Base):
-    """One piece of a room's work: it has one holder, and a file is changed only under an
-    item of one's own whose paths cover it."""
-
-    __tablename__ = "room_items"
-    __table_args__ = (UniqueConstraint("room_id", "number", name="uq_room_items_number"),)
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id"), index=True)
-    number: Mapped[int] = mapped_column(Integer)  # 1, 2, 3... in the order they were added
-    title: Mapped[str] = mapped_column(String(200))
-    # Files and folders of the project it covers, as paths inside it; none: no file.
-    paths: Mapped[list] = mapped_column(JSON, default=list)
-    # Who has it - or had it when it was finished or dropped. None: nobody's.
-    holder_agent_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    status: Mapped[str] = mapped_column(String(8), default="open")  # open|taken|done|dropped
-    # What came of it, in its holder's words; for a dropped one, why.
-    result: Mapped[str | None] = mapped_column(Text, default=None)
-    created_at: Mapped[datetime] = mapped_column(default=now)
-
-
-class RoomPost(Base):
-    """Something said in a room; `agent_id` is None for what the user said."""
-
-    __tablename__ = "room_posts"
-    __table_args__ = (UniqueConstraint("room_id", "number", name="uq_room_posts_number"),)
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id"), index=True)
-    number: Mapped[int] = mapped_column(Integer)  # 1, 2, 3... in the order they were said
-    agent_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # A member's: result | review | question | answer | blocked. The user's: said.
-    # KOLONİ's own, for a member: done (its work is over; its last words) | left (it failed).
-    # Its opener's: ended (what came of it, as it ended it).
-    type: Mapped[str] = mapped_column(String(8))
-    text: Mapped[str] = mapped_column(Text)
-    to_agent_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    reply_to: Mapped[int | None] = mapped_column(Integer, default=None)  # a post's number
-    # A question nobody has replied to yet.
-    open: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
@@ -1353,20 +1221,14 @@ class BacklogTask(Base):
     status: Mapped[str] = mapped_column(String(10), default="todo")
     # The user's order within the project, 0 first; listed after priority.
     position: Mapped[int] = mapped_column(Integer)
-    # The chat it waits or works in - or worked in last (Do in chat; a night's job's own
-    # chat); not a key, as on a memory record.
+    # The chat it waits or works in - or worked in last (Do in chat); not a key, as on a memory
+    # record.
     conversation_id: Mapped[str | None] = mapped_column(String(32), default=None)
     created_by: Mapped[str] = mapped_column(String(8))  # user | agent
     pending: Mapped[dict | None] = mapped_column(JSON, default=None)
     assessment: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # A job of a night's run while the user was away, and how it came out there:
-    # waits (for the user's word), failed (`away_why` says why) or done; None while it is to
-    # do or at work.
-    away_run_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
-    away_state: Mapped[str | None] = mapped_column(String(8), default=None)
-    away_why: Mapped[str | None] = mapped_column(Text, default=None)
-    # ☾ Away: the chat an agent proposed it in - ticked there in the Away panel. None: the user's.
+    # The chat an agent added it in. None: the user's.
     proposed_in: Mapped[str | None] = mapped_column(String(32), default=None)
     # {"after": the ids of the tasks it waits for (the user's)}. Replaced whole
     # (`backlog.set_flow`): a JSON field changed in place is not seen.
@@ -1421,37 +1283,6 @@ class Story(Base):
     notes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     closed_at: Mapped[datetime | None] = mapped_column(default=None)
     created_by: Mapped[str] = mapped_column(String(8))  # user | agent
-    created_at: Mapped[datetime] = mapped_column(default=now)
-
-
-class AwayRun(Base):
-    """While the user is away: the jobs the Lead put on its card, the places kept
-    out and the limits - "planned" (an offer of a version before 0.2.0), "running" all night, then
-    "ended" (`why`: what stopped it, None when every job was looked at) - or "dismissed"."""
-
-    __tablename__ = "away_runs"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
-    # The chat it was planned in, and the turn whose Lead put it on the card.
-    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
-    run_id: Mapped[str] = mapped_column(String(32))
-    status: Mapped[str] = mapped_column(String(10), default="planned")
-    # In order: [{"title", "line"}], and "task_id" once started (an old one's team: unread).
-    jobs: Mapped[list] = mapped_column(JSON, default=list)
-    kept_out: Mapped[list] = mapped_column(JSON, default=list)
-    # Stop at this time, or once this much is spent on its jobs; None: no such limit.
-    until: Mapped[datetime | None] = mapped_column(default=None)
-    money: Mapped[float | None] = mapped_column(Float, default=None)
-    started_at: Mapped[datetime | None] = mapped_column(default=None)
-    ended_at: Mapped[datetime | None] = mapped_column(default=None)
-    why: Mapped[str | None] = mapped_column(Text, default=None)
-    # Its report first on the user's screen (KOLONİ opened goes to it until then, not again).
-    seen_at: Mapped[datetime | None] = mapped_column(default=None)
-    tried: Mapped[list] = mapped_column(JSON, default=list)  # kept out, refused: {task_id, what}
-    # What its chat had spent at Go away: not counted to its money (before 0.2.0).
-    spent_before: Mapped[float | None] = mapped_column(Float, default=None)
-    # Go away's "Your word for tonight", stripped; None: the box was empty, or an old offer.
-    word: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
