@@ -139,9 +139,11 @@ class GivesUpOnce:
     def __getattr__(self, name):
         return getattr(git, name)
 
-    def where(self, project):
+    def looked(self, project):
         self.looks += 1
-        return None if self.looks == 1 else git.where(project)
+        if self.looks == 1:
+            raise git.NotInTime
+        return git.looked(project)
 
 
 @needs_git

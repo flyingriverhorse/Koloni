@@ -157,7 +157,7 @@ def test_a_turn_that_starts_while_the_branch_is_switched_waits_for_it(
     make_client, wait_run, repo, monkeypatch
 ):
     entered, release, order = threading.Event(), threading.Event(), []
-    real_switch, real_where = git.switch, git.where
+    real_switch, real_where = git.switch, git.looked
 
     def held_switch(*args):
         entered.set()
@@ -170,7 +170,7 @@ def test_a_turn_that_starts_while_the_branch_is_switched_waits_for_it(
         return real_where(project)
 
     monkeypatch.setattr(git, "switch", held_switch)
-    monkeypatch.setattr(git, "where", where)
+    monkeypatch.setattr(git, "looked", where)
     client, pid = started(make_client, repo, [text("done", 1, 1)])
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     answers = []

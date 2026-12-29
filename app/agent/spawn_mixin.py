@@ -22,6 +22,7 @@ from app.agent import asks_open, chat_candidates, lead_questions
 from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _writes_by_command
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
+from app.agent.git_tool_mixin import NOT_IN_TIME
 from app.agent.model_gate import carried, for_agent, listed_as, on_list
 from app.agent.open_here_mixin import OpenHereMixin
 from app.agent.summary import (
@@ -586,12 +587,16 @@ class SpawnMixin(OpenHereMixin):
                 part = await asyncio.to_thread(project_map.part_of, ctx.folder, folder)
             except ValueError as exc:
                 raise ToolError(str(exc)) from None
+        # (An agent on a branch, named or not: git is looked at again if it did not answer yet.)
+        known = bool(ctx.depth) or await self._git_look_again(ctx)
         # The git branch of its own its line works on, by a short name.
         on_branch = args.get("on_branch") or None
         if on_branch is not None:
             if not isinstance(on_branch, str):
                 raise ToolError("argument on_branch must be a string")
             # (With folder too: its branch holds the whole project, its commands run in the part.)
+            if not known:
+                raise ToolError(NOT_IN_TIME.format(what="a branch: leave on_branch out"))
             if refused := self._no_branch_here(ctx):
                 raise ToolError(refused)
             try:
