@@ -139,17 +139,17 @@ export function ErrorAlert({ state, agent, providers }: { state: ConvState; agen
   )
 }
 
-/** Whether anything of it waits for the user now. */
+/** Whether anything of it waits for the user now: not a merge whose card only says what came of it (its commit, Undo). */
 export function asksNow(state: ConvState, agent: Agent): boolean {
   return (
-    cardMerges(state, agent.id).length > 0 ||
+    state.merges.some(m => m.agent_id === agent.id && (m.status === 'pending' || isKept(m))) ||
     state.questions.some(q => q.agent_id === agent.id && q.status === 'pending')
   )
 }
 
 /**
  * What it waits on you for, each as the chat's own card (answered in one place, it is answered in all): its changes,
- * a question. (No key here: each renderer keys its card - B-98.)
+ * a question - and the card of changes already taken in, with their commit and Undo. (No key here: each renderer keys its card - B-98.)
  */
 export function AsksNow({ state, agent, asks }: { state: ConvState; agent: Agent; asks: AgentAsks }) {
   return (

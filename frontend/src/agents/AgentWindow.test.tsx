@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { sentAt, topicOf } from '../canvas/thread.fixtures'
 import { workOf } from '../canvas/turns'
-import type { Provider } from '../api/types'
+import type { Merge, Provider } from '../api/types'
 import {
   agent,
   assistantMessage,
@@ -1370,6 +1370,41 @@ test('an agent whose work is over has what waits for you on top of its window, o
   const last = container.querySelector('.agent-story > li:last-child') as HTMLElement
   expect(last).toHaveTextContent('Waits for youIts decision is on top of this window.')
 })
+
+test.each(['completed', 'running'] as const)(
+  'work taken in and committed waits for nobody, its commit still in the window of an agent %s; a kept copy waits (K246)',
+  status => {
+    const taken = {
+      id: 'm',
+      run_id: 'r',
+      agent_id: 'r',
+      status: 'applied',
+      commit: { state: 'committed', sha: 'abc' },
+      files: [],
+      kept_in: null,
+    } as unknown as Merge
+    const shown = (merge: Merge) => {
+      const s = convState({ runs: [run('r', status)], agents: [agent('r', status, { task: 'Go' })], merges: [merge] })
+      render(
+        <AgentWindow
+          state={s}
+          agentId="r"
+          onClose={() => {}}
+          onOpenChange={() => {}}
+          onSelectAgent={() => {}}
+          renderMerge={m => <p key={m.id}>card of {m.status}</p>}
+        />,
+      )
+    }
+    shown(taken)
+    expect(screen.getByText('card of applied')).toBeInTheDocument()
+    expect(screen.queryByText('Waits for you')).toBeNull()
+    cleanup()
+    shown({ ...taken, status: 'kept', commit: null, kept_in: 'C:/kept' })
+    expect(screen.getAllByText('card of kept')).toHaveLength(1)
+    expect(screen.getByText('Waits for you')).toBeInTheDocument()
+  },
+)
 
 test('a step’s rows opened while its command ran stay open once it has stopped; folded, they are not drawn', () => {
   const at = (status: 'running' | 'exited') =>
