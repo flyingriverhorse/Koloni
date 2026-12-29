@@ -28,6 +28,7 @@ from app.agent import (
 from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
 from app.agent.words import (
     FAULTS_YOURS,
+    ONBOARDING_PROMPT,
     OWN_TESTS,
     REVIEW_YOURS,
     TALK_PROMPT,
@@ -140,6 +141,7 @@ def plain(value, root: str):
                 for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
             ),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
+            "\n\n" + ONBOARDING_PROMPT,
             *(" " + RAN, " " + ASK_NOT_REPORT, " " + handoff.REPORT_PROMPT),
             *("\n\n" + handoff.HEAD, " " + ASKED_IN_WORDS),
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
