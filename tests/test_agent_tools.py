@@ -128,6 +128,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     from app.agent.questions_mixin import RECORDED
     from app.agent.words import (
         AS_UNDERSTOOD,
+        CAN_OPEN_PAGES,
         FAULTS_YOURS,
         ONBOARDING_PROMPT,
         REVIEW_YOURS,
@@ -183,7 +184,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 REPORT_ONCE,
                 SETTLED_PROMPT,
                 DATA_PROMPT,
-                f"{TESTS_YOURS}\n\n{REVIEW_YOURS}",
+                f"{TESTS_YOURS}\n\n{REVIEW_YOURS} {CAN_OPEN_PAGES}",
                 FAULTS_YOURS,
             )
         )

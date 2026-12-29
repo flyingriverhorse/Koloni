@@ -66,8 +66,8 @@ test.describe('with the agy CLI as a provider that only reads', () => {
       'Reads only: on this provider it works with the CLI’s own tools',
     )
     const steps = await openAgentFold(window, 'Every step as recorded')
-    await expect(steps.getByRole('button', { name: /agy__view_file.*own tool.*done/ })).toBeVisible()
-    const refused = steps.getByRole('button', { name: /agy__run_command.*own tool.*rejected/ })
+    await expect(steps.getByRole('button', { name: /^(view_file|read ).*own tool.*done/ })).toBeVisible()
+    const refused = steps.getByRole('button', { name: /run_command.*own tool.*rejected/ })
     await refused.click()
     await expect(
       window.getByText(

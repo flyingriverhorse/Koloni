@@ -107,6 +107,12 @@ TITLE_MOST = 200
 BODY_MOST = 20_000
 INTO = "into: the branch the pull request asks to go into"
 NO_REPOSITORY = "git is not available: the project's folder is not a git repository's top folder"
+# Where the project has a `.git` and git did not answer in time (`_git_look_again`): never told as
+# no repository - an Orchestrator told so asked the user whether to install git.
+NOT_IN_TIME = (
+    "git did not answer in time just now, though the project has a .git: try again, or go on "
+    "without {what}"
+)
 THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
 MESSAGE_MOST = 20_000
@@ -437,23 +443,35 @@ class GitToolMixin:
 
     def _git_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the turn's project is a repository's top folder, as read when the turn began
-        (`_git_start`): the same all through the turn."""
-        return self._git_at.get(ctx.run_id) is not None
+        (`_git_start`): the same all through the turn. Offered too where git did not answer then:
+        a call looks again (`_git_look_again`)."""
+        return bool(self._git_seen(ctx.run_id)) or self._git_unread(ctx.run_id)
 
-    async def _git_tool(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
-        """One action of the `git` tool: the call's status and what it is told."""
-        action = args.get("action")
-        if action not in ACTIONS:
-            raise ToolError(f"action: one of {', '.join(ACTIONS)}")
-        if action == "pr_comments":
-            return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
+    def _git_root(self: "AgentRunner", ctx: Ctx, action: str) -> Path:
+        """The repository an action of the `git` tool works on; a ToolError where it may not."""
         if not self._git_offered(ctx) or not ctx.root:
             raise ToolError(NO_REPOSITORY)
         # (Its file tools and commands work in a copy - its branch's worktree, a side's copy:
         # the project's own repository is not this turn's to stage, commit or push.)
         if self._works_in(ctx):
             raise ToolError(IN_A_COPY)
-        root = Path(ctx.root)
+        # (git read only later in the turn is no start to compare what goes out with)
+        if action in ("push", "pull_request") and not self._git_at.get(ctx.run_id):
+            raise ToolError(push_judge.NOT_READ_AT_START)
+        return Path(ctx.root)
+
+    async def _git_tool(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
+        """One action of the `git` tool: the call's status and what it is told."""
+        action = args.get("action")
+        if action not in ACTIONS:
+            raise ToolError(f"action: one of {', '.join(ACTIONS)}")
+        if action in ("push", "pull_request"):
+            self._git_root(ctx, action)  # (with no start read, no later look opens it: none waited)
+        if not await self._git_look_again(ctx):
+            raise ToolError(NOT_IN_TIME.format(what="the git tool"))
+        if action == "pr_comments":
+            return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
+        root = self._git_root(ctx, action)
         try:
             if (looked := await self._git_looked(root, action, args)) is not None:
                 return "succeeded", looked

@@ -102,19 +102,19 @@ def config_digest(project: Path) -> str | None:
     not answer."""
     try:
         exe, _folder = git.repository(project)
+        code, out, _said = git._in(
+            project,
+            exe,
+            *git.UNASKED,
+            "config",
+            "--list",
+            "--show-origin",
+            "-z",
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+        )
     except git.Refused:
         return None
-    code, out, _said = git._in(
-        project,
-        exe,
-        *git.UNASKED,
-        "config",
-        "--list",
-        "--show-origin",
-        "-z",
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
     if code != 0:
         return None
     fields = out.split(b"\0")  # (where it is from, then the key and its value: a pair each)
@@ -320,18 +320,19 @@ def at_start(root: Path) -> dict | None:
     pushurl and git's rewrites applied; "" for none), git's config in every scope as one digest
     (`config_digest`: a `remote set-url`, a hooksPath, an ssh command, a credential
     helper; None: not read) and origin's default branch (`_default`). None where git is not
-    found or the project is no repository's top folder. Blocking. A branch's upstream is no part
+    found, the project is no repository's top folder or git ran out of time: not read, so no
+    push goes (`NOT_READ_AT_START`). Blocking. A branch's upstream is no part
     of the digest (`_UPSTREAM_KEY`): a push asked with `-u` does not hold the answer's next push."""
     try:
         exe, _folder = git.repository(root)
+        return {
+            "url": git.push_address(root),
+            "config": config_digest(root),
+            "default": _default(root, exe),
+            "tips": _tips(root, exe),
+        }
     except git.Refused:
         return None
-    return {
-        "url": git.push_address(root),
-        "config": config_digest(root),
-        "default": _default(root, exe),
-        "tips": _tips(root, exe),
-    }
 
 
 # Why a push is refused where what it goes by is not what it was as the answer began (`refused`,

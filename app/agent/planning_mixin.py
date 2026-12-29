@@ -21,7 +21,7 @@ from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name, title_of, tools_off
 from app.teams.team import Would, quoted, would_run
-from app.toolbox.tools import ToolError
+from app.toolbox.tools import ToolError, role_lines
 from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, PLAN_SHAPE, TRY_WAYS_SCHEMA
 
 if TYPE_CHECKING:
@@ -110,6 +110,16 @@ class PlanningMixin:
     def _planning_init(self: "AgentRunner") -> None:
         """`_lead_tools_init`'s part."""
         self._plan_waits: set[str] = set()  # the turns at work whose agree_first plan waits
+
+    def _plan_words(self: "AgentRunner", session, run: Run, tools: list[str]) -> str:
+        """What a plan turn's Orchestrator is told, whose role has `tools`: `PLAN_TURN`, and the
+        roles its plan may name - spawn_agent, which lists them, is not offered it. (Live, 29 Dec
+        2026: plans for web pages had "a separate reviewer" open them, who has no browser.)"""
+        if "spawn_agent" not in tools:
+            return PLAN_TURN
+        caps = {*ALL_TOOLS} - tools_off(session)
+        lines = role_lines(self._roles_open(session, run.id), caps=caps)
+        return f"{PLAN_TURN}\n\nThe roles:\n{lines}"
 
     def _agree_open(self: "AgentRunner", session, ctx: Ctx) -> bool:
         """Whether agree_first is this answer's: the Orchestrator's to the user's own message, in a

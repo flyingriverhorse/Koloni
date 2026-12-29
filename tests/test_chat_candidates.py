@@ -5,6 +5,7 @@ Nothing of theirs goes in, or is thrown away, by itself."""
 
 from sqlalchemy import select
 
+from app import git as app_git
 from app.agent import chat_candidates
 from app.db.models import Agent, Event, Merge, Message, Run
 from app.shapes.serialize import merge_out
@@ -325,6 +326,24 @@ def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, proj
         in (chat_candidates.NO_GIT)
     )
     assert "“Make this a git repository” on its Project page" in chat_candidates.NO_GIT
+
+
+@needs_git
+def test_a_wish_where_git_does_not_answer_in_time_is_not_told_there_is_no_repository(
+    make_client, project_dir, monkeypatch
+):
+    (project_dir / "a.txt").write_text("a\n")
+    repository(project_dir)
+    client, _model = make_client({})
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    monkeypatch.setattr(app_git, "LOOK_SECONDS", 0.0)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": "/candidates go", "candidates": {"kind": "candidates", "most": 2}},
+        headers=OWN,
+    )
+    assert posted.status_code == 422 and chat_candidates.GIT_LATE in posted.text, posted.text
 
 
 def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_dir):

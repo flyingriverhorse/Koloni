@@ -222,6 +222,7 @@ same and tells you.
 | Where | Why |
 |---|---|
 | The chat has no project folder, or the folder is not a git repository's top folder with a commit, on a branch | Git keeps the tries apart, each on a branch of its own. Where the folder has no git at all, press **Make this a git repository** on [the Project page](project-page.md#tests-and-git). Plans (above) do not need git |
+| git did not answer in time | Your computer is busy: send it again |
 | You asked for fewer than 2, more than 5 or more than **Candidates at most** | "You asked for 4: Settings › Limits and money allows 3 - change it there" |
 | The chat's Orchestrator opens no agents | **Open sub-agents** is not ticked on its role, or is off on the [Tools page](../tools/built-in.md#the-switches) |
 | Candidates could change nothing | **Write files**, **Edit files** and **Run commands** are all off on the Tools page |
