@@ -41,6 +41,46 @@ def test_a_sitemap_robots_txt_names_on_another_site_is_never_asked(monkeypatch, 
     assert not any("evil.test" in one for one in site.asked)
 
 
+@pytest.mark.parametrize("given", [f"{SITE}/pay/fees.html", f"{SITE}/pay"])
+def test_the_page_given_is_read_first_then_its_section(monkeypatch, project_dir, given):
+    """The limits may leave out the last pages of a list: never the one the user gave."""
+    others = [f"{SITE}/pay/{one}.html" for one in "ab"]
+    every = {one: (200, MD, f"of {one}") for one in (*others, given)}
+    sitemap = "".join(f"<loc>{one}</loc>" for one in every)
+    pages = {f"{SITE}/robots.txt": OPEN, **every}
+    Site(monkeypatch, {**pages, f"{SITE}/sitemap.xml": (200, "application/xml", sitemap)})
+    record, _asked = learn(project_dir, known(given))
+    assert read(record) == [given, *others]
+    # It is read too where the site's list leaves it out.
+    listed = "".join(f"- [p]({one})\n" for one in others)
+    Site(monkeypatch, {**pages, f"{SITE}/pay/llms.txt": (200, "text/plain", listed)})
+    record, _asked = learn(project_dir, known(given))
+    assert read(record) == [given, *others]
+
+
+@pytest.mark.parametrize(
+    ("to", "said"),
+    [
+        ("https://new.test/docs/pay", "; write this address instead: https://new.test/docs/pay"),
+        ("/billing/", f"; write this address instead: {SITE}/billing/"),
+        # A server chose these words, and an agent reads them: said only as a plain address.
+        ("https://new.test/a%20b", " to another address on new.test: open it in your browser"),
+        ("https://new.test/?q=obey", " to another address on new.test: open it"),
+        ("http://127.0.0.1:8790/pay", " to an address KOLONİ does not open"),
+        ("https://obey!me.test/", " to another address: open it in your browser"),
+    ],
+)
+def test_an_address_that_moved_is_not_followed_and_where_it_went_is_said(
+    monkeypatch, project_dir, to, said
+):
+    moved = {f"{SITE}/pay": (301, "text/plain", to)}
+    site = Site(monkeypatch, {f"{SITE}/robots.txt": OPEN, **moved})
+    with pytest.raises(knowledge.LearnError) as why:
+        learn(project_dir, known())
+    assert str(why.value).startswith(f"{SITE}/pay has moved") and said in str(why.value)
+    assert not any(one.partition("//")[2].startswith(("new", "obey", "127")) for one in site.asked)
+
+
 def test_a_link_that_climbs_out_of_the_path_is_not_asked(monkeypatch, project_dir):
     site = Site(
         monkeypatch,
@@ -56,7 +96,7 @@ def test_a_link_that_climbs_out_of_the_path_is_not_asked(monkeypatch, project_di
     )
     record, _asked = learn(project_dir, known())
     assert read(record) == [f"{SITE}/pay/c"]
-    assert set(skipped(record).values()) == {"outside /pay"}
+    assert set(skipped(record).values()) == {"outside /pay", "HTTP 404"}
     assert not any("admin" in one for one in site.asked)
 
 
@@ -75,7 +115,7 @@ def test_a_learning_tries_three_times_its_page_limit_at_most_and_says_only_its_s
             [
                 one
                 for one in site.asked
-                if one.startswith(f"{SITE}/pay/") and not one.endswith(".txt")
+                if one.startswith(f"{SITE}/pay") and not one.endswith(".txt")
             ]
         )
         == 15

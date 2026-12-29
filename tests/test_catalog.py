@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app.executors import host
 from app.llm import catalog
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -111,6 +112,21 @@ def test_a_cli_that_is_not_signed_in_says_how_to_sign_in(client, tmp_path):
     assert told["signed_in"] is False and cli in command and command.endswith(" login"), command
     assert told["sign_in"]["docs"].startswith("https://")
     assert all(m["state"] == "unusable" and m["why"] == "not signed in" for m in told["models"])
+
+
+def test_a_cli_found_off_path_is_named_in_full_to_sign_in_with(client, tmp_path, monkeypatch):
+    # (the user's terminal may not know its name: Claude Code's installer leaves PATH as it was)
+    made = client.post(
+        "/api/providers", headers=ORIGIN, json={"name": "Codex", "kind": "codex_cli"}
+    ).json()
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    at = f"/api/providers/{made['id']}/availability"
+    assert client.get(at).json()["installed"] is False
+    cli = _status_cli(tmp_path, 1, "Not logged in\n")
+    monkeypatch.setattr(host, "_later_folders", lambda: iter([str(tmp_path)]))
+    told = client.get(at).json()
+    assert told["installed"] is True and told["signed_in"] is False
+    assert cli.lower() in told["sign_in"]["command"].lower()
 
 
 @pytest.mark.anyio

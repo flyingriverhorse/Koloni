@@ -15,7 +15,7 @@ from app.agent.ctx import Ctx
 from app.api.usage import over_month
 from app.db.models import Message, Project, ProjectKnowledge
 from app.llm.model_client import ModelUnavailable
-from app.memory import knowledge, knows, learning
+from app.memory import addresses, knowledge, knows, learning
 from app.shapes.schemas import Knowledge
 from app.shapes.serialize import message_out
 from app.toolbox.tools import ToolError
@@ -321,7 +321,7 @@ class LearnMixin:
                 return
             if why is not None:
                 text, status = f"Not learned{again}: {why}", "failed"
-                told = f" was not learned{again}: {why}."
+                told = f" was not learned{again}: {addresses.told(why)}"
             else:
                 status, (text, told) = "learned", _said(one)
             await _till_done(lambda: self._learning_line(ctx, line_id, text, status))

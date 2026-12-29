@@ -16,6 +16,7 @@ import {
   AgentChanges,
   Asked,
   AsksNow,
+  asksNow,
   ErrorAlert,
   Fold,
   HowItRuns,
@@ -99,7 +100,8 @@ export function AgentStory({
   return (
     <>
       <ErrorAlert state={state} agent={agent} providers={providers} />
-      {over && <AsksNow state={state} agent={agent} asks={asks} />}
+      {/* (Nothing waiting, it holds only what came of work taken in before: its commit, Undo.) */}
+      {(over || !asksNow(state, agent)) && <AsksNow state={state} agent={agent} asks={asks} />}
       <Asked state={state} agent={agent} onSelectAgent={onSelectAgent} />
       <HowItRuns state={state} agent={agent} />
       <h3 className="agent-h">Report</h3>

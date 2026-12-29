@@ -6,7 +6,7 @@ import { when as clock } from '../canvas/turns'
 import { apart, KoloniAdded, Said } from '../chat/Said'
 import { jobOf, openingOf } from '../chat/short'
 import { CHANGE_LABEL } from '../changes/changeLabel'
-import { BESIDE, cardMerges, copyLine, isBeside, isBesideCall, isKept } from '../changes/copies'
+import { BESIDE, cardMerges, copyLine, isBeside, isBesideCall, isKept, withoutTrials } from '../changes/copies'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { CopyCounts, counted, useWorkingCopy } from '../changes/WorkingCopy'
 import { AgentFiles } from '../claims/AgentFiles'
@@ -140,17 +140,17 @@ export function ErrorAlert({ state, agent, providers }: { state: ConvState; agen
   )
 }
 
-/** Whether anything of it waits for the user now. */
+/** Whether anything of it waits for the user now: not a merge whose card only says what came of it (its commit, Undo). */
 export function asksNow(state: ConvState, agent: Agent): boolean {
   return (
-    cardMerges(state, agent.id).length > 0 ||
+    state.merges.some(m => m.agent_id === agent.id && (m.status === 'pending' || isKept(m))) ||
     state.questions.some(q => q.agent_id === agent.id && q.status === 'pending')
   )
 }
 
 /**
  * What it waits on you for, each as the chat's own card (answered in one place, it is answered in all): its changes,
- * a question. (No key here: each renderer keys its card - B-98.)
+ * a question - and the card of changes already taken in, with their commit and Undo. (No key here: each renderer keys its card - B-98.)
  */
 export function AsksNow({ state, agent, asks }: { state: ConvState; agent: Agent; asks: AgentAsks }) {
   return (
@@ -419,7 +419,9 @@ export function KeyNumbers({ state, agent }: { state: ConvState; agent: Agent })
       !state.commands.some(c => c.tool_call_id === t.id),
   )
   const made = new Set(
-    state.fileChanges.filter(f => f.agent_id === agent.id && f.status !== 'discarded' && !isBeside(f)).map(f => f.path),
+    withoutTrials(state.fileChanges)
+      .filter(f => f.agent_id === agent.id && f.status !== 'discarded' && !isBeside(f))
+      .map(f => f.path),
   ).size
   const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
   const units = spent(agent)
@@ -457,7 +459,7 @@ export function AgentChanges({
   onToggle: (open: boolean) => void
   onOpenChange: (changeId: string) => void
 }) {
-  const all = state.fileChanges.filter(f => f.agent_id === agent.id)
+  const all = withoutTrials(state.fileChanges).filter(f => f.agent_id === agent.id)
   const changes = all.filter(f => !isBeside(f))
   const beside = all.filter(isBeside)
   // What of its changes did not reach the project, with why: also a file no change record shows.

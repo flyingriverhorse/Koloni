@@ -32,9 +32,11 @@ How to write an entry (every release looks the same):
 - **Chat** › Talk and an agent's window show the short of what agents write to each other: a task's job and a report's first sentences. **Show all** opens the whole in the same place. What KOLONİ wrote for the Orchestrator stands there under a heading of its own, no longer as if the agent had said it. In Talk, reports from before this version stay as they were ([docs](docs/use/chat-and-canvas.md#the-chat)).
 - **Agents**: a report begins with two or three plain sentences: what came out, and what is missing or failed. The technical part follows ([docs](docs/agents/roles.md)).
 - **Chat** › Notes: your notes and the agents' come first. KOLONİ's own note of where the work stood stands under them, folded, and the tab no longer counts it. Bold text, lists and code in a note are drawn as in the chat ([docs](docs/use/chat-and-canvas.md#the-chat)).
+- **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).
 
 ### Fixed
 
+- **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](docs/tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
 - **Chat**: **See** on a source just learned opens that source, also when Sources was open already.
@@ -42,6 +44,12 @@ How to write an entry (every release looks the same):
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
+- **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](docs/use/plan-first.md#the-document)).
+- **Agents**: the window of an agent whose work was taken in and committed no longer says "Waits for you". Its commit and **Undo** are still there.
+- **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](docs/knowledge.md#a-site)).
+- **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
+- **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 
 ## [0.2.4] - 2026-12-29
 

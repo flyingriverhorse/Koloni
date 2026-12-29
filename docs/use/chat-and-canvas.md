@@ -131,7 +131,8 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
   ![An answer about a changed page: what is different, what was looked at, and two small pictures side by side, Before and After](../images/answer-before-after.png)
 
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
-  table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
+  table: time, agents, files, tokens and cost. A file an agent made and deleted again in the same answer, such as a
+  trial page, is not counted. **Copy** and **Read aloud** stand at its left.
 - **Ask another model** appears under the last finished answer in the topic your next message goes to.
   It adds a request after your words, even while you dictate. It asks the Orchestrator to have a model from
   another company check the files and facts for mistakes and omissions. You can edit the request before you send it.
