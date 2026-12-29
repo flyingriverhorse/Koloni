@@ -456,7 +456,7 @@ test('sent back by a message from other steps, or by one of no step: one line fo
   ])
 })
 
-test('an agent that names no step, or one the list has not, stands beside the Orchestrator; one a step’s agent opened is of that step', () => {
+test('an agent that names no step, or one the list has not, stands beside the Orchestrator, and one it opened under it', () => {
   const state = planWork(
     [shows([row(1), row(2), row(3)])],
     [
@@ -471,15 +471,55 @@ test('an agent that names no step, or one the list has not, stands beside the Or
   expect(nodes.filter(node => node.kind === 'agent').map(node => node.id)).toEqual([
     'agent:w',
     'agent:Scout',
+    'agent:Under',
     'agent:Lost',
   ])
   expect(edges.filter(e => e.spawn).map(e => [e.source, e.target])).toEqual([
     ['agent:w', 'agent:Scout'],
+    ['agent:Scout', 'agent:Under'],
     ['agent:w', 'agent:Lost'],
   ])
-  // One picked elsewhere is found at the box that stands for it.
-  const found = (id: string) => nodeOf({ nodes, edges }, id)?.id
-  expect([found('agent:Helper'), found('agent:Under')]).toEqual(['step:w:1', 'agent:Scout'])
+  // One of a step picked elsewhere is found at the box that stands for it.
+  expect(nodeOf({ nodes, edges }, 'agent:Helper')?.id).toBe('step:w:1')
+})
+
+test('one a step’s agent opened hangs under that one, whichever answer goes on with it; never without it where not all fit', () => {
+  const list = shows([row(1, 'inProgress'), row(2), row(3)])
+  const opened = (id: string, by: string, from: number, to?: number, over = {}) =>
+    worker(id, null, from, to, { parent_agent_id: by, depth: 2, ...over })
+  const teamOf = (...agents: Parameters<typeof planWork>[1] & object) => {
+    const { team, more } = mapOf(planWork([list], agents)).box(1)
+    return [team.map(one => [one.id, one.under]), more]
+  }
+  const two = [worker('Coder', 1, 1), worker('Coder 2', 1, 2), opened('Tests', 'Coder', 3, 5)]
+  expect(teamOf(...two, opened('Deeper', 'Tests', 4, 5, { depth: 3 }))).toEqual([
+    [
+      ['Coder', 0],
+      ['Tests', 1],
+      ['Deeper', 2],
+      ['Coder 2', 0],
+    ],
+    0,
+  ])
+  const goesOn = worker('Again', 1, 6, undefined, { continues_id: 'Coder' })
+  expect(teamOf(worker('Coder', 1, 1, 5), opened('Tests', 'Coder', 3, 5), goesOn)).toEqual([
+    [
+      ['Again', 0],
+      ['Tests', 1],
+    ],
+    0,
+  ])
+  // Four at most: the one at work, with the older one that opened it, and the newest.
+  const over = ['A', 'B', 'C', 'D', 'E'].map((id, i) => worker(id, 1, i + 1, i + 2))
+  expect(teamOf(...over, opened('Tests', 'A', 9))).toEqual([
+    [
+      ['A', 0],
+      ['Tests', 1],
+      ['D', 0],
+      ['E', 0],
+    ],
+    2,
+  ])
 })
 
 test('two agents on one step: both are named, and the one at work says how it stands; over, its agent back and not ticked, it says so', () => {

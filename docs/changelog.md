@@ -23,6 +23,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: while you look at another branch, a file or line pressed under **What changed** opens as it is on that branch ([docs](use/workspace.md#the-workspace)).
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
+- **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ## [0.2.4] - 2026-12-29
 

@@ -47,6 +47,8 @@ export interface Worker {
   /** What it does now, or came to; `look`: at work, waiting for the user, over, or over before its end. */
   line: string
   look: 'run' | 'asks' | 'done' | 'lost'
+  /** How deep it hangs under another of them, which opened it: 0, the Orchestrator opened it. */
+  under: number
 }
 
 export interface StepData {
@@ -452,7 +454,27 @@ function cameBack(of: Reading, step: Step, last: Agent[], result: string | null,
   return { look: 'begun' as const, line: `${said ?? 'Its agent is back'}. Not ticked` }
 }
 
-function asWorker(of: Reading, agent: Agent): Worker {
+interface Nested {
+  agent: Agent
+  /** The one that opened it last, before it the one that opened that, and so on. */
+  over: Agent[]
+}
+
+/** Each of `agents`, and right under it those it opened. (Of one gone on with in a later answer: under the one that goes
+ *  on.) */
+function nested(of: Reading, agents: Agent[]): Nested[] {
+  const lines = agents.map(agent => ({ agent, ids: lineOf(of, agent).map(one => one.id) }))
+  const openers = new Map(
+    agents.map(one => [one, lines.find(({ ids }) => ids.includes(one.parent_agent_id ?? ''))?.agent]),
+  )
+  const under = (opener: Agent | undefined, over: Agent[]): Nested[] =>
+    agents
+      .filter(one => openers.get(one) === opener)
+      .flatMap(agent => [{ agent, over }, ...under(agent, [...over, agent])])
+  return under(undefined, [])
+}
+
+function asWorker(of: Reading, agent: Agent, under: number): Worker {
   const works = AT_WORK.has(agent.status)
   const over = agent.status === 'completed'
   const asks = atIt(of, [agent]).asking !== undefined
@@ -469,21 +491,26 @@ function asWorker(of: Reading, agent: Agent): Worker {
         : over
           ? (cameTo(of, [agent]) ?? 'Done')
           : endedAs(of, agent),
+    under,
     look: asks ? 'asks' : works ? 'run' : over ? 'done' : 'lost',
   }
 }
 
-/** A step's agents, round after round; where not all fit, those at work, those that mend what others found and the newest. */
+/** A step's agents, round after round, and under each those it opened; where not all fit, those at work, those that mend
+ *  what others found and the newest - none without the one that opened it. */
 function teamOf(of: Reading, agents: Agent[]): Pick<StepData, 'team' | 'more'> {
-  const all = roundsOf(of, agents).flat()
+  const goneOn = new Set(agents.map(agent => agent.continues_id))
+  const standing = agents.filter(agent => !goneOn.has(agent.id))
+  const all = nested(of, standing)
   const first = (one: Agent) => (AT_WORK.has(one.status) ? 2 : of.back.some(({ to }) => to === one.id) ? 1 : 0)
-  const shown = [...all]
-    .reverse()
-    .sort((a, b) => first(b) - first(a))
-    .slice(0, ROWS)
+  const shown = new Set<Agent>()
+  for (const one of [...standing].reverse().sort((a, b) => first(b) - first(a))) {
+    const both = new Set([...shown, ...all.find(({ agent }) => agent === one)!.over, one])
+    if (both.size <= ROWS) both.forEach(agent => shown.add(agent))
+  }
   return {
-    team: all.filter(one => shown.includes(one)).map(agent => asWorker(of, agent)),
-    more: all.length - shown.length,
+    team: all.filter(({ agent }) => shown.has(agent)).map(({ agent, over }) => asWorker(of, agent, over.length)),
+    more: all.length - shown.size,
   }
 }
 
@@ -568,18 +595,16 @@ function withMap(graph: Graph, of: Reading): Graph {
   const goal: GraphNode[] = points.length
     ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data: { points, over: isOver(of, boxes) } }]
     : []
-  const loose = of.loose.filter(agent => !of.loose.some(one => one.id === agent.parent_agent_id))
-  const beside = own.filter(node => node.kind === 'discussion' || loose.some(agent => node.id === `agent:${agent.id}`))
-  const first = own.filter(node => ['request', 'files', 'attachment'].includes(node.kind))
-  const held = [
-    leadNode(of, lead, boxes),
-    ...beside.map(node => ({ ...node, holds: heldBy(of.loose, node) })),
-    ...steps,
+  const loose = nested(of, of.loose)
+  const beside = [
+    ...loose.flatMap(({ agent }) => own.find(node => node.id === `agent:${agent.id}`) ?? []),
+    ...own.filter(node => node.kind === 'discussion'),
   ]
+  const first = own.filter(node => ['request', 'files', 'attachment'].includes(node.kind))
+  const held = [leadNode(of, lead, boxes), ...beside, ...steps]
   // What an agent of no step made stands by its box.
-  const boxOf = (id: string) => beside.find(node => node.id === id || heldBy(of.loose, node).includes(id))
-  const placeOf = (id: string) => (steps.find(node => node.holds.includes(id)) ?? boxOf(id))?.id
-  const kept = beside.flatMap(node => madeBy([node.id, ...heldBy(of.loose, node)]))
+  const placeOf = (id: string) => [...steps, ...beside].find(node => node.id === id || node.holds?.includes(id))?.id
+  const kept = beside.flatMap(node => madeBy([node.id]))
   const nodes = [...first, ...held, ...goal, ...kept]
   const gone = new Set(own.map(node => node.id))
   return {
@@ -587,12 +612,10 @@ function withMap(graph: Graph, of: Reading): Graph {
     edges: [
       ...graph.edges.filter(edge => !gone.has(edge.source) && !gone.has(edge.target)),
       ...first.filter(node => node.kind === 'request').map(node => line(node.id, lead.id, { active: leadWorks(of) })),
-      ...beside.map(node => besideLine(of, lead, node)),
+      ...beside.map(node => besideLine(loose, beside, lead, node)),
       ...stepLines(of, lead.id, waits, steps, goal[0]?.id),
       ...backLines(of, placeOf),
-      ...graph.edges
-        .filter(edge => edge.shared && kept.some(card => card.id === edge.target))
-        .map(edge => ({ ...edge, source: boxOf(edge.source)!.id })),
+      ...graph.edges.filter(edge => edge.shared && kept.some(card => card.id === edge.target)),
     ],
   }
 }
@@ -607,19 +630,12 @@ const line = (source: string, target: string, more: Partial<GraphEdge> = {}): Gr
   ...more,
 })
 
-function besideLine(of: Reading, lead: GraphNode, node: GraphNode): GraphEdge {
+/** To one of no step: from the one that opened it, else from the Orchestrator. */
+function besideLine(loose: Nested[], beside: GraphNode[], lead: GraphNode, node: GraphNode): GraphEdge {
   if (node.kind === 'discussion') return line(lead.id, node.id, { talk: true })
-  return line(lead.id, node.id, {
-    spawn: true,
-    active: of.loose.some(a => a.id === node.refId && AT_WORK.has(a.status)),
-  })
-}
-
-/** The nodes of an agent's own sub-agents: found at its box. */
-function heldBy(agents: Agent[], node: GraphNode): string[] {
-  const under = (id: string): string[] =>
-    agents.filter(agent => agent.parent_agent_id === id).flatMap(agent => [`agent:${agent.id}`, ...under(agent.id)])
-  return under(node.refId)
+  const { agent, over } = loose.find(one => one.agent.id === node.refId)!
+  const opener = beside.find(one => one.refId === over.at(-1)?.id) ?? lead
+  return line(opener.id, node.id, { spawn: true, active: AT_WORK.has(agent.status) })
 }
 
 /** The Orchestrator, one box for all its answers: how far the list is. */
