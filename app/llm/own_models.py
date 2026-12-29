@@ -38,7 +38,7 @@ from app.db.models import Provider
 from app.executors.host import find_cli
 from app.llm import cli_surface
 from app.llm.limits import MAX_BYTES, _AppServer
-from app.llm.model_cli import CodexCliClient, _dict
+from app.llm.model_cli import CodexCliClient, _dict, codex_model
 from app.llm.model_client import EFFORTS, ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
 from app.stops import to_its_end
@@ -70,6 +70,7 @@ class Kept:
     stamp: float  # when, monotonic: a client built before it is built again (`Providers.client`)
     # {model: (its context window, the % of it the CLI uses or None)}: Codex's own catalogue's
     windows: dict[str, tuple[int, int | None]] = field(default_factory=dict)
+    default: str | None = None  # the model the CLI marks as its own default (`_marked`)
 
 
 _kept: dict[str, Kept] = {}
@@ -127,6 +128,18 @@ def _rows(kind: str, listed: object) -> list[dict]:
             "hidden": told.get("hidden" if codex else "overflow") is True,
         }
     return list(rows.values())[:MOST]
+
+
+def _marked(kind: str, listed: object) -> str | None:
+    """The model a list marks as the CLI's own default - what runs where none is named: Codex's
+    `isDefault`, what Claude Code's `default` row runs (`resolvedModel`). None where none is."""
+    for told in listed if isinstance(listed, list) else []:
+        told = _dict(told)
+        if kind == "codex_cli" and told.get("isDefault") is True:
+            return _name(told.get("id"))
+        if kind == "claude_cli" and told.get("value") == NO_MODEL:
+            return _name(told.get("resolvedModel"))
+    return None
 
 
 async def _codex_list(stdin: asyncio.StreamWriter, stdout: asyncio.StreamReader) -> list:
@@ -306,14 +319,20 @@ async def read(
         failed_long_ago = kept and not kept.rows and time.monotonic() - kept.stamp > FAILED_HOLD
         if kept is None or kept.key != key or again or failed_long_ago:
             windows: dict = {}
+            default = None
             try:
                 listed = await READERS[provider.kind](provider.executable, home)
                 listed, windows = listed if isinstance(listed, tuple) else (listed, {})
-                rows = _rows(provider.kind, listed)
+                rows, default = _rows(provider.kind, listed), _marked(provider.kind, listed)
+                if provider.kind == "codex_cli":  # (its settings file's model runs before it)
+                    # shortcut: with a profile there, which may name another, the marked one is
+                    # said; read the profile if a name is ever seen wrong.
+                    default = codex_model({"CODEX_HOME": str(home)} if home else None) or default
             except Exception:  # (not found, too old, says something else: today's sentence)
                 log.info("%s did not list its models", LABELS[provider.kind], exc_info=True)
                 rows = []
-            kept = Kept(key, rows or None, date.today().isoformat(), time.monotonic(), windows)
+            today = date.today().isoformat()
+            kept = Kept(key, rows or None, today, time.monotonic(), windows, default)
             _kept[provider.id] = kept
     return kept if kept.rows else None
 
@@ -322,6 +341,12 @@ def cached(provider: Provider) -> Kept | None:
     """The list last read for a provider, with none started; None where there is none."""
     kept = _kept.get(provider.id) if provider.kind in KINDS and not provider.base_url else None
     return kept if kept and kept.rows else None
+
+
+def default_of(provider: Provider) -> str | None:
+    """The model the CLI marks as its own default, in the list last read; None where unknown."""
+    kept = cached(provider)
+    return kept.default if kept else None
 
 
 def names(provider: Provider, everything: bool = True) -> list[str] | None:

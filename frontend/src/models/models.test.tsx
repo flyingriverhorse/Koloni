@@ -4,7 +4,7 @@ import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError, api as client } from '../api/client'
 import type { Effort, ModelFacts, Provider } from '../api/types'
 import { useApp } from '../state/store'
-import { ModelPicker } from './ModelPicker'
+import { ModelPicker, runsOn } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
 
 const provider = (over: Partial<Provider>): Provider => ({
@@ -286,6 +286,49 @@ test('B-193: a CLI given no model shows the one KOLONİ names for it, else that 
   // (a server's own default is its own: not said so)
   rerender(<ModelPicker providers={[provider({})]} providerId={null} modelId={null} onSave={vi.fn()} />)
   expect(screen.getByRole('button', { name: 'Model: Local' })).toBeInTheDocument()
+})
+
+test('on a new install a chat with no model named runs the list’s strongest one, as the server does', () => {
+  // (the fixture of tests/test_tiers.py's test of `lead_model`: the same rule on both sides)
+  const listed = [
+    { name: 'claude-sonnet', tier: 'balanced' as const, agents: true },
+    { name: 'claude-old', tier: 'strongest' as const, agents: true, enabled: false },
+    { name: 'claude-fable', tier: 'strongest' as const, agents: false },
+  ]
+  const cli = provider({ name: 'Claude Code', kind: 'claude_cli', base_url: null, models: listed, strong_lead: true })
+  expect(runsOn(cli)).toBe('claude-fable')
+  expect(runsOn({ ...cli, strong_lead: false })).toBe('claude-sonnet')
+  expect(runsOn({ ...cli, default_model: 'mine' })).toBe('mine')
+  expect(runsOn({ ...cli, models: listed.slice(0, 2) })).toBe('claude-sonnet')
+  expect(runsOn({ ...cli, kind: 'openai_compat' })).toBeNull()
+  render(
+    <ModelPicker
+      providers={[{ ...cli, models: [], own_default: 'claude-opus-5-5' }]}
+      providerId={null}
+      modelId={null}
+      onSave={vi.fn()}
+    />,
+  )
+  expect(screen.getByRole('button', { name: 'Model: Claude Code’s own default (claude-opus-5-5)' })).toBeInTheDocument()
+})
+
+test('a small model picked for the chat has one quiet line beside it, and is saved all the same', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  const models = [
+    { name: 'haiku', tier: 'fast' as const, agents: true },
+    { name: 'opus', tier: 'strongest' as const, agents: true },
+  ]
+  const cli = provider({ kind: 'claude_cli', base_url: null, models })
+  render(<ModelPicker providers={[cli]} providerId={cli.id} modelId="opus" onSave={onSave} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
+  expect(screen.queryByText(/Small models may skip steps/)).toBeNull()
+  await userEvent.clear(screen.getByLabelText('Model name'))
+  await userEvent.type(screen.getByLabelText('Model name'), 'haiku')
+  expect(
+    screen.getByText('Small models may skip steps as the Orchestrator. They do well as agents it opens.'),
+  ).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Use this model' }))
+  expect(onSave).toHaveBeenCalledWith({ provider_id: cli.id, model_id: 'haiku' })
 })
 
 test('the Lead’s reasoning level is chosen with the model, of the levels its model takes, and sent only when it changed', async () => {

@@ -174,14 +174,15 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
     none; its level only where the user opened it from the app's own page (`by_user`) - one asked
     for by a request that says nothing of where it is from starts at the lowest level, Full auto."""
     from app.db.settings_models import app_settings  # (it imports this module)
-    from app.llm.providers import NotListed, allowed, stand_in  # (they import this module)
+    from app.llm.providers import NotListed, allowed, lead_model  # (they import this module)
 
     own = app_settings(session)  # (none: a broken database - it fails, no chat is made)
     provider = session.get(Provider, own.new_chat_provider_id or "")
     model = own.new_chat_model_id
     try:  # (as its first message would name the model, `resolved`, and be held to it)
         if provider is not None:
-            allowed(provider, model or provider.default_model or stand_in(provider), tries=True)
+            model_or_own = model or provider.default_model or lead_model(session, provider)
+            allowed(provider, model_or_own, tries=True)
     except NotListed:  # (switched off, not listed, an Anthropic one with no model: no choice)
         provider = None
     conversation = Conversation(

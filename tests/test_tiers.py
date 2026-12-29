@@ -565,7 +565,8 @@ def test_a_tier_says_why_each_one_before_its_pick_was_passed_over_in_sentences()
 
 
 def test_b193_a_cli_named_no_model_runs_its_lists_balanced_one_not_its_own_default(make_client):
-    from app.llm.providers import stand_in
+    from app.db.models import Flag
+    from app.llm.providers import FRESH, stand_in
     from app.teams.roles import find_role
     from app.teams.team import would_run
 
@@ -579,12 +580,57 @@ def test_b193_a_cli_named_no_model_runs_its_lists_balanced_one_not_its_own_defau
     with client.app.state.session_factory() as session:
         session.add(Provider(name="Claude Code", kind="claude_cli", position=-1, models=listed))
         session.commit()
+        if older := session.get(Flag, FRESH):
+            session.delete(older)  # (an install from before: its chats run on what they did)
+            session.commit()
         assert would_run(session, find_role(session, "Lead"), None).model_id == "claude-sonnet"
     cli = {"name": "C", "kind": "codex_cli"}
     assert stand_in(Provider(**cli, models=[listed[0], listed[2]])) == "claude-haiku"  # the cheaper
     assert stand_in(Provider(**cli, models=[{"name": "a"}, {"name": "b"}])) == "a"
     assert stand_in(Provider(**cli, models=None)) is None  # its own default runs: said so
     assert stand_in(Provider(name="L", kind="openai_compat", models=listed)) is None
+
+
+def test_on_a_new_install_the_chats_own_model_is_the_strongest_and_its_agents_as_ever(make_client):
+    """The owner, 29 Dec 2026: a strong model as the Orchestrator, cheaper ones for what it opens."""
+    from app.db.models import Flag, new_chat
+    from app.llm.providers import FRESH
+    from app.teams.roles import find_role
+    from app.teams.team import would_run
+
+    # (the fixture of models.test.tsx's `runsOn` test: the same rule on both sides)
+    listed = [
+        {"name": "claude-sonnet", "tier": "balanced"},
+        {"name": "claude-old", "tier": "strongest", "enabled": False},
+        {"name": "claude-fable", "tier": "strongest", "agents": False},
+    ]
+    client, _model = make_client([])
+
+    def models(**change):
+        """What the Lead and an agent on the chat's model run on, no model named."""
+        with client.app.state.session_factory() as session:
+            cli = session.scalar(select(Provider).where(Provider.name == "Claude Code"))
+            for name, value in change.items():
+                setattr(cli, name, value)
+            coder = find_role(session, "Coder")
+            coder.tier = "conversation"
+            chat = new_chat(session, None)
+            session.flush()
+            return tuple(
+                would_run(session, one, chat).model_id
+                for one in (find_role(session, "Lead"), coder)
+            )
+
+    with client.app.state.session_factory() as session:
+        session.merge(Flag(name=FRESH, value=""))
+        session.add(Provider(name="Claude Code", kind="claude_cli", position=-1, models=listed))
+        session.commit()
+    assert models() == ("claude-fable", "claude-sonnet")
+    (cli,) = [p for p in client.get("/api/providers").json() if p["name"] == "Claude Code"]
+    assert cli["strong_lead"] is True
+    assert models(default_model="mine") == ("mine", "mine")
+    assert models(models=listed[:2]) == ("claude-sonnet", "claude-sonnet")
+    assert models(models=[]) == (None, None)  # (the CLI's own default, as it marks it)
 
 
 def test_only_the_leads_own_pick_leaves_out_who_its_tier_passed_over(make_client):

@@ -2557,6 +2557,11 @@ class ProviderOut(Out):
     has_key: bool
     # Why its key will not be taken (kept all the same), said of the key and never with it.
     key_warning: str | None = None
+    # Where a chat names no model and `default_model` is none: its Orchestrator runs on the
+    # strongest of `models` (a new install: `providers.lead_model`), its agents as ever.
+    strong_lead: bool | None = None
+    # The model the CLI marks as its own default, as its list last said; None: not read, or unsaid.
+    own_default: str | None = None
     # The CLI version it last ran natively on, where KOLONİ did not measure it.
     version_note: str | None = None
     # Copilot on GitHub's plan: what its account offered when last asked; None: not asked yet.
@@ -2573,8 +2578,9 @@ class ProviderOut(Out):
     def _without_the_key(cls, value):
         if isinstance(value, dict):
             return value
-        from app.llm import cli_surface  # (they import the clients: not at the top)
-        from app.llm.providers import RETIRED, mode_of, most_at_once, not_watched
+        from sqlalchemy.orm import object_session
+
+        from app.llm import cli_surface, own_models, providers  # (not at the top: clients)
 
         fields = {
             name: getattr(value, name)
@@ -2585,6 +2591,8 @@ class ProviderOut(Out):
                 "key_warning",
                 "off_why",
                 "most_at_once",
+                "strong_lead",
+                "own_default",
                 "version_note",
                 "not_watched",
             )
@@ -2593,26 +2601,16 @@ class ProviderOut(Out):
             **fields,
             "models": value.models or [],
             "has_key": bool(value.api_key),
-            "key_warning": _key_warning(value.kind, value.api_key),
-            "off_why": RETIRED.get(value.kind),
-            "most_at_once": most_at_once(value),
-            "not_watched": not_watched(value.kind),
+            "key_warning": providers.key_warning(value.kind, value.api_key),
+            "off_why": providers.RETIRED.get(value.kind),
+            "most_at_once": providers.most_at_once(value),
+            "strong_lead": providers.strong_lead(object_session(value)),
+            "own_default": own_models.default_of(value),
+            "not_watched": providers.not_watched(value.kind),
             "version_note": cli_surface.note(value.kind, value.executable)
-            if mode_of(value) in ("native", "reads")
+            if providers.mode_of(value) in ("native", "reads")
             else None,
         }  # (reads: agy's)
-
-
-def _key_warning(kind: str, key: str | None) -> str | None:
-    """Why an Anthropic provider's key will not be taken by the API: only its prefix is read,
-    and only a subscription token's is known to be refused - the user's working key had a
-    prefix other than sk-ant-api, so no other is warned of."""
-    if kind == "anthropic" and key and key.startswith("sk-ant-oat"):
-        return (
-            "this looks like a Claude subscription token - the API does not accept it; "
-            "add Claude Code instead"
-        )
-    return None
 
 
 class ProviderIn(BaseModel):

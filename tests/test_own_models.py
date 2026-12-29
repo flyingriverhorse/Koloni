@@ -114,6 +114,26 @@ async def test_codex_lists_its_models_over_its_app_server_page_by_page(tmp_path,
     assert rows[2]["efforts"] == ["low", "medium", "high"] and rows[3]["hidden"] is True
 
 
+def test_the_model_a_cli_marks_as_its_own_default_is_told_once_its_list_was_read(
+    make_client, lists, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    client, _model = make_client([])
+
+    def default(made):
+        return {p["id"]: p for p in client.get("/api/providers").json()}[made["id"]]["own_default"]
+
+    claude, codex = add(client, "claude_cli", []), add(client, "codex_cli", [])
+    assert (default(claude), default(codex)) == (None, None)
+    marks(client, claude), marks(client, codex)
+    marked = next(m["id"] for m in CODEX_LIST["data"] if m["isDefault"])
+    assert (default(claude), default(codex)) == ("claude-opus-5-5", marked)
+    # What the user's own Codex settings name runs before it.
+    (tmp_path / "config.toml").write_text('model = "mine"', encoding="utf-8")
+    marks(client, codex, again=True)
+    assert default(codex) == "mine"
+
+
 @pytest.mark.anyio
 async def test_a_codex_that_will_not_list_is_no_list(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_APP_SERVER", "refuse")

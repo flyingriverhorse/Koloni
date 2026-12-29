@@ -45,6 +45,12 @@ export function missingOf(health: Health | null, told: FirstRun | null, answered
   }[health.state]
 }
 
+/** Opens the chat's model picker, on the line over its message box (as `/model` does, by its class). */
+export const pickModel = () => {
+  useApp.getState().showChatTab('Chat', true)
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.model-picker-button')?.click())
+}
+
 /** Shows the first steps, from any page: on the canvas, or on a phone over the chat. */
 export const showFirstSteps = () => {
   window.dispatchEvent(new Event(OPEN_CANVAS))

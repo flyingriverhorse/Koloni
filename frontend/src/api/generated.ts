@@ -10510,12 +10510,16 @@ export interface components {
             options: {
                 [key: string]: unknown;
             } | null;
+            /** Own Default */
+            own_default?: string | null;
             /** Plan */
             plan: boolean;
             /** Position */
             position: number;
             /** Step Down At */
             step_down_at: number | null;
+            /** Strong Lead */
+            strong_lead?: boolean | null;
             /**
              * Updated At
              * Format: date-time

@@ -4,9 +4,11 @@ import { errorText } from '../api/client'
 import type { FirstRun, FolderBrowse, Health, Provider } from '../api/types'
 import type { Have } from '../models/AddProvider'
 import { paidOf } from '../models/cards'
+import { runsOn } from '../models/ModelPicker'
 import { Commands } from '../models/Setup'
 import { onlySeeded, unreachable } from './firstRun'
 import { FolderBrowser } from './FolderBrowser'
+import { modelName } from './modelName'
 
 const KEY = 'koloni-first-steps'
 
@@ -49,6 +51,12 @@ interface Props {
   providers: Provider[]
   /** The open chat runs on a provider chosen for it: another default would change nothing for it, so none is offered. */
   pinned: boolean
+  /** The model picked for the open chat; null: none. */
+  model: string | null
+  /** Opens where the chat's model is picked. */
+  onPickModel: () => void
+  /** A CLI's own list read, for the name of the model it runs by itself; no model is asked. */
+  onNameModel: (providerId: string) => void
   /** Opens a provider's setup (`setup:<id>`), its settings (its id), or what `have` leads to. */
   onModels: (place: string) => void
   onHave: (have: Have) => void
@@ -109,13 +117,52 @@ const Go = ({ go, children, main = false }: { go: () => void; children: ReactNod
   </button>
 )
 
+const PLAN = ', with your own plan'
 /** What pays for the work of a provider, as the ready line says it. */
 const paidWith = (provider: Provider | undefined) =>
   !provider || (paidOf(provider) === 'subscription' && provider.base_url)
     ? ''
-    : { subscription: ', with your own plan', 'API key': ', with your own key', 'this machine': ', on this computer' }[
-        paidOf(provider)
-      ]
+    : { subscription: PLAN, 'API key': ', with your own key', 'this machine': ', on this computer' }[paidOf(provider)]
+
+/** The model the Orchestrator runs on there, as far as it is known; null: a CLI's own default nobody has named yet. */
+const modelOf = ({ health, model, providers }: Props) => {
+  const at = providers.find(one => one.id === health?.provider_id)
+  // (/health names what a server lists or the CLI's settings say; "claude default" is no name.)
+  const told = health?.model_id && !/^\w+ default$/.test(health.model_id) ? health.model_id : null
+  return model ?? runsOn(at) ?? told ?? at?.own_default ?? null
+}
+
+/** The first step done: which model runs, on what, and where another is picked. */
+function ModelReady(p: Props & { asking: boolean; onAsk: () => void }) {
+  const { health, pinned, asking, onAsk, onPickModel, onNameModel } = p
+  const id = health!.provider_id!
+  const name = modelOf(p)
+  const provider = p.providers.find(one => one.id === id)
+  const paid = paidWith(provider)
+  const unnamed = !name && provider?.kind.endsWith('_cli')
+  useEffect(() => {
+    if (unnamed) onNameModel(id)
+  }, [unnamed, id, onNameModel])
+  return (
+    <>
+      <p>
+        <b>{health!.provider_name} is ready.</b> {pinned ? 'This chat runs' : 'New chats run'} on{' '}
+        {name ? <b>{modelName(name)}</b> : 'its own default model'}
+        {paid}.{' '}
+        <button type="button" className="link-btn" onClick={onPickModel}>
+          Change
+        </button>
+      </p>
+      <p className="muted">
+        {paid === PLAN && 'A strong model uses a small plan up faster. '}
+        <button type="button" className="link-btn" aria-expanded={asking} onClick={onAsk}>
+          Use something else
+        </button>
+      </p>
+      {asking && <Question {...p} />}
+    </>
+  )
+}
 
 /** The one question: another provider that is ready, where there is one, then what the user has. */
 function Question({
@@ -250,21 +297,9 @@ function NotReady(way: Way) {
 
 /** The first step: the model the agents run on. */
 function ModelStep(p: Props & { asking: boolean; setAsking: (asking: boolean) => void }) {
-  const { health, told, pinned, asking, setAsking } = p
+  const { health, told, asking, setAsking } = p
   const question = <Question {...p} />
-  if (health?.state === 'ready')
-    return (
-      <>
-        <p>
-          <b>{health.provider_name} is ready.</b> {pinned ? 'This chat runs' : 'New chats run'} on it
-          {paidWith(p.providers.find(one => one.id === health.provider_id))}.{' '}
-          <button type="button" className="link-btn" aria-expanded={asking} onClick={() => setAsking(!asking)}>
-            Change
-          </button>
-        </p>
-        {asking && question}
-      </>
-    )
+  if (health?.state === 'ready') return <ModelReady {...p} onAsk={() => setAsking(!asking)} />
   if (!health || !told) return <p className="muted">Looking for what is on this computer…</p>
   // KOLONİ's own Local says nothing to who set none up: the CLIs that are there do, else the question alone.
   const waiting: Health[] = onlySeeded(health, told)

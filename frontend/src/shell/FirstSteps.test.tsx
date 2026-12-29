@@ -9,7 +9,7 @@ const reads = (state: State, over: Partial<Health> = {}) =>
   ({ state, error: null, provider_id: 'p-cli', provider_name: 'Claude Code', ...over }) as Health
 const local = reads('down', { provider_id: 'p-local', provider_name: 'Local', error: 'model server unreachable: x' })
 const provider = (id: string, name: string, over: Partial<Provider> = {}) =>
-  ({ id, name, kind: 'claude_cli', base_url: '', ...over }) as Provider
+  ({ id, name, kind: 'claude_cli', base_url: '', models: [], ...over }) as unknown as Provider
 const stands = (id: string, name: string, state: State, terminal: boolean | null = null) => ({
   id,
   name,
@@ -37,6 +37,9 @@ const steps = (over: Partial<Parameters<typeof FirstSteps>[0]> = {}) => {
     again: false,
     providers: [provider('p-cli', 'Claude Code'), provider('p-local', 'Local', { kind: 'openai_compat' })],
     pinned: false,
+    model: null,
+    onPickModel: vi.fn(),
+    onNameModel: vi.fn(),
     onModels: vi.fn(),
     onHave: vi.fn(),
     onUse: vi.fn(async () => {}),
@@ -56,17 +59,49 @@ const steps = (over: Partial<Parameters<typeof FirstSteps>[0]> = {}) => {
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const first = () => screen.getAllByRole('listitem')[0]
 
-test('a ready CLI is said with what pays for it, and Change asks the one question', async () => {
-  const { onHave } = steps()
-  expect(first()).toHaveTextContent('Done: Claude Code is ready. New chats run on it, with your own plan. Change')
+test('a ready CLI is said with its model and what pays for it; Change picks a model, the other asks the one question', async () => {
+  const { onHave, onPickModel, onNameModel } = steps({
+    health: reads('ready', { model_id: 'claude default' }),
+    providers: [provider('p-cli', 'Claude Code', { own_default: 'claude-opus-5-5' })],
+  })
+  expect(first()).toHaveTextContent(
+    'Done: Claude Code is ready. New chats run on claude-opus-5-5, with your own plan. Change' +
+      'A strong model uses a small plan up faster. Use something else',
+  )
+  expect(onNameModel).not.toHaveBeenCalled()
   expect(screen.getByText('Where should the work happen?').closest('li')).toHaveAttribute('aria-current', 'step')
   await userEvent.click(button('Change'))
+  expect(onPickModel).toHaveBeenCalled()
+  await userEvent.click(button('Use something else'))
   // One thing at a time: the next step waits, and is there again once the way is chosen.
   expect(screen.getByText('What do you already have?')).toBeInTheDocument()
   expect(screen.queryByText('Where should the work happen?')).toBeNull()
   await userEvent.click(button(/^An API key/))
   expect(onHave).toHaveBeenCalledWith('key')
   expect(screen.getByText('Where should the work happen?')).toBeInTheDocument()
+})
+
+test.each<[string, Partial<Provider>, string | null, string | null, string]>([
+  ['the list’s strongest', { strong_lead: true, own_default: 'marked' }, null, null, 'fable'],
+  ['a name in the CLI’s settings before its marked one', { models: [], own_default: 'marked' }, 'mine', null, 'mine'],
+  ['the chat’s own pick before all', { default_model: 'sonnet' }, null, 'haiku', 'haiku'],
+])('the model named is %s', (_, over, health, model, said) => {
+  const models = [
+    { name: 'sonnet', tier: 'balanced' as const, agents: true },
+    { name: 'fable', tier: 'strongest' as const, agents: true },
+  ]
+  steps({
+    health: reads('ready', { model_id: health }),
+    providers: [provider('p-cli', 'Claude Code', { models, ...over })],
+    model,
+  })
+  expect(first()).toHaveTextContent(`run on ${said}, with your own plan`)
+})
+
+test('a CLI that nobody has named a model of is asked for it, and said without one until then', () => {
+  const { onNameModel } = steps({ health: reads('ready', { model_id: 'claude default' }) })
+  expect(onNameModel).toHaveBeenCalledWith('p-cli')
+  expect(first()).toHaveTextContent('New chats run on its own default model, with your own plan.')
 })
 
 test('a signed-out CLI does not tick: its terminal is offered, and its command once that was pressed', async () => {

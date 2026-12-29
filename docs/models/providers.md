@@ -188,7 +188,17 @@ This model runs the **Orchestrator**, which plans the work, hands it out and che
 role has a model of its own, that one runs it, and the window says so. Pick a strong one:
 a small model skips more of that. It can still give small jobs to cheaper models. The agents it opens run on their roles'
 models, and the window lists them: "Agents run on their roles' models: …". A role set to **As the chat** runs on the chat's
-model.
+model. Where you pick one of the **Fast** tier, a line there says so; the chat runs on it all the same.
+
+Where you picked no model, a chat runs on its provider's **Default model**. With none of those either, on a CLI:
+
+- **On a new installation** the Orchestrator runs on the first **Strongest** model of the provider's
+  [list](tiers.md). The agents it opens with no model named take a **Balanced** one, so the strong model
+  is not spent on small jobs. A strong model uses a small plan up faster.
+- **Where KOLONİ was used before this rule**, the chat stays on the list's **Balanced** model, or the nearest to it.
+- **With an empty list**, as on the first day, KOLONİ names none and the CLI runs its own default. Neither Claude Code nor
+  Codex says which of its models is the strongest, but each marks one as its default. The first steps and the model's button
+  name that one, once the CLI's own list was read.
 
 An agent's model is the first of these that can be used:
 

@@ -33,7 +33,7 @@ import type { Have } from './models/AddProvider'
 import { paidOf } from './models/cards'
 import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
 import { ModelsPage } from './models/ModelsPage'
-import { answeredOf, onlySeeded, showFirstSteps, useFirstRun } from './shell/firstRun'
+import { answeredOf, onlySeeded, pickModel, showFirstSteps, useFirstRun } from './shell/firstRun'
 import { ALL_SAMPLES, FirstSteps } from './shell/FirstSteps'
 import { useOnPhone } from './shell/phone'
 import { openFolderPanel } from './shell/usePanel'
@@ -141,6 +141,13 @@ const givenOnScreen = (agentWindowId: string | null, selectedNodeId: string | nu
 const makeDefaultAndRead = async (providerId: string) => {
   await useApp.getState().makeDefaultProvider(providerId)
   await useApp.getState().loadFirstRun()
+}
+/** ...the name of the model a CLI runs by itself: its own list read, as the Models page reads it, and then kept with it. */
+const nameModel = (providerId: string) => {
+  const { availability, loadProviders } = useApp.getState()
+  availability(providerId)
+    .then(loadProviders)
+    .catch(() => {}) // (not told: the row does without)
 }
 /** ...their folder: the open chat's, or a new chat's where it has a turn. */
 const workIn = async (project: Project) => {
@@ -1071,6 +1078,9 @@ export function App() {
         again={stepsAgain}
         providers={providers}
         pinned={!!providerOpen}
+        model={conv?.conversation.model_id ?? null}
+        onPickModel={pickModel}
+        onNameModel={nameModel}
         onModels={place => go('models', place)}
         onHave={have}
         onUse={makeDefaultAndRead}
