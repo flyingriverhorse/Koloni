@@ -132,7 +132,7 @@ export function KnowledgeTab({
                         ·{' '}
                         {mode === 'full'
                           ? 'Full: its guide at each step (a CLI: once, as it starts), up to 12,000 characters'
-                          : 'Map: its guide, read when its work touches it'}
+                          : 'Map: it also looks questions up in its pages'}
                       </>
                     )}
                   </span>

@@ -120,13 +120,13 @@ _ITS_PLAN = re.compile(
 
 def _plans_in_full(text: str, project: Path, copy: Path | None) -> str:
     """`text` with each spec, plan and guide it names from where it stands (models write them so
-    though told not to) by its full path in `project`, with the slashes it was written with - where
-    that file is there and not in `copy`, the opener's own."""
+    though told not to), or a folder of them, by its full path in `project`, with the slashes it was
+    written with - where that is there and not in `copy`, the opener's own."""
 
     def full(one: re.Match) -> str:
         parts = re.split(_SLASH, one[1])
         there = project.joinpath(*parts)
-        if ".." in parts or not there.is_file() or copy and copy.joinpath(*parts).is_file():
+        if ".." in parts or not there.exists() or copy and copy.joinpath(*parts).exists():
             return one[0]
         return there.as_posix() if "/" in one[1] else str(there)
 

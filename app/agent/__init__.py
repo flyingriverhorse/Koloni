@@ -429,15 +429,15 @@ def _koloni_s(ws: Workspace, path: str) -> bool:
 
 
 def _kept_framed(ws: Workspace, name: str, args: dict, output: str) -> str:
-    """What read_file or search returns of code a knowledge keeps (`is_kept_code`; by its full path
-    too) framed as data, as a fetched page is - its output: its line numbers stay the file's."""
-    path = args.get("path") if name in ("read_file", "search") else None
-    try:  # (by its path in the project - in a copy, through its link: `Workspace.rel`)
-        parts = Path(ws.rel(ws.resolve(path))).parts if isinstance(path, str) else ()
-    except (WorkspaceError, ValueError, OSError):
-        parts = ()
-    kept_code = any(is_kept_code(parts[at : at + 4]) for at in range(len(parts)))
-    return web.framed(output, knowledge.WHAT) if kept_code else output
+    """What read_file returns of code a knowledge keeps (`is_kept_code`), and a search with a hit in
+    what any keeps, wherever it began, framed as a fetched page is: line numbers stay the file's."""
+    hit = r"(?im)^(?:(?!:\d+: ).)*?\.koloni[\\/]knowledge[\\/]"  # (in a hit's path, not its text)
+    kept = name == "search" and re.search(hit, output) is not None
+    with contextlib.suppress(WorkspaceError, ValueError, OSError):
+        if name == "read_file" and isinstance(path := args.get("path"), str):
+            parts = Path(ws.rel(ws.resolve(path)).casefold()).parts  # (through a copy's link)
+            kept = any(is_kept_code(parts[at : at + 4]) for at in range(len(parts)))
+    return web.framed(output, knowledge.WHAT) if kept else output
 
 
 # A project's file is whoever wrote it - a cloned repository's, a downloaded one's - so

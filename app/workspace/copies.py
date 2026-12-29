@@ -535,20 +535,23 @@ class Copy:
 
     def left_out(self, target: Path) -> bool:
         """Whether a place in the project, as it really leads, is one its agents may read there
-        (`_reads_left_out`): the project's `.koloni/` but `CLOSED` (a plan as it is now), never
-        git's own folder nor a name in `NOT_COPIED` or `LINKED`. In a copy of what git tracks
-        (`git`), what git ignores, and a top folder it holds only part of (`left`: `data/*` with
-        `!data/.gitkeep`); in one of a part, another part. For a thread: git may be asked."""
+        (`_reads_left_out`): the project's `.koloni/` but `CLOSED` (a plan as it is now, a knowledge
+        whatever its topic's name), else no name in `NOT_COPIED` or `LINKED`; git's own folder in
+        neither. In a copy of what git tracks (`git`), what git ignores, and a top folder it
+        holds only part of (`left`: `data/*` with `!data/.gitkeep`); in one of a part, another part.
+        For a thread: git may be asked."""
         try:
             real = Path(os.path.realpath(target))
             rel = real.relative_to(self.project)
         except ValueError:
             return False  # (out of the project, through a link or `..`)
-        names = {".git", *NOT_COPIED, *LINKED}
-        if not rel.parts or any(part.rstrip(" .").casefold() in names for part in rel.parts):
+        if not rel.parts:
             return False
         if rel.parts[0].casefold() == ".koloni" and not standing_names(rel.parts):
-            return True
+            return True  # (`.git` is one of those names)
+        names = {".git", *NOT_COPIED, *LINKED}
+        if any(part.rstrip(" .").casefold() in names for part in rel.parts):
+            return False
         if not (self.git or self.part):
             return False
         path = rel.as_posix()

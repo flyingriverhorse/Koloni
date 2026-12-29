@@ -44,8 +44,10 @@ works. A learning you stop, or KOLONİ closing, starts no answer.
 
 1. Press **+ Add knowledge** and pick what it is.
 2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
-3. Press **Add and learn**, or **Add without learning** to learn later.
-4. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
+3. Choose the model that writes the guide in **Learn with**. Left as it is, that is the model of a role that uses it, or
+   else the Orchestrator's.
+4. Press **Add and learn**, or **Add without learning** to learn later.
+5. If you like, give it to a role that works with it often ([below](#giving-knowledge-to-a-role)).
 
 | Kind | What it reads |
 |---|---|
@@ -60,14 +62,18 @@ no model reads it.
 
 ### What it may cost
 
-Learning asks a model. The cost stands beside the button.
+Learning asks a model. What it may cost stands beside the button, where the model's price is known. Before the first
+learning that is the most one press can cost. The project's own files are counted by their sizes. How much a site, a topic,
+a repository or a folder on this machine holds is not known yet, so most of those cost far less.
+
+One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
+on from there. A learning nobody pressed writes at most 5, or as many as the guide already has.
 
 | Setting | What it holds |
 |---|---|
-| **At most this much a learning (USD)** | 0.5 unless you change it. **Only where the model's price is known**: not on a CLI or a plan |
 | **At most this many pages (a safety cap)** | 500 unless you change it (under **More**) |
 | **At most this many code files a learning** | 100 for a repository or a folder; 0 writes no guide to its code (under **More**) |
-| **Learn with** | The model that writes the guide. At first, the model of a role that uses it. With no such role and no model picked, learning stops and says so |
+| **Learn with** | The model that writes the guide. Left as it is, the Orchestrator's, or that of a role that uses it |
 | **Learn again weekly** | Web sources only |
 
 Reading stops after 10 minutes. What a learning spends counts toward your monthly budget; over it, **Learn** asks you
@@ -76,8 +82,10 @@ first.
 ## What learning does
 
 KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
-short examples, pitfalls, each marked as official, from a single source, or unsure. The guide can be wrong: try it with
-**Try it**, which asks a question as an agent would.
+what is ready to use, short examples, pitfalls. A part the pages have nothing for is left out. The documents need not be
+about code, and the topic is only a name. Each entry is marked as official, from a single source, or unsure. A file you give counts as official
+too, unless it shows it is someone else's, such as a saved web page. The guide can be wrong: try it with **Try it**, which
+asks a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
 - A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept. After a private key's
@@ -123,7 +131,8 @@ role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
 ## How agents look things up
 
 An agent is told the topic, where the guide is, and that the pages it was written from lie beside it. It opens them as it opens
-any file, also from a working copy of its own; it cannot change them from there. An agent that may open others is told to read
+any file, also from a working copy of its own; it cannot change them from there. One that may open no files, or runs on a
+model that takes no tools, is told nothing. An agent that may open others is told to read
 the guide first and to put what decides the job in their task. With more than ten knowledges, ten are named and the rest
 counted.
 

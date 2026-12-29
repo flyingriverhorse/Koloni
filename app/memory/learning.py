@@ -173,13 +173,12 @@ def users(session: Session, row: ProjectKnowledge) -> list[tuple[Role, str]]:
 
 
 def learner(
-    session: Session, row: ProjectKnowledge, answering: bool = False, lead: dict | None = None
+    session: Session, row: ProjectKnowledge, lead: dict | None = None
 ) -> tuple[Provider, str | None]:
-    """The model it learns (and answers Try it) with: its "learn with", else the model of a role
-    that uses it - in full first - as an agent of it would run, with nobody's turn
+    """The model it learns (and answers a question) with: its "learn with", else the model of a
+    role that uses it - in full first - as an agent of it would run, with nobody's turn
     (`would_run`), else that of the Orchestrator asked to learn it (`lead`, written as a "learn
-    with" is), else (`answering`: Try it, one question the user clicked for) what a new chat would
-    run on. LearnError says why there is none."""
+    with" is), else the Orchestrator's of a new chat. LearnError says why there is none."""
     using = sorted(users(session, row), key=lambda one: one[1] != knows.FULL)
     chosen = row.learn_with or (None if using else lead)
     try:
@@ -194,11 +193,9 @@ def learner(
             if would.refused:
                 raise LearnError(str(would.refused))
             provider, model = would.provider, would.model_id
-        elif answering:
+        else:
             provider, model, _source = resolved(session, None, None)
             allowed(provider, model)
-        else:
-            raise LearnError("choose a model it learns with: no role uses it")
     except (NotListed, ModelUnavailable) as exc:  # (OwnStop too: no provider is set up)
         raise LearnError(str(exc)) from None
     over = over_limit(session, provider)

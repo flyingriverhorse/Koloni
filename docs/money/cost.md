@@ -30,6 +30,6 @@ What makes a job cost more, and what you can do about it. To see what was spent,
 | **Try a real run** (a CLI on the Models page) | One short run on your plan. |
 | **Research my models** (the Models page) | For each model open to agents a web search, and one short request where it found something. Always on a CLI's plan, never on a key paid per token. |
 | **Read now** for a Claude Code that does not answer | One short request on your plan (2.1.358 answers without one). |
-| Learning a [knowledge](../knowledge.md) topic | Model requests, up to the limit you set. |
+| Learning a [knowledge](../knowledge.md) topic | Model requests: a press writes at most 40 sections of its guide ([what it may cost](../knowledge.md#what-it-may-cost)). |
 | **Candidates** and **Evolve** | Each candidate is its own agent. Evolve opens a new set each round. |
 | Agents on a CLI at the same time | Each spends your subscription. |

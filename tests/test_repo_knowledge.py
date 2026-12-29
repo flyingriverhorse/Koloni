@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -50,7 +51,6 @@ def kept(**more):
             "topic": "Payments",
             "sources": [f"repo: {URL}"],
             "max_pages": 50,
-            "max_usd": 0.5,
             "learn_with": None,
             **more,
         }
@@ -368,10 +368,17 @@ def test_learning_keeps_its_code_as_text_and_writes_the_docs_guide_then_the_code
     assert "pages/" in ignored and "code/" in ignored
 
 
+def test_a_repository_of_documents_alone_is_learned(monkeypatch, project_dir):
+    fake_clone(monkeypatch, {"README.md": "# Prices\nA page costs 7 lira."})
+    record, asked = learn(project_dir, kept())
+    assert [one["source"] for one in record["pages"] if one["read"]] == ["README.md"]
+    assert len(asked) == 1 and knowledge.guide(str(project_dir), kept())
+
+
 def test_each_learn_goes_on_with_the_next_code_files_and_then_asks_nothing(
     monkeypatch, project_dir
 ):
-    """The code-file cap holds where no price does (a CLI): 2 of 5 ranked files a learning."""
+    """The code-file cap: 2 of 5 ranked files a learning."""
     files = {
         "README.md": "# Five",
         **{f"m{n}.py": f"def f{n}():\n    return {n}\n" for n in range(1, 6)},
@@ -384,11 +391,12 @@ def test_each_learn_goes_on_with_the_next_code_files_and_then_asks_nothing(
         record, asked = learn(project_dir, known)
         learned.append(record["code"]["in_guide"])
         assert asked  # (a model was asked each time)
-        # Code files left: the next Learn may spend its whole money limit on them.
-        assert knowledge.estimate(known, record, price) == (
-            known["max_usd"]
-            if len(learned[-1]) < 5
-            else pytest.approx(knowledge._call(knowledge.MAX_GUIDE_INPUT, price))
+        # Code files left: the next two, each at its longest (400 000 characters, 7 sections),
+        # and a map of their own.
+        its_map = knowledge._call(knowledge.MAX_GUIDE_INPUT, price)
+        files_left = (400_000 / 4 + 7 * 3_000) / 1e6 + its_map
+        assert knowledge.estimate(str(project_dir), known, record, price) == pytest.approx(
+            its_map + (files_left if len(learned[-1]) < 5 else 0)
         )
     assert learned == [
         ["m1.py", "m2.py"],
@@ -419,27 +427,48 @@ def test_the_cap_and_the_page_cap_say_what_stopped_the_code(monkeypatch, project
     assert knowledge.CODE_GUIDE not in (knowledge.guide(str(project_dir), kept()) or "")
 
 
-def test_on_a_price_the_money_limit_leaves_code_for_the_next_learn(monkeypatch, project_dir):
+def test_the_docs_and_the_code_share_the_sections_of_one_learning(monkeypatch, project_dir):
+    """A press wrote 40 for its docs and 40 more for its code. Here each file is a slice."""
+    long = "x = 1; " * 6_000
+    big = {name: f"# {name}\n{long}" for n in range(3) for name in (f"d{n}.md", f"m{n}.py")}
+    fake_clone(monkeypatch, big)
+    monkeypatch.setattr(knowledge, "CLICKED", 4)
+    price = SimpleNamespace(input=1.0, output=5.0, currency="USD")
+    sections = []
+    for _ in range(2):
+        record, asked = learn(project_dir, kept())
+        written = [one for one in asked if "sections of a longer guide" not in one[0]["content"]]
+        sections.append((len(written), len(record["sections"])))
+    assert sections == [(4, 4), (2, 6)] and record["left"] == 0
+    # What the button says before the first: four sections, and a map for each of the two.
+    most = knowledge.estimate(str(project_dir), kept(), None, price)
+    assert most == pytest.approx(6 * knowledge._call(knowledge.MAX_GUIDE_INPUT, price))
+
+
+def test_a_learning_nobody_pressed_leaves_a_repositorys_guide_as_long(monkeypatch, project_dir):
+    def cloned(name):  # (its docs in one request, and its code in more slices than `UNATTENDED`)
+        code = {f"m{n}.py": f"# {n}\n" + f"{name} = 1; " * 6_000 for n in range(7)}
+        fake_clone(monkeypatch, {"README.md": "# Big", **code})
+
+    cloned("x")
+    many = len(learn(project_dir, kept())[0]["sections"])
+    assert many > knowledge.UNATTENDED
+    cloned("y")
+    again, asked = learn(project_dir, kept(), extend=False)
+    assert len(again["sections"]) == many and len(asked) == many + 2  # (the docs, and the map)
+
+
+def test_the_requests_of_one_learning_leave_code_for_the_next(monkeypatch, project_dir):
     big = {
         "README.md": "# Big",
         **{f"m{n}.py": f"# {n}\n" + "x = 1\n" * 12_000 for n in range(1, 4)},
     }
     fake_clone(monkeypatch, big)
-    price = type("Price", (), {"input": 10.0, "output": 1.0})()
-    ask, _asked = asker("## What it offers\n- it adds")
-    known = kept(max_usd=0.12)  # (its docs' request, and no section of 60 000 characters more)
-
-    async def run():
-        knowledge.begin(str(project_dir), known)
-        try:
-            return await knowledge.learn(str(project_dir), known, ask, price, "Fake · priced")
-        finally:
-            knowledge.end(str(project_dir), known)
-
-    record = asyncio.run(run())
+    monkeypatch.setattr(knowledge, "CLICKED", 3)  # (README.md, and the two of m1.py)
+    record, _asked = learn(project_dir, kept())
     code = record["code"]
-    assert code["stopped"] == "the money limit" and code["in_guide"] == []
-    assert len(code["left"]) == 3 and record["left"] > 0
+    assert code["stopped"] == "the requests one learning makes" and code["in_guide"] == ["m1.py"]
+    assert code["left"] == ["m2.py", "m3.py"] and record["left"] > 0
 
 
 def test_a_learning_stopped_or_failing_after_the_clone_keeps_nothing(

@@ -97,7 +97,7 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     if knowledge.is_code(known):  # (answered from the scan: no model)
         return found
     try:
-        provider, model = learner(session, row, answering=True)
+        provider, model = learner(session, row)
     except knowledge.LearnError as exc:
         found.answers_refused = str(exc)
         return found
@@ -105,12 +105,11 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     found.per_token = (
         provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
     )
-    # (Learn has no fallback: a knowledge no role uses and with no learn-with has no price.)
-    if knowledge.is_notes(known) or not (row.learn_with or users(session, row)):
+    if knowledge.is_notes(known):
         return found
     model = model or provider.default_model
     price = knowledge.price_of(session, provider, model) if model else None
-    found.estimate = knowledge.estimate(known, knowledge.learned(root, known), price)
+    found.estimate = knowledge.estimate(root, known, knowledge.learned(root, known), price)
     return found
 
 
@@ -401,7 +400,7 @@ async def try_it(
     if knowledge.guide(project.root_path, known) is None:
         raise HTTPException(409, "it has learned nothing in this project yet: Learn first")
     try:
-        provider, model = learner(session, row, answering=True)
+        provider, model = learner(session, row)
     except knowledge.LearnError as exc:
         raise HTTPException(409, str(exc)) from None
     client = request.app.state.providers.client(provider, model)

@@ -168,7 +168,7 @@ def _count(known: dict, record: dict) -> str:
 def _said(one: AtWork) -> tuple[str, str]:
     """How a learning that ended well is said: on its line, and to the Orchestrator."""
     topic, record = one.known["topic"], knowledge.learned(one.root, one.known) or {"pages": []}
-    guide = f"{knowledge.told_at({**one.known, 'read_at': one.root})}/{knowledge.GUIDE}"
+    guide = f"{knowledge.told_at(one.root, one.known)}/{knowledge.GUIDE}"
     if _unchanged(one.before, record):
         text = f"{topic}: nothing changed since it was learned"
         told = " - nothing of it changed since it was learned, and its guide stands"

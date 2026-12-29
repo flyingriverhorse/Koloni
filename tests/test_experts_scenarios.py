@@ -10,7 +10,7 @@ Contract:
   most the page limit. Files are read as an attachment is (text, PDF, Word).
 - What was read is kept in parts under `.koloni/knowledge/<topic>/pages/` (each says its source,
   its text framed as data), the guide in `guide.md`, what was read and skipped and why in
-  `learned.json`. The money limit holds where the model's price is known.
+  `learned.json`, and what it cost where the model's price is known.
 
 No test touches the network: `app.web.raw` and `app.web.resolve` are stood in for.
 """
@@ -56,7 +56,6 @@ def known(*sources, **more):
             "topic": "Pay",
             "sources": list(sources) or [f"{SITE}/pay"],
             "max_pages": 20,
-            "max_usd": 0.5,
             "learn_with": None,
             **more,
         }
@@ -173,6 +172,76 @@ def test_with_no_list_of_its_own_its_sitemap_is_read(monkeypatch, project_dir):
     assert f"{SITE}/payout/b" not in site.asked
 
 
+@pytest.mark.parametrize("given", ["", "/", "/index.html"])
+def test_a_sitemap_of_the_versions_starts_alone_is_no_list_of_pages(
+    monkeypatch, project_dir, given
+):
+    """Read the Docs lists each version's start page, none of their pages: one page was read, and
+    the card said "1 of 1"."""
+    v1, start = f"{SITE}/en/v1", (200, HTML, "<p>Pay</p><a href='/en/v1/a.html'>a</a>")
+    site = Site(
+        monkeypatch,
+        {
+            f"{SITE}/robots.txt": OPEN,
+            f"{SITE}/sitemap.xml": (
+                200,
+                "application/xml",
+                f"<url><loc>{v1}/</loc></url><url><loc>{SITE}/en/v0/</loc></url>",
+            ),
+            v1: start,
+            f"{v1}/": start,
+            f"{v1}/index.html": start,
+            f"{v1}/a.html": (200, HTML, "<p>A</p><a href='b.html'>b</a>"),
+            f"{v1}/b.html": (200, HTML, "<p>B</p>"),
+        },
+    )
+    record, _asked = learn(project_dir, known(f"{v1}{given}"))
+    assert read(record) == [f"{v1}{given}", f"{v1}/a.html", f"{v1}/b.html"]
+    assert f"{SITE}/en/v0/" not in site.asked and site.asked.count(f"{v1}{given}") == 1
+
+
+@pytest.mark.parametrize("given", ["", "/", "/en/"])
+def test_read_the_docs_without_a_version_is_read_from_the_one_it_leads_to(
+    monkeypatch, project_dir, given
+):
+    """The start page of each version was read, and none of their pages."""
+    v1 = f"{SITE}/en/v1"
+    site = Site(
+        monkeypatch,
+        {
+            f"{SITE}/robots.txt": OPEN,
+            f"{SITE}/sitemap.xml": (
+                200,
+                "application/xml",
+                f"<url><loc>{v1}/</loc></url><url><loc>{SITE}/en/v0/</loc></url>",
+            ),
+            **{f"{SITE}{one}": (301, HTML, f"{v1}/") for one in ("", "/", "/en/")},
+            f"{v1}/": (200, HTML, "<p>Pay</p><a href='a.html'>a</a><a href='/en/v0/'>old</a>"),
+            f"{v1}/a.html": (200, HTML, "<p>A</p>"),
+            f"{SITE}/en/v0/": (200, HTML, "<p>Old</p>"),
+        },
+    )
+    record, _asked = learn(project_dir, known(f"{SITE}{given}"))
+    assert read(record) == [f"{v1}/", f"{v1}/a.html"] and f"{SITE}/en/v0/" not in site.asked
+
+
+def test_a_site_that_leads_to_its_first_page_is_read_by_its_sitemap(monkeypatch, project_dir):
+    pages = {name: f"{SITE}/{name}" for name in ("intro", "setup")}
+    listed = "".join(f"<url><loc>{url}</loc></url>" for url in pages.values())
+    Site(
+        monkeypatch,
+        {
+            f"{SITE}/robots.txt": OPEN,
+            f"{SITE}/sitemap.xml": (200, "application/xml", listed),
+            f"{SITE}/": (301, HTML, pages["intro"]),
+            pages["intro"]: (200, HTML, "<p>Hi</p><a href='/setup'>next</a><a href='#a'>a</a>"),
+            pages["setup"]: (200, HTML, "<p>Set up</p>"),
+        },
+    )
+    record, _asked = learn(project_dir, known(f"{SITE}/"))
+    assert read(record) == list(pages.values())
+
+
 def test_with_neither_its_links_are_followed_under_its_path_and_robots_txt_is_obeyed(
     monkeypatch, project_dir
 ):
@@ -279,17 +348,12 @@ def test_learning_again_keeps_no_part_of_the_last_learning(project_dir):
     assert sorted(p.name for p in pages.iterdir()) == ["0001.md"]
 
 
-def test_the_money_limit_holds_where_the_price_is_known(project_dir):
+def test_its_cost_is_kept_where_the_price_is_known(project_dir):
     for n in range(3):
         (project_dir / f"p{n}.md").write_text(f"page {n} " + "w" * 9_000, encoding="utf-8")
     price = SimpleNamespace(input=3.0, output=15.0, currency="USD")
-    # 3000 tokens of the guide's answer at 15 USD a million: more than 0.01 USD.
-    with pytest.raises(knowledge.LearnError, match="money limit"):
-        learn(project_dir, known("p0.md", max_usd=0.01), price=price)
-    # 0.06 USD leaves 0.015 for what is sent: some 20 000 characters, two pages of three.
-    record, asked = learn(project_dir, known("p0.md", "p1.md", "p2.md", max_usd=0.06), price=price)
-    assert read(record) == ["p0.md", "p1.md", "p2.md"] and record["guide_from"] == 2
-    assert len(asked[0][1]["content"]) < 21_000
+    record, _asked = learn(project_dir, known("p0.md", "p1.md", "p2.md"), price=price)
+    assert read(record) == ["p0.md", "p1.md", "p2.md"] and record["guide_from"] == 3
     assert record["cost"] == {"amount": round((1000 * 3 + 200 * 15) / 1e6, 6), "currency": "USD"}
     # No price (a plan, a CLI, a local model): not counted, and none made up.
     record, _asked = learn(project_dir, known("p0.md"))
@@ -319,7 +383,6 @@ def test_an_expert_may_hold_any_tile_and_a_built_in_role_may_be_one(client, proj
         "topic": "Pay",
         "sources": ["docs/api.md"],
         "max_pages": 500,
-        "max_usd": 0.5,
         "learn_with": None,
         "removed": [],
         "weekly": False,
@@ -372,31 +435,6 @@ def wait_learned(client, role_id, pid):
             return state
         time.sleep(0.02)
     raise AssertionError(f"still learning: {state}")
-
-
-def test_the_money_limit_holds_on_the_providers_own_model_too(make_client, project_dir):
-    # (Its role names no model: the provider's default, known only once it is asked.)
-    client, _model = make_client({"Lead": [text("never asked")]})
-    (project_dir / "docs").mkdir()
-    (project_dir / "docs" / "api.md").write_text("pay(amount)", encoding="utf-8")
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    priced = client.put(
-        "/api/prices",
-        headers=OWN,
-        json={"model_id": "fake-model", "input": 3.0, "output": 15.0, "currency": "USD"},
-    )
-    assert priced.status_code == 200, priced.text
-    role = expert(
-        client, project_dir, {**EXPERT, "knowledge": {**EXPERT["knowledge"], "max_usd": 0.01}}
-    )
-    assert (
-        client.post(
-            f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN
-        ).status_code
-        == 202
-    )
-    state = wait_learned(client, role["id"], pid)
-    assert "money limit (0.01 USD)" in state["failed"] and state["guide"] is None
 
 
 def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(
