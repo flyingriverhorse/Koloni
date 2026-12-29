@@ -52,6 +52,10 @@ How to write an entry (every release looks the same):
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 
+### Security
+
+- **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](docs/tools/built-in.md#browser)).
+
 ## [0.2.4] - 2026-12-29
 
 ### Added

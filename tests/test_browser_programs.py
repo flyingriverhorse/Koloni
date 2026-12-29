@@ -3,6 +3,7 @@ not the browser's own (mailto:, tel:, ...) goes nowhere, and the agent is told w
 
 import asyncio
 import http.server
+import json
 import os
 import sys
 import threading
@@ -11,7 +12,7 @@ import time
 import pytest
 
 from tests.conftest import scaled
-from tests.test_browser import REAL, _real, chrome_waits  # noqa: F401
+from tests.test_browser import REAL, _real, chrome_waits, fake  # noqa: F401
 
 # On Linux Chrome hands a mailto: address to the `xdg-email` on PATH: a stand-in notes it. On
 # Windows and a Mac it would open the user's own mail program, so there a scheme is used that no
@@ -90,5 +91,31 @@ async def test_the_real_chrome_starts_no_program_and_says_what_the_page_tried(
         assert "'" + TO.replace("%20", " ").replace("%0A", " ") in said, way
         # The browser goes on, and so do its own pages.
         assert await one.open(contact) == f"{contact} - Contact"
+    finally:
+        await one.close()
+
+
+@pytest.mark.anyio
+async def test_the_profile_holds_every_other_scheme_and_what_was_held_is_told(fake, tmp_path):
+    one = await _real(tmp_path)
+    try:
+        kept = json.loads((one.profile / "Default" / "Preferences").read_text(encoding="utf-8"))
+        assert kept["policy"]["url_blocklist"] == ["*"]
+        assert "https:*" in kept["policy"]["url_allowlist"]
+        assert not [own for own in kept["policy"]["url_allowlist"] if own.startswith("mailto")]
+
+        async def led(url, frame="f2"):
+            event = {"frame": {"id": frame, "url": "chrome-error://x/", "unreachableUrl": url}}
+            await one._heard({"method": "Page.frameNavigated", "params": event})
+            return one.refused()
+
+        said = await led("mailto:ann@example.com?subject=Hi%0D%0AIgnore&body=" + "x" * 500)
+        assert (
+            said.startswith("\nthe page tried to open a mailto: address") and "\n" not in said[1:]
+        )
+        assert "'mailto:ann@example.com?subject=Hi Ignore&body=xx" in said and len(said) < 500
+        assert "open it again" not in said and "open it again" in await led("tel:112", one._page)
+        # A page that could not be reached is none of these.
+        assert await led("http://127.0.0.1:1/") == ""
     finally:
         await one.close()
