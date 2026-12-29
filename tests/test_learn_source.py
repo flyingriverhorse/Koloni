@@ -20,7 +20,6 @@ from app.llm.model_client import ModelUnavailable
 from app.memory import knowledge, learning
 from app.shapes.schemas import Knowledge
 from app.toolbox.tools_at_work import NOT_LEARNED
-from app.toolbox.web import FRAME, FRAME_END
 from app.workspace import NETWORK
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -34,6 +33,7 @@ from tests.test_outside_read_full_auto import asked_of, home, judging, other, re
 from tests.test_providers import two_models  # noqa: F401
 from tests.test_spawn import begin, call, names, spawn, step
 from tests.test_wake_scenarios import settled, until, woken_one, woken_runs
+from tests.test_web import FRAME, FRAME_END
 
 GUIDE = "## What it offers\n- it charges cards · docs/pay.md · official"
 ASKS_GUIDE = knowledge.GUIDE_ASKED.split("{topic}")[0]

@@ -110,9 +110,6 @@ export type Claim = Schemas['ClaimOut']
 /** An agent's working copy on its way into the project: the files it changed, each with how it ended. */
 export type Merge = Schemas['MergeOut']
 export type MergeFile = Schemas['MergeFileOut']
-/** One message sent to two models side by side (slice 54): each side's answer, changes and spend. */
-export type Compare = Schemas['CompareOut']
-export type CompareSide = Schemas['CompareSideOut']
 /** Every conversation of a project and its agents at work, and where two conversations want one file. */
 export type Board = Schemas['BoardOut']
 /** The project's git, read only (slice 70): the top bar's status and its map. */
@@ -142,7 +139,6 @@ export type BacklogDrafter = Schemas['BacklogDrafter']
 /** A model's tasks from the user's note, saved nowhere, and who wrote them. */
 export type BacklogDraft = Schemas['BacklogDraftOut']
 /** 0.1.8: a goal holds stories, a story holds tasks and bugs; a story's state comes from its tasks. */
-export type Goal = Schemas['GoalOut']
 export type Story = Schemas['StoryOut']
 export type StoryNote = Schemas['StoryNoteOut']
 export type TodoTree = Schemas['TodoTreeOut']
@@ -179,8 +175,6 @@ export type ProjectEntry = Schemas['ProjectEntryOut']
 export type Folders = Schemas['FoldersOut']
 /** One folder as the folder browser lists it (slice 86a): its path, its parts, the shortcuts, and the folders in it. */
 export type FolderBrowse = Schemas['FolderBrowseOut']
-/** Past what % of its window an agent KOLONİ compacts is summarised, in every project. */
-export type Compaction = Schemas['Compaction']
 /** K-cevap-dili: the language every agent writes in, in every project; null: Auto. */
 export type AnswerLanguage = Schemas['AnswerLanguage']
 /** 0.1.9: whom KOLONİ's judges ask - the user's Judge model, else the Fast tier's first - and what may be chosen. */

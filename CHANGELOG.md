@@ -43,6 +43,7 @@ How to write an entry (every release looks the same):
 - **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](docs/agents/roles.md#the-roles)).
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
+- **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](docs/use/candidates.md#compare-is-gone)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).
 
 ### Fixed
@@ -71,6 +72,15 @@ How to write an entry (every release looks the same):
 - **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](docs/knowledge.md#a-site)).
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
+
+### Removed
+
+- **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](docs/reference/upgrade-notes.md#025)).
+- **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](docs/use/decisions.md#ok-and-change)).
+- **Agents**: a role's record no longer says how often it was chosen in comparisons.
+- **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
+- **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
+- **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
 
 ## [0.2.4] - 2026-12-29
 

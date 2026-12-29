@@ -12,7 +12,7 @@ import { Inspector } from '../inspector/Inspector'
 import { RunStatus } from '../shell/RunStatus'
 import { applyEvent, fromSnapshot } from '../state/applyEvent'
 import { agent, assistantMessage, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
-import { callWaits, heldBy, holderOf, waitLine } from './claims'
+import { callWaits, heldBy, waitLine } from './claims'
 
 const waitingFor = { agent_id: 'coder', agent_name: 'Coder', path: 'cart.py' }
 
@@ -65,15 +65,9 @@ test('an agent that waits for a file says for whom and which file; one that does
   expect(waitLine({ status: 'running', waiting_for: waitingFor })).toBeNull()
 })
 
-test('the files an agent holds, and who holds a file - in any case, and also an agent of another conversation', () => {
+test('the files an agent holds', () => {
   expect(heldBy(state, 'coder')).toEqual(['cart.py'])
   expect(heldBy(state, 'coder2')).toEqual([])
-  expect(holderOf(state, 'cart.py')).toBe('Coder')
-  expect(holderOf(state, 'CART.PY')).toBe('Coder')
-  expect(holderOf(state, 'other.py')).toBeNull()
-  expect(holderOf({ ...state, claims: [{ path: 'cart.py', agent_id: 'not-here' }] }, 'cart.py')).toBe(
-    'an agent of another conversation',
-  )
 })
 
 test('only the write call of the agent that waits reads as waiting', () => {

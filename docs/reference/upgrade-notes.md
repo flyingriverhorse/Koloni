@@ -28,11 +28,12 @@ they deleted.
 
 ## Version by version
 
-Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3 and 0.2.4. What a later version
+Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3, 0.2.4 and 0.2.5. What a later version
 took back is left out.
 
 | Version | What needs you |
 |---|---|
+| [0.2.5](#025) | Old comparisons, rooms and nights are plain chat now. Nothing to do. |
 | [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
@@ -44,6 +45,30 @@ took back is left out.
 | [0.1.10](#0110) | **Copy the database yourself first**: triggers and more are deleted. |
 | [0.1.8](#018) | Qoder is no longer run. |
 | 0.1.1 to 0.1.7, 0.1.9 | Nothing. |
+
+### 0.2.5
+
+**What was left of Compare, rooms and ☾ Away is deleted.** Their chats still open, as ordinary messages.
+
+- The two sides of an old comparison are two ordinary answers. Which one you chose is no longer kept, so in such a
+  chat the model now reads both. A side that never started has **Send**. Work of a side you had not decided stays where it was,
+  and waits on that side's own card for your **Take in** or **Discard**.
+- What was said in a room only, and the records of old nights, are deleted from the database. What had reached the chat stays.
+  The Orchestrator no longer knows what a room came to: if you go on in such a chat, tell it.
+- A command a night had parked is shown as rejected, and a question it had parked as not answered. Neither ran.
+
+**Change and redo** is gone from **Decided for you**. Such an answer has only **OK**: to change it, write what you want in its chat.
+
+??? note "For scripts that use the API"
+
+    - `/api/compares/…`, `POST /api/decisions/{id}/redo` and `POST /api/projects/{id}/decisions/{id}/redo` are gone.
+    - A run has no `compare_id`, a message no `room_post_id`, a role's record no `compared`, and a decision no `options`.
+
+#### Migrations { #025-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0267 | Deletes the tables of comparisons, rooms and nights, and what pointed at them. Parked commands become rejected, parked questions not answered, and a night's closing line a line of KOLONİ's. Going back makes the tables again, empty. |
 
 ### 0.2.4
 
@@ -482,7 +507,7 @@ Coming from 0.1.13, keep [a copy of the database](#a-copy-of-your-own) from befo
 - **Two roles whose names read the same are told apart**: one keeps its name, the other gets " (renamed)". Your saved
   commands that named it by its exact name follow. Look at a command that spells it another way: it opens the role that
   kept the name.
-- **Compare (`/compare`) is gone.** An open comparison can still be decided. To try a task several ways, use
+- **Compare (`/compare`) is gone.** To try a task several ways, use
   [candidates](../use/candidates.md).
 
 ### 0.1.11
@@ -532,7 +557,7 @@ What else to know:
 - **Project notes moved to Memory.** Where the Orchestrator had them on, their newest lines, up to 4,000 characters, are
   in the **Project notes** box. The rest is still in the folder's `.koloni/knowledge/project-notes/pages/`: add what you
   want to the box.
-- **Rooms are gone**, and a room left running is ended. What was said in them stays in the database, not on a page.
+- **Rooms are gone**, and a room left running is ended. What was said in them stays in the database until 0.2.5, not on a page.
 - **Goals on To-do are gone.** Their stories stand at the top of the list.
 - **Copies and worktrees kept from before** stay where they were made, and are decided there ([where they
   are](../use/workspace.md#where-copies-and-worktrees-are)).

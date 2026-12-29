@@ -3,8 +3,7 @@ done - of its own project alone, every agent's word masked and quoted as data, t
 3 KB with a line that says so; offered to the Orchestrator at its own work, never a sub-agent."""
 
 from app.agent.status_tool_mixin import NOT_HERE
-from app.db.away_models import Parked
-from app.db.models import Agent, AwayRun, BacklogTask, Command, Merge, Question, Run
+from app.db.models import Agent, BacklogTask, Command, Merge, Question, Run
 from app.judge import injection
 from app.llm import raw
 from app.llm.model_client import StepResult, ToolCallRequest
@@ -34,12 +33,6 @@ def seed(client, pid, cid, tag, why="the tests need it"):
         record = {"on_branch": f"koloni/{tag}", "away": {"commits": 3}}
         lead = Agent(run_id=run.id, role_name="Lead", name="Lead", tools=[], copy=record)
         session.add(lead)
-        session.flush()
-        night = AwayRun(project_id=pid, conversation_id=cid, run_id=run.id, status="ended")
-        job = BacklogTask(
-            project_id=pid, title=f"{tag} job", status="doing", position=0, created_by="user"
-        )
-        session.add_all([night, job])
         session.flush()
         session.add_all(
             [
@@ -71,20 +64,14 @@ def seed(client, pid, cid, tag, why="the tests need it"):
                     )
                     for status in ("proposed", "review")
                 ),
-                *(
-                    Parked(
-                        away_run_id=night.id,
-                        task_id=job.id,
-                        seq=seq,
-                        kind=kind,
-                        what=what,
-                        data={},
-                    )
-                    for seq, (kind, what) in enumerate(
-                        [("command", f"npm run {tag}"), ("push", f"push koloni/{tag}")], 1
-                    )
+                Merge(
+                    run_id=run.id,
+                    agent_id=lead.id,
+                    status="interrupted",
+                    kept_in="x",
+                    taken={"waits": True},
+                    files=[{"path": "a"}],
                 ),
-                Merge(run_id=run.id, agent_id=lead.id, status="pending", files=[{"path": "a"}]),
             ]
         )
         session.commit()
@@ -112,8 +99,6 @@ def test_it_reads_what_waits_and_what_was_done_of_its_own_project_alone(client, 
     ):
         assert one in said, (one, said)
     assert "bravo" not in said and "alpha" not in read(client, b)
-    # (an old night's parked rows are a record nobody reads since 0.2.0)
-    assert "npm run alpha" not in said and "push koloni/alpha" not in said
     assert said.startswith(status_now.HEAD) and len(said) <= status_now.MOST_CHARS
 
 
@@ -272,7 +257,15 @@ def test_a_waiting_branch_s_files_named_like_secrets_are_said_on_its_line(client
         state = {"named": [".env", "id_rsa"]}
         files = [{"path": ".env", "state": "ready"}]
         session.add(
-            Merge(run_id=run.id, agent_id=coder.id, status="pending", files=files, branch=state)
+            Merge(
+                run_id=run.id,
+                agent_id=coder.id,
+                status="interrupted",
+                kept_in="x",
+                taken={"waits": True},
+                files=files,
+                branch=state,
+            )
         )
         session.commit()
     said = read(client, pid)

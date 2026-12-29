@@ -385,13 +385,6 @@ export async function saveSettings(page: Page) {
   await expect(page.getByRole('region', { name: 'Settings', exact: true })).toHaveCount(0)
 }
 
-/** What runs without asking in the open chat with a folder: on its Project page (0.1.11), the rules shown. */
-export async function projectRules(page: Page) {
-  const form = await projectPage(page)
-  await form.getByRole('button', { name: 'Show the rules' }).click()
-  return form
-}
-
 /** Recent, opened from its button in the canvas's row where it is not open (slice 38b; 107). */
 export async function openTurns(page: Page) {
   const button = page.getByRole('button', { name: /^Recent/ })
@@ -529,14 +522,6 @@ export async function sayWindow(request: APIRequestContext, tokens: number | nul
   expect(said.ok()).toBe(true)
 }
 
-/**
- * A long note shows its first sentence; the rest is folded under "More" (slice 31). Opens
- * the fold that holds this text, as a reader would to read it.
- */
-export async function unfold(root: Page | Locator, text: string | RegExp) {
-  await root.locator('details.more', { hasText: text }).locator('summary').click()
-}
-
 /** Usage's "Where it went" as its table of numbers: of the chats, the models or who started it. */
 export async function usageTable(page: Page, tab: 'Chats' | 'Models' | 'Who started it') {
   await page.getByRole('tab', { name: tab }).click()
@@ -625,22 +610,6 @@ export function contrasts(root: Element) {
   return found
 }
 
-/**
- * The colours a stylesheet names itself, apart from the theme's variables: none, for a
- * page that is to be right in both themes. Returns what it found.
- */
-export function ownColours(css: string): string[] {
-  const plain = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  const fixed = plain.match(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab|color)\([^)]*\)/gi) ?? []
-  const values = Array.from(
-    plain.matchAll(/(?:^|[\s;{])(?:color|background(?:-color)?|border(?:-[a-z]+)?|box-shadow|outline)\s*:\s*([^;}]+)/g),
-  ).map(m => m[1])
-  const named = values.filter(value =>
-    /\b(white|black|gr[ae]y|red|green|blue|yellow|orange|purple|silver)\b/.test(value.replace(/var\(--[\w-]+\)/g, '')),
-  )
-  return [...fixed, ...named]
-}
-
 /** The agent the side panel shows, in its own window (Open window pressed): its whole story and Details are there. */
 export async function windowFromPanel(page: Page): Promise<Locator> {
   await page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: 'Open window' }).click()
@@ -660,31 +629,6 @@ export async function openAgentFold(root: Locator, name: string) {
   return it
 }
 
-/**
- * The lines drawn behind a card (the owner's, 9 Dec: the candidates' lines ran under the row, a round's line stepped back behind
- * the cards under it): each line, and the card - not a frame - that a point along it lies inside of, past its edge.
- */
-export const underCards = (page: Page) =>
-  page.locator('.react-flow__edges').evaluate(() => {
-    const cards = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-team)')].map(card => ({
-      id: card.getAttribute('data-id'),
-      box: card.getBoundingClientRect(),
-    }))
-    return [...document.querySelectorAll<SVGPathElement>('.react-flow__edge path.react-flow__edge-path')].flatMap(
-      path => {
-        const [ctm, length] = [path.getScreenCTM()!, path.getTotalLength()]
-        const points = Array.from({ length: Math.ceil(length / 3) + 1 }, (_, k) => {
-          const p = path.getPointAtLength(Math.min(length, k * 3))
-          return new DOMPoint(p.x, p.y).matrixTransform(ctm)
-        })
-        const inside = (box: DOMRect) =>
-          points.some(p => p.x > box.left + 3 && p.x < box.right - 3 && p.y > box.top + 3 && p.y < box.bottom - 3)
-        const line = path.closest('.react-flow__edge')?.getAttribute('data-id')
-        return cards.filter(({ box }) => inside(box)).map(({ id }) => `${line} under ${id}`)
-      },
-    )
-  })
-
 /** Answers the Orchestrator's own question in `scope` (its card in the chat, or the Work page's row of it): the e2e
  * fake's "flip the agents file" asks "Change .github/AGENTS.md?" before it writes, and its turn waits for the answer -
  * how a spec holds a turn at work since 0.2.1's k-yol-kartsiz, where KOLONİ's own file tools wait on no card. */
@@ -696,8 +640,11 @@ export async function answerAsk(scope: Locator, choice = 'Leave it') {
 
 /** A card's Discard, and its yes: work that is nowhere else is asked about once more. */
 export async function discard(card: Locator) {
-  await card.getByRole('button', { name: 'Discard', exact: true }).click()
-  await card.getByRole('button', { name: 'Discard it' }).click()
+  // (An answer that ends in between draws the card anew, and its question is gone: asked again.)
+  await expect(async () => {
+    await card.getByRole('button', { name: 'Discard', exact: true }).click()
+    await card.getByRole('button', { name: 'Discard it' }).click({ timeout: 2_000 })
+  }).toPass()
 }
 
 /** The tabs over the middle: Canvas, Workspace, then a file each. */

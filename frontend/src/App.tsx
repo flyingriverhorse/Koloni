@@ -473,7 +473,7 @@ export function App() {
     window.addEventListener(OPEN_WORK, open)
     return () => window.removeEventListener(OPEN_WORK, open)
   }, [])
-  // What Source Control opens on the canvas (Take in…, Look, See changes) is seen from any page: the Canvas first.
+  // What Source Control opens on the canvas (Look, See changes) is seen from any page: the Canvas first.
   useEffect(() => {
     const open = () => {
       setView('canvas')

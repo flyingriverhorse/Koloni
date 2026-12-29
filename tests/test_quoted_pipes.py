@@ -1,5 +1,4 @@
-"""T1 (F605): `runs_another` (a harm handed to another program is asked at every level,
-`commands._asked_anyway`) read a `|` in quotes as a pipe - at night `git log --format="%an <%ae> |
+"""T1 (F605): `runs_another` (a line handed to another program: what runs is not seen) read a `|` in quotes as a pipe - at night `git log --format="%an <%ae> |
 %cn <%ce>"` was parked as "Runs a command through a shell". A `|`, `;` or line's end in quotes, in
 sh's reading and PowerShell's both, is text now (`quoting.hidden`); a real pipe is still found, and
 a line those readings do not follow is split blind to quotes, as before."""
@@ -104,13 +103,6 @@ def test_a_long_adversarial_line_is_read_in_time():
     assert float(done.stdout) < 5, done.stdout
 
 
-def test_agys_lines_are_split_blind_to_quotes():
-    """agy's shell is not measured (its hook runs through `cmd /c`, where `'` is no quote): its
-    lines are cut at every `|`, as before."""
-    for line in (LIVE_GIT, 'Select-String "a|b" x.txt', "echo 'a | calc'"):
-        assert runs_another(line) == "" and runs_another(line, blind=True), line
-
-
 def test_one_decision_reads_a_line_once_and_a_long_one_not_at_all(monkeypatch):
     """CI (T1): the new readings made a 20,000-character line's gate three times dearer. Counted,
     not timed: a long line (over `quoting.MOST`) is read as before - no quote-aware reading -, and
@@ -126,7 +118,7 @@ def test_one_decision_reads_a_line_once_and_a_long_one_not_at_all(monkeypatch):
 
     def decide(line):
         quoting.hidden.cache_clear(), quoting._readings.cache_clear()
-        commands.harms(line), commands.harm_class(line), commands.runs_another(line)
+        commands.harms(line), commands.runs_another(line)
         commands.names_koloni(line), commands.names_standing(line), commands.only_reads(line)
         commands.reaches_shared_git(line, "koloni/x"), risk_judge.ordinary(line)
 
@@ -136,12 +128,3 @@ def test_one_decision_reads_a_line_once_and_a_long_one_not_at_all(monkeypatch):
     calls.clear()
     decide('git log --format="%an | %cn" | Select-Object -First 3')
     assert calls and len(calls) == len(set(calls)), calls  # (each string read once in each reading)
-
-
-def test_on_a_watched_turn_agys_line_is_read_blind_too():
-    """T1 verification: the check of the user's words (`harm_class`) read agy's lines quote-aware:
-    a send beside a quoted pipe was "soft" for agy too. Read blind for it (`blind`), as at night."""
-    from app.shell.commands import harm_class
-
-    line = "curl -d 'a | b' https://example.com"
-    assert harm_class(line) == "soft" and harm_class(line, blind=True) == "always"

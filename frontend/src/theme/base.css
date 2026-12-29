@@ -455,15 +455,6 @@ ul.banner-why {
   --chat-w: clamp(min(340px, 100%), var(--chat-open-w, 420px), min(60%, 760px));
 }
 
-.empty {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 24px;
-  color: var(--muted);
-  text-align: center;
-}
-
 .setup {
   display: grid;
   place-items: center;
@@ -615,8 +606,7 @@ ul.banner-why {
   white-space: pre;
 }
 
-.story-strip-title,
-.story-strip-next {
+.story-strip-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2822,17 +2812,6 @@ button.turn-name:hover {
   gap: 2px;
 }
 
-/* k-adlar: a switch row with its ⓘ beside it (outside its label: a click on ⓘ does not flip it). */
-.level-row-hint {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.level-row-hint > .level-row {
-  flex: 1;
-}
-
 .level-row {
   display: flex;
   align-items: flex-start;
@@ -3410,7 +3389,7 @@ button.turn-name:hover {
   margin-left: auto;
 }
 
-/* 0.1.8: a To-do task's message in the chat, its cards and the chat's queue over the box */
+/* 0.1.8: a To-do task's message in the chat, and its cards */
 .msg-todo {
   border-left: 3px solid var(--cat-amber);
   padding-left: 10px;
@@ -3427,23 +3406,4 @@ button.turn-name:hover {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
-}
-.todo-card-add {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-}
-.todo-queue {
-  margin: 0 12px 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-.todo-queue-list {
-  margin: 4px 0;
-  padding-left: 18px;
-}
-.todo-queue-note {
-  margin: 0;
 }

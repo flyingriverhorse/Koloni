@@ -49,13 +49,6 @@ export function recordLine(row: RecordRow, withRole = false): string {
     `${withRole ? `${row.role_name} on ` : ''}${where(row)}: ${row.agents} ran - ${ended}. ` +
     `Middle one: ${known(row.steps, round)} steps, ${known(row.seconds, time)}, ` +
     `tokens sent ${known(row.input_tokens, round)}, written ${known(row.output_tokens, round)}. ` +
-    `Changes: ${row.changes.taken} taken, ${row.changes.rejected} rejected.` +
-    compared(row)
+    `Changes: ${row.changes.taken} taken, ${row.changes.rejected} rejected.`
   )
-}
-
-/** How often its work was the one you chose in a comparison (slice 54); "" where it was in none. */
-export function compared(row: RecordRow): string {
-  const { chosen, not_chosen } = row.compared
-  return chosen + not_chosen ? ` Compared: chosen ${chosen} of ${chosen + not_chosen}.` : ''
 }

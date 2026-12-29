@@ -475,7 +475,6 @@ _DISCUSS_INPUTS: dict[str, dict] = {
     },
     "rounds": {"type": "integer", "description": "At most how many rounds, 1 to 20. Default 3."},
 }
-DISCUSS_SCHEMA = discuss_schema()
 
 MAX_MESSAGE_CHARS = 8000
 CAN = {

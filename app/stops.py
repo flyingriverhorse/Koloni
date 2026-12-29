@@ -2,7 +2,7 @@
 be cut short half-way (`app.agent`), and the clean-up of a CLI started for one ask (`app.llm`)."""
 
 import asyncio
-from collections.abc import Awaitable, Iterable
+from collections.abc import Awaitable
 
 
 async def _through_stops(task: asyncio.Future) -> bool:
@@ -18,12 +18,6 @@ async def _through_stops(task: asyncio.Future) -> bool:
             if (me := asyncio.current_task()) is not None:
                 me.uncancel()
     return stopped
-
-
-async def _through_all_stops(tasks: Iterable[asyncio.Future]) -> None:
-    """`_through_stops` for each of `tasks`, one after another."""
-    for task in tasks:
-        await _through_stops(task)
 
 
 async def to_its_end[T](work: Awaitable[T]) -> T:

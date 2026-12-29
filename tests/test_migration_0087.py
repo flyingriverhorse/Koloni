@@ -26,7 +26,7 @@ def test_old_tasks_come_through_with_no_night_and_back(tmp_path):
             (AT,),
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0087")
 
     with sqlite3.connect(db) as conn:
         assert conn.execute(

@@ -21,7 +21,6 @@ from app.db.models import Conversation, Message
 from app.llm.model_client import EFFORTS, Commentary, ModelClient, ModelInfo, OwnStop
 from app.llm.model_session import SessionStop
 from app.shapes.serialize import message_out
-from app.stops import _through_all_stops as _through_all_stops  # (where its users take them)
 from app.stops import _through_stops as _through_stops
 from app.stops import to_its_end as to_its_end
 from app.toolbox.tools import ToolError
@@ -163,7 +162,7 @@ class _GateRefused(ToolError):
 
 
 class _NobodyToAsk(ToolError):
-    """Refused where nobody can be asked (a night's job), or by
+    """Refused where nobody can be asked (a turn nobody watches), or by
     the user's no on a card (a secret), or Full auto's judge's
     risky (a file step, a send, an MCP call, a site's page, a skill);
     on record as denied, not as failed."""
