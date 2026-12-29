@@ -1,14 +1,11 @@
-"""Which changed files a measure command names (`evolve.names_one`): the fact "it changed a file
-the measure command names" and the measure's yes asked again rest on it. A path or a file name the command
+"""Which changed files a measure's command names (`evolve.names_one`): the fact "it changed a file
+the measure names" rests on it. A path or a file name the command
 gives, a module after -m, a test's node id, the program a shell or an interpreter runs, and the
 file a wrapper runs a script from - never a bare word of the command that is none of these.
 Pure: the same on every platform (no disk, no shell)."""
 
-from types import SimpleNamespace
-
 import pytest
 
-from app.agent import candidates_mixin
 from app.teams.evolve import names_one
 
 FLAG = [
@@ -152,32 +149,3 @@ def test_a_bare_word_of_the_measure_command_names_no_file(command, path):
 
 def test_the_table_holds_twenty_of_each():
     assert len(FLAG) >= 60 and len(PASS) >= 20, (len(FLAG), len(PASS))
-
-
-@pytest.mark.parametrize(("command", "path"), FLAG)
-def test_a_remembered_yes_is_not_reused_where_the_command_names_a_changed_file(command, path):
-    """The reader of `names_one` left (the candidate's fact) names every must-name row, as at
-    d9c03a65 (the measure's remembered yes went with Auto-edit, 0.2.1)."""
-    assert _flagged_measured(command, path)
-
-
-class _Runner(SimpleNamespace):
-    """The least of a runner the candidate's fact reads."""
-
-
-def _flagged_measured(command: str, path: str) -> bool:
-    class Session:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-    runner = _Runner(
-        _changes_of=lambda *_a: [],
-        _factory=Session,
-        _project=lambda _s, _c: SimpleNamespace(measure_command=command),
-    )
-    child = SimpleNamespace(run_id="r", cid="c", agent_id="a1")
-    _changes, measured = candidates_mixin.changes_of(runner, child, None, {}, [path])
-    return measured == (path,)

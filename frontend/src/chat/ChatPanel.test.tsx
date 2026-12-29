@@ -571,9 +571,9 @@ test('/best is off with why in a plain chat or for an Orchestrator with no spawn
   const lead = (tools: string[]) => ({ id: 'Lead', name: 'Lead', tools }) as unknown as Role
   const plainChat = { ...state, conversation: { ...state.conversation, project_id: null } }
   const none =
-    'Candidates need an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
+    'Best way needs an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
   for (const [conv, tools, on, why] of [
-    [plainChat, ['spawn_agent'], true, 'Candidates need a project folder: each works in a copy of it'],
+    [plainChat, ['spawn_agent'], true, 'Best way needs a project folder: each way is done in a copy of it'],
     [state, ['read_file'], true, none],
     [state, ['spawn_agent'], false, none], // (off on the Tools page)
   ] as const) {

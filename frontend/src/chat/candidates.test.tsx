@@ -129,12 +129,12 @@ test('the menu: no number before Settings are read', async () => {
 test('a /best message the server refuses (a chat with no folder) is said over the box and kept in it', async () => {
   const send = vi
     .fn()
-    .mockRejectedValue(new ApiError(422, 'Candidates need a project folder: each works in a copy of it'))
+    .mockRejectedValue(new ApiError(422, 'Best way needs a project folder: each way is done in a copy of it'))
   useApp.setState({ send, conv: convState(), projectId: 'p' })
   const { ChatPanel } = await import('./ChatPanel')
   render(<ChatPanel />)
   const box = screen.getByLabelText('Message')
   await userEvent.type(box, '/best fix it{Enter}')
-  expect(await screen.findByText('Candidates need a project folder: each works in a copy of it')).toBeVisible()
+  expect(await screen.findByText('Best way needs a project folder: each way is done in a copy of it')).toBeVisible()
   expect(box).toHaveValue('/best fix it')
 })

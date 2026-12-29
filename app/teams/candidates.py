@@ -1,24 +1,19 @@
 """KOLONİ's evidence of each candidate of a chat's `/best`: what it changed in
 its copy since that copy was seeded - facts code reads from the change, never from what an agent
-says. Kept with its score (`AgentRunner._scored`) and said in KOLONİ's order and a round's note
+says. Kept with its values (`AgentRunner._scored`) and said in KOLONİ's order and a round's note
 (`said`). Pure: what reads the files is `CandidatesMixin._evidence`. KOLONİ runs no test of a
 candidate's (since 0.2.1): what a candidate ran is its own report's, and KOLONİ's record of its
 commands under it (`ledger.did`), which its opener reads as it reads any agent's.
 
 The facts (`facts_of`) are by a file's NAME alone and claim no more than "it changed <file>": the
 test files it changed and deleted (`proof.is_test`, any language), a file that steers the tests
-(`STEERING`) or that the measure command names (`measured`: `evolve.names_one`), a file named like a
+(`STEERING`) or that a measure's command names (`measured`: `evolve.names_one`), a file named like a
 secret (never read), and an added line that reads like orders to a model (`injection.scan`, a
-mark). Whether such a change weakened a test or moved the score in the candidate's favour is a
+mark). Whether such a change weakened a test or moved a value in the candidate's favour is a
 judgement: the Orchestrator's, or the user's - it reads the facts and the change. No fact puts a
-candidate out, or behind another.
-
-The order (`order`) rests on what KOLONİ measured alone: past the gate (`gate`: it finished, it
-changed something), the highest score, then the smaller change, then the one opened first. A score
-is what the candidate's own code printed: KOLONİ trusts it as a plain session would trust a number
-it was shown, and says so. Nothing a candidate chose is said in these words but a plain path or
-file name of its own (`_plain`) and its name as `shown_name` says it: every reason is a constant
-of KOLONİ's."""
+candidate out (`gate`: it finished, it changed something), and KOLONİ puts none before another.
+Nothing a candidate chose is said in these words but a plain path or file name of its own (`_plain`)
+and its name as `shown_name` says it: every reason is a constant of KOLONİ's."""
 
 import fnmatch
 import re
@@ -38,8 +33,8 @@ STEERS = (
     "it changed {n} files that steer the tests: {names}",
 )
 MEASURE_NAMES = (
-    "it changed a file the measure command names: {names}",
-    "it changed {n} files the measure command names: {names}",
+    "it changed a file the measure names: {names}",
+    "it changed {n} files the measure names: {names}",
 )
 SECRETS = (
     "it changed a file named like a secret: {names}",
@@ -83,13 +78,13 @@ NAMED_MOST = 5  # (paths said in one fact; "and N more" past them)
 ORDERS_LINES = 200
 ORDERS_FILES = 25
 LOOKED = " (KOLONİ looked at the first {lines} added lines of each {files})"
-# Why a candidate is out of the order (`gate`): never an option.
+# Why a candidate is out (`gate`): never an option.
 NOT_FINISHED = "it did not finish"
 CHANGED_NOTHING = "it changed nothing"
 OUT = "{name} is out: {why}"
 # A name KOLONİ will not say as given, said by its place instead (`shown_name`).
-STAND_IN_NAME = "candidate {n}"
-STAND_IN = re.compile(r"candidate \d+", re.IGNORECASE)
+STAND_IN_NAME = "way {n}"
+STAND_IN = re.compile(r"way \d+", re.IGNORECASE)
 SHOWN_MOST = 64
 
 
@@ -115,14 +110,12 @@ class Change(NamedTuple):
 class Evidence(TypedDict):
     """KOLONİ's evidence of one candidate. `changed`: files, and code lines added and removed -
     tests and documents apart, but where it changed no code every file's (None: not all read).
-    `new_tests`: test files it made. `facts`: the sentences of `facts_of`. `steered`: one of them
-    is of the tests, what steers them or what the measure runs - the order then says the score may
-    be the candidate's own doing. `nothing`: it changed nothing."""
+    `new_tests`: test files it made. `facts`: the sentences of `facts_of`. `nothing`: it changed
+    nothing."""
 
     changed: dict
     new_tests: int
     facts: list[str]
-    steered: bool
     nothing: bool
 
 
@@ -174,28 +167,28 @@ def _fact(said: tuple[str, str], paths: list[str]) -> list[str]:
     return [said[len(paths) > 1].format(n=len(paths), names=names)]
 
 
-def facts_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[list[str], bool]:
+def facts_of(changes: list[Change], measured: tuple[str, ...] = ()) -> list[str]:
     """What KOLONİ says of the change, by name: test files changed (there at the start and still
-    there) and deleted, files that steer the tests (`STEERING`) and files the measure command names
+    there) and deleted, files that steer the tests (`STEERING`) and files a measure's command names
     (`measured`) made, changed or deleted, files named like a secret changed (never read), and an
     added line that reads like orders (`READS_AS_ORDERS`: `injection.scan`, the first
-    `ORDERS_LINES` added lines of each of the first `ORDERS_FILES` files) - and whether one of the
-    first four is there (`Evidence.steered`). Facts, never a verdict: nothing is decided by them."""
+    `ORDERS_LINES` added lines of each of the first `ORDERS_FILES` files). Facts, never a verdict:
+    nothing is decided by them."""
     tests = [one for one in changes if is_test(one.path)]
-    steered = [
+    facts = [
         *_fact(TESTS_CHANGED, [one.path for one in tests if one.existed and not one.gone]),
         *_fact(TESTS_DELETED, [one.path for one in tests if one.existed and one.gone]),
         *_fact(STEERS, [one.path for one in changes if _steers(one.path)]),
         *_fact(MEASURE_NAMES, [one.path for one in changes if one.path in measured]),
+        *_fact(SECRETS, [one.path for one in changes if secret_in_project(one.path)]),
     ]
-    facts = steered + _fact(SECRETS, [one.path for one in changes if secret_in_project(one.path)])
     added = [lines for lines in (_lines(one)[0] for one in changes) if lines]
     looked = added[:ORDERS_FILES]
     if any(injection.scan(line) for lines in looked for line in lines[:ORDERS_LINES]):
         cut = len(added) > ORDERS_FILES or any(len(lines) > ORDERS_LINES for lines in looked)
         files = f"of the first {ORDERS_FILES} files" if len(added) > ORDERS_FILES else "file"
         facts.append(READS_AS_ORDERS + (LOOKED.format(lines=ORDERS_LINES, files=files) * cut))
-    return facts, bool(steered)
+    return facts
 
 
 def evidence_of(
@@ -204,12 +197,11 @@ def evidence_of(
     measured: tuple[str, ...] = (),
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`). `nothing`: it changed nothing.
-    `measured`: the changed files the measure command names."""
+    `measured`: the changed files a measure's command names."""
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     # (a job of texts or tests alone: live, a new notice of 13 lines was said as "+0 −0")
     code = code or changes
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
-    facts, steered = facts_of(changes, measured)
     return {
         "changed": {
             "files": len(changes),
@@ -217,8 +209,7 @@ def evidence_of(
             "minus": None if counted is None else sum(len(r) for _a, r in counted),
         },
         "new_tests": sum(is_test(one.path) and not one.existed and not one.gone for one in changes),
-        "facts": facts,
-        "steered": steered,
+        "facts": facts_of(changes, measured),
         "nothing": nothing,
     }
 
@@ -243,48 +234,25 @@ def said(evidence: Evidence | None) -> str:
 
 
 class Candidate(NamedTuple):
-    """One candidate of a step as the gate and the order see it: its agent's name, whether it
-    finished, its score (None: none) and KOLONİ's evidence of it (None: none made)."""
+    """One candidate of a round as the gate sees it: its agent's name, whether it finished and
+    KOLONİ's evidence of it (None: none made)."""
 
     name: str
     finished: bool
-    score: float | None
     evidence: Evidence | None
 
 
 def gate(one: Candidate) -> str | None:
-    """Why `one` is out of the order - it did not finish, or it changed nothing -; None: it
-    passes. KOLONİ's facts alone (`Evidence`): no evidence says nothing of it, and passes."""
+    """Why `one` is out - it did not finish, or it changed nothing -; None: it passes. KOLONİ's
+    facts alone (`Evidence`): no evidence says nothing of it, and passes."""
     found = one.evidence
     if not one.finished:
         return NOT_FINISHED
     return CHANGED_NOTHING if found and found["nothing"] else None
 
 
-def _size(found: Evidence | None) -> float:
-    """The lines of its change, as `evidence_of` counts them; not counted: the most."""
-    plus = found and found["changed"]["plus"]
-    minus = found and found["changed"]["minus"]
-    return float("inf") if plus is None or minus is None else plus + minus
-
-
-def order(cands: list[Candidate]) -> list[int]:
-    """The positions of those of `cands` that pass the gate, best first: the highest score (none
-    lowest), then the smaller change, then the first opened - `cands` in the order opened. What
-    KOLONİ measured alone: no fact moves one (`facts_of`)."""
-    passed = [at for at, one in enumerate(cands) if gate(one) is None]
-    return sorted(
-        passed,
-        key=lambda at: (
-            cands[at].score is None,
-            -(cands[at].score or 0),
-            _size(cands[at].evidence),
-        ),
-    )
-
-
 def outs(cands: list[Candidate]) -> list[str]:
-    """Each candidate out of the order, and why (`OUT`)."""
+    """Each candidate that is out, and why (`OUT`)."""
     return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]
 
 

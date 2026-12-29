@@ -11,7 +11,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  measure_command: null,
   test_commands: {},
   memory_links: [],
   also_in: [],
@@ -55,7 +54,7 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
     outline.slice(outline.indexOf('H3 Runs without asking') + 1, outline.indexOf('H3 Runs without asking') + 3),
   ).toEqual(['H4 Sites agents open', 'H4 Requests, by chat'])
   await userEvent.click(screen.getByRole('button', { name: 'Hide the rules' }))
-  expect(screen.getByLabelText('Measure command')).toBeInTheDocument()
+  expect(screen.getByLabelText('Secret variables commands may see')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Show the rules' })).toBeInTheDocument()
   // Nothing changed: no Save.
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
@@ -71,16 +70,14 @@ test('one Save sends what changed in every group of the page, where commands run
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectPage {...base} onSave={onSave} />)
   await userEvent.type(screen.getByLabelText('Secret variables commands may see'), 'NPM_TOKEN')
-  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
   await userEvent.click(screen.getByLabelText('Also look in the memory of Other one'))
   // (the page's status line: the project map's own is above it)
   expect(screen.getAllByRole('status').at(-1)).toHaveTextContent(
-    '3 changes not saved: Secret variables commands may see, Measure command, Also look in the memory of',
+    '2 changes not saved: Secret variables commands may see, Also look in the memory of',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledExactlyOnceWith({
     pass_env: 'NPM_TOKEN',
-    measure_command: 'python measure.py',
     memory_links: ['q'],
   })
   useApp.setState({ projects: [] })
@@ -130,41 +127,23 @@ test('a server older than the page, without the secret fields, does not break it
   // (K-ayar-cokme: the page crashed on held_env before KOLONİ was restarted)
   const { pass_env: _p, held_env: _e, ...older } = project
   const onSave = vi.fn().mockResolvedValue(undefined)
+  useApp.setState({ projects: [project, { ...project, id: 'q', name: 'Other one', root_path: 'C:/other' }] })
   render(<ProjectPage {...base} project={older as Project} onSave={onSave} />)
   expect(screen.queryByText(/Held back from commands/)).not.toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  await userEvent.click(screen.getByLabelText('Also look in the memory of Other one'))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ measure_command: 'python measure.py' })
+  expect(onSave).toHaveBeenCalledWith({ memory_links: ['q'] })
+  useApp.setState({ projects: [] })
 })
 
 test('a refused save shows the reason and keeps the page open', async () => {
   const onSave = vi.fn().mockRejectedValue({ detail: 'the folder could not be written' })
   render(<ProjectPage {...base} onSave={onSave} />)
-  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  await userEvent.type(screen.getByLabelText('Secret variables commands may see'), 'NPM_TOKEN')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // (the project map's own alert, none read here, is above it)
   expect(await screen.findByText('the folder could not be written')).toHaveAttribute('role', 'alert')
   expect(screen.getByRole('form', { name: 'Project page' })).toBeInTheDocument()
-})
-
-test('the measure command is set beside the test command, saying its last line is the score; sent only when changed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<ProjectPage {...base} onSave={onSave} />)
-  const measure = screen.getByLabelText('Measure command')
-  expect(measure).toHaveAccessibleDescription(
-    /^The last line of its output is a number from 0 to 100: the score .* measured in its working copy\. Empty: nothing is measured\./,
-  )
-  await userEvent.type(measure, ' python measure.py ')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ measure_command: 'python measure.py' })
-  unmount()
-  onSave.mockClear()
-  render(<ProjectPage {...base} project={{ ...project, measure_command: 'python measure.py' }} onSave={onSave} />)
-  expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.clear(screen.getByLabelText('Measure command'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
 })
 
 test('the other folders a new chat starts with: shown, changed and sent; no teams any more', async () => {
@@ -275,7 +254,7 @@ test('another project’s agent instructions below this folder are said, with ho
 test('Enter in the rules that run without asking - a box of theirs too - never saves the page', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectPage {...base} onSave={onSave} />)
-  await userEvent.type(screen.getByLabelText('Measure command'), 'm')
+  await userEvent.type(screen.getByLabelText('Secret variables commands may see'), 'm')
   const rules = screen.getByRole('button', { name: 'Show the rules' })
   // (it controls the rules only once they are there)
   expect(rules).not.toHaveAttribute('aria-controls')
@@ -312,9 +291,9 @@ test('a chat’s “Keep for this project” while the page is open: what was no
   const kept = { ...lib, read_in: ['D:/notes'] }
   rerender(<ProjectPage {...base} project={kept} onSave={onSave} />)
   expect(shown()).toEqual(['D:/lib read and write', 'D:/notes read only'])
-  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  await userEvent.type(screen.getByLabelText('Secret variables commands may see'), 'NPM_TOKEN')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ measure_command: 'python measure.py' })
+  expect(onSave).toHaveBeenLastCalledWith({ pass_env: 'NPM_TOKEN' })
   unmount()
   // Changed here first (a folder taken off): kept as it is, and said as not saved.
   const again = render(<ProjectPage {...base} project={lib} onSave={onSave} />)

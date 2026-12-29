@@ -314,9 +314,9 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
   one while that was the only step under way, or the only one left for its role. An agent of no step stands
   beside the Orchestrator, and those it opened under it.
-- **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
-  "and 2 more". A score stands only beside one that was measured. Where your project was measured before them, the first line is
-  **Before**, with its score.
+- **Several ways tried in one step** ([Best way](candidates.md)) are lines in its box: four at most, then
+  "and 2 more". What was measured stands beside a way, such as "0.2 s". Where your project was measured before them, the first line is
+  **Before**, with its value.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
   done again.
@@ -337,7 +337,7 @@ when space is short. Press the box again or press **Escape** to close the panel 
 
 - Answer a waiting question here just as you would in the chat. See who worked on the step, which model each agent used
   and why, how long it took, what it and the Orchestrator said to each other, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
-- For several tries, compare the files, times and any scores, including earlier **Evolve** rounds. The panel marks the work
+- For several ways, compare the files, the times and what was measured, earlier rounds too. The panel marks the work
   taken in and shows why the Orchestrator chose it, or its words in the chat then, where they are on record.
 - While an agent works, **Open** its inspector, **Tell it something** or **Stop** just that agent. When it finishes,
   open its **report**.

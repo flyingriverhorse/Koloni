@@ -2571,7 +2571,7 @@ class AgentRunner(
         command: str,
         call_id: str,
     ) -> tuple[int | None, str, str, str | None]:
-        """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
+        """KOLONİ's own run of a command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id` (a candidate's measure): held to
         KOLONİ's code limits and put to Full auto's judge as an agent's own `run_command` is, with
         what KOLONİ knows of it beside its line - what may empty the project's linked dependency
@@ -2584,6 +2584,7 @@ class AgentRunner(
         in_copy = ws.root != Path(ctx.folder).resolve()
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
+        context += await self._searched(command, ws.root, ".")
         judged = await self._limited(ctx, command, ".", root=ws.root) or await self._risk_judged(
             ctx, command, ".", ws.root, context, exempt=False
         )
@@ -3088,8 +3089,7 @@ class AgentRunner(
     def _shared_install(self, ctx: Ctx, command: str, linked: bool) -> str:
         """Why an agent's command in a copy with the project's dependency folders linked in
         (`linked`) is asked at every level, in any turn - it installs into them (`installs`):
-        they are the project's own, and every agent's. "" otherwise. KOLONİ's own runs of the
-        project's tests do not come here (`_run_in_copy`)."""
+        they are the project's own, and every agent's. "" otherwise."""
         return installs(command) if linked else ""
 
     async def _command_call(

@@ -78,7 +78,7 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    assert "1. Coder 2 (score 30" in lead_saw(model)
+    assert "As they were opened: Coder (1 file" in lead_saw(model)
     lines = said(client, cid)
     assert lines.count("Best way started by the Orchestrator.") == (by == "words")
     assert any(line.startswith("Best way: round 1, two ways tried.") for line in lines), lines
@@ -126,17 +126,17 @@ def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wai
     assert "with spawn_agent" in result, result
     lines = said(client, cid)
     assert lines.count("Best way started by the Orchestrator.") == 2, lines
-    # (The second ended the first, whose round waited for that word.)
+    # (The second ended the first, whose round waited for that word; the sentence was kept before.)
     (at,) = [at for at, line in enumerate(lines) if line.startswith("Best way: round 1, two ")]
     ended = "Best way ended after round 1 of 4 by the Orchestrator."
     after = [line for line in lines[at + 1 :] if not line.startswith("Learned: ")]
     assert after[:2] == [ended, "Best way started by the Orchestrator."], lines
     # The answer the first report woke is told of the round, as its own turns are.
-    assert "candidates are at work" in str(model.calls_of["Lead"][5]), lines
+    assert "the ways are at work" in str(model.calls_of["Lead"][5]), lines
     # What was kept has KOLONİ's own record of the ways under it.
     pid = client.get("/api/projects").json()[0]["id"]
     (note,) = memory(client, pid)["journal"]
-    assert short(note["ways"]) == [(1, 1, "Coder 2", 30), (1, 2, "Coder", 5)]
+    assert short(note["ways"]) == [(1, "Coder"), (1, "Coder 2")]
     # The round it started and opened none of is said so, and is over.
     until_true(lambda: said(client, cid)[-1] == chat_candidates.NOT_OPENED)
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
@@ -181,15 +181,14 @@ def test_one_an_answer_a_report_woke_started_has_its_next_round(make_client, wai
     )
     lines = said(client, cid)
     assert "Best way: round 2 of 2 opened by the Orchestrator - 12 is far from 80." in lines, lines
-    (second,) = [line for line in lines if line.startswith("Best way: round 2, two ways tried.")]
-    assert "At the start " in second and "Coder made it 40" in second, lines
+    assert any(line.startswith("Best way: round 2, two ways tried.") for line in lines), lines
     assert not chat_candidates._wishes(client.app.state.runner)
 
 
 @needs_git
-def test_with_no_measure_command_it_has_its_rounds(make_client, wait_run, project_dir):
+def test_it_has_its_rounds(make_client, wait_run, project_dir):
     client, _model = make_client([step(ways()), text("Shall I?")])
-    cid = in_git(client, project_dir, measure=None)
+    cid = in_git(client, project_dir)
     snap = wait_run(client, cid, say(client, cid, "keep at it until it is fast"), 30)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and "up to 4 rounds" in result, result

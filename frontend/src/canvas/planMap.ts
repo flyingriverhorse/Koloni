@@ -32,12 +32,13 @@ export type StepLook = 'wait' | 'begun' | 'run' | 'asks' | 'done' | 'out'
 
 export interface Try {
   name: string
-  score: number | null
+  /** The first thing measured of it, as its command printed it; null: nothing was. */
+  value: string | null
   atWork: boolean
   taken: boolean
   /** Of the one taken: why, in the Orchestrator's words. */
   why?: string | null
-  /** Not a way but the project before them, with its score: the first of the rows. */
+  /** Not a way but the project before them, with its value: the first of the rows. */
   before?: boolean
 }
 
@@ -253,7 +254,7 @@ function lineOf(of: Reading, agent: Agent): Agent[] {
   return [agent, ...(before ? lineOf(of, before) : [])]
 }
 
-// A continuation may have the original try's score and files on the earlier agent.
+// A continuation may have the original try's values and files on the earlier agent.
 function waysOf(of: Reading, rounds: Agent[][]) {
   return rounds.flat().flatMap(agent => {
     const line = lineOf(of, agent)
@@ -275,31 +276,28 @@ function triesOf(of: Reading, step: Step, rounds: Agent[][]): Pick<StepData, 'li
     .slice(ways.findLastIndex(({ origin }) => origin.try_round !== now.origin.try_round) + 1)
     .map(({ agent, tried, taken }): Try => ({
       name: titleOf(agent.name || agent.role_name),
-      score: tried?.score ?? null,
+      value: tried?.values?.[0]?.now ?? null,
       atWork: AT_WORK.has(agent.status),
       taken: !!taken,
       why: taken?.taken?.tried?.why,
     }))
-  const best = Math.max(...measured.flatMap(one => one.score ?? []))
-  const before = measured.findLast(one => one.before != null)?.before
-  const was = before == null ? [] : [{ name: 'Before', score: before, atWork: false, taken: false, before: true }]
+  const before = measured.findLast(one => one.values?.[0]?.before)?.values?.[0]?.before
+  const was = before ? [{ name: 'Before', value: before, atWork: false, taken: false, before: true }] : []
   // (The one taken is always among those shown.)
   const shown = [...rows].sort((a, b) => Number(b.taken) - Number(a.taken)).slice(0, ROWS)
   return {
-    line: triedLine(rows, step.status === 'completed', now.origin.try_round!, measured[0]?.rounds ?? 1, best),
+    line: triedLine(rows, step.status === 'completed', now.origin.try_round!, measured[0]?.rounds ?? 1),
     tries: [...was, ...rows.filter(row => shown.includes(row))],
     more: rows.length - shown.length,
   }
 }
 
-export const points = (score: number) => String(Math.round(score * 100) / 100)
-
-function triedLine(rows: Try[], over: boolean, round: number, most: number, best: number): string {
+function triedLine(rows: Try[], over: boolean, round: number, most: number): string {
   const taken = rows.find(row => row.taken)
   if (taken && !rows.some(row => row.atWork))
-    return `${taken.name} taken${taken.score === null ? '' : `, ${points(taken.score)}`}${taken.why ? `: ${taken.why}` : ''}`
+    return `${taken.name} taken${taken.value === null ? '' : `, ${taken.value}`}${taken.why ? `: ${taken.why}` : ''}`
   if (over) return 'None taken'
-  if (most > 1) return `Round ${round} of ${most}${best > -Infinity ? `, best ${points(best)}` : ''}`
+  if (most > 1) return `Round ${round} of ${most}`
   return `Tries ${plural(rows.length, 'way')}`
 }
 

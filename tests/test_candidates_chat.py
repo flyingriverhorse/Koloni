@@ -7,7 +7,7 @@ pick."""
 import time
 
 from app.agent import chat_candidates
-from tests.kept_helpers import MEASURE, SCRIPT
+from tests.kept_helpers import SCRIPT
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
@@ -28,16 +28,10 @@ def coders(*sizes):
     }
 
 
-def chat(client, project_dir, mode="full_auto", measure=MEASURE, **patch):
-    """A project chat at `mode`, the measure script in the folder (and as the project's measure
-    command where `measure`)."""
+def chat(client, project_dir, mode="full_auto", **patch):
+    """A project chat at `mode`, the measure script in the folder."""
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if measure:
-        patched = client.patch(
-            f"/api/projects/{pid}", json={"measure_command": measure}, headers=OWN
-        )
-        assert patched.status_code == 200, patched.text
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     patched = client.patch(
         f"/api/conversations/{cid}",

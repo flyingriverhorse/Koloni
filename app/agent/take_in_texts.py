@@ -53,8 +53,14 @@ TAKE_IN_SCHEMA = _fn(
         },
         "why": {
             "type": "string",
-            "description": "Optional, where you chose between candidates: why this one, in one "
+            "description": "Optional, where you chose between several ways: why this one, in one "
             "plain sentence in the user's language.",
+        },
+        "holds": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "description": "Optional, with why: the numbers of the things you look for that hold "
+            "in it, as you judge it.",
         },
     },
     ["agent"],

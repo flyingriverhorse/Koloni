@@ -190,7 +190,7 @@ const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string
     .filter(Boolean)
     .join(' ')
 
-/** Of a way of the user's /candidates or /evolve: that another of its round is in, and whose; null: none is, or this
+/** Of a way of the user's /best: that another of its round is in, and whose; null: none is, or this
  * card was made after it: its agent was sent on, so it is wanted too.
  * shortcut: a round is known by its number and who opened it; of two in one answer, one way taken in is said on both.
  * Put the round's own id on record if that is met. */

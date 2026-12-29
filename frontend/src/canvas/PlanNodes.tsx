@@ -3,7 +3,7 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
-import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
+import { type GoalData, type StepData, type StepLook, type Try, type Worker } from './planMap'
 import { took } from './timeline'
 import { NodeActions } from './toggleGroup'
 
@@ -106,7 +106,7 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
   )
 }
 
-/** One of the ways a step was tried, or the project before them: its score only where KOLONİ measured one. */
+/** One of the ways a step was tried, or the project before them: its value only where one was measured. */
 const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
   <span className={`step-try${over && !one.taken ? ' step-try-left' : ''}`}>
     {one.taken ? (
@@ -117,7 +117,7 @@ const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
       <Robot size={12} aria-hidden />
     )}
     <span>{one.name}</span>
-    <span className="step-time">{one.score === null ? (one.atWork ? 'at work' : '') : scored(one.score)}</span>
+    <span className="step-time">{one.value ?? (one.atWork ? 'at work' : '')}</span>
   </span>
 )
 

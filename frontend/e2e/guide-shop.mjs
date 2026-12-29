@@ -87,8 +87,8 @@ if __name__ == "__main__":
         print(f"order {n}: {order['paid']:.2f} paid", flush=True)
         time.sleep(0.5)
 `,
-  // (what /best's measure reads: how often a search reads a product's name - the fewer, the higher)
-  'measure.py': `"""How little a search reads, from 0 to 100."""
+  // (what /best's measure reads: how often a search reads a product's name)
+  'measure.py': `"""How many names four searches read."""
 from search import find
 
 
@@ -103,7 +103,7 @@ class Product(dict):
 products = [Product(name=f"Tea no. {n}") for n in range(50)]
 for word in ("tea", "no. 7", "no. 12", "tea"):
     find(products, word)
-print(round(100 * 50 / (Product.reads + 10)))
+print(Product.reads)
 `,
   'search.py': SEARCH,
   'settings.txt': '# settings\nThe service listens on port 8123.\n',
@@ -282,7 +282,17 @@ function round(messages) {
     return messages.slice(ordered).some(m => m.tool_calls?.length)
       ? 'I took in Coder 2’s: it reads each name once, and its change is small. The other two wait on their cards.'
       : [['take_in', { agent: 'Coder 2' }]]
-  if (!messages.some(m => m.tool_calls?.length)) return [1, 2, 3].map(() => coder(FASTER, { background: true }))
+  if (!messages.some(m => m.tool_calls?.length))
+    return [
+      [
+        'try_ways',
+        {
+          looks_for: ['a search reads fewer names', 'every search finds what it found before'],
+          measure: [{ what: 'Names read', command: 'python measure.py' }],
+        },
+      ],
+      ...[1, 2, 3].map(() => coder(FASTER, { background: true })),
+    ]
   // (woken by a report, before the last one's)
   if (messages.at(-1).role === 'user') return 'Not all of them are done: I wait for the rest.'
   return 'Three Coders try it, each on a branch of its own.'

@@ -119,10 +119,10 @@ test('what one of a step’s agents found and to whom it went back is said at it
   expect(container.querySelectorAll('.step-back-run')).toHaveLength(1)
 })
 
-test('a score is said in two places at most, and what went wrong under a tick is not green', () => {
+test('a value is said in two places at most, and what went wrong under a tick is not green', () => {
   const way = { name: 'Coder', atWork: false, taken: true }
-  shown({ look: 'done', tries: [{ ...way, score: 0.8333333333333334 }], line: 'Coder taken, 0.83' })
-  expect(screen.getByText('0.83')).toBeVisible()
+  shown({ look: 'done', tries: [{ ...way, value: '0.83 s' }], line: 'Coder taken, 0.83 s' })
+  expect(screen.getByText('0.83 s')).toBeVisible()
   shown({ look: 'done', lost: true, line: 'Failed: boom' })
   expect(screen.getByText('Failed: boom').parentElement).toHaveClass('plan-step-lost')
 })

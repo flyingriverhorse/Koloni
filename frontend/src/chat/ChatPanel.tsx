@@ -573,9 +573,9 @@ function bestHere(conv: ConvState | null, roles: Role[], opensNone: boolean, set
   const lead = roles.find(role => role.name === 'Lead')
   return {
     off: !conv?.conversation.project_id
-      ? 'Candidates need a project folder: each works in a copy of it'
+      ? 'Best way needs a project folder: each way is done in a copy of it'
       : opensNone || (lead && !lead.tools.includes('spawn_agent'))
-        ? 'Candidates need an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
+        ? 'Best way needs an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
         : null,
     most: settings?.candidates_most ?? null,
     rounds: settings?.evolve_rounds ?? null,

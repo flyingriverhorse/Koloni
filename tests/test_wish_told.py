@@ -24,7 +24,7 @@ from tests.test_take_in_scenarios import needs_git
 
 pytestmark = needs_git
 ASKED = "the user asked for the best way (/best) in this message"
-AT_WORK = "the user's candidates are at work (Coder, Coder 2)"
+AT_WORK = "the ways are at work (Coder, Coder 2)"
 NEXT = "the user's best way (/best) waits for your word after round 1 of 3"
 
 
@@ -131,7 +131,7 @@ def test_a_cli_orchestrator_is_told_of_the_next_round_too(
 
 def test_with_plan_first_on_it_asks_for_plans(make_client, wait_run, project_dir):
     client, model = make_client({"Lead": [text("a plan")]})
-    cid = in_git(client, project_dir, measure=None)
+    cid = in_git(client, project_dir)
     on = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
     assert on.status_code == 200, on.text
     wait_run(client, cid, send(client, cid, most=2), 30)

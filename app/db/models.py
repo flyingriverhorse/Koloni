@@ -72,8 +72,7 @@ class Project(Base):
     # Read by nothing since 0.2.0 (the step limit is gone; no migration): the steps a stopped
     # agent got on top from Continue.
     continue_steps: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
-    # The command that scores a candidate's work - the last line of its output, a
-    # number from 0 to 100 (`evolve.score_of`). None: nothing is measured.
+    # Read by nothing since 0.2.5 (no migration): the command that scored a candidate's work.
     measure_command: Mapped[str | None] = mapped_column(String(500), default=None)
     # How a team's finished branch reached the user's, as the Project page's row (gone in 0.2.0)
     # set it: "merge", "pull_request" or None. Nothing sets it nor reads it any more (0.2.1: the

@@ -5,9 +5,9 @@ import { agent, assistantMessage, convState, run, toolCall, userMessage } from '
 import { MessageList } from './MessageList'
 
 // KOLONİ's own lines that stay in sight beside an answer's fold (`UNFOLDED`): a push not sent (`push_ask.NOT_PUSHED`),
-// a force push that dropped commits of the remote's branch (`DROPPED_LINE`), and what the candidates at work are
+// a force push that dropped commits of the remote's branch (`DROPPED_LINE`), and what the ways at work are
 // compared by, which the user may change while they work (`chat_candidates.STARTED`, `LOOKS`, `LOOKS_NOW`), and KOLONİ's
-// word on a round of them (`ORDER`, `UNORDERED`, `ONE_OF_ROUND`) or that none was opened (`NOT_OPENED`, `OTHERS_OPENED`).
+// word on a round of them (`ROUND`) or that none was opened (`NOT_OPENED`, `OTHERS_OPENED`).
 
 const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
 
@@ -31,7 +31,7 @@ test.each([
   'Best way started by the Orchestrator. It looks for: 1. "tags can be added". Write here to add or change one.',
   'The Orchestrator looks for: 1. "tags can be added". Write here to add or change one.',
   'What it looks for now: 1. "tags can be added"; 2. "it works on a phone".',
-  'Best way: round 1, two ways tried. Now 62, Coder 2 made it 81.',
+  'Best way: round 1, two ways tried. Search time: 1.8 s before; Coder 0.9 s, Coder 2 0.2 s.',
   'Best way: round 2 of 3 opened by the Orchestrator - why.',
   'Best way ended after round 1 of 3.',
   'Best way did not begin: the Orchestrator answered without opening any.',

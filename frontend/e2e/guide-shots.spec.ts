@@ -1160,8 +1160,6 @@ test('the candidates of one round, with KOLONİ’s order', async ({ page }) => 
   test.setTimeout(120_000)
   const own = await newShop(page.request)
   try {
-    const measured = { measure_command: 'python measure.py' }
-    expect((await page.request.patch(`/api/projects/${own.id}`, { headers: OWN, data: measured })).ok()).toBe(true)
     const id = await openFreshConversation(page, { root: own.root })
     await setProject(page, { spawn_max_parallel: 3 }, own.root)
     await page.setViewportSize({ width: 1280, height: 1000 })

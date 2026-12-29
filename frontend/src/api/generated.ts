@@ -2839,8 +2839,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Project
-         * @description Change a project's settings - the command that scores an agent's work, its secret
-         *     variables, its folders. Every field is the user's to
+         * @description Change a project's settings - its secret variables, its folders. Every field is the user's to
          *     say, from the app's own page: not a command's that an agent runs against the app's address. On
          *     the event loop, as everything that reaches the runner is.
          */
@@ -8804,6 +8803,19 @@ export interface components {
             unusable: string | null;
         };
         /**
+         * MeasuredOut
+         * @description One thing measured of a way: its name, and the last line its command printed on the project
+         *     before this round and on the way's branch - as it is, masked and cut; None: not measured.
+         */
+        MeasuredOut: {
+            /** Before */
+            before?: string | null;
+            /** Now */
+            now?: string | null;
+            /** What */
+            what: string;
+        };
+        /**
          * MemoryConnection
          * @description Another sentence in effect that shares something with one (`learned.connected`): they rest on
          *     the same file, were learned in the same chat, or were checked with the same test command.
@@ -9032,7 +9044,7 @@ export interface components {
         };
         /**
          * MemoryWay
-         * @description One way candidates tried a job, as KOLONİ measured it (`chat_candidates._ways`): under the
+         * @description One way candidates tried a job, as KOLONİ saw it (`chat_candidates._ways`): under the
          *     sentence the Orchestrator kept of them, and none of it in the model's words.
          */
         MemoryWay: {
@@ -9042,14 +9054,13 @@ export interface components {
             change: string | null;
             /** Name */
             name: string;
-            /** Place */
-            place: number | null;
             /** Round */
             round: number;
-            /** Score */
-            score: number | null;
-            /** Tied */
-            tied: boolean;
+            /**
+             * Values
+             * @default []
+             */
+            values: string[];
             /** Why */
             why: string | null;
         };
@@ -10172,8 +10183,6 @@ export interface components {
             id: string;
             /** @description What the folder's `.koloni/` holds, read now. */
             readonly koloni: components["schemas"]["KoloniOut"];
-            /** Measure Command */
-            measure_command: string | null;
             /** Memory Links */
             memory_links: string[];
             /** Name */
@@ -10217,8 +10226,6 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Measure Command */
-            measure_command?: string | null;
             /** Memory Links */
             memory_links?: string[] | null;
             /** Pass Env */
@@ -11825,14 +11832,14 @@ export interface components {
         };
         /**
          * TriedOut
-         * @description One way of the user's /best, as KOLONİ measured it: the score its measure
-         *     command printed (None: none), and its round of how many there may be. `before`: the project's
-         *     score before them, where it was measured; `why`: of the one taken in, the Orchestrator's reason
-         *     in its own words - masked, on one line, cut: model text, never markup.
+         * @description One way of the user's /best: what KOLONİ measured of it ([]: nothing is measured), and its
+         *     round of how many there may be. Of the one taken in, the Orchestrator's own words: `why` -
+         *     masked, on one line, cut: model text, never markup - and the numbers of the things it looks for
+         *     that hold, as it judged.
          */
         TriedOut: {
-            /** Before */
-            before?: number | null;
+            /** Holds */
+            holds?: number[] | null;
             /**
              * Round
              * @default 1
@@ -11843,8 +11850,11 @@ export interface components {
              * @default 1
              */
             rounds: number;
-            /** Score */
-            score?: number | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: components["schemas"]["MeasuredOut"][];
             /** Why */
             why?: string | null;
         };

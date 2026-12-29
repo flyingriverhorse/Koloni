@@ -38,18 +38,17 @@ KOLONİ's own words, as they appear on screen.
   answer ended, the budget reached 80%. Its number counts the notes since you last opened it.
   See [Chat and canvas](../use/chat-and-canvas.md#the-bell).
 
+**Best way**
+: `/best` before a message: the Orchestrator has several agents of one role each do the whole task their own way, each on
+  a branch of its own, and takes in the one it judges best. It may run another round, or ask you first. See [Best
+  way](../use/candidates.md).
+
 **Branch (an agent's) and its card**
 : Each agent the Orchestrator opens works on a git branch of its own, `koloni/coder-3f2a91`, in a folder of its
   own (a worktree) under your project's `.koloni/worktrees/`. It starts from your folder as it is, your uncommitted
   files too. Its finished work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with **Merge** and
   **Discard**, and **Open pull request** where the project's origin is on GitHub. Where git can hold no branch, the
   agent works in the project itself. See [Branches](../use/workspace.md#branches).
-
-**Candidates**
-: `/candidates` before a message: the Orchestrator has 2 to 5 agents of one role try the same task, each on a branch of
-  its own, and takes in the one it judges best. `/evolve` goes on round after round. KOLONİ measures each with the
-  project's **Measure command** and tells the Orchestrator their order. See [Candidates from the
-  chat](../use/candidates.md).
 
 **Card**
 : A box that waits for your answer: a plan, a question of the Orchestrator's, a secret an agent asks for, finished
@@ -114,10 +113,6 @@ KOLONİ's own words, as they appear on screen.
 **MCP server**
 : A program on your machine that gives agents more tools. You add it on the Tools page, under
   **Servers**. See [MCP servers and trust](../tools/mcp.md).
-
-**Measure command**
-: A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from
-  0 to 100. It scores candidates.
 
 **Memory**
 : What a project remembers between chats: your preferences, the project's rules and Project notes,

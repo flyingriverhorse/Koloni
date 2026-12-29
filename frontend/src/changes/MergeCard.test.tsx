@@ -413,7 +413,7 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Me
 
 test('the card of a way that was not chosen says so first, and that it can be discarded; another round’s, its own, or one sent on later says nothing', () => {
   const branch = { name: 'koloni/coder', into: 'main', conflicts: ['page.html'], dirty: [], note: null }
-  const way = (round: number) => ({ waits: true, by: null, said: null, tried: { score: 72, round, rounds: 4 } })
+  const way = (round: number) => ({ waits: true, by: null, said: null, tried: { values: [], round, rounds: 4 } })
   const waiting = merge({ files: [file('page.html')], branch, taken: way(1) })
   const other = merge({ id: 'g2', agent_id: 'coder2', status: 'applied', branch, taken: way(1) })
   const show = (merges: Merge[]) => {

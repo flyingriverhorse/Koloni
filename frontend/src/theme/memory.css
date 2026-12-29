@@ -146,8 +146,6 @@
 }
 
 .ways li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
   padding: 4px 0;
   overflow-wrap: anywhere;
 }
@@ -155,11 +153,6 @@
 .ways li .sentence-facts {
   display: block;
   margin: 0;
-}
-
-.way-place {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .memory-lines {

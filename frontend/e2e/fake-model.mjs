@@ -654,7 +654,7 @@ function nextStep(all, tools = [], model = '') {
   // branch of its own; an answer a report wakes waits for KOLONİ's order, then takes Coder 2 in.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    messages.some(m => m.role === 'user' && /try it, c1e/.test(String(m.content)))
+    messages.some(m => m.role === 'user' && /try it( timed)?, c1e/.test(String(m.content)))
   ) {
     const ordered = messages.findLastIndex(m => /Best way: round 1, two ways tried/.test(String(m.content)))
     if (ordered >= 0)
@@ -663,7 +663,10 @@ function nextStep(all, tools = [], model = '') {
         : toolCall('cc1et', 'take_in', { agent: 'Coder 2' })
     if (messages.some(m => /^Message from Coder/.test(String(m.content)))) return say('One is back.')
     if (messages.some(m => m.tool_calls?.length)) return say('Two Coders try it.')
+    const timed = messages.some(m => m.role === 'user' && /try it timed, c1e/.test(String(m.content)))
+    const measure = [{ what: 'Time', command: 'echo 0.2 s' }]
     return toolCalls([
+      ...(timed ? [['cc1e0', 'try_ways', { looks_for: ['it is fast'], measure }]] : []),
       ['cc1e1', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
       ['cc1e2', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
     ])

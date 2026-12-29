@@ -105,7 +105,15 @@ class ChatRowsMixin:
             its = chat_candidates.of_run(self, ctx.run_id) or self._ways_open(session, ctx)
         if not its:
             raise ToolError(NOT_ASKED.format(tool="try_ways"))
-        return await chat_candidates.changed(self, ctx, args.get("looks_for"))
+        measure = self._measure_asked(ctx, args)
+        return await chat_candidates.changed(self, ctx, args.get("looks_for"), measure)
+
+    def _measure_asked(self: "AgentRunner", ctx: Ctx, args: dict) -> list[tuple[str, str]] | None:
+        """What try_ways has measured; None: it says nothing of it."""
+        if "measure" not in args:
+            return None
+        can_run = "run_command" in self._now(ctx)
+        return chat_candidates.measures_of(args["measure"], can_run)
 
     async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The try_ways tool: the round `/best` starts, in the answer at work -
@@ -120,13 +128,14 @@ class ChatRowsMixin:
         count, looks_for = args.get("count"), args.get("looks_for")
         if count is not None and (type(count) is not int or count < 2):
             raise ToolError("count: a whole number, 2 or more")
+        measure = self._measure_asked(ctx, args)
 
         async def one_open() -> str | None:
             """That a round is at work in this answer, with what it asks now; None: none is."""
             wish = chat_candidates.of_run(self, ctx.run_id)
             if wish is None or wish.over or ctx.run_id in wish.beside:
                 return None
-            heard = await chat_candidates.looks(self, wish, ctx.run_id, looks_for)
+            heard = await chat_candidates.looks(self, wish, ctx.run_id, looks_for, measure)
             now = chat_candidates.told(self, ctx)
             return f"The round is open in this answer already: {now}.{heard}"
 
@@ -149,7 +158,7 @@ class ChatRowsMixin:
         if (done := chat_candidates.of_run(self, ctx.run_id)) is not None and done.over:
             chat_candidates.lets_go(self, done, ctx.run_id)
         wish = chat_candidates.asked(self, ctx.run_id, ctx.cid, count)
-        wish.looks_for = chat_candidates.criteria(looks_for)
+        wish.looks_for, wish.measure = chat_candidates.criteria(looks_for), measure or []
         with self._factory() as session:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)
         self._koloni_line(ctx.cid, ctx.run_id, chat_candidates.started(wish))
