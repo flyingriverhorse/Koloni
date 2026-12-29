@@ -25,6 +25,7 @@ from tests.test_spawn import begin, call, spawn, step
 from tests.test_spec_and_plan import OWN, SAID, switch
 from tests.test_take_in_scenarios import needs_git, ready
 
+GENERIC = ("Context", "Goal", "Steps:", "Overview", "**Summary**")
 DAY = r"\d{4}-\d\d-\d\d"
 DESIGN = {**CARD, "details": "Why: asked.\n\nDone when\n1. It exports", "name": "CSV dışa aktarım"}
 
@@ -71,6 +72,15 @@ def test_the_heads_are_the_ones_the_page_writes():
         ("Buyers can pay with one.\n\n1. a\n2. b", ""),
         ("Buyers can pay with one.\n\n## Adımlar\n\n1. a\n2. b", ""),
         ("# Plan\n\n1. a\n2. b", ""),
+        ("# Plan: Overview\n\n1. a\n2. b", ""),
+        *((f"# {one}\n\nwhy\n\n## Gift cards\n\n1. a\n2. b", "") for one in GENERIC),
+        # Only a whole word at its start with a mark after it is the kind: the rest is its name.
+        ("# Design - Gift cards\n1. a\n2. b", "Gift cards"),
+        ("# Login page redesign\n1. a\n2. b", "Login page redesign"),
+        ("# Redesign: the login page\n1. a\n2. b", "Redesign: the login page"),
+        ("# Port C# to F#\n1. a\n2. b", "Port C# to F#"),
+        ("# Pricing plan\n1. a\n2. b", "Pricing plan"),
+        ("# Plan-first mode\n1. a\n2. b", "Plan-first mode"),
         ("## Step 1: Add it\n## Step 2: Try", ""),
         ("```\n# a comment\n```\n1. a\n2. b\n\n## Details\n\n# Files", ""),
     ],
