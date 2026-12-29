@@ -315,7 +315,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   one while that was the only step under way, or the only one left for its role. An agent of no step stands
   beside the Orchestrator, and those it opened under it.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
-  "and 2 more". A score stands only beside one that was measured.
+  "and 2 more". A score stands only beside one that was measured. Where your project was measured before them, the first line is
+  **Before**, with its score.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
   done again.

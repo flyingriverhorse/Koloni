@@ -20,7 +20,6 @@ from tests.test_take_in_scenarios import needs_git
 
 LIST = ["tags can be added and removed", "the page loads as fast as before"]
 MORE = [*LIST, "it works on a phone"]
-SHOWN = "1. tags can be added and removed; 2. the page loads as fast as before"
 TOLD = '1. "tags can be added and removed"; 2. "the page loads as fast as before"'
 WORK = (
     "Do the job so that each holds, and say for each in your report what you did and how you "
@@ -71,7 +70,7 @@ def test_the_list_is_said_in_the_chat_and_given_to_each_candidate(
     assert (wish.looks_for, len(wish.opened)) == (LIST, 2)
     begins = "Candidates started by the Orchestrator. It" if by == "words" else "The Orchestrator"
     assert said(client, cid) == [
-        f"{begins} looks for: {SHOWN}. Write here to add or change one.",
+        f"{begins} looks for: {TOLD}. Write here to add or change one.",
     ]
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and "with spawn_agent" in result, result
@@ -103,7 +102,7 @@ def test_left_out_the_round_starts_and_the_list_is_asked_for_in_the_answer(
     assert third.startswith("The round is open") and "The chat says now" not in third, third
     assert said(client, cid)[:2] == [
         "Candidates started by the Orchestrator.",
-        f"The Orchestrator looks for: {SHOWN}. Write here to add or change one.",
+        f"The Orchestrator looks for: {TOLD}. Write here to add or change one.",
     ]
 
 
@@ -160,7 +159,7 @@ def test_the_users_next_words_change_it_for_the_ones_still_at_work(
     assert ("succeeded", "The chat says now what you look for.") in results, results
     assert wish.looks_for == MORE and wishes(client) == [wish]
     lines = said(client, cid)
-    assert f"What it looks for now: {SHOWN}; 3. it works on a phone." in lines, lines
+    assert f'What it looks for now: {TOLD}; 3. "it works on a phone".' in lines, lines
     assert sum("started by the Orchestrator" in line for line in lines) == 1, lines
     held.release()
     until_true(lambda: not wishes(client), 60)
@@ -248,7 +247,7 @@ def test_with_plan_first_on_the_plans_are_compared_by_it(make_client, wait_run, 
     snap = wait_run(client, cid, asked(client, cid), 60)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and "how it meets what you look for" in result, result
-    assert f"The Orchestrator looks for: {SHOWN}. Write here to add or change one." in said(
+    assert f"The Orchestrator looks for: {TOLD}. Write here to add or change one." in said(
         client, cid
     )
     given = f"They are compared by: {TOLD}. Say for each in your plan how it is met."

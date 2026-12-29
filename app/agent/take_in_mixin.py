@@ -1038,9 +1038,7 @@ class TakeInMixin(TakeInWaysMixin):
     def _take_in_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_lead_offered`'s part: take_in, where the turn takes work in (`_takes_in`)."""
         if self._take_in_here(ctx):
-            with self._factory() as session:
-                cards = [card for card, _agent in _waiting(session, ctx.cid)]
-            schemas.append(chat_candidates.choosing(self, ctx, TAKE_IN_SCHEMA, cards))
+            schemas.append(TAKE_IN_SCHEMA)
 
     async def _take_in_call(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -

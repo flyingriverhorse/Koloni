@@ -10,7 +10,6 @@ import pytest
 
 from app.agent import chat_candidates
 from app.agent.candidates_mixin import OF_THE_START
-from app.agent.take_in_texts import TAKE_IN_SCHEMA
 from app.checked.ledger import MEASURE_CALL
 from app.db.models import ToolCall
 from app.git import Refused
@@ -23,7 +22,6 @@ from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a 
 from tests.test_chat_candidates import OWN, back, cards, chat, coder, opened, said, send
 from tests.test_chat_flow import text
 from tests.test_outlive_scenarios import until_true
-from tests.test_plain_chat_scenarios import say
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git
 from tests.turn_helpers import judge_says
@@ -132,18 +130,9 @@ def test_the_step_is_given_why_one_was_taken_and_the_score_before(
     assert tried["Coder"] == {"score": 5, "round": 1, "rounds": 1, "before": 1}
     kept = {"why": "in the other, typing a date erased <b>its</b> day"} if type(why) is str else {}
     assert tried["Coder 2"] == {"score": 30, "round": 1, "rounds": 1, "before": 1, **kept}
-    # take_in asks for it only where there are candidates to choose from, and never as required.
+    # take_in takes it in every answer (a CLI's tools stay as at its start), never as required.
     offers = take_ins(model)
     assert all("why" in one["properties"] and one["required"] == ["agent"] for one in offers)
-    assert "why" not in TAKE_IN_SCHEMA["function"]["parameters"]["properties"]
-
-
-def test_with_no_candidates_take_in_asks_for_no_why(make_client, wait_run, project_dir):
-    client, model = make_client([text("hello")])
-    cid = chat(client, project_dir)
-    wait_run(client, cid, say(client, cid, "hi"), 90)
-    (offer,) = take_ins(model)
-    assert "why" not in offer["properties"], offer
 
 
 def test_two_that_end_together_and_later_rounds_measure_it_once():

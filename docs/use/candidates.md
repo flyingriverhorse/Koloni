@@ -63,7 +63,7 @@ start another in that answer.
 
 The Orchestrator writes two to four things it will look for, from your message, and the chat says them before the work begins:
 
-> Candidates started by the Orchestrator. It looks for: 1. tags can be added and removed; 2. the page loads as fast as before.
+> Candidates started by the Orchestrator. It looks for: 1. "tags can be added and removed"; 2. "the page loads as fast as before".
 > Write here to add or change one.
 
 - **Each candidate is given the list.** Its report says for each what it did and how it checked it, or that it did not.
@@ -111,7 +111,10 @@ count, put them in your measure command.
     - Every agent the Orchestrator opens on a branch in that answer is ranked as a candidate, also a helper. One that looks at the
       work is none, whenever it is opened: a Tester, a Reviewer, a Security reviewer, or a role of yours in the category **Check** that cannot write
       files. It opens no round and is not measured.
-    - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round.
+    - After a round of an `/evolve`, only an agent the Orchestrator opens for another round opens one. One it opens to mend what it took
+      in is an ordinary agent: no round, and not measured.
+    - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round. A later round
+      of an `/evolve` ends with that one.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
     - After its last order, an agent the Orchestrator opens is an ordinary one again.
@@ -127,7 +130,7 @@ change the test it should pass. So KOLONİ says beside the score what it changed
 
 | KOLONİ says | When |
 |---|---|
-| *2 files, +18 −3* | The files it changed, and the code lines added and removed, without tests and documents. Where it changed no code, the lines of all of them |
+| *2 files, +18 −3* | The files it changed, and the code lines added and removed, without tests and documents. Where it changed only those, the lines of all of them |
 | *new test files: 1* | It wrote a test file |
 | *it changed a test file: …* | A test file that was there changed in any way |
 | *it deleted a test file: …* | A test file that was there is gone |

@@ -295,6 +295,120 @@ def test_a_tester_opened_to_look_at_the_pick_opens_no_round(make_client, wait_ru
     ), lines(client, cid)
 
 
+def evolved(make_client, wait_run, project_dir, lead, coders, gates):
+    """An /evolve of up to 3 rounds whose Orchestrator does `lead` once round 1's order is there,
+    every agent let go in turn, till nothing of it is open. Returns the client, the chat and the
+    model."""
+    script = {"Lead": [opened(2), text("at work"), text("one back"), *lead], **coders}
+    client, model = make_client(script)
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    return client, cid, model
+
+
+NO_ROUND = (
+    "No round of the evolve was opened: only round_why opens one, for an agent that does the task."
+)
+ENDED = "Evolve ended after round {n} of 3 by the Orchestrator"
+
+
+def told_at_once(client, cid, id) -> str:
+    """What the Orchestrator was answered to its spawn_agent call `id`."""
+    calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+    return next(one["result"] for one in calls if one["provider_call_id"] == id)
+
+
+def test_a_coder_opened_to_mend_the_pick_of_an_evolve_opens_no_round(
+    make_client, wait_run, project_dir
+):
+    # (Before, it opened round 2 alone: no order came, and the evolve never ended.)
+    gates = [Gate(), Gate(), Gate()]
+    mend = step(call("take_in", {"agent": "Coder 2"}, "t"), *spawns(1, 2))
+    client, cid, model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [mend, text("took Coder 2, a Coder mends it"), text("mended")],
+        {
+            "Coder": coder(5, gates[0]) + coder(31, gates[2]),
+            "Coder 2": coder(30, gates[1]),
+        },
+        gates,
+    )
+    assert rounds_of(client, cid)["Coder"] == [1, None], rounds_of(client, cid)
+    assert NO_ROUND in told_at_once(client, cid, "s2")
+    assert "opened by the Orchestrator" not in lines(client, cid), lines(client, cid)
+    assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
+
+
+def test_a_round_forgotten_to_be_asked_for_is_said_so_and_can_be_asked_for_then(
+    make_client, wait_run, project_dir
+):
+    """... and of one round only the first need say why."""
+    gates = [Gate() for _ in range(5)]
+    first = spawns(1, 3, round_why="30 is not enough")
+    client, cid, _model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            step(*spawns(1, 2)),
+            step(*first, *spawns(1, 4)),
+            text("round 2 at work"),
+            *(text("one back"), text("two back"), text("40 is enough")),
+        ],
+        {
+            "Coder": coder(5, gates[0]) + coder(12, gates[2]),
+            "Coder 2": coder(30, gates[1]) + coder(20, gates[3]),
+            "Coder 3": coder(40, gates[4]),
+        },
+        gates,
+    )
+    results = [NO_ROUND in told_at_once(client, cid, id) for id in ("s2", "s3", "s4")]
+    assert results == [True, False, False], results
+    assert "Evolve: round 2 of 3 opened by the Orchestrator - 30 is not enough." in (
+        said(client, cid)
+    )
+    (second,) = [one for one in said(client, cid) if "Evolve round 2 of 3 (/evolve)" in one]
+    assert second.startswith(ORDER_OF_2) and "best 40" in second, second
+    rounds = rounds_of(client, cid)
+    assert (rounds["Coder"], rounds["Coder 2"], rounds["Coder 3"]) == ([1, None], [1, 2], [2])
+
+
+@pytest.mark.parametrize("finishes", [True, False])
+def test_a_later_round_of_one_candidate_ends_with_it(make_client, wait_run, project_dir, finishes):
+    gates = [Gate(), Gate(), Gate()]
+    last = coder(40, gates[2]) if finishes else [gates[2].step(text("nothing to add"))]
+    client, cid, model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            step(*spawns(1, 2, round_why="one more way is worth a try")),
+            text("round 2 at work"),
+            text("40 is enough"),
+        ],
+        {"Coder": coder(5, gates[0]) + last, "Coder 2": coder(30, gates[1])},
+        gates,
+    )
+    assert rounds_of(client, cid)["Coder"] == [1, 2]
+    (second,) = [one for one in said(client, cid) if "Evolve round 2 of 3 (/evolve)" in one]
+    assert "1 candidates" not in lines(client, cid) + str(model.calls), second
+    if finishes:
+        assert second.startswith(
+            "This round had 1 candidate: KOLONİ has no order to give for one."
+        ) and ("best 40" in second and "1 round left" in second), second
+        assert ENDED.format(n=2) in lines(client, cid), lines(client, cid)
+    else:
+        assert second.startswith("KOLONİ's order of the 1 candidate: none passed - "), second
+        assert "the evolve ends here" in second, second
+
+
 def test_a_tester_after_a_candidate_alone_makes_no_order_with_it(
     make_client, wait_run, project_dir
 ):

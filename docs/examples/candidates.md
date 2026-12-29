@@ -9,8 +9,8 @@ Have several agents try the same job, each on a branch of its own, and keep the 
 
     > `/candidates 3 make the search faster`
 
-3. **Read what it looks for.** The Orchestrator writes two to four things it will judge the tries by, such as "1. a search takes under
-   a second; 2. it finds the same as before". To add one, write it in the chat.
+3. **Read what it looks for.** The Orchestrator writes two to four things it will judge the tries by, such as "a search takes under
+   a second" and "it finds the same as before". To add one, write it in the chat.
 4. **Go on.** The Orchestrator opens three agents of the role it picks, and its answer ends. You can write on.
 5. **Read KOLONİ's lines.** As each candidate ends, the chat says its score, and what it changed that may touch the score:
    "it changed a test file: tests/test_search.py". After the last one comes KOLONİ's order of them all, with

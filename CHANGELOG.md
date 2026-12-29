@@ -37,10 +37,10 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
-- **Candidates**: a Tester or another agent opened only to look at the work is no longer counted as one of the tries. It could open the next round of an `/evolve`, or take a try's place ([docs](docs/use/candidates.md#what-happens)).
+- **Candidates**: a Tester or another agent opened only to look at the work is no longer counted as one of the tries. It could open the next round of an `/evolve`, or take a try's place. Nor does one opened to mend the chosen try open a round, which then never ended: only an agent the Orchestrator opens for another round does ([docs](docs/use/candidates.md#what-happens)).
 - **Candidates**: the card of a try that was not chosen says first that another way was taken in and that you can discard it. Before, it only told you how to get it merged ([docs](docs/use/candidates.md#what-happens)).
 - **Candidates**: on the Canvas, the step says why a try was chosen, in the Orchestrator's words, and shows the score of your project before the tries. Before, it only said "Coder 2 taken, 69" beside another's 77 ([docs](docs/use/candidates.md#what-happens)).
-- **Candidates**: where no try has a score, KOLONİ no longer ranks them by size. It says what each one changed, in the order they were opened, and that what the Orchestrator looks for decides. The lines of a try that wrote only texts are counted, instead of "+0 −0" ([docs](docs/use/candidates.md#what-happens)).
+- **Candidates**: where no try has a score, KOLONİ no longer ranks them by size. It says what each one changed, in the order they were opened, and that what the Orchestrator looks for decides. The lines of a try that wrote only texts or tests are counted, instead of "+0 −0" ([docs](docs/use/candidates.md#what-happens)).
 - **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](docs/tools/built-in.md)).
 - **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](docs/knowledge.md)).
 - **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.

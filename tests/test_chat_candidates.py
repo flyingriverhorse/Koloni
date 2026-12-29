@@ -265,14 +265,14 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     # ...and each agent's own record says the round, which the Canvas reads.
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Coder 2"]) == ([1, 2], [1, 2]) and {*rounds["Lead"]} == {None}
-    # spawn_agent takes round_why only while the evolve waits for its word.
+    # spawn_agent takes round_why all through the evolve (a CLI's tools stay as at its start).
     offered = [
         "round_why" in t["function"]["parameters"]["properties"]
         for one in model.tool_args
         for t in one
         if t["function"]["name"] == "spawn_agent"
     ]
-    assert offered[0] is False and True in offered, offered
+    assert offered and all(offered), offered
     assert not chat_candidates._wishes(client.app.state.runner)
 
 
@@ -431,7 +431,8 @@ def test_at_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    assert "KOLONİ's order of the 2 candidates" in lead_saw(model)
+    # (no measure command: no score, so no order)
+    assert "KOLONİ's facts on the 2 candidates" in lead_saw(model)
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
 
 

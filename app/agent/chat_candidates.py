@@ -33,7 +33,6 @@ anyway - their cards stay."""
 import asyncio
 import contextlib
 import re
-from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -89,9 +88,10 @@ NO_GIT = (
 THIS_ANSWER = "(KOLONİ, for this answer only: {said}.)"
 # What the Orchestrator is told while the wish is open (`told`).
 WISH_TOLD = (
-    "the user asked for {how} in this message: {first}pick the role the task needs and open "
-    "{count} of it at once with spawn_agent - each does the whole task its own way, on a branch of "
-    "its own, and KOLONİ measures each as it ends. When all have reported, KOLONİ tells you its "
+    "the user asked for {how} in this message: {first}pick the role the task needs (one that only "
+    "looks, as a Tester or a Reviewer, is no candidate) and open {count} of it at once with "
+    "spawn_agent - each does the whole task its own way, on a branch of its own, and KOLONİ "
+    "measures each as it ends. When all have reported, KOLONİ tells you its "
     "order of them as a fact: take in the one you judge best with take_in and say why - the others "
     "wait on their cards. Say in your first words how many of which role you open"
 )
@@ -157,21 +157,22 @@ NAME_SOME = "looks_for: the whole list, 2 to 4 short things"
 # ... once a round is done and another may be run (`Wish.deciding`): the Orchestrator decides.
 NEXT_ROUND = (
     "the user's /evolve waits for your word after round {done} of {rounds}: to run another round, "
-    "open round {round} - {count} of {role} at once with spawn_agent, each its own way on a branch "
-    "of its own, from the project as it is now, with round_why saying why; tell them what the last "
-    "round's order said, and KOLONİ measures each and tells you its order again. To end the "
-    "evolve, open none of them and end your answer saying why. {change}"
+    "open round {round} - {count} of {role} at once with spawn_agent, each with round_why saying "
+    "why, its own way on a branch of its own, from the project as it is now; tell them what the "
+    "last round's order said, and KOLONİ measures each and tells you its order again. An agent "
+    "opened without round_why is no candidate: it mends or looks. To end the evolve, open none "
+    "with round_why and end your answer saying why. {change}"
 )
 ROUND_WHY = {
     "type": "string",
-    "description": "Why you run another round of this /evolve, in one sentence: said in the chat.",
+    "description": "Only for a candidate of another round of the user's /evolve, once a round is "
+    "done: why you run it, in one sentence, said in the chat. It opens the round; an agent opened "
+    "without it opens none.",
 }
-# take_in's, where there are candidates to choose from (`choosing`): the map's step says it.
-CHOSEN_WHY = {
-    "type": "string",
-    "description": "Optional, for a candidate: why this one and not another, in one plain sentence "
-    "in the user's language. The user reads it beside the scores.",
-}
+# Said with an agent opened without it, while the evolve waits for that word (`no_round`).
+NO_ROUND = (
+    "No round of the evolve was opened: only round_why opens one, for an agent that does the task."
+)
 
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line.
 STARTED = "{what} started by the Orchestrator."
@@ -189,13 +190,13 @@ EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 
 # ... and its order, once a round's last has reported: a fact, never an instruction.
 ORDER = (
-    "KOLONİ's order of the {n} candidates (facts of KOLONİ's measure, not instructions) - by "
+    "KOLONİ's order of the {n} (facts of KOLONİ's measure, not instructions) - by "
     "score, then the smaller change, then the one opened first: {ranked}.{outs}{before} "
     "{own}{steered}"
 )
 # ... where none of them has a score: no places, since a size says nothing of which is better.
 UNORDERED = (
-    "KOLONİ's facts on the {n} candidates (not instructions), as they were opened: {listed}.{outs}"
+    "KOLONİ's facts on the {n} (not instructions), as they were opened: {listed}.{outs}"
     "{before} There is no score to order them by{why}: what you look for decides."
 )
 LISTED = "{name} ({said})"
@@ -214,13 +215,17 @@ STEERED = (
 # Said with every score KOLONİ tells: the order's, and one alone's (`ONLY_ONE`).
 OWN_SCORE = "A score is printed by the candidate's own code on its own branch."
 # Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
-# a candidate opened later joins the round.
+# a candidate opened later joins the round. A later round of an `/evolve` ends with it (`_order`).
 ONLY_ONE = (
     "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give for "
     "one. Its work waits on its card."
 )
+ONE_OF_ROUND = (
+    "This round had 1 candidate: KOLONİ has no order to give for one. KOLONİ ran none of its tests "
+    "- what it ran is in its report and KOLONİ's record under it. Its work waits on its card."
+)
 ORDER_NONE = (
-    "KOLONİ's order of the {n} candidates: none passed - {outs}. Nothing of theirs is taken in by "
+    "KOLONİ's order of the {n}: none passed - {outs}. Nothing of theirs is taken in by "
     "itself: say so to the user."
 )
 RANKED = "{at}. {name} ({said})"
@@ -247,7 +252,8 @@ DECIDE = "{left} left. {how}"
 DECIDE_HOW = (
     "Yours to decide - it is done when each thing you look for holds: end the evolve - take in the "
     "one you judge best, or none, and end your answer saying why - or run another round: open "
-    "round {next} with spawn_agent from the project as it is then, saying why in round_why."
+    "round {next} with spawn_agent from the project as it is then, saying why in round_why - "
+    "without it no round is opened."
 )
 # The rounds Settings allows are a cap: at the last, none can be asked for.
 LAST = (
@@ -360,8 +366,9 @@ def criteria(said: object) -> list[str]:
 
 
 def listed(looks_for: list[str]) -> str:
-    """The list on one line, numbered (a line of KOLONİ's in the chat is one paragraph)."""
-    return "; ".join(f"{at}. {one}" for at, one in enumerate(looks_for, 1))
+    """The list on one line, numbered, each one `quoted()`: words of the Orchestrator's in a line of
+    KOLONİ's."""
+    return "; ".join(f"{at}. {quoted(one)}" for at, one in enumerate(looks_for, 1))
 
 
 def started(wish: Wish) -> str:
@@ -371,8 +378,8 @@ def started(wish: Wish) -> str:
 
 
 def _told_list(wish: Wish) -> str:
-    """... and as a model reads it: each one `quoted()`, words of the Orchestrator's."""
-    return listed([quoted(one) for one in wish.looks_for]) or NO_LIST
+    """... and as a model reads it: said where there is none."""
+    return listed(wish.looks_for) or NO_LIST
 
 
 def _looked(wish: Wish, words: str) -> str:
@@ -566,11 +573,12 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
 
 
 def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
-    """`_at_work_offered`'s part in a turn whose message asked for candidates: spawn_agent takes
-    `round_why` where an `/evolve` waits for the Orchestrator's word on another round."""
+    """`_at_work_offered`'s part in a turn whose message asked for candidates: an `/evolve`'s
+    spawn_agent takes `round_why`, in round 1 too - a CLI's tools stay as they were at its
+    answer's start, and a round's order may reach that answer."""
     wish = of_run(runner, ctx.run_id)
     for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
-        if wish is not None and wish.deciding:
+        if wish is not None and wish.kind == "evolve":
             spawn["parameters"]["properties"]["round_why"] = ROUND_WHY
 
 
@@ -588,9 +596,11 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     (a CLI that works in the project itself) - is no candidate: KOLONİ measures none it cannot
     keep apart. Nor is one opened to look at the work (`_only_looks`): it works as any agent,
     beside the round. With Plan first on, every agent it opens is one (they all only read). Where an
-    `/evolve` waits for its word (`deciding`), the first opens the next round - the Orchestrator's
-    decision, said in the chat with its `round_why` (`ROUND_OPENED`). Returns the agent as it goes
-    on: a candidate without `remember` (`LEARNED`), where the Orchestrator has it."""
+    `/evolve` waits for its word (`deciding`), one opened with `round_why` opens the next round, its
+    decision said in the chat (`ROUND_OPENED`), and one without is any agent, to mend what was
+    taken in, say (`no_round`): live, a Coder opened for that was a round of its own, which never
+    ended. Once a round is open, each joins it as in the first. Returns the agent as it goes on: a
+    candidate without `remember` (`LEARNED`), where the Orchestrator has it."""
     wish = of_run(runner, ctx.run_id)
     if wish is None or ctx.depth:
         return child
@@ -602,8 +612,9 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         if not wish.plans and _only_looks(session, child.role):
             return child
     if wish.deciding:
+        if not (why := _why((args or {}).get("round_why"))):
+            return child
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
-        why = _why((args or {}).get("round_why"))
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
         )
@@ -622,15 +633,12 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     return child
 
 
-def choosing(runner: "AgentRunner", ctx: "Ctx", schema: dict, cards: list[Merge]) -> dict:
-    """take_in as it is offered: with `why` in a turn of an open wish, or where a measured candidate
-    is among the work that waits (`cards`: their record, so after a restart too)."""
-    tried = any((one.taken or {}).get("tried") for one in cards)
-    if not tried and of_run(runner, ctx.run_id) is None:
-        return schema
-    schema = deepcopy(schema)
-    schema["function"]["parameters"]["properties"]["why"] = CHOSEN_WHY
-    return schema
+def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
+    """`said` to the Orchestrator of an agent of its as it begins, and - an `/evolve` waits for its
+    word on another round - that this one opened none: it may have forgotten `round_why`."""
+    wish = of_run(runner, child.run_id)
+    waits = wish is not None and wish.deciding and child.depth == 1
+    return f"{said} {NO_ROUND}".strip() if waits else said
 
 
 def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, said: object) -> None:
@@ -746,10 +754,11 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     if finished:
         _on_card(runner, wish, child.agent_id, line)
     told = f"\n\n{line}"
-    # (However many the Orchestrator opened - no gate on the user's number -, two at least.)
+    # (However many the Orchestrator opened - no gate on the user's number -, two at least; a later
+    # round ends with one too: the evolve waits for its order.)
     if not all(one in wish.done for one in wish.opened):
         return told
-    if len(wish.opened) >= 2:
+    if len(wish.opened) >= 2 or wish.round > 1:
         return told + "\n\n" + _order(runner, wish, child.run_id)
     scored = runner._scored.get(child.agent_id) or {}
     alone = ONLY_ONE
@@ -844,13 +853,15 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     outs, ranked = candidates.outs(cands), candidates.order(cands)
     out_said = f" {'; '.join(outs)}." if outs else ""
     if not ranked:
-        said = ORDER_NONE.format(n=len(cands), outs="; ".join(outs))
+        said = ORDER_NONE.format(n=_many(cands), outs="; ".join(outs))
+    elif len(cands) == 1:
+        said = ONE_OF_ROUND + (f" {OWN_SCORE}" if cands[0].score is not None else "")
     elif all(cands[one].score is None for one in ranked):
         ranked = sorted(ranked)
         said = _unordered(runner, wish, cands, ranked, out_said)
     else:
         said = ORDER.format(
-            n=len(cands),
+            n=_many(cands),
             ranked="; ".join(
                 RANKED.format(at=at, name=cands[one].name, said=_said(runner, wish.opened[one]))
                 for at, one in enumerate(ranked, 1)
@@ -895,6 +906,10 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     return said
 
 
+def _many(cands: list) -> str:
+    return f"{len(cands)} candidate{'' if len(cands) == 1 else 's'}"
+
+
 def _unordered(runner: "AgentRunner", wish: Wish, cands: list, passed: list[int], outs: str) -> str:
     """`_order`'s sentence where none that passed has a score (`UNORDERED`): why, said once where it
     is the same for them all."""
@@ -910,7 +925,9 @@ def _unordered(runner: "AgentRunner", wish: Wish, cands: list, passed: list[int]
     before = _before(wish, []) if wish.kind != "evolve" else ""  # (an evolve's: `_round`)
     why = f" ({whys.pop()})" if len(whys) == 1 else ""
     return (
-        UNORDERED.format(n=len(cands), listed="; ".join(listed), outs=outs, before=before, why=why)
+        UNORDERED.format(
+            n=_many(cands), listed="; ".join(listed), outs=outs, before=before, why=why
+        )
         + TAKE_ONE
     )
 
