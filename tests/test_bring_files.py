@@ -26,7 +26,7 @@ from app.agent.bring_mixin import (
 )
 from app.agent.merge import _as_branch, _kept_branch
 from app.agent.take_in_mixin import waiting_branch
-from app.agent.take_in_texts import OWN_ENV
+from app.agent.take_in_texts import GIT_IGNORES, OWN_ENV
 from app.db.models import Agent, FileChange
 from app.llm import raw
 from app.toolbox.tools import PlannedChange, ToolError
@@ -831,6 +831,31 @@ def test_an_env_the_agent_wrote_to_run_the_app_holds_no_take_in(make_client, wai
     assert OWN_ENV.format(files=".env") in result_of(model_of(client), "s")
     assert "TWO-agent" in (shop / "lines.txt").read_text(encoding="utf-8")
     assert (shop / ".env").read_text(encoding="utf-8") == ENV
+    assert "only-a-test-key" not in git(shop, "log", "-p", "--all")
+
+
+def test_a_file_the_branchs_own_new_rule_ignores_holds_no_take_in(make_client, wait_run, shop):
+    """Seen live (29 Dec 2026): "git add failed", and the whole work was left to the user's click."""
+    ignore = ".env\nlocal.json\nmore/\ngizli/\n.env.test\n"
+    coder = [
+        does("write_file", {"path": "gizli/anahtar.txt", "content": "only-a-test-key\n"}, "w"),
+        does("write_file", {"path": ".env.test", "content": "A=only-a-test-key\n"}, "e"),
+        does("read_file", {"path": ".gitignore"}, "r"),
+        does("write_file", {"path": ".gitignore", "content": ignore}, "i"),
+        step(edit("two", "TWO-agent")),
+        text("Done."),
+    ]
+    lead = [opens(), take(id="t"), text("done")]
+    client, cid, _run_id = ran(make_client, wait_run, shop, coder, lead=lead)
+    said = result_of(model_of(client), "t")
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied", said
+    assert [one["path"] for one in merge["files"]] == [".gitignore", "lines.txt"]
+    told = GIT_IGNORES.format(files=".env.test, gizli/anahtar.txt")
+    assert told in result_of(model_of(client), "s")
+    assert (shop / ".gitignore").read_text(encoding="utf-8") == ignore
+    assert "TWO-agent" in (shop / "lines.txt").read_text(encoding="utf-8")
+    assert not (shop / "gizli").exists()
     assert "only-a-test-key" not in git(shop, "log", "-p", "--all")
 
 

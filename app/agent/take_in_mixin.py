@@ -40,6 +40,7 @@ from app.agent.take_in_texts import (
     CONFLICTED,
     DISCARD_HOLDS,
     FROM_HEAD_FACT,
+    GIT_IGNORES,
     HELD_BACK,
     HELD_CARD,
     HELD_NAMED,
@@ -440,7 +441,8 @@ class TakeInMixin(TakeInWaysMixin):
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
         stays = sorted(path for path, why in held.items() if why == OWN_ENV)
-        held = {path: why for path, why in held.items() if why != OWN_ENV}
+        ignored = sorted(path for path, why in held.items() if why == GIT_IGNORES)
+        held = {path: why for path, why in held.items() if why not in (OWN_ENV, GIT_IGNORES)}
         look = await self._branch_look(copy)
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
@@ -459,8 +461,8 @@ class TakeInMixin(TakeInWaysMixin):
             None if look["files"] else await asyncio.to_thread(waiting.unsaved_work, copy)
         )
         if not look["files"] and not holds:
-            env = OWN_ENV.format(files=waiting.paths_said(stays)) if stays else ""
-            return f"{NOTHING_TO_MERGE} {env}".strip()
+            left = waiting.left_said({"stays": stays, "ignored": ignored})
+            return " ".join([NOTHING_TO_MERGE, *left])
         files = await asyncio.to_thread(_branch_files, copy, look, held)
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
@@ -483,6 +485,7 @@ class TakeInMixin(TakeInWaysMixin):
             "secrets": secrets,
             "named": named,
             "stays": stays,
+            "ignored": ignored,
             **said_too,
         }
         state["on_top"] = None if holds or marks or blocked else await self._top_look(copy, look)

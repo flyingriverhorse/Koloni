@@ -819,7 +819,9 @@ def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
     which `add` then refuses, as it does not match: said, never passed over. One the index
     lacks in any spelling, and the folder too, is staged as gone already (an agent's own `git
     rm` or `git mv`: in HEAD alone) or is nowhere (an agent committed it gone itself) - `add`
-    would refuse it. Refused where git does not list the index."""
+    would refuse it. So it would one git ignores there, untracked (`ignored`: the branch's own new
+    .gitignore, say), and all the others with it: never forced in. Refused where git does not list
+    the index."""
     code, out, said = core._in(tree, git, "ls-files", "-z", seconds=core.SHORT_SECONDS)
     if code != 0:
         raise core.Refused(f"git ls-files failed: {core._text(out, said)[-core.TAIL :]}")
@@ -828,7 +830,9 @@ def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
     else:
         fold = lambda name: name  # noqa: E731
     indexed = {fold(one.decode("utf-8", "surrogateescape")) for one in out.split(b"\0") if one}
-    return [one for one in paths if os.path.lexists(tree / one) or fold(one) in indexed]
+    there = {one for one in paths if os.path.lexists(tree / one)}
+    there -= core.ignored(tree, [one for one in there if fold(one) not in indexed])
+    return [one for one in paths if one in there or fold(one) in indexed]
 
 
 @core._chained
@@ -877,7 +881,9 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         staged = core._names_said(tree, git, "--cached", **off)
         # (Only macOS's file system takes an NFD name for its NFC twin: elsewhere they are two.)
         fold = partial(unicodedata.normalize, "NFC") if sys.platform == "darwin" else lambda x: x
-        asked = {fold(path) for path in paths}
+        # (Nor one `add` was not given that is there still: `--only` would add it.)
+        gone = (path for path in paths if not os.path.lexists(tree / path))
+        asked = {fold(path) for path in (*present, *gone)}
         mine = [one for one in staged if fold(one) in asked]
         going, only = mine, ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
         if under_way == "a merge":

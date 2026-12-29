@@ -131,6 +131,9 @@ OWN_ENV = (
     "Its own {files} is not taken in: the project has one, which git leaves out and nobody "
     "changed. If the user asked for a change to theirs, tell them what to put there."
 )
+# ...where git ignores a file it wrote, by a rule of its branch's own: seen live (29 Dec 2026), its
+# server's key, which held its whole work back.
+GIT_IGNORES = "Left out, git ignores it there: {files}."
 # ...where its branch began from the user's uncommitted work (`git.SNAPSHOT_MESSAGE`; K74, live: an
 # Orchestrator took the user's draft there for a leak and had it removed - from their folder too).
 BEGAN_FACT = (

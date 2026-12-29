@@ -30,6 +30,7 @@ from app.agent.take_in_texts import (
     COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
+    GIT_IGNORES,
     IN_FOLDER,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
@@ -839,10 +840,10 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
     under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
     judgement the model's. Before either, `BEGAN_FACT` where its branch began from the user's
-    uncommitted work (the state's "snapshot"), `OWN_ENV` where it wrote a .env. Blocking: a few
-    paths followed in the project."""
+    uncommitted work (the state's "snapshot"), what of its own stays out (`left_said`). Blocking: a
+    few paths followed in the project."""
     began = [BEGAN_FACT] if state.get("snapshot") else []
-    began += [OWN_ENV.format(files=paths_said(stays))] if (stays := state.get("stays")) else []
+    began += left_said(state)
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
@@ -852,6 +853,13 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
     said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
     return " ".join([*said, MAY])
+
+
+def left_said(state: dict) -> list[str]:
+    """What an agent wrote that git leaves out of its branch, as said: a .env to run the app with
+    (`OWN_ENV`), any other file (`GIT_IGNORES`)."""
+    left = ((OWN_ENV, state.get("stays")), (GIT_IGNORES, state.get("ignored")))
+    return [said.format(files=paths_said(files)) for said, files in left if files]
 
 
 def is_env(path: str) -> bool:
