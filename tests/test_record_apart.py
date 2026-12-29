@@ -92,8 +92,9 @@ def test_a_failed_report_carries_kolonis_record_apart(make_client, wait_run, pro
     report = report_of(snap, "Coder")
     assert did and report["record"] == did
     assert report["content"].startswith("Coder ")
-    # (why it failed stands in the words shown; KOLONİ's advice after them is apart)
-    assert words_of(report).startswith("Coder failed: ")
+    # (why it failed is KOLONİ's word before the agent's, its advice after them)
+    assert report["koloni_added"]["before"].startswith("Coder failed: ")
+    assert words_of(report) in ("", f"never said\n\n{FORGED}")
     assert did in report["content"].split("\n")
     assert did in tool_result(model.calls_of["Lead"][-1], "s1")
 

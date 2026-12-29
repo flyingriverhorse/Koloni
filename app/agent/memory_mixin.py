@@ -1,6 +1,6 @@
 """The project's memory (`app.memory`): what an agent is briefed with and what it no longer
-is given, remember / recall; and, beside them in the runner, the user's note on a turn's
-notebook (`note_from_user`) and an agent's turn on a message (`_reply_turn`) - `MemoryMixin`.
+is given, remember / recall; and, beside them in the runner, an agent's turn on a message
+(`_reply_turn`) - `MemoryMixin`.
 """
 
 import asyncio
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent import chat_candidates
-from app.agent.ctx import TERMINAL, Ctx, announce_memory
+from app.agent.ctx import Ctx, announce_memory
 from app.agent.summary import _became, _hand_on
 from app.agent.words import (
     ANSWER_TOOLS,
@@ -45,8 +45,7 @@ if TYPE_CHECKING:
 
 
 class MemoryMixin:
-    """The project's memory in the runner: briefing, remember, recall; the user's note on a
-    notebook; a turn on a message."""
+    """The project's memory in the runner: briefing, remember, recall; a turn on a message."""
 
     # --- the project's memory ---------------------------------------------------
 
@@ -386,18 +385,6 @@ class MemoryMixin:
             known = [one for _row, one in knows.learned_here(session, here, ctx.folder)]
         return knows.looked_up(ctx.folder, known, question, topic) if known else ""
 
-    def note_from_user(self: "AgentRunner", run_id: str, content: str) -> dict | str:
-        """The user writes on a turn's notebook; the reason, when the turn is not one
-        that can be written on. ToolError when the note does not fit the notebook's room."""
-        with self._factory() as session:
-            run = session.get_one(Run, run_id)
-            cid, status = run.conversation_id, run.status
-        if status in TERMINAL:
-            return "this work is over: its notebook is closed"
-        if status == "queued":
-            return "this work has not started yet"
-        return self._write_note(run_id, cid, None, content)
-
     async def _reply_turn(
         self: "AgentRunner",
         ctx: Ctx,
@@ -554,20 +541,19 @@ class MemoryMixin:
         """`_reply_turn`: its reply as its sender is told it, KOLONİ's word on its work
         (`left_out`) after it - or why there is none."""
         after = (f"\n\n{left_out}" if reply else left_out) if left_out else ""
-        reply += after
         # (One that went on reports again; an answer to a question is no report.)
         reports = kind == "continue"
         if status == "completed":
-            said = reply or "(it gave no answer)"
-            added = ("", after) if reports else None
-            self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said, added=added)
+            before = "" if reply or after else "(it gave no answer)"
+        else:
+            before = f"{title_of(target.name)} could not reply: "
+            before += self._told(target.agent_id, error)
+            if reply or after:
+                before += "\n\nWhat it said last:\n"
+            after += self._room(target) if reports else ""
+        said = before + reply + after
+        added = (before, after) if reports else None
+        self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said, added=added)
+        if status == "completed":
             return "succeeded", f"{title_of(target.name)} replied:\n\n{said}"
-        result = f"{title_of(target.name)} could not reply: {self._told(target.agent_id, error)}"
-        if reply:
-            result += f"\n\nWhat it said last:\n{reply}"
-        if reports:
-            room = self._room(target)
-            result, after = result + room, after + room
-        added = ("", after) if reports else None
-        self._channel(ctx, target.agent_id, ctx.agent_id, "reply", result, added=added)
-        return "failed", result
+        return "failed", said

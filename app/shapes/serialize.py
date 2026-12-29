@@ -255,13 +255,8 @@ def discussion_post_out(post) -> dict:
     return DiscussionPostOut.model_validate(post).model_dump(mode="json")
 
 
-def board_post_out(post, read_by=()) -> dict:
-    """A note on the shared notebook, with the agents that were handed it."""
+def board_post_out(post) -> dict:
+    """A note on the shared notebook as the API gives it: a JSON-ready dict."""
     from app.shapes.schemas import BoardPostOut
 
-    return BoardPostOut.model_validate(
-        {
-            **{column.name: getattr(post, column.name) for column in post.__table__.columns},
-            "read_by": list(read_by),
-        }
-    ).model_dump(mode="json")
+    return BoardPostOut.model_validate(post).model_dump(mode="json")

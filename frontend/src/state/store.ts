@@ -109,7 +109,7 @@ import { earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 export type { BranchSaid }
 
 /** The tabs of the chat panel. */
-export type ChatTab = 'Chat' | 'Talk' | 'Notes'
+export type ChatTab = 'Chat' | 'Talk'
 
 /** Lines of a file, by their numbers in it now. */
 export type PickedLines = { from: number; to: number }
@@ -224,8 +224,6 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** What the user typed, written as tasks by a model asked once ("Split into tasks"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
-  /** Write a note on a turn's shared notebook. Throws ApiError. */
-  writeNote(runId: string, content: string): Promise<void>
 
   /** Load folders and chats, reopening the current chat on reload or the newest active chat otherwise. */
   loadProjects(): Promise<void>
@@ -817,11 +815,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async endDiscussion(discussionId) {
       await api.post(`/discussions/${discussionId}/end`)
-    },
-
-    async writeNote(runId, content) {
-      // The note itself arrives as an event, like everybody else's.
-      await api.post(`/runs/${runId}/notes`, { content })
     },
 
     closeAgentWindow() {

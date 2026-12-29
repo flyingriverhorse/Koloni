@@ -1157,7 +1157,7 @@ class TalkMixin:
         content: str,
         koloni: bool = False,
     ) -> dict:
-        """Put a note on a turn's notebook (the user's, with no agent; KOLONİ's own with `koloni`);
+        """Put a note on a turn's notebook (an agent's; KOLONİ's own with `koloni`);
         ToolError when the note does not fit the notebook's room (`board.room`: every agent is
         handed all of it). No count of notes: G51, live - one answer of two teams ran out of 40 (the
         message limit's family, gone too).

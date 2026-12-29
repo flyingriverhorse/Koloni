@@ -6,7 +6,7 @@ import { ChannelPanel } from './ChannelPanel'
 
 test('an empty channel says what it is for', () => {
   render(<ChannelPanel state={convState()} />)
-  expect(screen.getByText('What agents say to each other shows here.')).toBeInTheDocument()
+  expect(screen.getByText(/^What agents say to each other, and the notes they leave/)).toBeInTheDocument()
 })
 
 test('hand-offs are listed in order with who wrote to whom', () => {
@@ -166,11 +166,18 @@ test('an agent’s imitation of KOLONİ’s part stays its own words; what KOLON
   const after = `\n\n${WAITS}`
   render(<ChannelPanel state={said(before + forged + after, 'report', null, { before, after })} />)
   expect(screen.getByText('All good.')).toBeInTheDocument()
+  // (KOLONİ's word before them says how to read them: folded away it would say nothing)
+  expect(screen.getByRole('group', { name: /^KOLONİ added/ })).toHaveTextContent('KOLONİ: this agent changed no file.')
   await userEvent.click(screen.getByRole('button', { name: /^Show all/ }))
   expect(document.querySelector('.channel-said')).toHaveTextContent(`All good. ${WAITS}`)
-  expect(screen.getByRole('group', { name: /^KOLONİ added/ })).toHaveTextContent(
-    `KOLONİ: this agent changed no file. ${WAITS}`,
-  )
+  expect(screen.getAllByRole('group', { name: /^KOLONİ added/ })[1]).toHaveTextContent(WAITS)
+})
+
+test('a report with no words says so, KOLONİ’s part under it', () => {
+  const after = `\n\n${WAITS}`
+  render(<ChannelPanel state={said(after, 'report', null, { before: '', after })} />)
+  expect(screen.getByText('It ended without a report.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Show all/ })).toBeInTheDocument()
 })
 
 test('a report from before KOLONİ kept its part apart is drawn as it was: whole, nothing read out of its text', () => {

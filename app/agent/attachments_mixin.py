@@ -30,7 +30,6 @@ from app.shapes.serialize import attachment_out
 from app.shell.command_facts import context_fact
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board
-from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import web
@@ -542,11 +541,7 @@ class AttachmentsMixin:
             known = [
                 (
                     post.seq,
-                    "You"
-                    if post.agent_id == ctx.agent_id
-                    else title_of(names.get(post.agent_id, "another agent"))
-                    if post.agent_id
-                    else board.USER,
+                    "You" if post.agent_id == ctx.agent_id else board.who_wrote(post, names),
                     post.created_at,
                     post.content,
                 )

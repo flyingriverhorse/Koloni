@@ -4,7 +4,7 @@ import { openFreshConversation, repoProject, say } from './helpers'
 /** Where an element stands in the window, top edge. */
 const top = async (one: Locator) => Math.round((await one.boundingBox())!.y)
 
-test('Talk, an agent’s window and Notes show the short of what agents write; the whole opens in its place, KOLONİ’s part apart', async ({
+test('Talk and an agent’s window show the short of what agents write; the whole opens in its place, KOLONİ’s part apart', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -21,9 +21,12 @@ test('Talk, an agent’s window and Notes show the short of what agents write; t
 
   // Talk: the job, and the report's plain sentences with KOLONİ's record under them - nothing else of either.
   await chat.getByRole('tab', { name: /^Talk/ }).click()
-  const [task, report] = [0, 1].map(at => chat.locator('.channel-message').nth(at))
+  const [task, note, report] = [0, 1, 2].map(at => chat.locator('.channel-message').nth(at))
   await expect(task).toContainText('Make a page that lists our suppliers.')
   await expect(task).not.toContainText('README.md')
+  // The note it left on the way stands between the two, in the order of time.
+  await expect(note).toContainText('Coder → everyone · note')
+  await expect(note.locator('strong')).toHaveText('suppliers.md')
   await expect(report).toContainText('The number of the bakery is missing')
   await expect(report).toContainText('from KOLONİ’s record')
   await expect(report).not.toContainText(/WAITS|Known problems/)
@@ -43,15 +46,9 @@ test('Talk, an agent’s window and Notes show the short of what agents write; t
   await expect(more).toBeFocused()
   await expect(more).toBeInViewport()
 
-  // Notes: a message whose agents left none says so; KOLONİ's own note is folded under, and not counted.
-  await chat.getByRole('tab', { name: 'Notes', exact: true }).click()
-  await expect(chat.getByText(/^Notes that agents and you leave/)).toBeVisible()
-  await expect(chat.getByRole('group', { name: 'KOLONİ added for the Orchestrator' })).not.toContainText('This turn')
-  await chat.getByLabel('Whose notes').selectOption({ index: 0 })
-  await expect(chat.getByRole('option').first()).toContainText('· 1 note')
-  await expect(chat.locator('.channel-message').first().locator('strong')).toHaveText('suppliers.md')
-  await chat.getByRole('button', { name: 'Show all of KOLONİ’s note' }).click()
-  await expect(chat.getByText('This turn is done. Done: Coder.')).toBeVisible()
+  // (KOLONİ's own note of where each turn ended is for the next answer: in no tab.)
+  await expect(chat.getByRole('tab')).toHaveText(['Chat', /^Talk\s*5$/])
+  await expect(chat.locator('.msg-list')).not.toContainText('This turn is done')
 
   // The agent's window says the same as Talk: the short, then all of it with KOLONİ's part apart.
   const coder = page.locator('.react-flow__node-agent', { hasText: 'Coder' }).first()

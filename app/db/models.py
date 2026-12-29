@@ -934,7 +934,8 @@ class RoomPost(Base):
 
 
 class BoardPost(Base):
-    """One note on a turn's shared notebook; `agent_id` is None for the user's."""
+    """One note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and
+    the user's from before 0.2.5."""
 
     __tablename__ = "board_posts"
     __table_args__ = (UniqueConstraint("run_id", "seq", name="uq_board_posts_seq"),)

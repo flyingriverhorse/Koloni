@@ -1854,7 +1854,7 @@ fieldset.choice > label .choice-note {
   color: var(--accent);
 }
 
-/* Talk and Notes: what an agent wrote, in markdown as in the chat; in Talk a long one folded to its first 12 lines. */
+/* Talk: what an agent wrote, in markdown as in the chat; a long one folded to its first 12 lines. */
 .channel-said {
   min-width: 0;
   font-size: var(--text-body);
@@ -1877,7 +1877,7 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-note);
 }
 
-/* What KOLONİ wrote for an agent beside another's words: apart from them, under a small heading (Talk, Notes, a window). */
+/* What KOLONİ wrote for an agent beside another's words: apart from them, under a small heading (Talk, a window). */
 .koloni-added {
   display: flex;
   flex-direction: column;
@@ -1888,22 +1888,16 @@ fieldset.choice > label .choice-note {
   color: var(--text-soft);
 }
 
-.channel-message > .koloni-added:not(:only-child),
+.channel-message > .koloni-added,
+.said-bubble > .koloni-added,
 .agent-report > .koloni-added {
   padding-left: 10px;
   border-left: 2px solid var(--border);
 }
 
 .koloni-added-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
   font-size: var(--text-meta);
   color: var(--muted);
-}
-
-.koloni-words p {
-  white-space: pre-line;
 }
 
 .asked-by {
@@ -2730,35 +2724,12 @@ fieldset.choice > label .choice-note {
   min-width: 0;
 }
 
-/* --- the shared notebook ----------------------------------------------------- */
-
-.note-read {
-  font-size: var(--text-meta);
-}
-
-/* KOLONİ's own note: where the work stands as a turn ends (G7), told apart from what people wrote. */
+/* KOLONİ's own note in Talk (a round's result of /evolve), told apart from what agents wrote. */
 .channel-message.note-koloni {
   background: var(--bg);
   box-shadow:
     0 0 0 1px var(--border),
     inset 3px 0 0 var(--accent);
-}
-
-.note-closed {
-  padding: 0 10px 8px;
-  font-size: var(--text-meta);
-}
-
-/* The turn picker at the top of the Notes tab. */
-.note-turns {
-  display: flex;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.note-turns .input {
-  flex: 1;
-  min-width: 0;
 }
 
 .node-said {

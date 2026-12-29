@@ -16,14 +16,17 @@ agents, their tools, commands and the files they changed. Nothing on it is simul
 The chat is a column at the left. Drag its right edge to make it wider, or focus the edge and use the arrow keys. **Hide
 chat** (or Esc) folds it to one line that says how many messages are unread and how many things wait for you.
 
-It has three tabs:
+It has two tabs:
 
 - **Chat**: your conversation with the Orchestrator.
-- **Talk**: what the agents say to each other. A task shows the job in a few words and a report its first sentences.
+- **Talk**: what the agents say to each other, and the notes they leave for every agent at work, such as "Coder →
+  everyone · note", in the order of time. A task shows the job in a few words and a report its first sentences.
   **Show all** opens the whole in the same place, as it was written. What KOLONİ wrote for the agent that reads it stands
-  there too, apart, under **KOLONİ added for the Orchestrator**. Any other long message shows its first 12 lines.
-- **Notes**: a shared notebook. You and the agents leave notes there, and new agents get them. KOLONİ's own note of where
-  the work stood as an answer ended is for the next answer: it stands under the others, folded, and is not counted.
+  there too, apart, under **KOLONİ added for the Orchestrator**; what it says before a report, such as that the agent
+  changed no file, is never folded. Any other long message shows its first 12 lines.
+
+To tell the agents at work something, write it in the chat: it goes into the answer
+([Talking while agents work](talk-while-agents-work.md)).
 
 ### Writing a message
 

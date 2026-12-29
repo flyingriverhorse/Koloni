@@ -3,8 +3,8 @@ import { api } from '../api/client'
 import type { Agent, FileChange, Handed, Merge, Provider, Question } from '../api/types'
 import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
-import { apart, KoloniAdded, Said } from '../chat/Said'
-import { jobOf, openingOf } from '../chat/short'
+import { apart, Said, Told } from '../chat/Said'
+import { jobOf } from '../chat/short'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import { BESIDE, cardMerges, copyLine, isBeside, isBesideCall, isKept, withoutTrials } from '../changes/copies'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
@@ -320,7 +320,7 @@ export function HowItRuns({ state, agent }: { state: ConvState; agent: Agent }) 
 
 /**
  * Its report: its findings each with the role it went to, as its node counts them, then its first sentences, the whole
- * with Show all - and there what KOLONİ added to it for its reader, as Talk shows it. While it works, what it is on now.
+ * with Show all - and what KOLONİ added to it for its reader, as Talk shows it. While it works, what it is on now.
  */
 export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
   const unchanged = agent.changed_nothing && <NoChange />
@@ -335,7 +335,7 @@ export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
   const words = (agent.findings?.length ? withoutFindings(agent.report) : agent.report).trim()
   // (`report` is its words alone; what KOLONİ added is on the message its last one went out as.)
   const sent = state.channelMessages.findLast(m => m.from_agent_id === agent.id && m.koloni_added)
-  const koloni = sent && apart(sent)?.koloni
+  const told = sent && apart(sent)
   const reader = state.agents.find(a => a.id === sent?.to_agent_id)
   return (
     <div className="agent-report">
@@ -355,13 +355,13 @@ export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
           ))}
         </ul>
       )}
-      <Said short={openingOf(words)} whole={words} of={`${titleOf(agent.name || agent.role_name)}’s report`}>
-        {koloni && (
-          <KoloniAdded to={titleOf(reader?.name || 'Agent')}>
-            <div className="said-plain">{koloni}</div>
-          </KoloniAdded>
-        )}
-      </Said>
+      <Told
+        words={words}
+        before={told?.before}
+        after={told?.after}
+        to={titleOf(reader?.name || 'Agent')}
+        of={`${titleOf(agent.name || agent.role_name)}’s report`}
+      />
     </div>
   )
 }

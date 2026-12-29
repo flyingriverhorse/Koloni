@@ -455,11 +455,6 @@ async def snapshot(
         .where(BoardPost.run_id.in_(run_ids))
         .order_by(BoardPost.created_at, literal_column("board_posts.rowid"))
     ).all()
-    # Who has read a note is what the record says: the agents it was handed to.
-    read_by: dict[str, list[str]] = {}
-    for message in messages:
-        if message.board_post_id and message.agent_id:
-            read_by.setdefault(message.board_post_id, []).append(message.agent_id)
     merges = session.scalars(
         select(Merge)
         .where(Merge.run_id.in_(run_ids))
@@ -524,7 +519,7 @@ async def snapshot(
         ],
         "discussions": [discussion_out(session, talk) for talk in discussions],
         "discussion_posts": [discussion_post_out(post) for post in posts],
-        "board_posts": [board_post_out(note, read_by.get(note.id, ())) for note in notes],
+        "board_posts": [board_post_out(note) for note in notes],
         "claims": claims,
         "merges": [merge_out(merge) for merge in merges],
         "attachments": [

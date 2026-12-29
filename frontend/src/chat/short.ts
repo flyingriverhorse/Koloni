@@ -1,46 +1,87 @@
 // The short of what an agent wrote to another: what the user reads first of it, the whole a press away (Said.tsx).
 
 const JOB = 120
-const OPENING = 360
+const OPENING = 700
 const FENCE = /^\s*(?:```|~~~)/
-/** A line that is no sentence: a heading (a line all bold is one too), a list's, a quote, a table's row, a rule. */
-const NO_SENTENCE = /^\s*(?:#{1,6}(?:\s|$)|[-*+]\s|\d+[.)]\s|>|\||\*\*[^*]+\*\*:?\s*$|(?:[-*_]\s*){3,}$)/
+const TABLE = /^\s*\|/
+const RULE = /^\s*(?:[-*_]\s*){3,}$/
+/** A line that is no sentence of a paragraph: a heading (a line all bold is one too), a list's, a quote. */
+const APART = /^\s*(?:#{1,6}(?:\s|$)|[-*+]\s|\d+[.)]\s|>|\*\*[^*]+\*\*:?\s*$)/
 const MARKS = /^\s*(?:(?:#{1,6}|[-*+>]|\d+[.)])\s+)+/
 
-/** `text` cut to `most` characters: at a sentence's end where one is far enough in, else between two words with "…". */
+/** A line's words without what makes it a heading, a list's or a quote. */
+const bare = (line: string) =>
+  line
+    .replace(MARKS, '')
+    .trim()
+    .replace(/^\*\*([^*]+)\*\*:?$/, '$1')
+
+/** Its last sentence that ends in it: not at "2." or "e.g.". */
+const SENTENCE = /^[\s\S]*(?<!(?<![\p{L}\d])(?:\d+|\p{L}|etc|vs|vb|bkz|örn))[.!?](?=\s)/iu
+
+/** `text` cut to about `most` characters, "…" after it: at a sentence's end where one is far enough in, else between two words. */
 function cut(text: string, most: number): string {
   if (text.length <= most) return text
   const head = text.slice(0, most)
-  const sentence = /^[\s\S]*[.!?](?=\s)/.exec(head)?.[0] ?? ''
-  let said = sentence.length > most / 4 ? sentence : `${head.slice(0, head.lastIndexOf(' ') + 1 || most).trimEnd()}…`
+  const sentence = SENTENCE.exec(head)?.[0] ?? ''
+  const end = head.lastIndexOf(' ')
+  let said =
+    sentence.length > most / 4
+      ? `${sentence} `
+      : // (No space in it: before the sign it would cut, an emoji being several characters.)
+        head.slice(0, end > 0 ? end : new Intl.Segmenter().segment(text).containing(most)!.index)
   // (A mark whose other half was cut off would stand there raw.)
   for (const mark of ['`', '**'])
     if (said.split(mark).length % 2 === 0) {
       const at = said.lastIndexOf(mark)
       said = said.slice(0, at) + said.slice(at + mark.length)
     }
-  return said
+  return `${said}…`
 }
 
-/** A task's job in a few words: its first line (spawn_agent asks for it so), cut where the model wrote a long one. */
+/** A text's lines with no code block and no empty line. */
+function outsideCode(text: string): string[] {
+  let fenced = false
+  return text.split('\n').filter(line => {
+    const fence = FENCE.test(line)
+    if (fence) fenced = !fenced
+    return !fence && !fenced && line.trim() !== ''
+  })
+}
+
+/** A task's job in a few words: its first line (spawn_agent asks for it so), past a label of one word ("# Task",
+ *  "Context:") and a code block, cut where the model wrote a long one. */
 export function jobOf(task: string): string {
   const whole = task.trim()
   if (whole.length <= JOB && !whole.includes('\n')) return whole
-  return cut(whole.split('\n', 1)[0].replace(MARKS, ''), JOB)
+  const lines = outsideCode(whole).map(bare)
+  return cut(lines.find(line => /[\p{L}\d]\s+\S/u.test(line)) ?? lines[0] ?? whole.split('\n', 1)[0], JOB)
 }
 
-/** A report's first sentences: its first paragraph that is no heading, list, table or code; with none, its first line. */
+/**
+ * What a report opens with: its first plain paragraph, and all that stands before it as plain words - a heading, a list or
+ * a warning there may say what went wrong; only "Done" is left out. "…" where it is cut, or where code or a table before
+ * the paragraph is not in it.
+ */
 export function openingOf(report: string): string {
-  const lines = report.trim().split('\n')
+  const before: string[] = []
   const said: string[] = []
   let fenced = false
-  for (const line of lines) {
+  let left = false
+  for (const line of report.trim().split('\n')) {
     const fence = FENCE.test(line)
     if (fence) fenced = !fenced
-    if (fence || fenced || !line.trim() || NO_SENTENCE.test(line)) {
-      if (said.length) break
-    } else if (said.length || !/^\s{2}/.test(line)) said.push(line) // (indented: a list's line that goes on)
+    const code = fence || fenced || TABLE.test(line)
+    if (said.length) {
+      if (code || !line.trim() || APART.test(line)) break
+      said.push(line)
+    } else if (code) left = true
+    else if (!line.trim() || RULE.test(line)) continue
+    else if (APART.test(line)) before.push(bare(line))
+    // (indented under a list: its line that goes on)
+    else if (before.length && /^\s{2}/.test(line)) before.push(`${before.pop()} ${line.trim()}`)
+    else said.push(line)
   }
-  const first = lines.find(line => !FENCE.test(line) && !/^\s*#/.test(line) && line.trim()) ?? lines[0]
-  return cut(said.join('\n') || first.replace(MARKS, ''), OPENING)
+  const words = [...before.filter(line => line && !/^done\W*$/i.test(line)), said.join('\n')].filter(Boolean)
+  return cut(`${left ? '… ' : ''}${words.join('\n\n')}`, OPENING)
 }

@@ -1390,7 +1390,8 @@ class SpawnMixin(OpenHereMixin):
         """`_see_through`'s result for a sub-agent that finished: its report, to its opener, between
         what KOLONİ says `before` it and after it."""
         after = counted + (f"\n\n{left_out}" if left_out else "")
-        said = before + (report or "(it ended without a report)") + after
+        before += "" if report else "(it ended without a report)"
+        said = before + report + after
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, (before, after))
         on = _hand_on(found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
@@ -1409,14 +1410,13 @@ class SpawnMixin(OpenHereMixin):
         """`_see_through`'s result for a sub-agent that did not finish: why, to its opener."""
         # A halt (`_halt`: a Stop of it with its helpers) is no failure: no try-again advice.
         halted = child.agent_id in self._halted
-        result = f"{child.name} failed: {self._told(child.agent_id, error)}"
+        before = f"{child.name} failed: {self._told(child.agent_id, error)}"
         if report:
-            result += f"\n\nWhat it said last:\n{report}"
+            before += "\n\nWhat it said last:\n"
         after = counted + (f"\n\n{left_out}" if left_out else "")
         after += ("" if halted else self._room(child, looked) + self._one_tier_up(child)) + looked
-        result += after
-        # (Why it failed is what the user reads first of it: with its words, not under them.)
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did, ("", after))
+        result = before + report + after
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did, (before, after))
         return "failed", result
 
     def _paid_for(
