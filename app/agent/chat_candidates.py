@@ -29,6 +29,7 @@ The wish lives in memory from its message's send, or its try_ways (`asked`), to 
 (`Wish`): KOLONİ reads no message's text for it, and a restart ends its agents
 anyway - their cards stay."""
 
+import asyncio
 import contextlib
 import re
 from dataclasses import dataclass, field, replace
@@ -305,6 +306,9 @@ class Wish:
     heads: set[str] = field(default_factory=set)  # (the turns that began it, once it has an order)
     about: str | None = None  # (the subject of the sentence kept of it: `tried`)
     looks_for: list[str] = field(default_factory=list)  # (the Orchestrator's own: `criteria`)
+    # The project before them, scored once (`_measure_start`); None: not yet, or no measure command.
+    start: dict | None = None
+    starting: asyncio.Lock = field(default_factory=asyncio.Lock)  # (two that end together)
 
 
 def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
@@ -608,7 +612,8 @@ def _why(said: object) -> str:
 async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
     """A candidate that finished, measured on its branch: the project's measure command and its
     evidence (`_measure`, `_evidence`) from where its branch began - the worktree's own start
-    (`Copy.base`). One that wrote nothing has no copy: it changed nothing. A plan's: none."""
+    (`Copy.base`). One that wrote nothing has no copy: it changed nothing. A plan's: none. Before
+    the first one's, the project as it was, once for them all (`Wish.start`)."""
     wish = of_agent(runner, child.agent_id)
     if wish is not None and wish.plans:
         return {}
@@ -620,6 +625,11 @@ async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
         return {"score": None, "line": None, "exit_code": None, "why": why, "evidence": nothing}
     start = {copy.names.get(key, key): digest for key, digest in copy.base.items()}
     runner._seeded.setdefault(child.agent_id, (start, start))
+    if wish is not None:
+        async with wish.starting:
+            # (not in a later round: what it began from may have an earlier one's work in it)
+            if wish.start is None and wish.round == 1:
+                wish.start = await runner._measure_start(child, copy)
     score = await runner._measure(child)
     return {**score, "evidence": await runner._evidence(child)}
 

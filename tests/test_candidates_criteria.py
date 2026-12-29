@@ -215,14 +215,12 @@ def test_a_cli_with_its_own_tools_opened_by_an_earlier_answer_hears_the_change(
     native_app,  # noqa: F811
     wait_run,
     project_dir,
-    tmp_path,
 ):
     """Native: message_agent cannot reach it from a later answer, KOLONİ's own word can."""
-    go = tmp_path / "go"
     lead = [step(ways(count=2)), opened(2), text("at work")]
     lead += [step(ways(MORE, "w2", change=True)), *(text(f"answer {at}") for at in range(4))]
     client, provider, _default = native_app(
-        [{"wait_for": str(go)}, {"say": "done"}], default_steps={"Lead": lead}
+        [{"say": "working"}, {"await_steer": True}, {"say": "done"}], default_steps={"Lead": lead}
     )
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
     cid = chat(client, project_dir)
@@ -233,8 +231,9 @@ def test_a_cli_with_its_own_tools_opened_by_an_earlier_answer_hears_the_change(
     snap = wait_run(client, cid, say(client, cid, "on a phone too"), 60)
     results = said_by(snap, "try_ways")
     assert ("succeeded", "The chat says now what you look for.") in results, results
-    go.touch()
     until_true(lambda: not wishes(client), 60)
+    (steer,) = native_app.record()["steers"]  # (each of the two its own: the last one's record)
+    assert GIVEN_NOW in steer["input"][0]["text"], steer
 
 
 def test_with_plan_first_on_the_plans_are_compared_by_it(make_client, wait_run, project_dir):

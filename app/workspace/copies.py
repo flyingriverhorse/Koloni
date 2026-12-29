@@ -1098,11 +1098,13 @@ def make_branch(
     start: Sequence[str] | None = None,
     tip: str | None = None,
     snapshot: str | None = None,
+    at: str | None = None,
 ) -> Copy:
     """A copy whose tree is a git worktree on a new branch `koloni/<short>`.
     It is made in `<copies folder>/<name>` as a copy is, from the user's folder as it is or, over
     a copy's caps in new files or with an older git, from where the project's branch is, and why
-    (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`). It holds what git tracks
+    (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`); `at`: from that commit, the
+    folder as it is now not looked at. It holds what git tracks
     (`Copy.git`): what the project's git ignores is read in the project. The dependency folders
     are linked in as a copy's. `git.Refused` where git will not (no repository, HEAD on no
     branch); TooBig over a copy's caps - nothing left behind. With `short` a branch of KOLONİ's
@@ -1140,7 +1142,7 @@ def make_branch(
             )
         else:
             branch, into, sha, snapshot, why, left = git.add_worktree(
-                project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES)
+                project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES), at
             )
             made = snapshot or sha  # (the commit the new branch is at)
         files, _links, _size = _scan(root, stop=True)
