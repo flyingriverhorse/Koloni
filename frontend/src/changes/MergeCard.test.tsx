@@ -633,7 +633,7 @@ test("W-1: what of yours a branch's snapshot left out is said in one quiet line,
 
 test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's own card waits for you", async () => {
   const { WaitingCard } = await import('../chat/MessageList')
-  const { waitingSummary, waitingOf } = await import('../chat/waiting')
+  const { waitingOf } = await import('../chat/waiting')
   const branch = { name: 'koloni/second-task', into: 'main', conflicts: [], dirty: [], note: null }
   const state = convState({
     runs: [run('r', 'completed')],
@@ -641,7 +641,7 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
     messages: [userMessage('r', 'Second task'), { ...assistantMessage('m0', 'r', 'done'), agent_id: 'lead' }],
     merges: [merge({ agent_id: 'lead', run_id: 'r', files: [file('b.txt', { kind: 'new' })], branch })],
   })
-  expect(waitingSummary(waitingOf(state))).toMatch(/1 /)
+  expect(waitingOf(state).map(one => [one.kind, one.current])).toEqual([['ready', true]])
   const onDecideMerge = vi.fn().mockResolvedValue(undefined)
   const on = {
     onRemoveQueued: vi.fn(),

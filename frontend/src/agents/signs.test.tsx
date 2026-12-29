@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { RecordRow, Sign } from '../api/types'
 import { recordLine, recordSummary, rediscoveryLine } from './record'
 import { LiveFacts } from './LiveFacts'
-import { Quiet, SignChip } from './signs'
+import { SignChip } from './signs'
 
 const sign: Sign = {
   kind: 'same_failure',
@@ -25,23 +25,6 @@ test('a sign is a chip with the counted sentence and no way to hide it', () => {
   render(<SignChip sign={sign} />)
   expect(chip()).toHaveAttribute('title', sign.text)
   expect(screen.queryByRole('button', { name: /Snooze|fine|Don’t show/, hidden: true })).toBeNull()
-})
-
-test('quiet is the time measured since the last event: its last step while it moves; past 5 minutes no tool or step - not "stuck", a model may be writing; slow past 20 inside a tool (R53 G6)', () => {
-  const at = new Date(Date.now() - 12_000).toISOString()
-  const { rerender } = render(<Quiet lastEventAt={at} inTool={false} />)
-  expect(screen.getByText('last step 12s ago')).toBeInTheDocument()
-  act(() => vi.advanceTimersByTime(6 * 60_000))
-  expect(screen.getByText('no tool or step for 6 min')).toBeInTheDocument()
-  expect(screen.queryByText(/stuck/)).toBeNull()
-  // A tool may take that long: not stuck; how long it has run is said with it.
-  rerender(<Quiet lastEventAt={at} inTool />)
-  expect(screen.queryByText(/ago|for 6 min/)).toBeNull()
-  act(() => vi.advanceTimersByTime(15 * 60_000))
-  expect(screen.getByText('slow · no tool event for 21 min')).toBeInTheDocument()
-  // Nothing on record: nothing said.
-  rerender(<Quiet lastEventAt={null} inTool />)
-  expect(screen.queryByText(/ago|min/)).toBeNull()
 })
 
 test('the record says what is unknown as unknown, never as a zero', () => {

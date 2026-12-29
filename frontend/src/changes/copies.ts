@@ -43,19 +43,6 @@ export function copyLine(state: Seen, agent: Agent): string | null {
   return owner.copy?.on_branch ? `works on branch ${owner.copy.on_branch}` : 'works in its own copy'
 }
 
-/**
- * Where a change is that was made in a working copy and is not in the project (yet):
- * "in Coder's copy". Null for every other change.
- */
-export function inCopyOf(state: Seen, change: Pick<FileChange, 'status' | 'agent_id'>): string | null {
-  if (change.status !== 'in_copy') return null
-  const agent = state.agents.find(a => a.id === change.agent_id)
-  const owner = agent && copyOwner(state, agent)
-  const whose = owner?.depth === 0 ? leadsCopy(state, owner) : null
-  if (whose) return `in ${whose} copy`
-  return owner ? `in ${nameOf(owner)}'s copy` : 'in its copy'
-}
-
 /** The changes of an agent that wait for your decision, if any do. */
 export function pendingMerge(state: Pick<ConvState, 'merges'>, agentId: string): Merge | null {
   return state.merges.find(m => m.agent_id === agentId && m.status === 'pending') ?? null

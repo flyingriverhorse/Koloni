@@ -19,7 +19,6 @@ import type {
   Run,
   ToolCall,
   Topic,
-  WebRequest,
   View,
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
@@ -244,16 +243,6 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
 }
 
 /** A lead agent; by default it shares its run's id so records made by the builders belong to it. */
-/** A web request an agent asks leave for (a search, by default), waiting for your answer. */
-export function webRequest(id: string, runId: string, over: Partial<WebRequest> = {}): WebRequest {
-  return {
-    ...{ id, run_id: runId, agent_id: runId, tool_call_id: 't', kind: 'search', method: null },
-    ...{ target: 'python docs', host: null, headers: [], body_chars: null, status: 'proposed' },
-    ...{ created_at: '2026-10-20T10:00:00Z', decided_at: null },
-    ...over,
-  }
-}
-
 export function agent(runId: string, status: Agent['status'] = 'running', over: Partial<Agent> = {}): Agent {
   return {
     id: runId,
