@@ -396,8 +396,9 @@ class AttachmentsMixin:
                 "user, who can put it into the project folder"
             )
         said = f"{one.kind}: {quoted(one.name)} as attached in the chat"
-        content = attachments.record_of(kept.read_bytes(), said)
-        hides = attachments.hides(self.settings.runtime_root, one.conversation_id, one.id)
+        data = kept.read_bytes()
+        content = attachments.record_of(data, said)
+        hides = attachments.hides(self.settings.runtime_root, one.conversation_id, one.id, data)
         return {
             "path": args.get("path"),
             "content": content,

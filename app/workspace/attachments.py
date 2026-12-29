@@ -14,6 +14,7 @@ import sys
 import zipfile
 from pathlib import Path, PurePath
 
+from app.llm import raw
 from app.shell.commands import OutputMask
 from app.workspace import MAX_WRITE_BYTES, secret_in_project
 
@@ -465,12 +466,20 @@ def text_of(runtime_root: Path, cid: str, aid: str) -> str | None:
     return OutputMask(()).hide(found.read_text(encoding="utf-8"))
 
 
-def hides(runtime_root: Path, cid: str, aid: str) -> bool:
-    """Whether `text_of` hides something of a file's text: a key, a password."""
+def hides(runtime_root: Path, cid: str, aid: str, data: bytes) -> bool:
+    """Whether a file holds what `text_of` hides - a key, a password: in all of its bytes'
+    (`data`) text, past the `MAX_TEXT` an agent is given too, or in what was taken out of it."""
     found = _kept(runtime_root, cid, aid, ".txt")
-    if found is None or not found.is_file():
-        return False
-    return text_of(runtime_root, cid, aid) != found.read_text(encoding="utf-8")
+    text = data.decode("utf-8") if _is_text(data) else ""
+    if found is not None and found.is_file():
+        taken = found.read_bytes().decode("utf-8")
+        text = text if text.startswith(taken) else f"{taken}\n{text}"
+    # (By the line: it stops at the first, and one search of 25 MB would hold the app for seconds.
+    # A private key and a secret KOLONİ knows may stand over several.)
+    mask = OutputMask(())
+    return raw.hidden(text) != text or any(
+        "PRIVATE KEY-----" in line or mask.hide(line) != line for line in text.splitlines()
+    )
 
 
 def forget(runtime_root: Path, cid: str, aid: str | None = None) -> None:

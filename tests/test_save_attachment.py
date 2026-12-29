@@ -18,7 +18,7 @@ from app.agent.ctx import Ctx
 from app.db.models import Agent, FileChange
 from app.llm.model_agy import WRITES_KOLONI
 from app.toolbox.tools import WRITE_TOOLS, plan_write
-from app.workspace import Workspace, copies
+from app.workspace import Workspace, attachments, copies
 from app.workspace.attachments import MAX_BYTES, SAVE_HOW
 from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.kept_helpers import patch_role
@@ -38,6 +38,7 @@ from tests.test_take_in_scenarios import needs_git, repository
 from tests.test_usage_scenarios import began
 
 SECRET = b"host=db.example\nPASSWORD=hunter2hunter2\n"  # (read_attachment shows it as ***)
+KEY_FILE = b"the key:\n-----BEGIN PRIVATE KEY-----\nbWFkZSB1cA==\n-----END PRIVATE KEY-----\n"
 NEWER = b"\x89PNG\r\n\x1a\n" + b"\x01\xfe" * 700_000  # (over the 1 MiB a text may have)
 
 
@@ -208,6 +209,21 @@ def test_a_file_whose_password_the_agent_was_not_shown_goes_in_on_the_judge_s_wo
     assert (put[0] == "succeeded") is (project_dir / "conf").exists() is (verdict == "fine"), put
     if verdict == "fine":
         assert (project_dir / "conf" / "db.txt").read_bytes() == SECRET
+
+
+@pytest.mark.parametrize("data", [SECRET, KEY_FILE], ids=["a password", "a private key"])
+def test_what_is_hidden_past_the_text_an_agent_is_given_is_judged_too(
+    make_client, wait_run, project_dir, judge_first, monkeypatch, data
+):
+    monkeypatch.setattr(attachments, "MAX_TEXT", 10)
+    judge = judge_first(LineJudge(default="risky"))
+    steps = [step("read_attachment", {"name": "db.txt"}, "r"), save("db.txt", "db.txt"), text("no")]
+    client, _model, _pid, cid = began(make_client, project_dir, steps)
+    snap = asked(client, wait_run, cid, "look", ("db.txt", data))
+    read, put = answers(snap)
+    assert "***" not in read[1] and read[1].endswith(data.decode()[:10]), read
+    assert judge.asked == ["save_attachment db.txt"], put
+    assert put[0] != "succeeded" and not (project_dir / "db.txt").exists()
 
 
 def test_the_judge_is_asked_once_of_it_wherever_it_goes(
