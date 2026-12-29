@@ -635,8 +635,7 @@ class AtWorkMixin:
                 if child.agent_id not in self._stopped_one:
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
-            if ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
-                self._scored[child.agent_id] = await chat_candidates.measured(self, child)
+            await chat_candidates.measures(self, child, ended)
             return ended, error
 
     def _background_offered(self: "AgentRunner", ctx: Ctx) -> bool:

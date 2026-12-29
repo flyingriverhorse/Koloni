@@ -9,7 +9,7 @@ its switch on the work path too. The texts asserted are written out, not importe
 import pytest
 
 from app.agent import chat_candidates
-from app.db.models import Role
+from app.db.models import Agent, Merge, Role
 from tests.conftest import Gate, set_settings
 from tests.test_candidates_chat import offered
 from tests.test_candidates_chat_safety import coder_off, writers
@@ -33,6 +33,7 @@ from tests.test_outlive_scenarios import until_true
 from tests.test_plain_chat_scenarios import say
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
+from tests.test_wake_scenarios import woken_runs
 
 pytestmark = needs_git
 ORDER_OF_2 = "KOLONİ's order of the 2 candidates"
@@ -510,6 +511,9 @@ def test_an_evolves_first_round_of_one_candidate_ends_with_it(make_client, wait_
     assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
 
 
+ALONE_NEXT = "Open another to go on, or end your answer to end the evolve."
+
+
 async def broken(on_delta):
     raise RuntimeError("not signed in")
 
@@ -522,11 +526,11 @@ def test_a_candidate_over_before_the_next_is_opened_in_the_same_answer_waits_for
 ):
     # (It ended round 1 alone, and the evolve where it failed: the second was no candidate.)
     held, gates = Gate(), [Gate(), Gate()]
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [
-                *(opened(1), held.step(step(*spawns(1, 2))), text("both opened")),
-                *(text("30 is enough"), text("30 is enough")),
+                *(opened(1), held.step(step(call("list_dir", {"path": "."}, "look")))),
+                *(step(*spawns(1, 2)), text("both opened"), *[text("30 is enough")] * 2),
             ],
             "Coder": coder(5, gates[0]) if first == "finishes" else [broken],
             "Coder 2": coder(30, gates[1]),
@@ -548,6 +552,8 @@ def test_a_candidate_over_before_the_next_is_opened_in_the_same_answer_waits_for
     assert "1. Coder 2 (score 30" in order, order
     # (Its score outlives its own end: the answer it was opened in is over by now.)
     assert ("2. Coder (score 5" in order) == (first == "finishes"), order
+    # (An evolve's is told, where it can still act on it, that its end ends the evolve.)
+    assert (ALONE_NEXT in str(model.calls_of["Lead"][2])) == (kind == "evolve")
     if kind == "evolve":
         assert "best 30, before the evolve 1" in order, order
         assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
@@ -580,6 +586,102 @@ def test_a_candidate_over_in_its_own_answer_that_none_joins_ends_the_evolve(
         assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
     else:
         assert "No candidate finished with a change: the evolve ends here." in note, note
+
+
+def sent_on(to="Coder"):
+    return step(call("message_agent", {"to": to, "message": "make it longer"}, "m"))
+
+
+@pytest.mark.parametrize("when", ["its own answer", "the answer its report woke"])
+def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
+    make_client, wait_run, project_dir, when
+):
+    # (The order had the 5 of before, as if it were of the work now.)
+    held, gates = Gate(), [Gate(), Gate(), Gate()]
+    own = when == "its own answer"
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(opened(2), held.step(sent_on()) if own else text("two at work")),
+                *([] if own else [sent_on()]),
+                *[text("40 is enough")] * 3,
+            ],
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    run_id = send(client, cid, "evolve", 2)
+    if own:
+        held.wait_partial()
+    else:
+        wait_run(client, cid, run_id, 30)
+    gates[0].wait_partial()
+    gates[0].release()
+    until_true(lambda: "measured Coder's work on its branch: score 5" in lines(client, cid), 30)
+    # (...and its report left: the Orchestrator writes to it once it read that.)
+    until_true(lambda: len(client.app.state.runner._living.get(run_id, ())) == 1, 30)
+    held.release()
+    gates[2].wait_partial()
+    gates[1].release()
+    until_true(lambda: "measured Coder 2's work" in lines(client, cid), 30)
+    assert ORDER_OF_2 not in lines(client, cid), lines(client, cid)
+    gates[2].release()
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+    (order,) = [one for one in said(client, cid) if one.startswith(ORDER_OF_2)]
+    assert "1. Coder (score 40" in order and "2. Coder 2 (score 30" in order, order
+    assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
+
+
+@pytest.mark.parametrize("goes", ["well", "wrong"])
+def test_a_candidate_sent_on_after_the_order_keeps_no_score_of_before(
+    make_client, wait_run, project_dir, goes
+):
+    # (Its card, and so the Canvas' table, had the 5 of before.)
+    gates = [Gate(), Gate(), Gate()]
+    more = coder(40, gates[2])
+    client, model = make_client(
+        {
+            "Lead": [
+                *(opened(2), text("two at work"), text("one back"), sent_on()),
+                *[text("40 is enough")] * 2,
+            ],
+            "Coder": coder(5, gates[0]) + (more if goes == "well" else [*more[:-1], broken]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+
+    def scores():
+        with client.app.state.session_factory() as session:
+            cards = [
+                (one.taken or {}).get("tried")
+                for one in session.query(Merge).join(Agent, Agent.id == Merge.agent_id)
+                if session.get(Agent, one.agent_id).name == "Coder"
+            ]
+        return {one["score"] for one in cards if one}
+
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    assert scores() == {5}
+    gates[1].release()
+    if goes == "well":
+        gates[2].wait_partial()
+        assert scores() == {None}
+        ways = chat_candidates._ordered(client.app.state.runner)[cid].ways
+        assert {one["name"]: one["score"] for one in ways} == {"Coder": None, "Coder 2": 30}
+        gates[2].release()
+    line = "measured Coder's work on its branch: score 40"
+    if goes == "wrong":
+        line = "Coder ended before its work was done: it is not measured."
+    until_true(lambda: line in lines(client, cid), 30)
+    until_true(lambda: all(one.status == "completed" for one in woken_runs(client, cid)), 30)
+    assert scores() == ({None, 40} if goes == "well" else {None})
+    assert line in lead_saw(model), lead_saw(model)
+    assert lines(client, cid).count(ORDER_OF_2) == 1, lines(client, cid)
+    assert not client.app.state.runner._scored
 
 
 def test_where_only_a_tester_was_opened_the_chat_says_it_is_no_candidate(

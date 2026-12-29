@@ -997,6 +997,7 @@ class SpawnMixin(OpenHereMixin):
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)
             await self._start_with_others(call_id)
+            chat_candidates.goes_on(self, child, earlier.agent_id)
             status, result = await self._see_through(ctx, child, started=lambda: ran.append(True))
         finally:
             if not ran:  # (stopped before it started: no copy, so no branch, for it)

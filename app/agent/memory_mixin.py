@@ -463,6 +463,7 @@ class MemoryMixin:
                 self._reply_turn_start(ctx, target, kind)
                 self._in_reply.add(target.agent_id)
                 status, error = await self._run_child(turn)
+                await chat_candidates.measures(self, turn, status)
             reply = self._last_text(
                 target.agent_id, final_only=status == "completed", after=inbound_id
             )
@@ -488,6 +489,7 @@ class MemoryMixin:
                 )
             if kind == "continue" and not began:  # (cut in line for its place: over, as it was)
                 self._set_agent(ctx.cid, target.agent_id, status=previous)
+            chat_candidates.after(self, target, False, stopped=True)
             raise
         finally:
             self._in_reply.discard(target.agent_id)
@@ -501,9 +503,12 @@ class MemoryMixin:
         if left_out:
             reply = f"{reply}\n\n{left_out}" if reply else left_out
 
+        done_well = status == "completed"
         status, result = self._reply_turn_result(ctx, target, kind, status, error, reply)
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
-        return status, result + became + _hand_on(found)
+        # (A candidate sent on: KOLONİ's new measure of it, and the round's order it held up.)
+        looked = chat_candidates.after(self, target, done_well)
+        return status, result + became + _hand_on(found) + looked
 
     def _reply_turn_send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, koloni: bool, inbound_id, left=None
@@ -532,6 +537,7 @@ class MemoryMixin:
         """`_reply_turn`, in its place: it is at work - going on, with its copy given back
         first where one is kept for it."""
         if kind == "continue":
+            chat_candidates.goes_on(self, target, target.agent_id)
             self._set_agent(ctx.cid, target.agent_id, status="running", error=None, ended_at=None)
             # (Only its own: a sub-agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id

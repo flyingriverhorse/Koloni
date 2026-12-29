@@ -115,7 +115,9 @@ count, put them in your measure command.
       in is an ordinary agent: no round, and not measured. An `/evolve` waits for such agents, and for a command the Orchestrator
       left running, such as your tests: it ends once they are done and the Orchestrator has opened no other round.
     - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round. A round
-      of an `/evolve` ends with that one if no other joined by the end of the answer that opened it.
+      of an `/evolve` ends with that one if no other joined by the end of the answer that opened it: the Orchestrator is told so.
+    - One the Orchestrator sends on with a message is measured again when it is done. Its earlier score no longer counts: before the
+      order, the order waits for it. After the order, its card and the Canvas show the new score, and the order is not said again.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
     - After its last order, an agent the Orchestrator opens is an ordinary one again.

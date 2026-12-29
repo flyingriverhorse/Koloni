@@ -221,6 +221,8 @@ ONLY_ONE = (
     "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give for "
     "one. Its work waits on its card."
 )
+# ... and to an `/evolve`'s Orchestrator, its answer still at work: that end is its decision.
+ALONE_NEXT = " Open another to go on, or end your answer to end the evolve."
 ONE_OF_ROUND = (
     "This round had 1 candidate: KOLONİ has no order to give for one. KOLONİ ran none of its tests "
     "- what it ran is in its report and KOLONİ's record under it. Its work waits on its card."
@@ -311,6 +313,7 @@ LEARNED = (
 )
 KEPT_TOLD = " KOLONİ put each way's score, place and branch under it, from its own record."
 FAILED, STOPPED_WAY = "it failed", "it was stopped before its end"  # (`Wish.ways`: why not)
+WENT_ON = "its work went on after it was measured"
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Candidates were not opened in this answer: the Orchestrator answered without them."
 # ... where it opened others (`joins`).
@@ -685,6 +688,53 @@ def _sentence(said: object) -> str:
     return words.rstrip(" .")
 
 
+def _again(runner: "AgentRunner") -> dict[str, dict]:
+    """The candidates sent on after their round's order, at work: what their card said ("tried")."""
+    return runner.__dict__.setdefault("_chat_again", {})
+
+
+def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
+    """`child` goes on with the work of the agent `earlier` (itself, in the same answer), once its
+    opener wrote to it. Of a candidate that was measured, that score is of other work now: it goes
+    from its card and from what may be kept of its round, and it is measured again as it ends
+    (`measures`, `after`). Before its round's order it is the round's candidate in `earlier`'s
+    place, and the order waits for it. One taken in was measured as it went in: its card stands."""
+    wish = of_agent(runner, earlier)
+    if wish is not None and wish.plans:
+        return
+    with runner._factory() as session:
+        cards = select(Merge).where(Merge.agent_id == earlier).order_by(Merge.created_at.desc())
+        merge = next(
+            (one for one in session.scalars(cards) if (one.taken or {}).get("tried")), None
+        )
+        tried = None
+        if merge is not None and merge.status != "applied":
+            tried = {**(merge.taken or {})["tried"], "score": None}
+            rest = {key: said for key, said in (merge.taken or {}).items() if key != "measured"}
+            merge.taken = {**rest, "tried": tried}
+            session.commit()
+            runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
+    if wish is not None and not wish.deciding:
+        wish.opened[wish.opened.index(earlier)] = child.agent_id
+        wish.done.pop(earlier, None)
+        wish.runs.add(child.run_id)
+        runner._scored.pop(earlier, None)
+    elif tried is not None:
+        _again(runner)[child.agent_id] = tried
+        ordered = _ordered(runner).get(child.cid)
+        for way in ordered.ways if ordered is not None else ():
+            if (way["round"], way["name"]) == (tried["round"], runner._name_of(earlier)):
+                way.update(place=None, score=None, tied=False, why=WENT_ON, change=None)
+
+
+async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
+    """An agent's work is over: a candidate's that finished is measured, before its copy goes."""
+    wish = of_agent(runner, child.agent_id)
+    waited = wish is not None and child.agent_id not in wish.done
+    if ended == "completed" and (waited or child.agent_id in _again(runner)):
+        runner._scored[child.agent_id] = await measured(runner, child)
+
+
 async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
     """A candidate that finished, measured on its branch: the project's measure command and its
     evidence (`_measure`, `_evidence`) from where its branch began - the worktree's own start
@@ -747,7 +797,17 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     """What a candidate's opener is told with its report, as it ended: KOLONİ's measure of it -
     and, the last of its round, KOLONİ's order of them all (`_order`), or that one alone has none
     (`ONLY_ONE`). Said in the chat too. `stopped`: cancelled with its turn - the user's Stop,
-    Stop everything (an `/evolve` opens no next round). "" for an agent that is no candidate."""
+    Stop everything (an `/evolve` opens no next round). "" for an agent that is no candidate.
+    One sent on after the order (`goes_on`): its new measure alone."""
+    if (tried := _again(runner).pop(child.agent_id, None)) is not None:
+        name = candidates.shown_name(runner._name_of(child.agent_id), 0)
+        line = STOPPED.format(name=name)
+        if finished:
+            line = MEASURED.format(name=name, said=_said(runner, child.agent_id))
+            scored = runner._scored.pop(child.agent_id, None) or {}
+            _on_card(runner, child, line, {**tried, "score": scored.get("score")})
+        runner._koloni_line(child.cid, child.run_id, line)
+        return f"\n\n{line}"
     wish = of_agent(runner, child.agent_id)
     if wish is None or child.agent_id in wish.done:
         return ""
@@ -763,7 +823,10 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     )
     runner._koloni_line(wish.cid, child.run_id, line)
     if finished:
-        _on_card(runner, wish, child.agent_id, line)
+        score = (runner._scored.get(child.agent_id) or {}).get("score")
+        before = (wish.start or {}).get("score")
+        tried = {"score": score, "round": wish.round, "rounds": wish.rounds, "before": before}
+        _on_card(runner, child, line, tried)
     told = f"\n\n{line}"
     # (However many the Orchestrator opened - no gate on the user's number -, two at least; a round
     # of an evolve ends with one too, but not while the answer that opened it may open the others:
@@ -782,6 +845,7 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
         unsure = found is None or bool(found.get("steered"))
         alone += f" {OWN_SCORE}{STEERED if unsure else ''}"
     runner._koloni_line(wish.cid, child.run_id, alone)
+    alone += ALONE_NEXT if wish.kind == "evolve" else ""
     return told + "\n\n" + alone + (_compare(wish) if finished else "")
 
 
@@ -830,22 +894,22 @@ def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     return f"\n\n{said}"
 
 
-def _on_card(runner: "AgentRunner", wish: Wish, agent: str, line: str) -> None:
+def _on_card(runner: "AgentRunner", child: "Ctx", line: str, tried: dict) -> None:
     """KOLONİ's measure kept on the candidate's card (`Merge.taken["measured"]`), beside its
     take_in's record: there after a reload, as the chat's line is. Its score and round apart
-    ("tried"), and the project's before them: the canvas shows them in the step it works on.
+    (`tried`), and the project's before them: the canvas shows them in the step it works on.
     shortcut: kept, not drawn on the card yet; draw it there if the chat's line is missed."""
-    score = (runner._scored.get(agent) or {}).get("score")
-    before = (wish.start or {}).get("score")
-    tried = {"score": score, "round": wish.round, "rounds": wish.rounds, "before": before}
     with runner._factory() as session:
         merge = session.scalar(
-            select(Merge).where(Merge.agent_id == agent).order_by(Merge.created_at.desc()).limit(1)
+            select(Merge)
+            .where(Merge.agent_id == child.agent_id)
+            .order_by(Merge.created_at.desc())
+            .limit(1)
         )
         if merge is not None:
             merge.taken = {**(merge.taken or {}), "measured": line, "tried": tried}
             session.commit()
-            runner.bus.emit(wish.cid, merge.run_id, "merge.updated", merge_out(merge))
+            runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
 
 
 def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
