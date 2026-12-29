@@ -190,6 +190,31 @@ test('where several chats wait, work or are queued, the panel lists them, each w
   }
 })
 
+test('while the open chat itself waits or works, the panel lists the others that wait too', async () => {
+  const onOpen = vi.fn()
+  const own = convState({
+    runs: [run('r', 'waiting_approval')],
+    agents: [agent('r')],
+    questions: [question('q', 'r')],
+  })
+  const others = boardOf(waits('b', 'Tidy up'), works('c', 'Busy'), waits('d', 'Address book'))
+  const { rerender } = render(bar(own, { board: others, onOpen }))
+  expect(said()).toBe('Orchestrator waits for you')
+  await userEvent.click(state())
+  const dialog = screen.getByRole('dialog', { name: 'What is going on' })
+  expect(dialog).toHaveTextContent('2 other chats wait for you')
+  expect(within(dialog).getByRole('button', { name: 'Go to it' })).toBeInTheDocument()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Address book, No folder' }))
+  expect(onOpen).toHaveBeenCalledWith('d')
+  // At work itself, one other waits; one that only works is not listed.
+  const busy = convState({ runs: [run('r', 'running')], agents: [agent('r', 'running')] })
+  rerender(bar(busy, { board: boardOf(waits('b', 'Tidy up')) }))
+  await userEvent.click(state())
+  expect(screen.getByRole('dialog')).toHaveTextContent('1 other chat waits for you')
+  rerender(bar(busy, { board: boardOf(works('c', 'Busy')) }))
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('other chat')
+})
+
 test('never Done while the server still counts a run nobody here knows of yet', async () => {
   vi.stubGlobal(
     'fetch',

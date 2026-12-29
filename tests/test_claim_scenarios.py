@@ -70,7 +70,10 @@ def setup(make_client, project_dir, scripts, **conversation):
 
 
 def agent(snap, name):
-    return next(a for a in snap["agents"] if a["name"] == name)
+    found = next((a for a in snap["agents"] if a["name"] == name), None)
+    # (said where it was never opened: what the answer's calls came back with)
+    assert found, (name, [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]])
+    return found
 
 
 def waits(snap, name):
