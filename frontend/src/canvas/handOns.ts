@@ -20,6 +20,8 @@ export interface HandOn {
 /** What makes a line of a report a finding (the server's `_findings_read`). */
 const FINDING = /\|\s*(kind|role)\s*:/i
 
+const ANSWERS = new Set<string>(['report', 'reply'])
+
 type Read = Pick<ConvState, 'agents' | 'channelMessages' | 'fileChanges' | 'runs'>
 type Finding = NonNullable<Agent['findings']>[number]
 /** What one agent found that must change: each with the agents it can be for. */
@@ -194,7 +196,7 @@ function looks(rows: Read['channelMessages'], byId: Map<string, Agent>, lookOf: 
   for (const [i, { kind, from_agent_id, to_agent_id, content }] of rows.entries()) {
     if (kind === 'task') opened.set(to_agent_id, i)
     const from = byId.get(from_agent_id)
-    if ((kind !== 'report' && kind !== 'reply') || !from || from.parent_agent_id !== to_agent_id) continue
+    if (!from || !ANSWERS.has(kind) || from.parent_agent_id !== to_agent_id) continue
     if (looked.has(from.id) && !FINDING.test(content)) quiet.add(from.id)
     else quiet.delete(from.id)
     looked.set(from.id, i)
