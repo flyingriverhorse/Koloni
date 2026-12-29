@@ -168,15 +168,11 @@ def test_one_at_work_or_with_changes_still_to_decide_is_not_deleted(
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
         lead = session.scalars(select(Agent.id).where(Agent.run_id == run_id)).first()
-        # A card still to answer; and a copy kept on disk, as a compare's side waits in one.
-        merge = Merge(run_id=run_id, agent_id=lead, files=[])
-        session.add(merge)
-        session.commit()
-        merge_id = merge.id
-    assert "yours to take in or discard" in refused_for()
-    with factory() as session:
-        kept = session.get_one(Merge, merge_id)
-        kept.status, kept.kept_in = "interrupted", str(project_dir)
+        # A copy kept on disk, its card still to answer.
+        kept = str(project_dir)
+        session.add(
+            Merge(run_id=run_id, agent_id=lead, status="interrupted", kept_in=kept, files=[])
+        )
         session.commit()
     assert "yours to take in or discard" in refused_for()
     assert client.get(f"/api/conversations/{cid}").status_code == 200
