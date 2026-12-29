@@ -167,7 +167,7 @@ def test_with_no_list_of_its_own_its_sitemap_is_read(monkeypatch, project_dir):
 
     record, _asked = learn(project_dir, known())
 
-    assert read(record) == [f"{SITE}/pay/a", f"{SITE}/pay"]
+    assert read(record) == [f"{SITE}/pay", f"{SITE}/pay/a"]  # (the page given first)
     assert skipped(record) == {f"{SITE}/payout/b": "outside /pay"}
     assert f"{SITE}/payout/b" not in site.asked
 

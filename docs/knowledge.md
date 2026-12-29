@@ -44,7 +44,7 @@ Write what KOLONİ should learn into the box and press **Learn**. The line under
 
 | You write | What it reads |
 |---|---|
-| `docs.stripe.com/api` | **A site**: only the pages under this address |
+| `docs.stripe.com/api` | **A site**: this page first, then the others of its section ([more](#a-site)) |
 | `github.com/pallets/click` | **A repository**: a public one on GitHub ([more](#a-repository)) |
 | `C:\work\mylib` | **A folder on this computer**: one outside this project, by its full path ([more](#a-folder-on-this-machine)) |
 | `docs/` or `docs/api.md` | **A file or folder of this project** |
@@ -57,6 +57,21 @@ refuses it, the reason stands under the box and your words stay.
 
 **This project's code** is always there, dashed until you press **Scan the code**. That is free: no model reads it.
 [KOLONİ's own guide](#kolonis-own-guide) is in the page's **More** menu.
+
+### A site { #a-site }
+
+You give one address; KOLONİ reads its whole section, the page you gave first:
+
+| Your address | Its section |
+|---|---|
+| `docs.stripe.com/api` | That page and every page under `/api/` |
+| `docs.example.com/guide/intro.html`: one page, by its file name (`.html`, `.htm`, `.md`, `.txt`, `.php`) | **All pages of its folder**, `/guide/`, and of the folders in it |
+
+KOLONİ finds the pages by the site's own list (`llms.txt` or its sitemap), else by the links on the pages. To read fewer,
+lower **Pages at most**: the page you gave comes first, so it is not the one left out.
+
+If the address now leads to another site or section, KOLONİ does not follow it. It says where the address leads: write that
+address instead.
 
 ### Settings
 

@@ -109,6 +109,15 @@ class WebError(Exception):
     """Why a web tool gave nothing; said to the agent as it is, so it holds no secret."""
 
 
+class Elsewhere(WebError):
+    """An answer that redirects where the request has no leave to go: to the address `to`, which a
+    server chose."""
+
+    def __init__(self, why: str, to: str):
+        super().__init__(why)
+        self.to = to
+
+
 class NotReachable(WebError):
     """An address no agent reaches, at any permission level."""
 
@@ -481,9 +490,10 @@ async def _fetch(
             place = _named(other) or "another address"
             said = _named(_parts(target)[1]) or "the address it redirects to"
             if may is not None and not may(other):
-                raise WebError(
+                raise Elsewhere(
                     f"the answer redirects to {place}, which this request has no leave "
-                    "for: ask for that address itself"
+                    "for: ask for that address itself",
+                    target,
                 )
             if body is not None:
                 raise WebError(

@@ -162,7 +162,7 @@ test('what is typed says what it is, and Learn adds it and learns it in one pres
   const props = page()
   expect(screen.getByRole('button', { name: 'Learn' })).toBeDisabled()
   await userEvent.type(box(), 'docs.stripe.com/api')
-  expect(box()).toHaveAccessibleDescription('A site, only the pages under this address are read')
+  expect(box()).toHaveAccessibleDescription('A site, this page first, then the others of its section')
   await userEvent.keyboard('{Enter}')
   // (As it was typed: which source it is, and its name, are the server's to say.)
   expect(props.onAdd).toHaveBeenCalledWith(typed('docs.stripe.com/api'))

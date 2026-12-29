@@ -55,6 +55,10 @@ from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.llm import models_dev
 from app.llm.providers import mode_of
+from app.memory.addresses import given_first, moved
+from app.memory.addresses import plain as _plain
+from app.memory.addresses import scope as _scope
+from app.memory.addresses import under as _under
 from app.memory.keyless import keyless, keyless_bytes
 from app.toolbox import web
 from app.workspace import SKIP_DIRS, attachments, koloni, project_files, views
@@ -491,37 +495,6 @@ def stale(root: str, knowledge: dict, record: dict | None = None) -> str | None:
 # --- reading a site --------------------------------------------------------------------------
 
 
-# A page's own name at a path's end (`/docs/index.html`): its folder is what is read. Any other
-# dot is a name's (`/some.user`, `/docs/v1.2`).
-PAGE_ENDS = (".html", ".htm", ".md", ".txt", ".php")
-
-
-def _scope(url: str) -> tuple[str, str]:
-    """The site (as `web.rule_of` names it) and the path a source is read under: its folder
-    where the address ends in a page's name (`/docs/index.html` reads `/docs`)."""
-    path = unquote(urlsplit(url).path).rstrip("/")
-    return web.rule_of(url), path.rsplit("/", 1)[0] if path.lower().endswith(PAGE_ENDS) else path
-
-
-def _under(url: str, site: str, prefix: str) -> bool:
-    """On the site, and under its path at a part's end: `/pay` holds `/pay/x`, not `/payout` -
-    nor `/pay/../admin`, written so or as `%2e%2e` (a server reads it as `/admin`)."""
-    try:
-        if web.rule_of(url) != site:
-            return False
-    except web.WebError:
-        return False
-    path = unquote(urlsplit(url).path) or "/"
-    if any(part in (".", "..") for part in path.split("/")):
-        return False
-    return not prefix or path == prefix or path.startswith(prefix + "/")
-
-
-def _plain(url: str) -> str:
-    """An address without its #part: one page, however it is linked."""
-    return urlunsplit(urlsplit(url)._replace(fragment=""))
-
-
 def _removed(url: str, removed: Collection[str]) -> bool:
     """Whether the user took this page off the list - by its address, or as the tab showed it
     (`web._line`: a long one cut)."""
@@ -836,10 +809,11 @@ class _Site:
         try:
             status, kind, text, final, sent = await _get(url, self.site, asked=asked)
         except web.WebError as exc:
-            self.skip(url, str(exc)[:200])
+            to = exc.to if isinstance(exc, web.Elsewhere) else None
+            self.skip(url, (to and self.moved(url, to)) or str(exc)[:200])
             return []
         if not _under(final, self.site, self.prefix):
-            self.skip(url, f"it redirects outside {self.prefix or '/'}")
+            self.skip(url, self.moved(url, final) or f"it redirects outside {self.prefix or '/'}")
             return []
         said |= {
             "etag": _validator(sent.get("etag")),
@@ -865,6 +839,13 @@ class _Site:
             return links
         self.keep(url, text[:MAX_PAGE], said)
         return links
+
+    def moved(self, url: str, to: str) -> str:
+        """What is said where the very address the user gave leads out of its section; else ""."""
+        if self.topic is not None or url != self.start:
+            return ""
+        self.tries["moved"] = moved(url, to)  # (why nothing was learned, if nothing is: `_learn`)
+        return self.tries["moved"]
 
     def keep(self, url: str, text: str, said: dict) -> None:
         """Record a page read, or kept as the last learning read it, with what tells its change."""
@@ -900,13 +881,14 @@ class _Site:
                 if name == "llms-full.txt":  # the documents themselves, in one file, whole
                     # shortcut: fetched whole at every learning (its text unchanged costs no
                     # model); ask it conditionally too if its size is felt.
+                    await self.pages(given_first(self.start, []))
                     self.read.append((at, text))
                     self.log.append(_read(at, text))
                     return True
                 # A markdown link's address: what stands between "](" and ")".
                 found = self.kept(_between(text, "](", ")"), at)
                 if found:
-                    await self.pages(found)
+                    await self.pages(given_first(self.start, found))
                     return True
         return False
 
@@ -940,7 +922,7 @@ class _Site:
         start = {_same(self.start), f"{self.origin}{self.prefix}"}
         if all(_same(one) in start for one in found) or await self._led_on(found):
             return False
-        await self.pages(found)
+        await self.pages(given_first(self.start, found))
         return True
 
     async def _led_on(self, listed: list[str]) -> bool:
@@ -1996,9 +1978,11 @@ async def _learn(
     read, log, skipped, unread, coding = await _read_sources(
         root, knowledge, tries, removed, search, may, before, old
     )
-    if not read:  # (the user's own sources, and a count: nothing a server chose)
+    if not read:  # (the user's own sources, and a count: of what a server chose, `moved` alone)
         sources = web._line(", ".join(knowledge["sources"]), 300)
-        raise LearnError(f"nothing could be read of {sources} ({len(log)} tried)")
+        raise LearnError(
+            tries.get("moved") or f"nothing could be read of {sources} ({len(log)} tried)"
+        )
     changed = _changed(before, log)
     # Nobody clicked (learn_source, again) and nothing changed: the guide stands - only when it
     # was checked, and how, is written (and its pages' list: an older learning has none); no model
