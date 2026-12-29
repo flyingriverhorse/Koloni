@@ -254,8 +254,10 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
     models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "Go through")
     assert not [word for word in models if word in lines], lines
     lead = str(model.calls_of["Lead"])
-    assert "nothing that another round would make clearly better: end the evolve" in lead
-    assert "What you find is the reason for the next round." in lead
+    assert "it is done when what you look for holds: end the evolve" in lead
+    assert "Open another round only if what you find would make it clearly better" in lead
+    assert "Where the user said when to stop, that is when." in lead
+    assert "take the best in first if they are to build on it" in lead
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
     with client.app.state.session_factory() as session:
         tried = [one.taken["tried"] for one in session.query(Merge)]

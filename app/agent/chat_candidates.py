@@ -9,7 +9,7 @@ change - those alone, with no places, where none has a score (`UNORDERED`); whet
 its own score, and which one is taken in, is the Orchestrator's judgement (`take_in`), and why it
 says. The others wait on their cards: nothing is discarded by itself. `/evolve`: round after round,
 each opened by the Orchestrator from the project as it is then, up to Settings' rounds, till it
-judges that what it looks for holds and that another round would make nothing clearly better.
+judges that what it looks for holds.
 
 What the tries are judged by the Orchestrator writes from the user's message, with try_ways
 (`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
@@ -102,9 +102,8 @@ SAY_LOOKS = (
     "look for (it starts nothing twice), then "
 )
 EVOLVE_HOW = (
-    "/evolve - round after round, up to {rounds} rounds, until what you look for holds and you see "
-    "nothing that another round would make clearly better; after each round you decide whether it "
-    "is done"
+    "/evolve - round after round, up to {rounds} rounds, until what you look for holds; after each "
+    "round you decide whether it is done"
 )
 COUNT_USERS = "{n} (the user's number)"
 # With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
@@ -160,12 +159,13 @@ NAME_SOME = "looks_for: the whole list, 2 to 4 short things"
 NEXT_ROUND = (
     "the user's /evolve waits for your word after round {done} of {rounds}: to run another round, "
     "open round {round} - {count} of {role} at once with spawn_agent, each with round_why saying "
-    "why, its own way on a branch of its own, from the project as it is now; tell them what the "
-    "last round's order said, and KOLONİ measures each and tells you its order again. An agent "
-    "opened without round_why is no candidate: it mends or looks. Before you end the evolve, look "
-    "at the one you took in as the user would: what is weak in it, what the way not taken did "
-    "better, what a Tester or a Reviewer found. What you find is the reason for the next round. If "
-    "there is nothing, open none with round_why and end your answer saying so. {change}"
+    "why, its own way on a branch of its own, from the project as it is now, so take the best in "
+    "first if they are to build on it; tell them what the last round's order said, and KOLONİ "
+    "measures each and tells you its order again. An agent opened without round_why is no "
+    "candidate: it mends or looks. Before you decide, look at the best one as the user would: what "
+    "is weak in it, what the other way did better, what a Tester or a Reviewer found. Open another "
+    "round only if what you find would make it clearly better; a small thing you mend yourself or "
+    "say. Where the user said when to stop, that is when. {change}"
 )
 ROUND_WHY = {
     "type": "string",
@@ -260,9 +260,8 @@ BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it ha
 # Rounds left: whether the evolve is done is the Orchestrator's to decide - never a score's.
 DECIDE = "{left} left. {how}"
 DECIDE_HOW = (
-    "Yours to decide - it is done when each thing you look for holds and you see nothing that "
-    "another round would make clearly better: end the evolve - take in the one you judge best, or "
-    "none, and end your answer saying why - or run another round: open "
+    "Yours to decide - it is done when what you look for holds: end the evolve - take in the one "
+    "you judge best, or none, and end your answer saying why - or run another round: open "
     "round {next} with spawn_agent from the project as it is then, saying why in round_why - "
     "without it no round is opened."
 )
@@ -344,6 +343,8 @@ class Wish:
     plans: bool = False  # (Plan first on: its candidates write plans, `PLANS_TOLD`)
     round: int = 1
     runs: set[str] = field(default_factory=set)
+    # (Those of `runs` that only sent one of the round on: what they open else is no candidate.)
+    beside: set[str] = field(default_factory=set)
     opened: list[str] = field(default_factory=list)
     done: dict[str, bool] = field(default_factory=dict)
     role: str = ""
@@ -620,7 +621,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     ended. Once a round is open, each joins it as in the first. Returns the agent as it goes on: a
     candidate without `remember` (`LEARNED`), where the Orchestrator has it."""
     wish = of_run(runner, ctx.run_id)
-    if wish is None or ctx.depth:
+    if wish is None or ctx.depth or (ctx.run_id in wish.beside and not wish.deciding):
         return child
     why = _why((args or {}).get("round_why"))
     if wish.deciding:
@@ -637,6 +638,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
             return child
         wish.apart.discard(child.agent_id)
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
+        wish.beside.clear()
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
         )
@@ -715,8 +717,9 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
         merge = next(
             (one for one in session.scalars(cards) if (one.taken or {}).get("tried")), None
         )
-        tried = None
+        tried = branch = None
         if merge is not None and merge.status != "applied":
+            branch = (merge.branch or {}).get("name")
             tried = {**(merge.taken or {})["tried"], "score": None}
             rest = {key: said for key, said in (merge.taken or {}).items() if key != "measured"}
             merge.taken = {**rest, "tried": tried}
@@ -725,13 +728,14 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
     if wish is not None and not wish.deciding:
         wish.opened[wish.opened.index(earlier)] = child.agent_id
         wish.done.pop(earlier, None)
+        wish.beside |= {child.run_id} - wish.runs
         wish.runs.add(child.run_id)
         runner._scored.pop(earlier, None)
     elif tried is not None:
         _again(runner)[child.agent_id] = tried
         ordered = _ordered(runner).get(child.cid)
         for way in ordered.ways if ordered is not None else ():
-            if (way["round"], way["name"]) == (tried["round"], runner._name_of(earlier)):
+            if (way["round"], way["branch"]) == (tried["round"], branch):
                 way.update(place=None, score=None, tied=False, why=WENT_ON, change=None)
 
 

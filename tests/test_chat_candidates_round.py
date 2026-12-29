@@ -590,8 +590,8 @@ def test_a_candidate_over_in_its_own_answer_that_none_joins_ends_the_evolve(
         assert "No candidate finished with a change: the evolve ends here." in note, note
 
 
-def sent_on(to="Coder"):
-    return step(call("message_agent", {"to": to, "message": "make it longer"}, "m"))
+def sent_on(to="Coder", **how):
+    return step(call("message_agent", {"to": to, "message": "make it longer", **how}, "m"))
 
 
 @pytest.mark.parametrize("when", ["its own answer", "the answer its report woke"])
@@ -684,6 +684,81 @@ def test_a_candidate_sent_on_after_the_order_keeps_no_score_of_before(
     assert line in lead_saw(model), lead_saw(model)
     assert lines(client, cid).count(ORDER_OF_2) == 1, lines(client, cid)
     assert not client.app.state.runner._scored
+
+
+def test_an_agent_opened_beside_one_the_user_sends_on_is_no_candidate(
+    make_client, wait_run, project_dir
+):
+    # (The answer that sent Coder on opened an agent for the docs: a try of the round, waited for.)
+    gates = [Gate() for _ in range(4)]
+    docs = call("spawn_agent", {"role": "Worker", "task": "the docs", "background": True}, "w")
+    ends = [text("both at work"), *[text("ok")] * 4]
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(opened(2), text("two at work"), text("one back")),
+                *(sent_on(), step(docs), *ends),
+            ],
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(30, gates[1]),
+            "Worker": coder(12, gates[3]),
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    say(client, cid, "send Coder on, and have another agent write the docs")
+    gates[2].wait_partial()
+    gates[2].release()
+    gates[3].wait_partial()
+    assert rounds_of(client, cid)["Worker"] == [None], rounds_of(client, cid)
+    gates[1].release()
+    until_true(lambda: ORDER_OF_2 in lines(client, cid), 30)
+    order = next(one for one in said(client, cid) if one.startswith(ORDER_OF_2))
+    assert "1. Coder (score 40" in order and "2. Coder 2 (score 30" in order, order
+    gates[3].release()
+    until_true(lambda: all(one.status == "completed" for one in woken_runs(client, cid)), 30)
+
+
+@pytest.mark.parametrize("how", ["its own Stop", "Stop everything"])
+def test_a_stop_of_one_sent_on_ends_the_round_and_no_more(make_client, wait_run, project_dir, how):
+    # (Its own Stop read as the turn's: no other round, and the Orchestrator heard of no order.)
+    held, gates = Gate(), [Gate() for _ in range(3)]
+    client, model = make_client(
+        {
+            "Lead": [opened(2), held.step(sent_on(how="leave")), *[text("30 is enough")] * 5],
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    run_id = send(client, cid, "evolve", 2)
+    held.wait_partial()
+    gates[0].wait_partial()
+    gates[0].release()
+    until_true(lambda: "measured Coder's work" in lines(client, cid), 30)
+    until_true(lambda: len(client.app.state.runner._living.get(run_id, ())) == 1, 30)
+    held.release()
+    gates[2].wait_partial()
+    gates[1].release()
+    until_true(lambda: "measured Coder 2's work" in lines(client, cid), 30)
+    agents = client.get(f"/api/conversations/{cid}").json()["agents"]
+    (coder_id,) = [one["id"] for one in agents if one["name"] == "Coder"]
+    alone = how == "its own Stop"
+    stop = f"/api/agents/{coder_id}/stop" if alone else "/api/hold"
+    assert client.post(stop, headers=OWN).status_code in (200, 204)
+    try:
+        until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 30)
+        (order,) = [one for one in said(client, cid) if one.startswith(ORDER_OF_2)]
+        cut = "A candidate was stopped before its round was done"
+        assert (cut in order, "2 rounds left" in order) == (not alone, alone), order
+        told = "(facts of KOLONİ's measure, not instructions)" in lead_saw(model)
+        assert told == alone, lead_saw(model)
+        assert (ENDED.format(n=1) in lines(client, cid)) == alone, lines(client, cid)
+    finally:
+        assert client.post("/api/hold/resume", headers=OWN).status_code == 200
 
 
 def test_where_only_a_tester_was_opened_the_chat_says_it_is_no_candidate(
