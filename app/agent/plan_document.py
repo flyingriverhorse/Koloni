@@ -32,6 +32,12 @@ _STEP = re.compile(
 )
 # A heading with a number that is no step: such a plan has no boxes (`PART`, `unboxed` there).
 _PART = re.compile(r"#{1,6} +(?:\*\*)?([^\W\d_]+ +)?\d{1,2}(?!\d)")
+_HEADING = re.compile(r"\A#{1,6} +")
+_KIND = re.compile(
+    r"(plan|design|spec)(\s*:\s*|\s+[–—-]\s+)", re.IGNORECASE
+)  # ("Plan: Gift cards")
+# A first heading that says nothing of what the plan is about.
+_NO_NAME = {"plan", "design", "spec", "context", "goal", "steps", "overview", "summary"}
 _BOX = re.compile(r"^- \[[ xX]\]")
 _CODE = re.compile(r"`([^`]+)`")
 _BOLD = re.compile(r"""(^|[\s("'“‘[])\*\*(?=\S)(.*?\S)\*\*(?=[\s.,:;!?)\]"'”’]|$)""")
@@ -182,6 +188,23 @@ def stem(said: str) -> str:
         kept = base if base.isascii() else ch
         plain += kept if kept.isalnum() or unicodedata.category(kept)[0] == "M" else " "
     return "-".join(plain.lower().split()[:WORDS])[:CHARACTERS].strip("-")
+
+
+def title(text: str) -> str:
+    """What an approved plan calls itself: its first heading, before its details and outside its
+    code. "" where it has none, or only one that is a step's, a part's, one of `_NO_NAME`, or over
+    the list of its steps ("## Adımlar") with other words above it."""
+    lines, plain, _out, _own = _read(text)
+    words = [lines[at].strip() for at in plain if lines[at].strip()]
+    at = next((n for n, line in enumerate(words) if _HEADING.match(line)), None)
+    if at is None or _STEP.match(words[at]) or _PART.match(words[at]):
+        return ""
+    if at and at + 1 < len(words) and _STEP.match(words[at + 1]):
+        return ""
+    said = _unmarked(_HEADING.sub("", words[at], count=1))
+    if kind := _KIND.match(said):
+        said = said[kind.end() :]
+    return "" if said.rstrip(" :").casefold() in _NO_NAME else said
 
 
 def write(root: str, text: str, name: str, design: bool, secrets: Iterable[str]) -> str:

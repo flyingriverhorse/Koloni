@@ -23,7 +23,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.executors.host import SUSPENDED, _job_for, no_cwd_search
+from app.executors.host import SUSPENDED, _job_for, find_cli, no_cwd_search, with_node
 from app.executors.winjob import Job
 from app.llm.codex_logins import CODEX_LOGINS, provider_logins
 from app.llm.model_client import (
@@ -589,7 +589,7 @@ class CliStepClient:
         executable: str | None = None,
         model: str | None = None,
         timeout: float = 900.0,
-        which: Callable[[str], str | None] = shutil.which,
+        which: Callable[[str], str | None] = find_cli,
         launcher: list[str] | None = None,
         env: dict[str, str] | None = None,
         server: str | None = None,
@@ -600,7 +600,7 @@ class CliStepClient:
         self._model = model
         self._timeout = timeout
         self._which = which
-        # Tests start the CLI through an interpreter; a real one is found on PATH.
+        # Tests start the CLI through an interpreter; a real one is found by `which`.
         self._launcher = launcher
         self._env = dict(env or {})
         # The model server of the user's it runs on (its OpenAI-compatible address, checked
@@ -801,7 +801,7 @@ class CliStepClient:
     ) -> tuple[asyncio.subprocess.Process, Job | None]:
         """The CLI started, running inside its job (Windows; None elsewhere, or where Windows
         refused one) - ended, whatever happens, with `_end(process, job)`."""
-        env = {**self._inherited(), **(extra_env or {}), **self._env}
+        env = with_node(argv[0], {**self._inherited(), **(extra_env or {}), **self._env})
         if self.server:  # (here: every way each CLI is started comes through)
             await self._answering()
             env = self._on_server(env)

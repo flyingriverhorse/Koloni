@@ -1,7 +1,6 @@
 """Model providers: where an agent's model steps are sent."""
 
 import json
-import shutil
 from collections.abc import Callable
 from functools import partial
 from math import inf
@@ -14,6 +13,7 @@ from sqlalchemy.orm import Session
 from app import levels
 from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
+from app.executors.host import find_cli
 from app.levels import ELEVATED, FULL_ACCESS
 from app.llm import own_models
 from app.llm.agy_session import AgySessionClient
@@ -812,7 +812,7 @@ def find_provider(session: Session, name: str) -> Provider | None:
 
 
 def seed_providers(
-    session: Session, settings: Settings, which: Callable[[str], str | None] = shutil.which
+    session: Session, settings: Settings, which: Callable[[str], str | None] = find_cli
 ) -> None:
     """On the very first start, offer what is at hand.
     That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are

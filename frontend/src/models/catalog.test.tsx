@@ -173,7 +173,7 @@ test('a CLI that is not installed: its install command to copy and its docs; Che
   await waitFor(() => expect(setup()).toHaveTextContent('Not installed'))
   expect(setup()).toHaveTextContent('Setup0 of 2 done · 1 not known')
   expect(setup()).toHaveTextContent('npm install -g @openai/codex')
-  expect(setup()).toHaveTextContent('Just installed it? Restart KOLONİ, or give its full path above.')
+  expect(setup()).toHaveTextContent('then press Check again. Still not found? Give its full path above.')
   // (Its sign-in was not asked: not known, not missing.)
   expect(setup()).toHaveTextContent('Not known if signed inlooked at once it is installed')
   expect(screen.getByRole('link', { name: 'Install docs' })).toHaveAttribute('href', 'https://github.com/openai/codex')

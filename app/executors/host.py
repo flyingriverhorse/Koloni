@@ -5,13 +5,16 @@ import codecs
 import contextlib
 import contextvars
 import functools
+import ntpath
 import os
+import posixpath
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import time
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 
 from app.executors.base import StartError
@@ -317,14 +320,108 @@ def python_words(
     return [base] if base and os.path.isfile(base) else None
 
 
+def _first(name: str, folders: Iterable[str]) -> str | None:
+    """The program `name` in the first of `folders` that has it."""
+    return next(filter(None, (shutil.which(os.path.join(one, name)) for one in folders)), None)
+
+
+# Where a CLI's own installer or npm puts it, though PATH may not name it: Claude Code's (seen on
+# Windows), npm's global folder (`scripts/cli-surface.ps1`), Copilot's alias
+# (`CopilotSessionClient._command`).
+# shortcut: Homebrew's, npm's folder off Windows and Node version managers' are not here, as no
+# install into them was looked at: PATH has them where KOLONİ starts from the user's terminal; add
+# one once it is.
+CLI_FOLDERS = {
+    True: ("~/.local/bin", r"%APPDATA%\npm", r"%LOCALAPPDATA%\Microsoft\WindowsApps"),
+    False: ("~/.local/bin",),
+}
+
+
+def _registry() -> list[dict[str, str]]:
+    """The machine's variables and then the user's, as Windows gives them to a terminal opened now
+    (their %NAMES% not yet read); empty off Windows."""
+    machine: dict[str, str] = {}
+    user: dict[str, str] = {}
+    if sys.platform == "win32":
+        import winreg
+
+        at = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+        for root, key, told in (
+            (winreg.HKEY_LOCAL_MACHINE, at, machine),
+            (winreg.HKEY_CURRENT_USER, "Environment", user),
+        ):
+            with contextlib.suppress(OSError), winreg.OpenKey(root, key) as opened:
+                for one in range(winreg.QueryInfoKey(opened)[1]):
+                    name, value, _ = winreg.EnumValue(opened, one)
+                    told[name.upper()] = str(value)
+    machine.pop("USERNAME", None)  # (it is SYSTEM there: a terminal has the user's own)
+    return [machine, user]
+
+
+def _path_now() -> list[str]:
+    """The folders of Windows' PATH as it is now. A %NAME% is the registry's, which may be newer
+    than KOLONİ (nvm-windows' %NVM_HOME%), else KOLONİ's own; one nobody knows is left as it is."""
+    machine, user = _registry()
+    known = {name.upper(): value for name, value in os.environ.items()} | machine | user
+    path = ";".join(one.get("PATH", "") for one in (machine, user))
+    for _ in range(2):  # (a value may name another: %LOCALAPPDATA%\pnpm)
+        path = re.sub("%([^%;]+)%", lambda named: known.get(named[1].upper(), named[0]), path)
+    return path.split(";")
+
+
+def _later_folders(windows: bool = sys.platform == "win32") -> Iterator[str]:
+    """Where a CLI is looked for after KOLONİ's own PATH, which is as old as its start: on Windows
+    PATH as it is now, then CLI_FOLDERS. Only folders named in full."""
+    paths = ntpath if windows else posixpath
+    if windows:
+        yield from filter(ntpath.isabs, _path_now())
+    for one in CLI_FOLDERS[windows]:
+        if paths.isabs(folder := paths.expanduser(paths.expandvars(one))):
+            yield folder
+
+
+def _on_path(path: str) -> list[str]:
+    """The folders of `path` that are named in full."""
+    return [one for one in path.split(os.pathsep) if os.path.isabs(one)]
+
+
+def cli_off_path(name: str) -> str | None:
+    """The CLI `name` in full where KOLONİ's own PATH has none, so that the user's terminal may not
+    know its name either; None where PATH has it, or it is nowhere."""
+    if _first(name, _on_path(os.environ.get("PATH", ""))):
+        return None
+    return _first(name, _later_folders())
+
+
+def find_cli(name: str) -> str | None:
+    """The user's CLI called `name`, wherever one is looked for or started: on KOLONİ's PATH, then
+    in `_later_folders` - so one installed while KOLONİ runs is found, and none it had is replaced.
+    Never in KOLONİ's own folder or by a folder not named in full (Windows' search looks there
+    first). A path the user gave is that file alone."""
+    if os.path.dirname(name):
+        return shutil.which(name)
+    return _first(name, _on_path(os.environ.get("PATH", ""))) or cli_off_path(name)
+
+
+def with_node(program: str, env: dict[str, str]) -> dict[str, str]:
+    """`env` for the CLI at `program`. Where PATH has neither it nor `node`, which npm's CLIs start
+    by name, the folder of the `node` found as a CLI is comes last on it. Nothing else is added:
+    a CLI's commands get this PATH too."""
+    on_path = _on_path(env.get("PATH", ""))
+    if _first(os.path.basename(program), on_path) or _first("node", on_path):
+        return env
+    if (node := _first("node", _later_folders())) is None:
+        return env
+    return {**env, "PATH": os.pathsep.join(filter(None, [env.get("PATH"), os.path.dirname(node)]))}
+
+
 def program_argv(argv: Sequence[str], path: str) -> list[str]:
     """`argv` with its program (a bare name) found on `path` alone, as the shell would find it:
     Windows' own search looks in KOLONİ's folder and the one it runs in first, where an agent may
     have written one. One named by its full path is that file. StartError where it is not there,
     and where it is a batch file: cmd.exe would read its arguments again, as a command line."""
     named = os.path.isabs(argv[0])
-    folders = [""] if named else [one for one in path.split(os.pathsep) if os.path.isabs(one)]
-    found = next(filter(None, (shutil.which(os.path.join(one, argv[0])) for one in folders)), None)
+    found = _first(argv[0], [""] if named else _on_path(path))
     if found is None:
         raise StartError(f"{argv[0]} is not installed here (not on PATH)")
     if found.lower().endswith((".bat", ".cmd")):
