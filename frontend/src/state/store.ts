@@ -10,7 +10,6 @@ import type {
   Board,
   Day,
   DayWords,
-  Compare,
   CataloguePrice,
   Command,
   Conversation,
@@ -385,9 +384,6 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   attached(attachment: Attachment): void
   /** The ×: a file taken off the next message, with its frames. Throws ApiError. */
   detach(attachmentId: string): Promise<void>
-  loadCompare(compareId: string): Promise<Compare>
-  /** Take one side's changes into the project (`runId`), or throw both away (null). Throws ApiError. */
-  decideCompare(compareId: string, runId: string | null): Promise<Compare>
   /** Name a topic. Throws ApiError. */
   renameTopic(topicId: string, title: string): Promise<void>
   stop(): Promise<void>
@@ -771,8 +767,8 @@ export const useApp = create<AppStore>()((set, get) => {
       const open = get().conv?.conversation.id
       // Each other chat the Board says waits, by its newest page (older turns that wait come too); read again only when
       // what of its row says it waits changed (no events come from it) - not each step its other agents take meanwhile.
-      // shortcut: a chat whose only waiting cards are ones the Board does not count (a Project notes offer, a
-      // night to start) is not read; they show in their own chat. Count them in app/api/board.py if missed.
+      // shortcut: a chat whose only waiting cards are ones the Board does not count (a Project notes offer)
+      // is not read; they show in their own chat. Count them in app/api/board.py if missed.
       const all = get().cardsShown ? (get().everywhere?.conversations ?? []) : []
       const rows = waitingRows(all, open)
       const of = new Map(all.map(c => [c.conversation_id, c]))
@@ -1537,16 +1533,6 @@ export const useApp = create<AppStore>()((set, get) => {
       void refreshConversations()
       went?.(sent.run.id)
       return sent.queued_why ?? null
-    },
-
-    loadCompare(compareId) {
-      return api.get<Compare>(`/compares/${compareId}`)
-    },
-
-    decideCompare(compareId, runId) {
-      return runId
-        ? api.post<Compare>(`/compares/${compareId}/choose`, { run_id: runId })
-        : api.post<Compare>(`/compares/${compareId}/discard`)
     },
 
     attached(attachment) {

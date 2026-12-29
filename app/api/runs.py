@@ -95,7 +95,7 @@ async def send_again(
         message is None
         or run.status != "interrupted"
         or run.started_at is not None
-        or (not run.by_user or run.unattended or run.compare_id is not None)
+        or (not run.by_user or run.unattended)
     ):
         raise HTTPException(409, "only a message of yours that was never sent can be sent")
     conversation = session.get_one(Conversation, run.conversation_id)
@@ -120,7 +120,7 @@ def typed_of(session, run_id: str) -> str:
     """What the user typed for a turn - the one source of "the request" an approved plan's work
     reads: where KOLONİ or the page wrote the turn's message around the user's words, those words
     alone (`Message.typed`, set by the path that built it); else the message itself where it is the
-    user's own from the app's page (`Run.by_user`); else nothing - a trigger's, a task's, a night's,
+    user's own from the app's page (`Run.by_user`); else nothing - a trigger's, a task's,
     an agent's words are never taken for the user's."""
     first = session.scalar(
         select(Message)

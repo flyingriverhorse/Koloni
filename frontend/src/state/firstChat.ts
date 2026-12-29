@@ -2,7 +2,7 @@
  * The chat the message box is about (0.1.11, slice 4): what the box shows is what the chat gets. A pick in the box - the
  * level, Plan first, the model - before there is a chat makes it, in one request with the pick and what the box shows;
  * a pick in a chat (or in the one being made) is set by that chat's id, after what was asked there before. A message
- * (or a comparison) is for the chat open as Send is pressed, else the one being made, else one made then: it waits only
+ * is for the chat open as Send is pressed, else the one being made, else one made then: it waits only
  * for what was asked about that chat, and goes only where none of that failed meanwhile and that chat is still the one
  * open. The box is the truth: nothing is remembered of a pick that failed once it is said there. A message carries the
  * level the box showed as Send was pressed, and the server takes it into no chat above that (409). Beside the main store
@@ -148,7 +148,7 @@ export function postShown<T>(path: string, body: object, cid?: string): Promise<
 }
 
 /**
- * A message (or a comparison) sent now, by `post`, into the chat it is for - `to`, else the one open, else the one
+ * A message sent now, by `post`, into the chat it is for - `to`, else the one open, else the one
  * being made, else one made at what the box shows - noted before any wait; once what was asked about it is answered.
  * Not sent (thrown, its words left in the box of the chat they were for) where the box did not show a level, the chat
  * could not be made or opened, something picked there failed meanwhile, or another chat was opened meanwhile - nor

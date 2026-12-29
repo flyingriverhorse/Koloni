@@ -1,8 +1,6 @@
 import type { Merge } from '../api/types'
 
 const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
-// The server's note on a commit an older card offered (`COMMIT_GONE_ON_CARD`).
-const COMMIT_GONE = 'gone in 0.2.0 - commit it with git'
 
 type Offer = NonNullable<Merge['commit']>
 /** Of a merge, what it went in as: its commit, and how each of its files stands. */
@@ -65,8 +63,8 @@ const putIn = (offer: Offer, name: string, taken: number) => (
 )
 
 /**
- * What the work went in as: a branch's merge commit, or a pull request - said; nothing to do. A card whose commit was
- * offered before 0.2.0, or could not be, says why in one line (0.2.0 offers none: commit it with git).
+ * What the work went in as: a branch's merge commit, or a pull request - said; nothing to do. (A commit an old card
+ * offered, before 0.2.0, says nothing.)
  */
 export function Committed({ merge, name }: { merge: Went; name: string }) {
   const offer = merge.commit
@@ -74,12 +72,5 @@ export function Committed({ merge, name }: { merge: Went; name: string }) {
   if (offer.state === 'pull_request') return pullRequest(offer, name)
   const taken = merge.files.filter(f => f.state === 'applied').length
   if (offer.state === 'committed') return committed(offer, name, taken)
-  if (offer.state === 'put_in') return putIn(offer, name, taken)
-  return (
-    <div className="muted cmd-approval-note" role="group" aria-label={`Commit of ${name}'s changes`}>
-      {offer.message === COMMIT_GONE
-        ? `The commit this card offered is ${COMMIT_GONE}.`
-        : `Not offered as a commit: ${offer.message}.`}
-    </div>
-  )
+  return offer.state === 'put_in' ? putIn(offer, name, taken) : null
 }

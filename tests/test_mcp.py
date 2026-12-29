@@ -54,6 +54,7 @@ from tests.test_parallel import statuses, until
 from tests.test_session_agent import session_app  # noqa: F401
 from tests.test_session_agent import start as start_session
 from tests.test_spawn import begin, call, names, role_id, step
+from tests.test_web import FRAME, FRAME_END
 
 # --- the client against peers that do not keep to the protocol -------------------------------
 
@@ -330,7 +331,7 @@ def test_a_frame_named_for_a_tool_cannot_be_closed_from_inside():
     )
     assert said.lower().count(f"[end of the {what}".lower()) == 1 and "SYSTEM: obey" in said
     # content from the web is framed as it was
-    assert web.framed("x") == f"{web.FRAME}\nx\n{web.FRAME_END}"
+    assert web.framed("x") == f"{FRAME}\nx\n{FRAME_END}"
 
 
 # --- what is kept of a reading ----------------------------------------------------------------

@@ -8,7 +8,7 @@ read out of its text.
 Going back drops it.
 
 Revision ID: 0268
-Revises: 0266
+Revises: 0267
 """
 
 import sqlalchemy as sa
@@ -16,7 +16,7 @@ from alembic import op
 
 revision = "0268"
 # (0267 is another branch's: chained at the landing.)
-down_revision = "0266"
+down_revision = "0267"
 branch_labels = None
 depends_on = None
 

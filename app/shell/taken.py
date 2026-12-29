@@ -15,7 +15,6 @@ import re
 SEARCH = frozenset({"grep", "egrep", "fgrep", "zgrep", "rg", "select-string", "sls", "findstr"})
 COPY = frozenset({"cp", "copy", "mv", "move", "xcopy", "rsync", "scp", "robocopy"})
 RENAME = frozenset({"ren", "rename", "rename-item"})
-ARCHIVE = frozenset({"tar", "zip", "7z", "7za", "rar", "compress-archive"})
 WALK = frozenset({"find", "du", "tree", "ls", "dir", "gci", "get-childitem"})
 DELETE = frozenset({"rm", "del", "erase", "rd", "rmdir", "remove-item", "ri"})
 CHANGE = frozenset({"chmod", "chown", "chgrp"})

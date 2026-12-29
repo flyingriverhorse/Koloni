@@ -61,7 +61,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import candidates_plans, card_closed, lead_questions, on_top, secret_cards
+from app.agent import candidates_plans, lead_questions, on_top, secret_cards
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -143,7 +143,6 @@ from app.agent.merge import (
     _few,
     _forget_secrets,
     _git_parts,
-    _is_stale,
     _kept_as,
     _kept_branch,
     _kept_files,
@@ -162,12 +161,10 @@ from app.agent.merge import (
     kept_on_record,
     prune_commit_sides,
 )
-from app.agent.merge import _check_is_over as _check_is_over
 from app.agent.merge import as_shown as as_shown
 from app.agent.merge import not_as_seen as not_as_seen
 from app.agent.merge import recover_copies as recover_copies
 from app.agent.merge import recover_interrupted as recover_interrupted
-from app.agent.merge import unchosen as unchosen
 from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
@@ -237,7 +234,6 @@ from app.agent.words import NOT_HEARD as NOT_HEARD
 from app.agent.words import SETTLED_PROMPT as SETTLED_PROMPT
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
-from app.agent.words import WEB_REJECTED as WEB_REJECTED
 from app.checked import ledger
 from app.config import is_local
 from app.db.models import (
@@ -273,7 +269,6 @@ from app.shapes.serialize import (
     merge_out,
     tool_call_out,
 )
-from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
 from app.shell.command_facts import (
     BRANCH,
     IN_COPY,
@@ -380,18 +375,6 @@ KEPT_APART = (
 )
 
 
-def report_line(report: str | None) -> str:
-    """What a report says was done, for its commit line: its first line that says
-    anything and is no heading ("## Summary"), its marks off ("> **Done** - b.md" is "Done -
-    b.md"); "" when none."""
-    for line in (report or "").splitlines():
-        if not re.match(r"\s*#", line) and (
-            shown := topics.first_line(re.sub(r"\*\*(.+?)\*\*", r"\1", line).lstrip(">*- \t"))
-        ):
-            return shown
-    return ""
-
-
 HELD_BELOW = (
     "{path} is held by {name}, your sub-agent{still}: leave it to {name}, or change it "
     "once its result has come to you"
@@ -476,10 +459,6 @@ PART_GONE = (
 )
 # Triggers are gone since 0.1.10: a run one started (`runs.unattended`) never runs again.
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
-# Nor a side of a comparison (`runs.compare_id`): none is made since 0.1.12 (`_old_side_turn`).
-OLD_SIDE_TURN = (
-    "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
-)
 
 # --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
 # Said once, with the result of the first change an agent makes in a copy.
@@ -984,10 +963,6 @@ class AgentRunner(
         # at a time, so that a project's way in held by another is a merge's.
         self._card_looks: dict[str, float] = {}
         self._card_looking = asyncio.Lock()
-        # merge id -> the wait of a live card on the user's word (`card_closed`). shortcut: since
-        # K3b-2 no card is waited on (a turn's card is a kept one): always empty; it goes with
-        # `card_closed`'s waits.
-        self._merge_decisions: dict[str, asyncio.Future[str]] = {}
         # The clock a turn's minutes are counted by: the event loop's `call_later`,
         # unless another is put here (a test holds the clock instead of waiting).
         self.call_later: Callable[..., asyncio.TimerHandle] | None = None
@@ -1074,7 +1049,6 @@ class AgentRunner(
         self._waited_on: set[str] = set()
         self._to_lead: dict[str, lead_questions._Asked] = {}
         self._later_work: dict[str, list[tuple[str, str, str, asyncio.Future]]] = {}
-        self._noting: set[asyncio.Future] = set()  # the Scout's proposals (`_propose_tasks`)
         self._telling: set[asyncio.Future] = set()  # what an agent is told unawaited
         # The turns whose Lead gave its last answer: no agent is opened in them after.
         self._answered: set[str] = set()
@@ -1131,7 +1105,6 @@ class AgentRunner(
         tasks = [
             *self._tasks.values(),
             *self._idle.values(),
-            *self._noting,
             *self._telling,
             *(one[3] for every in self._later_work.values() for one in every),
             *self._run_ending,
@@ -1201,7 +1174,7 @@ class AgentRunner(
     # --- one run -------------------------------------------------------------
 
     async def execute(self, run_id: str) -> None:
-        if not (self._old_trigger_turn(run_id) or self._old_side_turn(run_id)):
+        if not self._old_trigger_turn(run_id):
             await self._execute(run_id)
 
     async def _execute(self, run_id: str) -> None:
@@ -1260,20 +1233,6 @@ class AgentRunner(
             if run is None or not run.unattended:
                 return False
         if cid := self._force_fail(run_id, OLD_TRIGGER_TURN):
-            self.start_next(cid)
-        return True
-
-    def _old_side_turn(self, run_id: str) -> bool:
-        """Fail closed: a side of a comparison (`runs.compare_id`) - none is made since 0.1.12;
-        only a database from before, or written by hand, holds one not ended - ends interrupted,
-        as a restart leaves a side it cut off, before anything of it is opened, copied or asked
-        of a model; the chat's queue goes on. Its comparison is still decided by the user
-        (`app.api.compares`). One already ended is left as it is."""
-        with self._factory() as session:
-            run = session.get(Run, run_id)
-            if run is None or run.compare_id is None:
-                return False
-        if cid := self._force_fail(run_id, OLD_SIDE_TURN, "interrupted"):
             self.start_next(cid)
         return True
 
@@ -1637,7 +1596,7 @@ class AgentRunner(
         """The working copy an agent is about to change a file or run a command in, made now if
         this is the first of its line. None where there is none - a project too big to copy or
         one that could not be copied (its record says which): the agent works in the project as
-        before, but a side, a job while the user is away and a candidate do not start."""
+        before, but a candidate does not start."""
         async with self._copying.setdefault(owner, asyncio.Lock()):
             if owner not in self._copies:
                 started = now()
@@ -1752,7 +1711,7 @@ class AgentRunner(
                 # Withdrawn, not turned down: no files, so no card and no "not applied".
                 card = mine.branch or {}
                 mine.status, mine.files, mine.kept_in = "discarded", [], None
-                mine.check, mine.decided_at = None, now()
+                mine.decided_at = now()
                 session.commit()
                 payload = merge_out(mine)
             # (What of them is in the project is as the agent last saw it.)
@@ -1879,10 +1838,6 @@ class AgentRunner(
         if copy is None or known is None:
             return
         with self._factory() as session:
-            asked = session.scalars(
-                select(Merge).where(Merge.agent_id == owner, Merge.status == "pending")
-            ).all()
-            card_closed.close(self._merge_decisions, session, asked, owner)
             left = session.scalars(
                 select(FileChange).where(
                     *made_by(self._line_of(owner)),
@@ -1893,10 +1848,7 @@ class AgentRunner(
             for change in left:
                 change.status, change.decided_at = became, now()
             session.commit()
-            merges = [merge_out(merge) for merge in asked]
             changes = [file_change_out(change) for change in left]
-        for payload in merges:
-            self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
         for payload in changes:
             self.bus.emit(known.cid, known.run_id, "file_change.updated", payload)
         if leave:  # (a candidate no pick took in: its folder stays, leading nowhere)
@@ -1940,14 +1892,12 @@ class AgentRunner(
         owner: str,
         why: str,
         fresh: dict[str, dict] | None = None,
-        check: dict | None = None,
     ) -> None:
         """A working copy whose way into the project broke off where nothing more can be
         asked or recorded as usual: its folder is left on disk - without its links, so
         that nothing in it leads into the project - on record with where it is (as after
         a restart: `kept_on_record`), and its files are free. `why`: what broke it off.
-        `fresh`: what it holds, looked at already (`_kept_files`); `check`: what its card
-        says of the project's check command."""
+        `fresh`: what it holds, looked at already (`_kept_files`)."""
         copy = self._copies.pop(owner, None)
         self._copying.pop(owner, None)
         known = self._ctxs.get(owner)
@@ -1971,7 +1921,7 @@ class AgentRunner(
         with contextlib.suppress(Exception), self._factory() as session:
             line = self._line_of(owner)
             merge = kept_on_record(session, copy.root, line, why, always=True)
-            shown = card_closed.kept(self._merge_decisions, session, owner, merge)  # (ends waits)
+            session.commit()  # (on record whatever the look below meets)
             if merge is not None:
                 # Shown at once as after a restart: to be taken or discarded. Where it
                 # cannot be looked at it stays as on record - only to discard.
@@ -1980,8 +1930,6 @@ class AgentRunner(
                         merge,
                         fresh if fresh is not None else _kept_files(copy, False),
                     )
-                if check is not None and merge.check is None:
-                    merge.check = check
             if copy.branch:  # (the commit its card shows: Discard deletes the branch at it alone)
                 agent = session.get_one(Agent, owner)
                 agent.copy = {
@@ -1989,8 +1937,8 @@ class AgentRunner(
                     "shown": git.branch_tip(copy.project, copy.branch)[0],
                 }
             session.commit()
-            for one in shown:
-                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(one))
+            if merge is not None:
+                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(merge))
         self._release(owner)
 
     async def decide_kept(self, merge_id: str, decision: str, said: dict | None = None) -> bool:
@@ -2055,8 +2003,6 @@ class AgentRunner(
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             merge.files, merge.decided_at = list(files.values()), now()
-            if merge.check and left:
-                merge.check = {**merge.check, "stale": _is_stale(merge.check, files)}
             changes = []
             if not left:
                 # (A Discard after a Take in of some of it: what was taken is the card's. "sent":
@@ -2217,11 +2163,10 @@ class AgentRunner(
         copy: copies.Copy,
         why: str,
         fresh: dict[str, dict] | None = None,
-        check: dict | None = None,
     ) -> None:
         """Keep a copy for the user's Take in (`_keep_copy`) so that its agent, told to go on,
         gets it back as its own (`_give_back`)."""
-        self._keep_copy(owner, why, fresh, check)
+        self._keep_copy(owner, why, fresh)
         with self._factory() as session:
             kept_id = session.scalar(
                 select(Merge.id).where(Merge.agent_id == owner, Merge.kept_in == str(copy.root))
@@ -3498,8 +3443,8 @@ class AgentRunner(
         """The agents this one opened whose work waits in a copy of its own, not in the
         project yet - changed there (the copy is made at its first change), its call not
         returned: at work, or its Take in to come. Only the Orchestrator's helpers each have
-        one; where the Orchestrator works in a copy (`_works_in`: a side's, a branch's,
-        a night's job's or a Fix it turn) all work in it, which a check reads: none is listed.
+        one; where the Orchestrator works in a copy (`_works_in`) all work in it, which a check
+        reads: none is listed.
         (Opened together in one reply, none has changed anything yet: they work at once.)
         A check opened meanwhile is told them, and where a finished one's work is read
         (`spawn_mixin.CHECK_BESIDE`, G41): no refusal."""

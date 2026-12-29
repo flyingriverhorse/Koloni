@@ -134,7 +134,7 @@ def _final_words(
 
 def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
     """What the agent wrote in the turn's chat, the last first - not in a shared place (a
-    discussion, a board or a room)."""
+    discussion or a board)."""
     return (
         select(Message)
         .where(
@@ -144,7 +144,6 @@ def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
             Message.content != "",
             Message.discussion_id.is_(None),
             Message.board_post_id.is_(None),
-            Message.room_post_id.is_(None),
         )
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
     )
@@ -191,7 +190,7 @@ class RoomsMixin:
         """What the agent last wrote in the turn's chat (`_answers`); None: nothing. `between`: its
         messages said between its steps (`_commentary`), taken only where it wrote nothing else.
         shortcut: a plan and the `Say:` line are read so, in the turn itself. What reads the record
-        later (recall, a comparison, what a candidate ended on, the page) takes the last message as
+        later (recall, what a candidate ended on, the page) takes the last message as
         it is: commentary where Codex ends on that, not seen live; mark the row (a migration) then.
         """
         texts = session.scalars(_answers(run_id, agent_id)).all()

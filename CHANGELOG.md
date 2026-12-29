@@ -34,6 +34,7 @@ How to write an entry (every release looks the same):
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
 - **Chat** › Talk and an agent's window show the short of what agents write to each other: a task's job and a report's opening, with whatever it says went wrong. **Show all** opens the whole in the same place. What KOLONİ wrote for the Orchestrator stands there under a heading of its own, no longer as if the agent had said it. The panel of a step on the map does the same. In Talk, reports from before this version stay as they were ([docs](docs/use/chat-and-canvas.md#the-chat)).
 - **Agents**: a report begins with two or three plain sentences: what came out, and what is missing or failed. The technical part follows ([docs](docs/agents/roles.md)).
+- **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](docs/use/candidates.md#compare-is-gone)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](docs/models/setup-cli.md#the-setup-box)).
 
 ### Fixed
@@ -63,6 +64,12 @@ How to write an entry (every release looks the same):
 ### Removed
 
 - **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the Orchestrator, which passes it on ([docs](docs/use/chat-and-canvas.md#the-chat)).
+- **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](docs/reference/upgrade-notes.md#025)).
+- **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](docs/use/decisions.md#ok-and-change)).
+- **Agents**: a role's record no longer says how often it was chosen in comparisons.
+- **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
+- **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
+- **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
 
 ## [0.2.4] - 2026-12-29
 

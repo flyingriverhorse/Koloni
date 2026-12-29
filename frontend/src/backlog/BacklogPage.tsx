@@ -49,8 +49,6 @@ interface Props extends NoteProps {
   /** A story changed or deleted, or a new one made. None: the page changes none. */
   tree?: TreeTools
   asked?: TodoAsked | null
-  /** The tasks whose push the night parked for you. */
-  pushes?: ReadonlySet<string>
 }
 
 /** What is open at the right, and where the focus goes as it opens (none: into the panel). */
@@ -153,7 +151,6 @@ function useMoves(read: BacklogTask[] | null) {
   return { backlog: read && moves.reduce((tasks, { id, what }) => withMove(tasks, id, what), read), moving }
 }
 
-const NO_PUSH: ReadonlySet<string> = new Set()
 const NONE_KEPT: ReadonlySet<string> = new Set()
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -182,7 +179,7 @@ function sentence(listed: BacklogTask[], words: number): string {
  * Orchestrator which tasks to work on. What waits for your word on the list is over it.
  */
 export function BacklogPage(props: Props) {
-  const { error, stories, tree = NO_TREE, pushes = NO_PUSH, onAdd, onChange, onDecide, onWork } = props
+  const { error, stories, tree = NO_TREE, onAdd, onChange, onDecide, onWork } = props
   const [filter, setFilter] = useState<Filter>('open')
   const [kept, setKept] = useState(NONE_KEPT)
   const [side, open] = useSide()
@@ -260,7 +257,6 @@ export function BacklogPage(props: Props) {
               cards={cards}
               openTask={side.at === 'task' ? side.key : null}
               isFresh={fresh.isFresh}
-              pushes={pushes}
               errors={errors}
               onTask={id => open({ at: 'task', key: id })}
               onStory={key => open({ at: 'story', key })}
@@ -283,7 +279,6 @@ export function BacklogPage(props: Props) {
           all={all}
           listed={listed}
           errors={errors}
-          pushes={pushes}
           choice={{ stories: known, onNewStory: newStory }}
           change={(id, what) => change(id, PANEL, what)}
           onDeleteTask={id => void act(id, PANEL, 'delete', () => props.onDelete(id), 'Deleted.')}
@@ -323,7 +318,6 @@ interface ReadingProps extends Pick<Props, 'backlog' | 'onOpen' | 'chats'> {
   all: Card[]
   listed: BacklogTask[]
   errors: Record<string, string>
-  pushes: ReadonlySet<string>
   choice: { stories: Story[]; onNewStory: (title: string) => Promise<string> }
   change: (taskId: string, change: BacklogTaskChange) => Promise<boolean>
   onDeleteTask: (taskId: string) => void
@@ -386,7 +380,6 @@ function Opened({
         task={task}
         card={props.cards.find(one => one.shown.some(it => it.id === task.id))}
         listed={props.listed}
-        pushes={props.pushes}
         choice={props.choice}
         edit={edits[task.id] ?? null}
         onEdit={edit => setEdits(now => ({ ...now, [task.id]: edit }))}
@@ -403,7 +396,6 @@ function Opened({
       <StoryPanel
         key={card.key}
         card={card}
-        pushes={props.pushes}
         chats={props.chats ?? {}}
         onOpen={props.onOpen}
         onStory={props.onStoryChange}

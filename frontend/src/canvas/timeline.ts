@@ -330,7 +330,7 @@ function leaveWaits({ state, runs, agents, calls, here, laneOf }: Turn, wait: Ad
       m.agent_id,
       m.created_at,
       kept ? null : m.decided_at,
-      kept || m.status === 'pending',
+      kept,
       decides(m, going),
       'changes to take in',
       true,

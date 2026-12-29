@@ -982,20 +982,7 @@ function nextStep(all, tools = [], model = '') {
     // Slice 56: a file of its own, so the spec's one change is a change whatever ran before it.
     if (/make the day page of slice 56/i.test(last.content))
       return toolCall('c561', 'write_file', { path: 'day56.html', content: viewPage('day') })
-    // Slice 86d: the same, so that its chat waits for the user, not for a file another spec's chat still holds.
-    if (/make the tab file of slice 86d/i.test(last.content))
-      return toolCall('c86d', 'write_file', { path: 'tabs86d.py', content: "print('tabs')\n" })
-    // 0.2.0: the same pages and note in `.github/`, a folder that steers agents - so their change waits on its card at
-    // Full auto, where any other file is written at once.
-    if (/make a view page in \.github/i.test(last.content))
-      return toolCall('c391g', 'write_file', { path: '.github/view39.html', content: viewPage('one') })
-    if (/change the view page in \.github/i.test(last.content))
-      return toolCall('c392g', 'write_file', { path: '.github/view39.html', content: viewPage('two') })
-    if (/make a moving page in \.github/i.test(last.content))
-      return toolCall('c394g', 'write_file', { path: '.github/move39.html', content: movingPage })
-    if (/write the diagram note in \.github/i.test(last.content))
-      return toolCall('c681g', 'write_file', { path: '.github/diagram68.md', content: DIAGRAM_NOTE })
-    // ...and an AGENTS.md under .github, which steers agents: the Orchestrator asks the user first with its own question,
+    // An AGENTS.md under .github, which steers agents: the Orchestrator asks the user first with its own question,
     // so the turn waits for them (0.2.1's k-yol-kartsiz: KOLONİ's own file tools wait on no card - a change of a file
     // that steers agents goes to the judge). "Change it" writes it; "Leave it" leaves it.
     if (/flip the agents file/i.test(last.content))
@@ -1269,12 +1256,6 @@ function nextStep(all, tools = [], model = '') {
   }
   if (/show the game/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('There is the game.')
-  if (/make the part/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('applied') ? 'The part is written.' : `The part was not written: ${result}`)
-  }
-  if (/show the glb|show the big stl/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('shown') ? 'There is the part.' : `I could not show it: ${result}`)
-  }
   if (/write the diagram note/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'The note is written.' : `The note was not written: ${result}`)
   }

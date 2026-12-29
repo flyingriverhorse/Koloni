@@ -367,11 +367,11 @@
   font-size: var(--text-subsection);
 }
 
-.wk-card :is(.question-options, .change-actions, .cmd-approval-actions, .cmd-approval-where) {
+.wk-card :is(.question-options, .change-actions, .cmd-approval-where) {
   justify-content: center;
 }
 
-.wk-card :is(.question-options, .change-actions, .cmd-approval-actions) > .btn {
+.wk-card :is(.question-options, .change-actions) > .btn {
   padding: 9px 18px;
   font-size: var(--text-subsection);
 }

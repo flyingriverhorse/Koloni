@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Agent, Compare, Run, Topic
+from app.db.models import Agent, Run, Topic
 
 MAX_TITLE = 80
 # A conversation named after its first message: at most this long, "…" included.
@@ -137,18 +137,6 @@ def _in_order(query):
     return query.order_by(Run.created_at, literal_column("runs.rowid"))
 
 
-def in_history(run_id: str):
-    """The turns the agents of a turn are given as what went before: every one but a side of a
-    comparison, the turn itself excepted, and the side the user chose, which is the conversation's
-    turn from then on. The two sides never see each other, and what was not chosen is never sent
-    again."""
-    return or_(
-        Run.compare_id.is_(None),
-        Run.id == run_id,
-        Run.id.in_(select(Compare.chosen_run_id).where(Compare.chosen_run_id.is_not(None))),
-    )
-
-
 def latest_of_user(session: Session, conversation_id: str) -> Topic | None:
     """The topic the user was last in: that of the newest turn they started themselves
     in a topic of their own. A trigger's turn never changes it, and neither does a
@@ -203,9 +191,9 @@ def turns_before(session: Session, run: Run) -> list[str]:
         return []
     rows = session.execute(
         _in_order(
-            select(Run.id, Run.started_at)
-            .where(Run.conversation_id == run.conversation_id, Run.topic_id == run.topic_id)
-            .where(in_history(run.id))
+            select(Run.id, Run.started_at).where(
+                Run.conversation_id == run.conversation_id, Run.topic_id == run.topic_id
+            )
         )
     ).all()
     ids = [run_id for run_id, _started in rows]

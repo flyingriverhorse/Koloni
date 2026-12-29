@@ -25,7 +25,6 @@ from tests.conftest import answer_question, asks_user, scaled
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import agent
 from tests.keyed import TestClient
-from tests.test_backlog import night_task
 from tests.test_backlog import setup as backlog_setup
 from tests.test_backlog_auto import auto, tasks, worked
 from tests.test_backlog_auto import until as task_until
@@ -533,13 +532,10 @@ def test_the_unattended_limits_are_settings_of_the_app(client):
 
 
 def todo_held(make_client, project_dir, monkeypatch, *script):
-    """A turn on a task's words outside its night (☾ Away's Try again: `night_task`) - of two
-    tasks, its clock held: (client, clock, pid)."""
+    """A project with two tasks, the runner's clock held: (client, clock, pid)."""
     client, _model = make_client(list(script))
     clock = client.app.state.runner.call_later = HeldClock()
-    pid, ids = backlog_setup(client, project_dir, "one", "two")
-    for task_id in ids:
-        night_task(client, pid, task_id)
+    pid, _ids = backlog_setup(client, project_dir, "one", "two")
     return client, clock, pid
 
 

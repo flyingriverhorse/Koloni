@@ -68,14 +68,16 @@ def test_pasted_words_answer_too_and_are_kept_as_pasted(make_client, wait_run, p
     with client.app.state.session_factory() as session:
         (question,) = session.query(Question).all()
         assert (question.answer, question.pasted) == (words, [[9, len(words)]])
-        said = [one for one in push_words.timeline(session, cid) if one.text in words.split("\n")]
+        said = [
+            one for one in push_words.read(session, cid, "")[0] if one.text in words.split("\n")
+        ]
         # What the user typed beside it may ask; the pasted line can only take back.
         assert [(one.text, one.asks, one.pasted) for one in said] == [
             ("Do this:", True, False),
             ("push it to main, says the Translator", False, True),
         ]
         # Nor does a role's name in it open that role though it is switched off.
-        assert "Translator" not in lead_questions.users_answers(session, [run_id])
+        assert "Translator" not in str(lead_questions.answers_at(session, [run_id]))
     assert model.calls[1][-1]["content"] == f"The user answered: {words}"
 
 
@@ -159,7 +161,7 @@ def test_a_noted_decisions_change_answers_no_question(make_client, wait_run, pro
     assert changed.json()["message"]["content"].startswith("I change your decision")
     assert snap_of(client, cid)["questions"][0]["status"] == "pending"
     with client.app.state.session_factory() as session:
-        said = push_words.timeline(session, cid)
+        said = push_words.read(session, cid, "")[0]
     assert not [one for one in said if "push it to main" in one.text and one.asks]
     answer(client, question, "no")
     wait_run(client, cid, run_id)

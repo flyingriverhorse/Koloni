@@ -17,9 +17,6 @@ test('summaries name the target and survive bad arguments', () => {
 
 test('agent tools name the role they are about', () => {
   expect(toolSummary({ name: 'spawn_agent', arguments: '{"role":"Reviewer","task":"x"}' })).toBe('spawn_agent Reviewer')
-  expect(toolSummary({ name: 'create_role', arguments: '{"name":"Documenter","tools":[]}' })).toBe(
-    'create_role Documenter',
-  )
 })
 
 test('an old chat’s pick of teams is a plain row: its tool’s name', () => {
@@ -126,7 +123,6 @@ test('the rest of the tools by their target, and a tool whose target is not as e
     ['search', { pattern: 1 }],
     ['spawn_agent', { role: 1 }],
     ['message_agent', {}],
-    ['create_role', {}],
     ['recall', {}],
     ['web_search', {}],
     ['http_request', { method: 'GET' }],
@@ -139,23 +135,6 @@ test('the rest of the tools by their target, and a tool whose target is not as e
   expect(toolSummary(tc('read_file', ''))).toBe('read_file')
   expect(toolSummary(tc('read_file', 'null'))).toBe('read_file')
   expect(toolSummary(tc('list_dir', '"x"'))).toBe('list_dir')
-})
-
-test('k-canli-016: a look KOLONİ opened at a turn’s end reads as its own, not as the Orchestrator’s spawn', () => {
-  const look = {
-    name: 'spawn_agent',
-    arguments: JSON.stringify({ role: 'Security reviewer', task: 'KOLONİ’s own test run:\n\n✓ …' }),
-  }
-  expect(toolSummary({ ...look, provider_call_id: 'koloni_proof_review_1a2b' })).toBe(
-    'KOLONİ’s look: Security reviewer',
-  )
-  expect(toolSummary({ ...look, provider_call_id: 'call_7' })).toBe('spawn_agent Security reviewer')
-})
-
-test('a test run of KOLONİ’s made aside says it runs in a temporary copy, never in the project', () => {
-  const ran = { name: 'run_command', arguments: JSON.stringify({ command: 'pytest -q' }) }
-  expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_aside_1a2b' })).toBe('run_command · in a temporary copy')
-  expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_1a2b' })).toBe('run_command')
 })
 
 test('a step with the computer is in words, with the program it was in once it is done (0.2.2)', () => {

@@ -410,8 +410,6 @@ class RunOut(Out):
     plan_turn: bool
     # What it planned; None until a plan turn has written one.
     plan: PlanOut | None
-    # One side of a comparison; None for every other turn.
-    compare_id: str | None
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
@@ -419,10 +417,6 @@ class RunOut(Out):
     # whose agent it was (`Run.woken_by`): the canvas draws a message's answers as one picture.
     woken: bool = False
     woken_by: str | None = None
-
-
-class CompareChoice(BaseModel):
-    run_id: str
 
 
 class PlanApproveIn(BaseModel):
@@ -507,7 +501,6 @@ class MessageOut(Out):
     # "memory": what KOLONİ told `agent_id` about a fact it had been given from memory.
     # "trigger": what started an unattended turn - a trigger's message, with whatever
     # set it off, as the agent was given it. Not the user's words of that moment.
-    # "away": KOLONİ's one line in the chat at the end of a night while the user was away.
     # "git": KOLONİ's line on what a turn did to the project's git.
     # "koloni": KOLONİ's own line - under a Lead's answer that named a role it never opened;
     # at Take in, a .venv or the like an agent made in its copy, which stays out.
@@ -520,7 +513,6 @@ class MessageOut(Out):
         "agent",
         "memory",
         "trigger",
-        "away",
         "git",
         "koloni",
         "landed",
@@ -531,8 +523,6 @@ class MessageOut(Out):
     discussion_id: str | None
     # A note from the shared notebook, as it was handed to `agent_id`.
     board_post_id: str | None
-    # A post of a room, as it was handed to `agent_id`, a member of it.
-    room_post_id: str | None
     content: str
     # What the lead said to be read aloud, taken off the end of its written answer.
     spoken: str | None = None
@@ -735,7 +725,6 @@ CommandStatus = Literal[
     "interrupted",
     "blocked",  # A CLI's own, its write refused by its sandbox (`model_native.WRITE_BLOCKED`)
     "refused",  # At Full auto a sentence of the user's forbids it - not asked, not run
-    "parked",  # ☾ Away: a job's card while the user is away - not run, theirs to decide
     "unknown",
 ]
 
@@ -1068,22 +1057,6 @@ class MergeFileOut(BaseModel):
     shown: list[str | None] | None = None
 
 
-class MergeCheckOut(BaseModel):
-    """How the project's check command went, run in the agent's working copy on what was
-    about to be taken. "not_run": it has not run (`note` says why, where there is a
-    reason); "passed": it ended with exit code 0 - nothing else is; "failed": any other
-    end, also one that never started or was cut short (`exit_code` is then None)."""
-
-    command: str
-    state: Literal["not_run", "running", "passed", "failed"]
-    exit_code: int | None = None
-    # The end of what it wrote.
-    output: str | None = None
-    note: str | None = None
-    # The files moved after it ran: the result is of an earlier state.
-    stale: bool = False
-
-
 # Why an old card's commit, offered before 0.2.0 and never made, is not offered now.
 COMMIT_GONE_ON_CARD = "gone in 0.2.0 - commit it with git"
 
@@ -1203,11 +1176,12 @@ class MergeTakenOut(BaseModel):
 
 
 class MergeOut(Out):
-    """An agent's working copy on its way into the project. "pending": the user is
-    asked; "rejected": they turned it down; "discarded": nothing was taken and nobody
-    was asked (a turn nobody watched, or one that was stopped); "kept": it broke off (its
-    turn ended, or a restart) and the copy waits on disk for Take in or Discard - each
-    file's `note` says where; "interrupted": it broke off with no folder on record."""
+    """An agent's working copy on its way into the project. "pending": an old card's
+    (before 0.2.0), which a start settles; "rejected": the user turned it down; "discarded":
+    nothing was taken and nobody was asked (a turn nobody watched, or one that was stopped);
+    "kept": it broke off (its turn ended, or a restart) and the copy waits on disk for Take in
+    or Discard - each file's `note` says where; "interrupted": it broke off with no folder on
+    record."""
 
     id: str
     run_id: str
@@ -1216,8 +1190,6 @@ class MergeOut(Out):
     files: list[MergeFileOut]
     # The folder a kept copy is in ("kept"), until it is decided; None otherwise.
     kept_in: str | None = None
-    # None: no check ran - none runs before take-in since 0.2.0; a 0.1.13 card keeps its own.
-    check: MergeCheckOut | None = None
     # None: no commit of what was taken is offered.
     commit: MergeCommitOut | None = None
     # None: a copy's, taken in file by file.
@@ -1801,9 +1773,7 @@ class QuestionOut(Out):
     # KOLONİ's own question, not the agent's: leave for a tool (an older chat's, `Question.leave`).
     leave: bool
     # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
-    status: Literal[
-        "pending", "answered", "cancelled", "interrupted", "superseded", "parked", "went_on"
-    ]
+    status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "went_on"]
     answer: str | None
     created_at: datetime
     answered_at: datetime | None
@@ -3188,39 +3158,6 @@ class CataloguePriceOut(BaseModel):
     read_on: str | None
 
 
-class CompareSideOut(BaseModel):
-    run_id: str
-    provider_id: str
-    model_id: str | None
-    status: RunStatus
-    # The lead's last answer; "" until it has one.
-    answer: str
-    # Why its turn failed, as the turn's own record says; None for one that did not.
-    error: str | None
-    # What it changed in its copy: the files its kept copy holds, or its records' paths.
-    changed_files: list[str]
-    # Its copy is kept still, its card waiting: before the choice, or where not all of the
-    # chosen side's could be taken.
-    kept: bool
-    # What its agents reported, added up as Usage adds them; None while nothing is known.
-    input_tokens: int | None
-    output_tokens: int | None
-    # From the prices the user wrote, a sum for each currency; None without one for each
-    # model it ran on.
-    cost: list[CostOut] | None
-    # From its start to its end; None until it has ended.
-    seconds: float | None
-
-
-class CompareOut(BaseModel):
-    id: str
-    conversation_id: str
-    # running | ready (both ended, nothing chosen) | chosen | discarded
-    status: Literal["running", "ready", "chosen", "discarded"]
-    chosen_run_id: str | None
-    sides: list[CompareSideOut]
-
-
 class BudgetOut(BaseModel):
     """This calendar month's spend of all of KOLONİ at the user's prices, against its budget."""
 
@@ -3314,11 +3251,6 @@ class RecordChanges(BaseModel):
     rejected: int
 
 
-class RecordCompared(BaseModel):
-    chosen: int
-    not_chosen: int
-
-
 class RecordRediscovery(BaseModel):
     """The reads its sub-agents made before their first write, on average, over
     the `agents` of the row that have it on record."""
@@ -3342,8 +3274,6 @@ class RecordRow(BaseModel):
     input_tokens: float | None
     output_tokens: float | None
     changes: RecordChanges
-    # Its Leads that were a side of a comparison the user decided: chosen, or not.
-    compared: RecordCompared
     # None where no agent of the row has its reads before the first write on record.
     rediscovery: RecordRediscovery | None
     # Jobs done with nothing of them turned down; jobs whose changes the user
@@ -3429,7 +3359,7 @@ class BacklogTaskOut(Out):
     priority: Priority
     status: Literal["proposed", "todo", "doing", "review", "done", "blocked"]
     position: int
-    # The chat it is worked on in (the Orchestrator's doing; a night's job's chat).
+    # The chat it is worked on in (the Orchestrator's doing).
     conversation_id: str | None
     created_by: Literal["user", "agent"]
     # A change an agent proposed and the user has not decided on: the fields it would set.
@@ -3447,7 +3377,7 @@ class BacklogTaskOut(Out):
     # Proposed by the Scout at a turn's end (before 0.2.0), or by add_task with words that read
     # like orders; added or done by an agent (`BacklogTask.po`); None: none of these.
     po: "BacklogPoOut | None" = None
-    # ☾ Away: the chat an agent proposed it in (None: the user's), and when it was made.
+    # The chat an agent added it in (None: the user's), and when it was made.
     proposed_in: str | None = None
     created_at: datetime
     # Its story (None: of no story), and whether it is a task or a bug.

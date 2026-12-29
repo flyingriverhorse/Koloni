@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
 import { agent, command, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph, type GroupData } from './deriveGraph'
-import { agentOf, foldAll, foldGraph, nodeOf, readFolds, turnOf, writeFolds } from './foldGraph'
+import { agentOf, foldAll, foldGraph, nodeOf, readFolds, writeFolds } from './foldGraph'
 import { oneTurn } from './turns'
 
 const cli = { origin: 'cli' as const }
@@ -83,8 +83,6 @@ test('a call, a command or a file selected elsewhere is drawn as its agent; any 
   ])
   expect([agentOf(state, 'file:nope'), agentOf(state, 'agent:c')]).toEqual(['file:nope', 'agent:c'])
   expect(nodeOf(whole, agentOf(state, 'file:f2'))?.id).toBe('agent:kid')
-  expect(turnOf(whole, 'agent:c')).toBe('c')
-  expect(turnOf(whole, 'nothing:x')).toBeNull()
 })
 
 beforeEach(() => localStorage.clear())

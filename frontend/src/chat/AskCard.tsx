@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { GoesOn, QuestionCard } from '../agents/QuestionCard'
-import { PARKED_ENDED, WENT_ON, shownOption } from '../agents/teamRun'
+import { WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
@@ -346,7 +346,6 @@ const ENDED: Partial<Record<Question['status'], string>> = {
   cancelled: 'not answered',
   interrupted: 'not answered',
   superseded: 'asked again: its files changed since',
-  parked: PARKED_ENDED,
   went_on: WENT_ON,
 }
 

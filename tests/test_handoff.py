@@ -589,20 +589,7 @@ def test_what_was_turned_down_or_failed_comes_first_with_its_reasons(make_client
                     status="rejected" if agent is down else "applied",
                 )
             )
-        session.add(
-            Merge(
-                run_id=down.run_id,
-                agent_id=down.id,
-                status="rejected",
-                files=[],
-                check={
-                    "command": "pytest -q",
-                    "state": "failed",
-                    "exit_code": 1,
-                    "output": "=== FAILURES ===\nE   assert 2 == 3\n1 failed",
-                },
-            )
-        )
+        session.add(Merge(run_id=down.run_id, agent_id=down.id, status="rejected", files=[]))
         session.add(Merge(run_id=fine.run_id, agent_id=fine.id, status="applied", files=[]))
         failed = ended(session, chat.id, "t", status="failed", error="the tests did not pass")
         # (A CLI that crashed failed as a tool, not as a way of doing the work.)
@@ -620,11 +607,9 @@ def test_what_was_turned_down_or_failed_comes_first_with_its_reasons(make_client
         }
         said, _ids = handoff.earlier_on(session, project, "fix etl.py", None, ["etl.py"], chat.id)
         lines = said.splitlines()
-        assert lines[1:4] == [
+        assert lines[1:3] == [
             handoff.TRIED_HEAD,
             '- Tried: "cached the rows in etl.py" — did not work: the user turned its changes '
             f'down ("Coder 1", {down.ended_at:%d %b %H:%M})',
-            '- Tried: "cached the rows in etl.py" — did not work: the check "pytest -q" failed: '
-            f'"E assert 2 == 3" ("Coder 1", {down.ended_at:%d %b %H:%M})',
         ]
-        assert lines[4].startswith('- Earlier on this — "Coder 2"')  # (the blocks as they were)
+        assert lines[3].startswith('- Earlier on this — "Coder 2"')  # (the blocks as they were)

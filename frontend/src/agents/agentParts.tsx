@@ -467,7 +467,6 @@ export function AgentChanges({
   const unapplied = state.merges.filter(
     m =>
       m.agent_id === agent.id &&
-      m.status !== 'pending' &&
       !isKept(m) &&
       m.files.some(f => f.state !== 'applied') &&
       !takenInLater(m, state.merges),

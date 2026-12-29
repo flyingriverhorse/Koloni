@@ -16,8 +16,8 @@ export interface Row {
   /** The colour of `state`, over its words: waits for you, on its way in, or out of KOLONİ's hands. */
   tone: 'wait' | 'ok' | 'q'
   small: string
-  /** See changes: the copy's diff in the Workspace; Take in… and Look: the agent's window, where its card is. */
-  act?: { label: 'See changes' | 'Take in…' | 'Look'; agentId: string; copy: boolean }
+  /** See changes: the copy's diff in the Workspace; Look: the agent's window, where its card is. */
+  act?: { label: 'See changes' | 'Look'; agentId: string; copy: boolean }
   /** K-dallar: a branch's row - Look at its files, and Switch to it for a local one. */
   branch?: GitStatus['branches'][number]
 }
@@ -74,17 +74,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
   for (const agent of state.agents) {
     const [key, what, stands] = [agent.id, titleOf(agent.name || agent.role_name), copyStands(state, agent)]
     const where = copyLine(state, agent) ?? 'works in its own copy'
-    if (stands === 'waits')
-      rows.push({
-        key,
-        section: 'copies',
-        what,
-        state: 'finished, waits for you',
-        tone: 'wait',
-        small: line(where, `goes into ${trunk} when you take it in`),
-        act: { label: 'Take in…', agentId: key, copy: false },
-      })
-    else if (stands === 'kept')
+    if (stands === 'kept')
       rows.push({
         key,
         section: 'copies',

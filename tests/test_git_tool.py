@@ -406,7 +406,8 @@ def test_a_pull_request_goes_on_the_push_question_and_is_opened_with_the_users_g
     # (0.2.1: one key, no card - the push question of a pull request of the branch as it stands
     # on origin; its title and body on its row as sent, gate (f). The question's own suite:
     # test_push_leave)
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
+    from app.agent.judge_mixin import Asked
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
     from app.judge.push_judge import PR_NO
 
     if asks == "no":

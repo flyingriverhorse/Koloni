@@ -11,7 +11,7 @@ from tests.test_migration_0002 import _config
 def test_the_column_is_added_empty_and_going_back_drops_it(tmp_path):
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0266")
+    command.upgrade(cfg, "0267")
     text = "Done.\n\nWAITS: Coder's work is not in the project."
     with sqlite3.connect(db) as conn:
         conn.execute(
@@ -24,7 +24,7 @@ def test_the_column_is_added_empty_and_going_back_drops_it(tmp_path):
         assert conn.execute("SELECT content, koloni_added FROM channel_messages").fetchall() == [
             (text, None)
         ]
-    command.downgrade(cfg, "0266")
+    command.downgrade(cfg, "0267")
     with sqlite3.connect(db) as conn:
         names = [row[1] for row in conn.execute("PRAGMA table_info(channel_messages)")]
         assert "koloni_added" not in names and "record" in names
