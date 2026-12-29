@@ -44,10 +44,7 @@ LEARNING = (
     "answer. Until then, never say that it is learned."
 )
 AGAIN = " It was learned before, under this name: only what changed is read and written anew."
-ANEW = (
-    ". Learn again on its card in Memory › Sources, the user's click, has the whole guide written "
-    "anew"
-)
+ANEW = ". Learn again in Memory › Sources, the user's click, has the whole guide written anew"
 ENDED = "KOLONİ, of your learn_source: {topic}"
 CLOSED = "KOLONİ closed while it was learning"
 ANSWER_STOPPED = "KOLONİ stopped the answer that asked for it"

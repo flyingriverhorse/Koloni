@@ -145,7 +145,7 @@ def test_a_source_named_in_the_chat_is_learned_while_the_chat_goes_on(
     assert note.startswith("KOLONİ, of your learn_source: Örnek fiyatları - learned: 1 read")
     assert "/.koloni/knowledge/ornek-fiyatlar/guide.md" in note and note in str(model.calls[-1])
     assert len(asked) == 1 and len(rows(client)) == 1
-    # (Learn on its card goes on with the model the chat learned it with.)
+    # (Learn in Memory › Sources goes on with the model the chat learned it with.)
     pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
     (card,) = [
         one
@@ -334,7 +334,7 @@ def test_the_same_source_is_learned_again_and_has_no_undo(make_client, wait_run,
     assert [one.topic for one in rows(client)] == ["Pay"]  # (not a second one)
     assert "learned before, under this name" in said(snap, "k2")[1] and len(asked) == 2
     assert lines(snap)[1] == ("Learned Pay again, 1 file", "learned", False)
-    assert "Learn again on its card in Memory › Sources" in notes(snap)[1]
+    assert "Learn again in Memory › Sources" in notes(snap)[1]
 
 
 @pytest.mark.parametrize("source, topic", [("docs", "docs"), ("code:", "This project's code")])

@@ -354,8 +354,12 @@ test('a source pressed, or come to, brings its panel into sight; the page as it 
   expect(seen).not.toHaveBeenCalled()
   await userEvent.click(cell(/^MLflow/))
   props.again({ picked: { id: 'k2', n: 1 } })
+  // (Come to one before the sources are read: as soon as they are.)
+  cleanup()
+  const late = page({ items: null, picked: { id: 'k1', n: 1 } })
+  late.again({ items: [MLFLOW, NOTES] })
   Element.prototype.scrollIntoView = was
-  expect(seen.mock.calls).toEqual([['MLflow'], ['notes']])
+  expect(seen.mock.calls).toEqual([['MLflow'], ['notes'], ['MLflow']])
 })
 
 test('come to one source, the page has it chosen - again when come to again', async () => {

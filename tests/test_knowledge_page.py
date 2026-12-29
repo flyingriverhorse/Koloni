@@ -58,7 +58,7 @@ def of_every_project(client) -> None:
     """A knowledge as a ready expert that was kept, or one made in a chat with no folder, left it."""
     with client.app.state.session_factory() as session:
         sources = ["https://mlflow.org/docs/latest/"]
-        session.add(ProjectKnowledge(topic="MLflow", sources=sources, max_pages=500, max_usd=0.5))
+        session.add(ProjectKnowledge(topic="MLflow", sources=sources, max_pages=500))
         session.commit()
 
 

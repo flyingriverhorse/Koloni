@@ -2747,7 +2747,7 @@ def said_of(record: dict) -> str:
         + f", a guide written from {record['guide_from']}"
         + (
             f" ({len(record.get('sections') or [])} sections; {record['left']} characters of "
-            "the pages are not in it yet - Learn again on its card goes on)"
+            "the pages are not in it yet - Learn again in Memory › Sources goes on)"
             if record.get("left")
             else ""
         )

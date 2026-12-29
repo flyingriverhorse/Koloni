@@ -115,9 +115,10 @@ export function KnowledgePage({ items, error, picked, onReload, onAdd, onLearn, 
     choose(picked.id)
   }
   const two = useRef<HTMLDivElement>(null)
+  const read = items !== null
   useEffect(() => {
-    if (come) two.current?.querySelector('.source-panel')?.scrollIntoView?.({ block: 'nearest' })
-  }, [come])
+    if (come && read) two.current?.querySelector('.source-panel')?.scrollIntoView?.({ block: 'nearest' })
+  }, [come, read])
   const ended = useLearning(items, onReload)
   // Held over the month's budget, as a new turn is: the user is asked to go on.
   const [over, setOver] = useState<{ id: string; said: string } | null>(null)
