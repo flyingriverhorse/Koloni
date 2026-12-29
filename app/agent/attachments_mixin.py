@@ -218,10 +218,9 @@ class AttachmentsMixin:
         for one in files:
             got = frames.get(one.id, [])
             if one.kind == "executable":
-                shown = (
-                    "Only its name and size are known: it is never read or run; to have it in the "
-                    "project, the user copies it there."
-                )
+                shown = "Only its name and size are known: it is never read or run."
+                if self._may_save(ctx, off):
+                    shown += " To have it in the project, the user copies it there."
             elif one.kind == "image" and one.size > most:
                 shown = (
                     f"It is over {attachments.size_text(most)}, too big to be shown to a "

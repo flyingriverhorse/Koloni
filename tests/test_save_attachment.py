@@ -485,6 +485,8 @@ def test_a_plain_copy_s_take_in_leaves_the_project_as_the_copy_is(
     shown = {"path": "a.txt", "state": "ready", "shown": copy.sides("a.txt"), "note": None}
     assert runner._apply(ctx, copy, {"a.txt": shown}) == {"a.txt"}, shown
     assert (project_dir / "a.txt").read_bytes() == b"new\n"
+    back = revert(client, {"id": change_id})  # (what a copy's change replaced is kept nowhere)
+    assert back.status_code == 409 and "no longer kept" in back.text
 
 
 def in_chat(client, project_dir, provider=None):

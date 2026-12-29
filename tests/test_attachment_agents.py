@@ -114,7 +114,7 @@ def test_the_lead_is_told_of_each_file_and_its_model_sees_the_image(
     assert said["content"].startswith("see https://stripe.com/docs\n\n")
     assert '"cart.ts" (text, 12 B): 1 line. Read it with read_attachment.' in said["content"]
     assert '"tool.exe" (a program or script' in said["content"]
-    assert "to have it in the project, the user copies it there" in said["content"]
+    assert "To have it in the project, the user copies it there." in said["content"]
     assert "It is shown to you with the message." in said["content"]
     assert "Links in the message are not read" in said["content"]
     assert "End your reply with one line for each file" in said["content"]
