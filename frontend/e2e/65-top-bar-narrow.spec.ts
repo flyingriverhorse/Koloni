@@ -49,6 +49,8 @@ for (const [width, title] of [
       await page.getByRole('tab', { name: 'Chat', exact: true }).click()
       await expect(inspector).toBeHidden()
     }
-    await answerAsk(page.getByRole('region', { name: 'Chat' }))
-    await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await answerAsk(chat)
+    // (In the chat: for a moment the agent's own window says it too, as what it does now.)
+    await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })
