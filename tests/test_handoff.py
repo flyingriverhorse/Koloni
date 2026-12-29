@@ -59,6 +59,39 @@ def test_a_report_without_headings_gives_only_its_first_line():
     assert handoff.parse(REPORT, failed=True).done == "wrote a.py"
 
 
+OPENED = "The page is there. Its tests are missing.\n\nI read `a.py`.\n\n"
+
+
+def test_the_plain_sentences_a_report_opens_with_are_not_lost_where_a_heading_says_nothing():
+    said = "The page is there. Its tests are missing."
+    # What the opening says is not said again below it: "nothing" there is no word on the work.
+    told = handoff.parse(
+        OPENED + "## Done\nnothing\n## Open work\nNothing.\n## Known problems\n- none"
+    )
+    assert (told.done, told.open_work) == (said, "Nothing.")
+    told = handoff.parse(
+        OPENED + "## Done\nwrote a.py\n## Open work\nnothing\n## Known problems\nx"
+    )
+    assert told == handoff.Handoff(f"{said} wrote a.py", "nothing", "x")
+    assert handoff.parse(OPENED + "## Open work\nnothing").done == said
+    # Each heading has its own words: the sections as ever, the opening no part of them.
+    assert handoff.parse(OPENED + REPORT.replace("none met", "slow")) == handoff.Handoff(
+        "wrote a.py", "its tests", "slow"
+    )
+    # Not of a failed agent, whose first words may be its error; nor made up where none stands.
+    assert handoff.parse(OPENED + "## Done\nx\n## Open work\nnothing", failed=True).done == "x"
+    assert handoff.parse("## Done\nnothing").done == "nothing"
+
+
+def test_a_report_is_asked_to_begin_in_plain_words_and_to_keep_its_facts():
+    asked = handoff.REPORT_PROMPT
+    assert asked.startswith("Begin the report, before anything else, with two or three plain")
+    assert "commands, exit codes, paths" in asked
+    assert [asked.index(f"`## {one}`") for one in handoff.HEADINGS] == sorted(
+        asked.index(f"`## {one}`") for one in handoff.HEADINGS
+    )
+
+
 def test_paths_in_a_task():
     assert handoff.paths_in("fix tests/test_etl.py and etl.py (python 3.11, see docs\\x.md)") == [
         "tests/test_etl.py",
