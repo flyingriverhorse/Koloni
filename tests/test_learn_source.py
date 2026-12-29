@@ -274,6 +274,24 @@ def test_what_an_agent_learns_at_its_own_work_is_stopped_with_that_agent(client,
         knowledge.end(str(docs), made["knowledge"])
 
 
+def test_the_scan_of_the_code_is_not_said_to_be_stopped(client, docs, monkeypatch):
+    # (It goes on in its thread and is kept: Stop would say what is not so.)
+    held = threading.Event()
+    monkeypatch.setattr(learning.code_map, "scan", lambda *_: held.wait(scaled(20)))
+    pid = client.post("/api/projects", json={"root_path": str(docs)}).json()["id"]
+    made = client.post(
+        f"/api/projects/{pid}/knowledge", json={"sources": ["code:"]}, headers=OWN
+    ).json()
+    at, asks = f"/api/knowledge/{made['id']}", {"project_id": pid}
+    try:
+        assert client.post(f"{at}/learn", json=asks, headers=OWN).status_code == 202
+        said = client.post(f"{at}/stop", params=asks, headers=OWN)
+        assert (said.status_code, said.json()["detail"]) == (409, "a scan ends by itself")
+        assert client.get(at, params=asks).json()["state"]["learning"] is True
+    finally:
+        held.set()
+
+
 def test_signs_nobody_sees_are_no_part_of_a_name(make_client, wait_run, docs):
     # (Kept with one, the row could not be shown: the list of sources answered 500 for good.)
     (docs / "docs" / "so­ft.md").write_text("a soft hyphen", encoding="utf-8")

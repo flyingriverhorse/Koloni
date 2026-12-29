@@ -356,8 +356,6 @@ def _held(work, root: str, known: dict) -> asyncio.Task:
 
 def stop(root: str, known: dict) -> bool:
     """The user's Stop of a learning, whoever started it (`start`); whether one was at work. A line
-    of a chat says it by itself (`LearnMixin._learning`).
-    shortcut: a scan of the project's code goes on in its thread and is kept; tell it, as a
-    repository's is told, if scans get long enough to be stopped."""
+    of a chat says it by itself (`LearnMixin._learning`)."""
     task = _learnings.get(knowledge._key(root, known))
     return task is not None and task.cancel()

@@ -1731,8 +1731,8 @@ export interface paths {
         /**
          * Stop Learning
          * @description KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
-         *     guide that was there before stays as it was. 409 where it is not learning, or an agent is
-         *     learning it at its own work.
+         *     guide that was there before stays as it was. 409 where it is not learning, an agent is
+         *     learning it at its own work, or it is the scan of the project's code.
          */
         post: operations["stop_learning_api_knowledge__knowledge_id__stop_post"];
         delete?: never;

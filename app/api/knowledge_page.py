@@ -412,10 +412,12 @@ async def stop_learning(
     knowledge_id: str, project_id: str, session: Session = Depends(get_session)
 ):
     """KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
-    guide that was there before stays as it was. 409 where it is not learning, or an agent is
-    learning it at its own work."""
+    guide that was there before stays as it was. 409 where it is not learning, an agent is
+    learning it at its own work, or it is the scan of the project's code."""
     project = project_of(session, project_id)
     known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
+    if knowledge.is_code(known):  # (its thread goes on, and what it writes is kept)
+        raise HTTPException(409, "a scan ends by itself")
     if stop(project.root_path, known):
         return
     if knowledge.learning(project.root_path, known):

@@ -414,6 +414,9 @@ test('a learning is stopped where it was started, and a refusal is said', async 
   const stop = within(panel('MLflow')).getByRole('button', { name: 'Stop' })
   // (What learning would cost is not beside it.)
   expect(panel('MLflow')).not.toHaveTextContent('paid per token')
+  // (The second click of a double one on Learn, whose place it took, is no Stop.)
+  fireEvent.click(stop, { detail: 2 })
+  expect(props.onStop).not.toHaveBeenCalled()
   props.onStop.mockRejectedValueOnce(new ApiError(409, 'it is not learning any more'))
   await userEvent.click(stop)
   expect(await screen.findByRole('alert')).toHaveTextContent('it is not learning any more')
@@ -426,6 +429,10 @@ test('a learning is stopped where it was started, and a refusal is said', async 
   props.again({ items: [item('k3', 'Stripe', 'https://stripe.com', { ...UNLEARNED, learning: true })] })
   await press('Stop')
   expect(await screen.findByText('Stopped by you.')).toBeInTheDocument()
+  // A scan of the code takes no model and ends by itself: it has none.
+  props.again({ items: [item('k7', 'Code', 'code:', { learning: true })] })
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Scan again' })).toBeDisabled()
 })
 
 test('the guide opens a part under its heading, and a section kept in its own file when it is opened', async () => {

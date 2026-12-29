@@ -246,6 +246,45 @@ function Settings({
 
 type Unfolded = 'settings' | 'copy' | null
 
+/** Learn, and Stop while it learns: one button, so that the focus stays on it. A scan of the code ends by itself. */
+function LearnOrStop({
+  item,
+  calls,
+  busy,
+  onLearn,
+  onStop,
+}: {
+  item: KnowledgeItem
+  calls: boolean
+  busy: boolean
+  onLearn: () => void
+  onStop: () => void
+}) {
+  if (!item.state.learning || isCode(item.knowledge))
+    return (
+      <button
+        type="button"
+        className={calls ? 'btn btn-primary' : 'link-btn'}
+        disabled={busy || item.state.learning}
+        onClick={onLearn}
+      >
+        {learnWords(item)}
+      </button>
+    )
+  return (
+    <button
+      type="button"
+      className="btn"
+      disabled={busy}
+      title="It is learned no more; a guide that was there before stays as it was"
+      // (Not the second click of a double one on Learn.)
+      onClick={event => event.detail < 2 && onStop()}
+    >
+      Stop
+    </button>
+  )
+}
+
 /** What can be done with it, in one line over its name. */
 function Does({
   item,
@@ -283,16 +322,7 @@ function Does({
   const cost = costLine(item.state)
   return (
     <div className="source-does">
-      {/* (One button, so that the focus stays on it.) */}
-      <button
-        type="button"
-        className={calls ? 'btn btn-primary' : learning ? 'btn' : 'link-btn'}
-        disabled={busy}
-        title={learning ? 'It is learned no more; a guide that was there before stays as it was' : undefined}
-        onClick={learning ? onStop : onLearn}
-      >
-        {learning ? 'Stop' : learnWords(item)}
-      </button>
+      <LearnOrStop item={item} calls={calls} busy={busy} onLearn={onLearn} onStop={onStop} />
       {cost && !learning && <span className="muted source-cost">{cost}</span>}
       {!isCode(item.knowledge) && link('settings', 'Settings')}
       {copies && link('copy', 'Copy to a project')}
