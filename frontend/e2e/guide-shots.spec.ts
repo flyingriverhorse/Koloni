@@ -209,7 +209,11 @@ test('First steps: Claude Code is ready, a folder is next', async ({ page, reque
   const makeDefault = async (id: string) =>
     expect((await request.post(`/api/providers/${id}/default`, { headers: OWN })).ok()).toBe(true)
   await makeDefault(claude.id)
+  const plan = readFileSync(CLAUDE_PLAN, 'utf8')
   try {
+    // (Its own list, as measured: the model it runs by itself, and one more.)
+    const models = [{ value: 'default', resolvedModel: 'claude-opus-5-5' }, { value: 'haiku' }]
+    writeFileSync(CLAUDE_PLAN, JSON.stringify({ ...JSON.parse(plan), models }))
     await page.addInitScript(() => localStorage.removeItem('koloni-first-steps'))
     // (Where a new folder would be made is this computer's own.)
     await page.route(
@@ -222,8 +226,10 @@ test('First steps: Claude Code is ready, a folder is next', async ({ page, reque
     await page.goto(LINK)
     const steps = page.getByRole('region', { name: 'First steps' })
     await expect(steps.getByRole('button', { name: 'Make me an empty one' })).toBeVisible({ timeout: 20_000 })
+    await expect(steps.getByText('claude-opus-5-5')).toBeVisible({ timeout: 20_000 })
     await cropped(page, 'first-steps', [steps], 8)
   } finally {
+    writeFileSync(CLAUDE_PLAN, plan)
     await makeDefault(local.id)
     await request.delete(`/api/providers/${claude.id}`, { headers: OWN })
   }

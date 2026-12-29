@@ -73,7 +73,7 @@ step says what it found:
 
     Once it is ready, a button at the top of the **Models** page leads on: **Now choose a folder**.
 
-![First steps on the canvas: Claude Code is ready, new chats run on it with your own plan, with Change beside it; under it Where should the work happen?, with Choose a folder and Make me an empty one](../images/first-steps.png)
+![First steps on the canvas: Claude Code is ready, new chats run on claude-opus-5-5 with your own plan, with Change beside it and Use something else; under it Where should the work happen?, with Choose a folder and Make me an empty one](../images/first-steps.png)
 
 *First steps, where Claude Code is ready.*
 

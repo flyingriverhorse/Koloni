@@ -309,7 +309,10 @@ test('on a new install a chat with no model named runs the list’s strongest on
       onSave={vi.fn()}
     />,
   )
-  expect(screen.getByRole('button', { name: 'Model: Claude Code’s own default (claude-opus-5-5)' })).toBeInTheDocument()
+  // (Its name first, as any model's: a narrow line cuts the end.)
+  expect(screen.getByRole('button', { name: 'Model: Claude Code’s own default (claude-opus-5-5)' })).toHaveTextContent(
+    /^claude-opus-5-5 · Claude Code$/,
+  )
 })
 
 test('a small model picked for the chat has one quiet line beside it, and is saved all the same', async () => {

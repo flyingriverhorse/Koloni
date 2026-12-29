@@ -404,7 +404,12 @@ export function ModelPicker({
         onClick={toggle}
       >
         <Cpu size={13} />
-        <ButtonLabel provider={used?.name} model={usedModel} rest={rest} picked={lastPick} />
+        <ButtonLabel
+          provider={used?.name}
+          model={usedModel ?? used?.own_default ?? null}
+          rest={rest}
+          picked={lastPick}
+        />
       </button>
       {open && pickForm()}
     </div>
