@@ -540,6 +540,78 @@ def test_nor_of_the_users_untracked_file_the_branch_began_with(judging, wait_run
     assert HERE not in prompt
 
 
+ITS_COPY = made_here.IN_OWN.split("{said}")[0]
+OUT = "may lead out of that copy"
+# The line refused live (29 Dec 2026): its names are read by nobody but the shell.
+UPLOAD = (
+    "$f = Join-Path (Get-Location) 'before'; $t = Get-ChildItem -LiteralPath $f -Force | "
+    "Where-Object { $_.Name -like 'app*' }; $t | ForEach-Object { Remove-Item -LiteralPath "
+    "$_.FullName }"
+)
+
+
+def own_of(prompt):
+    return [one for one in prompt.splitlines() if one.startswith(f"- {ITS_COPY}")]
+
+
+@needs_git
+def test_a_delete_whose_names_are_not_read_is_told_to_be_in_the_agents_own_copy(
+    judging, wait_run, own_git
+):
+    prompt = by_coder(judging, wait_run, own_git, [Script([], writes=BEFORE)], UPLOAD)
+    (told,) = own_of(prompt)
+    assert '"koloni/' in told and '["before/app.js", "before/index.html"]' in told
+    assert OUT in told and risk_judge.GUIDANCE["copy"] in prompt
+    assert "KOLONİ could not read where these lead" in prompt
+    assert HERE not in prompt and risk_judge.GUIDANCE["made"] not in prompt
+
+
+@needs_git
+@pytest.mark.parametrize(
+    "line",
+    [
+        "$up = '..\\..\\..\\..'; Remove-Item -Recurse -Force $up/src",
+        "$v = '.venv'; Remove-Item -Recurse -Force $v/Lib",
+    ],
+)
+def test_one_that_does_lead_out_is_not_vouched_for(judging, wait_run, own_git, line):
+    """Up into the user's folder, or through the link to their .venv: still not read, and said."""
+    (own_git / ".gitignore").write_text(".venv/\n")
+    (own_git / ".venv" / "Lib").mkdir(parents=True)
+    (own_git / ".venv" / "Lib" / "x.py").write_text("1\n")
+    prompt = by_coder(judging, wait_run, own_git, [Script([])], line)
+    (told,) = own_of(prompt)
+    assert OUT in told and '["none"]' in told and ".venv/" not in told
+    assert "KOLONİ could not read where these lead" in prompt
+    assert HERE not in prompt and risk_judge.GUIDANCE["made"] not in prompt
+
+
+@needs_git
+def test_nothing_of_a_copy_for_a_line_in_the_project_nor_one_that_deletes_nothing(
+    judging, wait_run, own_git
+):
+    sources(own_git)
+    _snap, judge, _ = in_chat(judging, wait_run, own_git, [cmd("$f = 'src'; rm -r $f")])
+    assert not own_of(asked_of(judge)[-1])
+    root = own_git / ".koloni" / "worktrees" / "c1" / "a1" / "tree"
+    git(own_git, "worktree", "add", "-q", "-b", "koloni/x", str(root))
+    start = ("main", git(own_git, "rev-parse", "HEAD"))
+    copy = SimpleNamespace(
+        project=own_git, root=root, branch="koloni/x", snapshot_sha=None, start=start, brought=()
+    )
+    copy.brought = ("given.db",)
+    for name in ("given.db", "new.txt", "theirs.txt"):
+        (root / name).write_text("x\n")
+    (own_git / "theirs.txt").write_text("the user's\n")
+    ((_kind, told),) = made_here.in_own(copy, root, "rm $x", ".")
+    assert '["new.txt"]' in told
+    assert made_here.in_own(copy, root, "git push", ".") == []
+    assert made_here.in_own(copy, root, "rm $x", str(own_git)) == []
+    assert made_here.in_own(copy, own_git, "rm $x", ".") == []
+    git(root, "switch", "-q", "-c", "other")
+    assert made_here.in_own(copy, root, "rm $x", ".") == []
+
+
 @needs_git
 def test_the_orchestrator_is_told_of_what_came_in_with_an_agents_branch(judging, wait_run, own_git):
     sources(own_git)

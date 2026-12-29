@@ -1235,10 +1235,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
             in_copy = root.resolve() != Path(project.root_path).resolve()
             measure = project.measure_command
         made: dict[str, str] = {}
+        own_copy: list[tuple[str, str]] = []
         if harm and known:
             look = partial(self._made, ctx, root, command, cwd or ".", in_copy)
             made, said = await asyncio.to_thread(_looked, "held", unread, ({}, []), look)
             facts = [*facts, *said]
+            if made or not said:  # (`SINCE_BRANCH` says it is its copy)
+                look = partial(made_here.in_own, self._copy_of(ctx), root, read, cwd or ".")
+                own_copy = await asyncio.to_thread(_looked, "git", unread, [], look)
         plain, path, program, digest, exact = await asyncio.to_thread(
             _looked,
             "program",
@@ -1312,7 +1316,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             earlier,
             links + led,
         )
-        facts = list(dict.fromkeys([*facts, *look, *unread]))
+        # (`own_copy` is not in `key`: a file more there gets no refused line asked anew)
+        facts = list(dict.fromkeys([*facts, *own_copy, *look, *unread]))
         record |= _facts_of(facts)
         settled = self._not_asked(ctx, record, capped=not listed)
         if settled is not None:

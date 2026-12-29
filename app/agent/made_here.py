@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 from app import git
 from app.db.models import FileChange, Message, Run, ToolCall
 from app.db.work_words import sent_into_work
+from app.shell.command_facts import context_fact
+from app.shell.commands import deletes as deletes_files
 from app.shell.commands import only_reads
 from app.toolbox.tools import WRITE_TOOLS
 from app.workspace import MAX_WRITE_BYTES, sha256_text
@@ -41,6 +43,14 @@ SINCE_BRANCH = (
     "KOLONİ looked: this agent works in its own copy of the project, on its own branch. No "
     "file of these names was in the project as that branch began, and the user's folder has none "
     "now (whether one was renamed to it is not looked at): {names}"
+)
+# ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
+# Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
+IN_OWN = (
+    "KOLONİ looked: this line starts in the agent's own copy of the project, on its branch {said}, "
+    "not in the user's folder. Files there that neither the branch began with nor the user's "
+    "folder has (what git ignores is not listed): {names}. A path KOLONİ could not read may lead "
+    "out of that copy, and so may a link in it (.venv, node_modules): into the user's folder too"
 )
 MOST_FILES = 10
 MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not vouched for)
@@ -156,6 +166,31 @@ def since_branch(copy: "Copy | None", root: Path, names: list[str]) -> bool:
         for name in map(_as_one, names)
         for path in had
     )
+
+
+def in_own(copy: "Copy | None", root: Path, command: str, cwd: str) -> list[tuple[str, str]]:
+    """The fact `IN_OWN` of a line that deletes and starts in the worktree of `copy`'s branch; []
+    for any other, or where git does not say. Blocking: git is asked three times."""
+    try:
+        commit = began(copy, root)
+        if copy is None or not copy.branch or not commit or not deletes_files(command):
+            return []
+        (root / cwd).resolve().relative_to(copy.root.resolve())
+        git._on(copy.root, copy.branch)  # (an agent may have switched it)
+        had = {_as_one(path) for path in (*git.paths_at(copy.project, commit), *copy.brought)}
+        there = git.listed(copy.root)
+    except (git.Refused, OSError, ValueError, RuntimeError):
+        return []
+    if there is None:
+        return []
+    new = [
+        path
+        for path in there
+        if _as_one(path) not in had
+        and os.path.lexists(copy.root / path)
+        and not os.path.lexists(copy.project / path)
+    ]
+    return [context_fact("copy", IN_OWN, copy.branch, new or ["none"])]
 
 
 def on_record(

@@ -5159,6 +5159,12 @@ def _reasons(command: str, instructions: bool) -> Iterator[str]:
             yield said or ("" if _only_fetches(words) else _sends(words))
 
 
+def deletes(command: str) -> bool:
+    """Whether a part of a line deletes files, as far as `harms` reads it."""
+    reasons = (said for line in _readings(command) for said in _reasons(line, False))
+    return any(said.startswith("Deletes") for said in reasons)
+
+
 HarmClass = Literal["", "soft", "always"]
 # What a check of the user's own words may let run - any other sentence (one added
 # later too, and a git remote's branches overwritten or deleted) is asked at every level.

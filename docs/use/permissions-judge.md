@@ -61,7 +61,9 @@ shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agen
 at. KOLONİ tells the judge that a file is such a one only where its record is sure: agents made it with KOLONİ's own file
 tools since your last message, and nobody else wrote into it; or they came into the project with an agent's work since
 then. To a sub-agent on its own branch it also says which names no file had in the project as that branch began, and none
-has in your folder now. It does not look whether the agent renamed a file to such a name. A file you asked for is not one of these.
+has in your folder now. It does not look whether the agent renamed a file to such a name. Of any other line that deletes there,
+also one whose paths it cannot read, it says that the line starts in the agent's own copy, not in your folder, and which files are new in
+that copy; and that such a path may still lead out of it. A file you asked for is not one of these.
 
 One delete outside the project is fine though you did not ask for it: clearing a single folder of its own name under the
 computer's temp folder (`/tmp/shop-try`), to put a trial copy of the app there. Clearing the temp folder itself, or all that
