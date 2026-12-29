@@ -163,3 +163,63 @@ def test_with_a_start_not_known_the_git_tool_works_and_sends_nothing(
     # (a push of an agent's from its branch's worktree asks for the project's start too)
     assert project_moved(repo, None) == NOT_READ_AT_START
     assert [status for _line, status, *_ in commands(client)] == ["refused"]
+
+
+def test_no_start_read_a_push_is_refused_at_once_and_looks_at_nothing(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    slow,
+):
+    """Its answer is fixed: "try again" would send the model round in circles, a look at a time."""
+    looks = slow(1000)
+    steps = acts({"action": "push"}, {"action": "pull_request", "title": "x"})
+    client, _model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    said = [one["result"] for one in snap["tool_calls"]]
+    assert len(said) == 2 and all(NOT_READ_AT_START in one for one in said), said
+    assert looks == [None, None]  # (the turn's start's own)
+
+
+def test_an_agent_with_no_branch_named_waits_for_one_later_look_a_turn(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    slow,
+):
+    looks = slow(1000)
+    plain = {"role": "Coder", "task": "x"}
+    lead = [
+        step(call("spawn_agent", plain, "s1")),
+        step(call("spawn_agent", plain, "s2")),
+        step(call("spawn_agent", {**plain, "on_branch": "fix"}, "s3")),
+        step(call("git", {"action": "status"}, "g4")),
+        text("done"),
+    ]
+    steps = {"Lead": lead, "Coder": [text("A done"), text("B done")]}
+    client, _model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    said = {one["id"]: one["result"] for one in snap["tool_calls"]}
+    assert len(said) == 4, said
+    later = [one for one in looks if one == lead_tools_mixin.LOOK_AGAIN_SECONDS]
+    # The first agent's, none for the second, then the named branch's and the git tool's.
+    assert len(later) == 3, (looks, said)
+
+
+def test_github_not_known_in_time_takes_nothing_of_the_later_look_back(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    slow,
+    monkeypatch,
+):
+    slow(2)
+
+    def late(_root):
+        raise git.NotInTime
+
+    monkeypatch.setattr(lead_tools_mixin, "_on_github", late)
+    steps = acts({"action": "status"})
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id, timeout=LONG)
+    assert told(model, 1).startswith("On main"), told(model, 1)

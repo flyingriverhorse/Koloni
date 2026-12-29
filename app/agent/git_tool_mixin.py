@@ -465,6 +465,8 @@ class GitToolMixin:
         action = args.get("action")
         if action not in ACTIONS:
             raise ToolError(f"action: one of {', '.join(ACTIONS)}")
+        if action in ("push", "pull_request"):
+            self._git_root(ctx, action)  # (with no start read, no later look opens it: none waited)
         if not await self._git_look_again(ctx):
             raise ToolError(NOT_IN_TIME.format(what="the git tool"))
         if action == "pr_comments":

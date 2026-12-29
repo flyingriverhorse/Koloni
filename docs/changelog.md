@@ -24,7 +24,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
-- **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer it still pushes nothing itself: ask for the push in a new message.
+- **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer nothing goes out by a push command or its git tool, as before: ask for the push in a new message.
 
 ## [0.2.4] - 2026-12-29
 

@@ -682,12 +682,12 @@ def test_stop_while_git_is_looked_at_ends_the_turn_and_the_next_one_starts(
     entered, release, seen = threading.Event(), threading.Event(), []
     real = git.looked
 
-    def looked(project):
+    def looked(project, *seconds):
         seen.append(project)
         if len(seen) == held_at:  # 1: as the turn starts; 2: at its end
             entered.set()
             release.wait(10)
-        return real(project)
+        return real(project, *seconds)
 
     monkeypatch.setattr(git, "looked", looked)
     client, cid, (first, second) = start_two(make_client, repo, [text("first"), text("second")])

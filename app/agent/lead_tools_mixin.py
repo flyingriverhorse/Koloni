@@ -139,6 +139,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         # while not known, then what a later look read (`_git_look_again`; {}: no repository). Never
         # the turn's start: what a push and the turn's end are compared with is `_git_at` alone.
         self._git_late: dict[str, dict | None] = {}
+        # The turns a later look ran out of time in too: an agent no branch is named for waits for
+        # no other (`_spawn_where`).
+        self._git_still_slow: set[str] = set()
         self._ci_watch_init()
         self._learn_init()
         self._take_in_init()
@@ -484,11 +487,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             root = Path(ctx.root or ".")
             with contextlib.suppress(git.NotInTime):
                 seen = await asyncio.to_thread(git.looked, root, LOOK_AGAIN_SECONDS)
-                github = seen is not None and await asyncio.to_thread(_on_github, root)
                 # (not where another call read it meanwhile, or the turn is over)
                 if self._git_unread(ctx.run_id):
                     self._git_late[ctx.run_id] = seen or {}
-                    self._on_github[ctx.run_id] = github
+                    # (kept first: this running out of time takes nothing of the look back)
+                    if seen:
+                        self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, root)
+            if self._git_unread(ctx.run_id):
+                self._git_still_slow.add(ctx.run_id)
         return not self._git_unread(ctx.run_id)
 
     async def _read_pr_feedback(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
