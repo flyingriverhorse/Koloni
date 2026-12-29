@@ -39,7 +39,7 @@ It has three tabs:
 - **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
   at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
-  [`/onboarding`](project-page.md#onboarding), `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
+  [`/onboarding`](project-page.md#onboarding), `/best`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
 - **Select text** in an answer, a file or a diff and press **Ask about this**: it is quoted in the box, with its file, lines and commit
   where it has them. Write your question under it and send.
@@ -314,7 +314,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
   one while that was the only step under way, or the only one left for its role. An agent of no step stands
   beside the Orchestrator, and those it opened under it.
-- **Several ways tried in one step** ([Best way](candidates.md)) are lines in its box: four at most, then
+- **Several ways tried in one step** ([Best way](best-way.md)) are lines in its box: four at most, then
   "and 2 more". What was measured stands beside a way, such as "0.2 s". Where your project was measured before them, the first line is
   **Before**, with its value.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.

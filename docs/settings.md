@@ -208,8 +208,8 @@ its [Limits](models/limits.md) tab.
 |---|---|---|
 | **Agents at work, all chats together** | In all of KOLONİ's chats. A new agent waits for a free place. | No limit |
 | **Tokens of one discussion** | A limit for each [discussion](agents/discussions.md#when-it-ends). It counts toward the message's limit too. | No limit |
-| **Ways at most** | How many ways of a [Best way](use/candidates.md) the Orchestrator may open. Each is an agent run. 2 to 5. | 3 |
-| **Rounds at most** | How many rounds a [Best way](use/candidates.md#evolve) runs, the first one too. 1 to 6. | 4 |
+| **Ways at most** | How many ways of a [Best way](use/best-way.md) the Orchestrator may open. Each is an agent run. 2 to 5. | 3 |
+| **Rounds at most** | How many rounds a [Best way](use/best-way.md#another-round) runs, the first one too. 1 to 6. | 4 |
 | **Stuck after** | A background agent that moves nothing for this long is told once, then stopped. Its work is kept. 5 to 1,440 minutes. | 30 |
 | **A background agent runs at most** | A last resort: a background agent is stopped after this long however it goes. Its work is kept. 1 to 72 hours. Empty: no limit. | 8 |
 

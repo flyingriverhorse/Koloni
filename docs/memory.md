@@ -155,7 +155,7 @@ only today, is not kept. No card asks you. The chat says **Learned: …**, with 
 - What was tried, when it holds and what would change it can stand behind the sentence.
 - KOLONİ adds its own record of that answer: the last test run before it and how it ended, and the files changed. The
   agent does not write that part. A long command stands on one line; press it to see the whole.
-- After a [Best way](use/candidates.md) the Orchestrator writes one sentence on what was tried and what came
+- After a [Best way](use/best-way.md) the Orchestrator writes one sentence on what was tried and what came
   out. Under it stand the ways, from KOLONİ's own record: what was measured of each, what it changed and its branch. A
   way that was stopped, failed or changed nothing says so.
 - A newer sentence of an agent on the same subject replaces the older one. An agent never replaces a sentence of yours: its own stands
