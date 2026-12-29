@@ -1,6 +1,6 @@
 """One look-up tool, recall, for every agent whose role has it: the project's memory and earlier
-turns, then the pages of what the project has learned and KOLONİ's scan of its code (0.2.4; till
-then a second tool, lookup, for a role that was given a knowledge)."""
+turns, then the pages of what the project has learned and the code of a learned repository (0.2.4;
+till then a second tool, lookup, for a role that was given a knowledge)."""
 
 import json
 
@@ -8,10 +8,10 @@ import pytest
 
 from app import memory as kept
 from app.db.models import Agent, Flag, ToolCall
-from app.memory import code_map, knowledge, knows
+from app.memory import knowledge, knows
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_code_knowledge import CODE, _project
+from tests.test_code_map import KEPT, LIB, _project, _scan
 from tests.test_knowledge_told import PRICES, add, again, lay, told_of
 from tests.test_spawn import begin, call, spawn, step
 
@@ -29,39 +29,33 @@ def told_and_found(client, model, wait_run, project_dir, who="Coder"):
     return model.calls_of[who][0][0]["content"], found, snap
 
 
-def test_recall_gives_any_agent_the_pages_and_the_scan_of_the_code(
+def test_recall_gives_any_agent_the_pages_and_the_code_of_a_repository(
     make_client, wait_run, project_dir
 ):
     lay(project_dir)
-    code_map.scan(_project(project_dir), CODE)
+    _scan(_project(project_dir))
+    (project_dir / ".koloni" / KEPT).with_name("guide.md").write_text("Lib", encoding="utf-8")
     asks = [look("what does a page cost in lira", "k1"), look("who calls `foo`", "k2")]
     client, model = make_client(
         {"Lead": [spawn("Coder", "price it"), text("done")], "Coder": [*asks, text("priced")]}
     )
     add(client, project_dir)
-    add(client, project_dir, CODE)
+    add(client, project_dir, LIB)
     told, (price, callers), _snap = told_and_found(client, model, wait_run, project_dir)
-    assert knows.PAGES + knows.RECALLS + knows.RECALLS_CODE in told
+    assert knows.PAGES + knows.RECALLS in told
     assert price.startswith(kept.NOTHING) and knows.LOOKED in price
     assert f"Prices · {told_of(project_dir)}/pages/0001.md:2\nA page: 7 lira." in price
     assert "`foo` is defined at pkg/util.py:4\ncallers 1: pkg/main.py:6" in callers
 
 
-@pytest.mark.parametrize("code", [True, False])
-def test_an_agent_is_told_of_recall_and_the_scan_only_where_it_has_them(
-    make_client, wait_run, project_dir, code
-):
+def test_an_agent_is_told_of_recall_only_where_it_has_it(make_client, wait_run, project_dir):
     lay(project_dir)
-    if code:
-        code_map.scan(_project(project_dir), CODE)
     names = {"Reader": ["read_file"], "Asker": ["read_file", "recall"]}
     lead = [spawn(name, "price it", name) for name in names]
     client, model = make_client(
         {"Lead": [*lead, text("done")], **{name: [text("priced")] for name in names}}
     )
     add(client, project_dir)
-    if code:
-        add(client, project_dir, CODE)
     for name, tools in names.items():
         body = {"name": name, "description": "", "tools": tools}
         assert client.post("/api/roles", headers=OWN, json=body).status_code == 201
@@ -69,7 +63,7 @@ def test_an_agent_is_told_of_recall_and_the_scan_only_where_it_has_them(
     wait_run(client, cid, run_id)
     reader, asker = (model.calls_of[name][0][0]["content"] for name in names)
     assert knows.PAGES in reader and "recall" not in reader.split(knows.PAGES)[1]
-    assert knows.PAGES + knows.RECALLS in asker and (knows.RECALLS_CODE in asker) == code
+    assert knows.PAGES + knows.RECALLS in asker
 
 
 def test_orders_in_a_learned_page_warn_the_user(make_client, wait_run, project_dir):
@@ -201,18 +195,18 @@ def test_a_name_of_the_code_is_looked_up_where_it_is_written_as_code(project_dir
         body + "class Shop:\n    def name(self):\n        pass\n\n\nclass HTTPName:\n    pass\n",
         encoding="utf-8",
     )
-    code_map.scan(root, CODE)
-    assert ("is defined at shop.py" in knows.looked_up(root, [CODE], asked)) == found
-    assert "`name` is defined at shop.py" in knows.looked_up(root, [CODE], "the name", "Code")
+    _scan(root)
+    assert ("is defined at shop.py" in knows.looked_up(root, [LIB], asked)) == found
+    assert "`name` is defined at shop.py" in knows.looked_up(root, [LIB], "the name", "Lib")
 
 
 def test_a_name_of_the_code_asked_for_is_not_crowded_out_by_pages(project_dir):
-    known = [CODE]
+    known = [LIB]
     for at in range(4):
         lay(project_dir, f"topic-{at}", page="# 1\n`send`: a message, as the stream ends.\n--")
         known.append({"topic": f"Topic {at}", "sources": ["a.md"]})
     root = _project(project_dir)
-    code_map.scan(root, CODE)
+    _scan(root)
     found = knows.looked_up(root, known, "who calls `foo` as a message is sent in the stream")
     assert "`foo` is defined at pkg/util.py:4" in found and found.count("Topic ") == 2
 

@@ -209,14 +209,11 @@ export function Comb({
   cells,
   chosen,
   onChoose,
-  empty,
 }: {
-  /** The oldest first: it stands in the middle, so a new one moves none. */
+  /** The oldest first: it stands in the middle, so a new one moves none. None: the comb says so. */
   cells: CombCell[]
-  chosen: string
+  chosen: string | null
   onChoose: (id: string) => void
-  /** No source at all yet: said in the comb. */
-  empty: boolean
 }) {
   const pile = useRef<HTMLDivElement>(null)
   const size = sizeOf(cells.length)
@@ -323,7 +320,7 @@ export function Comb({
           ))}
         </div>
       </div>
-      {empty ? (
+      {cells.length === 0 ? (
         <p className="source-none">
           <b>Nothing learned yet</b>
           Write a site or a folder above, or say it in a chat.

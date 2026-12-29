@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { errorText, overWhat } from '../api/client'
+import { overWhat } from '../api/client'
 import type { KnowledgeIn, KnowledgeItem } from '../api/types'
 import { Comb, type CombCell } from './Comb'
 import { standingOf } from './fresh'
-import { CODE, isCode, kindOf } from './kind'
+import { kindOf } from './kind'
 import { LearnBox } from './LearnBox'
 import { type PanelActions, SourcePanel } from './SourcePanel'
 import { type Changed, keepLimits, ownOf } from './SourceSettings'
@@ -22,17 +22,6 @@ interface Props extends PanelActions {
   onLearn(knowledgeId: string, overBudget?: boolean): Promise<void>
 }
 
-/** This project's code before it is scanned: a cell like any other, dashed. */
-const NO_CODE: CombCell = {
-  id: CODE,
-  name: 'This project’s code',
-  kind: 'code',
-  standing: 'new',
-  learned: false,
-  said: 'not scanned',
-  label: 'This project’s code, not scanned',
-}
-
 const cellOf = (item: KnowledgeItem): CombCell => ({
   id: item.id,
   name: item.knowledge.topic,
@@ -41,38 +30,6 @@ const cellOf = (item: KnowledgeItem): CombCell => ({
   learned: !!item.state.learned,
   ...cellWords(item),
 })
-
-function CodeNotScanned({ onScan }: { onScan: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
-  const scan = () => {
-    setBusy(true)
-    setRefused(null)
-    onScan()
-      .catch(err => setRefused(errorText(err)))
-      .finally(() => setBusy(false))
-  }
-  return (
-    <article className="source-panel" aria-label="This project’s code">
-      <h3>This project’s code</h3>
-      <p className="muted">Read on this computer, no model</p>
-      <p className="source-why">
-        What each file defines, who calls it and which tests go with it. Agents can look it up here instead of searching
-        the files. The scan is free: no model reads your code for it.
-      </p>
-      <div>
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={scan}>
-          Scan the code
-        </button>
-      </div>
-      {refused && (
-        <p role="alert" className="alert">
-          {refused}
-        </p>
-      )}
-    </article>
-  )
-}
 
 const learningOf = (items: KnowledgeItem[] | null) => (items ?? []).filter(one => one.state.learning).map(one => one.id)
 
@@ -166,14 +123,9 @@ export function KnowledgePage({ items, error, picked, onRead, onAdd, onLearn, ..
       throw err
     }
   }
-  const cells = useMemo(() => {
-    const code = items?.find(one => isCode(one.knowledge))
-    const others = items?.filter(one => one !== code) ?? []
-    return [code ? cellOf(code) : NO_CODE, ...others.map(cellOf)]
-  }, [items])
-  const unlearned = cells.every(cell => cell.standing === 'new')
-  // Nothing chosen yet, or what was chosen is gone: the newest - the code where nothing is learned, a free first step.
-  const at = cells.some(cell => cell.id === chosen) ? chosen! : cells.at(unlearned ? 0 : -1)!.id
+  const cells = useMemo(() => (items ?? []).map(cellOf), [items])
+  // Nothing chosen yet, or what was chosen is gone: the newest. None where nothing was ever added.
+  const at = cells.some(cell => cell.id === chosen) ? chosen : (cells.at(-1)?.id ?? null)
   useEffect(() => {
     if (removed.current) two.current?.querySelector<HTMLElement>('.source-cell[aria-pressed="true"]')?.focus()
     removed.current = false
@@ -199,8 +151,8 @@ export function KnowledgePage({ items, error, picked, onRead, onAdd, onLearn, ..
         {ended}
       </p>
       <div ref={two} className="sources-two">
-        <Comb cells={cells} chosen={at} onChoose={choose} empty={items.length === 0} />
-        {item ? (
+        <Comb cells={cells} chosen={at} onChoose={choose} />
+        {item && (
           // (Anew for each source: it starts at its top.)
           <SourcePanel
             key={item.id}
@@ -211,8 +163,6 @@ export function KnowledgePage({ items, error, picked, onRead, onAdd, onLearn, ..
             {...actions}
             onDelete={remove}
           />
-        ) : (
-          <CodeNotScanned onScan={() => learnNew(CODE, {})} />
         )}
       </div>
     </div>

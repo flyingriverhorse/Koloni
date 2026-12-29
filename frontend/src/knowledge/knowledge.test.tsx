@@ -108,7 +108,7 @@ test('the rail has no Knowledge: its sources are Memory’s third part, the Memo
   expect(screen.getByRole('tab', { name: 'Sources 1 may be old' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('every source is a cell that says its name and how it stands, the code in the middle, the others by their age', () => {
+test('every source is a cell that says its name and how it stands, the oldest in the middle', () => {
   const props = page({
     items: [
       MLFLOW,
@@ -120,7 +120,6 @@ test('every source is a cell that says its name and how it stands, the code in t
   })
   const names = () => cells().map(one => one.getAttribute('aria-label'))
   expect(names()).toEqual([
-    'This project’s code, not scanned',
     'MLflow, 2 pages, learned',
     'notes, changed',
     'Stripe, being read',
@@ -136,22 +135,25 @@ test('every source is a cell that says its name and how it stands, the code in t
   expect(cell(/^Stripe/).querySelector('.source-honey')).toBeNull()
   expect(cell(/^Stripe/).querySelector('.bee')).not.toBeNull()
   expect(cell(/^MLflow/).querySelector('.source-honey')).not.toBeNull()
-  // The code scanned takes the cell that was its own: none moves.
-  const code = item('k7', "This project's code", 'code:')
+  // A new one takes the comb's edge: none moves.
   const before = cells().map(one => one.style.left + one.style.top)
-  props.again({ items: [...props.items!, code] })
-  expect(names()[0]).toBe("This project's code, 2 files, learned")
-  expect(cells().map(one => one.style.left + one.style.top)).toEqual(before)
+  props.again({ items: [...props.items!, item('k7', 'Tax', 'docs/tax.md')] })
+  expect(names().at(-1)).toBe('Tax, 2 pages, learned')
+  expect(cells().map(one => one.style.left + one.style.top)).toEqual([...before, expect.any(String)])
   // The tab counts those that may be old.
   expect([MLFLOW, NOTES].filter(one => mayBeOld(one.state))).toEqual([NOTES])
 })
 
-test('nothing learned yet: the comb says so, and beside it the code is offered, free', async () => {
+test('nothing learned yet: the comb says so, with no cell and nothing beside it, and the box learns the first', async () => {
   const props = page({ items: [] })
   expect(screen.getByText('Nothing learned yet')).toBeInTheDocument()
-  expect(panel('This project’s code')).toHaveTextContent('The scan is free: no model reads your code')
-  await press('Scan the code')
-  expect(props.onAdd).toHaveBeenCalledWith(typed('code:'))
+  expect(within(comb()).queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(where()).toBe('translate(0px, 0px) scale(1)')
+  await userEvent.type(box(), '.')
+  expect(box()).toHaveAccessibleDescription('A file or folder of this project, it is only read')
+  await press('Learn')
+  expect(props.onAdd).toHaveBeenCalledWith(typed('.'))
   expect(props.onLearn).toHaveBeenCalledWith('k3')
   // With a source there it says so of itself: nothing lies over the cells.
   props.again({ items: [item('k6', 'Kargo', 'research: kargo', UNLEARNED)] })
@@ -288,24 +290,24 @@ test('a pull ends where no button is held any more, though its end was not seen;
 })
 
 test('the comb is one stop of the Tab key; the arrows go from cell to cell, and Enter chooses', async () => {
-  page()
+  page({ items: [MLFLOW, item('k6', 'Kargo', 'research: kargo', UNLEARNED), NOTES] })
   const stops = () => cells().filter(one => one.tabIndex === 0)
   // (The chosen one.)
   expect(stops()).toEqual([cell(/^notes/)])
   screen.getByRole('button', { name: 'Closer' }).focus()
   await userEvent.tab({ shift: true })
   expect(cell(/^notes/)).toHaveFocus()
-  // The code stands in the middle, MLflow over it on the left, notes over it on the right.
+  // MLflow stands in the middle, Kargo over it on the left, notes over it on the right.
   await userEvent.keyboard('{ArrowLeft}')
-  expect(cell(/^MLflow/)).toHaveFocus()
-  expect(stops()).toEqual([cell(/^MLflow/)])
+  expect(cell(/^Kargo/)).toHaveFocus()
+  expect(stops()).toEqual([cell(/^Kargo/)])
   await userEvent.keyboard('{ArrowDown}')
-  expect(cell(/project’s code/)).toHaveFocus()
+  expect(cell(/^MLflow/)).toHaveFocus()
   // (Nothing lies further that way: the focus stays.)
   await userEvent.keyboard('{ArrowDown}')
-  expect(cell(/project’s code/)).toHaveFocus()
+  expect(cell(/^MLflow/)).toHaveFocus()
   expect(panel('notes')).toBeInTheDocument()
-  await userEvent.keyboard('{ArrowUp}{Enter}')
+  await userEvent.keyboard('{Enter}')
   expect(panel('MLflow')).toBeInTheDocument()
   // Left, the chosen one is the stop again.
   await userEvent.keyboard('{ArrowRight}')
@@ -436,10 +438,6 @@ test('a learning is stopped where it was started, and a refusal is said', async 
   props.again({ items: [item('k3', 'Stripe', 'https://stripe.com', { ...UNLEARNED, learning: true })] })
   await press('Stop')
   expect(await screen.findByText('Stopped by you.')).toBeInTheDocument()
-  // A scan of the code takes no model and ends by itself: it has none.
-  props.again({ items: [item('k7', 'Code', 'code:', { learning: true })] })
-  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Scan again' })).toBeDisabled()
 })
 
 test('the guide opens a part under its heading, and a section kept in its own file when it is opened', async () => {
@@ -546,20 +544,6 @@ test('a long list shows twelve, then all; a text that is not kept says so; one f
   })
 })
 
-test('the code’s files open from the project itself', async () => {
-  const code = item('k1', "This project's code", 'code:', {
-    learned: { ...LEARNED.learned!, symbols: 12, pages: [read('src/price.py')] },
-  })
-  const props = page({ items: [code], onPages: vi.fn().mockResolvedValue([{ at: 0, title: null }]) })
-  expect(panel("This project's code")).toHaveTextContent('1 file, scanned today')
-  expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
-  await userEvent.click(screen.getByRole('tab', { name: 'Files 1' }))
-  await press('src/price.py')
-  expect(props.onReadFile).toHaveBeenCalledWith('src/price.py')
-  expect(await screen.findByText('def price(): ...')).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: 'Open the original' })).toBeNull()
-})
-
 test('it answers a question, who answers said before it is asked; where none can, why', async () => {
   const props = page({ items: [MLFLOW] })
   const ask = () => screen.getByRole('textbox', { name: 'Ask it something' })
@@ -604,10 +588,6 @@ test('the box names a model that is paid per token before Learn, and says nothin
   expect(box()).not.toHaveAccessibleDescription(/paid/)
   await userEvent.selectOptions(model, 'DeepSeek · astra')
   expect(box()).toHaveAccessibleDescription(/DeepSeek · astra writes the guide, paid per token\.$/)
-  // (A scan asks no model.)
-  await userEvent.clear(box())
-  await userEvent.type(box(), 'code:')
-  expect(box()).not.toHaveAccessibleDescription(/paid/)
   vi.unstubAllGlobals()
 })
 
