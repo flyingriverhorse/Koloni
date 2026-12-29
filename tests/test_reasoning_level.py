@@ -476,34 +476,59 @@ def test_the_openers_pick_stays_on_the_record_beside_the_level_really_sent(
 
 
 @pytest.mark.parametrize(
-    ("role_levels", "efforts", "sent", "note"),
+    ("role", "role_levels", "efforts", "sent", "note"),
     [
         (
+            "Coder",
             {},
             ("off", *LEVELS),
             "medium",
             "Thinking Medium, KOLONİ's default for Auto (the opener gave no level).",
         ),
         (
+            "Coder",
             {"max_effort": "low"},
             ("off", *LEVELS),
             "low",  # (under the role's most)
             "Thinking Low, KOLONİ's default for Auto (the opener gave no level).",
         ),
-        ({"max_effort": "off"}, ("off", *LEVELS), "off", "Thinking Off (the role's most)."),
         (
+            "Tester",  # (a role that checks: at Medium a small model stopped half way)
+            {},
+            ("off", *LEVELS),
+            "high",
+            "Thinking High, KOLONİ's default for Auto (the opener gave no level).",
+        ),
+        (
+            "Tester",
+            {"max_effort": "low"},
+            ("off", *LEVELS),
+            "low",
+            "Thinking Low, KOLONİ's default for Auto (the opener gave no level).",
+        ),
+        (
+            "Coder",
+            {"max_effort": "off"},
+            ("off", *LEVELS),
+            "off",
+            "Thinking Off (the role's most).",
+        ),
+        (
+            "Coder",
             {},
             None,
             None,  # (a model that takes no levels: nothing is sent, and said so)
             "KOLONİ's default for Auto, Medium: its model takes no levels: none is sent.",
         ),
-        ({"effort": "high"}, ("off", *LEVELS), "high", None),  # a start level: as before
+        ("Coder", {"effort": "high"}, ("off", *LEVELS), "high", None),  # a start level: as before
+        ("Tester", {"effort": "low"}, ("off", *LEVELS), "low", None),
     ],
 )
-def test_auto_with_no_level_from_the_opener_gets_medium_and_says_so(
+def test_auto_with_no_level_from_the_opener_gets_koloni_s_own_and_says_so(
     leveled,
     wait_run,
     project_dir,
+    role,
     role_levels,
     efforts,
     sent,
@@ -512,16 +537,16 @@ def test_auto_with_no_level_from_the_opener_gets_medium_and_says_so(
     """B-402 (live): Copilot and Codex openers gave no effort, and an Auto role's sub-agent ran
     with no level and nothing on its record."""
     client, model = leveled(
-        {"Lead": [spawn("Coder"), text("done")], "Coder": [text("fixed")]}, efforts=efforts
+        {"Lead": [spawn(role), text("done")], role: [text("fixed")]}, efforts=efforts
     )
     if role_levels:
-        set_role(client, "Coder", **role_levels)
+        set_role(client, role, **role_levels)
     cid = ran(client, wait_run, project_dir)
-    assert model.levels["Coder"] == [sent]
-    (coder,) = [
+    assert model.levels[role] == [sent]
+    (child,) = [
         a for a in client.get(f"/api/conversations/{cid}").json()["agents"] if a["depth"] > 0
     ]
-    assert (coder["effort"], coder["effort_note"]) == (sent, note)
+    assert (child["effort"], child["effort_note"]) == (sent, note)
 
 
 @pytest.mark.parametrize(

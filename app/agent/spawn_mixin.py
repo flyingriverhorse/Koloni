@@ -227,6 +227,11 @@ AUTO_MOST = "high"
 # Auto's level where the opener gives none (seen live: Copilot and Codex openers gave none),
 # under the role's most as any pick is (`capped_effort`).
 AUTO_START = "medium"
+# ...and for a role that checks (`Role.kind`): measured 29 Dec 2026, a Tester on gpt-6-luna at
+# Medium stopped with at most 1 of 8 cases done, 9 runs of 9; at High it did 3 to 8 of them.
+# Sending no level is no answer: the CLI then uses the user's own setting or the model's
+# default (luna: medium).
+AUTO_START_CHECK = "high"
 
 
 def capped_effort(asked: str | None, role: Role) -> str | None:
@@ -744,7 +749,7 @@ class SpawnMixin(OpenHereMixin):
         # Under Auto (no start level) an opener that gives no level gets KOLONİ's own.
         auto = not asked and role.effort is None
         if auto:
-            effort = capped_effort(AUTO_START, role)
+            effort = capped_effort(AUTO_START_CHECK if role.kind == "check" else AUTO_START, role)
         # Why the tier's model is not its first one, said after the opener's why.
         moved = _then((would.moved if not chosen else None) or "", took) or fell
         said = kept.one_line(why) if why else ""

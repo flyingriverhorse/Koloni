@@ -19,6 +19,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](models/setup-cli.md#the-setup-box)).
+- **Agents**: a Tester or a Reviewer, or a role of your own in **Check**, thinks at High where its level is **Auto** and the Orchestrator picks none. It was Medium, where a small model could stop with most of its cases untested. The Orchestrator is also told to pick High for checking work. Such a check takes longer and uses more of your plan: set the role's **most** lower to avoid that ([docs](agents/roles.md#how-hard-it-thinks)).
 
 ### Fixed
 

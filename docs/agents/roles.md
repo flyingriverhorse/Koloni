@@ -189,7 +189,8 @@ is left for it, it does not open, and the Orchestrator is told what you can do.
 ### How hard it thinks
 
 - **Auto**: the agent that opens it picks a level for each task together with the model, from Low up to the level marked **most** (High unless
-  you move it). Without a pick, KOLONİ sends Medium.
+  you move it). Without a pick, KOLONİ sends High to a role in **Check**, such as the Tester
+  or the Reviewer, and Medium to the others.
 - **One fixed level**: every task gets the level you click.
 
 Struck levels are ones the model does not take; it gets the nearest lower one. The Orchestrator has no **most**, since nobody opens
