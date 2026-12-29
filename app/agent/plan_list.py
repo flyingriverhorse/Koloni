@@ -105,6 +105,26 @@ def _same(words: str) -> str:
     return " ".join(words.casefold().split()).rstrip(".")
 
 
+def _known(steps: list[dict], was: dict[int, dict]) -> list[int | None]:
+    """Of each step the number of the known one with its words: of several the one of its number,
+    else the first left. None: no such one."""
+    ids: list[int | None] = [None] * len(steps)
+    for by_number in (True, False):
+        for at, one in enumerate(steps):
+            if ids[at] is None and one["step"]:
+                ids[at] = next(
+                    (
+                        own
+                        for own, old in was.items()
+                        if own not in ids
+                        and _same(old["step"]) == _same(one["step"])
+                        and (not by_number or own == one.get("id"))
+                    ),
+                    None,
+                )
+    return ids
+
+
 def _in_place(steps: list[dict], was: dict[int, dict], ids: list[int | None]) -> None:
     """Gives the steps no words tell (None in `ids`) the numbers of the old ones that stood there:
     where as many of them stand between two known steps, or an end of the list, as did before. A
@@ -134,20 +154,7 @@ def _numbered(
     (`_in_place`; haiku sends no ids, and words a step anew as it goes). Its `after` says the
     numbers of this call, and goes with them: in a call with no numbers at all, the places of its
     steps."""
-    ids: list[int | None] = [None] * len(steps)
-    for by_number in (True, False):
-        for at, one in enumerate(steps):
-            if ids[at] is None and one["step"]:
-                ids[at] = next(
-                    (
-                        own
-                        for own, old in was.items()
-                        if own not in ids
-                        and _same(old["step"]) == _same(one["step"])
-                        and (not by_number or own == one.get("id"))
-                    ),
-                    None,
-                )
+    ids = _known(steps, was)
     if by_place:
         _in_place(steps, was, ids)
     for at, one in enumerate(steps):
@@ -303,27 +310,26 @@ def brought_up(
     return steps, told + not_fit
 
 
-def as_proposed(steps: list[dict], card: list[dict], sent: list[dict]) -> list[dict]:
+def as_proposed(
+    steps: list[dict], text: list[dict], card: list[dict], sent: list[dict]
+) -> list[dict]:
     """An approved plan's steps, each with the `after` and `who` of the step it was on the card
     (`card`: as proposed) - by that one's number in `sent`, the steps sent beside the plan, whose
-    words are often others (seen of haiku and luna). A step whose words the user changed is none of
-    the card's: as with one left out, what waited for it waits for what it did.
+    words are often others (seen of haiku and luna). `text`: the steps as the approved text numbers
+    them, those left out too. Which of the card's one is, its words tell, else its place
+    (`_in_place`) - but with none in the card's words it is another plan. One that is none of the
+    card's gets no order: the Orchestrator says it. What waited for one that is gone waits for what
+    that did.
     Only where the numbers of `sent` are the card's, as the page draws them (`proposed`,
     frontend/src/canvas/planMap.ts)."""
-    said = {one.get("id"): one for one in sent}
-    if len(said) != len(sent) or said.keys() != {one["id"] for one in card}:
+    said, was = {one.get("id"): one for one in sent}, {one["id"]: one for one in card}
+    ids = _known(text, was)
+    if len(said) != len(sent) or said.keys() != was.keys() or not any(ids):
         return steps
-    now: dict[int, int] = {}  # the number each step of the card has in the approved plan
-    for by_number in (True, False):
-        for own, words in ((one["id"], _same(one["step"])) for one in steps):
-            for old in card:
-                if (
-                    own not in now.values()
-                    and old["id"] not in now
-                    and _same(old["step"]) == words
-                    and (own == old["id"] or not by_number)
-                ):
-                    now[old["id"]] = own
+    _in_place(text, was, ids)
+    kept = {one["id"] for one in steps}
+    # The number each step of the card has in the approved plan.
+    now = {old: one["id"] for old, one in zip(ids, text, strict=True) if old and one["id"] in kept}
 
     def waits(ids: list[int]) -> list[int]:
         found, left, seen = [], ids, set()
@@ -341,7 +347,9 @@ def as_proposed(steps: list[dict], card: list[dict], sent: list[dict]) -> list[d
     for old, own in now.items():
         more[own] = {key: said[old][key] for key in ("after", "who") if key in said[old]}
         if "after" in more[own]:
-            more[own]["after"] = waits(more[own]["after"])
+            # (Not for one the user put after it.)
+            later = {now[one] for one in now if one < old and now[one] > own}
+            more[own]["after"] = [on for on in waits(more[own]["after"]) if on not in later]
     return [one | more.get(one["id"], {}) for one in steps]
 
 

@@ -138,9 +138,9 @@ def _lists_shown(session, runs: list[str]) -> list[tuple[str, str]]:
     return [(said, made) for said, made in rows]
 
 
-def _steps_of(plan: str) -> list[dict]:
-    """The steps of a plan's text as a list of them keeps them."""
-    words = plan_document.approved_steps(plan).items()
+def _steps_of(plan: str, whole: bool = False) -> list[dict]:
+    """The steps of a plan's text (`approved_steps`) as a list of them keeps them."""
+    words = plan_document.approved_steps(plan, whole).items()
     return plan_list.shown_steps([{"id": at, "step": one} for at, one in words])
 
 
@@ -386,7 +386,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             steps = _steps_of(plan)
             if not steps:
                 return
-            steps = plan_list.as_proposed(steps, *_proposed_steps(session, ctx.cid, plan))
+            card, sent = _proposed_steps(session, ctx.cid, plan)
+            steps = plan_list.as_proposed(steps, _steps_of(plan, whole=True), card, sent)
             note = Message(
                 conversation_id=ctx.cid,
                 run_id=ctx.run_id,
