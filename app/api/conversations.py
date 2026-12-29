@@ -127,7 +127,7 @@ def _conversation(session: Session, conversation_id: str) -> Conversation:
 
 def _listed(session: Session, *where) -> list[dict]:
     """The conversations that match `where`, latest first, each with whether a kept working copy
-    waits (`kept`), whether the user wrote in it (`wrote`) and its To-do task (`backlog_task`)."""
+    waits (`kept`), whether the user was answered in it (`answered`) and its `backlog_task`."""
     found = session.scalars(
         select(Conversation).where(*where).order_by(Conversation.updated_at.desc())
     ).all()
@@ -140,11 +140,11 @@ def _listed(session: Session, *where) -> list[dict]:
             .where(Run.conversation_id.in_([one.id for one in found]))
         )
     )
-    # The ones the user wrote in: the first steps are done once one is.
-    wrote = set(
+    # The ones the user was answered in: the first steps are done once one is.
+    answered = set(
         session.scalars(
             select(Run.conversation_id)
-            .where(Run.unattended.is_(False))
+            .where(Run.unattended.is_(False), Run.status == "completed")
             .where(Run.conversation_id.in_([one.id for one in found]))
         )
     )
@@ -167,7 +167,7 @@ def _listed(session: Session, *where) -> list[dict]:
         {
             **conversation_out(one),
             "kept": one.id in kept,
-            "wrote": one.id in wrote,
+            "answered": one.id in answered,
             # (its agents' reports no answer read yet - one put away wakes none: `_wake`)
             "reports": reports.get(one.id, 0),
             "backlog_task": of.get(one.id),

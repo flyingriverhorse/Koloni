@@ -1,0 +1,245 @@
+"""The first steps (`app.api.first_run`): how a CLI stands, the default a fresh install takes once,
+the sign-in in a terminal, and a new folder to work in."""
+
+import ntpath
+import os
+import shlex
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import app.api.projects as projects
+from app.config import load_settings
+from app.llm import catalog, terminal
+from app.main import create_app
+from app.workspace import opening
+from tests.keyed import NO_ORIGIN, OWN, TestClient
+from tests.test_chat_flow import text
+
+
+@pytest.fixture
+def fresh(settings_env):
+    """KOLONİ as first started: its Local's address answers nobody."""
+    with TestClient(
+        create_app(load_settings(settings_env)), base_url="http://127.0.0.1:8790"
+    ) as client:
+        yield client
+
+
+@pytest.fixture
+def clis(monkeypatch):
+    """What each CLI kind's own status says (True, False, None); a kind not in it is not there."""
+    says: dict[str, bool | None] = {}
+
+    async def status(kind, executable, home=None):
+        return says[kind], None
+
+    monkeypatch.setattr(catalog, "installed", lambda kind, executable: kind in says)
+    monkeypatch.setattr(catalog, "status", status)
+    return says
+
+
+def add(client, name, kind):
+    made = client.post("/api/providers", json={"name": name, "kind": kind}, headers=OWN)
+    assert made.status_code == 201, made.text
+    return made.json()["id"]
+
+
+def steps(client):
+    told = client.post("/api/first-steps", headers=OWN)
+    assert told.status_code == 200, told.text
+    return told.json()
+
+
+def order(client):
+    return [one["name"] for one in client.get("/api/providers").json()]
+
+
+def states(told):
+    return {one["name"]: one["state"] for one in told["providers"]}
+
+
+def test_a_cli_has_four_states_and_health_says_the_one_last_read(fresh, clis):
+    claude = add(fresh, "Claude Code", "claude_cli")
+
+    def health():
+        return fresh.get(f"/api/health?provider_id={claude}").json()["state"]
+
+    clis["claude_cli"] = True
+    assert health() == "unknown"  # (installed: nobody asked it yet, and /health does not)
+    for said, state in ((False, "signed_out"), (None, "unknown"), (True, "ready")):
+        clis["claude_cli"] = said
+        assert (states(steps(fresh))["Claude Code"], health()) == (state, state)
+    clis.clear()
+    assert (states(steps(fresh))["Claude Code"], health()) == ("not_installed", "not_installed")
+
+
+def test_a_fresh_install_takes_the_first_ready_cli_as_its_default_once(fresh, clis):
+    add(fresh, "Claude Code", "claude_cli")
+    add(fresh, "Codex", "codex_cli")
+    clis.update(claude_cli=False, codex_cli=None)
+    told = steps(fresh)
+    assert (told["only_seeded"], order(fresh)[0]) == (True, "Local")  # (none is ready)
+    clis.update(codex_cli=True)
+    told = steps(fresh)
+    assert told["providers"][0]["name"] == "Codex" and told["only_seeded"] is False
+    assert order(fresh) == ["Codex", "Local", "Claude Code"]
+    # Once: the user's way back is kept, whoever looks again.
+    local = next(one["id"] for one in told["providers"] if one["name"] == "Local")
+    fresh.post(f"/api/providers/{local}/default", headers=OWN)
+    clis.update(claude_cli=True)
+    steps(fresh)
+    assert order(fresh)[0] == "Local"
+
+
+def test_a_first_message_that_failed_leaves_the_question_and_takes_no_default(
+    fresh, clis, wait_run
+):
+    add(fresh, "Claude Code", "claude_cli")
+    clis["claude_cli"] = True
+    cid = fresh.post("/api/conversations", json={}, headers=OWN).json()["id"]
+    sent = fresh.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    (run,) = wait_run(fresh, cid, sent.json()["run"]["id"])["runs"]
+    assert run["status"] == "failed"
+    assert steps(fresh)["only_seeded"] is True
+    assert order(fresh)[0] == "Local"
+
+
+def test_a_default_the_user_chose_is_not_changed(fresh, clis):
+    add(fresh, "Claude Code", "claude_cli")
+    clis["claude_cli"] = True
+    local = fresh.get("/api/providers").json()[0]["id"]
+    fresh.post(f"/api/providers/{local}/default", headers=OWN)
+    assert steps(fresh)["only_seeded"] is False
+    assert order(fresh)[0] == "Local"
+
+
+def test_a_local_the_user_set_up_is_not_changed(fresh, clis):
+    add(fresh, "Claude Code", "claude_cli")
+    clis["claude_cli"] = True
+    local = fresh.get("/api/providers").json()[0]["id"]
+    fresh.patch(f"/api/providers/{local}", json={"default_model": "mine"}, headers=OWN)
+    steps(fresh)
+    assert order(fresh)[0] == "Local"
+
+
+def test_an_install_with_a_message_and_a_local_that_answers_keep_their_default(
+    make_client, wait_run, clis
+):
+    client, _ = make_client([text("hi")])  # (its Local answers)
+    add(client, "Claude Code", "claude_cli")
+    clis["claude_cli"] = True
+    steps(client)
+    assert order(client)[0] == "Local"
+    cid = client.post("/api/conversations", json={}, headers=OWN).json()["id"]
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    from app.api import first_run
+
+    async def closed(request, provider):
+        return False
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(first_run, "_answers", closed)
+        steps(client)
+    assert order(client)[0] == "Local"
+
+
+# --- the sign-in in a terminal -------------------------------------------------------------------
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """What would have opened a terminal: nothing is."""
+    calls: list = []
+    monkeypatch.setattr(opening, "popen", lambda opens, **how: calls.append((opens, how)))
+    return calls
+
+
+def test_the_terminal_runs_the_kinds_own_command_and_nothing_of_the_request(
+    fresh, opened, monkeypatch
+):
+    claude = add(fresh, "Claude Code", "claude_cli")
+    program = os.path.join(os.sep, "tools", "claude")
+    monkeypatch.setattr(terminal, "find_cli", lambda name: program if name == "claude" else None)
+    monkeypatch.setattr(terminal, "sys", SimpleNamespace(platform="win32"))
+    at = f"/api/first-steps/sign-in/{claude}"
+    evil = {"command": "calc", "executable": "calc", "kind": "calc"}
+    assert fresh.post(at, json=evil, params=evil, headers=OWN).status_code == 204
+    (opens, how) = opened[0]
+    assert opens.endswith(f'cmd.exe" /d /s /k ""{program}" auth login"') and "calc" not in opens
+    assert not [name for name in how["env"] if name.startswith("KOLONI_")]
+    assert fresh.post(at, headers=NO_ORIGIN).status_code == 403
+    assert fresh.post(at, headers={"Origin": "http://evil.test"}).status_code == 403
+    assert len(opened) == 1
+
+
+def test_no_terminal_is_said_and_none_is_opened(fresh, opened, monkeypatch):
+    local = fresh.get("/api/providers").json()[0]["id"]
+    monkeypatch.setattr(terminal, "find_cli", lambda name: None)
+    claude = add(fresh, "Claude Code", "claude_cli")
+    for one in (local, claude):
+        assert fresh.post(f"/api/first-steps/sign-in/{one}", headers=OWN).status_code == 409
+    assert opened == []
+
+
+@pytest.mark.parametrize("path", ["C:\\a&calc\\claude.cmd", "C:\\%x%\\claude.exe", 'C:\\a"b.exe'])
+def test_a_path_cmd_would_act_on_opens_no_terminal(path):
+    assert terminal.command(path, ["auth", "login"], {}, "win32") is None
+
+
+def test_each_system_opens_its_own_terminal(monkeypatch):
+    program, rest = "/opt/my tools/claude", ["auth", "login"]
+    windows = terminal.command("C:\\my tools\\claude.cmd", rest, {}, "win32")
+    assert isinstance(windows, str)
+    assert ntpath.isabs(windows[1:]) and windows.endswith('""C:\\my tools\\claude.cmd" auth login"')
+    mac = terminal.command(program, rest, {"CLAUDE_CONFIG_DIR": "/a b"}, "darwin", lambda n: n)
+    assert mac is not None and shlex.split(mac[-1]) == [
+        "CLAUDE_CONFIG_DIR=/a b",
+        program,
+        *rest,
+    ]
+    monkeypatch.setenv("DISPLAY", ":0")
+    linux = terminal.command(program, rest, {}, "linux", {"xterm": "/usr/bin/xterm"}.get)
+    assert linux is not None and linux[:4] == ["/usr/bin/xterm", "-e", "sh", "-c"]
+    assert shlex.split(linux[4])[:3] == [program, "auth", "login;"]
+    monkeypatch.delenv("DISPLAY")
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    assert terminal.command(program, rest, {}, "linux", lambda n: n) is None  # (no screen)
+
+
+# --- a new folder --------------------------------------------------------------------------------
+
+
+def test_a_new_folder_is_made_where_the_page_said_and_never_over_one(fresh, monkeypatch):
+    monkeypatch.setattr(projects, "FIRST_ON_ADD", True)
+    documents = Path.home() / "Documents"  # (the test's own home)
+    documents.mkdir(parents=True)
+    assert steps(fresh)["make_in"] == str(documents)
+
+    def make(name, headers=OWN):
+        return fresh.post("/api/first-steps/folder", json={"name": name}, headers=headers)
+
+    made = make(" my app ")
+    assert made.status_code == 201, made.text
+    assert Path(made.json()["root_path"]) == (documents / "my app").resolve()
+    assert (documents / "my app" / ".git").is_dir(), made.json()
+    (documents / "my app" / "kept.txt").write_text("mine", encoding="utf-8")
+    assert make("my app").status_code == 409
+    assert (documents / "my app" / "kept.txt").read_text(encoding="utf-8") == "mine"
+    for name in ("", "..", "../x", "a/b", "a\\b", "C:x", ".hidden", "x.", "CON", "nul.txt"):
+        assert make(name).status_code == 422, name
+    assert make("other", NO_ORIGIN).status_code == 403
+    assert [one.name for one in documents.iterdir()] == ["my app"]
+
+
+def test_the_home_folder_is_said_to_be_no_project_before_it_is_pressed(fresh):
+    home = Path.home()
+    (home / "Documents").mkdir(parents=True)
+    told = fresh.post("/api/folders/browse", json={}, headers=OWN).json()
+    assert told["blocked"] and told["shortcuts"][0]["name"] == "Documents"
+    there = fresh.post(
+        "/api/folders/browse", json={"path": str(home / "Documents")}, headers=OWN
+    ).json()
+    assert there["blocked"] is None

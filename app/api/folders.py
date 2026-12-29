@@ -57,16 +57,17 @@ def _entry(child: Path, attributes: int, link: bool) -> dict:
 
 
 def _shortcuts() -> list[dict]:
-    """The picker's shortcuts: home, Desktop and Documents where they exist, and the drives."""
+    """The picker's shortcuts: Documents, Desktop and home where they exist, and the drives - home,
+    which is no project, not first."""
     home = Path.home()
     # shortcut: Desktop and Documents as folders of home; one Windows moved elsewhere (OneDrive)
     # is not found - read the known folders from the shell if that is missed.
     places = [
         (name, place)
         for name, place in (
-            ("Home", home),
-            ("Desktop", home / "Desktop"),
             ("Documents", home / "Documents"),
+            ("Desktop", home / "Desktop"),
+            ("Home", home),
         )
         if place.is_dir()
     ]
@@ -134,6 +135,7 @@ def browse(body: FolderBrowseIn):
         "path": str(folder),
         "parts": [{"name": part.name or part.anchor, "path": str(part)} for part in parts],
         "shortcuts": _shortcuts(),
+        "blocked": not_a_project(folder),
         "entries": [
             _entry(folder / name, attributes, link) for name, attributes, link in found[:MAX_LISTED]
         ],

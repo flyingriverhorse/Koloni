@@ -811,6 +811,28 @@ def find_provider(session: Session, name: str) -> Provider | None:
     return session.scalar(select(Provider).where(func.lower(Provider.name) == name.lower()))
 
 
+# Set once a default was taken - by the user, or by KOLONİ on a fresh install (`first_run`): KOLONİ
+# never takes one again.
+DEFAULT_CHOSEN = "default_chosen"
+
+
+def is_seeded(provider: Provider, settings: Settings) -> bool:
+    """Whether this is the local server `seed_providers` put there, as it put it there."""
+    return (
+        provider.name,
+        provider.kind,
+        provider.base_url,
+        provider.api_key,
+        provider.default_model,
+    ) == (
+        "Local",
+        "openai_compat",
+        settings.model_base_url,
+        settings.model_api_key,
+        settings.model_id,
+    )
+
+
 def seed_providers(
     session: Session, settings: Settings, which: Callable[[str], str | None] = find_cli
 ) -> None:

@@ -173,32 +173,11 @@ class FolderBrowseOut(BaseModel):
     parts: list[FolderPlace]
     # The home folder, Desktop, Documents, and the drives.
     shortcuts: list[FolderPlace]
+    # Why this folder itself cannot be opened as a project; None: it can.
+    blocked: str | None
     entries: list[FolderEntry]
     # There were more folders in it than are listed.
     more: bool
-
-
-class HealthOut(BaseModel):
-    model_reachable: bool
-    model_id: str | None
-    tools_supported: bool | None
-    model_base_url: str
-    # The provider asked: the one given, else the default (the one a conversation uses when
-    # nothing else is chosen). None: there is none.
-    provider_id: str | None
-    provider_name: str | None
-    error: str | None
-    # The provider is there, but may not run with its default model ("Only these models").
-    not_listed: bool
-    # Whether a desktop notification can be shown on this system at all.
-    desktop_available: bool
-    # A hash of the API this server's code has; a page built from other code has another.
-    # None: not known (the typed API is not where it is looked for).
-    api_hash: str | None
-    # The shell commands on this machine run in ("PowerShell 7" where it is found).
-    shell: str | None
-    # Why a PowerShell 7 that is there is not used (the Store's); None otherwise.
-    shell_note: str | None
 
 
 def _level_gone(value: object) -> object:
@@ -281,8 +260,8 @@ class ConversationListed(ConversationOut):
 
     # A working copy of one of its turns was kept on disk and is not decided yet.
     kept: bool
-    # It has a turn the user started (not a trigger's).
-    wrote: bool
+    # It has a turn the user started (not a trigger's) that was answered.
+    answered: bool
     # The To-do task at work in it, else the first waiting in its queue, else the last it worked on
     # (Do in chat); None: none.
     backlog_task: ListedBacklogTask | None

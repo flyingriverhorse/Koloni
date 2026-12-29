@@ -1372,6 +1372,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/first-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * First Steps
+         * @description How each switched-on provider stands now, no model run. On a fresh install whose own local
+         *     server does not answer, the first ready CLI is made the default - here, once and never again:
+         *     an existing install, a default the user chose and a local server that answers stay.
+         */
+        post: operations["first_steps_api_first_steps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/first-steps/folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Folder
+         * @description Make a new, empty folder in `make_in` and open it as a project. 422 for a name that is not
+         *     one folder's, 409 where something has it already.
+         */
+        post: operations["new_folder_api_first_steps_folder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/first-steps/sign-in/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In
+         * @description Open a terminal on this computer with the provider's CLI's own sign-in in it. It takes no
+         *     command: the CLI's kind has one. 409 where none can be opened.
+         */
+        post: operations["sign_in_api_first_steps_sign_in__provider_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/folders": {
         parameters: {
             query?: never;
@@ -6596,6 +6660,8 @@ export interface components {
         ConversationListed: {
             /** Also In */
             also_in: string[];
+            /** Answered */
+            answered: boolean;
             /** Archived At */
             archived_at: string | null;
             backlog_task: components["schemas"]["ListedBacklogTask"] | null;
@@ -6646,8 +6712,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /** Wrote */
-            wrote: boolean;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -7335,6 +7399,15 @@ export interface components {
             /** What */
             what: string;
         };
+        /** FirstStepsOut */
+        FirstStepsOut: {
+            /** Make In */
+            make_in: string;
+            /** Only Seeded */
+            only_seeded: boolean;
+            /** Providers */
+            providers: components["schemas"]["ProviderStands"][];
+        };
         /** FolderBrowseIn */
         FolderBrowseIn: {
             /** Path */
@@ -7345,6 +7418,8 @@ export interface components {
          * @description One folder for the folder picker, as it really is.
          */
         FolderBrowseOut: {
+            /** Blocked */
+            blocked: string | null;
             /** Entries */
             entries: components["schemas"]["FolderEntry"][];
             /** More */
@@ -7979,6 +8054,11 @@ export interface components {
             shell: string | null;
             /** Shell Note */
             shell_note: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "signed_out" | "not_installed" | "unknown" | "down";
             /** Tools Supported */
             tools_supported: boolean | null;
         };
@@ -9678,6 +9758,11 @@ export interface components {
             /** Provider Id */
             provider_id?: string | null;
         };
+        /** NewFolderIn */
+        NewFolderIn: {
+            /** Name */
+            name: string;
+        };
         /** NotDeleted */
         NotDeleted: {
             /** Id */
@@ -10439,6 +10524,21 @@ export interface components {
             /** Version Note */
             version_note?: string | null;
         };
+        /** ProviderStands */
+        ProviderStands: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            sign_in: components["schemas"]["SignInCommand"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "signed_out" | "not_installed" | "unknown" | "down";
+        };
         /** ProviderTestOut */
         ProviderTestOut: {
             /** Error */
@@ -11150,6 +11250,18 @@ export interface components {
         SharedPathIn: {
             /** Path */
             path: string;
+        };
+        /**
+         * SignInCommand
+         * @description A CLI's own sign-in, for the user's terminal.
+         */
+        SignInCommand: {
+            /** Cmd */
+            cmd?: string | null;
+            /** Command */
+            command: string;
+            /** Terminal */
+            terminal: boolean;
         };
         /**
          * SignOut
@@ -14461,6 +14573,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FileChangeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    first_steps_api_first_steps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstStepsOut"];
+                };
+            };
+        };
+    };
+    new_folder_api_first_steps_folder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFolderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_api_first_steps_sign_in__provider_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
