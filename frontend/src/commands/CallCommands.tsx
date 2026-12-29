@@ -19,7 +19,7 @@ export function CallCommands({ call, commands }: { call: ToolCall; commands: Com
   const asks = commands.some(c => c.status === 'proposed')
   return commands.map(command => (
     <Fragment key={command.id}>
-      <CommandRow command={command} failed={call.status === 'failed'} live />
+      <CommandRow command={command} call={call} live />
       {command.status === 'approved' && !asks && (
         <div role="note" className="muted cmd-approval-note">
           Approved — {WAITS_FOR_A_PLACE}

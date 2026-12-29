@@ -6,6 +6,25 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Added
+
+- **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
+
+### Changed
+
+- **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
+- **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
+
+### Fixed
+
+- **Memory** › Sources: when a site lists the same pages in another order, learning it again no longer mixes up which file holds which page ([docs](knowledge.md)).
+- **Memory** › Sources: learning started from the chat stops asking the model once the message is past its token limit. The chat says why.
+- **Chat**: **See** on a source just learned opens that source, also when Sources was open already.
+- **Workspace**: while you look at another branch, a file or line pressed under **What changed** opens as it is on that branch ([docs](use/workspace.md#the-workspace)).
+- **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
+- **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
+- **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+
 ## [0.2.4] - 2026-12-29
 
 ### Added

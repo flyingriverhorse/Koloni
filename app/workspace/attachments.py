@@ -1,8 +1,8 @@
 """Files the user adds to a chat message.
 They are kept by KOLONİ as the conversation's, under `runtime/attachments/<conversation>/<id>`
 (never under the name they came with), and are gone with it. What a file is comes from its bytes,
-never its name: a name can only make one a program. A program is kept by name and size alone;
-nothing here is ever run, and nothing of it goes to a model."""
+never its name: a name can only make one a program. A program is kept by name and size alone,
+and nothing of it goes to a model; a script is text. Nothing here is ever run."""
 
 import html
 import io
@@ -33,32 +33,13 @@ MAX_TEXT = 2_000_000
 MAX_PAGES = 500  # a PDF's read
 MAX_DOCUMENT = 50 * 2**20  # a .docx's word/document.xml, unpacked: a zip bomb is refused
 KINDS = ("text", "image", "pdf", "docx", "video", "executable", "file")
-# Named as a program or script runs: kept as one whatever its bytes are.
-RUNS = frozenset(
-    {
-        ".exe",
-        ".dll",
-        ".msi",
-        ".com",
-        ".scr",
-        ".bat",
-        ".cmd",
-        ".ps1",
-        ".psm1",
-        ".vbs",
-        ".vbe",
-        ".wsf",
-        ".sh",
-        ".bash",
-        ".zsh",
-        ".command",
-        ".app",
-        ".apk",
-        ".jar",
-        ".lnk",
-    }
+# Named as a program runs: kept as one whatever its bytes are.
+RUNS = frozenset({".exe", ".dll", ".msi", ".com", ".scr", ".vbe", ".app", ".apk", ".jar", ".lnk"})
+# Named as a script: text as any other where its bytes are, else kept as a program.
+SCRIPTS = frozenset(
+    {".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".wsf", ".sh", ".bash", ".zsh", ".command"}
 )
-# A program's first bytes: Windows, Linux, macOS (and Java), a script with its interpreter.
+# A program's first bytes: Windows, Linux, macOS (and Java).
 PROGRAMS = (
     b"MZ",
     b"\x7fELF",
@@ -66,7 +47,6 @@ PROGRAMS = (
     b"\xce\xfa\xed\xfe",
     b"\xcf\xfa\xed\xfe",
     b"\xca\xfe\xba\xbe",
-    b"#!",
 )
 IMAGES = (
     (b"\x89PNG\r\n\x1a\n", "image/png"),
@@ -118,8 +98,11 @@ def _is_text(data: bytes) -> bool:
 def kind_of(data: bytes, name: str) -> tuple[str, str]:
     """What a file is, and its media type, by its first bytes: (kind, media type).
     The kind is one of `KINDS`. Its name matters only for a program: a name from `RUNS` makes it
-    an executable. A HEIC or AVIF photo is a plain "file", since no model or page here shows it."""
-    if data.startswith(PROGRAMS) or Path(name).suffix.lower() in RUNS:
+    an executable, and one from `SCRIPTS` (or a `#!` line) where it is no text. A HEIC or AVIF
+    photo is a plain "file", since no model or page here shows it."""
+    ending = Path(name).suffix.lower()
+    script = ending in SCRIPTS or data.startswith(b"#!")
+    if data.startswith(PROGRAMS) or ending in RUNS or (script and not _is_text(data)):
         return "executable", "application/octet-stream"
     for magic, mime in IMAGES:
         if data.startswith(magic):

@@ -119,3 +119,14 @@ test('nothing changed: it says so, with the README under it; an empty folder say
   rerender(<Shown git={null} empty />)
   expect(screen.getByText(/^This folder is empty\./)).toBeInTheDocument()
 })
+
+test('a file of another branch opens as it is on that branch, by its name and at a line', async () => {
+  const other = 'refs/heads/other'
+  render(<Shown branch={other} files={[git('a.py')]} />)
+  const seen = () => [useApp.getState().filesRef, useApp.getState().filesAt.key]
+  await userEvent.click(within(file('a.py')).getByRole('button', { name: /^a\.py/ }))
+  expect(seen()).toEqual([other, 'a.py'])
+  resetStoreForTests()
+  await userEvent.click(await within(file('a.py')).findByRole('button', { name: 'Open at line 1' }))
+  expect(seen()).toEqual([other, 'a.py'])
+})

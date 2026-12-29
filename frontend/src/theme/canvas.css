@@ -632,8 +632,7 @@ button.shared-row:hover,
 
 @media (prefers-reduced-motion: reduce) {
   .node-now .status::before,
-  .react-flow .react-flow__edge.animated path,
-  .step-back-run {
+  .react-flow .react-flow__edge.animated path {
     animation: none;
   }
 }
@@ -1911,6 +1910,12 @@ button.plan-step:hover {
   animation: dashdraw 0.5s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .step-back-run {
+    animation: none;
+  }
+}
+
 .step-back-tip {
   fill: var(--warn);
   stroke: none;
@@ -1931,6 +1936,8 @@ button.plan-step:hover {
 .step-agent {
   position: relative;
   height: 50px;
+  /* (Under the one of them that opened it.) */
+  margin-left: calc(min(var(--under), 3) * 26px);
   padding: 5px 10px;
   border: 1.5px solid var(--border);
   border-radius: 9px;
@@ -1949,20 +1956,15 @@ button.plan-step:hover {
 
 .step-agent::before {
   position: absolute;
-  top: -10px;
+  top: calc(-1 * var(--up));
   left: -17px;
   width: 15px;
-  height: 34px;
+  height: calc(var(--up) + 24px);
   border: solid var(--border-strong);
   border-width: 0 0 1.5px 1.5px;
   border-bottom-left-radius: 8px;
   content: '';
   pointer-events: none;
-}
-
-.step-agent + .step-agent::before {
-  top: -36px;
-  height: 60px;
 }
 
 .step-agent .step-said {

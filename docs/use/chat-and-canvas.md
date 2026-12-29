@@ -39,7 +39,7 @@ It has three tabs:
 - **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
   at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
-  `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
+  [`/onboarding`](project-page.md#onboarding), `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
 - **Select text** in an answer, a file or a diff and press **Ask about this**: it is quoted in the box, with its file, lines and commit
   where it has them. Write your question under it and send.
@@ -112,11 +112,12 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
   left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
-- **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
+- **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A [skill](../tools/skills.md) is named: "Used the
+  skill letters", in an agent's window too. A command opens by itself while
   its output comes, or when it failed. What an agent says between its steps stands where it said it, also with Claude
   Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
-- **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
+- **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s", with the skills it used. It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
   Orchestrator kept a sentence for later as it wrote it.
 - **Before and after.** An answer can show [screenshots](../tools/built-in.md#browser) of the page side by side.
@@ -307,10 +308,11 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
   no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
 - **A step's agents hang under it**, each in a small box of its own: its name, model and time, and what it does now or what came of it.
+  An agent that one of them opened hangs under that one, a little further in.
   Four at most: those at work, those that mend what another found, and the newest. Press one to open its window; press the step for its panel.
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
   one while that was the only step under way, or the only one left for its role. An agent of no step stands
-  beside the Orchestrator.
+  beside the Orchestrator, and those it opened under it.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.

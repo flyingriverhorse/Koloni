@@ -24,6 +24,8 @@ export function LearningLine({ message, learning, onSource }: Props) {
         ? new Error(`${topic} was removed from Memory › Sources.`)
         : err
     }
+    // (Sources may be open already, read before this was learned.)
+    await useApp.getState().loadKnowledge()
     onSource?.(id)
   }
   return (

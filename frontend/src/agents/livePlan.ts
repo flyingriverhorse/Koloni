@@ -10,11 +10,6 @@ export const STEP_MARK: Record<Step['status'], string> = {
   left_out: '×',
 }
 
-/** "plan 2/5": the steps of its CLI's plan done, of all of them. */
-export function planCount(plan: Step[]): string {
-  return `plan ${plan.filter(step => step.status === 'completed').length}/${plan.length}`
-}
-
 /** Its plan, a step a line: for under the pointer, where it is plain text. */
 export function planLines(plan: Step[]): string {
   return plan.map(step => `${STEP_MARK[step.status]} ${step.step}`).join('\n')

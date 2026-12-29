@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Command } from '../api/types'
-import { command } from '../test-fixtures'
+import { command, toolCall } from '../test-fixtures'
 import { AllowList } from './AllowList'
 import { CommandRow } from './CommandRow'
 import { commandStatus, timeLimit } from './commandStatus'
@@ -95,7 +95,7 @@ test('with no rules the allow list draws nothing', () => {
 
 test('a CLI’s own command whose call failed reads as failed, not "exit code not reported"', () => {
   const ended = command('k', 'r', { origin: 'cli', status: 'exited', exit_code: null })
-  const { rerender } = render(<CommandRow command={ended} failed />)
+  const { rerender } = render(<CommandRow command={ended} call={toolCall('1', 'r', 'claude__Bash', 'failed')} />)
   expect(screen.getByText('failed (its CLI said so)')).toBeInTheDocument()
   rerender(<CommandRow command={ended} />)
   expect(screen.getByText('ended · exit code not reported')).toBeInTheDocument()

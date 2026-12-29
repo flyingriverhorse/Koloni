@@ -9,7 +9,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -257,13 +257,15 @@ def start(
     run_id: str | None = None,
     lead: dict | None = None,
     extend: bool = True,
+    held: Callable[[Session], str] | None = None,
 ) -> asyncio.Task:
     """Learn (again): its sources read and its guide written in the project, in the background; the
     task that does it (`knowledge.failed` says how it went). What its requests spend is on Usage as
     "KOLONİ itself", in KOLONİ's budget - and so it is held over that budget as a new turn is,
     unless the user said to go on over it (`over_budget`). `run_id`: the answer that asked for it
     (learn_source), whose message what it spends counts to, and `lead`: that Orchestrator's model
-    (`learner`). `extend`: as `knowledge.learn` has it. LearnError says why it does not start."""
+    (`learner`). `extend`: as `knowledge.learn` has it. `held`: what holds that answer's requests
+    now ("": nothing), asked before each of its own. LearnError says why it does not start."""
     root, known = project.root_path, knows.knowledge_of(row)
     if knowledge.is_code(known):
         return _scan(root, known)
@@ -284,6 +286,8 @@ def start(
     async def ask(messages: list[dict]):
         with factory() as now:  # (its chat may be deleted since)
             chat = now.scalar(select(Run.id).where(Run.id == run_id)) if run_id else None
+            if chat and held and (why := held(now)):
+                raise LearnError(f"it is over {why}")
         whose = {"run_id": chat} if chat else {"project_id": project_id}
         most = knowledge.most_written(client)
         return await ask_own(factory, asked, client, model_id, messages, **whose, **most)

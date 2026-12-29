@@ -257,6 +257,7 @@ class LearnMixin:
                     run_id=ctx.run_id,
                     lead=lead,
                     extend=before is None,
+                    held=lambda now: self._over_tokens(now, ctx.run_id),
                 )
             except (ValueError, OSError, WorkspaceError, knowledge.LearnError) as exc:
                 raise ToolError(NOTHING.format(why=exc)) from None  # (none of it kept)

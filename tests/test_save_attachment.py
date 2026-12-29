@@ -374,6 +374,18 @@ def test_with_no_file_attached_it_is_not_offered(make_client, wait_run, project_
     assert "save_attachment" not in json.dumps(model.calls[0])
 
 
+def test_a_script_is_read_and_put_into_the_project_as_it_is(make_client, wait_run, project_dir):
+    data = b"\xef\xbb\xbf# makes a copy\r\nCopy-Item shop.db backup.db\r\n"
+    read = step("read_attachment", {"name": "yedekle.ps1"}, "r1")
+    steps = [read, save("tools/yedekle.ps1", "yedekle.ps1"), text("done")]
+    client, model, _pid, cid = began(make_client, project_dir, steps)
+    snap = asked(client, wait_run, cid, "what is wrong here? put it in", ("yedekle.ps1", data))
+    assert "Copy-Item shop.db backup.db" in snap["tool_calls"][0]["result"]
+    assert "a program or script" not in told_of_files(model.calls[0])["content"]
+    assert (project_dir / "tools" / "yedekle.ps1").read_bytes() == data
+    assert snap["commands"] == []
+
+
 def test_a_file_koloni_keeps_no_bytes_of_is_said_so(make_client, wait_run, project_dir):
     steps = [
         save("bin/tool.exe", "tool.exe"),

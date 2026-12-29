@@ -155,6 +155,25 @@ test('agents that name no step, as many as there are, stand clear of the map on 
       expect(clean(nodes, edges, layoutGraph(nodes, edges, direction, columns))).toEqual([])
 })
 
+test('one that an agent of no step opened hangs under it, further in, on a line down from it that crosses no box', () => {
+  const opened = (id: string, by: string, depth = 2) => worker(id, null, 2, undefined, { parent_agent_id: by, depth })
+  const state = planWork(
+    [shows([row(1, 'inProgress'), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [1] })])],
+    [worker('A', null, 1), worker('B', null, 1), opened('A1', 'A'), opened('A2', 'A'), opened('Deep', 'A1', 3)],
+  )
+  const { nodes, edges } = mapOf(state, [made('A')])
+  for (const direction of ['down', 'right'] as const)
+    for (const columns of [1, 5]) {
+      const layout = layoutGraph(nodes, edges, direction, columns)
+      expect(clean(nodes, edges, layout)).toEqual([])
+      const [along, across] = direction === 'down' ? (['y', 'x'] as const) : (['x', 'y'] as const)
+      const p = layout.positions
+      const inOrder = ['A', 'A1', 'Deep', 'A2', 'B'].map(id => p[`agent:${id}`])
+      expect(inOrder.map(one => one[along])).toEqual(inOrder.map(one => one[along]).sort((a, b) => a - b))
+      expect(inOrder.map(one => one[across] - inOrder[0][across])).toEqual([0, 28, 56, 28, 0])
+    }
+})
+
 const made = (id: string) =>
   ({ id: `v${id}`, agent_id: id, run_id: 'w', path: `out/${id}.html`, kind: 'page', note: null }) as unknown as View
 

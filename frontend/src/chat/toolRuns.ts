@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  BookOpenText,
   Browser,
   Desktop,
   Globe,
@@ -13,7 +14,7 @@ import type { Command, FileChange, Message, ToolCall } from '../api/types'
 import { isBesideCall } from '../changes/copies'
 import { commandStatus } from '../commands/commandStatus'
 import { ownTool } from '../agents/ownWork'
-import { toolName, toolSummary } from './toolSummary'
+import { skillOf, toolName, toolSummary, usedSkills } from './toolSummary'
 
 /** Each message's calls, in the order they were made. */
 export function callsByMessage(calls: ToolCall[]): Map<string, ToolCall[]> {
@@ -96,6 +97,7 @@ const rank = (kind: string) => (ORDER.includes(kind) ? ORDER.indexOf(kind) : ORD
 
 /** Its kind by the tool's name alone (a CLI's own tool by what it does), else the tool as shown. */
 function byName(call: ToolCall): string {
+  if (skillOf(call)) return 'skill'
   const own = call.origin === 'cli' ? ownTool(call.name) : null
   if (own && !own.server) return OWN_KINDS[own.tool] ?? own.tool
   return Object.hasOwn(KINDS, call.name) ? call.name : toolName(call)
@@ -140,6 +142,9 @@ export function runHead(
     const kind = kindOf(call, commands, fileChanges)
     kinds.set(kind, [...(kinds.get(kind) ?? []), call])
   }
+  // By name, not counted: which skill it went by is what the user looks for (one a script of ran, too).
+  const skills = usedSkills([...kinds.values()].flat())
+  kinds.delete('skill')
   const sorted = [...kinds].sort(([a], [b]) => rank(a) - rank(b))
   const done = sorted.map(([kind, of]) => {
     if (!Object.hasOwn(KINDS, kind)) return `${kind} ×${of.length}`
@@ -153,6 +158,7 @@ export function runHead(
       : said
   })
   const now = calls.find(call => call.status === 'running')
+  if (skills) done.unshift(skills)
   const what = [done.join(', '), now && `now: ${toolSummary(now)}`].filter(Boolean).join(' · ')
   const count = (end: End) => calls.filter(call => endOf(call, commands) === end).length
   // Done if any was; else the worst there is.
@@ -163,7 +169,7 @@ export function runHead(
     .filter(end => count(end) > 0)
     .map(end => [end, count(end)] as [End, number])
   // (A line that begins with a tool's own name keeps it as the tool's row has it: `notify`.)
-  const named = sorted.length > 0 && !Object.hasOwn(KINDS, sorted[0][0])
+  const named = !skills && sorted.length > 0 && !Object.hasOwn(KINDS, sorted[0][0])
   return { what: named ? what : what.charAt(0).toUpperCase() + what.slice(1), marks, status }
 }
 
@@ -189,6 +195,7 @@ const ICONS: Record<string, Icon> = {
   learn_source: BookOpen,
   search: MagnifyingGlass,
   recall: MagnifyingGlass,
+  skill: BookOpenText,
   run_command: TerminalWindow,
   edit_file: PencilSimple,
   beside: PencilSimple,

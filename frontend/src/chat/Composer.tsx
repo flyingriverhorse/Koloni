@@ -502,7 +502,7 @@ function useFresh(topic: ComposerTopic | 'new' | null, scope: string) {
 
 /**
  * A message's Candidates (`/candidates`, `/evolve`): a number the server would refuse, said here and nothing sent; and
- * whether it goes into the turn at work - never: Candidates start a turn of their own. And `/grill` or `/explain` with Plan first on.
+ * whether it goes into the turn at work - never: Candidates start a turn of their own. And `/grill`, `/explain` or `/onboarding` with Plan first on.
  */
 function wishIn(content: string, most: number | null, now: boolean, files: number, planFirst: PlanFirst) {
   return {

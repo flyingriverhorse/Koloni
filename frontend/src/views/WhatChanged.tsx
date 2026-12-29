@@ -212,7 +212,7 @@ function FileChanged({ file, projectId, branch, stamp, open, onFold, onCount }: 
         </button>
         <Said file={file} branch={branch} count={count} />
       </header>
-      {open && <Glance path={path} lines={diff.lines} failed={change ? undefined : diff.failed} />}
+      {open && <Glance path={path} branch={branch} lines={diff.lines} failed={change ? undefined : diff.failed} />}
     </section>
   )
 }
@@ -230,7 +230,7 @@ function Said({
         type="button"
         className="what-name"
         title="Open it in a tab"
-        onClick={() => useApp.getState().openFiles(path)}
+        onClick={() => useApp.getState().openFiles(path, undefined, branch)}
       >
         <b>{path}</b>
         {!branch && <small>{change ? `${who}, ${clock(change.created_at)}` : 'Not by an agent'}</small>}
@@ -243,10 +243,12 @@ function Said({
 /** What changed in it with two lines round each place; a number opens the file at that line. */
 const Glance = memo(function Glance({
   path,
+  branch,
   lines,
   failed,
 }: {
   path: string
+  branch: string | null
   lines: DiffLine[] | null
   failed: string | undefined
 }) {
@@ -277,6 +279,7 @@ const Glance = memo(function Glance({
               from={differs[i]?.[0]}
               to={differs[i]?.[1]}
               path={path}
+              branch={branch}
             />
           )
         })}
@@ -284,7 +287,11 @@ const Glance = memo(function Glance({
       {left > 0 && (
         <p className="what-note muted">
           {left === 1 ? '1 more line' : `${left} more lines`}.{' '}
-          <button type="button" className="link-btn" onClick={() => useApp.getState().openFiles(path)}>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => useApp.getState().openFiles(path, undefined, branch)}
+          >
             Open it to read on
           </button>
         </p>

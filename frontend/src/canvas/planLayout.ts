@@ -18,6 +18,8 @@ const ROW = 40
 const RAILS = 2
 const RAIL = 10
 const BESIDE = 36
+/** How far in an agent stands under the one that opened it. */
+const IN = 28
 /** How far a line going back runs outside the boxes: what it says, half on each side of it, stands clear of them. */
 const OUT = 32
 /** From one agent's box under a step to the next (canvas.css `.step-crew`); how far right of them what one found goes back to
@@ -120,7 +122,7 @@ export function planLayout(
   const before = of('request', 'attachment', 'files')
   const behind = nodes.filter(node => node !== lead && ['agent', 'discussion'].includes(node.kind)).map(boxOf)
   const head = standBefore(before, top, down && columns === 1)
-  stack(behind, endOf(top) + BESIDE)
+  standBehind(behind, endOf(top) + BESIDE, edges)
   let main = 0
   rows.forEach((row, i) => {
     for (const box of row) box.main = main
@@ -239,6 +241,15 @@ function standBefore(before: Box[], top: Box, over: boolean): number {
   return head
 }
 
+/** What no step has, right of the Orchestrator: one that another of them opened a little further in than that one. */
+function standBehind(behind: Box[], cross: number, edges: GraphEdge[]) {
+  stack(behind, cross)
+  for (const box of behind) {
+    const opener = behind.find(one => edges.some(e => e.spawn && e.source === one.id && e.target === box.id))
+    if (opener) box.cross = opener.cross + IN
+  }
+}
+
 const endOf = (box: Box) => box.cross + box.wide + box.aside + box.back
 const middle = (box: Box) => box.cross + box.wide / 2
 const rowWith = (rows: Box[][], box: Box) => rows.findIndex(row => row.includes(box))
@@ -336,6 +347,7 @@ function onDown(from: Box, to: Box): Corner[] {
 
 /** Between two that stand beside each other: out of the one's side, into the other's. */
 function across(from: Box, to: Box): Corner[] {
+  if (from.main < to.main && from.cross < to.cross && to.cross < endOf(from)) return hangsIn(from, to)
   const [a, b] = from.cross < to.cross ? [from, to] : [to, from]
   const half = (endOf(a) + b.cross) / 2
   const at = (box: Box) => box.main + box.long / 2
@@ -346,6 +358,16 @@ function across(from: Box, to: Box): Corner[] {
     [at(b), b.cross],
   ])
   return a === from ? corners : corners.reverse()
+}
+
+/** From an agent of no step to one it opened: out of its foot, down before those between, into the other's side. */
+function hangsIn(from: Box, to: Box): Corner[] {
+  const [at, side] = [to.main + to.long / 2, from.cross + IN / 2]
+  return [
+    [from.main + from.long + from.foot, side],
+    [at, side],
+    [at, to.cross],
+  ]
 }
 
 /** Without the corners at which it does not turn. */

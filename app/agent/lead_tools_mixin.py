@@ -27,6 +27,7 @@ from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
     AGENT_TERMINAL,
+    ONBOARDING_PROMPT,
     PLAN_KEPT,
     PLAN_LISTED,
     PLAN_STEPS,
@@ -632,9 +633,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         with no folder, nor in a plan answer Plan first queued before the switch, nor in the work
         of an approved one: that is agreed on, and its message says how it goes. Where it is not
         on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
-        a job several ways (`WAYS_PROMPT`, beside try_ways). And, with no folder too, what /grill
-        and /explain are (`TALKS_PROMPT`); and in an approved plan's work, its steps as
-        KOLONİ listed them (`PLAN_LISTED`), or to show them (`PLAN_STEPS`)."""
+        a job several ways (`WAYS_PROMPT`, beside try_ways). And what /grill and /explain are, with
+        no folder too (`TALKS_PROMPT`), and with one /onboarding (`ONBOARDING_PROMPT`); and in an
+        approved plan's work, its steps as KOLONİ listed them (`PLAN_LISTED`), or to show them
+        (`PLAN_STEPS`)."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
         run = session.get_one(Run, ctx.run_id)
         talks = not (run.plan_turn or ctx.answering or ctx.discussion)
@@ -648,7 +650,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             told += [] if on else [AGREE_PROMPT]
             told += [WAYS_PROMPT] if self._opens_agents(ctx) else []
         if talks and not (ctx.depth or run.task_id):
-            told.append(TALKS_PROMPT)
+            told += [TALKS_PROMPT, ONBOARDING_PROMPT] if ctx.root else [TALKS_PROMPT]
         if agreed and run.users_click:
             _last, _points, steps = self._list_so_far(session, [run.id])
             listed = "\n".join(f"{at}. {step}" for at, step in steps.items())

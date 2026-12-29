@@ -533,6 +533,18 @@ def test_a_pull_writes_over_no_file_git_ignores(repo, other, how, ahead):
         assert (repo / "local.cfg").read_bytes() == b"local.cfg"
 
 
+def test_a_rebase_with_nothing_new_there_writes_nothing_and_is_not_held(repo, origin):
+    """The user's own commits already stand on the remote's: git writes none of them anew."""
+    own(repo, "local.cfg")
+    run(repo, "rm", "-q", "--cached", "local.cfg")
+    run(repo, "commit", "-q", "-m", "taken out")
+    ignored(repo)
+    mine = run(repo, "rev-parse", "HEAD")
+    git.pull(repo, rebase=True)
+    assert run(repo, "rev-parse", "HEAD") == mine
+    assert (repo / "local.cfg").read_bytes() == b"the user's\n"
+
+
 @pytest.mark.parametrize("theirs_too", [False, True])
 def test_a_rebase_writes_over_no_file_taken_out_of_git_here(repo, origin, other, theirs_too):
     """Committed once, then taken out of git and ignored, as a .env is: a rebase writes it anew on

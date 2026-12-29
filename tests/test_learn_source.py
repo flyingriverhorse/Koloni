@@ -15,6 +15,7 @@ from app.agent import AgentRunner, learn_mixin, recover_interrupted
 from app.agent.living_mixin import reports_waiting
 from app.agent.words import CANARY_STOPPED
 from app.db.models import Message, OwnRequest, Project, ProjectKnowledge
+from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.memory import knowledge, learning
 from app.shapes.schemas import Knowledge
@@ -449,6 +450,22 @@ def test_what_it_spends_counts_to_the_message_that_asked_for_it(make_client, wai
         (one,) = session.query(OwnRequest).filter(OwnRequest.input_tokens == 7_000)
         assert (one.run_id, one.project_id) == (run_id, None)
         assert client.app.state.runner._turn_spent(session, run_id)[0] > 7_011
+
+
+def test_past_the_messages_token_limit_no_further_request_is_made(make_client, wait_run, docs):
+    big = "w" * (knowledge.MAX_GUIDE_INPUT // 2)
+    for n in range(4):
+        (docs / "docs" / f"p{n}.md").write_text(f"page {n} {big}", encoding="utf-8")
+    client, model = make_client([learns("docs"), text("ok"), text("done")])
+    asked = teaches(model, text(GUIDE, 60_000, 11))
+    with client.app.state.session_factory() as session:
+        app_settings(session).turn_token_limit = 50_000
+        session.commit()
+    cid, _run_id = begin(client, docs, content="learn it")
+    snap = over(client, cid)
+    ((line, status, _undo),) = lines(snap)
+    assert (status, len(asked)) == ("failed", 1), line
+    assert "over the token limit for one message" in line
 
 
 def test_a_source_that_is_there_keeps_its_model_as_the_user_left_it(two_models, wait_run, docs):  # noqa: F811

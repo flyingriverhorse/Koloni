@@ -350,6 +350,25 @@ def test_learning_again_keeps_no_part_of_the_last_learning(project_dir):
     assert sorted(p.name for p in pages.iterdir()) == ["0001.md", "index.md"]
 
 
+def test_the_same_pages_in_another_order_are_still_listed_by_their_own_files(
+    monkeypatch, project_dir
+):
+    pages = {f"{SITE}/pay/{one}.md": (200, MD, f"# {one}") for one in ("a", "b")}
+    pages[f"{SITE}/robots.txt"] = OPEN
+    listed = f"[A]({SITE}/pay/a.md)\n", f"[B]({SITE}/pay/b.md)\n"
+    folder = project_dir / ".koloni" / "knowledge" / "pay" / "pages"
+    for order in (listed, listed[::-1]):
+        Site(monkeypatch, {**pages, f"{SITE}/pay/llms.txt": (200, "text/plain", "".join(order))})
+        ask, _asked = asker()
+        record = asyncio.run(
+            knowledge.learn(str(project_dir), known(), ask, None, "Fake", extend=False)
+        )
+        for line in (folder / "index.md").read_text(encoding="utf-8").splitlines()[2:]:
+            source, name = line[2:].rsplit(": ", 1)
+            assert f"Source: {source}" in (folder / name).read_text(encoding="utf-8")
+    assert record["changed"] == 0
+
+
 def test_its_cost_is_kept_where_the_price_is_known(project_dir):
     for n in range(3):
         (project_dir / f"p{n}.md").write_text(f"page {n} " + "w" * 9_000, encoding="utf-8")

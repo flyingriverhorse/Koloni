@@ -301,3 +301,17 @@ test('"passed" only where every command is a test run; else "OK"', () => {
     ]).lines[0].result,
   ).toBe('2 passed')
 })
+
+test('a skill it used is named, and a script of one by its name, not by its path in KOLONİ’s store', () => {
+  const calls = [
+    toolCall('1', 'r', 'use_skill', 'succeeded', '{"name":"letters"}'),
+    toolCall('2', 'r', 'use_skill', 'succeeded', '{"name":"slides"}'),
+    toolCall('3', 'r', 'run_skill_script', 'succeeded', '{"skill":"slides","script":"make.py"}'),
+  ]
+  const ran = command('c', 'r', { tool_call_id: '3', command: 'python C:/store/skills/x1/make.py' })
+  const state = convState({ runs: [run('r')], commands: [ran] })
+  const title = (kind: 'tool' | 'command', of: typeof calls) =>
+    phaseLine(state, { kind, at: '', said: null, calls: of }).title
+  expect(title('tool', calls.slice(0, 2))).toBe('Used the skills letters, slides')
+  expect(title('command', calls.slice(2))).toBe('Ran make.py of the skill slides')
+})

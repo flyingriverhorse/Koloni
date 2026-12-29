@@ -1,7 +1,7 @@
 import type { Agent, Command, Message, ToolCall } from '../api/types'
 import { BESIDE, isBesideCall } from '../changes/copies'
 import { commandStatus } from '../commands/commandStatus'
-import { toolName } from '../chat/toolSummary'
+import { skillOf, toolName, toolSummary, usedSkills } from '../chat/toolSummary'
 import type { ConvState } from '../state/applyEvent'
 import { titleOf } from './agentStatus'
 import { stepsOf } from './AgentSteps'
@@ -244,6 +244,12 @@ const bareWord = (call: ToolCall) => MISHAP[call.status] ?? (call.status === 'su
 /** What calls with no command on record were, as their line starts. */
 const BARE: Record<string, string> = { refused: 'Asked to run', failed: 'Tried to run', 'now…': 'Running', done: 'Ran' }
 
+/** What ran, each once: a skill's script by its name, for its command is a path in KOLONİ's own store. */
+function commandNames(calls: ToolCall[], commands: Command[]): string[] {
+  const script = calls.length === 1 && skillOf(calls[0]) ? toolSummary(calls[0]).replace(/^ran /, '') : null
+  return [...new Set(commands.map(c => script ?? c.command))]
+}
+
 /** A phase of commands: "Ran the tests", "Ran 3 commands", or what it was where none of them ran; and every result. */
 function commandLine(state: ConvState, calls: ToolCall[]) {
   const commands = commandsOf(state, calls)
@@ -256,7 +262,7 @@ function commandLine(state: ConvState, calls: ToolCall[]) {
       result: bare.length === 1 ? bare[0] : counted(bare),
     }
   }
-  const names = [...new Set(commands.map(c => c.command))]
+  const names = commandNames(calls, commands)
   const never = commands.every(c => NOT_RAN[outcome(c, 'OK')]) ? NOT_RAN[outcome(commands[0], 'OK')] : null
   const what =
     names.length === 1 ? (never || !isTest(names[0]) ? names[0] : 'the tests') : many(commands.length, 'command')
@@ -304,6 +310,13 @@ const argOf = (call: ToolCall, key: string): string | null => {
 export const targetOf = (call: ToolCall) =>
   argOf(call, 'file_path') ?? argOf(call, 'path') ?? argOf(call, 'pattern') ?? argOf(call, 'query') ?? toolName(call)
 
+/** A phase of one tool's calls: the skills it used, by name - else the tool, and how often. */
+function usedOf(calls: ToolCall[]): string {
+  const skills = usedSkills(calls)
+  if (skills) return skills.replace('used', 'Used')
+  return `Used ${toolName(calls[0])}${calls.length > 1 ? ` ×${calls.length}` : ''}`
+}
+
 const LINES: Record<PhaseKind, (state: ConvState, phase: Phase) => { title: string; result: string | null }> = {
   read: (_, { calls }) => ({
     title: 'Looked around',
@@ -340,7 +353,7 @@ const LINES: Record<PhaseKind, (state: ConvState, phase: Phase) => { title: stri
     result: working(calls) ? 'waits for you' : callMarks(calls),
   }),
   tool: (_, { calls }) => ({
-    title: `Used ${toolName(calls[0])}${calls.length > 1 ? ` ×${calls.length}` : ''}`,
+    title: usedOf(calls),
     result: [working(calls) && 'now…', callMarks(calls)].filter(Boolean).join(' · ') || null,
   }),
   heard: (state, { message }) => ({ title: heardFrom(state, message!), result: null }),

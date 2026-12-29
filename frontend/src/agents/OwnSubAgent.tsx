@@ -44,8 +44,7 @@ export function OwnSubAgentWork({ state, call, onOpenChange }: Props) {
           return <OwnSubAgentBlock key={inner.id} state={state} call={inner} onOpenChange={onOpenChange} />
         }
         const ran = commandsOf(state.commands, inner.id)
-        if (ran.length)
-          return ran.map(one => <CommandRow key={one.id} command={one} failed={inner.status === 'failed'} />)
+        if (ran.length) return ran.map(one => <CommandRow key={one.id} command={one} call={inner} />)
         const change = state.fileChanges.find(f => f.tool_call_id === inner.id)
         if (change) {
           return (
