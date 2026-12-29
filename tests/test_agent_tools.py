@@ -129,6 +129,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     from app.agent.words import (
         AS_UNDERSTOOD,
         FAULTS_YOURS,
+        ONBOARDING_PROMPT,
         REVIEW_YOURS,
         TALK_PROMPT,
         TALKS_PROMPT,
@@ -175,6 +176,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 AGREE_PROMPT,
                 WAYS_PROMPT,
                 TALKS_PROMPT,
+                ONBOARDING_PROMPT,
                 TALK_PROMPT,
                 REMEMBER_PROMPT,
                 BRIEF_PROMPT,
