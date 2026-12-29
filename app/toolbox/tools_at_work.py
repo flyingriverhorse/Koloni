@@ -138,7 +138,12 @@ UPDATE_PLAN_SCHEMA = _fn(
                         "items": {"type": "integer"},
                         "description": "The ids of the steps it waits for.",
                     },
-                    "who": {"type": "string", "description": "The role for it, or Orchestrator."},
+                    "who": {
+                        "type": "string",
+                        "description": "The role for it, or Orchestrator. A Tester or Reviewer "
+                        "only looks: what it finds goes back to the one that made it, or the "
+                        "Orchestrator mends it.",
+                    },
                     "why": {
                         "type": "string",
                         "description": "Why it is left out, new or taken up again.",
@@ -204,7 +209,8 @@ PLAN_SHAPE = (
     "file names, code or technical words they did not use themselves. First one sentence: what "
     "they will have when it is done. Then the steps as one numbered list, as few as the job has, "
     "each one short sentence on one thing that will be done: what two agents do side by side is a "
-    "step for each, and testing it is a step too. A small job needs no list: the one sentence is "
+    "step for each, and testing it is a step too, which only looks: what it finds goes back to "
+    "whoever made it. A small job needs no list: the one sentence is "
     "the whole plan. Only where their choice changes the result: one line with that "
     "question, and what you do if they do not answer. Write all of it, headings and details too, "
     "in the language of the user's latest message, or in the one your instructions name."

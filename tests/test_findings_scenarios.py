@@ -341,6 +341,11 @@ def looks_again(make_client, wait_run, project_dir, *second, asked="Look again")
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
+    # Each look on record: what its report or its reply found, whatever a later one did.
+    looks = [m["findings"] for m in snap["channel_messages"] if m["kind"] in ("report", "reply")]
+    assert [f["what"] for f in looks[0]] == ["the total is wrong"]
+    newest = next(one for one in reversed(looks[:2]) if one is not None)
+    assert newest == agent(snap, "Tester")["findings"]
     return [f["what"] for f in agent(snap, "Tester")["findings"]], model
 
 

@@ -504,7 +504,7 @@ class MemoryMixin:
             reply = f"{reply}\n\n{left_out}" if reply else left_out
 
         done_well = status == "completed"
-        status, result = self._reply_turn_result(ctx, target, kind, status, error, reply)
+        status, result = self._reply_turn_result(ctx, target, kind, status, error, reply, found)
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
         # (A candidate sent on: KOLONİ's new measure of it, and the round's order it held up.)
         looked = chat_candidates.after(self, target, done_well)
@@ -551,12 +551,12 @@ class MemoryMixin:
             self._set_agent(ctx.cid, target.agent_id, status="running")
 
     def _reply_turn_result(
-        self: "AgentRunner", ctx: Ctx, target: Ctx, kind: str, status: str, error, reply
+        self: "AgentRunner", ctx: Ctx, target: Ctx, kind: str, status: str, error, reply, found
     ) -> tuple[str, str]:
         """`_reply_turn`: its reply as its sender is told it - or why there is none."""
         if status == "completed":
             said = reply or "(it gave no answer)"
-            self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said)
+            self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said, findings=found)
             return "succeeded", f"{title_of(target.name)} replied:\n\n{said}"
         result = f"{title_of(target.name)} could not reply: {self._told(target.agent_id, error)}"
         if reply:

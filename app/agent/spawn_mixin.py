@@ -1400,7 +1400,7 @@ class SpawnMixin(OpenHereMixin):
         said = (report or "(it ended without a report)") + counted
         if left_out:
             said += f"\n\n{left_out}"
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did)
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, found)
         on = _hand_on(found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
 

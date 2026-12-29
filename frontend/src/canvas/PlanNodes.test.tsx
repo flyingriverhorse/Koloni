@@ -105,16 +105,24 @@ test('one an agent opened stands further in, on a line from that one’s foot; t
 
 test('what one of a step’s agents found and to whom it went back is said at its box, moving while it is mended', () => {
   const mate = (id: string) => ({ ...coder, id, name: id })
-  const back = (from: string, found: number, active: boolean) => ({ from, to: 'Coder', found, active, at: '' })
+  const back = (from: string, found: number, active: boolean, past?: string) => ({
+    from,
+    to: 'Coder',
+    found,
+    active,
+    past,
+  })
   const { container } = shown({
-    team: ['Coder', 'Tester', 'Reviewer'].map(mate),
-    back: [back('Tester', 3, false), back('Reviewer', 1, true)],
+    team: ['Coder', 'Tester', 'Reviewer', 'Tester 2'].map(mate),
+    back: [back('Tester', 3, false), back('Reviewer', 1, true), back('Tester 2', 2, false, '2 findings, then 1')],
   })
   expect(Array.from(container.querySelectorAll('.step-back-count'), one => one.textContent)).toEqual([
     '3 findings back to Coder',
     '1 finding back to Coder',
+    '2 findings, then 1 back to Coder',
   ])
-  expect(container.querySelectorAll('.step-back-tip')).toHaveLength(2)
+  expect(container.querySelectorAll('.step-back-past')).toHaveLength(1)
+  expect(container.querySelectorAll('.step-back-tip')).toHaveLength(3)
   expect(container.querySelectorAll('.step-back-run')).toHaveLength(1)
 })
 

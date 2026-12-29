@@ -1538,8 +1538,8 @@ class ChannelMessageOut(Out):
     to_agent_id: str
     kind: Literal["task", "report", "message", "reply", "note", "findings"]
     content: str
-    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
-    record: str | None = None
+    record: str | None = None  # KOLONİ's, of what the one that reports did (`MessageOut`'s)
+    findings: list[FindingOut] | None = None  # what this look found; null: it said nothing of it
     created_at: datetime
 
 

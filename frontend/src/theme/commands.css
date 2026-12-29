@@ -2608,6 +2608,11 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
+/* (A line of its own words: "Coder → Orchestrator · answered: …" is one, not a row for each piece.) */
+.msg-from.said-plain {
+  display: block;
+}
+
 .msg-quote {
   border-left: 2px solid var(--border-strong);
   padding: 2px 0 2px 10px;

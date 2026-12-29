@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { type Node, type NodeProps, Position, ReactFlowProvider } from '@xyflow/react'
-import { expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import type { Agent, Merge, View } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, convState, fileChange, run, userMessage } from '../test-fixtures'
@@ -304,23 +304,48 @@ test('two jobs of one request, both of a first round, are two frames once one of
   expect(crewsOf(all.map(each => ({ ...each, taken: null }))).map(crew => crew.ids)).toEqual([['a', 'b', 'c']])
 })
 
-const lookedAt = (state: (agents: Agent[], over: Partial<ConvState>) => ConvState, step: number | null) =>
+const [two, one] = [[finding(), finding()], [finding()]]
+const atWork = handed(['w', 'Tester', 'task'], ['Tester', 'w', 'report', 'x', two], ['w', 'Coder', 'message'])
+/** ...it mended them, the Tester found one more, and that was mended too. */
+const lookedTwice = handed(
+  ['w', 'Tester', 'task'],
+  ['Tester', 'w', 'report', 'x', two],
+  ['w', 'Coder', 'message'],
+  ['Coder', 'w', 'reply'],
+  ['w', 'Tester', 'message'],
+  ['Tester', 'w', 'reply', 'x', one],
+  ['w', 'Coder', 'message'],
+  ['Coder', 'w', 'reply'],
+)
+/** The first way was taken, and a Tester's findings went back to it. */
+const lookedAt = (
+  state: (agents: Agent[], over: Partial<ConvState>) => ConvState,
+  step: number | null,
+  { done = false, looks = step }: { done?: boolean; looks?: number | null } = {},
+) =>
   state(
     [
-      way('Coder', 1, undefined, { step }),
+      way('Coder', 1, done ? 5 : undefined, { step }),
       way('Coder 2', 1, 6, { step }),
-      worker('Tester', step, 8, 9, { role_name: 'Tester', findings: [finding(), finding()] }),
+      worker('Tester', looks, 8, 9, { role_name: 'Tester', findings: done ? one : two }),
       worker('Helper', step, 2, 3, { parent_agent_id: 'Coder 2', depth: 2 }),
     ],
     {
       merges: [takenIn('Coder', 7, measured(80, { why: 'It leaves the old notes as they are, and is far lighter' }))],
       fileChanges: [fileChange('f', 'w', { agent_id: 'Coder' })],
-      channelMessages: handed(['w', 'Tester', 'task'], ['Tester', 'w', 'report'], ['w', 'Coder', 'message']),
+      channelMessages: done ? lookedTwice : atWork,
+      ...(done && { runs: [run('w', 'completed', { started_at: at(0) })] }),
     },
   )
 const inPlan = (agents: Agent[], over: Partial<ConvState>) =>
   planWork(
-    [shows([row(1, 'inProgress'), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [1] })])],
+    [
+      shows([
+        row(1, over.runs ? 'completed' : 'inProgress'),
+        row(2, over.runs ? 'completed' : 'pending', { after: [1] }),
+        row(3, 'pending', { after: [1] }),
+      ]),
+    ],
     agents,
     over,
   )
@@ -348,42 +373,74 @@ function standClear(nodes: GraphNode[], edges: GraphEdge[], layout: ReturnType<t
     })
 }
 
-test.each<[Direction, number, string]>([
-  ['down', 5, 'no plan'],
-  ['down', 1, 'no plan'],
-  ['right', 5, 'no plan'],
-  ['down', 5, 'a plan'],
-  ['down', 1, 'a plan'],
-  ['right', 5, 'a plan'],
-])(
-  'going %s, %i in a row, %s: nothing on another, and what a Tester found leads to the box of the way',
-  (direction, columns, plan) => {
-    const { nodes, edges } = mapOf(plan === 'no plan' ? lookedAt(noPlan, null) : lookedAt(inPlan, 1))
+describe.each<[Direction, number]>([
+  ['down', 5],
+  ['down', 1],
+  ['right', 5],
+])('going %s, %i in a row', (direction, columns) => {
+  test.each([
+    ['no plan', 'at work', lookedAt(noPlan, null)],
+    ['no plan', 'done', lookedAt(noPlan, null, { done: true })],
+    ['a plan', 'at work', lookedAt(inPlan, 1)],
+    ['a plan', 'done', lookedAt(inPlan, 1, { done: true })],
+    ['a Tester of its own step', 'at work', lookedAt(inPlan, 1, { looks: 2 })],
+    ['a Tester of its own step', 'done', lookedAt(inPlan, 1, { looks: 2, done: true })],
+  ])('%s, %s: nothing on another, and what a Tester found leads to the box of the way', (plan, stands, state) => {
+    const map = mapOf(state)
+    const { nodes, edges } = map
     const layout = layoutGraph(nodes, edges, direction, columns)
     standClear(nodes, edges, layout)
-    const inner = crewsIn({ nodes } as never).flatMap(node =>
+    const crews = crewsIn(map)
+    const inner = crews.flatMap(node =>
       placesOf(node.data as CrewData, direction === 'down').boxes.map(box => ({
         ...box,
         x: box.x + layout.positions[node.id].x,
         y: box.y + layout.positions[node.id].y,
       })),
     )
-    expect(inner.map(box => box.id)).toEqual(['Coder', 'Coder 2', 'Helper', 'Tester'])
+    const outside = plan !== 'a Tester of its own step'
+    expect(inner.map(box => box.id)).toEqual(['Coder', 'Coder 2', 'Helper', ...(outside ? ['Tester'] : [])])
+    const tester = [...crews.flatMap(node => (node.data as CrewData).team), ...map.boxes.flatMap(box => box.team)]
+    expect(tester.find(one => one.id === 'Tester')!.line).toBe(
+      stands === 'done' ? 'Looked 2 times: 2 findings, then 1' : '2 findings',
+    )
     const found = edges.filter(one => one.findings !== undefined)
-    expect(found.map(one => [one.findings, one.active, one.ends])).toEqual([[2, true, ['agent:Tester', 'agent:Coder']]])
+    expect(found.map(one => [one.past ?? one.findings, one.active, one.target, one.ends?.[1]])).toEqual([
+      [stands === 'done' ? '2 findings, then 1' : 2, stands !== 'done', 'crew:w:0', 'agent:Coder'],
+    ])
     const line = layout.trunks[found[0].id]
-    const [tester, coder] = ['Tester', 'Coder'].map(id => inner.find(box => box.id === id)!)
-    const edgeOf = (box: typeof coder) =>
+    const boxOf = (id: string) => inner.find(box => box.id === id)!
+    const sideOf = (box: ReturnType<typeof boxOf>) =>
       direction === 'down'
         ? { x: box.x + box.width, y: box.y + box.height / 2 }
         : { x: box.x + box.width / 2, y: box.y + box.height }
-    expect([line[0], line.at(-1)]).toEqual([edgeOf(tester), edgeOf(coder)])
+    expect(line.at(-1)).toEqual(sideOf(boxOf('Coder')))
+    if (outside) expect(line[0]).toEqual(sideOf(boxOf('Tester')))
     // ...past the other ways, through none of them.
     line.slice(1).forEach((to, i) => {
       expect(crosses({ x1: line[i].x, y1: line[i].y, x2: to.x, y2: to.y }, inner)).toBe(false)
     })
-  },
-)
+  })
+})
+
+test('with no plan, what the Orchestrator mended itself leads to its box, and is quiet once the answer is over', () => {
+  const state = (over: Partial<ConvState> = {}) =>
+    noPlan(
+      [way('Coder', 1, 5), way('Coder 2', 1, 6), worker('Tester', null, 8, 9, { role_name: 'Tester', findings: two })],
+      {
+        merges: [takenIn('Coder', 7)],
+        fileChanges: [fileChange('f', 'w', { agent_id: 'Coder' }), fileChange('own', 'w', { created_at: at(42) })],
+        channelMessages: handed(['w', 'Tester', 'task'], ['Tester', 'w', 'report', 'x', two]),
+        ...over,
+      },
+    )
+  const went = (of: ConvState) =>
+    mapOf(of)
+      .edges.filter(one => one.findings !== undefined)
+      .map(one => [one.source, one.target, one.past ?? one.findings])
+  expect(went(state())).toEqual([['crew:w:1', 'agent:w', 2]])
+  expect(went(state({ runs: [run('w', 'completed')] }))).toEqual([['crew:w:1', 'agent:w', '2 findings']])
+})
 
 test('what a way made stands under its frame where no step has a panel for it', () => {
   const made = {
