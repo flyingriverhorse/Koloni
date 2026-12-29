@@ -203,6 +203,10 @@ export function AgentWindow({ state, agentId, onClose, ...rest }: Props) {
     const step = newest?.[newest.length - 1]
     return el && step ? step.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom : null
   }
+  const follow = () => {
+    const by = below()
+    pinned.current = by === null || by < 40
+  }
   useEffect(() => {
     const by = below()
     if (atWork && pinned.current && by !== null && by > 0) feed.current!.scrollTop += by
@@ -249,10 +253,9 @@ export function AgentWindow({ state, agentId, onClose, ...rest }: Props) {
       <div
         className="agent-feed"
         ref={feed}
-        onScroll={() => {
-          const by = below()
-          pinned.current = by === null || by < 40
-        }}
+        onScroll={follow}
+        // (A Show all that pushed its newest step down: its reader is at what it opened, not taken to the step.)
+        onClick={() => requestAnimationFrame(follow)}
       >
         <AgentStory
           key={agent.id}

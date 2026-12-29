@@ -7,7 +7,7 @@ page shows it and no agent is told of it. What the scan left in a project's
 Going back brings none back: the version before scans again, for free.
 
 Revision ID: 0270
-Revises: 0266
+Revises: 0269
 """
 
 import json
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0270"
-down_revision = "0266"
+down_revision = "0269"
 branch_labels = None
 depends_on = None
 

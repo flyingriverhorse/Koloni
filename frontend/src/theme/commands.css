@@ -1659,14 +1659,7 @@ fieldset.choice > label .choice-note {
   color: var(--accent);
 }
 
-.channel-body {
-  font-size: var(--text-body);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* Talk (0.1.11): what an agent wrote, in markdown as in the chat; a long one folded to its first 12 lines. */
+/* Talk: what an agent wrote, in markdown as in the chat; a long one folded to its first 12 lines. */
 .channel-said {
   min-width: 0;
   font-size: var(--text-body);
@@ -1687,6 +1680,34 @@ fieldset.choice > label .choice-note {
 .channel-more {
   align-self: flex-start;
   font-size: var(--text-note);
+}
+
+/* What KOLONİ wrote for an agent beside another's words: apart from them, under a small heading (Talk, a window). */
+.koloni-added {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--text-note);
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+
+.channel-message > .koloni-added,
+.said-bubble > .koloni-added,
+.agent-report > .koloni-added {
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.said-left {
+  margin: 0;
+  font-size: var(--text-note);
+}
+
+.koloni-added-head {
+  font-size: var(--text-meta);
+  color: var(--muted);
 }
 
 .asked-by {
@@ -2121,14 +2142,6 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
-/* Its task folded: its first line, cut where the panel ends. */
-.agent-task-line {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .agent-meter {
   display: block;
   width: 100%;
@@ -2230,20 +2243,16 @@ fieldset.choice > label .choice-note {
   min-width: 0;
 }
 
+.agent-asked .channel-more {
+  margin-left: 6px;
+}
+
 .agent-asked .insp-request {
   margin: 0;
 }
 
 .agent-report {
   overflow-wrap: anywhere;
-}
-
-/* In the panel a report is a few lines, Show all under it where it is cut. */
-.agent-report-clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  overflow: hidden;
 }
 
 .agent-now {
@@ -2494,35 +2503,12 @@ fieldset.choice > label .choice-note {
   min-width: 0;
 }
 
-/* --- the shared notebook ----------------------------------------------------- */
-
-.note-read {
-  font-size: var(--text-meta);
-}
-
-/* KOLONİ's own note: where the work stands as a turn ends (G7), told apart from what people wrote. */
+/* KOLONİ's own note in Talk (a round's result of /evolve), told apart from what agents wrote. */
 .channel-message.note-koloni {
   background: var(--bg);
   box-shadow:
     0 0 0 1px var(--border),
     inset 3px 0 0 var(--accent);
-}
-
-.note-closed {
-  padding: 0 10px 8px;
-  font-size: var(--text-meta);
-}
-
-/* The turn picker at the top of the Notes tab. */
-.note-turns {
-  display: flex;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.note-turns .input {
-  flex: 1;
-  min-width: 0;
 }
 
 .node-said {

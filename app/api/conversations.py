@@ -94,6 +94,7 @@ from app.shapes.serialize import (
     web_request_out,
 )
 from app.shell.commands import search_reason, web_rules_here
+from app.teams import board
 from app.todo import backlog, topics
 from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
@@ -445,11 +446,6 @@ async def snapshot(
         .where(BoardPost.run_id.in_(run_ids))
         .order_by(BoardPost.created_at, literal_column("board_posts.rowid"))
     ).all()
-    # Who has read a note is what the record says: the agents it was handed to.
-    read_by: dict[str, list[str]] = {}
-    for message in messages:
-        if message.board_post_id and message.agent_id:
-            read_by.setdefault(message.board_post_id, []).append(message.agent_id)
     merges = session.scalars(
         select(Merge)
         .where(Merge.run_id.in_(run_ids))
@@ -514,7 +510,7 @@ async def snapshot(
         ],
         "discussions": [discussion_out(session, talk) for talk in discussions],
         "discussion_posts": [discussion_post_out(post) for post in posts],
-        "board_posts": [board_post_out(note, read_by.get(note.id, ())) for note in notes],
+        "board_posts": [board_post_out(note) for note in notes if not board.of_its_end(note)],
         "claims": claims,
         "merges": [merge_out(merge) for merge in merges],
         "attachments": [

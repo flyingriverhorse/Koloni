@@ -19,6 +19,7 @@ import pytest
 
 from app.agent.limits_mixin import AGENT_NUDGE, OPENER_TOLD
 from app.config import load_settings
+from app.llm.model_client import ModelUnavailable
 from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import answer_question, asks_user, scaled
@@ -140,6 +141,26 @@ def test_the_same_failure_five_times_is_told_too(make_client, wait_run, project_
     assert (snap["runs"][0]["status"], snap["questions"]) == ("completed", [])
     said = AGENT_NUDGE.format(why=f"read_file failed 5 times {SAME_ERROR}")
     assert said in str(model.calls[signs.AGAIN_AT]), model.calls[signs.AGAIN_AT]
+
+
+def test_agents_that_fail_the_same_way_are_one_failure_whatever_their_names(
+    make_client, wait_run, project_dir
+):
+    # (no limit on their number holds an Orchestrator that opens one after another, 29 Dec 2026)
+    refused = {
+        name: [ModelUnavailable("the key was refused")]
+        for name in ("Coder", *(f"Coder {n}" for n in range(2, signs.AGAIN_AT + 2)))
+    }
+    lead = [spawn("Coder", "do A", f"s{n}") for n in range(signs.AGAIN_AT + 1)]
+    client, model = make_client({"Lead": [*lead, text("the key is refused")], **refused})
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    told = [str(one) for one in model.calls_of["Lead"]]
+    third = f"[Counted by KOLONİ: spawn_agent failed {signs.SIGN_AT} times {SAME_ERROR}]"
+    assert third in told[signs.SIGN_AT] and third not in told[signs.SIGN_AT - 1]
+    said = AGENT_NUDGE.format(why=f"spawn_agent failed {signs.AGAIN_AT} times {SAME_ERROR}")
+    assert said in told[signs.AGAIN_AT] and said not in told[signs.AGAIN_AT - 1]
 
 
 # --- a To-do run: the task is blocked with why, and the next one runs -----------------------------
