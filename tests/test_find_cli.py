@@ -95,13 +95,24 @@ def test_windows_path_as_it_is_now_then_the_installers_folders(monkeypatch):
     monkeypatch.setenv("APPDATA", r"C:\Users\ada\AppData\Roaming")
     monkeypatch.setenv("LOCALAPPDATA", "relative")
     monkeypatch.setenv("SOME_ROOT", r"D:\tools")
-    monkeypatch.delenv("NOT_KNOWN_YET", raising=False)
-    monkeypatch.setattr(
-        host, "_registry_path", lambda: r"%SOME_ROOT%\node;;.;bin;%NOT_KNOWN_YET%\x;C:\new"
-    )
-    monkeypatch.setattr(host, "_in_repository", lambda _folder: False)
+    monkeypatch.setenv("NODE_ROOT", r"D:\as-koloni-started")
+    monkeypatch.delenv("NVM_HOME", raising=False)
+    monkeypatch.delenv("NOT_KNOWN", raising=False)
+    machine = {
+        "PATH": r"%SOME_ROOT%\bin;;.;bin;%NOT_KNOWN%\x;%Node_Root%",
+        "NODE_ROOT": r"C:\machine",
+    }
+    # (installed while KOLONİ runs: only the registry knows its name, whose value names another)
+    user = {
+        "PATH": r"%NVM_HOME%;C:\new",
+        "NVM_HOME": r"%APPDATA%\nvm",
+        "NODE_ROOT": r"C:\user",
+    }
+    monkeypatch.setattr(host, "_registry", lambda: [machine, user])
     assert [one.replace("/", "\\") for one in later_folders(windows=True)] == [
-        r"D:\tools\node",
+        r"D:\tools\bin",
+        r"C:\user",
+        r"C:\Users\ada\AppData\Roaming\nvm",
         r"C:\new",
         r"C:\Users\ada\.local\bin",
         r"C:\Users\ada\AppData\Roaming\npm",
@@ -111,17 +122,5 @@ def test_windows_path_as_it_is_now_then_the_installers_folders(monkeypatch):
 @pytest.mark.parametrize(("home", "told"), [("/home/ada", ["/home/ada/.local/bin"]), ("ada", [])])
 def test_elsewhere_the_installers_folder_alone(monkeypatch, home, told):
     monkeypatch.setenv("HOME", home)
-    monkeypatch.setattr(host, "_registry_path", lambda: pytest.fail("only Windows has one"))
+    monkeypatch.setattr(host, "_registry", lambda: pytest.fail("only Windows has one"))
     assert list(later_folders(windows=False)) == told
-
-
-def test_a_projects_folder_put_on_the_new_path_is_not_looked_in(tmp_path, monkeypatch):
-    monkeypatch.setattr(host.ntpath, "isabs", os.path.isabs)  # (this system's own paths below)
-    monkeypatch.setattr(host, "CLI_FOLDERS", {True: ()})
-    inside, copy, beside = (tmp_path / at for at in ("project/bin", "copy/bin", "tools"))
-    for folder in (inside, copy, beside):
-        folder.mkdir(parents=True)
-    (tmp_path / "project" / ".git").mkdir()
-    (tmp_path / "copy" / ".git").write_text("gitdir: elsewhere")  # (a branch's worktree)
-    monkeypatch.setattr(host, "_registry_path", lambda: ";".join(map(str, (inside, copy, beside))))
-    assert list(later_folders(windows=True)) == [str(beside)]

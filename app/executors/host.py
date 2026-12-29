@@ -8,6 +8,7 @@ import functools
 import ntpath
 import os
 import posixpath
+import re
 import shutil
 import signal
 import subprocess
@@ -336,41 +337,44 @@ CLI_FOLDERS = {
 }
 
 
-def _registry_path() -> str:
-    """The machine's PATH and then the user's, as Windows gives them to a terminal opened now
-    (their %NAMES% not yet read); "" off Windows."""
-    if sys.platform != "win32":
-        return ""
-    import winreg
+def _registry() -> list[dict[str, str]]:
+    """The machine's variables and then the user's, as Windows gives them to a terminal opened now
+    (their %NAMES% not yet read); empty off Windows."""
+    machine: dict[str, str] = {}
+    user: dict[str, str] = {}
+    if sys.platform == "win32":
+        import winreg
 
-    machine = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
-    found = []
-    for root, key in (
-        (winreg.HKEY_LOCAL_MACHINE, machine),
-        (winreg.HKEY_CURRENT_USER, "Environment"),
-    ):
-        with contextlib.suppress(OSError), winreg.OpenKey(root, key) as opened:
-            found.append(str(winreg.QueryValueEx(opened, "Path")[0]))
-    return ";".join(found)
+        at = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+        for root, key, told in (
+            (winreg.HKEY_LOCAL_MACHINE, at, machine),
+            (winreg.HKEY_CURRENT_USER, "Environment", user),
+        ):
+            with contextlib.suppress(OSError), winreg.OpenKey(root, key) as opened:
+                for one in range(winreg.QueryInfoKey(opened)[1]):
+                    name, value, _ = winreg.EnumValue(opened, one)
+                    told[name.upper()] = str(value)
+    machine.pop("USERNAME", None)  # (it is SYSTEM there: a terminal has the user's own)
+    return [machine, user]
 
 
-def _in_repository(folder: str) -> bool:
-    """Whether `folder` is in a git repository, as a project and its working copies are.
-    shortcut: a project that could not be made a repository is not told apart; hand the projects'
-    folders in if one is ever seen on PATH."""
-    at = Path(folder)
-    return any(os.path.exists(one / ".git") for one in (at, *at.parents))
+def _path_now() -> list[str]:
+    """The folders of Windows' PATH as it is now. A %NAME% is the registry's, which may be newer
+    than KOLONİ (nvm-windows' %NVM_HOME%), else KOLONİ's own; one nobody knows is left as it is."""
+    machine, user = _registry()
+    known = {name.upper(): value for name, value in os.environ.items()} | machine | user
+    path = ";".join(one.get("PATH", "") for one in (machine, user))
+    for _ in range(2):  # (a value may name another: %LOCALAPPDATA%\pnpm)
+        path = re.sub("%([^%;]+)%", lambda named: known.get(named[1].upper(), named[0]), path)
+    return path.split(";")
 
 
 def _later_folders(windows: bool = sys.platform == "win32") -> Iterator[str]:
     """Where a CLI is looked for after KOLONİ's own PATH, which is as old as its start: on Windows
-    PATH as it is now, then CLI_FOLDERS. Only folders named in full, and none of the new PATH's in
-    a repository: a command may have put a project's there."""
+    PATH as it is now, then CLI_FOLDERS. Only folders named in full."""
     paths = ntpath if windows else posixpath
     if windows:
-        for one in ntpath.expandvars(_registry_path()).split(";"):
-            if ntpath.isabs(one) and not _in_repository(one):
-                yield one
+        yield from filter(ntpath.isabs, _path_now())
     for one in CLI_FOLDERS[windows]:
         if paths.isabs(folder := paths.expanduser(paths.expandvars(one))):
             yield folder
