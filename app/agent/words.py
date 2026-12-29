@@ -817,5 +817,7 @@ TEAM_PROMPT = (
 )
 AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
     " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
-    "stronger model, and say why. Important work may be checked by a different model than wrote it."
+    "stronger model, and say why. Who tests or reviews gets a strong model, no weaker than the "
+    "one that wrote it, for what it misses nobody sees: a light one only for a check with an "
+    "obvious result. Important work may be checked by a different model than wrote it."
 )
