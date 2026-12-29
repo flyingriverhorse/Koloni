@@ -19,7 +19,8 @@ KOLONİ looks at each file's content, not only its name:
 | PDF | Its text, up to 500 pages. A locked PDF gives no text |
 | Word | Its text |
 | Image | The picture, to OpenAI-compatible servers, the Anthropic API, Claude Code and Codex. GitHub Copilot and agy are told of it, never shown it |
-| Program or script | Only its name and size |
+| Script (`.sh`, `.ps1`, `.bat`) | Its text, as code. KOLONİ does not run it |
+| Program (`.exe`) | Only its name and size |
 | A file named like a secret (`.env`, a key) | **Its text**, since you attached it. Secrets KOLONİ knows are masked; any other goes to the model as it is |
 
 KOLONİ never fetches a link in your message by itself.
@@ -37,8 +38,8 @@ font, any file. An agent may also do so without a word of yours, where the work 
   roles may write at all.
 - A file with a password or a key that KOLONİ hides from the agent goes to the judge first at Full auto: once it is in the
   project, agents can read it. Say plainly that you want that file there.
-- KOLONİ keeps only the name and size of a program or script (`.exe`, `.sh`, `.ps1`), and only the frames of a video over
-  25 MB. It cannot put those into the project: copy them there yourself.
+- KOLONİ keeps only the name and size of a program (`.exe`) and of a script that is not UTF-8 text, and only the frames of a
+  video over 25 MB. It cannot put those into the project: copy them there yourself.
 
 Agents read attachments with the **Read attached files** tool, and put them into the project with **Write files**. You can
 switch each off on the [Tools page](../tools/built-in.md#the-switches).
