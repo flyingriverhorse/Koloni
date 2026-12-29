@@ -6,6 +6,7 @@ agent to an order.
 Plain functions: they read and write no record."""
 
 from collections.abc import Iterable
+from itertools import pairwise
 
 from app.judge import masking
 from app.llm.model_native import PLAN_STATUSES, PLAN_STEPS, PLAN_WORDS
@@ -104,15 +105,35 @@ def _same(words: str) -> str:
     return " ".join(words.casefold().split()).rstrip(".")
 
 
+def _in_place(steps: list[dict], was: dict[int, dict], ids: list[int | None]) -> None:
+    """Gives the steps no words tell (None in `ids`) the numbers of the old ones that stood there:
+    where as many of them stand between two known steps, or an end of the list, as did before. A
+    step that was over is not begun again so: that is other work."""
+    order = [*was]
+    known = [(at, order.index(own)) for at, own in enumerate(ids) if own]
+    for (start, first), (end, last) in pairwise([(-1, -1), *known, (len(ids), len(order))]):
+        old = [own for own in order[first + 1 : last] if own not in ids]
+        if len(old) != end - start - 1 or not all(one["step"] for one in steps[start + 1 : end]):
+            continue
+        for at, own in enumerate(old, start + 1):
+            if was[own]["status"] not in OVER or was[own]["status"] == steps[at]["status"]:
+                ids[at] = own
+
+
 def _numbered(
-    steps: list[dict], was: dict[int, dict], closed: Iterable[int | None] = ()
+    steps: list[dict],
+    was: dict[int, dict],
+    closed: Iterable[int | None] = (),
+    by_place: bool = False,
 ) -> dict[int, dict]:
     """The steps by their numbers, in their order. One with a known step's words is that step,
     whatever number it was sent under (models number a list anew): of several with the same words
     the one of its number, else the first left. Another keeps the number it gave, where that is
     free, else takes the next - as other work does under the number of a done step (`closed`), which
-    has its agent and its result. Its `after` says the numbers of this call, and goes with them: in
-    a call with no numbers at all, the places of its steps."""
+    has its agent and its result. `by_place`: what its words do not tell, its place may
+    (`_in_place`; haiku sends no ids, and words a step anew as it goes). Its `after` says the
+    numbers of this call, and goes with them: in a call with no numbers at all, the places of its
+    steps."""
     ids: list[int | None] = [None] * len(steps)
     for by_number in (True, False):
         for at, one in enumerate(steps):
@@ -127,6 +148,8 @@ def _numbered(
                     ),
                     None,
                 )
+    if by_place:
+        _in_place(steps, was, ids)
     for at, one in enumerate(steps):
         other = one.get("id") in closed and one["step"] and one["status"] != "completed"
         if ids[at] is None and one.get("id") not in ids and not other:
@@ -216,8 +239,9 @@ def brought_up(
     as it stood; `approved`: the words of the approved plan's steps, by number ({}: no such plan).
 
     A list nobody numbered stays as it was sent. In a numbered one a step keeps its number
-    (`_numbered`), and what a call leaves unsaid of it (`after`, `who`; `why` while its status is
-    the same) stands; where its words are others now, only what it waits for. A step of an approved
+    (`_numbered`; in a call with no ids also by its place), and what a call leaves unsaid of it
+    (`after`, `who`; `why` while its status is the same) stands; where its words are others now,
+    only what it waits for. A step of an approved
     plan is never lost: it keeps its words, and one the call dropped stands as it was - only the
     model says that one is left out (seen live: haiku forgot two of seven and did them, and they
     read "Left out"). One the plan did not have is `added`.
@@ -229,7 +253,7 @@ def brought_up(
     unsaid = not any("id" in one for one in given)
     anew = begun_anew(given, [*was.values()])
     done = {own for own, one in was.items() if one["status"] == "completed" and not anew}
-    numbered = _numbered(given, was, done - approved.keys())
+    numbered = _numbered(given, was, done - approved.keys(), by_place=unsaid and not anew)
     steps, reworded = [], []
     for own, one in numbered.items():
         if one["status"] == LEFT_OUT and own not in {**was, **approved}:
@@ -237,7 +261,7 @@ def brought_up(
         old = was.get(own, {})
         stands = ("after", "who", "why") if old.get("status") == one["status"] else ("after", "who")
         if own not in approved and one["step"] and _same(one["step"]) != _same(old.get("step", "")):
-            stands = ("after",) if one.get("id") == own and not anew else ()
+            stands = ("after",) if not anew else ()
         words = approved.get(own) or one["step"] or old.get("step", "")
         if own in approved and one["step"] and _same(one["step"]) != _same(words):
             reworded.append(own)
@@ -260,8 +284,11 @@ def brought_up(
     steps, not_fit = _fitted(steps, approved)
     _ordered(steps)
     told = NOT_SENT.format(ids=_listed(dropped)) if dropped else ""
+    # (One with no id is taken for the number of its place: haiku opens agents by that.)
     if moved := [
-        f"“{one['step']}” is {own}" for own, one in numbered.items() if one.get("id", own) != own
+        f"“{one['step']}” is {own}"
+        for place, (own, one) in enumerate(numbered.items(), 1)
+        if one.get("id", place) != own
     ]:
         told += NUMBERS.format(ids=", ".join(moved))
     if unexplained := [

@@ -497,6 +497,57 @@ def test_with_no_ids_at_all_after_says_the_places_of_the_call():
     assert [(one["id"], one.get("after")) for one in steps] == [(3, None), (4, [3]), (5, [3, 4])]
 
 
+def test_with_no_ids_a_step_worded_anew_keeps_its_number_by_its_place():
+    """Seen of haiku: one step went 1, 4, 5 as its words changed, and its agents fell off it."""
+    steps = [row(1, "inProgress", who="Coder"), row(2, after=[1]), row(3, after=[2])]
+    for words in ("Build the page", "Build the page and its form"):
+        given = [*bare(words, status="inProgress"), *bare("Part 2", "Part 3")]
+        steps, told = plan_list.brought_up(given, steps, {})
+        assert steps == [
+            row(1, "inProgress", step=words),
+            row(2, after=[1]),
+            row(3, after=[2]),
+        ]
+        assert told == ""
+    # Between two known ones, and at the end; what it waits for stands.
+    given = bare("Build the page and its form", "Check it", "Part 3")
+    steps, _told = plan_list.brought_up(given, steps, {})
+    assert steps[1] == row(2, step="Check it", after=[1])
+    # A step that is over is begun again by no other work, an approved one neither.
+    before = [row(1, "completed"), row(2), row(3)]
+    for approved in ({}, {n: f"Part {n}" for n in (1, 2, 3)}):
+        given = bare("Another thing", "Part 2", "Part 3")
+        steps, told = plan_list.brought_up(given, before, approved)
+        assert {one["id"]: one["step"] for one in steps}[4] == "Another thing"
+        assert row(1, "pending") not in steps
+    ticked = [*bare("Built", status="completed"), *bare("Part 2", "Part 3")]
+    assert states(plan_list.brought_up(ticked, before, {})[0])[0] == (1, "Built", "completed")
+    # A CLI's own plan still ticks only the steps it has the words of (`marked`).
+    own = [*bare("Part 1"), *bare("Something", status="completed"), *bare("Part 3")]
+    assert plan_list.marked(own, before) == before
+
+
+def test_with_no_ids_and_another_count_steps_in_other_words_are_new():
+    before = [row(1), row(2), row(3)]
+    given = bare("Build the page", "Build its form", "Part 2", "Part 3")
+    steps, told = plan_list.brought_up(given, before, {})
+    assert [one["id"] for one in steps] == [4, 5, 2, 3]
+    # It opens agents by the places it sees, so it is told the numbers.
+    names = "“Build the page” is 4, “Build its form” is 5, “Part 2” is 2, “Part 3” is 3"
+    assert told == plan_list.NUMBERS.format(ids=names)
+
+
+def test_a_call_with_no_ids_is_told_the_numbers_only_where_they_are_not_its_places():
+    before = [row(1), row(2), row(3)]
+    assert plan_list.brought_up(bare("Part 1", "Part 2", "Part 3"), before, {})[1] == ""
+    steps, told = plan_list.brought_up(bare("Part 1", "Part 3"), before, {})
+    assert [one["id"] for one in steps] == [1, 3]
+    assert told == plan_list.NUMBERS.format(ids="“Part 3” is 3")
+    # A first list nobody numbered stays one, and one with ids of its own knows them.
+    assert plan_list.brought_up(bare("Read", "Mend"), [], {}) == (bare("Read", "Mend"), "")
+    assert plan_list.brought_up([row(3)], before, {})[1] == ""
+
+
 def test_an_answer_that_goes_on_reads_all_that_was_said():
     steps = [row(1, "completed"), row(2, "left_out", after=[1], who="Coder", why="done by 1")]
     assert plan_list.told(steps) == (
