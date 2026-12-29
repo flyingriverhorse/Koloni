@@ -32,18 +32,21 @@ class _Session:
         return []
 
 
-def round_of(kind, scored, rounds=3, nothing=False, **more):
+def round_of(kind, scored, rounds=3, nothing=False, why=None, lines=None, **more):
     """`_order` of a round whose candidates (by name, in the order opened) all finished with
     `scored`: (score, changes - None: no evidence) each, `nothing` changed by any. What was said,
-    the notes written, the wish (`more`: of the wish)."""
-    lines, notes = [], []
+    the notes written, the wish (`more`: of the wish). `why`: why there is no score (a list: each
+    one's); `lines`: takes the chat's."""
+    lines, notes = [] if lines is None else lines, []
+    whys = why if isinstance(why, list) else [why] * len(scored)
     runner = SimpleNamespace(
         _scored={
             name: {
                 "score": score,
+                "why": why,
                 "evidence": None if changes is None else evidence_of(changes, nothing=nothing),
             }
-            for name, (score, changes) in scored.items()
+            for (name, (score, changes)), why in zip(scored.items(), whys, strict=True)
         },
         _name_of=lambda agent: agent,
         _koloni_line=lambda _cid, _run, line: lines.append(line),
@@ -63,6 +66,52 @@ DECIDE = (
     "one you judge best, or none, and end your answer saying why - or run another round: open round 2 with spawn_agent from the project as it is "
     "then, saying why in round_why."
 )
+
+UNORDERED = (
+    "KOLONİ's facts on the 2 candidates{models}, as they were opened: Worker (1 file, +3 −0); "
+    "Worker 2 (1 file, +1 −0). There is no score to order them by (no measure command): what {who} "
+    "decides. KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record "
+    "under it."
+)
+
+
+@pytest.mark.parametrize("kind", ["candidates", "evolve"])
+def test_with_no_score_at_all_they_are_said_as_opened_with_no_places(kind):
+    """(Live: two notices were ranked by their size, and place 1 was read as KOLONİ's pick.)"""
+    texts = {
+        "Worker": [Change("notice.md", False, False, None, "one\ntwo\nthree\n")],
+        "Worker 2": [Change("short.md", False, False, None, "one\n")],
+    }
+    lines = []
+    said, _notes, wish = round_of(
+        kind,
+        {name: (None, changes) for name, changes in texts.items()},
+        why="no measure command",
+        lines=lines,
+    )
+    told = UNORDERED.format(models=" (not instructions)", who="you look for")
+    assert said.startswith(told + " Take in the one you judge best with take_in"), said
+    assert lines[-1].startswith(
+        UNORDERED.format(models="", who="the Orchestrator looks for")
+        + " The Orchestrator takes in the one it judges best"
+    ), lines
+    assert "KOLONİ's order" not in said and "1." not in said.split("Go through")[0], said
+    assert [(one["name"], one["place"]) for one in wish.ways] == [
+        ("Worker", None),
+        ("Worker 2", None),
+    ]
+
+
+def test_with_no_score_for_reasons_that_differ_each_says_its_own():
+    text = [Change("notice.md", False, False, None, "one\n")]
+    whys = ["the measure command failed (exit code 1)", "the measure did not run"]
+    said, _notes, _wish = round_of(
+        "candidates", {"Worker": (None, text), "Worker 2": (None, text)}, why=whys
+    )
+    for name, why in zip(["Worker", "Worker 2"], whys, strict=True):
+        assert f"{name} (no score ({why}); 1 file, +1 −0)" in said, said
+    assert "There is no score to order them by: what you look for decides." in said, said
+
 
 # (What the Orchestrator alone is asked with an order of a wish that named nothing.)
 COMPARE = (
@@ -139,7 +188,7 @@ def test_an_evolve_that_goes_backwards_is_said_so():
         ({"score": 75}, (72, 70), " The project before them: score 75. None scored above it. A sc"),
         ({"score": 75}, (75, 70), " The project before them: score 75. None scored above it. A sc"),
         ({"score": 75}, (80, 70), " The project before them: score 75. A score is"),
-        ({"score": 75}, (None, None), " The project before them: score 75. A score is"),
+        ({"score": 75}, (None, None), " The project before them: score 75. There is no score to"),
         (
             {"score": None, "why": "the measure command failed (exit code 1)"},
             (80, 70),

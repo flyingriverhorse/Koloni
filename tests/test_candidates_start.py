@@ -203,7 +203,8 @@ def test_the_judges_no_and_a_worktree_git_would_not_make_lose_no_candidate(
     ordered(client, gates)
     assert wish.start is not None and wish.start["why"] == evolve.JUDGED, wish.start
     until_true(lambda: not left(client, project_dir), 60)
-    assert any("order of the 2 candidates" in one for one in said(client, cid))
+    # (none has a score, the refused start neither: they are said as they were opened)
+    assert any("facts on the 2 candidates" in one for one in said(client, cid)), said(client, cid)
 
 
 def test_one_that_cannot_be_made_is_not_known(make_client, wait_run, project_dir, monkeypatch):

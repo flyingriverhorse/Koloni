@@ -83,7 +83,8 @@ Whether each holds is the Orchestrator's judgement, and it can be wrong. Only th
    on its branch: score 72; 2 files, +18 −3."
 3. **KOLONİ gives the order** when the last one has reported: the highest score first, then the smaller change, then the one opened
    first. A candidate is out only where it did not finish or changed nothing. It says the score of your project before them too:
-   "The project before them: score 91. None scored above it."
+   "The project before them: score 91. None scored above it." Where no candidate has a score, as with a text or a plan, there is no
+   order: KOLONİ says what each one changed, in the order they were opened, and what the Orchestrator looks for decides.
 4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
    On the [Canvas](chat-and-canvas.md), the step says it too: "Coder 2 taken, 69: in the other, typing a date erased its day", with the
    score of your project before them as the first row. Open the step to read the whole of it.
@@ -108,8 +109,8 @@ count, put them in your measure command.
       goes afterwards. Your changes that were not committed when the candidates began are in it. Where it gave no score, the line says why. It
       keeps no candidate out: the Orchestrator may still take one in, and is told to say where something got worse.
     - Every agent the Orchestrator opens on a branch in that answer is ranked as a candidate, also a helper. One that looks at the
-      work is none, whenever it is opened: a Tester, a Reviewer, or a role of yours in the category **Check** that cannot write files. It opens
-      no round and is not measured.
+      work is none, whenever it is opened: a Tester, a Reviewer, a Security reviewer, or a role of yours in the category **Check** that cannot write
+      files. It opens no round and is not measured.
     - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
@@ -126,7 +127,7 @@ change the test it should pass. So KOLONİ says beside the score what it changed
 
 | KOLONİ says | When |
 |---|---|
-| *2 files, +18 −3* | The files it changed, and the code lines added and removed, without tests and documents |
+| *2 files, +18 −3* | The files it changed, and the code lines added and removed, without tests and documents. Where it changed no code, the lines of all of them |
 | *new test files: 1* | It wrote a test file |
 | *it changed a test file: …* | A test file that was there changed in any way |
 | *it deleted a test file: …* | A test file that was there is gone |

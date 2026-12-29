@@ -303,6 +303,8 @@ def test_evolve_with_no_measure_command_goes_on_by_the_orchestrators_word(
         "Evolve round 1 of 3 (/evolve). 2 rounds left. The Orchestrator decides whether to run "
         "another."
     ) in lines, lines
+    assert "KOLONİ's facts on the 2 candidates, as they were opened: Coder (" in lines, lines
+    assert "KOLONİ's order" not in lines, lines
     assert "Evolve ended after round 1 of 3 by the Orchestrator - It holds: done." in lines, lines
     assert "target" not in lines and "before" not in lines, lines
 

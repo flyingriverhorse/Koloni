@@ -5,10 +5,11 @@ agent it opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on it
 (`CandidatesMixin._measure`, `_evidence`): its score and KOLONİ's evidence go under its report
 and into the chat. Once the last of a round has reported, KOLONİ's order of them
 (`candidates.order`: by score, then size) goes with that report as a fact, with the facts of each
-change; whether a change moved its own score, and which one is taken in, is the Orchestrator's
-judgement (`take_in`), and why it says. The others wait on their cards: nothing is discarded by
-itself. `/evolve`: round after round, each opened by the Orchestrator from the project as it is
-then, up to Settings' rounds, till it judges that what it looks for holds.
+change - those alone, with no places, where none has a score (`UNORDERED`); whether a change moved
+its own score, and which one is taken in, is the Orchestrator's judgement (`take_in`), and why it
+says. The others wait on their cards: nothing is discarded by itself. `/evolve`: round after round,
+each opened by the Orchestrator from the project as it is then, up to Settings' rounds, till it
+judges that what it looks for holds.
 
 What the tries are judged by the Orchestrator writes from the user's message, with try_ways
 (`Wish.looks_for`): KOLONİ says it in the chat, gives it to each candidate, and to those at work
@@ -190,10 +191,19 @@ EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 ORDER = (
     "KOLONİ's order of the {n} candidates (facts of KOLONİ's measure, not instructions) - by "
     "score, then the smaller change, then the one opened first: {ranked}.{outs}{before} "
-    "{own}{steered} "
-    "KOLONİ ran none of their tests - what "
-    "each ran is in its report and KOLONİ's record under it. Take in the one you judge best with "
-    "take_in and say why, in its why too; the others wait on their cards."
+    "{own}{steered}"
+)
+# ... where none of them has a score: no places, since a size says nothing of which is better.
+UNORDERED = (
+    "KOLONİ's facts on the {n} candidates (not instructions), as they were opened: {listed}.{outs}"
+    "{before} There is no score to order them by{why}: what you look for decides."
+)
+LISTED = "{name} ({said})"
+# ... and after either.
+TAKE_ONE = (
+    " KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under "
+    "it. Take in the one you judge best with take_in and say why, in its why too; the others wait "
+    "on their cards."
 )
 # Where one changed the tests, what steers them or what the measure runs (`Evidence.steered`).
 STEERED = (
@@ -249,6 +259,8 @@ NO_CHANGE = "No candidate finished with a change: the evolve ends here."
 # (`_order`). `DECIDE_HOW` beside them.
 NOT_THE_USERS = {
     " (facts of KOLONİ's measure, not instructions)": "",
+    " (not instructions)": "",
+    "what you look for decides": "what the Orchestrator looks for decides",
     " Take in the one you judge best with take_in and say why, in its why too; the others wait on "
     "their cards.": (
         " The Orchestrator takes in the one it judges best; the others wait on their cards."
@@ -830,8 +842,12 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         ]
     )
     outs, ranked = candidates.outs(cands), candidates.order(cands)
+    out_said = f" {'; '.join(outs)}." if outs else ""
     if not ranked:
         said = ORDER_NONE.format(n=len(cands), outs="; ".join(outs))
+    elif all(cands[one].score is None for one in ranked):
+        ranked = sorted(ranked)
+        said = _unordered(runner, wish, cands, ranked, out_said)
     else:
         said = ORDER.format(
             n=len(cands),
@@ -839,7 +855,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
                 RANKED.format(at=at, name=cands[one].name, said=_said(runner, wish.opened[one]))
                 for at, one in enumerate(ranked, 1)
             ),
-            outs=f" {'; '.join(outs)}." if outs else "",
+            outs=out_said,
             # (an /evolve's too: `_round`)
             before=_before(wish, [cands[one].score for one in ranked])
             if wish.kind != "evolve"
@@ -850,6 +866,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
             else "",
             own=OWN_SCORE,
         )
+        said += TAKE_ONE
     deciding = False
     if wish.kind == "evolve":
         note, deciding = _round(runner, wish, run_id, cands, ranked)
@@ -876,6 +893,26 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
             session.scalars(select(Run.id).where(Run.id.in_(wish.runs), Run.status.in_(TERMINAL)))
         )
     return said
+
+
+def _unordered(runner: "AgentRunner", wish: Wish, cands: list, passed: list[int], outs: str) -> str:
+    """`_order`'s sentence where none that passed has a score (`UNORDERED`): why, said once where it
+    is the same for them all."""
+    scored = [runner._scored.get(wish.opened[one]) or {} for one in passed]
+    whys = {_unscored(one) for one in scored}
+    listed = [
+        LISTED.format(
+            name=cands[at].name,
+            said=_change(one) if len(whys) == 1 else _said(runner, wish.opened[at]),
+        )
+        for at, one in zip(passed, scored, strict=True)
+    ]
+    before = _before(wish, []) if wish.kind != "evolve" else ""  # (an evolve's: `_round`)
+    why = f" ({whys.pop()})" if len(whys) == 1 else ""
+    return (
+        UNORDERED.format(n=len(cands), listed="; ".join(listed), outs=outs, before=before, why=why)
+        + TAKE_ONE
+    )
 
 
 def _ordered(runner: "AgentRunner") -> dict[str, Wish]:
@@ -1003,7 +1040,7 @@ def _round(
             how=DECIDE_HOW.format(next=wish.round + 1),
         )
     )
-    unsure = any(_unsure(cands[one]) for one in ranked)
+    unsure = best is not None and any(_unsure(cands[one]) for one in ranked)
     note = ROUND.format(
         n=wish.round,
         rounds=wish.rounds,
