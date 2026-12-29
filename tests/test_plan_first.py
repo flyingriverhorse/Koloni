@@ -94,6 +94,32 @@ def test_plan_first_plans_with_the_planner_role_switched_off(
     )
 
 
+def test_a_plans_writer_is_told_the_roles_it_may_name_and_what_they_can_do(
+    team,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    """(Seen live, 29 Dec 2026: told of none, it planned "a separate reviewer opens every page".)"""
+    from tests.kept_helpers import patch_role
+
+    client, default, _fast = team([text(PLAN), text(PLAN)])
+    assert patch_role(client, "Researcher", enabled=False).status_code == 200
+    cid, run_id = begin(client, project_dir, plan_first=True)
+    wait_run(client, cid, run_id)
+    assert "spawn_agent" not in {t["function"]["name"] for t in default.tool_args[0]}
+    roles = default.calls[0][0]["content"].split("\n\nThe roles:\n")[1]
+    assert "- Tester — " in roles and "(can only read files, run commands, open pages" in roles
+    assert "problems. (can only read files, run commands)" in roles
+    assert "- Researcher" not in roles and "- Orchestrator" not in roles
+    # one that opens nobody is told of none
+    tools = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")["tools"]
+    kept = [tool for tool in tools if tool != "spawn_agent"]
+    assert patch_role(client, "Lead", tools=kept).status_code == 200
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}).json()
+    wait_run(client, cid, again["run"]["id"])
+    assert "The roles:" not in default.calls[1][0]["content"]
+
+
 def test_an_older_plan_is_not_approved_once_a_later_turn_has_started_but_may_be_turned_down(
     team,
     wait_run,
