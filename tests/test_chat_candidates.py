@@ -312,6 +312,12 @@ def test_a_wish_in_a_folder_git_holds_no_branch_for_is_refused(make_client, proj
         headers=OWN,
     )
     assert posted.status_code == 422 and chat_candidates.NO_GIT in posted.text, posted.text
+    # (why, and the next step - only for a folder with no git at all, where the button is offered)
+    assert (
+        "git keeps the tries apart, each on a branch of its own. Where the folder has no git at"
+        in (chat_candidates.NO_GIT)
+    )
+    assert "“Make this a git repository” on its Project page" in chat_candidates.NO_GIT
 
 
 def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_dir):

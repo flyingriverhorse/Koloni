@@ -70,7 +70,8 @@ NO_WORK = (
 # ... and but with Plan first on (plans change nothing): each candidate works on a branch.
 NO_GIT = (
     "Candidates need the project to be a git repository (its top folder, a commit, on a branch): "
-    "each candidate works on a git branch of its own"
+    "git keeps the tries apart, each on a branch of its own. Where the folder has no git at all, "
+    "“Make this a git repository” on its Project page sets it up"
 )
 
 # How what the wish asks (`told`) is said in the answer (`ChatRowsMixin._wish_told`), not on
