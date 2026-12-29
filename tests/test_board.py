@@ -7,12 +7,13 @@ from dataclasses import replace
 
 import pytest
 from alembic import command
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.agent import Ctx, recover_interrupted
 from app.db.models import Agent, BoardPost, Conversation, Message, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.shapes.serialize import board_post_out
 from app.teams.board import MORE, PUSHED, PUSHED_CHARS
 from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, check_tools
 from tests.conftest import Gate
@@ -134,19 +135,21 @@ def once_in_step(gate, result):
     return taken
 
 
-def posted(client, cid, koloni=False):
-    """The notes written so far, as the events said them - with `koloni`, KOLONİ's own too (the
-    note it writes as a turn ends, K-not-oda)."""
-    return [
-        p
-        for _id, kind, p in client.app.state.bus.replay(cid, 0)
-        if kind == "board.posted" and (koloni or not p["koloni"])
-    ]
+def posted(client, cid):
+    """The notes written so far, as the events said them."""
+    return [p for _id, kind, p in client.app.state.bus.replay(cid, 0) if kind == "board.posted"]
 
 
-def written(snap):
-    """A snapshot's notes but KOLONİ's own (the note it writes as a turn ends)."""
-    return [note for note in snap["board_posts"] if not note["koloni"]]
+def koloni_notes(client, cid):
+    """KOLONİ's own notes on record, the ones it writes as a turn ends (K-not-oda): the page is sent
+    none of those."""
+    with client.app.state.session_factory() as session:
+        posts = session.scalars(
+            select(BoardPost)
+            .where(BoardPost.conversation_id == cid, BoardPost.koloni)
+            .order_by(BoardPost.created_at)
+        )
+        return [board_post_out(post) for post in posts]
 
 
 def read_by(snap, note):
@@ -321,7 +324,7 @@ def test_a_note_is_handed_to_every_agent_at_work_before_its_next_step(
     # the Lead, waiting for the two, reads it when it goes on
     assert shown(model.calls_of["Lead"][-1], "hello.py is mine") == 1
     who = ids(snap)
-    (note,) = written(snap)
+    (note,) = snap["board_posts"]
     assert read_by(snap, note) == [who["Coder"], who["Lead"]]
     (row,) = handed(snap, "Coder")
     assert (row["role"], row["from_agent_id"], row["board_post_id"], row["content"]) == (
@@ -394,13 +397,16 @@ def test_an_agent_at_work_past_its_answer_is_handed_the_others_notes_and_not_tha
     ready(project_dir)  # (git's: an agent in the project itself is waited for)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
-    snap = until(client, cid, lambda s: s["board_posts"])  # (written just after the turn's end)
+    # (written just after the turn's end; the page is sent nothing of it)
+    snap = until(client, cid, lambda s: koloni_notes(client, cid))
     assert statuses(snap)["Coder"] == "running"
-    (ended,) = [note["content"] for note in snap["board_posts"]]
-    assert ended.startswith("This turn is done. Done: Reviewer.")
+    (ended,) = koloni_notes(client, cid)
+    assert ended["content"].startswith("This turn is done. Done: Reviewer.")
+    assert snap["board_posts"] == [] == posted(client, cid)
     b.release()
     until(client, cid, lambda s: statuses(s).get("Tester") == "completed")
-    # (a round's result of /evolve can come after its answer's end: that one is handed over)
+    # (any other of KOLONİ's is handed over and shown: a round's result of /evolve can come after
+    # its answer's end)
     leave(client, cid, run_id, "Evolve round 1 of 3", koloni=True, seq=3)
     a.release()
     snap = until(client, cid, lambda s: statuses(s).get("Coder") == "completed")
@@ -410,6 +416,10 @@ def test_an_agent_at_work_past_its_answer_is_handed_the_others_notes_and_not_tha
         "hello.py is mine",
         "Evolve round 1 of 3",
     ]
+    assert {note["content"] for note in snap["board_posts"]} == {
+        "hello.py is mine",
+        "Evolve round 1 of 3",
+    }
     lines = calls_named(snap, "read_notes")[1]["result"].splitlines()
     assert len(lines) == 3 and "hello.py is mine" in lines[1] and "KOLONİ" in lines[2]
 
@@ -586,7 +596,7 @@ def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
         assert "shared notebook" not in json.dumps(request)  # nothing was handed to it
     # the note waited for the Lead's own work
     assert shown(model.calls_of["Lead"][-1], "the tester's note") == 1
-    (note,) = written(snap)
+    (note,) = snap["board_posts"]
     assert note["content"] == "the tester's note" and read_by(snap, note) == [ids(snap)["Lead"]]
 
 
@@ -614,7 +624,7 @@ def test_a_speaker_in_a_discussion_neither_writes_nor_reads_the_notebook(
     speeches = model.calls_of["Coder"][1:]
     assert len(speeches) == 2 and "the lead's note" not in json.dumps(speeches)
     # the Coder had finished and only spoke: it never read the note, and the record says so
-    (note,) = written(snap)
+    (note,) = snap["board_posts"]
     assert read_by(snap, note) == [] and not handed(snap, "Coder")
 
 
@@ -641,7 +651,7 @@ def test_stop_leaves_an_unread_note_unread(make_client, wait_run, project_dir):
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"cancelled"}
-    (note,) = written(snap)
+    (note,) = snap["board_posts"]
     assert note and not [m for m in snap["messages"] if m["board_post_id"]]
     assert seen_by(client, ids(snap)["Coder"]) == 0 and seen_by(client, ids(snap)["Lead"]) == 0
 
@@ -777,7 +787,7 @@ def test_two_agents_writing_and_reading_at_once_each_get_every_note_once(
             gates[name].release()
         snap = wait_run(client, cid, run_id)
         assert set(statuses(snap).values()) == {"completed"}, turn
-        notes, who = written(snap), ids(snap)
+        notes, who = snap["board_posts"], ids(snap)
         assert [n["seq"] for n in notes] == [1, 2, 3, 4]
         rows = [(m["agent_id"], m["board_post_id"]) for m in snap["messages"] if m["board_post_id"]]
         # every note to every other agent, and to none of them twice

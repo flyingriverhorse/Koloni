@@ -8,7 +8,6 @@ quotes on one line (`app.teams.team.quoted`), so it cannot pass for anything els
 from datetime import datetime
 
 from app.judge import injection
-from app.teams.evolve import ROUND_RESULT
 from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
@@ -98,6 +97,8 @@ ENDED = {
 }
 FILES_NAMED = 10
 WAITS = "Waits for you: "
+NOT_DONE = "Your request, not done: "
+TURN = "This turn "
 # How much of what somebody wrote (a question, a plan, the user's request) a note quotes.
 QUOTED_CHARS = 300
 
@@ -123,13 +124,13 @@ def continuation(
     a turn that did what it was asked with no agent, no file and nothing waiting."""
     lines = [WAITS + one for one in waits]
     if asked is not None:
-        lines.append(f"Your request, not done: {said(asked)}")
-    lines.append(f"This turn {status}." + (f" Done: {', '.join(done)}." if done else ""))
+        lines.append(f"{NOT_DONE}{said(asked)}")
+    lines.append(f"{TURN}{status}." + (f" Done: {', '.join(done)}." if done else ""))
     if files:
         lines.append(f"Files changed in the project: {', '.join(files)}.")
     if left:
         lines.append(f"Left: {', '.join(left)}.")
-    if lines == [f"This turn {ENDED['completed']}."]:
+    if lines == [f"{TURN}{ENDED['completed']}."]:
         return None
     # (A line each, whatever a file's or an agent's name holds: `pushed` reads them so.)
     return cut("\n".join(line.replace("\n", " ") for line in lines), MAX_NOTE_CHARS)
@@ -188,11 +189,11 @@ def carried(notes: list[tuple[str, str]]) -> str:
 
 
 def of_its_end(post) -> bool:
-    """Whether a note is KOLONİ's of where the work stood as its turn ended (`continuation`): for
-    the next answer alone. An agent still at work there took "This turn is done" for itself and
-    stopped (seen live). The other note KOLONİ writes is a round's result of `/evolve`, which can
-    come after its turn's end too."""
-    return post.koloni and not post.content.startswith(ROUND_RESULT)
+    """Whether a note is KOLONİ's of where the work stood as its turn ended, by the words
+    `continuation` begins with: for the next answer alone, never sent to the page. An agent still at
+    work there took "This turn is done" for itself and stopped (seen live). Any other note of
+    KOLONİ's (a round's result of `/evolve`, an old chat's) is handed over and shown."""
+    return post.koloni and post.content.startswith((WAITS, NOT_DONE, TURN))
 
 
 def pushed(posts: list, names: dict, waits: list[str]) -> str | None:

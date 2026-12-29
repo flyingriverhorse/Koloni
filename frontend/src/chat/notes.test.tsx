@@ -228,25 +228,24 @@ test('a note stands in Talk among the tasks and the reports, in the order of tim
   expect(screen.getByText(/^Leave \*\*tests\*\* alone\./)).toHaveClass('said-plain')
 })
 
-test('a round’s result of /evolve is KOLONİ’s in Talk; its note of where a turn ended is in no tab, and nothing counts it', async () => {
+test('a note of KOLONİ’s is its own in Talk: a round’s result of /evolve, and an old chat’s of any kind', async () => {
   const ofKoloni = (id: string, created_at: string, content: string) =>
     note(id, 'r', { agent_id: null, koloni: true, content, created_at })
   const ended = {
     ...state,
     runs: [{ ...run('r', 'completed'), ended_at: at('10:09:00') }],
-    // (a round can come after its answer's end: its agents went on)
     boardPosts: [
-      ofKoloni('k1', at('10:09:01'), 'This turn is done.'),
+      ofKoloni('k1', at('10:09:01'), 'The room between Coder and Tester ended: agreed.'),
       ofKoloni('k2', at('10:12:00'), 'Evolve round 1 of 3 (/evolve): best 80.'),
     ],
   }
   useApp.setState({ conv: ended })
   render(<ChatPanel />)
   expect(screen.queryByRole('tab', { name: /Notes/ })).toBeNull()
-  await userEvent.click(await screen.findByRole('tab', { name: /^Talk\s*1$/ }))
-  expect(heads()).toEqual(['KOLONİ → everyone · note'])
+  await userEvent.click(await screen.findByRole('tab', { name: /^Talk\s*2$/ }))
+  expect(heads()).toEqual(['KOLONİ → everyone · note', 'KOLONİ → everyone · note'])
   expect(screen.getByText('Evolve round 1 of 3 (/evolve): best 80.')).toBeInTheDocument()
-  expect(screen.queryByText('This turn is done.')).toBeNull()
+  expect(screen.getByText(/^The room between/)).toBeInTheDocument()
 })
 
 test('a note’s row on the canvas opens Talk at that note, whole', async () => {

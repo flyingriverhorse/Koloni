@@ -53,7 +53,7 @@ How to write an entry (every release looks the same):
 
 ### Removed
 
-- **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the agents at work ([docs](docs/use/chat-and-canvas.md#the-chat)).
+- **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the Orchestrator, which passes it on ([docs](docs/use/chat-and-canvas.md#the-chat)).
 
 ## [0.2.4] - 2026-12-29
 

@@ -2,8 +2,8 @@ import { expect, type Page, test } from './fixtures'
 import { contrasts, openFreshConversation, say } from './helpers'
 
 // K-not-oda; since 0.2.5 there is no Notes tab. An old chat's turn that ran two teams - their agents and notes, the team
-// rows gone - and a note of yours, from when you could leave one, opens with every note in Talk; KOLONİ's of where the turn
-// ended is in no tab. One real turn gives a real record; the page is then handed it with the old teams' agents and notes put
+// rows gone - and a note of yours, from when you could leave one, opens with every note in Talk, KOLONİ's
+// too. One real turn gives a real record; the page is then handed it with the old teams' agents and notes put
 // in it (no model plays a turn like that). Nothing leaves the machine.
 
 type Json = Record<string, unknown>
@@ -45,19 +45,13 @@ async function twoTeams(page: Page, id: string): Promise<Json> {
       note(2, 'wl', 'The API is /v2 from now on.'),
       note(3, 'dl', 'b.md waits for the API.'),
       note(4, null, 'Keep the words short.'),
-      {
-        ...note(5, null, 'This turn is done. Done: Web app lead, Coder, Docs lead.'),
-        koloni: true,
-        created_at: run.ended_at,
-      },
+      { ...note(5, null, 'The room between the Web app and Docs teams ended: the API is /v2.'), koloni: true },
     ],
   }
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`an old chat's notes, yours too, are read in Talk, and KOLONİ's of its end in no tab (${theme})`, async ({
-    page,
-  }, testInfo) => {
+  test(`an old chat's notes, yours and KOLONİ's too, are read in Talk (${theme})`, async ({ page }, testInfo) => {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     // (The chat is as tall as the canvas: every note in the shot.)
@@ -74,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.reload()
 
     const chat = page.getByRole('region', { name: 'Chat' })
-    await expect(chat.getByRole('tab')).toHaveText(['Chat', /^Talk\s*4$/])
+    await expect(chat.getByRole('tab')).toHaveText(['Chat', /^Talk\s*5$/])
     await chat.getByRole('tab', { name: /^Talk/ }).click()
     // No group by team, no team's colour, nothing marked for every team.
     await expect(chat.getByRole('region')).toHaveCount(0)
@@ -84,12 +78,13 @@ for (const theme of ['light', 'dark'] as const) {
       'Web app lead → everyone · note',
       'Docs lead → everyone · note',
       'You → everyone · note',
+      'KOLONİ → everyone · note',
     ])
     for (const said of ['web/app.js is mine.', 'The API is /v2 from now on.', 'b.md waits for the API.'])
       await expect(list).toContainText(said)
-    await expect(list.locator('.channel-message').last()).toContainText('Keep the words short.')
+    await expect(list.locator('.channel-message').nth(3)).toContainText('Keep the words short.')
     await expect(list.locator('.team-dot')).toHaveCount(0)
-    await expect(list).not.toContainText(/for every team|This turn is done/)
+    await expect(list).not.toContainText(/for every team/)
     // Every word of it reads in this theme.
     expect((await chat.locator('.msg-list').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
 
