@@ -75,6 +75,10 @@ How to write an entry (every release looks the same):
 - **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
 - **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
 
+### Security
+
+- **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](docs/tools/built-in.md#browser)).
+
 ## [0.2.4] - 2026-12-29
 
 ### Added

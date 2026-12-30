@@ -75,6 +75,8 @@ The browser shows a PDF of the project too: an agent that made one opens it and 
 
 Where a page asks “Are you sure?” or for a text, the agent presses **Cancel** unless its step says to press **OK**; what was asked and what it pressed are in the step's result.
 
+A page there starts no program on your computer: an address for one, such as `mailto:` or `tel:`, is not opened. The agent is told the address, and that the page is gone until it opens it again.
+
 ### Computer
 
 **Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on
