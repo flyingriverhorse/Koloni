@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from app.agent.words import ANSWER_PREFIX, OF_THE_USER
 from app.db.models import Agent, Message, Question, Run, ToolCall, now
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_session import LET_GO, LET_GONE, QUESTIONS
@@ -200,10 +201,13 @@ async def _later(
     told = CAME_LATER.format(name=request.name, what=what(request.name, request.arguments))
     # (A read's result holds names and text from outside: framed as data, as a fetched page is.)
     said = said if request.name in QUESTIONS else web.framed(said, f"result of your {request.name}")
-    told = f"{told}\n\n{said}"
-    note = runner._send(
-        ctx, runner._ctxs.get(ctx.agent_id, ctx), told, delivered=False, koloni=True
-    )
+    # The user's own answer goes under a session CLI's mark, quoted: an option's words are an
+    # agent's. (Of ask_user alone, and only theirs begins so: `_agents_question`.)
+    theirs = request.name == "ask_user" and said.startswith(ANSWER_PREFIX)
+    mark = {OF_THE_USER: True} if theirs and getattr(ctx.model, "session", False) else None
+    told = f"{told}\n\n{quoted(said) if mark else said}"
+    agent = runner._ctxs.get(ctx.agent_id, ctx)
+    note = runner._send(ctx, agent, told, delivered=False, koloni=True, blocks=mark)
     _NOTES.add(note)
     return "the user", told, note
 
