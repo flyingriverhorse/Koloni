@@ -215,3 +215,81 @@ def test_a_file_address_of_koloni_s_own_is_still_a_limit(tmp_path):
     other = (tmp_path / "project" / ".koloni" / "worktrees" / "c1" / "a2" / "x").as_posix()
     line = f"{SH}echo 'a ../b'; curl -s 'file:///{other.lstrip('/')}'"
     assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH
+
+
+# A here-document a later part of its line writes to a file (29 Dec 2026, live: a Coder's
+# `mkdir -p tests && cat > tests/notes-core.test.js <<'EOF'` was refused for the `../web/...` in it).
+def written(head, body, after="", mark="'EOF'"):
+    return f"{head} <<{mark}\n{body}\nEOF{after}"
+
+
+JS = """const { isOverdue } = require('../web/notes-core.js');
+test('eski düz metin; it is `../x`', () => { assert.equal(isOverdue('', '2026'), false); });"""
+OUT = "echo x > ../../a2/tree/f"
+CODE_OUT = "open('../../a2/tree/f', 'w')"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        written(
+            "mkdir -p tests && cat > tests/notes-core.test.js",
+            JS,
+            "\nnode --test tests/ 2>&1 | tail -12",
+        ),
+        written("mkdir -p tests; cat > tests/a.py", "from ..web import x\nopen('../data/x')"),
+        written("mkdir -p tests && cat > tests/a.py", CODE_OUT, "\npython -m pytest tests/ -q"),
+        written("mkdir -p docs && cat >> docs/README.md", "See [the plan](../links/plan.md)."),
+        written("mkdir -p tests && tee tests/a.js > /dev/null", JS, "\nnode --test tests/"),
+        "mkdir -p tests && cat <<'EOF' > tests/a.js && node --test tests/\n" + JS + "\nEOF",
+        written("mkdir -p t && cat > t/a.js", JS, "\n" + written("cat > t/b.js", JS)),
+        written("mkdir -p t && cat > t/a.md", "from ../x", mark="EOF"),
+        written("mkdir -p t && cat > t/run.sh", OUT, "\ngit add t/run.sh"),
+        # (a file it writes may hold a here-document of its own)
+        written("mkdir -p t && cat > t/a.md", "a && cat > ../x <<'Q'", "\nls t"),
+    ],
+)
+def test_text_a_later_part_writes_to_a_file_is_no_path(tmp_path, line):
+    assert in_copy(tmp_path, line) == ""
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (run by the same line, as a shell's script)
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nbash t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nsh ./t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\n. t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nsource t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nchmod +x t/x.sh && ./t/x.sh"),
+        written("mkdir -p t && cat > t/x", OUT, "\nA=1 time t/x"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\ncd t && ./x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\ncat t/x.sh | /bin/bash"),
+        "mkdir t && cat <<'EOF' > t/x.sh && bash t/x.sh\n" + OUT + "\nEOF",
+        # (run as it is written)
+        written("mkdir t && bash", OUT),
+        written("mkdir t && python -", CODE_OUT),
+        written("mkdir t && node", "fs.writeFileSync('../../a2/tree/f', '')"),
+        written("mkdir t && ssh host", OUT),
+        written("mkdir t && cat", OUT, mark="'EOF' | bash"),
+        written("mkdir t && tee x.sh", OUT, mark="'EOF' | bash"),
+        written("mkdir t && cat > >(bash)", OUT),
+        written("mkdir t && cat > x", "$(rm ../../a2/tree/f)", mark="EOF"),
+        written("mkdir t && cat > x", "`rm ../../a2/tree/f`", mark="EOF"),
+        "(mkdir t; cat <<'EOF'\n" + CODE_OUT + "\nEOF\n) | python -",
+        "{\nmkdir t; tee x <<'EOF'\n" + CODE_OUT + "\nEOF\n} | python -",
+        # (no here-document at all: in a comment, in quotes, in a program's own text)
+        "mkdir t # && cat > x <<'EOF'\nrm ../../a2/tree/f\nEOF",
+        "bash -s 'x; cat > y ' <<'EOF'\n" + OUT + "\nEOF",
+        "bash -s 'x\ny && cat > z ' <<'EOF'\n" + OUT + "\nEOF",
+        "python - <<'X'\n'''\na && cat > b <<'Q'\n'''\n" + CODE_OUT + "\nX",
+        "mkdir t && cat <<'EOF' \\\n| python -\n" + CODE_OUT + "\nEOF",
+        # (what stands after it, and where it goes)
+        written("mkdir t && cat > t/a", "x && cat > y <<'Q'", "\nrm ../../a2/tree/f"),
+        written("mkdir t && cat > ../../a2/tree/f", "x"),
+        written("mkdir t && tee ../../a2/tree/f", "x"),
+        "mkdir t && cat <<'EOF' > ../../a2/tree/f\nx\nEOF",
+    ],
+)
+def test_a_written_text_that_runs_and_what_stands_beside_it_are_still_a_limit(tmp_path, line):
+    assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH

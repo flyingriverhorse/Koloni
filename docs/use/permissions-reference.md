@@ -111,7 +111,8 @@ is there to ask, a program an agent wrote is not run on a leave you gave before.
 The same holds for KOLONİ's file tools and for a CLI's own file tools, however the path is spelt. An agent works in its
 own worktree or copy as in its own folder. A search told to pass `.koloni` by does not name it. Nor does text a command
 only prints, or an address of this computer that `curl` asks (`curl "http://127.0.0.1:5000/file?name=../x"`), where
-KOLONİ can read the whole line.
+KOLONİ can read the whole line. Nor does the text a command writes to a file (`cat > tests/a.js <<'EOF'`), but where the
+same line also runs a shell, KOLONİ may read that text as commands.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.

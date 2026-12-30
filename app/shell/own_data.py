@@ -32,6 +32,7 @@ import ctypes
 import fnmatch
 import functools
 import glob
+import itertools
 import os
 import re
 import sys
@@ -57,6 +58,7 @@ from app.shell.commands import (
     only_searches,
     runs_another,
 )
+from app.shell.heredocs import heredocs
 from app.shell.quoting import followed, hidden
 from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
@@ -922,16 +924,70 @@ def _asked(fetch: str, known: str) -> Iterator[tuple[int, int]]:
 _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 
 
+# What may take up, in the same line, a text a part of it wrote (`_written_later`): a shell, a
+# group's or a substitution's output; what may stand before a program.
+_TAKES_UP = re.compile(
+    r"(?i)(?<![\w.-])(?:(?:ba|z|da|k)?sh|wsl|pwsh|powershell|cmd|eval|source|exec|xargs|alias)"
+    r"(?:\.exe)?(?![\w./-])|(?:^|[;&|\n])\s*\.\s"
+)
+_GROUPED = re.compile(r"[(){}`]|(?<![\w-])(?:done|fi|esac)(?![\w-])")
+_LEADS = re.compile(r"\w+=.*|time|env|nohup|command|sudo|nice|timeout|\d+\w?|-\S+")
+
+
+def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Where the here-documents stand that a later part of their line writes as text: `mkdir -p t &&
+    cat > t/a.js <<'EOF'` (one that begins its line: `bodies`, found already). It is a
+    file's content, as a file tool's is; what then runs the file is another matter (the judge is
+    shown this line whole). None where KOLONİ does not follow the line's quotes, or where the line
+    may take the text up itself: a shell in it (`_TAKES_UP`), a group (`_GROUPED`), the file run by
+    its path."""
+    spans: list[tuple[int, int]] = []
+    names: set[str] = set()
+    past = 0  # (a `<<` in another's body is that one's text)
+    for head, at, mark, start, end, quoted in heredocs(line):
+        if at < past:
+            continue
+        past = end
+        read = _blanked(head, [mark])  # (the quotes' readings follow no `<<`)
+        bare = re.sub(r"\d?>&\d|&>", lambda found: "_" * len(found[0]), hidden(read))
+        joins = [(0, 0), *(join.span() for join in re.finditer(r"&&|\|\||;", bare))]
+        first = max(after for _before, after in joins if after <= mark[0])
+        last = min((before for before, _after in joins if before > mark[0]), default=len(head))
+        words = _words(read[first:last].strip())
+        if (
+            words[:1] in (["cat"], ["tee"])
+            and first
+            and followed(read)
+            and not re.search(r"[|&()`]|\\$", bare[first:last])
+            and (quoted or not _RUNS_IN.search(line[start:end]))
+        ):
+            spans.append((start, end))
+            names |= {re.split(r"[\\/>]", word.strip("'\""))[-1] for word in words[1:]}
+    rest, past = "", 0
+    for start, end in sorted([*bodies, *spans]):
+        rest, past = rest + line[past:start], max(past, end)
+    rest = (rest + line[past:]).replace("<<", "  ")
+    if not followed(rest) or _TAKES_UP.search(rest) or _GROUPED.search(QUOTED.sub("", rest)):
+        return []
+    for part in _PARTS.split(rest):
+        led = itertools.dropwhile(_LEADS.fullmatch, _words(part.strip()))
+        if re.split(r"[\\/]", next(led, "").strip("'\""))[-1] in names - {""}:
+            return []
+    return spans
+
+
 def _done(line: str) -> str:
     """A line for the looks at `.koloni`, without the text it only writes: a here-document's body
-    handed to what keeps it as text, unless it runs something in it, a here-string written to a
-    file. shortcut: a script written so and run by the same line is not seen, as in two."""
+    handed to what keeps it as text (`_written_later` too), unless it runs something in it, a
+    here-string written to a file. shortcut: a script written so by a part that begins its line,
+    and run by the same line, is not seen, as in two."""
     bodies = [
         (start, end)
         for start, end, quoted in _data_bodies(line)
         if (quoted or not _RUNS_IN.search(line[start:end]))
         and _KEEPS_TEXT.match(line, line.rfind("\n", 0, start - 1) + 1)
     ]
+    bodies += _written_later(line, bodies)
     return _blanked(line, [*bodies, *(found.span() for found in _WRITTEN.finditer(line))])
 
 
