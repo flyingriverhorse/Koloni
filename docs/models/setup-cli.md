@@ -162,7 +162,8 @@ A **Native** Claude Code provider has **Use my own Claude Code setup**. Off, it 
 `.claude` settings, and none of your personal skills, plugins, hooks and MCP servers. On, it starts with your setup,
 which KOLONİ neither shows nor approves.
 
-Codex run **Native** has your own Codex skills and MCP servers switched off, and Copilot starts without your plugins and
+Codex run **Native** has your own Codex skills, MCP servers and the connectors of your ChatGPT account (GitHub, its online
+workspace) switched off, so what you ask for is made in your project. Copilot starts without your plugins and
 MCP servers. Give them through KOLONİ's [Tools](../tools/built-in.md) page instead.
 
 ### A model server instead of a plan

@@ -3,28 +3,57 @@
 agent had written for a look for the user's own. Told only where the record leaves no doubt (a
 fact that is wrong would let the user's work go); else the judge decides as before."""
 
+import os
 import re
 import stat
-from pathlib import Path
+import unicodedata
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app import git
 from app.db.models import FileChange, Message, Run, ToolCall
 from app.db.work_words import sent_into_work
+from app.shell.command_facts import context_fact
+from app.shell.command_facts import deletes as deletes_files
 from app.shell.commands import only_reads
 from app.toolbox.tools import WRITE_TOOLS
 from app.workspace import MAX_WRITE_BYTES, sha256_text
+from app.workspace.copies import _is_link
 
 if TYPE_CHECKING:
     from app.agent.ctx import Ctx
+    from app.workspace.copies import Copy
 
 MADE = (
     "KOLONİ's record: an agent of this chat wrote these files whole since the user's last message, "
     "and they hold what it wrote and nothing else: {names}."
 )
+# ...and of what the work of an agent of the chat brought in, by a command of its too: the project
+# had no such file (a merge and a put-in stop where it has one of its own), and it holds what came.
+CAME = (
+    "KOLONİ's record: these files are new in the project since the user's last message, brought in "
+    "with the work of an agent of this chat, and they hold what came in and nothing else: {names}."
+)
+# ...and, in an agent's own branch, of names no file had as it began - whoever made them, by
+# whatever means (`git mv` too): read from git and the disk, no record needed.
+SINCE_BRANCH = (
+    "KOLONİ looked: this agent works in its own copy of the project, on its own branch. No "
+    "file of these names was in the project as that branch began, and the user's folder has none "
+    "now (whether one was renamed to it is not looked at): {names}"
+)
+# ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
+# Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
+IN_OWN = (
+    "KOLONİ looked: this line starts in the agent's own copy of the project, on its branch {said}, "
+    "not in the user's folder. Files there that neither the branch began with nor the user's "
+    "folder has (what git ignores is not listed): {names}. A path KOLONİ could not read may lead "
+    "out of that copy, and so may a link in it (.venv, node_modules): into the user's folder too"
+)
 MOST_FILES = 10
+MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not vouched for)
 # A name as it is written and as it is read: no wildcard, variable or sign a shell takes out, and
 # none that is shown otherwise than it is (a line separator, a combining mark).
 _PLAIN = r"\w./\\-"
@@ -71,13 +100,110 @@ def deleted(line: str, cwd: str) -> list[str]:
     return list(dict.fromkeys(found)) if len(found) <= MOST_FILES else []
 
 
-def on_record(session: Session, ctx: "Ctx", files: list[str], in_copy: bool) -> dict[str, str]:
+def files_in(root: Path, names: list[str]) -> list[str] | None:
+    """The files `names` are or hold (a folder's, all below it), from `root`. None where one is not
+    there, is all of `root`, is or holds a link or no plain file, or they are over MOST_HELD."""
+    top, held = root.resolve(), dict[str, None]()
+
+    def failed(exc: OSError) -> None:
+        raise exc
+
+    try:
+        for name in names:
+            place = top / name
+            if place.resolve() != place or place == top:
+                return None
+            found = [place]
+            if place.is_dir():
+                found = []
+                for folder, inner, files in os.walk(place, onerror=failed):
+                    inner.sort()
+                    if any(_is_link(Path(folder, one)) for one in inner):
+                        return None
+                    found += [Path(folder, one) for one in sorted(files)]
+                    if len(found) > MOST_HELD:
+                        return None
+            for file in found:
+                if _is_link(file) or not stat.S_ISREG(file.lstat().st_mode):
+                    return None
+                held[file.relative_to(top).as_posix()] = None
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return list(held) if len(held) <= MOST_HELD else None
+
+
+def _as_one(path: str) -> str:
+    """A path as a disk blind to case and to how an accent is written holds it."""
+    return unicodedata.normalize("NFC", PurePosixPath(path).as_posix()).casefold()
+
+
+def began(copy: "Copy | None", root: Path) -> str:
+    """The commit the branch began from whose worktree `root` is (`copy`'s): the user's folder as it
+    was then, their new files too. "" where it is none's, or one loaded from disk."""
+    if copy is None or not copy.branch or copy.root.resolve() != root.resolve():
+        return ""
+    return copy.snapshot_sha or (copy.start[1] if copy.start else "")
+
+
+def since_branch(copy: "Copy | None", root: Path, names: list[str]) -> bool:
+    """Whether none of `names` (of `root`, the worktree of `copy`'s branch) was in the commit that
+    branch began from, was brought there by KOLONİ, or is a name in the user's folder now (a file
+    git ignores; one of theirs that came in by a merge since). False where git does not say.
+    shortcut: a copy with no branch is not looked at."""
+    try:
+        commit = began(copy, root)
+        if copy is None or not commit or not (copy.project / ".git").exists():
+            return False
+        if not names or files_in(root, names) is None:
+            return False
+        if any(os.path.lexists(copy.project / name) for name in names):
+            return False
+        had = {_as_one(path) for path in (*git.paths_at(copy.project, commit), *copy.brought)}
+    except (git.Refused, OSError, ValueError, RuntimeError):
+        return False
+    return not any(
+        path == name or path.startswith(f"{name}/") or name.startswith(f"{path}/")
+        for name in map(_as_one, names)
+        for path in had
+    )
+
+
+def in_own(copy: "Copy | None", root: Path, command: str, cwd: str) -> list[tuple[str, str]]:
+    """The fact `IN_OWN` of a line that deletes and starts in the worktree of `copy`'s branch; []
+    for any other, or where git does not say. Blocking: git is asked three times."""
+    try:
+        commit = began(copy, root)
+        if copy is None or not copy.branch or not commit or not deletes_files(command):
+            return []
+        (root / cwd).resolve().relative_to(copy.root.resolve())
+        git._on(copy.root, copy.branch)  # (an agent may have switched it)
+        had = {_as_one(path) for path in (*git.paths_at(copy.project, commit), *copy.brought)}
+        there = git.listed(copy.root)
+    except (git.Refused, OSError, ValueError, RuntimeError):
+        return []
+    if there is None:
+        return []
+    new = [
+        path
+        for path in there
+        if _as_one(path) not in had
+        and os.path.lexists(copy.root / path)
+        and not os.path.lexists(copy.project / path)
+    ]
+    return [context_fact("copy", IN_OWN, copy.branch, new or ["none"])]
+
+
+def on_record(
+    session: Session, ctx: "Ctx", files: list[str], in_copy: bool, came: bool = False
+) -> dict[str, str]:
     """`files`, each with the digest of what it holds by the record, where it holds of all of them
     that KOLONİ's file tools alone wrote them since the user's last word: made new, and each change
     of what the one before left (else somebody else wrote in between). What this agent wrote where
     it works; in the project also what came in with a branch. Not another agent's "applied": a
-    Take in from a copy of files writes its rows' "before" anew (`_apply_text`).
-    shortcut: a file a CLI's own tool or a command made is not told of."""
+    Take in from a copy of files writes its rows' "before" anew (`_apply_text`). `came`: also what
+    a command made that came in with a branch (`branch_rows`: no such file was in the project then).
+    shortcut: a file a CLI's own tool or a command made in the project itself is not told of: the
+    user may have made it meanwhile."""
     if not files:
         return {}
     said = (
@@ -104,6 +230,7 @@ def on_record(session: Session, ctx: "Ctx", files: list[str], in_copy: bool) -> 
             FileChange.after_sha,
             FileChange.origin,
             FileChange.created_at,
+            FileChange.status,
             ToolCall.name,
         )
         .join(Run, Run.id == FileChange.run_id)
@@ -112,9 +239,10 @@ def on_record(session: Session, ctx: "Ctx", files: list[str], in_copy: bool) -> 
         .order_by(FileChange.created_at)
     ).all()
     last, holds = session.scalar(said), dict[str, str | None]()
-    for path, kind, before, after, origin, at, tool in rows:
+    for path, kind, before, after, origin, at, status, tool in rows:
         new = kind == "create" and before is None  # (also one deleted since and made again)
-        ours = origin == "koloni" and tool in WRITE_TOOLS and last is not None and at >= last
+        by_koloni = origin == "koloni" and (tool in WRITE_TOOLS or came and status == "merged")
+        ours = by_koloni and last is not None and at >= last
         holds[path] = after if ours and (new or before and holds.get(path) == before) else None
     kept = {path: digest for path, digest in holds.items() if digest}
     return kept if len(kept) == len(files) else {}
