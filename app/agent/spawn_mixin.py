@@ -521,7 +521,9 @@ class SpawnMixin(OpenHereMixin):
         if waiting:
             self._set_agent(ctx.cid, ctx.agent_id, status="running")
 
-    async def _stopped_in_copy(self: "AgentRunner", child: Ctx) -> None:
+    async def _stopped_in_copy(
+        self: "AgentRunner", child: Ctx, look: Callable[[], None] = lambda: None
+    ) -> None:
         """Stop - the turn's, Stop everything's, its budget's - while an agent works on a branch of
         its own: what it changed is committed there and its branch waits on its card, as where it
         stops unfinished by itself (`_into_project`; one holding a secret given in the turn is
@@ -531,14 +533,15 @@ class SpawnMixin(OpenHereMixin):
         candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
         app closes: its copy is kept on disk then (`_drop_copy`) - but a branch that waits for the
         Orchestrator's take_in, committed and on its card. The turn's end waits for it before its
-        copies go (`_saved`), however many Stops come meanwhile."""
+        copies go (`_saved`), however many Stops come meanwhile. `look`: called just before the
+        worktree is put away, which it leaves with the agent where it raises."""
         copy = self._copies.get(child.agent_id)
         owner = self._ctxs.get(child.agent_id, child)
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
             ended = "interrupted" if self._closing else "cancelled"
-            self._left_said(child, await self._into_project(owner, copy, ended, lambda: None))
+            self._left_said(child, await self._into_project(owner, copy, ended, look))
 
     async def _through_any_stop(self: "AgentRunner", run_id: str, work: Coroutine) -> Any:
         """`work`, which saves what a Stop would lose, run to its end whatever Stops
