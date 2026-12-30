@@ -274,6 +274,7 @@ data, with secrets masked.
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
 | **mark_findings** | Says what became of what an agent found: mended, or left and why ([more](chat-and-canvas.md#what-an-agent-found)) |
 | **agree_first** | Puts its plan or design on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
+| **start_plan** | Starts the work of a plan that waits, where [your message approves it](plan-first.md#approve-in-words) |
 | **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |

@@ -72,6 +72,10 @@ function Alone({ plan, steps }: { plan: Plan; steps: Steps | null }) {
   )
 }
 
+/** What the card says of an approved plan. */
+const approvedLine = (plan: Plan) =>
+  `${plan.design ? 'Design' : 'Plan'} approved${plan.changed ? ' as the Orchestrator changed it' : ''}: its work starts as a new answer.`
+
 /** A plan nothing is asked of any more: what became of it, whose it was, and its text. */
 const past = (said: string, plan: Plan, children: ReactNode) => (
   <div role="note" className="muted cmd-approval-note">
@@ -82,14 +86,24 @@ const past = (said: string, plan: Plan, children: ReactNode) => (
 )
 
 /** A plan that was decided, on record: approved, or rejected with why. */
-const decided = (plan: Plan, children: ReactNode) =>
-  past(
+const decided = (plan: Plan, children: ReactNode) => {
+  const said =
     plan.status === 'approved'
-      ? `${plan.design ? 'Design' : 'Plan'} approved: its work starts as a new answer.`
-      : `${plan.design ? 'Design' : 'Plan'} rejected${plan.why ? `: ${plan.why}` : '.'}`,
-    plan,
-    children,
+      ? approvedLine(plan)
+      : `${plan.design ? 'Design' : 'Plan'} rejected${plan.why ? `: ${plan.why}` : '.'}`
+  if (!plan.changed) return past(said, plan, children)
+  // (Changed by the user's own words, as the Orchestrator wrote it: seen here first, so it stands open.)
+  return (
+    <>
+      <div className="msg msg-assistant markdown">
+        <PlanText waits open>
+          {plan.text}
+        </PlanText>
+      </div>
+      {past(said, plan, null)}
+    </>
   )
+}
 
 /** Not to be chosen from while an answer writes: its messages come under the card and make it anew. The line there then. */
 function whileWriting(run: Run, plan: NonNullable<Run['plan']>, meanwhile: boolean) {

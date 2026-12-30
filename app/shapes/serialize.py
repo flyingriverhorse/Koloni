@@ -43,6 +43,7 @@ from app.shapes.schemas import (
 from app.shapes.schemas_notes import ChannelMessageOut, CiWatchOut
 from app.shell.cards import PR_SHOWN_HEAD
 from app.shell.commands import SEARCHES_FOLDER, harms, with_cwd
+from app.shell.recall_held import SAW_HEAD
 from app.workspace import unified_diff
 
 
@@ -118,6 +119,7 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
     # (G84: take_in's push and its gh are two rows of one call, which keeps one why - the pull
     # request's words, asked last, are gh's row's alone; the push's says its harm, as before)
     why = "" if asked.startswith(PR_SHOWN_HEAD) and not command.command.startswith("gh ") else asked
+    why = "" if why.startswith(SAW_HEAD) else why  # (its judge's refusal: `judged` says it)
     return CommandOut.model_validate(
         {
             "id": command.id,
