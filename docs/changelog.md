@@ -88,6 +88,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: when KOLONİ was closed while agents worked, or you stopped an answer, a line meant for the Orchestrator ("WAITS: Coder #163462's work is not in the project …") no longer shows in the chat. After a close, the line under the answer says it plainly: who was at work, that it may be half done, and that "go on" has it finished. The card of work that was cut short says so and why, and **Look at it** stands out there, not **Put it in** ([docs](use/workspace.md#when-an-agent-stops)).
 - **Agents**: a file an agent added to git on purpose in a `dist` or `build` folder now goes in with its work, as does a change to a file there that your git tracks. Before, it stayed behind in the agent's worktree ([docs](use/workspace.md#run-the-app)).
 - **Workspace**: a worktree kept after its work went in, because it still held files, is deleted at the next start once your folder has the same files. Before, it stayed for good ([docs](use/workspace.md#put-in-uncommitted)).
+- **Permissions**: when Full auto's judge refuses a command, what KOLONİ saw and the judge's reason are also kept with the call in the chat's record, as for any other refused step. The command's row shows them as before ([docs](use/permissions-judge.md)).
 
 ### Removed
 
