@@ -1,15 +1,14 @@
-"""K-bilgi 8: this project's code as a knowledge - scanned with no model (`app.code_map`): what
+"""The code of a learned repository or folder, scanned with no model (`app.memory.code_map`): what
 each file defines, imports and is imported by, a name's callers by file:line, its tests by name;
 recall answers from it."""
 
 import json
 import os
 
-from tests.kept_helpers import OWN
-from tests.test_chat_flow import text
-from tests.test_knowledge_page import _learned, _pid
+from app.memory import code_map, knows
 
-CODE = {"topic": "Code", "sources": ["code:"], "removed": []}
+LIB = {"topic": "Lib", "sources": ["repo: https://github.com/o/lib"]}
+KEPT = "knowledge/lib/code"  # (in `.koloni/`: `knowledge.KEPT` of LIB)
 FILES = {
     "pkg/__init__.py": "",
     "pkg/util.py": "import os\n\n\ndef foo(x):\n    return x\n\n\nclass Bar:\n    pass\n",
@@ -38,12 +37,15 @@ def _project(project_dir) -> str:
     return str(project_dir.resolve())
 
 
-def test_a_scan_finds_defs_imports_callers_and_tests_and_skips_secrets(project_dir):
-    from app.memory import code_map
+def _scan(root: str) -> dict:
+    """The files of `_project` scanned as LIB's clone is."""
+    return code_map.scan(root, root, KEPT)
 
+
+def test_a_scan_finds_defs_imports_callers_and_tests_and_skips_secrets(project_dir):
     root = _project(project_dir)
-    record = code_map.scan(root, CODE)
-    graph = code_map.graph(root)
+    record = _scan(root)
+    graph = code_map.graph(root, KEPT)
     assert graph is not None
     assert set(graph["files"]) == {rel for rel in FILES if rel.startswith(("pkg", "tests", "web"))}
     assert graph["files"]["pkg/util.py"]["defs"] == [["foo", "function", 4], ["Bar", "class", 8]]
@@ -61,23 +63,17 @@ def test_a_scan_finds_defs_imports_callers_and_tests_and_skips_secrets(project_d
     assert graph["callers"]["fetchAll"] == ["web/page.tsx:2"]
     assert graph["imports"]["web/page.tsx"] == ["web/api.ts"]
     assert graph["tests"]["web/page.tsx"] == ["web/page.test.tsx"]
-    # What the page shows: free, the files, the names; the guide a line a file.
-    assert record["cost"] == {"amount": 0, "currency": "USD"} and record["guide_from"] == 7
-    assert record["symbols"] == 7 and record["scanned_again"] == 7
+    assert (record["scanned"], record["symbols"]) == (7, 7)
     assert "credentials.py" not in json.dumps(record)
-    guide = (project_dir / ".koloni" / "knowledge" / "code" / "guide.md").read_text("utf-8")
-    assert (
-        "- pkg/util.py: defines foo (4), Bar (8) · imported by pkg/main.py, "
-        "tests/test_util.py · tests: tests/test_util.py"
-    ) in guide
-    assert (project_dir / ".koloni" / "knowledge" / "code" / ".gitignore").exists()
+    assert code_map.section("pkg/util.py", graph) == (
+        "pkg/util.py: defines foo (4), Bar (8) · imported by pkg/main.py, tests/test_util.py"
+        " · tests: tests/test_util.py"
+    )
 
 
 def test_a_rescan_reads_only_the_changed_files(monkeypatch, project_dir):
-    from app.memory import code_map
-
     root = _project(project_dir)
-    code_map.scan(root, CODE)
+    _scan(root)
     read = []
     facts = code_map._facts
     monkeypatch.setattr(code_map, "_facts", lambda root, rel: read.append(rel) or facts(root, rel))
@@ -86,104 +82,34 @@ def test_a_rescan_reads_only_the_changed_files(monkeypatch, project_dir):
     stamp = util.stat().st_mtime_ns + 10**9  # (a tick Windows sees)
     os.utime(util, ns=(stamp, stamp))
     (project_dir / "web" / "api.ts").unlink()
-    record = code_map.scan(root, CODE)
-    assert read == ["pkg/util.py"] and record["scanned_again"] == 1
-    graph = code_map.graph(root)
+    _scan(root)
+    assert read == ["pkg/util.py"]
+    graph = code_map.graph(root, KEPT)
     assert graph is not None and "web/api.ts" not in graph["files"]
     assert graph["callers"]["foo"] == ["pkg/main.py:6", "pkg/util.py:13", "tests/test_util.py:5"]
 
 
-def test_a_scan_that_ends_as_the_page_reads_it_is_never_over_with_nothing_learned(
-    monkeypatch, project_dir
-):
-    """Windows CI: the page's poll read learned.json before the scan wrote it, then found the
-    scan over - `learned` None, `failed` None. Here the scan ends right after the read: the page
-    says it is still learning, and the next look has what it learned."""
-    from app.api import knowledge_page
-    from app.memory import code_map, knowledge
-
-    root = _project(project_dir)
-    read = knowledge.learned
-
-    def scan_ends_meanwhile(*args):
-        found = read(*args)
-        if knowledge.learning(root, CODE):
-            code_map.scan(root, CODE)
-            knowledge.end(root, CODE)
-        return found
-
-    monkeypatch.setattr(knowledge, "learned", scan_ends_meanwhile)
-    knowledge.begin(root, CODE)
-    try:
-        first = knowledge_page.state(root, CODE)
-    finally:
-        knowledge.end(root, CODE)
-    assert first.learning and first.learned is None, first
-    then = knowledge_page.state(root, CODE)
-    assert not then.learning and then.learned is not None and then.learned.symbols == 7
-
-
 def test_a_question_finds_who_calls_a_name_and_where_it_is(project_dir):
-    from app.memory import code_map, knows
-
     root = _project(project_dir)
-    code_map.scan(root, CODE)
-    found = knows.looked_up(root, [CODE], "who calls `foo`?")
+    _scan(root)
+    found = knows.looked_up(root, [LIB], "who calls `foo`?")
     assert found.startswith(knows.LOOKED)
     assert (
-        "Code · pkg/util.py:4\n`foo` is defined at pkg/util.py:4\ncallers 1: pkg/main.py:6\n"
+        "/code/files/pkg/util.py.md:4\n`foo` is defined at pkg/util.py:4\ncallers 1: pkg/main.py:6\n"
         "tests: tests/test_util.py:5"
     ) in found
     # A question in words: the files whose line shares them.
-    assert "web/page.tsx" in [where for where, _part in code_map.lookup(root, "the page tests")]
+    assert "web/page.tsx" in [
+        where for where, _part in code_map.lookup(root, "the page tests", KEPT)
+    ]
 
 
-def test_the_page_scans_the_code_for_nothing_and_tries_it_with_no_model(make_client, project_dir):
-    client, model = make_client({"Lead": [text("unused")]})
-    _project(project_dir)
-    pid = _pid(client, project_dir)
-    mixed = client.post(
-        f"/api/projects/{pid}/knowledge", headers=OWN, json={**CODE, "sources": ["code:", "docs/"]}
-    )
-    assert mixed.status_code == 422 and "of its own" in mixed.text
-    row = client.post(f"/api/projects/{pid}/knowledge", json=CODE, headers=OWN).json()
-    assert row["state"]["folder"] == ".koloni/knowledge/code/"
-    asked = {"project_id": pid, "question": "who calls `helper`"}
-    assert (
-        client.post(f"/api/knowledge/{row['id']}/try", json=asked, headers=OWN).status_code == 409
-    )
-    # No model is named: a scan needs none.
-    started = client.post(
-        f"/api/knowledge/{row['id']}/learn", json={"project_id": pid}, headers=OWN
-    )
-    assert started.status_code == 202, started.text
-    state = _learned(client, row["id"], pid)
-    assert state["failed"] is None and state["stale"] is None and state["estimate"] is None
-    assert state["learned"]["symbols"] == 7 and state["learned"]["cost"]["amount"] == 0
-    assert "pkg/util.py: defines foo (4)" in state["guide"]
-    tried = client.post(f"/api/knowledge/{row['id']}/try", json=asked, headers=OWN)
-    assert tried.status_code == 200 and "callers 1: web/api.ts:2" in tried.json()["answer"]
-    assert model.calls == []
-    (project_dir.parent / "other").mkdir()
-    other = client.post(
-        "/api/projects", json={"root_path": str(project_dir.parent / "other")}
-    ).json()
-    copied = client.post(
-        f"/api/knowledge/{row['id']}/copy",
-        headers=OWN,
-        json={"project_id": pid, "to_project_id": other["id"]},
-    )
-    assert copied.status_code == 422
-
-
-# --- review: big and generated files, a broken graph, its size, the topic code --------------------
+# --- review: big and generated files, a broken graph, its size ------------------------------------
 
 
 def test_a_big_python_file_is_read_line_by_line_and_a_generated_one_is_skipped(
     monkeypatch, project_dir
 ):
-    from app.memory import code_map
-
     root = _project(project_dir)
     big = (
         "import os\nfrom pkg.util import (\n    foo,\n)\nimportant = 1\n\n\n"
@@ -197,25 +123,22 @@ def test_a_big_python_file_is_read_line_by_line_and_a_generated_one_is_skipped(
     monkeypatch.setattr(code_map, "MAX_PARSED", len(big))
     parsed, python = [], code_map._python
     monkeypatch.setattr(code_map, "_python", lambda text: parsed.append(text) or python(text))
-    record = code_map.scan(root, CODE)
-    graph = code_map.graph(root)
+    record = _scan(root)
+    graph = code_map.graph(root, KEPT)
     assert graph is not None and parsed and not any("class Big" in one for one in parsed)
     assert graph["files"]["pkg/big.py"]["defs"] == [["huge", "function", 8], ["Big", "class", 12]]
     assert (
         graph["imports"]["pkg/big.py"] == ["pkg/util.py"]
         and "pkg/big.py:9" in graph["callers"]["foo"]
     )
-    skipped = {one["source"]: one["why"] for one in record["pages"] if not one["read"]}
+    skipped = {one["source"]: one["why"] for one in record["skipped"]}
     assert skipped == {"pkg/msg_pb2.py": "it looks generated", "pkg/orm.py": "it looks generated"}
 
 
 def test_a_graph_not_of_a_scans_shape_is_read_as_none(project_dir):
-    from app.memory import code_map, knows
-
     root = _project(project_dir)
-    code = project_dir / ".koloni" / "knowledge" / "code"
+    code = project_dir / ".koloni" / KEPT
     code.mkdir(parents=True)
-    (code / "guide.md").write_text("# This project's code", encoding="utf-8")
     for broken in (
         '{"files": {"pkg/util.py": {"defs": 5}}, "imports": {}, "imported_by": {}, '
         '"callers": {}, "tests": {}}',
@@ -223,50 +146,39 @@ def test_a_graph_not_of_a_scans_shape_is_read_as_none(project_dir):
         '{"files": {',
     ):
         (code / "graph.json").write_text(broken, encoding="utf-8")
-        assert knows.looked_up(root, [CODE], "who calls foo") == knows.NOT_LOOKED
+        assert knows.looked_up(root, [LIB], "who calls foo") == knows.NOT_LOOKED
     # And a scan reads every file again, over it.
-    assert code_map.scan(root, CODE)["scanned_again"] == 7
+    assert _scan(root)["scanned"] == 7
 
 
 def test_a_graph_past_its_cap_keeps_fewer_callers_and_is_read_at_the_next_rescan(
     monkeypatch, project_dir
 ):
-    from app.memory import code_map
-
     root = _project(project_dir)
     (project_dir / "many.py").write_text(
         "from pkg.util import foo\n" + "foo(1); foo(2)\n" * 60 + "print(len([]))\n",
         encoding="utf-8",
     )
-    code_map.scan(root, CODE)
-    whole = (project_dir / ".koloni" / "knowledge" / "code" / "graph.json").stat().st_size
-    assert code_map.graph(root)["files"]["many.py"]["calls"]["foo"] == list(range(2, 62))
+    _scan(root)
+    whole = (project_dir / ".koloni" / KEPT / "graph.json").stat().st_size
+    assert code_map.graph(root, KEPT)["files"]["many.py"]["calls"]["foo"] == list(range(2, 62))
     monkeypatch.setattr(code_map, "MAX_GRAPH", whole - 1)
     (project_dir / "many.py").touch()
     stamp = (project_dir / "many.py").stat().st_mtime_ns + 10**9
     os.utime(project_dir / "many.py", ns=(stamp, stamp))
-    code_map.scan(root, CODE)
-    graph = code_map.graph(root)
+    _scan(root)
+    graph = code_map.graph(root, KEPT)
     assert graph is not None and len(graph["callers"]["foo"]) == code_map.MOST_CALLERS
     assert graph["callers_count"]["foo"] == 62 and "len" not in graph["files"]["many.py"]["calls"]
-    said = code_map.lookup(root, "who calls foo")[0][1]  # (the count of every one, tests too)
+    said = code_map.lookup(root, "who calls foo", KEPT)[0][1]  # (the count of every one, tests too)
     assert "callers 62: many.py:2," in said and said.count("many.py") == 20 and "(+12 more)" in said
-    assert code_map.scan(root, CODE)["scanned_again"] == 0
-
-
-def test_the_topic_code_is_the_scans(client, project_dir):
-    pid = _pid(client, project_dir)
-    taken = client.post(
-        f"/api/projects/{pid}/knowledge", headers=OWN, json={"topic": "Code", "sources": ["docs/"]}
-    )
-    assert taken.status_code == 422 and "another topic" in taken.text
+    monkeypatch.setattr(code_map, "_facts", None)  # (no file is read again)
+    _scan(root)
 
 
 def test_methods_and_self_calls_are_found_and_a_shared_name_is_maybe(project_dir):
     """B-371: a class's methods (`Class.method`, and the bare name), `self.x()` and `this.x()`
     calls as their callers - said "maybe" where two definitions share the name."""
-    from app.memory import code_map
-
     root = _project(project_dir)
     (project_dir / "server.py").write_text(
         "class Handler:\n    def _json(self, data):\n        return data\n\n"
@@ -281,8 +193,8 @@ def test_methods_and_self_calls_are_found_and_a_shared_name_is_maybe(project_dir
         "class Other {\n  save() {\n    return 1\n  }\n}\n",
         encoding="utf-8",
     )
-    code_map.scan(root, CODE)
-    graph = code_map.graph(root)
+    _scan(root)
+    graph = code_map.graph(root, KEPT)
     assert graph is not None and graph["version"] == code_map.VERSION
     assert graph["files"]["server.py"]["defs"] == [
         ["Handler", "class", 1],
@@ -305,26 +217,25 @@ def test_methods_and_self_calls_are_found_and_a_shared_name_is_maybe(project_dir
         "server.py: defines Handler (1), NotesStore (9), serve (14), Handler._json (2)"
     )
     for asked in ("Who calls _json?", "Handler._json"):
-        said = code_map.lookup(root, asked)[0][1]
+        said = code_map.lookup(root, asked, KEPT)[0][1]
         assert "is defined at server.py:2\ncallers 2: server.py:6, server.py:15" in said, said
     # Two `save`s: their callers are only maybe each one's.
     (project_dir / "app.py").write_text("def go(store):\n    store.save()\n", encoding="utf-8")
-    code_map.scan(root, CODE)
-    said = code_map.lookup(root, "who calls save")[0][1]
+    _scan(root)
+    said = code_map.lookup(root, "who calls save", KEPT)[0][1]
     assert "callers 1 (maybe: 2 are named `save`): app.py:2" in said
     assert (
         "`NotesStore.save` is defined at server.py:10\n"
-        in code_map.lookup(root, "NotesStore.save")[0][1]
+        in code_map.lookup(root, "NotesStore.save", KEPT)[0][1]
     )
 
 
 def test_a_graph_of_an_older_scan_is_read_again_whole(project_dir):
-    from app.memory import code_map
-
     root = _project(project_dir)
-    code_map.scan(root, CODE)
-    path = project_dir / ".koloni" / "knowledge" / "code" / "graph.json"
+    _scan(root)
+    path = project_dir / ".koloni" / KEPT / "graph.json"
     older = json.loads(path.read_text(encoding="utf-8"))
     del older["version"]
+    older["files"]["pkg/util.py"]["defs"] = []
     path.write_text(json.dumps(older), encoding="utf-8")
-    assert code_map.scan(root, CODE)["scanned_again"] == 7
+    assert _scan(root)["symbols"] == 7

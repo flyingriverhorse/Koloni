@@ -121,7 +121,8 @@ def test_the_orchestrator_answers_a_word_while_its_agents_hold_every_place(
             "Coder": [a.step(text("A done"))],
             "Tester": [b.step(text("B done"))],
         },
-    )  # (spawn_max_parallel 2, the app's default: both places the agents')
+        spawn_max_parallel=2,  # (both places the agents')
+    )
     until(
         client,
         cid,

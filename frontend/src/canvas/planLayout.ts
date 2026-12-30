@@ -18,6 +18,10 @@ const ROW = 40
 const RAILS = 2
 const RAIL = 10
 const BESIDE = 36
+/** So many steps of a row stand side by side on any canvas: one under the other they would say that one waits for the other. */
+export const LEAST_ROW = 3
+/** How wide two of them are. */
+export const TWO_STEPS = 2 * STEP_W + BESIDE
 /** How far in an agent stands under the one that opened it. */
 const IN = 28
 /** How far a line going back runs outside the boxes: what it says, half on each side of it, stands clear of them. */
@@ -86,7 +90,8 @@ function broken<T>(all: T[], most: number): T[][] {
   return Array.from({ length: Math.ceil(all.length / per) }, (_, i) => all.slice(i * per, (i + 1) * per))
 }
 
-/** `sizeOf`: how big any box is; one of files has put what it holds into `sizes` and `positions` by then. */
+/** `columns`: how many steps stand in a row, `LEAST_ROW` at least; 1 also has the message over the Orchestrator
+ *  (`bestColumns`). `sizeOf`: how big any box is; one of files has put what it holds into `sizes` and `positions` by then. */
 export function planLayout(
   nodes: GraphNode[],
   edges: GraphEdge[],
@@ -113,9 +118,11 @@ export function planLayout(
     nodes.filter(node => kinds.includes(node.kind) && !node.parent).map(boxOf)
   const lead = nodes.find(node => node.kind === 'agent')!
   const top = boxOf(lead)
-  const rows = [[top], ...rowsOf(nodes, edges, down ? columns : nodes.length, boxOf), of('goal')].filter(
-    row => row.length,
-  )
+  const rows = [
+    [top],
+    ...rowsOf(nodes, edges, down ? Math.max(LEAST_ROW, columns) : nodes.length, boxOf),
+    of('goal'),
+  ].filter(row => row.length)
   rows.forEach(centre)
   const inGap = railsOf(rows, edges)
   // The message, with its files, before the Orchestrator; behind it what no step has.

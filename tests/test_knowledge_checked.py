@@ -11,7 +11,6 @@ def kept(*sources: str) -> list[str]:
 
 
 def test_each_kind_of_source_is_kept_tidied_in_the_order_given_each_once():
-    assert kept(" CODE: ") == ["code:"]
     assert kept(" Research:  card   payments ") == ["research: card payments"]
     assert kept("https://docs.example.com/pay", "docs\\api.md", "/docs/", "docs/api.md", "/") == [
         "https://docs.example.com/pay",
@@ -35,6 +34,7 @@ def test_koloni_s_guide_is_kept_where_this_copy_has_its_docs(monkeypatch, tmp_pa
         ("Notes:", "notes: is no source: Project notes are kept in Memory"),
         ("research:", "research: needs a topic to search for, in at most"),
         ("http://127.0.0.1/x", "http://127.0.0.1/x: not reachable from here"),
+        ("code:", "code:: not an http(s) address or a path in the project (docs/api.md)"),
         ("../out.md", "../out.md: not an http(s) address or a path in the project (docs/api.md)"),
     ],
 )
@@ -45,8 +45,6 @@ def test_a_source_that_cannot_be_kept_is_refused_with_why(source, why):
 
 
 def test_a_source_of_its_own_is_kept_with_no_other():
-    with pytest.raises(ValueError, match="code: is a knowledge of its own"):
-        kept("code:", "docs")
     with pytest.raises(ValueError, match="koloni-guide: is a knowledge of its own"):
         kept("koloni-guide:", "docs")
     # (the first source that is wrong is the one said)

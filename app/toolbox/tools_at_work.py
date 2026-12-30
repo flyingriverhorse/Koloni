@@ -209,7 +209,21 @@ PLAN_SHAPE = (
     "question, and what you do if they do not answer. Write all of it, headings and details too, "
     "in the language of the user's latest message, or in the one your instructions name."
 )
+# Its steps sent besides, for the map the canvas draws while the plan waits: on agree_first's
+# `plan`, and in a plan turn in place of `STEPS_PROMPT`.
+PLAN_MAP = (
+    "Where the plan has two steps or more, send them with update_plan too, in the same answer and "
+    "before the plan itself: the same numbers and words as in its list, all pending, and for each "
+    "what it waits for (after) and who does it (who). The user sees them as a map while they "
+    "decide."
+)
 DETAILS = "## Details"
+
+
+def steps_prompt(plans: bool) -> str:
+    """What an answer that has update_plan is told of it; `plans`: a plan turn's."""
+    return PLAN_MAP if plans else STEPS_PROMPT
+
 
 # Agreeing on the work first, by the user's own words (`app.agent.planning_mixin`).
 AGREE_FIRST_SCHEMA = _fn(
@@ -223,7 +237,7 @@ AGREE_FIRST_SCHEMA = _fn(
         "way": {"type": "string", "enum": ["plan", "spec"]},
         "plan": {
             "type": "string",
-            "description": f"With way plan: the plan, or the design. {PLAN_SHAPE}",
+            "description": f"With way plan: the plan, or the design. {PLAN_SHAPE} {PLAN_MAP}",
         },
         "details": {
             "type": "string",
@@ -671,9 +685,9 @@ LEARN_SOURCE_SCHEMA = _fn(
         "source": {
             "type": "string",
             "description": "What they named: a web address in full (https://…; a GitHub "
-            "repository's too), a file or folder of the project by its path, a folder on this "
-            "computer by its full path, a topic to research on the web as `research: <topic>`, or "
-            "`code:` for the project's own code.",
+            "repository's too), a file or folder of the project by its path (`.` for "
+            '"learn this project" or its code), a folder on this computer by its full path, or a '
+            "topic to research on the web as `research: <topic>`.",
         },
         "topic": {
             "type": "string",

@@ -1,4 +1,4 @@
-"""Routes for a run (a turn): Stop, sending a message again, writing on the turn's notebook,
+"""Routes for a run (a turn): Stop, sending a message again,
 approving or rejecting its plan, and what it spent."""
 
 import asyncio
@@ -19,15 +19,12 @@ from app.api.usage import over_budget, spend
 from app.db.models import Agent, Conversation, Message, Run, now
 from app.judge import masking
 from app.shapes.schemas import (
-    BoardPostIn,
-    BoardPostOut,
     PlanApproveIn,
     PlanRejectIn,
     SendIn,
 )
 from app.shapes.schemas_at_work import PostMessageOut, RunSpentOut
 from app.shapes.serialize import agent_out, conversation_out, message_out, run_out
-from app.toolbox.tools import ToolError
 from app.workspace.views import Refused
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
@@ -119,30 +116,6 @@ async def send_again(
     return {"message": message_out(message), "run": run_out(run)}
 
 
-@router.post(
-    "/{run_id}/notes",
-    response_model=BoardPostOut,
-    status_code=201,
-    dependencies=[Depends(require_own_origin)],  # (every agent at work reads it as the user's)
-)
-async def write_note(
-    run_id: str, body: BoardPostIn, request: Request, session: Session = Depends(get_session)
-):
-    """The user writes on a turn's shared notebook; every agent at work reads it."""
-    if session.get(Run, run_id) is None:
-        raise HTTPException(404, "run not found")
-    text = body.content.strip()
-    if not text:
-        raise HTTPException(422, "the note is empty")
-    try:
-        note = request.app.state.runner.note_from_user(run_id, text)
-    except ToolError as exc:
-        raise HTTPException(422, str(exc)) from None
-    if isinstance(note, str):
-        raise HTTPException(409, note)
-    return note
-
-
 def typed_of(session, run_id: str) -> str:
     """What the user typed for a turn - the one source of "the request" an approved plan's work
     reads: where KOLONİ or the page wrote the turn's message around the user's words, those words
@@ -178,7 +151,10 @@ def start_work(session: Session, run: Run, plan: str, document: str | None) -> t
     queued behind a turn not over. Not committed."""
     proposed = run.plan or {}
     wrote = proposed.get("of") or run.id  # (the turn that wrote it: `_plan_goes_on`)
-    run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
+    # (a new dict: JSON is saved so. `proposed`: as its card had it, to tell which steps are still
+    # those: `plan_list.as_proposed`)
+    was = {"proposed": proposed.get("text")}
+    run.plan = {**proposed, **was, "text": plan, "status": "approved"}
     # (the user's click: it takes work in as a plain chat's turn - never their word, `by_user`)
     told = approved_work(plan, bool(proposed.get("design")), document)
     work, message = new_turn(session, run.conversation_id, run.topic_id, told, users_click=True)

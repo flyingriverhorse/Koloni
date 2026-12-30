@@ -125,15 +125,6 @@ def _is_research(source: str) -> bool:
     return source.startswith(RESEARCH)
 
 
-# The project's code, scanned with no model (`code_map`) - its knowledge's only source.
-CODE = "code:"
-
-
-def is_code(known: dict) -> bool:
-    """Whether it is the project's code, scanned with no model (its only source `CODE`)."""
-    return known.get("sources") == [CODE]
-
-
 # A public repository - "repo: <its address>", its knowledge's only source. To learn, it is cloned
 # outside the project, gone once read (`_repo`): its code scanned with no model (`code_map.scan`)
 # and kept as text in the knowledge's folder (`KEPT`), its guide written from its docs, then its
@@ -251,8 +242,7 @@ def local_folder(text: str, root: str | None = None) -> str:
         project = workspace._cased(Path(root).resolve())
         if cased.is_relative_to(project) or project.is_relative_to(cased):
             raise ValueError(
-                f"{named} is this project or holds it: use code: for the project's "
-                "own code, or a path in the project"
+                f"{named} is this project or holds it: use . for the whole project, or a path in it"
             )
     return str(real)
 
@@ -298,9 +288,7 @@ def web_tools(known: dict) -> set[str]:
 def _checked_source(source: str, root: str | None) -> str:
     """One source as it is kept (`checked`); ValueError says what is wrong with it."""
     source = source.strip()
-    if source.casefold() == CODE:
-        source = CODE
-    elif source.casefold() == KOLONI_GUIDE:
+    if source.casefold() == KOLONI_GUIDE:
         if not KOLONI_DOCS.is_dir():
             raise ValueError("this copy of KOLONİ has no guide (docs/) to read")
         source = KOLONI_GUIDE
@@ -343,7 +331,7 @@ def _checked_address_or_path(source: str) -> str:
 
 def checked(knowledge: dict, root: str | None = None) -> dict:
     """A knowledge as it is kept: its topic names a folder, each source a public http(s)
-    address, a project path or a `code:`, `koloni-guide:`, `repo:`, `folder:` or `research:` one;
+    address, a project path or a `koloni-guide:`, `repo:`, `folder:` or `research:` one;
     ValueError says why not. `root`: the project."""
     if not file_name(knowledge["topic"]):
         raise ValueError("a topic needs a letter or a digit: it names its folder")
@@ -352,8 +340,6 @@ def checked(knowledge: dict, root: str | None = None) -> dict:
     except Refused:
         raise ValueError("a topic cannot be a name Windows keeps for a device") from None
     sources = [_checked_source(source, root) for source in knowledge["sources"]]
-    if CODE in sources and len(set(sources)) > 1:
-        raise ValueError("code: is a knowledge of its own, with no other source")
     if KOLONI_GUIDE in sources and len(set(sources)) > 1:
         raise ValueError(f"{KOLONI_GUIDE} is a knowledge of its own, with no other source")
     if is_repo({"sources": sources}) and len(set(sources)) > 1:
@@ -361,9 +347,10 @@ def checked(knowledge: dict, root: str | None = None) -> dict:
             "a repository or a folder on this machine is a knowledge of its own, "
             "with no other source"
         )
-    if CODE not in sources and file_name(knowledge["topic"]) == "code":  # (its folder's name)
+    # (`knowledge/code/`: till 0.2.4 the scan of the project's code, its guide maybe still there.)
+    if file_name(knowledge["topic"]) == "code":
         raise ValueError(
-            "the topic code names the folder of the scan of the project's code: "
+            "the topic code names the folder where KOLONİ kept a scan of the project's code: "
             "give this one another topic"
         )
     if file_name(knowledge["topic"]) == "project-notes":
@@ -381,7 +368,7 @@ def checked(knowledge: dict, root: str | None = None) -> dict:
 
 def folder_of(knowledge: dict) -> str:
     """The folder a knowledge is kept in, under `.koloni/`."""
-    return f"{FOLDER}/code" if is_code(knowledge) else f"{FOLDER}/{file_name(knowledge['topic'])}"
+    return f"{FOLDER}/{file_name(knowledge['topic'])}"
 
 
 def told_at(root: str | None, knowledge: dict) -> str:
@@ -460,16 +447,14 @@ def stale(root: str, knowledge: dict, record: dict | None = None) -> str | None:
         else set()
     )
     for source in knowledge["sources"]:
-        # shortcut: the code is as fresh as its last scan - Scan again reads the changed files; walk
-        # it here if an old scan is seen to mislead.
-        # shortcut: nor is a repository's or a local folder's, between learnings - Learn reads it
+        # shortcut: a repository or a local folder is as fresh as its last learning - Learn reads it
         # again; walk a folder here if its old guide is seen to mislead.
         if (
             _is_url(source)
             or _is_research(source)
             or _is_repo(source)
             or _is_local(source)
-            or (source in (CODE, NOTES))
+            or source == NOTES
         ):
             continue
         home, source, only = _read_from(root, source)
@@ -1384,7 +1369,7 @@ def _read_repo(
 
     where = f"{folder_of(knowledge)}/{KEPT}"
     _stopped(tries)
-    scanned = code_map.scan(root, knowledge, clone, where, within)
+    scanned = code_map.scan(root, clone, where, within)
     found = code_map.graph(root, where) or {"files": {}, "imported_by": {}}
     files = [one for one in found["files"] if within is None or one in within]
     unkept = _keep(root, knowledge, clone, files, tries)

@@ -8,7 +8,7 @@ Nothing is written into your project.
 
 ## Look through them
 
-1. Open **Work** and go to **Decided for you**. In a chat, "3 decided for you" beside the **Chat · Talk · Notes** tabs opens it too.
+1. Open **Work** and go to **Decided for you**. In a chat, "3 decided for you" beside the **Chat · Talk** tabs opens it too.
 2. Look at the ones marked **new** first: you have not said **OK** to them. They come first, however old. After them come the others
    of this week, since Monday.
 3. Read the row: what was decided, who decided it and when. Click it for the reason in quotes, the chat, and the way to it.

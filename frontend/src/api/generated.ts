@@ -1555,10 +1555,9 @@ export interface paths {
         /**
          * Learn
          * @description Learn (again), in the background (202): its sources read and its guide written in the
-         *     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
-         *     The page reads how it went. 409 while it learns already, for Project notes, where no model
-         *     can learn it or its model is over its provider's limit, and where KOLONİ is over its monthly
-         *     budget unless `over_budget` is set.
+         *     project, spending on Usage as "KOLONİ itself". The page reads how it went. 409 while it learns
+         *     already, for Project notes, where no model can learn it or its model is over its provider's
+         *     limit, and where KOLONİ is over its monthly budget unless `over_budget` is set.
          */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
@@ -1621,8 +1620,8 @@ export interface paths {
         /**
          * Stop Learning
          * @description KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
-         *     guide that was there before stays as it was. 409 where it is not learning, an agent is
-         *     learning it at its own work, or it is the scan of the project's code.
+         *     guide that was there before stays as it was. 409 where it is not learning, or an agent is
+         *     learning it at its own work.
          */
         post: operations["stop_learning_api_knowledge__knowledge_id__stop_post"];
         delete?: never;
@@ -4698,26 +4697,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run_id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Write Note
-         * @description The user writes on a turn's shared notebook; every agent at work reads it.
-         */
-        post: operations["write_note_api_runs__run_id__notes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runs/{run_id}/plan/approve": {
         parameters: {
             query?: never;
@@ -5251,6 +5230,16 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AddedOut
+         * @description What KOLONİ wrote for the reader before and after an agent's words in a message's text.
+         */
+        AddedOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+        };
+        /**
          * AdvisorAsks
          * @description The most asks of an advisor paid per token in one answer (`advisor.asks_most`, its range
          *     `advisor.ASKS_RANGE`, written again here and in AppRows.tsx); null: no limit. An advisor on a
@@ -5523,11 +5512,11 @@ export interface components {
             /** Search Url */
             search_url: string | null;
             /** Spawn Max Agents */
-            spawn_max_agents: number;
+            spawn_max_agents: number | null;
             /** Spawn Max Depth */
             spawn_max_depth: number;
             /** Spawn Max Parallel */
-            spawn_max_parallel: number;
+            spawn_max_parallel: number | null;
             /** Turn Token Limit */
             turn_token_limit: number | null;
             /**
@@ -5988,16 +5977,9 @@ export interface components {
             running: number;
         };
         /**
-         * BoardPostIn
-         * @description A note the user adds to a turn's shared notebook.
-         */
-        BoardPostIn: {
-            /** Content */
-            content: string;
-        };
-        /**
          * BoardPostOut
-         * @description A note on a turn's shared notebook; `agent_id` is None for the user's.
+         * @description A note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and for the user's from
+         *     before 0.2.5.
          */
         BoardPostOut: {
             /** Agent Id */
@@ -6013,8 +5995,6 @@ export interface components {
             id: string;
             /** Koloni */
             koloni: boolean;
-            /** Read By */
-            read_by: string[];
             /** Run Id */
             run_id: string;
             /** Seq */
@@ -6241,6 +6221,7 @@ export interface components {
              * @enum {string}
              */
             kind: "task" | "report" | "message" | "reply" | "note" | "findings";
+            koloni_added?: components["schemas"]["AddedOut"] | null;
             /** Record */
             record?: string | null;
             /** Run Id */
@@ -8090,7 +8071,7 @@ export interface components {
          * Knowledge
          * @description What a project learns - each source an http(s) address, a path in the project
          *     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-         *     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned.
+         *     `app.memory.knowledge.checked`.
          */
         Knowledge: {
             learn_with?: components["schemas"]["LearnWith"] | null;
@@ -8281,8 +8262,6 @@ export interface components {
             model: string;
             /** Pages */
             pages: components["schemas"]["LearnedPage"][];
-            /** Symbols */
-            symbols?: number | null;
             /**
              * Unread
              * @default 0
@@ -9736,6 +9715,8 @@ export interface components {
             design?: boolean | null;
             /** Model Id */
             model_id: string | null;
+            /** Of */
+            of?: string | null;
             /**
              * Status
              * @enum {string}
@@ -19745,41 +19726,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    write_note_api_runs__run_id__notes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BoardPostIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoardPostOut"];
                 };
             };
             /** @description Validation Error */

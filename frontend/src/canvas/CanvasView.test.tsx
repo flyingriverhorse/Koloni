@@ -757,6 +757,7 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
       null,
     ])
     expect(screen.getByText('1 finding')).toHaveClass('edge-arc')
+    expect(screen.getByText('back to Coder')).toHaveClass('visually-hidden')
     // (The Tester waits for the Coder two cards up its column: round their right, arrowed into the Coder's side.)
     expect(look('waits:agent:w>agent:c')).toEqual([
       'react-flow__edge react-flow__edge-lane edge-waits nopan selectable',

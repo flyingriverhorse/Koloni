@@ -64,6 +64,32 @@ test('at work: one line over the message box, closed; in the answer one quiet li
   expect(Array.from(container.querySelectorAll('.msg-group')).filter(one => !one.childElementCount)).toEqual([])
 })
 
+test("a list nobody has agreed to is none of the chat's, till something of it is done", () => {
+  const shown = (status: Run['status'], after: string[], marks = [NEXT, NEXT], over: Partial<Run> = {}) =>
+    stepLists(
+      convState({
+        runs: [run('r', status, over)],
+        agents: [agent('r', status === 'running' ? 'running' : 'completed')],
+        messages: [userMessage('r', 'Add a dark mode')],
+        toolCalls: [
+          plan('p1', 'r', marks),
+          ...after.map((name, i) => toolCall(`c${i}`, 'r', name, 'succeeded', '{}', { seq: ++seq })),
+        ],
+      }),
+    ).lists.size
+  // On its way to the card, stopped before it, or the card refused.
+  expect(shown('running', [])).toBe(0)
+  expect(shown('running', ['agree_first'])).toBe(0)
+  expect(shown('cancelled', [])).toBe(0)
+  expect(shown('completed', ['agree_first'])).toBe(0)
+  // Its work goes on, one is begun, the answer only said what it means to do, or the plan was approved before.
+  expect(shown('running', ['read_file'])).toBe(1)
+  expect(shown('completed', ['agree_first', 'write_file'])).toBe(1)
+  expect(shown('cancelled', [], [NOW, NEXT])).toBe(1)
+  expect(shown('completed', [])).toBe(1)
+  expect(shown('running', [], [NEXT, NEXT], { by_user: false })).toBe(1)
+})
+
 test('the line opens its list, closes it by a second press or Escape - never the chat -, and stays as it is in that chat', async () => {
   const onChat = vi.fn()
   const at = (state: ConvState) => (
