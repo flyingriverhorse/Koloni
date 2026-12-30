@@ -106,6 +106,17 @@ def test_the_step_that_made_it_is_shown_after_thirty_others(line, made, escaped)
     assert not any(one.startswith(OLDER_STEP) for one in read[-risk_judge.EARLIER :])
 
 
+def test_a_folder_of_the_same_name_elsewhere_does_not_hide_the_one_meant():
+    # (the same live job had both `data\\deneme` and a trial copy in `tamir deneme ğış`)
+    data = [ran(f"Get-Content data/part{n}.json") for n in range(20)]
+    tests = [ran(rf".venv\Scripts\python -m pytest -q {n}") for n in range(3)]
+    steps = [ran(COPIED), *tests, ran(TRIED), ran(COPIED), *data, ran(COPIED), *between(20)]
+    older = [one for one in earlier(REMOVE, steps) if one.startswith(OLDER_STEP)]
+    assert any("TAMIR_DATA = 'data\\deneme'" in one for one in older)
+    # (nor is the interpreter a line starts a name)
+    assert not any("pytest" in one for one in older)
+
+
 def test_the_oldest_and_the_latest_of_many_are_shown_in_order():
     steps = [ran(WROTE)]
     for n in range(12):

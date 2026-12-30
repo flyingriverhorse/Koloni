@@ -11,6 +11,7 @@ from itertools import islice
 from typing import NamedTuple
 
 from app.judge import risk_judge
+from app.shell.commands import _INTERPRETER, _program
 
 # How many older steps are shown at most; the words each begins with.
 OLDER = 4
@@ -75,7 +76,12 @@ def _words(line: str) -> list[_Word]:
         for word in _written(_VARIABLE.sub("$", part)):
             pieces = (one.strip().rstrip(".") for one in re.split(r"[\\/:]", word))
             *above, last = [one for one in pieces if one] or [""]
+            if _INTERPRETER.fullmatch(_program(last)):  # (`.venv/bin/python`: what it is given is)
+                continue
             bare = not (above or "/" in word or "\\" in word or _FILE.search(last))
+            # (with its folder too: `data/deneme` is not the `deneme` of another place)
+            if above and _says(above[-1]) and _says(last):
+                found[_Word(rank, (f"{above[-1]}/{last}",))] = None
             if _says(last):
                 found[_Word(rank + 2 if bare else rank, (last,), bare)] = None
             if folders := tuple(one for one in reversed(above) if _says(one)):
@@ -85,7 +91,7 @@ def _words(line: str) -> list[_Word]:
 
 def _pattern(name: str, bare: bool) -> re.Pattern[str]:
     """`name` whole: `deneme`, not `denemeler`; `serve.py`, not `serve.py.bak`."""
-    one, end = re.escape(name), r"(?![\w-]|\.\w)"
+    one, end = re.escape(name).replace("/", r"[\\/]+"), r"(?![\w-]|\.\w)"
     either = rf"(?<=[\\/]){one}{end}|(?<![\w.-]){one}(?=[\\/])"
     return re.compile(either if bare else rf"(?<![\w.-]){one}{end}", re.I)
 
@@ -105,7 +111,8 @@ def named(line: str, steps: Sequence[tuple[str, str]]) -> list[Named]:
 
     def found(name: str, bare: bool) -> Named:
         pattern = _pattern(name, bare)
-        spelt = {name.lower(), json.dumps(name)[1:-1].lower()}
+        last = name.rpartition("/")[2]
+        spelt = {last.lower(), json.dumps(last)[1:-1].lower()}
         maybe = (at for at, text in enumerate(lower) if any(one in text for one in spelt))
         # (looked for no further once it is no clue)
         return Named(pattern, list(islice((at for at in maybe if holds(at, pattern)), most + 1)))
