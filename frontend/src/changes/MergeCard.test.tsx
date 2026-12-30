@@ -310,6 +310,9 @@ test('the card of a way that was not chosen says so first, and that it can be th
     'If you want it too, ask the Orchestrator to send Coder on: its next card goes in.',
   )
   expect(pressed()).toEqual(['Look at it', 'Put it in', 'Throw it away'])
+  // (Cut short too: only one button stands out.)
+  show([{ ...waiting, branch: { ...branch, cut_short: 'by_user' } }, other])
+  expect(standsOut()).toEqual(['Throw it away'])
   const sent = { ...other, commit: { state: 'pull_request' } } as Merge
   show([waiting, sent])
   expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent('Another way was sent as a pull request')
