@@ -3,14 +3,14 @@
 An agent's findings are its newest look's; the report or reply that said them keeps them too, so that
 what an earlier look found stays on record. Rows from before stay without.
 
-Revision ID: 0271
+Revision ID: 0272
 Revises: 0270
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0271"
+revision = "0272"
 down_revision = "0270"
 branch_labels = None
 depends_on = None

@@ -95,7 +95,7 @@ Now both are empty, and the Orchestrator decides how many a job needs.
 | 0267 | Deletes the tables of comparisons, rooms and nights, and what pointed at them. Parked commands become rejected, parked questions not answered, and a night's closing line a line of KOLONİ's. Going back makes the tables again, empty. |
 | 0269 | Takes off **Sub-agents per request** where it is 6 and **Agents at the same time** where it is 2. Going back gives 6 and 2 where there is no limit. |
 | 0270 | Takes **This project's code** out of each project's sources. Going back does not bring it back: scan again there. |
-| 0271 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Going back drops it. |
+| 0272 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Going back drops it. |
 
 ### 0.2.4
 

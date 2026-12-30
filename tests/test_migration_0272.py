@@ -1,4 +1,4 @@
-"""Migration 0271 (0.2.5): what each look found stays with its report; rows from before have none."""
+"""Migration 0272 (0.2.5): what each look found stays with its report; rows from before have none."""
 
 import sqlite3
 from pathlib import Path
