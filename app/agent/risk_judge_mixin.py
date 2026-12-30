@@ -129,13 +129,8 @@ PUSH_FAILED = "KOLONİ's look at this push failed (on its log)"
 WORDS_MOVED_PUSH = (
     "the user wrote while KOLONİ read their words for this push - the same push may be asked again"
 )
-# A push that went where the judge could not look (`_push_goes`): on the record and its row, said
-# plainly (the owner, 19 Dec 2026).
-NOT_LOOKED_PUSH = (
-    "KOLONİ's judge could not look at this push ({why}): it went on the Orchestrator's own "
-    "reading of the user's words"
-)
-# ...and said once a turn in the chat, as such lines may come one after another.
+# A line that ran where the judge could not look: said once a turn in the chat, as such lines may
+# come one after another.
 NOT_ASKED_LINE = (
     "Full auto's judge could not be asked in this answer: {why}. Each command it would look at "
     "runs on the agent's own reading; its row says so."
@@ -586,7 +581,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         Keep the facts and the judge's answer on the record used to pin the push.
         Where the judge could not look: a force push, main, a tag, a delete, another remote or
         another branch than the one open is refused; an ordinary push of the branch open goes on
-        the Orchestrator's own reading (`unjudged`, `NOT_LOOKED_PUSH`). Files named like secrets
+        the Orchestrator's own reading (`unjudged`). Files named like secrets
         are shown to the judge and on the record, never refused in code (the owner, 21 Dec 2026)."""
         root, known = place
         held: dict = {}

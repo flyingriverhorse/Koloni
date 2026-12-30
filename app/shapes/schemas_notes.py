@@ -1,5 +1,5 @@
 """What the chat's page draws of KOLONİ's own notes: a sub-agent's question to the Orchestrator, and
-GitHub's checks it watches."""
+GitHub's checks it watches; and what agents write to each other, KOLONİ's part of it apart."""
 
 from datetime import datetime
 from typing import Literal
@@ -48,4 +48,27 @@ class CiWatchOut(BaseModel):
     ]
     done: int | None
     total: int | None
+    created_at: datetime
+
+
+class AddedOut(BaseModel):
+    """What KOLONİ wrote for the reader before and after an agent's words in a message's text."""
+
+    before: str
+    after: str
+
+
+class ChannelMessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    run_id: str
+    from_agent_id: str
+    to_agent_id: str
+    kind: Literal["task", "report", "message", "reply", "note", "findings"]
+    content: str
+    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
+    record: str | None = None
+    # What of `content` is KOLONİ's, not the agent's; None: not on record.
+    koloni_added: AddedOut | None = None
     created_at: datetime

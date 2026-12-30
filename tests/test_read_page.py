@@ -20,6 +20,7 @@ from app.llm.model_client import ModelUnavailable
 from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
+from tests.test_web import FRAME
 from tests.test_web_tool_scenarios import Net, go, results, setup
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_cli.py"))]
@@ -202,7 +203,7 @@ async def test_a_cli_s_reading_comes_back_framed_as_data(monkeypatch):
         and "not the page's own text" in head
     )
     assert ORDERS in app.toolbox.web.inside(said) and ORDERS not in head
-    assert rest.startswith(app.toolbox.web.FRAME)
+    assert rest.startswith(FRAME)
 
 
 # --- read_page as an agent's tool -----------------------------------------------------------

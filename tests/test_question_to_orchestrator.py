@@ -17,7 +17,7 @@ from app.agent import candidates_plans, lead_questions
 from app.agent.context_mixin import ASK_NOT_REPORT
 from app.agent.ctx import Ctx
 from app.agent.lead_questions import LEAD_ANSWER
-from app.agent.push_words import TOLD, timeline
+from app.agent.push_words import TOLD, read
 from app.db.models import Agent, Message, Question
 from app.judge import injection
 from app.teams.team import quoted
@@ -157,7 +157,7 @@ def test_the_orchestrator_answers_at_its_steps_in_its_own_words(make_client, wai
     # (the Orchestrator's answer is not among the user's words the push judge is given)
     factory = client.app.state.runner._factory
     with factory() as session:
-        said = timeline(session, cid)
+        said = read(session, cid, "")[0]
         assert not session.query(Question).count()
     assert not [one for one in said if "Strict." in str(one)], said
     # (nor KOLONİ's note of the question to it)
@@ -738,7 +738,7 @@ def test_no_name_makes_the_question_note_read_as_the_users_word(make_client, wai
     snap = answered_snap(client, cid)
     assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict."))
     with holder["runner"]._factory() as session:
-        said = timeline(session, cid)
+        said = read(session, cid, "")[0]
     assert not [one for one in said if "Which way" in str(one) or name in str(one)], said
 
 

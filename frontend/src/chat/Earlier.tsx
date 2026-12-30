@@ -6,7 +6,7 @@ import { useApp } from '../state/store'
 
 /**
  * Over the oldest turn shown of a long chat, which opens on its newest (`TURNS_PAGE`): its older turns, a page at a time,
- * on your click. What needs the whole chat - search, the decision log, the night's report - reads it on the server.
+ * on your click. What needs the whole chat - search, the decision log - reads it on the server.
  */
 export function Earlier({ conv }: { conv: ConvState }) {
   const loadEarlier = useApp(s => s.loadEarlier)

@@ -228,7 +228,8 @@ test('a wait that never happened is not drawn: a change the CLI made, one approv
     id: 'mg',
     run_id: 'r',
     agent_id: 'lead',
-    status: 'pending',
+    status: 'kept',
+    kept_in: 'C:/koloni/kept',
     created_at: T(50),
     decided_at: null,
   } as Merge

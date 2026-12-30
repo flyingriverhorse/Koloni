@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from app.agent import AgentRunner
-from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
+from app.agent.judge_mixin import Asked
 from app.agent.take_in_mixin import HANDLE_LEN
 from app.agent.take_in_texts import (
     DISCARDED,
@@ -30,6 +30,7 @@ from app.agent.take_in_texts import (
     WAITS,
 )
 from app.judge import masking
+from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from app.judge.push_ask import Leave
 from app.judge.push_judge import PR_NO
 from tests.conftest import scaled

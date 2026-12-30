@@ -27,7 +27,7 @@ export function AgentCard({ state, agent, providers = [], onOpenChange, onSelect
       <HowItRuns state={state} agent={agent} />
       <section className="agent-sec" aria-label="Report">
         <div className="kicker">Report</div>
-        <Report state={state} agent={agent} short />
+        <Report state={state} agent={agent} />
       </section>
       <AgentChanges state={state} agent={agent} open={changes} onToggle={setChanges} onOpenChange={onOpenChange} />
       <KeyNumbers state={state} agent={agent} />

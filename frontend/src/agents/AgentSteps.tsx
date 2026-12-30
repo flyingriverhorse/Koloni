@@ -1,7 +1,7 @@
 import { Markdown } from '../chat/Markdown'
 import type { Agent } from '../api/types'
 import { titleOf } from './agentStatus'
-import { BESIDE, isBeside, pendingMerge } from '../changes/copies'
+import { BESIDE, isBeside } from '../changes/copies'
 import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
 import { callWaits } from '../claims/claims'
@@ -75,12 +75,6 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
               </div>
               <div className="msg-quote">{message.content}</div>
             </div>
-          ) : message.room_post_id ? (
-            // Handed to it from its room: said there for every member, as KOLONİ gave it over.
-            <div className="msg-from">
-              <div className="asked-by mono">handed to it from the room</div>
-              <div className="msg-quote">{message.content}</div>
-            </div>
           ) : message.role === 'memory' ? (
             <MemoryTold content={message.content} count={count} />
           ) : message.role === 'agent' ? (
@@ -104,14 +98,7 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
           {callsOf(message.id).map(call => {
             const child = state.agents.find(a => a.tool_call_id === call.id)
             if (child) {
-              return (
-                <SpawnRow
-                  key={call.id}
-                  agent={child}
-                  onSelect={onSelectAgent}
-                  asks={pendingMerge(state, child.id) !== null}
-                />
-              )
+              return <SpawnRow key={call.id} agent={child} onSelect={onSelectAgent} />
             }
             if (subAgents.has(call.id)) {
               return <OwnSubAgentBlock key={call.id} state={state} call={call} onOpenChange={onOpenChange} />

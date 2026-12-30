@@ -134,7 +134,7 @@ def _final_words(
 
 def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
     """What the agent wrote in the turn's chat, the last first - not in a shared place (a
-    discussion, a board or a room)."""
+    discussion or a board)."""
     return (
         select(Message)
         .where(
@@ -144,7 +144,6 @@ def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
             Message.content != "",
             Message.discussion_id.is_(None),
             Message.board_post_id.is_(None),
-            Message.room_post_id.is_(None),
         )
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
     )
@@ -162,10 +161,12 @@ class RoomsMixin:
         kind: str,
         content: str,
         record: str | None = None,
+        added: tuple[str, str] | None = None,
     ) -> str:
         """Put a message on the channel between agents (from `sender` to `receiver`, of `kind`) and
         tell the chat; its id. `record`: `ledger.did`'s line, where KOLONİ appended it to `content`
-        - its own word, drawn as its record (`ChannelMessage.record`); never an agent's."""
+        - its own word, drawn as its record (`ChannelMessage.record`); never an agent's. `added`:
+        what KOLONİ wrote around the sender's words in it (`ChannelMessage.koloni_added`)."""
         with self._factory() as session:
             message = ChannelMessage(
                 run_id=ctx.run_id,
@@ -174,6 +175,7 @@ class RoomsMixin:
                 kind=kind,
                 content=content,
                 record=record,
+                koloni_added=added and {"before": added[0], "after": added[1]},
             )
             session.add(message)
             session.commit()
@@ -188,7 +190,7 @@ class RoomsMixin:
         """What the agent last wrote in the turn's chat (`_answers`); None: nothing. `between`: its
         messages said between its steps (`_commentary`), taken only where it wrote nothing else.
         shortcut: a plan and the `Say:` line are read so, in the turn itself. What reads the record
-        later (recall, a comparison, what a candidate ended on, the page) takes the last message as
+        later (recall, what a candidate ended on, the page) takes the last message as
         it is: commentary where Codex ends on that, not seen live; mark the row (a migration) then.
         """
         texts = session.scalars(_answers(run_id, agent_id)).all()

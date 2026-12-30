@@ -33,7 +33,7 @@ MOST_TRACKED = 512
 FOLLOW_SECONDS = 2.0
 # What the judge is shown of the list - its first links, each name and place cut, then how many
 # more - and of a lead: both together stay under the command's own limit
-# (`risk_judge.MOST_COMMAND_CHARS`), which `LEADS_UNASKED` holds them to.
+# (`risk_judge.MOST_COMMAND_CHARS`), past which the judge is shown them cut (`look_facts`).
 MOST_SHOWN = 10
 SHOWN_CHARS = 200
 LEAD_CHARS = 1000
@@ -185,8 +185,8 @@ def _followed(root: Path, project: Path | None, paths: list[str]) -> Tree:
     judge's list, the most telling first (`_rank`: out of the project and onto a secret before
     the rest) and cut at MOST_SHOWN. Where one says it leads to a share or a device nothing is
     followed (a chain through it would dial it): each link is judged by what it says (`_says`),
-    those that say a place away listed, shares first, none cut by count - a list too long to look
-    at is a card (`risk_judge.LEADS_UNASKED`). Past MOST_TRACKED or FOLLOW_SECONDS the rest are
+    those that say a place away listed, shares first, none cut by count - a list too long is
+    shown the judge cut (`risk_judge.look_facts`). Past MOST_TRACKED or FOLLOW_SECONDS the rest are
     listed by what they say. One too long to look at on Windows is listed as leading away."""
     tops = [root.resolve(), *([project.resolve()] if project else [])]
     away = [f"{_q(path)} is too long a path to look at" for path in paths if _too_long(root / path)]

@@ -1,9 +1,9 @@
 """The read_status tool: the Orchestrator reads where its project stands from KOLONİ's records.
 It reads what waits for the user, the work kept, the branches, the spend and the newest
-decisions taken for the user (`app.toolbox.status_now`) instead of guessing, in a night's job
-too. Read only. It is offered to the Orchestrator at its own work in a project, and to a CLI over
-KOLONİ's bridge as any of its tools - never to a sub-agent. `StatusToolMixin` holds the offer, the
-schema and the reading."""
+decisions taken for the user (`app.toolbox.status_now`) instead of guessing. Read only. It is
+offered to the Orchestrator at its own work in a project, and to a CLI over KOLONİ's bridge as any
+of its tools - never to a sub-agent. `StatusToolMixin` holds the offer, the schema and the
+reading."""
 
 import asyncio
 from typing import TYPE_CHECKING

@@ -72,20 +72,18 @@ export function waitingOf(conv: ConvState): Waiting[] {
       : []),
     // (A card with a file to take in is ready to take in; one whose files are all to copy by hand, or not taken, waits
     // only for a look and a Discard: a card to answer.)
-    ...conv.merges
-      .filter(m => m.status === 'pending' || keptToTake(m))
-      .map(m => ({
-        // (G55: a waiting branch's card is ready to merge whatever its files say - git decides)
-        kind:
-          (m.branch && m.taken?.waits) || m.files.some(f => f.state === 'ready')
-            ? ('ready' as const)
-            : ('decision' as const),
-        key: m.id,
-        agentId: m.agent_id,
-        current: over,
-        what: 'merge' as const,
-        item: m,
-      })),
+    ...conv.merges.filter(keptToTake).map(m => ({
+      // (G55: a waiting branch's card is ready to merge whatever its files say - git decides)
+      kind:
+        (m.branch && m.taken?.waits) || m.files.some(f => f.state === 'ready')
+          ? ('ready' as const)
+          : ('decision' as const),
+      key: m.id,
+      agentId: m.agent_id,
+      current: over,
+      what: 'merge' as const,
+      item: m,
+    })),
   ]
   return rows.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))
 }
@@ -99,25 +97,3 @@ export const decidedOf = (conv: ConvState): Question[] =>
  *  (one row a turn there). */
 export const unaskedCommands = (conv: ConvState): Command[] =>
   conv.commands.filter(c => c.judged?.verdict === 'unasked' && !c.judged.seen)
-
-// What a row of the list is, in the canvas's one line: one, and more than one.
-const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
-  secret: ['secret', 'secrets'],
-  plan: ['plan', 'plans'],
-  merge: ['card to copy from or discard', 'cards to copy from or discard'],
-}
-
-/** What can be answered now, in one line - "1 question · 1 command · 1 copy to take in" - as the canvas says it. */
-export function waitingSummary(rows: Waiting[]): string {
-  const said = new Map<string, [number, [string, string]]>()
-  for (const row of rows.filter(one => one.current)) {
-    const words: [string, string] =
-      row.kind === 'ready'
-        ? ['copy to take in', 'copies to take in']
-        : row.what === 'question'
-          ? ['question', 'questions']
-          : WORDS[row.what]
-    said.set(words[0], [(said.get(words[0])?.[0] ?? 0) + 1, words])
-  }
-  return [...said.values()].map(([n, [one, more]]) => `${n} ${n === 1 ? one : more}`).join(' · ')
-}

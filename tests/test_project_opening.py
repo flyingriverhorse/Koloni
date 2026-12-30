@@ -391,7 +391,7 @@ def test_a_system_that_cannot_start_it_is_said_so_not_an_internal_error(
     ],
 )
 def test_only_a_path_from_a_drive_or_root_of_plain_characters_is_handed_on(path, handed):
-    assert opening.safe_path(path) is handed
+    assert (opening.refusal(path) is None) is handed
 
 
 @pytest.mark.parametrize(
