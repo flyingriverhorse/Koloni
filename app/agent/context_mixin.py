@@ -105,7 +105,8 @@ to that change, not to the task: carry on with the rest, and say at the end what
 not do. The same goes for a command the user declined to run.
 
 Use run_command to run tests and builds and check your work. {where} A non-zero exit
-code is information, not a tool failure: read the output and act on it."""
+code is information, not a tool failure: read the output and act on it. Port {port} is KOLONİ's
+own: no server you start or write listens on it."""
 # After it or PLAIN_PROMPT, to a sub-agent: how the Orchestrator closes is TALK_PROMPT's.
 DONE_PROMPT = "When you are done, say briefly what you did and what you did not verify."
 PLAIN_PROMPT = (
@@ -1217,7 +1218,9 @@ class ContextMixin:
         system = (
             PLAIN_PROMPT.format(reads=reads)
             if root is None
-            else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(root=here, where=where)
+            else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(
+                root=here, where=where, port=self.settings.port
+            )
         )
         done = f"\n{DONE_PROMPT}" if ctx.depth else ""
         system += f"{done}\n\n{TO_ALL}"
