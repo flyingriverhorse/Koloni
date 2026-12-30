@@ -168,7 +168,15 @@ def test_what_was_put_into_the_place_is_shown_and_what_is_left_out_is_counted():
     steps = [ran(r"mkdir data\deneme"), *between(5), into, ran(r"ls data\deneme"), *between(10)]
     shown = earlier(r"Remove-Item -Recurse data\deneme", steps)
     assert "Move-Item" in shown[1] and not any("not shown" in one for one in shown)
-    steps = [*steps[:7], *[ran(rf"ls data\deneme # {n}") for n in range(5)], *between(10)]
+    assert not any("ls data" in one for one in shown)
+    # (what only read takes no place, by a command or KOLONİ's tool - shown where all did)
+    looks = [ran(r"ls data\deneme"), ("list_dir", {"path": "data/deneme"})] * 3
+    shown = earlier(r"Remove-Item -Recurse data\deneme", [*steps[:7], *looks, *between(10)])
+    assert "mkdir" in shown[0] and "Move-Item" in shown[1]
+    assert len(shown) == 2 + risk_judge.EARLIER
+    shown = earlier(r"Remove-Item -Recurse data\deneme", [*looks, *between(10)])
+    assert shown[OLDER] == MORE.format(least="", more=2)
+    steps = [*steps[:7], *[ran(rf"cp a{n} data\deneme") for n in range(5)], *between(10)]
     shown = earlier(r"Remove-Item -Recurse data\deneme", steps)
     assert (
         shown[OLDER] == MORE.format(least="", more=3)
@@ -242,7 +250,7 @@ def test_a_secret_file_named_past_what_is_read_of_a_step_hides_its_text():
 
 @pytest.mark.parametrize("count, said", [(5, "(1 more step with"), (6, "(2 more steps with")])
 def test_the_count_is_of_what_was_looked_at(monkeypatch, count, said):
-    steps = [ran(f"ls tmp/deneme # {n}") for n in range(count)]
+    steps = [ran(f"cp a{n} tmp/deneme") for n in range(count)]
     shown = earlier("rm -rf tmp/deneme", [*steps, *between(8)])
     assert shown[OLDER].startswith(said)
     monkeypatch.setattr(older_steps, "MOST_STEPS", count)

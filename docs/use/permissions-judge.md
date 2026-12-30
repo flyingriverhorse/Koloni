@@ -29,7 +29,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - [what KOLONİ found](permissions-reference.md#what-koloni-tells-the-judge), and links in the folder that lead out of
   the project,
 - the same agent's last 8 steps in this answer, each cut to 300 characters, and for a command up to 4 older ones with the
-  name of a file or folder in them that it names by a path (`tmp/serve.py`), and how many more there are. They show what
+  name of a file or folder in them that it names by a path (`tmp/serve.py`), and how many more there are. A step that only read is left out where another names it. They show what
   the agent did, such as making the file or downloading it, and give no permission. A step that failed says so,
 - the first 4 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, one git has in the project, or that of your

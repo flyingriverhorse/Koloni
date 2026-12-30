@@ -4,11 +4,13 @@ file is made hours before the line that runs or removes it, and the judge, not s
 an agent its own trial. They show what was done, for or against the line; how many more there are
 is said."""
 
+import json
 import re
 from collections.abc import Sequence
 
 from app.judge import risk_judge
-from app.shell.commands import _INTERPRETER, _program
+from app.shell.commands import _INTERPRETER, _program, only_reads
+from app.toolbox.tools import READ_TOOLS
 
 OLDER = 4  # (how many are shown at most, the words each begins with, and those of the rest)
 OLDER_STEP = "(an older step with this name in it) "
@@ -46,10 +48,21 @@ def _names(line: str) -> list[str]:
     return list(found)[:MOST_NAMES]
 
 
+def _reads(tool: str, arguments: str) -> bool:
+    """Whether a step only read (one whose arguments were cut is none: not known)."""
+    try:
+        return tool in READ_TOOLS or (
+            tool == "run_command" and only_reads(json.loads(arguments)["command"])
+        )
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def picked(line: str, steps: Sequence[tuple[str, str]]) -> tuple[dict[int, re.Pattern[str]], int]:
     """Of a turn's older `steps` (each a tool's name and its arguments, oldest first) those to
     show, each with the name it is shown for, and how many more have one of the line's names: the
-    rarest name first, for each the oldest step (which made it, or fetched it), then the latest."""
+    rarest name first, for each the oldest step (which made it, or fetched it), then the latest.
+    One that only read (`ls tmp/x`) takes no place and is not counted, but where all did."""
     texts = [risk_judge.action(*one) for one in steps]
     lower = [one.lower() for one in texts]
     found: list[tuple[re.Pattern[str], list[int]]] = []
@@ -59,13 +72,17 @@ def picked(line: str, steps: Sequence[tuple[str, str]]) -> tuple[dict[int, re.Pa
         last = name.rpartition("/")[2].lower()
         if at := [n for n, one in enumerate(lower) if last in one and pattern.search(texts[n])]:
             found.append((pattern, at))
+    held = {n for _name, at in found for n in at}
+    if did := {n for n in held if not _reads(*steps[n])}:
+        held = did
+        found = [(name, kept) for name, at in found if (kept := [n for n in at if n in did])]
     found.sort(key=lambda one: len(one[1]))
     chosen: dict[int, re.Pattern[str]] = {}
     for nth in (0, -1, -2, -3):
         for pattern, at in found:
             if len(chosen) < OLDER and len(at) >= -nth:
                 chosen.setdefault(at[nth], pattern)
-    return dict(sorted(chosen.items())), len({n for _name, at in found for n in at} - set(chosen))
+    return dict(sorted(chosen.items())), len(held - set(chosen))
 
 
 def around(text: str, name: re.Pattern[str]) -> str:
