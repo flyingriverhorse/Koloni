@@ -50,6 +50,30 @@ def test_a_commit_told_its_name_for_itself_is_a_plain_commit(line, plain):
     assert risk_judge.ordinary(line) is (plain and "&&" not in line)
 
 
+@pytest.mark.parametrize(
+    "program", ["eslint", "pytest", "tsc", "mypy", "ruff check", "go test", "cargo test", "echo"]
+)
+@pytest.mark.parametrize("between", [" ", " \\\n", " `\n", " ^\r\n", " \\; ", " >& "])
+def test_kolonis_name_is_taken_off_only_where_git_is_the_program(program, between):
+    line = f"{program}{between}{AS_KOLONI} -m x"
+    assert command_facts.commits_as(line) == line and not risk_judge.ordinary(line)
+
+
+@pytest.mark.parametrize("space", ["\n", "\r\n", "\t", "\u00a0", "\u2003"])
+def test_only_a_space_stands_between_the_words_of_a_commit_as_koloni(space):
+    """`git<line end>-c ... commit` runs as two lines, PowerShell splits at a no-break space."""
+    words = f"{AS_KOLONI} -m x".split(" ")
+    for at in range(1, 7):
+        line = " ".join(words[:at]) + space + " ".join(words[at:])
+        assert command_facts.commits_as(line) == line and not risk_judge.ordinary(line), at
+
+
+def test_after_what_parts_a_line_git_is_the_program():
+    for parts in ("; ", " && ", " || ", "\n", "\r\n", " & "):
+        line = f"git add -A{parts}{AS_KOLONI} -m x"
+        assert command_facts.commits_as(line) == f"git add -A{parts}git commit -m x", parts
+
+
 # The five lines live looks found the old card reasons misreading (21 Dec 2026): a word inside the
 # code an interpreter is handed is that code's, which the judge reads whole.
 LIVE = [
