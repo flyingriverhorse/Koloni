@@ -31,7 +31,9 @@ taken and why.*
 | **Ways at most** | 3 (2 to 5) | Settings › Limits and money › **Rarely needed** |
 | **Rounds at most** | 4 (1 to 6) | Settings › Limits and money › **Rarely needed** |
 
-Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models.
+Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models. Both limits hold: beyond them, or
+beyond your own number, the next agent is refused and the Orchestrator is told which limit it is. One that ended before its work was done
+may be opened again.
 
 ## Say it in words { #in-words }
 
@@ -46,7 +48,8 @@ You do not need the command. The Orchestrator reads what you ask for, in any lan
 | A small job, or one with a clear way | No question. It is just done |
 
 It is the same as the command, held to the same numbers in Settings. The chat says "Best way started by the Orchestrator", and what it
-looks for. One is open at a time. If the Orchestrator starts another while a round waits for its word, the first ends there.
+looks for. One is open at a time. If the Orchestrator starts another while a round waits for its word, the first ends there. All that start in one answer share its
+**Rounds at most**: a long list of jobs has no more rounds than one job.
 
 - **It costs about as many times the quota as there are ways**, and that does not come back. KOLONİ does not check that you
   asked: a model may misread you. **Stop** on a card ends that one.
@@ -54,6 +57,7 @@ looks for. One is open at a time. If the Orchestrator starts another while a rou
   start: the third job of a long list can have its own ways. A sub-agent and a To-do task's work do not.
 - **With Plan first on**, words start nothing before you approve the plan. For several plans, write `/best`
   ([below](#with-plan-first-on-the-ways-are-plans)).
+- **With [Spec and plan](plan-first.md#spec-and-plan) on**, the design comes first, with `/best` too: the ways are opened in the work you approved.
 
 ## What the ways are judged by { #what-it-looks-for }
 
@@ -75,34 +79,36 @@ Whether each holds is the Orchestrator's judgement, and it can be wrong.
 ### What KOLONİ measures { #what-is-measured }
 
 Where a number tells which way is better for what you asked, such as a time or a size, the Orchestrator says what to measure and by
-which command. The chat names it with the list: "KOLONİ measures now and on each way: Search time." The command stands on the record of
-each run.
+which command. The chat names it with the list: `KOLONİ measures the project as it was and each way: "Search time".` The command stands on the
+record of each run.
 
 - **KOLONİ runs the command, not the agents:** on your project as it was before the ways, then on each way's branch, one after the
-  other, so that they do not slow each other.
+  other, so that they do not slow each other. It begins once the first way has reported. Before each round the project is measured anew.
 - **The value is the last line the command printed**, as it is and in quotes: "1.8 s". KOLONİ does not reckon with it and ranks
   nothing by it.
 - **To measure something else**, say so in your message or while they work: "measure it with `npm run bench`".
 - **Most jobs have nothing to measure**, such as a text or a page's looks. Then the list alone decides.
 - **The command is the Orchestrator's**, so it is held to the chat's permission level as any command of an agent's is. It runs a way's
   own code on your computer, outside the CLI's sandbox in Native too, so [the judge](permissions.md#full-autos-judge), where it is on,
-  looks at every run first. If it is refused, fails or takes too long, the chat says "not measured" and why. A way that ended before
-  you changed what is measured says that too.
+  looks at every run first. If the judge cannot look, the command does not run on a way whose agent is Native, and runs on any other.
+- **A run may take an hour**, or as long as your own **Longest command** in Settings says.
+- **"Not measured"** and why stands where it was refused, failed or took too long. A way that ended before you changed what is measured
+  says that too.
 
 ## What happens
 
 1. **The Orchestrator opens them all at once.** Nothing of theirs is in your folder yet. They are not kept apart: like any agents of a
    chat, one can read another's notes.
 2. **KOLONİ looks at each one as it ends**, on its branch. The chat says:
-   `KOLONİ looked at Coder 2's work on its branch: Search time "0.2 s"; 2 files, +18 −3.`
+   `KOLONİ looked at Coder 2's work on its branch: "Search time": "0.2 s"; 2 files, +18 −3.`
 3. **KOLONİ puts them side by side** when the last one has reported:
-   `Best way: round 1, two ways tried. Search time: "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".`
-   Then it says what each one changed, as they were opened. It puts none before another. A way is out only where it did not finish or
-   changed nothing.
+   `Best way: round 1, two ways tried. "Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".`
+   Then it says what each one changed, as they were opened. It puts none before another. A way is out only where it did not
+   finish. One that changed no file is said to have: what you asked for may be an answer, and the Orchestrator then says which is best.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
-5. **The others wait on their cards.** Once one of a round is in, the cards of the others say first that another way was taken in, and that
+5. **The others wait on their cards.** Once one is in, the cards of the others, also those of an earlier round, say first that another way was taken in, and that
    you can discard them. Their branches are deleted only by **Discard**.
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
    the next chats are given it. KOLONİ puts what was measured, what each one changed and the branches under it. The chat says
@@ -127,12 +133,13 @@ tells you.
 - **You did not:** it asks you briefly first. Your question can wait: the round stays open until you answer.
 
 The new round starts from your project as it is then, with the best way in it if it was taken. What it looks for and what is measured
-stay the same, and "before" is now the value of the way that was taken in. The chat says why: "Best way: round 2 of 4 opened by the
+stay the same, and "before" is your project measured again, with all that is in it by then. The chat says why: "Best way: round 2 of 4 opened by the
 Orchestrator - Coder 2 is fast, but it lost the filter." Or it ends: "Best way ended after round 1 of 4." The answer above that
 line says why.
 
-No value ends it by itself. These end it without a decision: the last round Settings allows, a round in which none finished with a
-change, **Stop everything**, and an answer that was stopped or failed. To go on, send `/best` again.
+No value ends it by itself. These end it without a decision: the last round Settings allows, a round in which none finished,
+**Stop everything**, and an answer that was stopped or failed. To go on, send `/best` again. If the Orchestrator asks at the end of an answer
+instead, that Best way is over: your yes starts a new one.
 
 ??? note "Helpers, one way alone and a stopped one"
 
@@ -154,9 +161,10 @@ change, **Stop everything**, and an answer that was stopped or failed. To go on,
     - After the last round, an agent the Orchestrator opens is an ordinary one again.
     - No sentence for Memory is asked for after **Stop everything**, or for plans.
     - KOLONİ's line on each way stays with its card.
-    - One that changed nothing is not measured.
-    - "Not measured" says why: the command printed nothing or something that reads like instructions, failed, reached the time limit of a
-      command, could not be started, was stopped, needs the web while web access is off, or was refused by KOLONİ's judge as risky.
+    - One that changed no file is not measured.
+    - "Not measured" says why: the command printed nothing or something that reads like instructions, failed, did not end in
+      time, could not be started, was stopped, needs the web while web access is off, was refused by KOLONİ's judge as risky, or could not be
+      looked at by it.
 
 ## KOLONİ's evidence { #kolonis-evidence }
 

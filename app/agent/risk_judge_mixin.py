@@ -74,7 +74,7 @@ NO_MODEL = (
     "no judge model answered - choose a Judge model in Settings › When you’re asked, or give a "
     "model the Fast tier"
 )
-NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' Judge's)
+NO_ROOM = "{name} has no room for it now"
 OVER_LIMIT = "the work on this message is past its token limit"
 UNLOOKED = no_room.UNLOOKED
 # A push refused (0.2.1: no card) - what its agent is told: `push_judge.PUSH_NO` (the push
