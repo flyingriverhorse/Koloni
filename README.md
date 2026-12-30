@@ -26,7 +26,7 @@
 
 That agent, the Orchestrator, does small jobs itself and hands bigger ones to others, each on a git branch
 of its own. It merges what it judges ready; say "I'll look first" and
-[it waits for your Merge](docs/use/workspace.md).
+[it waits on a card for you](docs/use/workspace.md).
 
 ## What it does
 

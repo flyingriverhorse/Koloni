@@ -650,6 +650,7 @@ from app.git.control import (  # noqa: E402, F401
     identity,
     left_after,
     may_revert,
+    nameless,
     put_back,
     revert,
     set_identity,
