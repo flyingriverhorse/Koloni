@@ -1,6 +1,6 @@
 import type { KnowledgeItem, KnowledgeState } from '../api/types'
 import { standingOf } from './fresh'
-import { isCode, kindOf, plainSource } from './kind'
+import { kindOf, plainSource } from './kind'
 
 type Learned = NonNullable<KnowledgeState['learned']>
 
@@ -20,15 +20,14 @@ export function when(iso: string, now = new Date()): string {
 
 const many = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
-/** The pages read, or the files scanned. */
+/** The pages read. */
 export const readBy = (learned: Learned) => learned.pages.filter(page => page.read).length
-export const countOf = (learned: Learned, code: boolean) => many(readBy(learned), code ? 'file' : 'page')
+const countOf = (learned: Learned) => many(readBy(learned), 'page')
 
 /** What it read and when: "24 pages, learned today with haiku". */
-export function learnedLine(learned: Learned, code: boolean): string {
-  const said = `${countOf(learned, code)}, ${code ? 'scanned' : 'learned'} ${when(learned.learned_at)}`
+export function learnedLine(learned: Learned): string {
   const changed = learned.changed ? `, ${learned.changed} of them changed since the time before` : ''
-  return `${said}${code ? '' : ` with ${learned.model}`}${changed}`
+  return `${countOf(learned)}, learned ${when(learned.learned_at)} with ${learned.model}${changed}`
 }
 
 /** What learning it next costs, beside its button: nothing where that is not paid per token (a plan, a CLI). */
@@ -39,12 +38,11 @@ export function costLine({ per_token, estimate }: KnowledgeState): string | null
 
 /** What a cell says under its name, and how a screen reader hears the cell. */
 export function cellWords({ knowledge, state }: KnowledgeItem): { said: string; label: string } {
-  const code = isCode(knowledge)
-  const count = state.learned ? countOf(state.learned, code) : ''
+  const count = state.learned ? countOf(state.learned) : ''
   const said = {
-    learning: code ? 'being scanned' : 'being read',
+    learning: 'being read',
     failed: 'failed',
-    new: code ? 'not scanned' : 'not learned',
+    new: 'not learned',
     changed: 'changed',
     learned: count,
   }[standingOf(state)]
@@ -54,7 +52,6 @@ export function cellWords({ knowledge, state }: KnowledgeItem): { said: string; 
 /** Where a source is from, under its name: an address, or in words. */
 export function fromWhere(source: string): { words: string; address: boolean } {
   const kind = kindOf(source)
-  if (kind === 'code') return { words: 'Read on this computer, no model', address: false }
   if (kind === 'guide') return { words: 'KOLONİ’s own pages', address: false }
   if (kind === 'topic') return { words: `Looked for on the web: ${plainSource(source)}`, address: false }
   return { words: plainSource(source), address: true }
@@ -106,7 +103,6 @@ export function facts(learned: Learned): string {
     learned.cost && `Learning it cost ${learned.cost.amount.toFixed(2)} ${learned.cost.currency}.`,
     labels.length > 0 && `Its entries: ${labels.join(', ')}.`,
     learned.code && `${many(learned.code.scanned, 'code file')} scanned, no model.`,
-    learned.symbols != null && `${many(learned.symbols, 'name')} found.`,
   ]
     .filter(Boolean)
     .join(' ')

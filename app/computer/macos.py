@@ -992,10 +992,12 @@ class MacOS(base.Backend):
             self._nap(0.1)
             yield
 
-    def _middle(self, window: int, element: int) -> tuple[float, float]:
+    def _middle(
+        self, window: int, element: int, then: str = "scroll to it first"
+    ) -> tuple[float, float]:
         at = self.mac.place(self._item(window, element)[0])
         if at is None or at[2] <= 0 or at[3] <= 0:
-            raise ComputerError("that element is not on the screen: scroll to it first")
+            raise ComputerError(f"that element is not on the screen: {then}")
         return at[0] + at[2] / 2, at[1] + at[3] / 2
 
     def press(
@@ -1158,10 +1160,16 @@ class MacOS(base.Backend):
             self._nap(0.1)
         return f"pressed {keys}{f' {times} times' if times > 1 else ''}"
 
-    def scroll(self, window: int, x: float | None, y: float | None, dy: int) -> str:
+    def scroll(
+        self, window: int, x: float | None, y: float | None, dy: int, element: int | None = None
+    ) -> str:
         one = self._found(window)
         if x is not None and y is not None:
             at = self._frame(window).point(x, y)
+        elif element is not None:
+            if self.reader.wheeled(self._item(window, element)[0]):
+                raise ComputerError(base.WHEEL_SETS)
+            at = self._middle(window, element, base.ONE_SHOWN)
         else:
             left, top, width, height = self._place(window)
             at = (left + width / 2, top + height / 2)

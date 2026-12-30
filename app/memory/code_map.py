@@ -1,14 +1,14 @@
-"""The project's code as a knowledge (`knowledge.CODE`, "This project's code"), with no model.
+"""The code of a learned repository, or of a folder on this machine, scanned with no model.
 The scan uses the standard library alone, so it costs nothing. Python goes through `ast` (a file
 past `MAX_PARSED` line by line; one that looks generated is skipped): its imports, its top-level
 functions and classes and their methods (`Class.method`), and its calls by name or attribute name
 (`self.x()` too). JS/TS goes through a light regex: `… from '…'`, `export function|class|
 const …`, `function name(`, `class X`'s methods, and `name(` (`this.name(` too) as a call.
-It is kept in `.koloni/knowledge/code/`: `graph.json` (each file's symbols, imports and calls with
-its time, and the edges: a name's callers by file:line, a file's imports and importers, its tests)
-and `guide.md`, a line for each file (defines …, imported by …, tests: …). A rescan reads again
-only the files whose time changed. Agents have it as any knowledge: recall answers who calls a
-name or where it is defined (`lookup`).
+It is kept in the knowledge's folder (`knowledge.KEPT`) as `graph.json`: each file's symbols,
+imports and calls with its time, and the edges: a name's callers by file:line, a file's imports and
+importers, its tests. A rescan reads again only the files whose time changed. The files most
+central to it are read for the guide (`central`), and recall answers who calls a name or where it
+is defined (`lookup`).
 shortcut: calls are matched by name only (any `x.save()` is a caller of every `save`), and a name
 defined twice is both - its callers are said "maybe"; follow the imports if that is seen to
 mislead."""
@@ -28,15 +28,13 @@ from app.workspace import koloni, project_files
 from app.workspace.project_view import MAX_TOTAL_BYTES, UNREAD_FOLDERS
 from app.workspace.views import Refused
 
-WHERE = f"{knowledge.FOLDER}/code"  # in `.koloni/`: `knowledge.folder_of` a code knowledge
 GRAPH = "graph.json"
 # graph.json's shape: a scan of another reads every file again (2: methods).
 VERSION = 2
-SCANNED = "a scan of the code, no model"
 PYTHON = (".py",)
 SCRIPT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 MAX_FILES = 3_000
-MAX_ENTRIES = 40_000  # entries of the project looked at
+MAX_ENTRIES = 40_000  # entries of the folder looked at
 MAX_BYTES = 4 * 2**20  # a larger file is skipped
 # A larger Python file is read line by line (`_lines`): `ast` takes some 700 times its size
 # (app/agent.py, 1.3 MB, fits).
@@ -44,17 +42,10 @@ MAX_PARSED = 3 * 2**19
 MAX_READ = MAX_TOTAL_BYTES  # read in one scan: past it, files are left for the next
 # graph.json at most: past it a name keeps its first `MOST_CALLERS` callers and a file only its
 # calls of the names defined here.
-# shortcut: under `.koloni/`, graph.json is a standing file (`project_view.standing`) read whole
-# at each watch, as a learned knowledge's pages are; keep KOLONİ's own derived files out of that
-# set if it is seen to slow turns down.
 MAX_GRAPH = 64 * 2**20
 MOST_CALLERS = 50
 GENERATED = ("_pb2.py", "_pb2_grpc.py")
-# guide.md and learned.json are read as any of `.koloni/`'s files: 256 KiB at most.
-MAX_GUIDE = 150_000
-MAX_LOGGED = 1_000  # files named in learned.json's list (the page's Pages)
 SHOWN = 6  # names in one list of a line, then "+N"
-GITIGNORE = "# KOLONİ's scan of the code: made again by Scan again, not in the project's git.\n*"
 TEST_FOLDERS = frozenset({"tests", "test", "__tests__", "e2e"})
 NOT_CALLS = frozenset(
     {
@@ -106,8 +97,8 @@ COMMON = knowledge._terms(_STOP_WORDS)
 
 
 def _walk(root: str, within: Collection[str] | None = None) -> tuple[list[str], int]:
-    """The project's code files, folder by folder, and how many were left past `MAX_FILES`.
-    The project is seen as its file tools see it (`listing`: no secret, link or place KOLONİ never
+    """The code files under a folder, folder by folder, and how many were left past `MAX_FILES`.
+    It is seen as its file tools see it (`listing`: no secret, link or place KOLONİ never
     opens). The walk does not go into others' code or build output (`UNREAD_FOLDERS`), `.koloni/`
     or Claude Code's worktrees (whole checkouts), skips minified files, and goes into no further
     folder once `MAX_ENTRIES` entries were looked at. `within`: the only paths gone into (a local
@@ -355,8 +346,8 @@ def _listed(items: list[str], most: int = SHOWN) -> str:
 
 
 def section(rel: str, graph: dict) -> str:
-    """A file's line in the guide: what it defines (and where; its methods after its top-level
-    names), imports, is imported by, and its tests; "nothing found" where there is none."""
+    """What the scan says of a file, in a line: what it defines (and where; its methods after its
+    top-level names), imports, is imported by, and its tests; "nothing found" for none."""
     defs = sorted(graph["files"][rel]["defs"], key=lambda one: one[1] == "method")
     said = [
         f"defines {_listed([f'{name} ({line})' for name, _kind, line in defs])}" if defs else ""
@@ -367,29 +358,19 @@ def section(rel: str, graph: dict) -> str:
     return f"{rel}: " + (" · ".join(one for one in said if one) or "nothing found")
 
 
-def scan(
-    root: str,
-    known: dict,
-    code: str | None = None,
-    where: str | None = None,
-    within: Collection[str] | None = None,
-) -> dict:
-    """Scan the project's code and write its graph, its guide (a line a file) and learned.json.
-    Only the files whose time changed since the last scan are read again, at most `MAX_READ` bytes
-    in one scan (the rest are left for the next); a graph past `MAX_GRAPH` is trimmed
-    (`_trimmed`). learned.json has `Learned`'s shape (the files scanned and skipped, no money
-    spent) and its record is returned. Refused where a file could not be written. `code`: the
-    folder scanned where it is not the project - a repository a knowledge cloned, its files by
-    their paths in it: only its graph is written, in `where` (the knowledge's `knowledge.KEPT`),
-    and what was scanned and skipped is returned. `within`: as `_walk`'s."""
+def scan(root: str, code: str, where: str, within: Collection[str] | None = None) -> dict:
+    """Scan the code in the folder `code` - a repository a knowledge cloned, or a folder on this
+    machine - and write its graph, its files by their paths in it, in `where` of the project's
+    `.koloni/` (the knowledge's `knowledge.KEPT`). Only the files whose time changed since the last
+    scan are read again, at most `MAX_READ` bytes in one scan (the rest are left for the next); a
+    graph past `MAX_GRAPH` is trimmed (`_trimmed`). Returns what was scanned and skipped. Refused
+    where the graph could not be written. `within`: as `_walk`'s."""
     when = datetime.now(UTC).isoformat()
-    where = where or knowledge.folder_of(known)
-    walked_root = code or root
-    top = Path(walked_root).resolve()
-    walked, left = _walk(walked_root, within)
+    top = Path(code).resolve()
+    walked, left = _walk(code, within)
     last = graph(root, where) or {}
     old = (last.get("files") or {}) if last.get("version") == VERSION else {}
-    files, skipped, again, read = {}, [], 0, 0
+    files, skipped, read = {}, [], 0
     for rel in walked:
         try:
             stat = (top / rel).stat()
@@ -404,8 +385,7 @@ def scan(
             left += 1
             continue
         read += stat.st_size
-        facts, why = _facts(walked_root, rel)
-        again += 1
+        facts, why = _facts(code, rel)
         if facts is None:
             skipped.append({"source": rel, "read": False, "why": why})
         else:
@@ -417,38 +397,7 @@ def scan(
         written = json.dumps(found, separators=(",", ":"))
     koloni.write(root, f"{where}/{GRAPH}", written)
     symbols = sum(len(facts["defs"]) for facts in files.values())
-    if code is not None:
-        return {"scanned": len(files), "symbols": symbols, "skipped": skipped, "unread": left}
-    koloni.write(root, f"{WHERE}/.gitignore", GITIGNORE)
-    text = (
-        f"# This project's code\n\nKOLONİ scanned {len(files)} files of it ({symbols} "
-        "symbols), with no model: a line for each file - what it defines (at which line), "
-        "imports and is imported by, and its tests, found by name.\n"
-    )
-    for at, rel in enumerate(files):
-        line = "\n- " + section(rel, found)
-        if len(text) + len(line) > MAX_GUIDE:
-            text += f"\n- … {len(files) - at} files more: ask recall."
-            break
-        text += line
-    koloni.write(root, f"{WHERE}/{knowledge.GUIDE}", text)
-    record = {
-        "learned_at": when,
-        "sources": known["sources"],
-        "model": SCANNED,
-        "pages": [{"source": rel, "read": True, "why": None} for rel in files][:MAX_LOGGED]
-        + skipped[: knowledge.MAX_LOG],
-        "unread": left,
-        "parts": [],
-        "guide_from": len(files),
-        "left": 0,
-        "cost": {"amount": 0, "currency": "USD"},
-        "symbols": symbols,
-        "scanned_again": again,
-        "removed": known.get("removed") or [],
-    }
-    koloni.write(root, f"{WHERE}/{knowledge.LEARNED}", json.dumps(record, indent=1))
-    return record
+    return {"scanned": len(files), "symbols": symbols, "skipped": skipped, "unread": left}
 
 
 def _trimmed(found: dict) -> dict:
@@ -502,9 +451,9 @@ def _shaped(facts: object) -> bool:
 BROKEN = (TypeError, ValueError, KeyError, AttributeError, IndexError)
 
 
-def graph(root: str, where: str = WHERE) -> dict | None:
-    """The last scan's graph (`where`: the folder in `.koloni/` it is kept in - a repository's
-    knowledge's own); None: none, or not readable."""
+def graph(root: str, where: str) -> dict | None:
+    """The last scan's graph (`where`: the folder in `.koloni/` it is kept in); None: none, or not
+    readable."""
     try:
         stamp = (Path(root).resolve() / koloni.FOLDER / where / GRAPH).stat().st_mtime_ns
     except OSError:
@@ -585,9 +534,7 @@ def _of(name: str, found: dict) -> tuple[list[str], list[str], list[str], int, s
     )
 
 
-def lookup(
-    root: str, question: str, where: str = WHERE, strict: bool = False
-) -> list[tuple[str, str]]:
+def lookup(root: str, question: str, where: str, strict: bool = False) -> list[tuple[str, str]]:
     """What the scan says of a question: for each name it names, where it is defined, its callers
     (file:line) and its tests; for each file it names, its line; with neither, the files' lines
     that share most of its words (at most three). Each under the place it is about, at most

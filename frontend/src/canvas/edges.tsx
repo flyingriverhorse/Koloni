@@ -12,8 +12,9 @@ export type LineData = {
   /** Its pair's colour (`talkColours`), and who the two are: "Coder ↔ Tester". */
   colour?: string
   who?: string
-  /** Findings handed back: how many. */
+  /** Findings handed back: how many, and to whom. */
   findings?: number
+  to?: string
   /** A line drawn from the end it goes to: its arrow at its start. */
   turned?: boolean
   /** Another agent or line is picked: its label and doors fade with it. */
@@ -288,6 +289,7 @@ function FindingsLabel({ data, x, y, from, to }: { data: LineData; from: Positio
       >
         {data.findings} finding{data.findings === 1 ? '' : 's'}
       </div>
+      {data.to && <span className="visually-hidden">back to {data.to}</span>}
     </EdgeLabelRenderer>
   )
 }

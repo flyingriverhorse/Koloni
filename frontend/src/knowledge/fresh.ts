@@ -4,7 +4,7 @@ export type Standing = 'learning' | 'failed' | 'new' | 'changed' | 'learned'
 
 /**
  * How a source stands. `learned` says only that no change is known (memory/knowledge.py `stale`), never that it is
- * fresh: a repository, a folder, a site or the code scan is not looked at again between learnings.
+ * fresh: a repository, a folder or a site is not looked at again between learnings.
  */
 export function standingOf(state: KnowledgeState): Standing {
   if (state.learning) return 'learning'

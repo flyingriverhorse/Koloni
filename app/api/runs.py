@@ -151,7 +151,10 @@ def start_work(session: Session, run: Run, plan: str, document: str | None) -> t
     queued behind a turn not over. Not committed."""
     proposed = run.plan or {}
     wrote = proposed.get("of") or run.id  # (the turn that wrote it: `_plan_goes_on`)
-    run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
+    # (a new dict: JSON is saved so. `proposed`: as its card had it, to tell which steps are still
+    # those: `plan_list.as_proposed`)
+    was = {"proposed": proposed.get("text")}
+    run.plan = {**proposed, **was, "text": plan, "status": "approved"}
     # (the user's click: it takes work in as a plain chat's turn - never their word, `by_user`)
     told = approved_work(plan, bool(proposed.get("design")), document)
     work, message = new_turn(session, run.conversation_id, run.topic_id, told, users_click=True)

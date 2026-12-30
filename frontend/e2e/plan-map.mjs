@@ -126,6 +126,40 @@ const AGENTS = {
   8: [5, [write('receipt.py', 19)], 'Both are mended.'],
 }
 
+/** A plan of so many pages that wait for nothing between them, and one who tries all of them; approved, a Coder is at work
+ *  on each till stage 2. */
+export const PAGES = count => `Plan ${count} pages for my shop, each by itself, and somebody who tries them`
+function pages(words, taken) {
+  const asked = words.findLastIndex(text => /^Plan \d pages for my shop/.test(text))
+  if (asked < 0) return null
+  const count = Number(words[asked][5])
+  const all = Array.from({ length: count }, (_, i) => i + 1)
+  const titles = [
+    ...all.map(n => `Write page ${n} of the shop`),
+    'Try all the pages, their links and their words on a phone',
+  ]
+  const steps = status =>
+    titles.map((step, i) => ({
+      id: i + 1,
+      step,
+      status: i < count ? status : 'pending',
+      after: i < count ? [] : all,
+      who: i < count ? 'Coder' : 'Reviewer',
+    }))
+  const go = words.findLastIndex(text => text.startsWith('Go ahead: carry out') && text.includes(titles[0]))
+  if (go >= 0)
+    return taken(go)
+      ? 'The pages are being written.'
+      : [['update_plan', { steps: steps('inProgress') }], ...all.map(n => open('Coder', n, `Page ${n} (map 2)`))]
+  const plan = titles.map((title, i) => `${i + 1}. ${title}`).join('\n')
+  return taken(asked)
+    ? 'The plan is on its card.'
+    : [
+        ['update_plan', { steps: steps('pending') }],
+        ['agree_first', { way: 'plan', plan }],
+      ]
+}
+
 /** Where this conversation stands in the walk: the stage it waits for, and what is done then; null: it is none of it. */
 function next(messages) {
   const words = messages.map(m => (m.role === 'user' ? String(m.content) : ''))
@@ -138,6 +172,8 @@ function next(messages) {
     const call = calls[taken(task)]
     return { stage, said: call ? [call] : report }
   }
+  const beside = pages(words, taken)
+  if (beside) return { stage: 0, said: beside }
   const go = words.findLastIndex(text => text.startsWith('Go ahead: carry out') && text.includes(STEPS[0]))
   if (go >= 0) {
     const [stage, calls] = WORK[taken(go)] ?? [
@@ -154,7 +190,9 @@ function next(messages) {
   const plan = STEPS.slice(0, 6).map((step, i) => `${i + 1}. ${step}`)
   return {
     stage: 0,
-    said: taken(asked) ? 'The plan is on its card.' : [['agree_first', { way: 'plan', plan: plan.join('\n') }]],
+    said: taken(asked)
+      ? 'The plan is on its card.'
+      : [list('wwwwww', { 2: { step: 'An address page' } }), ['agree_first', { way: 'plan', plan: plan.join('\n') }]],
   }
 }
 

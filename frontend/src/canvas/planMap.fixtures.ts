@@ -1,4 +1,4 @@
-import type { Agent, ChannelMessage, Merge, View } from '../api/types'
+import type { Agent, ChannelMessage, Merge, Run, View } from '../api/types'
 import type { ConvState, PlanPoint, PlanRow } from '../state/applyEvent'
 import { agent, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
@@ -18,7 +18,7 @@ export const shows = (steps: PlanRow[], points?: PlanPoint[], runId = 'w') => {
 }
 
 /** The minute of the hour the work began in. */
-export const at = (minute: number) => new Date(Date.UTC(2026, 9, 5, 10, minute)).toISOString()
+export const at = (minute: number) => new Date(Date.UTC(2026, 9, 5, 10, 0, minute * 60)).toISOString()
 
 /** An agent the Orchestrator opened for a step, at work from one minute - to another, where it is done. */
 export const worker = (id: string, step: number | null, from: number, to?: number, over: Partial<Agent> = {}): Agent =>
@@ -39,11 +39,24 @@ export const worker = (id: string, step: number | null, from: number, to?: numbe
 export function planWork(lists: ReturnType<typeof shows>[], agents: Agent[] = [], over: Partial<ConvState> = {}) {
   const plan = { text: '1. x', status: 'approved' as const, model_id: 'big', strongest: false }
   return convState({
-    runs: [run('p', 'completed', { plan }), run('w', 'running', { started_at: at(0) })],
+    runs: [run('p', 'completed', { plan }), run('w', 'running', { started_at: at(0), by_user: false })],
     messages: [userMessage('p', 'Keep a delivery address'), userMessage('w', 'Go ahead')],
     agents: [agent('p', 'completed'), agent('w'), ...agents],
     toolCalls: lists,
     ...over,
+  })
+}
+
+/** A plan of three steps that waits on its card, and the steps the Orchestrator sent with it. */
+export function planWaits(sent: PlanRow[], over: Partial<Run> = {}, more: Partial<ConvState> = {}) {
+  const text = 'You get it.\n\n1. **Keep it** — in the shop\n2. Show it\n3. Test it\n\n## Details\n\n1. shop.py'
+  const plan = { text, status: 'proposed' as const, model_id: 'big', strongest: false }
+  return convState({
+    runs: [run('w', 'completed', { plan, ...over })],
+    messages: [userMessage('w', 'Keep a delivery address')],
+    agents: [agent('w', 'completed')],
+    toolCalls: [shows(sent)],
+    ...more,
   })
 }
 
@@ -100,6 +113,32 @@ export const sentBack = (over: Partial<ConvState> = {}) =>
         ['Security reviewer 2', 'w', 'report'],
         ['w', 'Coder', 'message', 'One last fix'],
       ),
+      ...over,
+    },
+  )
+
+/** Its three findings mended by the Orchestrator itself, minute for minute (`handed` begins at 40): the Reviewer's report at
+ *  41, its own change, by default, at 41 and a half; then what else was said. */
+export const mendsItself = (
+  rows: Parameters<typeof handed> = [],
+  { reviewer = {}, ...over }: Partial<ConvState> & { reviewer?: Partial<Agent> } = {},
+) =>
+  planWork(
+    [shows([row(1, 'completed'), row(2, 'inProgress')])],
+    [
+      worker('Coder', 1, 1, 5),
+      worker('Reviewer', 2, 40, 41, {
+        role_name: 'Reviewer',
+        findings: [finding(), finding(), finding(null), finding('Coder', false)],
+        ...reviewer,
+      }),
+    ],
+    {
+      fileChanges: [
+        fileChange('made', 'w', { agent_id: 'Coder', created_at: at(4) }),
+        fileChange('own', 'w', { created_at: at(41.5) }),
+      ],
+      channelMessages: handed(['w', 'Reviewer', 'task'], ['Reviewer', 'w', 'report'], ...rows),
       ...over,
     },
   )

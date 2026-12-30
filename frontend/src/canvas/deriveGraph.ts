@@ -254,7 +254,7 @@ export function askedLine(agent: Agent, state: ConvState): string | undefined {
 }
 
 /** Whether its card for a secret is open (`SecretWanted`): it works on meanwhile. */
-const wantsSecret = (agent: Agent, state: ConvState) =>
+export const wantsSecret = (agent: Agent, state: ConvState) =>
   state.toolCalls.some(call => call.agent_id === agent.id && asksSecret(call))
 
 /** Whether it waits for that secret, with nothing else left to do: its second ask_secret is at work. */
@@ -714,7 +714,8 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
 function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   const drawn = new Set(nodes.map(n => n.id))
   talkLines(state, drawn, edges)
-  for (const { from, to, found, active } of handOns(state)) {
+  for (const { from, to, found, active, own } of handOns(state)) {
+    if (own) continue
     const [source, target] = [`agent:${from}`, `agent:${to}`]
     if (drawn.has(source) && drawn.has(target))
       edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found })
