@@ -2,7 +2,7 @@
 A knowledge (`ProjectKnowledge`) is a topic, its sources and how it is learned; learning and
 reading it is `app.memory.knowledge`'s work, which takes it as a dict (`knowledge_of`). Every agent
 of the project is told where each guide is (`map_of`); recall searches the pages they were written
-from, and KOLONİ's scan of the code (`looked_up`). A knowledge of no project is in every project."""
+from (`looked_up`). A knowledge of no project is in every project."""
 
 from itertools import chain, zip_longest
 
@@ -26,10 +26,6 @@ PAGES = (
     "each by its own name in pages/index.md."
 )
 RECALLS = " recall searches them too."
-RECALLS_CODE = (
-    " recall also says, from KOLONİ's scan of the project's code, where a name you write in "
-    "backticks is defined and who calls it."
-)
 # Only to one that may open agents: a task once said "no rule known", and its agent, who had the
 # guide, obeyed (live, 28 Dec 2026).
 HAND_ON = (
@@ -117,22 +113,17 @@ def map_of(
     if (more := len(found) - MOST_TOLD) > 0:
         folder = knowledge.told_at(root, found[0][1]).rpartition("/")[0]
         told += MORE.format(count=more, folder=folder)
-    told = MAP.format(told)
-    code = [knowledge.is_code(known) for _row, known in found]
-    if not all(code):
-        told += PAGES + (RECALLS if recall else "")
-    if any(code) and recall:
-        told += RECALLS_CODE
-    return told + (HAND_ON if opens else "")
+    told = MAP.format(told) + PAGES
+    return told + (RECALLS if recall else "") + (HAND_ON if opens else "")
 
 
 def looked_up(root: str, known: list[dict], question: str, topic: str | None = None) -> str:
     """What recall answers from what the project has learned (`known`): the parts of its pages, and
-    of the code's scan, found for a question - or of the one named `topic` - framed as data. Only
-    their own pages are read: a topic is matched by name, never a path. A topic of none of them,
-    or with nothing for the question, is looked for in all of them, with a note that says so
-    (`NO_TOPIC`, `NOTHING_UNDER`): a model may guess a topic. With none named, the question may be
-    about nothing learned: at most `UNASKED` parts, each near to it (`code_map.asked_of`)."""
+    of a repository's code scan, found for a question - or of the one named `topic` - framed as
+    data. Only their own pages are read: a topic is matched by name, never a path. A topic of none
+    of them, or with nothing for the question, is looked for in all of them, with a note that says
+    so (`NO_TOPIC`, `NOTHING_UNDER`): a model may guess a topic. With none named, the question may
+    be about nothing learned: at most `UNASKED` parts, each near to it (`code_map.asked_of`)."""
     if topic is None or not topic.strip():
         return _answer(_found(root, known, question, strict=True)[:UNASKED])
     named = [one for one in known if one["topic"].casefold() == topic.strip().casefold()]
@@ -183,15 +174,10 @@ def _found(
 
 
 def _parts_of(root: str, one: dict, question: str, strict: bool) -> list[tuple[str, str]]:
-    """The parts found for `question` in one knowledge (`knowledge.lookup`; the code's by
-    `code_map.lookup`), each with its topic and path in the project. For a repository: its code
-    scan's parts first, by its files in the clone, then its pages'. `strict`: a page's parts too
+    """The parts found for `question` in one knowledge (`knowledge.lookup`), each with its
+    topic and path in the project. For a repository: its code scan's parts first
+    (`code_map.lookup`), by its files in the clone, then its pages'. `strict`: a page's parts too
     have as many of its words as `code_map.asked_of` says."""
-    if knowledge.is_code(one):
-        return [
-            (f"{one['topic']} · {where}", part)
-            for where, part in code_map.lookup(root, question, strict=strict)
-        ]
     folder = knowledge.folder_of(one)
     scanned = (
         [

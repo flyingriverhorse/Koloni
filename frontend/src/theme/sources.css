@@ -157,6 +157,11 @@
   background: var(--shelf-wall);
 }
 
+/* (Nothing learned yet: nothing is chosen beside it.) */
+.source-desk:only-child {
+  grid-column: 1 / -1;
+}
+
 /* (The page scrolls under a finger or the wheel here; where it stands still, below, both are the comb's.) */
 .source-pile {
   position: absolute;
@@ -493,11 +498,6 @@
   align-items: center;
   gap: 10px;
   margin: 12px 0 0;
-}
-
-.source-panel > .source-why {
-  max-width: 52ch;
-  margin: 20px 0 22px;
 }
 
 .source-ask {

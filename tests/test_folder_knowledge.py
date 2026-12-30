@@ -343,9 +343,9 @@ def test_a_path_that_is_not_a_plain_folder_is_refused(mylib, home, tmp_path, mon
         (tmp_path / "other-koloni", "KOLONİ's runtime"),
         (tmp_path / "other-checkout", "KOLONİ's runtime"),
         (runtime / "data", "KOLONİ's own record"),
-        (project, "use code:"),
-        (project / "sub", "use code:"),
-        (tmp_path / "outer", "use code:"),  # (it holds the project)
+        (project, "use . for"),
+        (project / "sub", "use . for"),
+        (tmp_path / "outer", "use . for"),  # (it holds the project)
     ]:
         with pytest.raises(ValueError, match=said):
             kept(given, project)
@@ -377,7 +377,7 @@ def test_the_page_adds_it_will_not_change_it_while_it_learns_and_removes_what_it
         headers=OWN,
         json={"topic": "Self", "sources": [f"folder: {project_dir}"]},
     )
-    assert inside.status_code == 422 and "use code:" in inside.text
+    assert inside.status_code == 422 and "use . for the whole project" in inside.text
     known = row["knowledge"]
     knowledge.begin(str(project_dir), known)
     try:

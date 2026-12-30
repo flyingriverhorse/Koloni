@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Merge, Price, Usage } from '../api/types'
@@ -123,7 +123,8 @@ test('details opened come into view, and again once what they cost is read and t
     expect(into.mock.contexts[0]).toBe(line)
     read(usage([row({ cost: { amount: 0.42, currency: 'USD' } })]))
     await within(line).findByText('≈ $0.42')
-    expect(into).toHaveBeenCalledTimes(2)
+    // (Its effect can run a moment after the words are there: a slow machine of GitHub's.)
+    await waitFor(() => expect(into).toHaveBeenCalledTimes(2))
     // A price written later reads it again: whatever the user looks at by then stays.
     rerender(list([{ model_id: 'qwen', currency: 'USD', input: 1, output: 2 }]))
     await within(line).findByText('What qwen used: its cost is not known.')

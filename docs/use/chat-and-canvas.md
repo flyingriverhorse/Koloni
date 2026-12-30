@@ -172,7 +172,7 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - **The words and the marks are the Orchestrator's own**, not a measurement. A model may skip the list, or mark a step late.
 - **After you approve a plan** its steps are the list. KOLONİ writes them there itself, before the Orchestrator
   begins; from then on the Orchestrator marks them. A plan that is not one list of 2 to 30 steps is listed by the Orchestrator,
-  as any job is.
+  as any job is. Steps it lists before you approve the plan are on its card and on the canvas, not here.
 - **Left out** stands under a step that is not done any more, struck through, with the reason: "Left out: the file says it
   already". Where the Orchestrator gives no reason it reads "Left out: no reason given". The count goes
   without them: "4 of 4 steps done". A step of your approved plan that it only forgot to list stays as it was.
@@ -294,7 +294,9 @@ starts does not move the canvas away from what you look at.
 - **What one agent found goes back to the one that mends it**: a line in the warning colour with how many findings, also where the
   Orchestrator sends an agent that worked before back to work. One line for each two agents, however many rounds; only what must change
   counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
-  looked again, or a new one of its role opened for the same step.
+  looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
+  that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
+  says so, such as "Looks again at 3 findings".
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
@@ -308,11 +310,13 @@ starts does not move the canvas away from what you look at.
 ### The steps as a map { #the-map-of-the-steps }
 
 When you approve a plan, or the Orchestrator lists and numbers three steps or more, the canvas draws the steps in place of the agents.
+A plan that waits for your yes is drawn too, with dashed boxes ([Plan first](plan-first.md#on-the-canvas)).
 Your message is on top; the Orchestrator, beside it or on a narrow canvas under it, says how far it is ("1 of 6 done, 3 at work"), and each step is one box.
 
 ![An approved plan on the canvas: the first step is done, three agents work side by side on the three that waited for it, two steps wait, and under them stands when all of it is done](../images/canvas-steps.png)
 
-- **What waits for what** gives each step its place. Steps that wait for nothing stand side by side; one that waits stands under
+- **What waits for what** gives each step its place. Steps that wait for nothing stand side by side, three
+  to a row on the narrowest canvas (move the view to see them all) and up to five where there is room; one that waits stands under
   those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
   no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
 - **A step's agents hang under it**, each in a small box of its own: its name, model and time, and what it does now or what came of it.

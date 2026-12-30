@@ -1,7 +1,8 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
 import type { Agent, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
-import { type StepList, doneOf, shownBy, standing, stepLists } from '../chat/stepList'
+import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
+import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
@@ -14,11 +15,12 @@ import {
   askedLine,
   findingsLine,
   statusOf,
+  wantsSecret,
 } from './deriveGraph'
 import { type HandOn, handOns } from './handOns'
 import type { SharedData } from './sharedColumn'
 import { lastEnd, took } from './timeline'
-import { atWorkIn, endedOf, workedOn } from './turns'
+import { answersOf, atWorkIn, endedOf, workedOn } from './turns'
 
 /**
  * A request's list of steps, drawn as a map of them (0.2.4): the message, the Orchestrator beside it, and each step one box
@@ -200,7 +202,8 @@ function reading(state: ConvState, list: StepList): Reading {
   const runs = state.runs.filter(run => list.runIds.includes(run.id))
   const agents = state.agents.filter(agent => list.runIds.includes(agent.run_id))
   const byId = new Map(agents.map(agent => [agent.id, agent]))
-  const known = new Set(steps.map(step => step.n))
+  // (Of a plan that waits, nobody works on a step yet.)
+  const known = new Set(list.look === 'proposed' ? [] : steps.map(step => step.n))
   // (One a step's agent opened works on that step.)
   const stepOf = (agent: Agent | undefined): number | null =>
     !agent ? null : agent.step && known.has(agent.step) ? agent.step : stepOf(byId.get(agent.parent_agent_id ?? ''))
@@ -216,11 +219,16 @@ function reading(state: ConvState, list: StepList): Reading {
 }
 
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
- *  them, whatever is ticked. */
+ *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in
+ *  is ticked - or, found in none, every step -, its finder back. */
 function backTo(state: ConvState, steps: Step[], on: Map<number, Agent[]>): HandOn[] {
   const over = new Set(steps.filter(step => ['completed', 'left_out'].includes(step.status)).map(step => step.n))
-  return handOns(state).filter(({ to, active, at }) => {
-    const [n, agents] = [...on].find(([, all]) => all.some(one => one.id === to)) ?? [0, []]
+  const stepWith = (id: string) => [...on].find(([, all]) => all.some(one => one.id === id))
+  const looks = (id: string) => state.agents.some(one => one.id === id && AT_WORK.has(one.status))
+  return handOns(state).filter(({ from, to, active, at, own }) => {
+    const foundIn = stepWith(from)?.[0]
+    if (own) return looks(from) || (foundIn === undefined ? over.size < steps.length : !over.has(foundIn))
+    const [n, agents] = stepWith(to) ?? [0, []]
     const role = agents.find(one => one.id === to)?.role_name
     return active || (!over.has(n) && !agents.some(one => one.role_name === role && one.created_at > at))
   })
@@ -350,7 +358,8 @@ function waitLine(step: Step, waits: number[]): string {
   const who = step.who?.trim() ?? ''
   const role = byLead(who)
     ? `For the ${ORCHESTRATOR}`
-    : who && `For ${/^(?!(the|an?) )[\p{L} ]+$/iu.test(who) ? `${/^[aeio]/i.test(who) ? 'an' : 'a'} ` : ''}${who}`
+    : who &&
+      `For ${/^(?!(the|an?|you|your|both|two|three)\b)[\p{L} ]+(?<!s)$/iu.test(who) ? `${/^[aeio]/i.test(who) ? 'an' : 'a'} ` : ''}${who}`
   const after = waits.length ? `${role ? 'after' : 'After'} ${and(waits)}` : ''
   return [role, after].filter(Boolean).join(', ') || 'Not begun'
 }
@@ -399,7 +408,20 @@ interface Stand {
 /** What an agent at work does now, and what one that waits for the user asks. */
 function nowOf(of: Reading, agent: Agent): string {
   const asked = askedLead(of, agent)
-  return asked ? `Asks the ${ORCHESTRATOR}: ${asked}` : activityOf(agent, runOf(of, agent), of.state)
+  if (asked) return `Asks the ${ORCHESTRATOR}: ${asked}`
+  const run = runOf(of, agent)
+  const works = statusOf(agent, run, of.state) === 'running' && !wantsSecret(agent, of.state)
+  return (works && looksAgain(of, agent)) || activityOf(agent, run, of.state)
+}
+
+/** One at work again after it said what must change: at how many. */
+function looksAgain(of: Reading, agent: Agent): string | null {
+  const found = foundBy(
+    lineOf(of, agent)
+      .filter(one => one.findings)
+      .slice(0, 1),
+  )
+  return found ? `Looks again at ${plural(found, 'finding')}` : null
 }
 function asksLine(of: Reading, agent: Agent): string {
   const asked = askedLine(agent, of.state) ?? askedLead(of, agent)
@@ -432,7 +454,10 @@ function notAtWork(of: Reading, step: Step, undone: number[], back: number): Sta
   }
   if (step.status === 'inProgress') return { look: 'begun', line: `Begun, the ${ORCHESTRATOR} says` }
   const added = step.added ? '. Added on the way' : ''
-  return { look: 'wait', line: (of.list.look === 'working' ? waitLine(step, undone) : 'Not ticked') + added }
+  return {
+    look: 'wait',
+    line: (['working', 'proposed'].includes(of.list.look) ? waitLine(step, undone) : 'Not ticked') + added,
+  }
 }
 
 /** How an agent's work ended, in the words of its own box. */
@@ -552,6 +577,7 @@ function busy(of: Reading, boxes: StepData[]): string[] {
 /** "1 of 6 done, 3 at work", from the boxes under it. */
 function summary(of: Reading, boxes: StepData[]): string {
   const { list, steps, state, runs } = of
+  if (list.look === 'proposed') return 'Waits for your yes'
   const [done, all] = [doneOf(steps), standing(steps).length]
   if (isOver(of, boxes)) {
     const [from, to] = [Date.parse(runs[0]?.started_at ?? ''), lastEnd(state, runs)]
@@ -564,17 +590,59 @@ function summary(of: Reading, boxes: StepData[]): string {
     : [`${done} of ${all} done`, ...now].join(', ')
 }
 
-/** Whether a list is drawn: an approved plan's, or one of three steps and more. One nobody
+const plainWords = (words: string) => words.trim().replace(/\s+/g, ' ').replace(/\.+$/, '').toLowerCase()
+
+/** The steps sent beside a plan by their places on its card, `after` too: a step put between others has the next number, and
+ *  the others keep theirs (seen live: 1, 2, 5, 3, 4). None where they are not as many, a number is missing, there twice or
+ *  waited for and none of theirs, or one has the words of another place: nothing is guessed. (Once approved, the server
+ *  goes by the same: `_by_place`, app/agent/plan_list.py.) */
+function byPlace(card: PlanStep[], sent: PlanRow[]): PlanRow[] {
+  const now = new Map(sent.map(({ id }, i) => [id, i + 1]))
+  const words = card.map(one => plainWords(one.words))
+  const elsewhere = sent.some(({ step }, i) => plainWords(step) !== words[i] && words.includes(plainWords(step)))
+  const known = sent.every(({ id, after = [] }) => id !== undefined && after.every(on => now.has(on)))
+  if (sent.length !== card.length || now.size !== card.length || !known || elsewhere) return []
+  return card.map(({ title }, i) => {
+    const { after, who } = sent[i]
+    return { id: i + 1, step: title, status: 'pending', after: after?.map(on => now.get(on)!), who }
+  })
+}
+
+/** The steps of the plan that waits on its card, as the Orchestrator sent them with it (`PLAN_MAP`, tools_at_work.py): the
+ *  card's words, and of each what it waits for and who is meant for it. None where it sent none that are the card's
+ *  (`byPlace`). */
+function proposed(state: ConvState): StepList[] {
+  const run = waitingPlan(state.runs)
+  const plan = run?.plan
+  if (!run || !plan) return []
+  const lead = state.agents.find(one => one.run_id === (plan.of ?? run.id) && one.depth === 0)
+  const calls = state.toolCalls.filter(
+    one => one.agent_id === lead?.id && showsSteps(one) && one.status === 'succeeded',
+  )
+  const sent = shownBy(calls.sort((a, b) => a.seq - b.seq).at(-1))?.steps ?? []
+  const steps = byPlace(planSteps(planParts(plan.text).plain) ?? [], sent)
+  if (!steps.length) return []
+  const runIds = answersOf(state, run).map(one => one.id)
+  return [{ steps, points: [], look: 'proposed', turns: false, runIds, calls: [] }]
+}
+
+/** Every list there is a map of: the requests' own, and that of the plan that waits, where its request has none. */
+function mapped(state: ConvState): StepList[] {
+  const own = [...stepLists(state).lists.values()]
+  return [...own, ...proposed(state).filter(list => !own.some(one => one.runIds[0] === list.runIds[0]))]
+}
+
+/** Whether a list is drawn: a plan's, approved or waiting, or one of three steps and more. One nobody
  *  numbered - a chat's of before 0.2.4, a CLI's own plan - is none: no agent can say which step of it is its own. */
-export function drawn(state: ConvState, { steps, runIds }: StepList): boolean {
+export function drawn(state: ConvState, { steps, runIds, look }: StepList): boolean {
   const at = state.runs.findIndex(run => run.id === runIds[0])
   if (at < 0 || !numbered(steps).length) return false
-  return steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
+  return look === 'proposed' || steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
 }
 
 /** The graph with each request's list of steps as its map; the rest of it as it was. */
 export function withPlanMaps(state: ConvState, graph: Graph): Graph {
-  return [...stepLists(state).lists.values()]
+  return mapped(state)
     .filter(list => drawn(state, list))
     .reduce((all, list) => withMap(all, reading(state, list)), graph)
 }
@@ -605,7 +673,8 @@ function withMap(graph: Graph, of: Reading): Graph {
   const first = own.filter(node => ['request', 'files', 'attachment'].includes(node.kind))
   const held = [leadNode(of, lead, boxes), ...beside, ...steps]
   // What an agent of no step made stands by its box.
-  const placeOf = (id: string) => [...steps, ...beside].find(node => node.id === id || node.holds?.includes(id))?.id
+  const placeOf = (id: string) =>
+    [...steps, ...beside, held[0]].find(node => node.id === id || node.holds?.includes(id))?.id
   const kept = beside.flatMap(node => madeBy([node.id]))
   const nodes = [...first, ...held, ...goal, ...kept]
   const gone = new Set(own.map(node => node.id))
@@ -657,7 +726,7 @@ export const stepId = (head: string, n: number) => `step:${head}:${n}`
 
 export function stepDetails(state: ConvState, node: GraphNode) {
   const box = node.data as StepData
-  const list = [...stepLists(state).lists.values()].find(one => one.runIds[0] === node.runId)!
+  const list = mapped(state).find(one => one.runIds[0] === node.runId)!
   const of = reading(state, list)
   const step = of.steps.find(one => one.n === box.n)!
   const agents = of.on.get(step.n) ?? []

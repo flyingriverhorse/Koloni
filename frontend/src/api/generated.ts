@@ -1555,10 +1555,9 @@ export interface paths {
         /**
          * Learn
          * @description Learn (again), in the background (202): its sources read and its guide written in the
-         *     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
-         *     The page reads how it went. 409 while it learns already, for Project notes, where no model
-         *     can learn it or its model is over its provider's limit, and where KOLONİ is over its monthly
-         *     budget unless `over_budget` is set.
+         *     project, spending on Usage as "KOLONİ itself". The page reads how it went. 409 while it learns
+         *     already, for Project notes, where no model can learn it or its model is over its provider's
+         *     limit, and where KOLONİ is over its monthly budget unless `over_budget` is set.
          */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
@@ -1621,8 +1620,8 @@ export interface paths {
         /**
          * Stop Learning
          * @description KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
-         *     guide that was there before stays as it was. 409 where it is not learning, an agent is
-         *     learning it at its own work, or it is the scan of the project's code.
+         *     guide that was there before stays as it was. 409 where it is not learning, or an agent is
+         *     learning it at its own work.
          */
         post: operations["stop_learning_api_knowledge__knowledge_id__stop_post"];
         delete?: never;
@@ -8072,7 +8071,7 @@ export interface components {
          * Knowledge
          * @description What a project learns - each source an http(s) address, a path in the project
          *     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-         *     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned.
+         *     `app.memory.knowledge.checked`.
          */
         Knowledge: {
             learn_with?: components["schemas"]["LearnWith"] | null;
@@ -8263,8 +8262,6 @@ export interface components {
             model: string;
             /** Pages */
             pages: components["schemas"]["LearnedPage"][];
-            /** Symbols */
-            symbols?: number | null;
             /**
              * Unread
              * @default 0
@@ -9718,6 +9715,8 @@ export interface components {
             design?: boolean | null;
             /** Model Id */
             model_id: string | null;
+            /** Of */
+            of?: string | null;
             /**
              * Status
              * @enum {string}

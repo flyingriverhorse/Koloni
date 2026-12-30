@@ -9,7 +9,7 @@ import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { assistantMessage, fileChange, question, toolCall } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
-import { at, planWork, row, shows, taken, worker } from './planMap.fixtures'
+import { at, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -35,7 +35,7 @@ function Page({ state }: { state: ConvState }) {
   const list = [...stepLists(state).lists.values()][0]
   return (
     <>
-      <StepsCard list={list} />
+      {list && <StepsCard list={list} />}
       <textarea readOnly className="composer-input" value={draft} />
       <CanvasView state={state} selectedId={selectedId} onSelect={select} />
       <Inspector state={state} selectedId={selectedId} onClose={() => select(null)} />
@@ -96,6 +96,18 @@ test.each([
   expect(input).toHaveValue(`Keep this\n\n${words} ("Export the list"): `)
   expect(state.toolCalls[0].arguments).toBe(before)
   expect(useApp.getState().conv).toBe(state)
+})
+
+test('a step of a plan that waits opens too, and can be asked to change', () => {
+  const state = planWaits([row(1), row(2, 'pending', { after: [1], who: 'Coder' }), row(3, 'pending', { after: [1] })])
+  show(state)
+  open(2)
+  expect(panel()).toHaveTextContent('2. Show it')
+  expect(panel()).toHaveTextContent('Not started')
+  expect(panel()).toHaveTextContent('Meant for Coder. That can change.')
+  expect(panel()).toHaveTextContent('1. Keep it')
+  fireEvent.click(button('Leave it out'))
+  expect(useApp.getState().drafts[state.conversation.id]).toContain('Leave step 2 out of the plan ("Show it"): ')
 })
 
 test('the Steps card brings up the map and its step, then Open and Report replace the panel with the inspector', () => {

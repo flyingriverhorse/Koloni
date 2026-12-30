@@ -12,7 +12,13 @@ from pathlib import Path
 
 # A part each, as the first ones placed: beside the real Chrome's tests in one part, macOS gave the
 # real window of test_computer_macos no keyboard, twice of two (26 Dec 2026); apart it always did.
-APART = ("test_computer_macos.py", "test_browser.py", "test_browser_sites.py", "test_diagram.py")
+APART = (
+    "test_computer_macos.py",
+    "test_browser.py",
+    "test_browser_sites.py",
+    "test_diagram.py",
+    "test_browser_programs.py",
+)
 
 
 def parts(files: list[Path], count: int) -> list[list[str]]:

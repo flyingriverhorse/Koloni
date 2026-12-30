@@ -54,7 +54,8 @@ export function placesOf(count: number): Point[] {
   return cells.slice(0, count).map(([q, r]) => ({ x: (q + r / 2) * across, y: r * down }))
 }
 
-const spread = (all: number[]) => ({ low: Math.min(...all), high: Math.max(...all) })
+// (No cell at all, nothing learned yet: no spread.)
+const spread = (all: number[]) => (all.length ? { low: Math.min(...all), high: Math.max(...all) } : { low: 0, high: 0 })
 const spanOf = (all: number[]) => spread(all).high - spread(all).low
 
 /**
