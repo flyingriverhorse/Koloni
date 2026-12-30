@@ -202,11 +202,12 @@ tries your program while it runs. Which sandbox they do it in depends on the age
 |---|---|---|
 | Changes no files, any sign-in | Windows' own sandbox (Windows 11, up to date) | This computer only |
 | Writes, a sign-in for KOLONİ alone or a model server | Windows' own sandbox | This computer only |
-| Writes, **My own** | The older sandbox, where your `config.toml` says `[windows] sandbox = "elevated"` and the agent has web tools | This computer, and the internet as before. Otherwise no `localhost` |
+| Writes, **My own** | The older sandbox, where your `config.toml` says `[windows] sandbox = "elevated"` and the agent has web tools | This computer and the internet, both whole. Otherwise no `localhost` |
 
-In Windows' own sandbox KOLONİ's own data is shut to them, the key to its page too. Before each answer KOLONİ checks that
-this sandbox really holds Codex's commands. If it does not, Codex starts as before, with no way to `localhost`. In the
-older sandbox (the last row) KOLONİ shuts nothing itself: what is closed there is what your own setup closes
+In all three KOLONİ's own data is shut to them, the key to its page too. Before each answer KOLONİ checks that the sandbox
+really holds Codex's commands so. If it does not, Codex starts with no way to `localhost`. In the older sandbox Codex
+leaves a rule on those folders that keeps out its sandbox's own Windows users, nobody else. Where your `config.toml` shuts
+the temp folders (`exclude_slash_tmp`, `exclude_tmpdir_env_var`), an agent that writes has no `localhost`
 ([limits](../reference/known-limits.md#codex-run-native)).
 
 !!! warning "Set up Codex's older sandbox for your own Codex only"

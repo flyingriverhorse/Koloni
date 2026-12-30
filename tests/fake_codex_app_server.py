@@ -64,8 +64,8 @@ def native() -> None:  # noqa: C901
     not what was asked for; "old", "refused": no permission profile taken) makes the start go wrong;
     "profile" and "sandbox": what it answers otherwise of a profile it took, "profile_thread": the
     id of a thread started with one, "proxy": what it answers to the command that proves its network
-    proxy and what is shut ("dies": it does not start with it). "older": with the older sandbox
-    named on its line it "dies", or "refuses" a turn with a network. 0.1.8: "thread_id" names its new thread; one
+    proxy and what is shut ("dies": it does not start with it). "older": "dies" with the older
+    sandbox named on its line. 0.1.8: "thread_id" names its new thread; one
     started not ephemeral is kept in its CODEX_HOME, and thread/resume goes on in it only there
     ("resume": "refuse" refuses it all the same, "other" answers another thread); "last_input"
     and "window" are its size and window at its end; "not_on_plan": the models it refuses as not
@@ -276,8 +276,8 @@ def native() -> None:  # noqa: C901
     if plan.get("handshake") == "initialize":
         say({"id": started["id"], "error": {"code": -32600, "message": "unknown client"}})
         sys.exit(0)
-    older = "windows.sandbox='elevated'" in argv and plan.get("older")
-    if older == "dies":
+    older = "windows.sandbox='elevated'" in argv
+    if older and plan.get("older") == "dies":
         sys.exit("Error: unknown variant `elevated`")
     proxy = "features.network_proxy=true" in argv
     if proxy and plan.get("proxy") == "dies":
@@ -294,8 +294,9 @@ def native() -> None:  # noqa: C901
                 one for one in named if one.startswith(f"permissions.{asked['permissionProfile']}=")
             ]
             able = (started["params"].get("capabilities") or {}).get("experimentalApi")
-            on = proxy and "features.prefer_mxc=true" in argv and able and len(of_it) == 1
-            printed = "1" if on else "%CODEX_NETWORK_PROXY_ACTIVE%"
+            proxied = proxy and "features.prefer_mxc=true" in argv
+            on = (proxied or older) and able and len(of_it) == 1
+            printed = "1" if on and proxied else "%CODEX_NETWORK_PROXY_ACTIVE%"
             # `dir /b` under the profile: of what is in a shut folder, a missing one, an open one;
             # and of a folder itself, shut or not: its name.
             at = Path(asked["command"][-1])
@@ -409,9 +410,6 @@ def native() -> None:  # noqa: C901
         if part.get("type") == "localImage"
     ]
     save()
-    if older == "refuses" and turn["params"].get("sandboxPolicy", {}).get("networkAccess"):
-        say({"id": turn["id"], "error": {"code": -32600, "message": "networkAccess not allowed"}})
-        expect("never")
     say(
         {
             "id": turn["id"],

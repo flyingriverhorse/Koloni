@@ -254,8 +254,7 @@ def test_a_codex_coder_reaches_localhost_where_web_access_is_on(
         shut = client.put("/api/builtin-tools/http_request", json={"on": False})
         assert shut.status_code == 200, shut.text
     wait_run(client, *begin(client, project_dir, mode="full_auto"))
-    asked = clis.record("Codex")["turn"].get("sandboxPolicy", {})
-    assert asked.get("networkAccess") == (None if off else True)
+    assert ("config" in clis.record("Codex")["thread"]) is not off
 
 
 def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_judged_as_koloni_s_own(

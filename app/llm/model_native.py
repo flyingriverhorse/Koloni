@@ -1159,16 +1159,15 @@ class CodexNativeClient(CliStepClient):
                     plain: bool = False,
                     shut: bool = False,
                 ) -> SessionResult:
-                    nonlocal older
                     before = (session or {}) if resumed else {}
                     at = None if plain or before.get("temp") is False else temp
                     runtime = None if shut or before.get("local") is False else self.runtime
-                    held = codex_own.held_by(thread, at, also, runtime, argv, self._env)
+                    held = codex_own.held_by(thread, at, also, runtime, argv, self._env, older)
                     its_env = env | codex_own.temp_env(at)
                     its_env |= {"COPILOT_HOME": str(home)} if home else {}
                     try:
                         return await self._converse(
-                            codex_own.line(argv, held, older),
+                            codex_own.line(argv, held),
                             shim,
                             sent,
                             Path(root),
@@ -1195,13 +1194,11 @@ class CodexNativeClient(CliStepClient):
                             ),
                         )
                     except NotResumed as exc:
-                        if not older and (resumed or held is None):
+                        if resumed or held is None:
                             raise
                         log.warning("Codex is started again without the rights asked for: %s", exc)
                     await anew()
-                    older = False  # (asked for once: then as it was, in the same thread)
-                    again = (None, not held.shut, True) if held else (resumed, plain, shut)
-                    return await conversed(sent, home, again[0], kept, *again[1:])
+                    return await conversed(sent, home, None, kept, not held.shut, shut=True)
 
                 if isinstance(self, CopilotNativeClient) and under:
                     return await self._session._kept_turn(
@@ -1529,11 +1526,11 @@ class CodexNativeClient(CliStepClient):
         if asks is not codex_own.READS:
             config = None if self.server else _codex_config(self._env)
             argv = await asyncio.to_thread(codex_own.trusting, argv, root, config, shim)
-        local, older = (one[1] in argv for one in (codex_own.PROXY, codex_own.ELEVATED))
+        local = held is not None and bool(held.shut)  # (to reach this computer's own servers)
         try:
             process, job = await self._start(argv, shim, root, env)
         except OwnStop as exc:  # (a line too long with what that adds, say)
-            raise NotResumed(str(exc)) if local or older else exc from None
+            raise NotResumed(str(exc)) if local else exc from None
         except OSError as exc:
             raise OwnStop(f"{self.label} could not be started: {exc.strerror or exc}") from None
         stdin, stdout, errors = process.stdin, process.stdout, process.stderr
@@ -1795,14 +1792,14 @@ class CodexNativeClient(CliStepClient):
                 asking = {
                     "threadId": thread_id,
                     **({"effort": self.effort_words.get(effort, effort)} if effort else {}),
-                    **codex_own.turn_sandbox(asks, also, held, argv, thread),
+                    **codex_own.turn_sandbox(asks, also, held),
                 }
                 # The level sent is seen in its raw stream beside what it answers (the
                 # prompt left out: it is the turn's own, and long).
                 feed("stdin", json.dumps({"method": "turn/start", "params": asking}), (server.key,))
                 turn, no = await ask(3, "turn/start", {**asking, "input": prompt})
                 if no is not None:
-                    failure, not_resumed = failure or no, no if older else None
+                    failure = failure or no
                     return
                 if not reading.done():  # (a turn already over takes nothing more)
                     turn_id = turn_id or _dict(turn.get("turn")).get("id")
@@ -1880,7 +1877,7 @@ class CodexNativeClient(CliStepClient):
                 with contextlib.suppress(Exception):
                     complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
                 stderr.cancel()
-            if (local or older) and not started:  # (that may be why: again without)
+            if local and not started:  # (that may be why: again without)
                 not_resumed = not_resumed or unasked or codex_own.ended(self._hide, complaint)
             if not_resumed is not None and broke is None and not server.ended:
                 raise NotResumed(not_resumed)

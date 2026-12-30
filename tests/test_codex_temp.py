@@ -264,22 +264,26 @@ def test_the_profile_on_its_line_is_the_one_its_thread_has(codex, tmp_path, wind
 
 
 @pytest.mark.skipif(os.name != "nt", reason="cmd.exe")
+@pytest.mark.parametrize("older", [False, True])
 @pytest.mark.parametrize("spot", ["full", "empty", "missing", "odd & name"])
-def test_a_folder_that_opens_or_is_not_there_is_no_proof(tmp_path, monkeypatch, spot):
+def test_a_folder_that_opens_or_is_not_there_is_no_proof(tmp_path, monkeypatch, spot, older):
     """KOLONİ's command as Windows really runs it, with nothing shut: never taken for a proof."""
     page = tmp_path / spot / "page"
     if spot != "missing":
         page.mkdir(parents=True)
     if spot == "full":
         (page / "koloni.key").write_text("x", encoding="utf-8")
-    monkeypatch.setenv(codex_own.PROXIED, "1")
+    monkeypatch.delenv(codex_own.PROXIED, raising=False)
+    if not older:
+        monkeypatch.setenv(codex_own.PROXIED, "1")
 
     async def ask(_number, _method, given):
         ran = subprocess.run(given["command"], capture_output=True, text=True, timeout=30)
-        assert ran.stdout.startswith("1")
+        assert ran.stdout.startswith(UNSET if older else "1")
         return {"exitCode": ran.returncode, "stdout": ran.stdout}, None
 
-    why = asyncio.run(codex_own.unproven(ask, held(tmp_path, page), tmp_path))
+    asked = held(tmp_path, page)._replace(older=older)
+    why = asyncio.run(codex_own.unproven(ask, asked, tmp_path))
     assert why and ("is there to try" in why) == (spot in ("missing", "odd & name")), why
 
 
@@ -322,10 +326,10 @@ def test_where_it_cannot_be_asked_or_proven_no_network_is(tmp_path, monkeypatch,
     if why == "its own sign":  # (KOLONİ itself runs behind one: "1" would say nothing)
         monkeypatch.setenv(codex_own.PROXIED, "1")
     env = {codex_own.PROXIED.lower(): "1"} if why == "its provider's" else {}
-    asked = codex_own.held_by(codex_own.READS, tmp_path, (), runtime, [], env)
+    asked = codex_own.held_by(codex_own.READS, tmp_path, (), runtime, [], env, False)
     assert asked and asked.shut == () and asked.writes == (tmp_path,)
     line = [*codex_own.MXC, "app-server"]
-    assert codex_own.held_by(codex_own.OWN_REVIEW, None, (), runtime, line, env) is None
+    assert codex_own.held_by(codex_own.OWN_REVIEW, None, (), runtime, line, env, False) is None
 
 
 @pytest.mark.parametrize("way", ["elsewhere", "writes elsewhere", "full", "no shell"])
@@ -364,7 +368,7 @@ def test_with_its_proxy_not_proven_no_network_is_asked_for(codex, tmp_path, wind
     assert "network" not in json.dumps(seen["thread"]) and "turn" in seen
     assert seen["thread"]["config"]["default_permissions"].startswith("koloni_reads_")
     assert codex.starts() == 2 and (kept["temp"], kept["local"]) == (True, False)
-    assert PROXY not in seen["argv"] and "do not run behind" in caplog.text
+    assert PROXY not in seen["argv"] and "do not run as asked" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -426,6 +430,7 @@ def test_a_network_is_taken_of_koloni_s_own_profile_alone_and_only_where_asked(t
 
 HERE = {"localhost": "allow", "127.0.0.1": "allow"}
 ELEVATED = "windows.sandbox='elevated'"
+UNSET = f"%{codex_own.PROXIED}%"  # (as cmd prints a name that is not set)
 
 
 @pytest.fixture
@@ -477,36 +482,53 @@ def test_one_that_writes_on_the_users_own_sign_in_stays_in_the_sandbox_they_set_
     for messages in (FIRST, SECOND):  # (its next turn too)
         kept = run(user(), tmp_path, messages, session=kept, also=folders)[0].session
         seen = codex.record()
-        assert seen["thread"]["sandbox"] == "workspace-write" and "config" not in seen["thread"]
-        assert seen["turn"]["sandboxPolicy"] == {
-            "type": "workspaceWrite",
-            "writableRoots": list(folders),
-            "networkAccess": True,
+        assert "sandbox" not in seen["thread"] and "sandboxPolicy" not in seen["turn"]
+        config = seen["thread"]["config"]
+        ((name, rights),) = config["permissions"].items()
+        shut = [str((codex.runtime / one).resolve()) for one in HELD]
+        assert config["default_permissions"] == name and rights == {
+            "extends": ":workspace",
+            "filesystem": dict.fromkeys(folders, "write") | dict.fromkeys(shut, "deny"),
+            "network": {"enabled": True},  # (whole: no proxy holds it to an address there)
         }
+        (said,) = [one for one in seen["argv"] if one.startswith("permissions.")]
+        assert tomllib.loads(said)["permissions"] == config["permissions"]
+        assert f"default_permissions='{name}'" in seen["argv"] and kept["local"] is True
         assert ELEVATED in seen["argv"] and not {MXC, PROXY} & set(seen["argv"])
     assert seen["thread_method"] == "thread/resume" and codex.starts() == 2
 
 
-@pytest.mark.parametrize("older", ["dies", "refuses"])
-def test_where_codex_refuses_the_older_sandboxs_network_it_starts_once_more_as_before(
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"older": "dies"},
+        {"proxy": {"error": {"code": -32600, "message": "unknown variant"}}},
+        {"proxy": {"result": {"exitCode": 0, "stdout": f"{UNSET}\r\nkoloni.key\r\n"}}},  # (open)
+        {"proxy": {"result": {"exitCode": 0, "stdout": f"{UNSET}\r\npage\r\n"}}},
+        {"proxy": {"result": {"exitCode": 1, "stdout": ""}}},
+        {"handshake": "refused"},
+        {"profile": {"id": "another"}},
+        {"sandbox": {"networkAccess": False}},
+    ],
+    ids=str,
+)
+def test_one_not_held_in_the_older_sandbox_starts_once_more_as_before(
     codex,  # noqa: F811
     user,
     tmp_path,
     windows,
     caplog,
-    older,
+    answer,
 ):
-    kept = run(user(older=older), tmp_path, FIRST)[0].session
-    seen = codex.record()
-    assert "sandboxPolicy" not in seen["turn"] and ELEVATED not in seen["argv"]
-    assert codex.starts() == 2 and seen["thread"]["sandbox"] == "workspace-write"
-    why = {"dies": "unknown variant `elevated`", "refuses": "networkAccess not allowed"}[older]
-    assert why in caplog.text
-    # Its thread is gone on in all the same.
-    run(user(older=older), tmp_path, SECOND, session=kept)
-    seen = codex.record()
-    assert seen["thread_method"] == "thread/resume" and codex.starts() == 4
-    assert seen["thread"]["threadId"] == kept["id"] and ELEVATED not in seen["argv"]
+    kept = run(user(**answer), tmp_path, FIRST)[0].session
+    for starts in (2, 3):  # (its next turn goes on in that thread, asked for as it was)
+        seen = codex.record()
+        assert "sandboxPolicy" not in seen["turn"] and ELEVATED not in seen["argv"]
+        assert "config" not in seen["thread"] and seen["thread"]["sandbox"] == "workspace-write"
+        assert codex.starts() == starts
+        if starts == 2:
+            run(user(**answer), tmp_path, SECOND, session=kept)
+    assert seen["thread_method"] == "thread/resume" and "again without" in caplog.text
 
 
 @pytest.mark.parametrize("home", ["koloni", "server"])
@@ -543,18 +565,15 @@ async def answering():
     return None
 
 
-def test_what_the_users_config_shuts_of_the_temp_folders_stays_shut():
-    line, told = [*codex_own.ELEVATED, "app-server"], {"sandbox": {"excludeTmpdirEnvVar": True}}
-    asked = codex_own.turn_sandbox(codex_own.OWN_REVIEW, (), None, line, told)["sandboxPolicy"]
-    assert asked["excludeTmpdirEnvVar"] is True and "excludeSlashTmp" not in asked
-
-
 @pytest.mark.parametrize(
     "way",
     [
         "",
         "[windows]\nsandbox = 'unelevated'\n",
         "[windows]\nsandbox = 'elevated'\n[features]\nprefer_mxc = true\n",
+        # (what theirs shuts of the temp folders stays shut: a profile is not known to say it)
+        "[windows]\nsandbox = 'elevated'\n[sandbox_workspace_write]\nexclude_slash_tmp = true\n",
+        "[windows]\nsandbox = 'elevated'\n[sandbox_workspace_write]\nexclude_tmpdir_env_var = true\n",
         "windows = 1\n",
         "[windows]\nsandbox = ['elevated']\n",
         "no web",
@@ -629,13 +648,11 @@ def test_the_folders_it_also_writes_in_are_in_its_profile_and_held_to(tmp_path, 
     monkeypatch.setattr(codex_own, "WINDOWS", True)
     root, other, line = tmp_path / "project", tmp_path / "other", [*codex_own.MXC, "app-server"]
     also, asked = (str(other),), codex_own.OWN_REVIEW
-    held = codex_own.held_by(asked, None, also, tmp_path, line, {})
+    held = codex_own.held_by(asked, None, also, tmp_path, line, {}, False)
     assert held and held.writes == (other.resolve(),)
+    assert codex_own.turn_sandbox(asked, also, held) == {}  # (Codex would pass the profile over)
     assert (
-        codex_own.turn_sandbox(asked, also, held, line, {}) == {}
-    )  # (Codex would pass the profile over)
-    assert (
-        codex_own.held_by(asked, None, also, tmp_path, line, {}) != held
+        codex_own.held_by(asked, None, also, tmp_path, line, {}, False) != held
     )  # (a name of its own, each run)
 
     def said(*roots):

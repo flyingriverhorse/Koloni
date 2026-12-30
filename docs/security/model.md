@@ -110,8 +110,8 @@ command that only names one of those places.
   review, and a write outside the project got past it in 1 of 6 tries (Codex 0.179.0). In Windows' own sandbox the
   internet was refused; on **My own**, an agent that writes stays in the older one. Linux and macOS were not measured.
 - **Codex can read what your account can**, KOLONİ's data folder with its keys too. It is told not to open that. Only
-  where its commands reach this computer's servers from Windows' own sandbox is that folder shut to them. Web access
-  switched off is also only told to it.
+  where its commands reach this computer's servers is that folder shut to them. Web access switched off is also only told
+  to it.
 - **Copilot** refused a push in one run and let the same push by in another.
 - **Claude Code**: a permission rule in the project's own `.claude/settings.json` may let a step past its check where you
   have trusted the folder in Claude Code (not measured). Where you have not, Claude Code 2.1.354 ignores such rules. What

@@ -214,18 +214,21 @@ remote but by a push.
 - **At Full auto KOLONİ is asked nothing before Codex acts.** It reads secret files and KOLONİ's own data where its sandbox
   lets it. KOLONİ's limits are only told to it, and the planted test key is not looked for.
 - **Its older Windows sandbox does not close the network**, even with web access off on the Tools page (0.179.0). Windows'
-  own sandbox refused the internet. On **My own**, an agent that writes stays in the sandbox you set up. Linux and macOS
-  are not measured.
+  own sandbox refused the internet. On **My own**, an agent that writes stays in the sandbox you set up; where
+  `localhost` is open to it there, so is the internet. Linux and macOS are not measured.
 - **A server on this computer** (`localhost`) is open to Codex's commands on Windows only, and not in every setup
   ([which](../models/setup-cli.md#codex)).
 - **They reach every program on this computer that listens on `localhost`**, such as a database or a page of yours with
   no password. KOLONİ's agent browser is one: a command could steer it through its debugging port, as Claude Code's
   commands already can.
 - **KOLONİ's page answers a few things without its key**: the page itself, this guide, whether it is running, and the
-  files of a view or a project preview to whoever knows its address. All else needs the key.
+  files of a view or a project preview to whoever knows its address. All else needs the key,
+  but two doors with a secret of their own: the page's one-time opening code, and Claude Code's status line.
 - **Windows' own sandbox reads what you can read**, files that only your account may open too, such as keys in `~/.ssh`.
   KOLONİ shuts its own data to it. The copy of the page's key that your browser keeps is not shut, nor the data of
-  another copy of KOLONİ on this computer. In the older sandbox, on **My own**, KOLONİ shuts nothing itself.
+  another copy of KOLONİ on this computer.
+- **In the older sandbox, on My own**, KOLONİ's own data is shut too where `localhost` is open. Where it is not, Codex
+  can read that data as before.
 - **A command that reaches for an address that is not open to it** is ended at once in Windows' own sandbox, with no
   output. Codex says "Network access to "example.com" was blocked: domain is not on the allowlist…" (exit -1).
 - **It opens no sub-agents of its own**: KOLONİ switches that off.
