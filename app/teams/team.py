@@ -681,6 +681,8 @@ def would_run(
             # (The provider has others open: no model is named, so the gate takes one of them,
             # `for_agent`. Seen live: the user opened one in the middle of an answer, whose tools
             # had no field to pick it with.)
+            if moved:
+                would = replace(would, moved=f"{moved}, closed to agents: one that is open")
             return replace(would, model_id=None, cannot_open=cannot)
         shown = shown_name(would.provider.name)
         said = CLOSED_TO_AGENTS.format(
