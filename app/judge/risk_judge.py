@@ -1090,10 +1090,13 @@ def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> d
 # holds nothing it was not shown, so such a harm is not run on a "fine" (A6 of the s3a fix round).
 TOO_MANY = "too many to pin"
 TOO_MANY_TO_PIN = (
-    f"it names more than {link_reads.MOST_NAMED} paths, or is longer than {MOST_LIMITED:,} "
-    "characters: more than KOLONİ can hold to what its judge saw"
+    f"it has more than {link_reads.MOST_NAMED:,} words that may be paths, or is longer than "
+    f"{MOST_LIMITED:,} characters: more than KOLONİ can hold to what its judge saw"
 )
-TOO_MANY_TOLD = "KOLONİ did not run this: {why}. Split it into shorter commands."
+TOO_MANY_TOLD = (
+    "KOLONİ did not run this: {why}. Split it into shorter commands; put a long script into a file "
+    "and run that file."
+)
 
 
 def leads_at(root: Path, command: str, cwd: str | None, project: str | None) -> str:

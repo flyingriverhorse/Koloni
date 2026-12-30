@@ -38,8 +38,11 @@ MOST_SHOWN = 10
 SHOWN_CHARS = 200
 LEAD_CHARS = 1000
 LISTED = "git tracks these links in this folder, and they lead away: "
-# A line's candidate paths `leads_away` looks at, at most (each spelling of a word, its pieces).
-MOST_NAMED = 256
+# A line's candidate paths looked at, at most (each spelling of a word, its pieces): more than an
+# ordinary line of 16,000 characters has (`command_facts.MOST_LIMITED`; measured: source code 889
+# in 0.13 s, a script of 4,100 characters 564 in 0.09 s, made-up words of three letters 3,975 in
+# 0.5 s) - 256 refused a script handed to `python -` for the words in it (K305).
+MOST_NAMED = 4096
 # Past this many characters a path is not looked at on Windows: where long paths are off, Python's
 # own look at it fails (MAX_PATH, 260 with the drive and the end) while git and the shells read it.
 _WIN_LONGEST = 247
