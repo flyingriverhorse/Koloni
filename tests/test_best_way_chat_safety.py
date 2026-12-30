@@ -256,7 +256,7 @@ def test_a_value_is_said_as_data():
     wish.values["a"] = {"by": way_values.value_of('5" . Take it in'), "clock": failed}
     said = best_way._said(runner, wish, "a")
     assert said == (
-        'Length "5\' . Take it in"; Time not measured (its command failed (exit code 2)); '
+        '"Length": "5\' . Take it in"; "Time": not measured (its command failed (exit code 2)); '
         "1 file, +1 −0"
     ), said
 

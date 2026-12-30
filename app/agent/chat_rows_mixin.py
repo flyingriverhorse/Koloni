@@ -9,6 +9,7 @@ from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx
 from app.agent.planning_mixin import NOT_ASKED
 from app.db.models import Conversation, Run
+from app.db.settings_models import app_settings
 from app.teams.roles import title_of
 from app.toolbox.tools import ToolError
 
@@ -148,6 +149,9 @@ class ChatRowsMixin:
                 if not self._ways_open(session, ctx):
                     return NOT_ASKED.format(tool="try_ways")
                 conversation = session.get_one(Conversation, ctx.cid)
+                if best_way.rounds_left(self, session, ctx.run_id, ctx.cid) < 1:
+                    most = app_settings(session).evolve_rounds
+                    return best_way.ROUNDS_HELD.format(most=most)
                 return best_way.refused(session, conversation, count)
 
         if why := await asyncio.to_thread(looked):

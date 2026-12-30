@@ -137,7 +137,8 @@ def test_what_is_measured_is_said_in_the_chat_and_may_change(make_client, wait_r
     assert results[1:3] == [best_way.AS_IT_WAS, CHANGED], results
     assert "leave it out" in results[3], results
     lines = said(client, cid)
-    assert lines[0].endswith("KOLONİ measures now and on each way: Search time."), lines
+    measured = 'KOLONİ measures the project as it was and each way: "Search time".'
+    assert lines[0].endswith(measured), lines
     assert lines[1] == f"What it looks for now: {TOLD}.", lines
 
 

@@ -31,7 +31,7 @@ test.each([
   'Best way started by the Orchestrator. It looks for: 1. "tags can be added". Write here to add or change one.',
   'The Orchestrator looks for: 1. "tags can be added". Write here to add or change one.',
   'What it looks for now: 1. "tags can be added"; 2. "it works on a phone".',
-  'Best way: round 1, two ways tried. Search time: "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".',
+  'Best way: round 1, two ways tried. "Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".',
   'Best way: round 2 of 3 opened by the Orchestrator - why.',
   'Best way ended after round 1 of 3.',
   'Best way did not begin: the Orchestrator answered without opening any.',

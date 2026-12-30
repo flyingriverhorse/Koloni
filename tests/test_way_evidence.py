@@ -71,7 +71,7 @@ def test_a_job_of_texts_alone_has_its_lines_counted():
 
 
 def test_changed_nothing_and_no_evidence_are_said_so():
-    assert way_evidence.said(way_evidence.evidence_of([], nothing=True)) == "changed nothing"
+    assert way_evidence.said(way_evidence.evidence_of([], nothing=True)) == "changed no file"
     assert way_evidence.said(None) == ""
 
 

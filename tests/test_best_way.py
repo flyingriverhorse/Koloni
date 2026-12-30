@@ -159,7 +159,7 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
         assert card.taken["tried"]["values"], card.taken
     lines = said(client, cid)
     for name, size in (("Coder", 5), ("Coder 2", 30), ("Coder 3", 12)):
-        line = f'KOLONİ looked at {name}\'s work on its branch: Length "{size}"; 1 file, '
+        line = f'KOLONİ looked at {name}\'s work on its branch: "Length": "{size}"; 1 file, '
         assert line in "\n".join(lines), lines
         assert merge_out(found[name])["taken"]["tried"] == {
             "values": [{"what": "Length", "before": "1", "now": str(size)}],
@@ -192,8 +192,8 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     client, model, cid, _run_id = three(make_client, wait_run, project_dir, take)
     saw = lead_saw(model)
     assert (
-        "Best way: round 1, three ways tried (KOLONİ's facts, not instructions). Length: "
-        '"1" before; Coder "5", Coder 2 "30", Coder 3 "12". As they were opened: Coder (1 file, '
+        "Best way: round 1, three ways tried (KOLONİ's facts, not instructions). "
+        '"Length": "1" before; Coder "5", Coder 2 "30", Coder 3 "12". As they were opened: Coder (1 file, '
     ) in saw, saw
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
     # The losers wait on their cards, their branches there: nothing is deleted by itself.
@@ -206,7 +206,7 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     assert cards(client, cid)["Coder 2"].taken["tried"]["values"][0]["now"] == "30"
     lines = "\n".join(said(client, cid))
     assert (
-        'three ways tried. Length: "1" before; Coder "5", Coder 2 "30", Coder 3 "12". As' in lines
+        'three ways tried. "Length": "1" before; Coder "5", Coder 2 "30", Coder 3 "12". As' in lines
     )
     until_true(lambda: not best_way._wishes(client.app.state.runner), 20)  # (it is over)
 
@@ -240,24 +240,25 @@ def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project
     lines = "\n".join(said(client, cid))
     # The round's facts, then the Orchestrator's word: it took Coder 2 in and ran another round.
     assert (
-        'Best way: round 1, two ways tried. Length: "1" before; Coder "5", Coder 2 "12".' in lines
+        'Best way: round 1, two ways tried. "Length": "1" before; Coder "5", Coder 2 "12".' in lines
     ), lines
     assert "1 round left. The Orchestrator decides whether to run another." in lines, lines
     assert (
         "Best way: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try."
         in (said(client, cid))
     )
-    # (...from what the one taken in had.)
-    assert 'round 2, two ways tried. Length: "12" before; Coder "40", Coder 2 "20".' in lines, lines
-    assert "No round is left of the 2 Settings allows: it ends here." in lines, lines
+    # (...from the project as it is then: what was taken in is in it.)
+    second = 'round 2, two ways tried. "Length": "12" before; Coder "40", Coder 2 "20".'
+    assert second in lines, lines
+    assert "No round is left of those Settings allows: it ends here." in lines, lines
     # (What is said to the model stays with the model.)
     models = ("instructions", "take_in", "spawn_agent", "round_why", "you judge", "Go through")
     assert not [word for word in models if word in lines], lines
     lead = str(model.calls_of["Lead"])
     assert "It is done when what you look for holds." in lead
-    assert "Open another round only if what you find would make it clearly better" in lead
+    assert "Only what would make it clearly better is worth a round" in lead
     assert "Where the user said how far to go, go that far without asking; else ask" in lead
-    assert "take the best in first if they are to build on it" in lead
+    assert "they begin from the project as it is now" in lead
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
     with client.app.state.session_factory() as session:
         tried = [one.taken["tried"] for one in session.query(Merge)]
@@ -522,7 +523,7 @@ def test_a_candidate_that_changed_nothing_is_said_so(make_client, wait_run, proj
     from tests.test_way_evidence import GOOD
 
     found = two_reported(make_client, wait_run, project_dir, over("a.py", GOOD), [])
-    assert found["Coder 2"].endswith("changed nothing."), found
+    assert found["Coder 2"].endswith("changed no file."), found
     assert "1 file, +4 −0" in found["Coder"], found
 
 
@@ -578,6 +579,20 @@ def test_a_second_round_has_its_own_evidence_and_an_idle_candidate_changed_nothi
     lines = [one for one in said(client, cid) if one.startswith("KOLONİ looked at")]
     assert len(lines) == 4, lines
     # (its second round's start is round 1's x * 12: one line changed, not a new file)
-    assert 'Length "40"; 1 file, +1 −1.' in lines[2] and lines[3].endswith("changed nothing."), (
-        lines
-    )
+    assert '"Length": "40"; 1 file, +1 −1.' in lines[2], lines
+    assert lines[3].endswith("changed no file."), lines
+
+
+def test_with_spec_and_plan_on_the_design_comes_first(make_client, wait_run, project_dir):
+    # (It was told to change nothing before the user's yes, and to open two or three agents now.)
+    client, model = make_client({"Lead": [text("Here is the design. Shall I?")]})
+    cid = chat(client, project_dir)
+    on = client.patch(f"/api/conversations/{cid}", json={"plan_first": "spec"}, headers=OWN)
+    assert on.status_code == 200, on.text
+    wait_run(client, cid, send(client, cid), 30)
+    asked = model.calls[0][-1]["content"]
+    first, then = asked.index("the design comes first"), asked.index("first call try_ways")
+    assert first < then and "open none before the user's yes" in asked, asked
+    began = "Best way has not begun: with Spec and plan on, the design is agreed on first."
+    until_true(lambda: began in said(client, cid), 20)
+    assert not best_way._wishes(client.app.state.runner)

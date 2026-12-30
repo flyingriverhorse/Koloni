@@ -40,7 +40,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByText(/^KOLONİ looked at Coder 2's work on its branch/)).toBeVisible({ timeout: 40_000 })
     const order = chat.getByText(
       theme === 'dark'
-        ? /^Best way: round 1, two ways tried\. Time: "0\.2 s" before; Coder "0\.2 s", Coder 2 "0\.2 s"\. As they were opened: /
+        ? /^Best way: round 1, two ways tried\. "Time": "0\.2 s" before; Coder "0\.2 s", Coder 2 "0\.2 s"\. As they were opened: /
         : /^Best way: round 1, two ways tried\. As they were opened: /,
     )
     await expect(order).toBeVisible({ timeout: 40_000 })

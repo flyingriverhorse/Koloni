@@ -69,7 +69,7 @@ def measures(client) -> list[ToolCall]:
 def values(client, cid) -> list[int]:
     """The candidates' values, as the chat says them."""
     lines = [one for one in said(client, cid) if one.startswith("KOLONİ looked at Coder")]
-    return sorted(int(one.split('its branch: Length "')[1].split('"')[0]) for one in lines)
+    return sorted(int(one.split('its branch: "Length": "')[1].split('"')[0]) for one in lines)
 
 
 def left(client, project_dir) -> list[str]:

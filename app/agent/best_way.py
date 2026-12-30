@@ -44,7 +44,6 @@ from app.agent.ctx import TERMINAL
 from app.agent.words import KoloniWord
 from app.db.models import Agent, Conversation, Merge, Role, Run, project_of
 from app.db.settings_models import app_settings
-from app.judge import injection
 from app.shapes.serialize import merge_out
 from app.teams import way_evidence, way_values
 from app.teams.roles import (
@@ -52,6 +51,7 @@ from app.teams.roles import (
     LEAD,
     WRITE,
     can_change_things,
+    effective_tools,
     find_role,
     tools_off,
 )
@@ -82,6 +82,17 @@ NO_GIT = (
     "git keeps the ways apart, each on a branch of its own. Where the folder has no git at all, "
     "“Make this a git repository” on its Project page sets it up"
 )
+# More of them than that, opened by the Orchestrator (`held`, `rounds_left`): refused to it.
+WAYS_HELD = (
+    "No more ways in this round: {most} is the most, {whose}. Go on with those there are; one that "
+    "ended before its work was done may be opened again"
+)
+USERS_MOST = "the number the user asked for"
+SETTINGS_MOST = "by Ways at most in Settings › Limits and money"
+ROUNDS_HELD = (
+    "No round is left for another best way in this answer: Rounds at most in Settings › Limits and "
+    "money is {most}. Do the job without it, and say so to the user"
+)
 GIT_LATE = "git did not answer in time just now, and each way is done on a git branch: try again"
 
 # How what the wish asks (`told`) is said in the answer (`ChatRowsMixin._wish_told`), not on
@@ -101,6 +112,12 @@ WISH_TOLD = (
 SAY_LOOKS = (
     "first call try_ways with looks_for, so that KOLONİ can tell the user what you look for (it "
     "starts nothing twice), then "
+)
+# ...and before both in a chat with Spec and plan on: which comes first.
+DESIGN_FIRST = (
+    "Spec and plan is on, and the design comes first: open none before the user's yes to it - the "
+    "approved work is an answer of its own, and there you start them with try_ways. Where the job "
+    "needs no design, "
 )
 COUNT_USERS = "{n} (the user's number)"
 # With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
@@ -150,7 +167,7 @@ LOOKED_PLAN = "Say for each in your plan how it is met."
 SAID_LOOKS = " The chat says now what you look for."
 IN_THE_PLAN = " Where you showed a plan, put it in its done_when too."
 # What is measured (try_ways' `measure`), after the list in the chat.
-MEASURES = " KOLONİ measures now and on each way: {list}."
+MEASURES = " KOLONİ measures the project as it was and each way: {list}."
 MEASURE_IS = (
     "measure: a list of {what, command}, what in two or three words - or leave it out, where no "
     "number tells which way is better"
@@ -174,17 +191,14 @@ DECIDING = (
     "round, or your answer ends it, as KOLONİ's facts on that round say. {change}"
 )
 NEXT_ROUND = (
-    "Yours to decide. It is done when what you look for holds. Before you decide, look at the best"
-    " one as the user would: what is weak in it, what the other way did better, what a Tester or a"
-    " Reviewer found. Open another round only if what you find would make it clearly better; a "
-    "small thing you mend yourself or say. Where the user said how far to go, go that far without "
-    "asking; else ask first with ask_user, in one short question that says what another round "
-    "would make better, as it costs about as much again. For a round, open {count} of {role} at "
-    "once with spawn_agent, each with round_why saying why, its own way on a branch of its own, "
-    "from the project as it is now, so take the best in first if they are to build on it; tell "
-    "them what this round showed, and KOLONİ tells you its facts on them again. An agent opened "
-    "without round_why is no way of the round: it mends or looks. For no other round, end your "
-    "answer saying why."
+    "Decide on another round: {left} left. It is done when what you look for holds. Look at the "
+    "best one as the user would: what is weak in it, what another did better, what a Tester or a "
+    "Reviewer found. Only what would make it clearly better is worth a round; a small thing you "
+    "mend or say. Where the user said how far to go, go that far without asking; else ask first "
+    "with ask_user, in one short question that says what would get better, as it costs about as "
+    "much again. For a round, open {count} of {role} at once with spawn_agent, each with round_why "
+    "(one without it only mends or looks), and tell them what this round showed: they begin from "
+    "the project as it is now."
 )
 ROUND_WHY = {
     "type": "string",
@@ -194,6 +208,8 @@ ROUND_WHY = {
 }
 # Said with an agent opened without it, while that word is waited for (`no_round`).
 NO_ROUND = "No round was opened: only round_why opens one, for an agent that does the task."
+# ... and with one opened with it where no best way is open (`joins`).
+NONE_OPEN = "No best way is open any more, so this opened no round: call try_ways first for one."
 
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line.
 STARTED = "Best way started by the Orchestrator."
@@ -218,40 +234,45 @@ VALUE_IS = (
     "command reads may have changed the value with it."
 )
 # ... where none passed.
-NONE_PASSED = " None finished with a change, so nothing is taken in and it ends here{tell}."
+NONE_PASSED = " None finished, so nothing is taken in and it ends here{tell}."
 SAY_SO = ": say so to the user"
 # ... and after either.
 NO_TESTS_RUN = (
     " KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under it."
 )
 TAKE_ONE = (
-    " Take in the one you judge best with take_in and say why, in its why too, and "
-    "in judged what does not hold in each way - or take in none, where none is better than the "
-    "project as it is; the rest wait on their cards."
+    "Take in the one you judge best with take_in, with why, and in judged what does not hold in "
+    "each way - or none, where none is better than the project as it is. The rest wait on their "
+    "cards."
 )
 ORCHESTRATOR_TAKES = (
     " The Orchestrator takes in the one it judges best, or none; the rest wait on their cards."
 )
+# ... of ways whose result is what they say, not a file.
+SAY_ONE = "Say which answer you judge best and why: they changed no file, so none is taken in."
+ORCHESTRATOR_SAYS = " The Orchestrator says which it judges best."
 # Every one opened so far is done and only one was opened (`after`), said to the Orchestrator while
 # its answer is at work: one opened later joins the round, which ends with that answer (`settles`).
 ALONE = (
     "It is the only one opened so far. Open another to go on, or end your answer and the round is "
     "over with it."
 )
-# What the Orchestrator alone is asked with an order: whether what it looks for holds.
-COMPARE = (
-    " Go through what you look for one by one, for each way: {list}. End your answer with a small "
-    "table in the user's language: a row for each of these{values}, a column for the project "
-    'before and one for each way, and say "not looked at" where nobody looked. Where something got'
-    " worse than before, say so in a sentence."
-)
-COMPARE_VALUES = " with what KOLONİ measured"
+# What the Orchestrator alone is asked with an order, one short list (`_steps`): whether what it
+# looks for holds, which it takes, whether to go on - and, where it ends, the table.
+STEPS = " Now, in this order: {steps}"
+COMPARE = "Go through what you look for one by one, for each way: {list}."
 COMPARE_ASKED = "what the user asked for"  # (it named nothing: `Wish.looks_for`)
+TABLE = (
+    "end your answer with a small table in the user's language: a row for each thing you look for"
+    '{values}, a column for the project before and one for each way, "not looked at" where nobody '
+    "looked. Say in a sentence what got worse than before."
+)
+TABLE_VALUES = " with what KOLONİ measured"
+IF_OVER = "If you open no other round, say why and "
 # Rounds left: whether it is done is the Orchestrator's to decide.
-DECIDE = " {left} left. {how}"
+DECIDE = " {left} left. The Orchestrator decides whether to run another."
 # The rounds Settings allows are a cap: at the last, none can be asked for.
-LAST = " No round is left of the {rounds} Settings allows: it ends here."
-USERS_DECIDE = "The Orchestrator decides whether to run another."
+LAST = " No round is left of those Settings allows: it ends here."
 # A way of the round cancelled with its turn (the user's Stop, Stop everything).
 CUT_SHORT = " One was stopped before its round was done: it ends here."
 # KOLONİ's lines of the Orchestrator's decision after a round (`joins`, `_ended`).
@@ -289,6 +310,7 @@ FAILED, STOPPED_WAY = "it failed", "it was stopped before its end"  # (`Wish.way
 WENT_ON = "its work went on after KOLONİ looked at it"
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Best way did not begin: the Orchestrator answered without opening any."
+DESIGN_IS_FIRST = "Best way has not begun: with Spec and plan on, the design is agreed on first."
 # ... where it opened others (`joins`).
 OTHERS_OPENED = (
     "Best way did not begin: an agent that only looks at work, or gets no branch of its own, is no"
@@ -323,7 +345,7 @@ class Wish:
     looks_for: list[str] = field(default_factory=list)  # (the Orchestrator's own: `criteria`)
     # What is measured: its short name and its command, the Orchestrator's (`measures_of`).
     measure: list[tuple[str, str]] = field(default_factory=list)
-    # Each command's value before this round: on the project it began from, or of the way taken in.
+    # Each command's value before this round: on the project it began from.
     before: dict[str, Value] = field(default_factory=dict)
     values: dict[str, dict[str, Value]] = field(default_factory=dict)  # (each way's)
     # (One run at a time: two that end together would slow each other.)
@@ -381,7 +403,7 @@ def measures_of(said: object, can_run: bool) -> list[tuple[str, str]]:
     ]
     if len(found) != len(rows) or not all(map(all, found)):
         raise ToolError(MEASURE_IS)
-    if any(injection.scan(what) for what, _command in found):  # (it is said in KOLONİ's lines)
+    if any(way_evidence.orders(what) for what, _command in found):  # (KOLONİ's lines say it)
         raise ToolError(MEASURE_ORDERS)
     if not can_run:
         raise ToolError(NO_COMMANDS)
@@ -391,7 +413,7 @@ def measures_of(said: object, can_run: bool) -> list[tuple[str, str]]:
 def _measures(wish: Wish) -> str:
     """What is measured, as the chat says it - its command stands on each run's record -; "" for
     nothing."""
-    its = ", ".join(what for what, _command in wish.measure)
+    its = ", ".join(quoted_in_chat(what) for what, _command in wish.measure)
     return MEASURES.format(list=its) if its else ""
 
 
@@ -546,9 +568,25 @@ def begins(runner: "AgentRunner", session, run) -> bool:
         return False
     if not wish.runs:
         wish.plans = run.plan_turn
-        wish.rounds = app_settings(session).evolve_rounds
+        wish.rounds = rounds_left(runner, session, run.id, wish.cid)
     wish.runs.add(run.id)
     return True
+
+
+def rounds_left(runner: "AgentRunner", session: Session, run_id: str, cid: str) -> int:
+    """How many rounds a best way that starts in the turn `run_id` has: Settings' - less those of
+    the one before it in the same answer, or in one its reports woke: a new one there is no way
+    past the limit."""
+    from app.agent.chain import chain_of  # (the chain imports the agent's modules)
+
+    most, last = app_settings(session).evolve_rounds, of_run(runner, run_id)
+    if last is None or not last.over:
+        last = _ordered(runner).get(cid)
+    if last is None or (
+        run_id not in last.runs and last.heads.isdisjoint(chain_of(session, run_id))
+    ):
+        return most
+    return min(most, last.rounds - last.round)
 
 
 def waits(runner: "AgentRunner", cid: str) -> bool:
@@ -594,18 +632,56 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
         return DECIDING.format(done=wish.round, rounds=wish.rounds, change=its)
     count = _count(runner, wish)
     first = "" if wish.looks_for else SAY_LOOKS
+    if first and _design_first(runner, ctx.run_id):
+        first = DESIGN_FIRST + first
     if wish.plans:
         return PLANS_TOLD.format(count=count, first=first)
     return WISH_TOLD.format(count=count, first=first, rounds=_rounds(wish.rounds))
 
 
-def _count(runner: "AgentRunner", wish: Wish) -> str:
-    """How many to open: the user's number, held to Settings as they stand now, else a choice."""
+def _design_first(runner: "AgentRunner", run_id: str) -> bool:
+    """Whether the design of the work is agreed on before it, in the turn `run_id`: Spec and plan is
+    on in its chat, and it is not the work of an approved one."""
+    from app.agent.chain import plan_work  # (the chain imports the agent's modules)
+
+    with runner._factory() as session:
+        run = session.get_one(Run, run_id)
+        spec = session.get_one(Conversation, run.conversation_id).plan_first == "spec"
+        return spec and not run.plan_turn and not plan_work(session, run_id)
+
+
+def _most(runner: "AgentRunner", wish: Wish) -> int:
+    """How many ways a round has at most: the user's number, held to Settings as they stand now."""
     with runner._factory() as session:
         most = app_settings(session).candidates_most
-    return (
-        COUNT_USERS.format(n=min(wish.most, most)) if wish.most else COUNT_YOURS.format(most=most)
-    )
+    return min(wish.most or most, most)
+
+
+def _count(runner: "AgentRunner", wish: Wish) -> str:
+    """How many to open: the user's number, else a choice."""
+    most = _most(runner, wish)
+    return COUNT_USERS.format(n=most) if wish.most else COUNT_YOURS.format(most=most)
+
+
+def held(runner: "AgentRunner", ctx: "Ctx", role: Role) -> None:
+    """ToolError before an agent is opened that would be one way more than a round has at most
+    (`_most`), as `joins` counts them. One that ended before its work was done frees its place: it
+    may have been the model's account."""
+    wish = of_run(runner, ctx.run_id)
+    if wish is None or ctx.depth or wish.deciding or ctx.run_id in wish.beside:
+        return
+    most = _most(runner, wish)
+    if sum(wish.done.get(one, True) for one in wish.opened) < most:
+        return
+    with runner._factory() as session:
+        looks = _only_looks(session, role.name)
+    if (
+        wish.plans
+        or not looks
+        and can_change_things(effective_tools(role.tools, runner._caps(ctx)))
+    ):
+        whose = USERS_MOST if wish.most == most else SETTINGS_MOST
+        raise ToolError(WAYS_HELD.format(most=most, whose=whose))
 
 
 def _rounds(n: int) -> str:
@@ -631,10 +707,11 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     taken in, say (`no_round`): live, a Coder opened for that was a round of its own, which never
     ended. Once a round is open, each joins it as in the first. Returns the agent as it goes on: a
     way without `remember` (`LEARNED`), where the Orchestrator has it."""
-    wish = of_run(runner, ctx.run_id)
+    wish, why = of_run(runner, ctx.run_id), _why((args or {}).get("round_why"))
+    if wish is None and why and not ctx.depth:
+        _unopened(runner).add(child.agent_id)
     if wish is None or ctx.depth or (ctx.run_id in wish.beside and not wish.deciding):
         return child
-    why = _why((args or {}).get("round_why"))
     if wish.deciding:
         wish.apart.add(child.agent_id)
     if not wish.plans and (
@@ -648,8 +725,8 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         if not why:
             return child
         wish.apart.discard(child.agent_id)
-        _from_the_taken(runner, wish)
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
+        wish.before = {}  # (measured anew: what was taken in may have been mended since, or not in)
         wish.beside.clear()
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
@@ -669,22 +746,20 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     return child
 
 
-def _from_the_taken(runner: "AgentRunner", wish: Wish) -> None:
-    """Another round: what was measured of the way taken in is the project's value before it,
-    and what was not is measured anew."""
-    query = select(Merge).where(Merge.agent_id.in_(wish.values), Merge.status == "applied")
-    with runner._factory() as session:
-        for merge in session.scalars(query):
-            if (merge.taken or {}).get("tried", {}).get("round") == wish.round:
-                wish.before = dict(wish.values[merge.agent_id])
-
-
 def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
     """`said` to the Orchestrator of an agent of its as it begins, and - opened while a round
     waited for its word on another - that this one opened none (`Wish.apart`): it may have
-    forgotten `round_why`."""
+    forgotten `round_why`. Or it gave one, and no best way is open (`_unopened`)."""
+    if child.agent_id in _unopened(runner):
+        _unopened(runner).discard(child.agent_id)
+        return f"{said} {NONE_OPEN}".strip()
     wish = of_run(runner, child.run_id)
     return f"{said} {NO_ROUND}".strip() if wish and child.agent_id in wish.apart else said
+
+
+def _unopened(runner: "AgentRunner") -> set[str]:
+    """The agents opened with `round_why` where no best way is open, till that is said."""
+    return runner.__dict__.setdefault("_chat_unopened", set())
 
 
 def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, args: dict) -> None:
@@ -817,7 +892,7 @@ async def measured(runner: "AgentRunner", child: "Ctx", wish: Wish | None) -> di
     where its branch began - the worktree's own start (`Copy.base`) -, and the value of each command
     of what is measured, as it is now and - once for them all (`Wish.before`) - as it was before.
     One that changed nothing (or has no copy, having written nothing) is as before. A plan's:
-    none."""
+    none. (The start is the round's now at work: not that of a way of an earlier one, sent on.)"""
     if wish is not None and wish.plans:
         return {}
     commands = [command for _what, command in wish.measure] if wish is not None else []
@@ -833,7 +908,7 @@ async def measured(runner: "AgentRunner", child: "Ctx", wish: Wish | None) -> di
     if wish is not None and not (evidence and evidence["nothing"]):
         async with wish.measuring:
             for one in commands:
-                if one not in wish.before:
+                if one not in wish.before and child.agent_id in wish.opened:
                     wish.before[one] = await runner._measure_start(child, copy, one)
             wish.values[child.agent_id] = {
                 one: await runner._measure_in(child, copy, one) for one in commands
@@ -863,16 +938,16 @@ def _value(one: Value | None) -> str:
 
 
 def _values(runner: "AgentRunner", wish: Wish) -> str:
-    """What was measured, before and of each way that finished with a change: facts, side by
+    """What was measured, before and of each way that finished and changed a file: facts, side by
     side. Before is known wherever one way is: else it is unknown for the reason they are."""
     ways = [
         (one.name, wish.values.get(agent, {}))
         for agent, one in zip(wish.opened, _cands(runner, wish), strict=True)
-        if way_evidence.gate(one) is None
+        if way_evidence.gate(one) is None and not way_evidence.no_file(one)
     ]
     return "".join(
         VALUES.format(
-            what=what,
+            what=quoted_in_chat(what),
             before=_value(wish.before.get(command) or ways[0][1].get(command)),
             ways=", ".join(f"{name} {_value(its.get(command))}" for name, its in ways),
         )
@@ -898,7 +973,9 @@ def _said(runner: "AgentRunner", wish: Wish | None, agent: str) -> str:
     """KOLONİ's words on a way that finished: each value measured of it, and its evidence."""
     its = wish.values.get(agent, {}) if wish is not None else {}
     values = [
-        f"{what} {_value(its[by])}" for what, by in (wish.measure if wish else ()) if by in its
+        f"{quoted_in_chat(what)}: {_value(its[by])}"
+        for what, by in (wish.measure if wish else ())
+        if by in its
     ]
     return "; ".join([*values, _change(runner._scored.get(agent) or {})])
 
@@ -933,14 +1010,14 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     if finished:
         _on_card(runner, child, _tried(wish, agent))
     told = f"\n\n{line}"
-    # (However many the Orchestrator opened - no gate on the user's number. One alone ends the round
-    # too, but not while the answer that opened it may open the others: `settles`, if it does not.)
+    # (One alone ends the round too, but not while the answer that opened it may open the others:
+    # `settles`, if it does not.)
     if not all(one in wish.done for one in wish.opened):
         return told
     if len(wish.opened) >= 2 or child.run_id in runner._answer_over:
         return told + "\n\n" + _order(runner, wish, child.run_id)
     values = _values(runner, wish)
-    return f"{told}\n\n{ALONE}{values}" + (_compare(wish) if finished else "")
+    return f"{told}\n\n{ALONE}{values}" + (f" {_compare(wish)} {_table(wish)}" if finished else "")
 
 
 def _looked_at(
@@ -953,11 +1030,27 @@ def _looked_at(
 
 
 def _compare(wish: Wish) -> str:
-    """What the Orchestrator alone is asked with an order (`COMPARE`)."""
-    return COMPARE.format(
-        list=_told_list(wish) if wish.looks_for else COMPARE_ASKED,
-        values=COMPARE_VALUES if wish.measure else "",
-    )
+    """What the Orchestrator goes through before it judges (`COMPARE`)."""
+    return COMPARE.format(list=_told_list(wish) if wish.looks_for else COMPARE_ASKED)
+
+
+def _table(wish: Wish, start: str = "") -> str:
+    """... and what it ends its answer with (`TABLE`), after `start`."""
+    said = start + TABLE.format(values=TABLE_VALUES if wish.measure else "")
+    return said[0].upper() + said[1:]
+
+
+def _steps(runner: "AgentRunner", wish: Wish, files: bool, deciding: bool) -> str:
+    """What the Orchestrator alone is asked with an order, in its order (`STEPS`): `files`, whether
+    there is one to take in; `deciding`, whether it may run another round."""
+    steps = [_compare(wish), TAKE_ONE if files else SAY_ONE]
+    if deciding:
+        left = _rounds(wish.rounds - wish.round)
+        count = _count(runner, wish)
+        steps.append(NEXT_ROUND.format(left=left, count=count, role=wish.role))
+    steps.append(_table(wish, IF_OVER if deciding else ""))
+    # (Letters: what is looked for has the numbers.)
+    return STEPS.format(steps=" ".join(map("({}) {}".format, "abcd", steps)))
 
 
 def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
@@ -1011,10 +1104,11 @@ def _cands(runner: "AgentRunner", wish: Wish) -> list[Way]:
 def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     """KOLONİ's facts on the round's ways, as they were opened, said in the chat, put on the
     turn's notebook and returned, with what the Orchestrator alone is asked. The round is over: it
-    waits for its word on another (`deciding`) - rounds left, a way that finished with a
-    change, no Stop of its turn -, or the wish is let go."""
+    waits for its word on another (`deciding`) - rounds left, a way that finished, no Stop of its
+    turn -, or the wish is let go."""
     cands = _cands(runner, wish)
     passed = [at for at, one in enumerate(cands) if way_evidence.gate(one) is None]
+    files = any(not way_evidence.no_file(cands[at]) for at in passed)
     left = wish.rounds - wish.round
     deciding = not wish.stopped and bool(passed) and left > 0
 
@@ -1029,26 +1123,24 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         outs = way_evidence.outs(cands)
         return said + (f" {'; '.join(outs)}." if outs else "")
 
-    def ends(tell: str, how: str) -> str:
+    def ends(tell: str = "") -> str:
         if wish.stopped:
             return CUT_SHORT
-        if not passed:
-            return NONE_PASSED.format(tell=tell)
-        last = LAST.format(rounds=wish.rounds)
-        return DECIDE.format(left=_rounds(left), how=how) if deciding else last
+        return LAST if passed else NONE_PASSED.format(tell=tell)
 
     told = facts(FACTS)
     with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)
         runner._write_note(run_id, wish.cid, None, told, koloni=True)
-    took = [NO_TESTS_RUN + one if passed else "" for one in (ORCHESTRATOR_TAKES, TAKE_ONE)]
-    runner._koloni_line(wish.cid, run_id, facts("") + took[0] + ends("", USERS_DECIDE))
-    told += (VALUE_IS if wish.measure and passed else "") + took[1]
-    told += ends(SAY_SO, NEXT_ROUND.format(count=_count(runner, wish), role=wish.role))
+    ran = NO_TESTS_RUN if files else ""
+    takes = (ORCHESTRATOR_TAKES if files else ORCHESTRATOR_SAYS) if passed else ""
+    over = DECIDE.format(left=_rounds(left)) if deciding else ends()
+    runner._koloni_line(wish.cid, run_id, facts("") + ran + takes + over)
+    told += (VALUE_IS if wish.measure and files else "") + ran + ("" if deciding else ends(SAY_SO))
+    if passed:
+        told += f" {TAKE_ONE}" if wish.stopped else _steps(runner, wish, files, deciding)
     wish.ways, wish.about = wish.ways + _ways(runner, wish, cands), None
     wish.heads |= {key for key, one in _wishes(runner).items() if one is wish}
     _ordered(runner)[wish.cid] = wish
-    if passed and not wish.stopped:
-        told += _compare(wish)
     if wish.keeps and not wish.stopped:
         told += " " + KEEP.format(when=KEEP_IF_OVER if deciding else KEEP_NOW)
     for agent in wish.opened:
@@ -1091,7 +1183,8 @@ def _ways(runner: "AgentRunner", wish: Wish, cands: list[Way]) -> list[dict]:
         failed = {one.id for one in agents if one.status == "failed"}
     ways = []
     for agent, one in zip(wish.opened, cands, strict=True):
-        its, why = wish.values.get(agent, {}), way_evidence.gate(one)
+        its = wish.values.get(agent, {})
+        why = way_evidence.CHANGED_NOTHING if way_evidence.no_file(one) else None
         if not one.finished:
             why = FAILED if agent in failed else STOPPED_WAY
         values = [
@@ -1152,7 +1245,8 @@ def ends(runner: "AgentRunner", run_id: str) -> None:
             others = session.scalar(
                 select(Agent.id).where(Agent.run_id == run_id, Agent.depth == 1).limit(1)
             )
-        runner._koloni_line(wish.cid, run_id, OTHERS_OPENED if others else NOT_OPENED)
+        none = DESIGN_IS_FIRST if _design_first(runner, run_id) else NOT_OPENED
+        runner._koloni_line(wish.cid, run_id, OTHERS_OPENED if others else none)
         _close(runner, wish)
     elif wish is not None and wish.plans:
         _close(runner, wish)

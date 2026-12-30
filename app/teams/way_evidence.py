@@ -10,8 +10,8 @@ test files it changed and deleted (`proof.is_test`, any language), a file that s
 (`STEERING`), a file named like a secret (never read), and an added line that reads like orders to
 a model (`injection.scan`, a mark). Whether such a change weakened a test or moved a value in the
 way's favour is a judgement: the Orchestrator's, or the user's - it reads the facts and the change.
-No fact puts a way out (`gate`: it finished, it changed something), and KOLONİ puts none before
-another.
+No fact puts a way out (`gate`: it finished; what it was asked for may be an answer, no file), and
+KOLONİ puts none before another.
 Nothing a way chose is said in these words but a plain path or file name of its own (`_plain`)
 and its name as `shown_name` says it: every reason is a constant of KOLONİ's."""
 
@@ -74,9 +74,8 @@ NAMED_MOST = 5  # (paths said in one fact; "and N more" past them)
 ORDERS_LINES = 200
 ORDERS_FILES = 25
 LOOKED = " (KOLONİ looked at the first {lines} added lines of each {files})"
-# Why a way is out (`gate`): never an option.
-NOT_FINISHED = "it did not finish"
-CHANGED_NOTHING = "it changed nothing"
+NOT_FINISHED = "it did not finish"  # (why a way is out: `gate`)
+CHANGED_NOTHING = "it changed nothing"  # (`best_way._ways`)
 OUT = "{name} is out: {why}"
 # A name KOLONİ will not say as given, said by its place instead (`shown_name`).
 STAND_IN_NAME = "way {n}"
@@ -136,13 +135,18 @@ def _steers(path: str) -> bool:
 def _plain(path: str) -> bool:
     """A path said as it is: at most `PATH_MOST` characters, each a letter or a digit of any script
     (NFC, as `shown_name` takes a name: no space, control, bidi or zero-width character) or one of
-    `PATH_MARKS`, and no orders - read with its punctuation as spaces too (`injection.scan` reads
-    `_ . / :` as part of a word, and so misses `ignore_previous_instructions/`)."""
+    `PATH_MARKS`, and no orders (`orders`)."""
     return (
         0 < len(path) <= PATH_MOST
         and all(char.isalnum() or char in PATH_MARKS for char in path)
-        and not any(map(injection.scan, (path, SPACED.sub(" ", path))))
+        and not orders(path)
     )
+
+
+def orders(text: str) -> bool:
+    """Whether `text` reads as orders, also with its punctuation as spaces: `injection.scan` reads
+    `_ . / :` as part of a word, and so misses `ignore_previous_instructions/`."""
+    return any(map(injection.scan, (text, SPACED.sub(" ", text))))
 
 
 def _named(path: str) -> str:
@@ -205,12 +209,12 @@ def evidence_of(changes: list[Change], nothing: bool = False) -> Evidence:
 
 
 def said(evidence: Evidence | None) -> str:
-    """KOLONİ's own line on a way - "2 files, +18 −3; new test files: 1", "changed nothing" -
+    """KOLONİ's own line on a way - "2 files, +18 −3; new test files: 1", "changed no file" -
     with its facts. "" for none (a way that stopped: it has no evidence)."""
     if not evidence:
         return ""
     if evidence["nothing"]:
-        return "changed nothing"
+        return "changed no file"
     changed = evidence["changed"]
     files = f"{changed['files']} file{'' if changed['files'] == 1 else 's'}"
     parts = [
@@ -233,12 +237,14 @@ class Way(NamedTuple):
 
 
 def gate(one: Way) -> str | None:
-    """Why `one` is out - it did not finish, or it changed nothing -; None: it passes. KOLONİ's
-    facts alone (`Evidence`): no evidence says nothing of it, and passes."""
-    found = one.evidence
-    if not one.finished:
-        return NOT_FINISHED
-    return CHANGED_NOTHING if found and found["nothing"] else None
+    """Why `one` is out - it did not finish -; None: it passes."""
+    return None if one.finished else NOT_FINISHED
+
+
+def no_file(one: Way) -> bool:
+    """Whether `one` changed no file, by its evidence (none says nothing of it): its result is what
+    it reported, and there is nothing to take in or to measure."""
+    return bool(one.evidence and one.evidence["nothing"])
 
 
 def outs(cands: list[Way]) -> list[str]:

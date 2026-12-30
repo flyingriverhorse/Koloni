@@ -1,4 +1,4 @@
-"""KOLONİ's gate of the chat's candidates (`/best`): one that did not finish or changed nothing
+"""KOLONİ's gate of the chat's candidates (`/best`): one that did not finish
 is out; the Orchestrator picks among the rest, and no fact of a change (a test file changed, a file
 that steers the tests) puts one out. A candidate's name is said as
 given only when it cannot read as KOLONİ, a card's word or orders. The texts asserted are written
@@ -29,7 +29,8 @@ def c(name, found=None, finished=True):
     [
         (c("A"), None),
         (c("A", finished=False), "it did not finish"),
-        (c("A", found=ev(nothing=True)), "it changed nothing"),
+        # (What it was asked for may be an answer: it is no way that is out.)
+        (c("A", found=ev(nothing=True)), None),
         (c("A", found=ev(["it deleted a test file: tests/test_a.py"])), None),
         (Way("A", True, None), None),  # (no evidence says nothing of it)
     ],
@@ -68,4 +69,4 @@ def test_one_name_rule(name, said):
 def test_two_held_back_names_are_two_stand_ins_and_nothing_raises():
     cands = way_evidence.shown([c("C++ dev"), c("Front-end & UX")])
     assert [one.name for one in cands] == ["way 1", "way 2"]
-    way_evidence.outs([c("A", found=ev(nothing=True))] * 2)
+    way_evidence.outs([c("A", finished=False)] * 2)
