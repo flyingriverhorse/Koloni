@@ -8,6 +8,7 @@ import time
 import pytest
 
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
+from tests.conftest import scaled
 from tests.test_attachment_agents import FAKE_CLAUDE, FAKE_CODEX, answered, plan, record
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
@@ -92,7 +93,7 @@ def test_the_latest_goes_out_once_is_sent_again_to_a_page_opened_late_and_goes_a
             {"context": 20000, "window": 100000},
             {"plan": PLAN[:1]},
             {"context": 34000, "window": 100000},
-            {"pause": 2.5},
+            {"pause": scaled(2.5)},
             {"say": "done"},
         ]
     )

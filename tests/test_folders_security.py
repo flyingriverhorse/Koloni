@@ -16,7 +16,8 @@ import pytest
 from alembic import command
 
 from app import workspace
-from app.agent.risk_judge_mixin import RiskJudgeMixin, _named_file, _Seen
+from app.agent.line_files import _named_file
+from app.agent.risk_judge_mixin import RiskJudgeMixin, _Seen
 from app.config import REPO_ROOT
 from app.llm import model_native
 from app.shell.command_facts import READ_ONLY

@@ -424,8 +424,10 @@ REVIEW_YOURS = (
     "are through when nothing they could meet is wrong or unchecked, not after a number of looks. "
     "A later look is at what was mended and what that touched: what it finds new beside what the "
     "user asked for goes on the To-do list or in your answer. That starts no new look, nor does "
-    "an idea or a matter of taste. A fault that comes back twice, tell the user of. Say in your "
-    "answer what they found and what you did about it, in a sentence. Either "
+    "an idea or a matter of taste. A fault that comes back twice, tell the user of. One you stop "
+    "before its report has checked nothing: open it again once what it looks at is ready. Say in "
+    "your answer what they found, what you did about it and what you left, in a sentence or two. "
+    "Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "
     "branch the work is on in its task, and what was asked for, not what you think of the "
     "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
@@ -806,5 +808,7 @@ TEAM_PROMPT = (
 )
 AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
     " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
-    "stronger model, and say why. Important work may be checked by a different model than wrote it."
+    "stronger model, and say why. Who tests or reviews gets a strong model, no weaker than the "
+    "one that wrote it, for what it misses nobody sees: a light one only for a check with an "
+    "obvious result. Important work may be checked by a different model than wrote it."
 )

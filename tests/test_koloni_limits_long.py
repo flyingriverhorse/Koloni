@@ -1,5 +1,5 @@
 """M2 of the security re-check: past 4,000 characters the code limits read nothing - `echo <4,100
-a's>; rm -rf .koloni/worktrees` had no limit, and a path past the judge's cut swapped to a junction after the
+a's>; rm -rf .koloni/worktrees` had no limit, and a path past that cut swapped to a junction after the
 look left the gate open. The limits read the whole line in windows of its whole commands
 (`command_facts._windows`), as far as their cost goes; what they do not read is no limit (the owner,
 24 Dec 2026) but the `unread` fact, and asked. The pin holds the whole line (`risk_judge.as_seen`)."""
@@ -47,12 +47,12 @@ def test_a_long_line_with_no_limit_in_it_is_none(line):
     assert len(line) <= command_facts.MOST_READ or command_facts.too_long(line)
 
 
-def test_the_pin_holds_a_path_past_the_judges_cut(project_dir, tmp_path):
+def test_the_pin_holds_a_path_past_what_the_parsers_read(project_dir, tmp_path):
     (project_dir / "d").mkdir()
     away = tmp_path / "away"
     away.mkdir()
     line = "rm -rf " + " ".join(f"q{at}" for at in range(900)) + " d/x"
-    assert len(line) > risk_judge.MOST_COMMAND_CHARS
+    assert len(line) > command_facts.MOST_READ
     seen = risk_judge.as_seen(project_dir, line, ".", str(project_dir))
     (project_dir / "d").rmdir()
     linked(away, project_dir / "d")

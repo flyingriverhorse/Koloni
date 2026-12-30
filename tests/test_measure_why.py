@@ -74,6 +74,21 @@ def test_the_judge_is_asked_of_every_measure_and_told_whose_it_is(
     assert ("measure", command_facts.MEASURE) in asked.facts[reads], asked.facts
 
 
+def test_the_judge_reads_a_measures_script_and_that_koloni_runs_it(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    asked, prompts = judge_says(monkeypatch, "fine"), []
+    prompt = risk_judge.prompt
+    monkeypatch.setattr(
+        risk_judge, "prompt", lambda *a, **k: prompts.append(prompt(*a, **k)) or prompts[-1]
+    )
+    line_of(make_client, wait_run, project_dir, "python measure.py")
+    assert asked.count("python measure.py") == 2, asked
+    for one in [said_ for said_ in prompts if '"python measure.py"' in said_]:
+        assert "print('measuring'" in one and command_facts.MEASURE in one, one
+        assert risk_judge.GUIDANCE["measure"] in one and "the user set" not in one, one
+
+
 @pytest.mark.parametrize("own", [True, False])
 def test_where_the_judge_could_not_look_a_cli_on_its_own_check_has_it_not_run(
     make_client, wait_run, project_dir, monkeypatch, own

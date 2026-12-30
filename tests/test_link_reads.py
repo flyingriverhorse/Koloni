@@ -176,7 +176,7 @@ def test_the_list_and_a_lead_stay_under_the_commands_own_limit():
     cut = len(" …cut; ")
     most = len(link_reads.LISTED) + link_reads.MOST_SHOWN * (link_reads.SHOWN_CHARS + cut)
     most += len("; and 99999 more") + 1 + link_reads.LEAD_CHARS + cut
-    assert most < risk_judge.MOST_COMMAND_CHARS
+    assert most < risk_judge.SHORT_CHARS
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="MAX_PATH is Windows'")

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.judge_mixin import OWN_BRANCH, by_now
+from app.agent.made_here import IN_OWN
 from app.judge.risk_judge import NOT_RUN, REFUSED
 from app.shell.command_facts import IN_COPY, KOLONI_REACH, OUTSIDE
 from app.shell.commands import OUT_OF_COPY, SHARED_GIT, installs
@@ -53,10 +54,12 @@ def chat(make_client, folder, scripts, executor):
 def told_of_copy(asked, record, said_, line_facts=()):
     """The judge was told a copy's fact - `said_`, its first word in small letters - in its prompt
     (`asked`: the call made of it) and the command's record keeps it, after `line_facts` (what
-    KOLONİ's look found of the line itself: `command_facts.line_facts`)."""
+    KOLONİ's look found of the line itself: `command_facts.line_facts`) - beside where it is, which
+    a line that deletes is told of (`made_here.IN_OWN`)."""
     fact = IN_COPY.format(said=f'"{said_[:1].lower()}{said_[1:]}"')
     assert fact in asked[0]["content"], asked[0]["content"]
-    assert record["facts"] == [*line_facts, fact], record
+    told = [one for one in record["facts"] if not one.startswith(IN_OWN.split("{")[0])]
+    assert told == [*line_facts, fact], record
 
 
 @needs_git

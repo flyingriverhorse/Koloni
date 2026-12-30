@@ -23,7 +23,8 @@ from typing import NamedTuple
 
 from app import git
 from app.shell import read_edges
-from app.shell.commands import _harm, _joined_words, _read_spellings, standing_asked
+from app.shell.commands import _harm, _read_spellings, standing_asked
+from app.shell.quoting import _joined_words
 from app.workspace import SECRET_FOLDERS, SECRET_PAIRS, far_or_device, secret_in_project
 
 # Tracked links followed at most, and for how long: past either the rest are listed by what they
@@ -32,7 +33,7 @@ MOST_TRACKED = 512
 FOLLOW_SECONDS = 2.0
 # What the judge is shown of the list - its first links, each name and place cut, then how many
 # more - and of a lead: both together stay under the command's own limit
-# (`risk_judge.MOST_COMMAND_CHARS`), past which the judge is shown them cut (`look_facts`).
+# (`risk_judge.SHORT_CHARS`), past which the judge is shown them cut (`look_facts`).
 MOST_SHOWN = 10
 SHOWN_CHARS = 200
 LEAD_CHARS = 1000

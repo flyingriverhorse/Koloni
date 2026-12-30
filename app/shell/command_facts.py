@@ -19,6 +19,7 @@ from app.shell.commands import (
     _DOT_GLOB,
     _ENCODED,
     _HOME_VARIABLE,
+    _JOINED,
     _PARTS,
     _SWITCH,
     _TASKKILL,
@@ -28,11 +29,14 @@ from app.shell.commands import (
     _as_read,
     _commands_in,
     _outside,
+    _readings,
+    _reasons,
     _sets_identity,
     _stops_by_name,
     _stops_koloni,
     _sweep,
     _words,
+    hands_on,
     harms,
     names_koloni_key,
     only_reads,
@@ -42,8 +46,9 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.own_data import as_shell_splits
+from app.shell.quoting import flat, hidden
 from app.shell.web_reach import reaches_network
-from app.workspace import INSTRUCTION_FILES
+from app.workspace import INSTRUCTION_FILES, far_or_device
 
 # The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "orders", "cut",
 # "written_cut") -
@@ -71,6 +76,11 @@ KOLONI_ALL = (
 )
 ENCODED = "KOLONİ could not read what this runs: PowerShell is handed it encoded"
 HANDED = "KOLONİ could not read what this runs: a part hands a line to a shell or a wrapper"
+HANDED_PART = (
+    "KOLONİ could not read what this part of the line runs, as it hands a line to a shell or a "
+    "wrapper: {names}"
+)
+PART_CHARS = 60
 TOO_DEEP = (
     "KOLONİ could not read what this runs: it hands shells or wrappers more than KOLONİ reads"
 )
@@ -99,6 +109,7 @@ LANDS = "a path it names goes through a link, and lands elsewhere than it reads:
 # asked - "could not look → runs" is for a judge absent or broken, never for an input that breaks
 # the look.
 UNREAD_PROGRAM = "KOLONİ could not read the program it runs: {names}"
+TWO_PROGRAMS = "KOLONİ could not tell which of these files, an agent's among them, it runs: {names}"
 LOOK_CUT = "KOLONİ's own look at {what} failed, so it is not told here"
 LOOKS = {
     "words": "the line's words",
@@ -111,12 +122,13 @@ LOOKS = {
 
 
 # How much of a line KOLONİ's parsers read (A7 of the s3a fix round: they are quadratic on some
-# lines - a 16 KB `a|a|a…` took ~8 s in each look, on the event loop): as much as the judge is shown
-# (`risk_judge.MOST_COMMAND_CHARS`); a longer line is told so, and asked.
+# lines - a 16 KB `a|a|a…` took ~8 s in each look, on the event loop; 29 Dec 2026: 14 s in two of
+# them, a script in a here-string 4.5 s). A longer line is told so, and asked: the judge is shown
+# more of it (`risk_judge.MOST_COMMAND_CHARS`).
 MOST_READ = 4000
 TOO_LONG = (
-    "KOLONİ could not read this line whole: it is {length} characters long, and its own look read "
-    "the first {most}"
+    "KOLONİ's own look read the first {most} characters of this line, which is {length} long: what "
+    "stands after them is read by you alone, in the command as it is shown"
 )
 
 
@@ -130,6 +142,12 @@ def too_long(command: str) -> list[tuple[str, str]]:
     if len(command) <= MOST_READ:
         return []
     return [("unread", TOO_LONG.format(length=len(command), most=MOST_READ))]
+
+
+def deletes(command: str) -> bool:
+    """Whether a part of a line deletes files, as far as `harms` reads it."""
+    reasons = (said for line in _readings(command) for said in _reasons(line, False))
+    return any(said.startswith("Deletes") for said in reasons)
 
 
 def look_cut(what: str) -> tuple[str, str]:
@@ -287,7 +305,7 @@ def line_facts(
     if _stops_by_name(plain):
         facts.append(("kills", KILLS))
     harmful = bool(harms(plain, False))
-    outside = _outside_facts(plain, harmful, roots)
+    outside = _outside_facts(plain if harmful else temp_known(plain), harmful, roots)
     if harmful:  # (as its old card said them: what is built first, then what is outside)
         found = _harmful(plain)
         built = [one for one in found if one[0] == "unread"]
@@ -348,7 +366,15 @@ def _unread(plain: str) -> list[tuple[str, str]]:
         return [("unread", ENCODED)]
     if [UNREAD] in _commands_in(plain, at=_BLOCKS):
         return [("unread", TOO_DEEP)]
-    return [("unread", HANDED)] if runs_another(plain) else []
+    handed = [" ".join(part.split()) for part in hands_on(plain, texts=True)]
+    if not handed:
+        return []
+    whole = " ".join(_JOINED.sub(" ", plain).split())  # (one part: nothing to tell apart)
+    if handed == [whole]:
+        return [("unread", HANDED)]
+    # (cut short: the facts after it need their room too, `risk_judge.FACTS_CHARS`)
+    names = [one if len(one) <= PART_CHARS else f"{one[:PART_CHARS]} …cut" for one in handed]
+    return [("unread", HANDED_PART.format(names=_said(names)))]
 
 
 def _harmful(plain: str) -> list[tuple[str, str]]:
@@ -454,6 +480,46 @@ def _inside(word: str, roots: Sequence[Path]) -> bool:
     here = os.path.normcase(os.path.normpath(read))
     tops = [os.path.normcase(os.path.normpath(one)).rstrip("\\/") for one in roots]
     return any(here == top or here.startswith(top + os.sep) for top in tops)
+
+
+# The temporary folder by its variable, at the start of a path: what a line's own environment holds.
+# shortcut: a read-only Codex's is another (`codex_own.temp_env`), PowerShell reads `%TEMP%` and
+# `$TMPDIR` as they stand: a file is shown only as the agent wrote it (`line_files.told`).
+_TEMP_READ = re.compile(
+    r"(?<![^\s\"])(?:(?i:\$env:(temp|tmp)|%(temp|tmp)%)|\$(TMPDIR)\b|\$\{(TMPDIR)\})(?=[\\/])"
+)
+# What may give one another value: any other word of theirs, an `env:` place worked out, .NET's
+# setter, a file or a text run in this shell.
+_TEMP_MOVED = re.compile(
+    r"(?i)(?<![\w.\\/-])(?:temp|tmp|tmpdir)(?![\w-])|env:\W|setenvironmentvariable"
+    r"|(?:^|[\s;&|({])(?:\.|source|eval|iex|invoke-expression)\s"
+)
+
+
+def temp_known(line: str) -> str:
+    """`line` with the temporary folder in place of its variable where a path starts with it, in no
+    single quotes: up to the end of the first command that does more than read, and as it is where
+    the line may set one (`_TEMP_MOVED`, a block)."""
+    if _TEMP_MOVED.search(_TEMP_READ.sub("", line)):
+        return line
+    read, start, end = hidden(line, True), 0, len(line)
+    for cut in re.finditer(r"&&|[|;&\r\n]", read):
+        if not only_reads(line[start : cut.start()]):
+            end = cut.start()
+            break
+        start = cut.end()
+    if re.search(r"[(){}`]", _TEMP_READ.sub("", flat(line, True)[:end])):
+        return line
+
+    def folder(found: re.Match) -> str:
+        place = os.environ.get(str(found[1] or found[2] or found[3] or found[4]).upper(), "")
+        before = line[: found.start()]
+        known = os.path.isabs(place) and not far_or_device(place) and not before.count("'") % 2
+        # (Windows may say it short, `C:\\Users\\MURAT~1`: a name no script is looked up by)
+        place = os.path.realpath(place) if known else ""
+        return place if known and (before.endswith('"') or " " not in place) else found[0]
+
+    return _TEMP_READ.sub(folder, line[:end]) + line[end:]
 
 
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:

@@ -322,10 +322,12 @@ role, a project, a setting.
 
 - **The judge is a model.** Its "fine" can be wrong, and then the command runs: a delete outside the project, a read of
   `.env` whose text reaches the model's provider. Text written to steer it can sway it. It reads your words and what the
-  agent did, never what came back from a file or a page, so text planted there does not reach it that way.
-- **It reads only part of a program.** It sees the first 4 KB of a script an agent wrote, not what the script imports, not
-  a file made by copying. Test runners and build tools run an agent's `conftest.py`, test files or `build.rs` on an
-  ordinary line that nobody is asked about.
+  agent did, never what came back from a file or a page, so text planted there does not reach it that way. The one
+  exception is a script git has in your project, that a command runs: its text is shown, marked as
+  data.
+- **It reads only part of a program.** It sees the first 4 KB of a script, not what the script imports, not a file made by
+  copying. Test runners and build tools run an agent's `conftest.py`, test files or `build.rs` on an ordinary line that
+  nobody is asked about.
 - **After 3 refusals in a row, or 20 in one answer**, the rest of that answer's steps that need the judge are refused
   without asking.
 - **With the judge switched off**, every command runs but a push and what never runs, whether you are there or not.
