@@ -3,6 +3,7 @@ no commit - the card's button, take_in's way uncommitted, and Undo. The files th
 `test_git_ontop`."""
 
 import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +12,7 @@ from app import git as app_git
 from app.agent import on_top, waiting
 from app.agent.merge import prune_commit_sides
 from app.agent.on_top import REPLACED
+from app.agent.own_stage import THEIRS
 from app.agent.take_in_texts import (
     STAGED_NOT_YOURS,
     STAGED_OWN_FIRST,
@@ -696,6 +698,66 @@ def test_a_line_of_the_users_in_a_file_put_in_is_told_as_theirs(
     git(project_dir, "reset", "-q", "--soft", head)
     git(project_dir, "commit", "-qam", "All")
     assert "lines.txt" in (commits_said(client, cid, project_dir, head) or "")
+
+
+@pytest.mark.parametrize("whose", ["users new file", "users line", "own"])
+def test_a_file_renamed_with_the_users_uncommitted_work_in_it_is_not_the_chats(
+    make_client, wait_run, project_dir, whose
+):
+    # (review: by its path alone the new name is a file the agent made, the user's whole text in it)
+    old = "lines.txt" if whose == "users line" else "notes/draft.txt"
+    held = LINES.replace("seven", "SEVEN-old") if whose == "users line" else LINES
+    (project_dir / "lines.txt").write_bytes(held.encode())  # (`start` writes the user's over it)
+    repository(project_dir)
+    (project_dir / "notes").mkdir()
+    if whose == "users new file":
+        (project_dir / old).write_bytes(b"the user's draft\n")
+
+    async def renames(_on_delta):
+        listed = git(project_dir, "worktree", "list", "--porcelain").splitlines()
+        tree = Path([one[9:] for one in listed if one.startswith("worktree ")][-1])
+        (tree / "final.txt").write_bytes((tree / old).read_bytes() + b"agent\n")
+        (tree / old).unlink()
+        return text("ok")
+
+    first = [step(write(old, "the chat's draft\n", "w"))] if whose == "own" else []
+    lead = [
+        *first,
+        step(call("spawn_agent", {"role": "Coder", "task": "rename it"}, "s")),
+        take("uncommitted", id="t"),
+        git_step("g1", action="stage", paths=["final.txt"], own=True),
+        git_step("g2", action="unstage", paths=["final.txt"]),
+        git_step("g3", action="stage", paths=["final.txt"]),
+        text("done"),
+    ]
+    client, _pid, cid, run_id = start(make_client, project_dir, [renames], lead=lead)
+    wait_run(client, cid, run_id, timeout=3 * LONG)
+    told = {one: result_of(model_of(client), one) for one in ("t", "g1", "g3")}
+    assert told["t"].startswith("PUT IN") and not (project_dir / old).exists(), told
+    if whose == "own":
+        assert told["g1"] == told["g3"] == "Staged 1: final.txt", told
+        return
+    assert told["g1"] == THEIRS.format(path="final.txt"), told
+    assert told["g3"] == "Staged 1: final.txt" + STAGED_NOT_YOURS.format(files="final.txt"), told
+
+
+def test_whose_a_put_in_is_reads_its_texts_only_where_its_digests_do_not_say(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    repository(project_dir)
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    git(project_dir, "add", "lines.txt")
+    factory, read = client.app.state.runner._factory, waiting._put_text
+    asked = []
+    monkeypatch.setattr(waiting, "_put_text", lambda *args: asked.append(args) or read(*args))
+    assert waiting.not_yours(factory, cid, project_dir, ["lines.txt"]) == [] and not asked
+    meanwhile(project_dir, "seven", "SEVEN-user")
+    git(project_dir, "add", "lines.txt")
+    mixed = [("lines.txt", "mixed")]
+    assert waiting.not_yours(factory, cid, project_dir, ["lines.txt"]) == mixed and asked
 
 
 def test_what_the_button_put_in_is_that_chats_alone_until_its_undo(

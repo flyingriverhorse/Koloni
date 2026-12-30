@@ -12,6 +12,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Collection, Iterable
+from functools import partial
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
@@ -372,7 +373,7 @@ def _put_in(session, cid: str) -> list[tuple]:
     before, after digests, and where its texts are: the project's folder, the commits before and
     after). None once it is undone: its card has no such step then."""
     found = session.execute(
-        select(Merge, Project.root_path)
+        select(Merge.decided_at, Merge.commit, Merge.branch, Project.root_path)
         .join(Run, Run.id == Merge.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .join(Project, Project.id == Conversation.project_id)
@@ -382,15 +383,15 @@ def _put_in(session, cid: str) -> list[tuple]:
     return [
         (
             one["path"],
-            merge.decided_at,
+            when,
             "create" if one["was"] is None else "delete" if one["now"] is None else "modify",
             one["was"],
             one["now"],
-            (Path(root), str(merge.commit["since"]), str((merge.branch or {}).get("tip"))),
+            (Path(root), str(commit["since"]), str((branch or {}).get("tip"))),
         )
-        for merge, root in found
+        for when, commit, branch, root in found
         # (`put`: none on a card of before 0.2.5)
-        for one in (merge.commit or {}).get("put") or []
+        for one in (commit or {}).get("put") or []
     ]
 
 
@@ -429,7 +430,8 @@ def own_texts(factory, cid: str, path: str) -> list[tuple]:
     """`own_writes` of one file, each with its texts as kept and how it was recorded: (kind, before,
     after digests, before, after text, origin - "cli": what the watcher saw change while a CLI
     worked, which can be the user's own save; `told_changes.TOLD` where the CLI said exactly that;
-    what was put in is KOLONİ's own doing), oldest first (`own_stage`). Blocking: it reads git."""
+    what was put in is KOLONİ's own doing, each of its texts read from git only as it is called),
+    oldest first (`own_stage`)."""
     columns = (
         FileChange.kind,
         FileChange.before_sha,
@@ -444,7 +446,8 @@ def own_texts(factory, cid: str, path: str) -> list[tuple]:
     key = path_key(path)
     texts = [
         (name, when, kind, was, now)
-        + (_put_text(root, since, name, was), _put_text(root, tip, name, now), "koloni")
+        + (partial(_put_text, root, since, name, was), partial(_put_text, root, tip, name, now))
+        + ("koloni",)
         for name, when, kind, was, now, (root, since, tip) in puts
         if path_key(name) == key
     ]

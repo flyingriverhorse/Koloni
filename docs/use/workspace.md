@@ -260,7 +260,8 @@ agent's changes into your folder. Nothing is staged or committed, and what you s
 - **If you committed meanwhile**, Undo still works in your folder. Your commit keeps the changes, and the card says so.
 - **The branch stays** while the work is in like this, for Undo. Delete it with git when you no longer want that.
 - **When the Orchestrator commits it**, it counts as that chat's own work, with the Orchestrator's edits on top of it too. Lines
-  of yours in the same file still count as yours, and KOLONİ says so if they go into the commit.
+  of yours in the same file still count as yours, and KOLONİ says so if they go into the commit. Where the agent renamed or
+  deleted a file that held uncommitted work of yours, nothing it brought in then counts as the chat's own.
 - **The next agent** begins from your folder with that work in it. An agent that began earlier and changed the same file is
   refused, and its card says whose work is there.
 - **If KOLONİ is closed half way through**, the next start gives your files back. If you saved one of them meanwhile, all stay
@@ -276,7 +277,7 @@ The Orchestrator can do it too, on its own judgement: its `take_in` is told of t
 ??? note "Your uncommitted work and the Orchestrator's"
 
     Where the agent changed a file that had uncommitted changes when it began, a merge waits for you, at Full
-    auto too; the Orchestrator may put the work in uncommitted. There is one exception: KOLONİ's record says those changes were the Orchestrator's own edits in this chat. `take_in`
+    auto too; the Orchestrator may put the work in uncommitted. There is one exception: KOLONİ's record says those changes were the Orchestrator's own edits in this chat, or were put in uncommitted from this chat's agents. `take_in`
     then tells it to look at their diff and commit them, and takes the work in. KOLONİ says above the answer which files
     it merged over, and how to take the merge back.
 
