@@ -121,4 +121,4 @@ model**. See [Roles](../agents/roles.md).
 
 The Orchestrator runs on the model you pick in the chat, or on the Orchestrator role's own model where you gave it one.
 It [chooses a model](#how-the-orchestrator-chooses) for each sub-agent it opens. See
-[Which model a chat uses](providers.md#which-model-a-chat-uses).
+[Which model a chat uses](providers.md#which-model-a-chat-uses), also for what runs where you picked none.

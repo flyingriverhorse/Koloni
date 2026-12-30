@@ -130,7 +130,7 @@ export function SourceSettings({
             change({ learn_with: provider_id ? { provider_id, model_id: model.join(' ') } : null })
           }}
         >
-          <option value="">the Orchestrator’s model</option>
+          <option value="">KOLONİ’s choice</option>
           {modelChoices(providers).map(one => (
             <option key={one.value} value={one.value} disabled={one.off}>
               {one.label}

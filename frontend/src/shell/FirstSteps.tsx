@@ -1,80 +1,103 @@
 import { Check, Circle } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Health, Provider } from '../api/types'
-import { openFolderPanel } from './usePanel'
+import type { FirstRun, FolderBrowse, Health, Provider } from '../api/types'
+import type { Have } from '../models/AddProvider'
+import { paidOf } from '../models/cards'
+import { type leadOn, useOwnDefault } from '../models/ModelPicker'
+import { Commands } from '../models/Setup'
+import { onlySeeded, unreachable } from './firstRun'
+import { FolderBrowser } from './FolderBrowser'
+import { modelName } from './modelName'
 
 const KEY = 'koloni-first-steps'
+
+/** What a newcomer has: each opens its own next step on the Models page. */
+const HAVE: [Have, string, string][] = [
+  ['plan', 'A subscription', 'Claude, ChatGPT, GitHub Copilot or Google'],
+  ['key', 'An API key', 'You pay for what you use'],
+  ['local', 'Neither', 'Run a model on this computer. Needs a strong graphics card.'],
+]
+const SAMPLES = [
+  'Explain this project to me in plain words',
+  'Write a README that says how to run it',
+  'Find one small thing to improve, and do it',
+]
+const EMPTY_SAMPLES = [
+  'Make a small web page about my favourite hobby',
+  'Build a simple to-do list that runs in the browser',
+  'Help me plan a small app: ask me what it should do',
+]
+/** What the first steps put in the message box: one is put in another's place, never over words of yours. */
+export const ALL_SAMPLES = [...SAMPLES, ...EMPTY_SAMPLES]
 
 interface Props {
   /** What /health says of the open chat's provider; null while it is not read yet. */
   health: Health | null
+  /** How every provider stands; null while it is read. */
+  told: FirstRun | null
   /** A folder (a project) is known. */
   project: boolean
   /** The open chat's main folder, said once the step is done; null for a plain chat. */
   folder: string | null
-  /** The user wrote in a chat - any of them. */
-  wrote: boolean
+  /** Nothing is in that folder yet: other samples. */
+  empty: boolean
+  /** A message of the user's was answered, in any chat. */
+  answered: boolean
   /** Whether the open conversation has a turn; undefined while that is not read yet. */
   turn: boolean | undefined
-  /** Asked for again from Help: shown even when done or hidden before, until it is hidden again. */
+  /** Asked for again: shown even when done or hidden before, until it is hidden again. */
   again: boolean
-  /** The providers, the default first: while it does not answer, another switched-on one is offered in its place. */
-  providers: Provider[]
   /** The open chat runs on a provider chosen for it: another default would change nothing for it, so none is offered. */
   pinned: boolean
-  onProvider: () => void
+  /** What the Orchestrator runs on there: the chat's or a new chat's choice, or its role's own. */
+  on: Pick<ReturnType<typeof leadOn>, 'used' | 'usedModel'>
+  /** Opens where the chat's model is picked. */
+  onPickModel: () => void
+  /** Opens a provider's setup (`setup:<id>`), its settings (its id), or what `have` leads to. */
+  onModels: (place: string) => void
+  onHave: (have: Have) => void
   /** A provider made the default, and the reading on show read again. Throws ApiError with why not. */
   onUse: (providerId: string) => Promise<void>
+  /** Everything read again. */
+  onLook: () => Promise<void>
+  /** A terminal opened with a provider's own sign-in. Throws ApiError where none can be. */
+  onSignIn: (providerId: string) => Promise<void>
+  onBrowse: (path: string | null) => Promise<FolderBrowse>
+  onOpenFolder: (path: string) => Promise<void>
+  onNewFolder: (name: string) => Promise<void>
+  /** Puts a sample in the message box; it is the user who sends it. */
+  onSample: (text: string) => void
   onHidden: () => void
   /** The provider they now say isn't answering (null: none): the top bar does not say it too. */
   onSaysProvider: (providerId: string | null) => void
 }
 
-const answers = (health: Health | null) => health !== null && health.model_reachable && !health.not_listed
-
-/** The provider whose reading says it does not answer, by name (null: it does, or the user wrote - then the banner says it). */
-const downOf = (health: Health | null, wrote: boolean) =>
-  (!wrote && health && !health.model_reachable && health.provider_name) || null
-
-type NoteProps = Pick<Props, 'health' | 'providers' | 'pinned' | 'onUse'> & { name: string }
-
-/**
- * Under a provider step whose provider does not answer: what to do - or, where the list holds another switched-on provider (the
- * first that is not the one read), that one offered as the default. Nothing is asked of it (a reading may send its model a
- * request): it "is set up", no more is known - so the step is not ticked by it.
- */
-function ProviderNote({ name, health, providers, pinned, onUse }: NoteProps) {
-  const other = pinned ? undefined : providers.find(one => one.id !== health?.provider_id && one.enabled !== false)
-  if (!other) return `${name} isn't answering - add another provider, or start its model server.`
-  return (
-    <>
-      {name} isn't answering, and new chats run on it. {other.name} is set up too.{' '}
-      <UseOther other={other} onUse={onUse} />
-    </>
-  )
-}
-
-/** The offer's one button: the default is changed by the user's press only, never by itself. */
-function UseOther({ other, onUse }: { other: Provider; onUse: Props['onUse'] }) {
+/** A button of an action that may fail: not pressed twice, and why it failed beside it. */
+function Do({ go, children, main = false }: { go: () => Promise<void>; children: ReactNode; main?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const use = (button: HTMLElement) => {
-    const main = button.closest<HTMLElement>('.main')
+  const press = (button: HTMLElement) => {
+    const page = button.closest<HTMLElement>('.main')
     setBusy(true)
     setError(null)
-    onUse(other.id)
-      // Where the button went with its offer, the focus goes to the page, not to nowhere.
+    go()
+      // Where the button went with what it did, the focus goes to the page, not to nowhere.
       .then(() => {
-        if (!button.isConnected) main?.focus()
+        if (!button.isConnected) page?.focus()
       })
       .catch(err => setError(errorText(err)))
       .finally(() => setBusy(false))
   }
   return (
     <>
-      <button type="button" className="btn btn-small" disabled={busy} onClick={event => use(event.currentTarget)}>
-        Use {other.name} for new chats
+      <button
+        type="button"
+        className={main ? 'btn btn-small btn-primary' : 'btn btn-small'}
+        disabled={busy}
+        onClick={event => press(event.currentTarget)}
+      >
+        {children}
       </button>
       {error && (
         <span role="alert" className="alert">
@@ -85,13 +108,315 @@ function UseOther({ other, onUse }: { other: Provider; onUse: Props['onUse'] }) 
   )
 }
 
-/** The folder step's words: what a folder is, or - done - the open chat's folder (a plain chat: only that one is added). */
-const folderText = (project: boolean, folder: string | null) =>
-  !project ? (
-    'A folder: the project your agents work in.'
-  ) : folder ? (
+const Go = ({ go, children, main = false }: { go: () => void; children: ReactNode; main?: boolean }) => (
+  <button type="button" className={main ? 'btn btn-small btn-primary' : 'btn btn-small'} onClick={go}>
+    {children}
+  </button>
+)
+
+const PLAN = ', with your own plan'
+/** What pays for the work of a provider, as the ready line says it. */
+const paidWith = (provider: Provider | undefined) =>
+  !provider || (paidOf(provider) === 'subscription' && provider.base_url)
+    ? ''
+    : { subscription: PLAN, 'API key': ', with your own key', 'this machine': ', on this computer' }[paidOf(provider)]
+
+/** The model the Orchestrator runs on there, as far as it is known; null: a CLI's own default nobody has named yet. */
+const modelOf = ({ health, on: { used, usedModel } }: Props) => {
+  // (/health names what a server lists or the CLI's settings say; "claude default" is no name.)
+  const said = health?.provider_id === used?.id ? health?.model_id : null
+  const told = said && !/^\w+ default$/.test(said) ? said : null
+  return usedModel ?? told ?? used?.own_default ?? null
+}
+
+/** The first step done: which model runs, on what, and where another is picked. */
+function ModelReady(p: Props & { asking: boolean; onAsk: () => void }) {
+  const { health, pinned, asking, onAsk, onPickModel } = p
+  const { used } = p.on
+  const name = modelOf(p)
+  const paid = paidWith(used)
+  useOwnDefault(used, name)
+  return (
     <>
-      Project folder:{' '}
+      <p>
+        <b>{health!.provider_name} is ready.</b> {pinned ? 'This chat runs' : 'New chats run'} on{' '}
+        {name ? <b>{modelName(name)}</b> : 'its own default model'}
+        {used && used.id !== health!.provider_id && ` (${used.name})`}
+        {paid}.{' '}
+        <button type="button" className="link-btn" onClick={onPickModel}>
+          Change
+        </button>
+      </p>
+      <p className="muted">
+        {paid === PLAN && 'A strong model uses a small plan up faster. '}
+        <button type="button" className="link-btn" aria-expanded={asking} onClick={onAsk}>
+          Use something else
+        </button>
+      </p>
+      {asking && <Question {...p} />}
+    </>
+  )
+}
+
+/** The one question: another provider that is ready, where there is one, then what the user has. */
+function Question({
+  health,
+  told,
+  pinned,
+  onUse,
+  onHave,
+}: Pick<Props, 'health' | 'told' | 'pinned' | 'onUse' | 'onHave'>) {
+  // (Only one known to be ready: offered another, the way out would lead back here.)
+  const ready = pinned
+    ? []
+    : (told?.providers ?? []).filter(one => one.state === 'ready' && one.id !== health?.provider_id)
+  return (
+    <>
+      {ready.map(one => (
+        <p key={one.id}>
+          <b>{one.name} is ready.</b>{' '}
+          <Do main go={() => onUse(one.id)}>
+            Use {one.name} for new chats
+          </Do>
+        </p>
+      ))}
+      <p className="first-step-ask">What do you already have?</p>
+      <p className="muted">KOLONİ is free. The AI model behind it comes from you.</p>
+      <div className="first-step-have">
+        {HAVE.map(([have, name, says]) => (
+          <button key={have} type="button" className="mp-way" onClick={() => onHave(have)}>
+            <b>{name}</b>
+            <span>{says}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+type Way = Pick<Props, 'onModels' | 'onLook' | 'onSignIn'> & {
+  health: Health
+  told: FirstRun
+  byDefault: boolean
+  other: ReactNode
+}
+
+/** A CLI that is there and signed out: its own sign-in in a terminal, or the command where none can be opened. */
+function SignedOut({ health, told, other, onSignIn, onModels }: Way) {
+  const [opened, setOpened] = useState(false)
+  const id = health.provider_id!
+  const how = told.providers.find(one => one.id === id)?.sign_in
+  return (
+    <>
+      <p>{health.provider_name} is installed, but not signed in.</p>
+      <div className="first-step-ways">
+        {how?.terminal ? (
+          <Do main go={() => onSignIn(id).then(() => setOpened(true))}>
+            Open a terminal to sign in
+          </Do>
+        ) : (
+          !how && (
+            <Go main go={() => onModels(`setup:${id}`)}>
+              Show how to sign in
+            </Go>
+          )
+        )}
+        {other}
+      </div>
+      {/* (Said once, under the last of several.) */}
+      {how && (other || !how.terminal) && (
+        <p className="muted">
+          {how.terminal
+            ? 'The command is already typed in. You sign in yourself; this page sees when you are done.'
+            : 'Run this in your own terminal. You sign in yourself; this page sees when you are done.'}
+        </p>
+      )}
+      {how && (opened || !how.terminal) && (
+        <div>
+          {opened && <p className="muted">No window came up? Run this in your own terminal:</p>}
+          <Commands told={how} />
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Why the default cannot be used yet, and the one thing to do about it. */
+function NotReady(way: Way) {
+  const { health, other, onModels, onLook } = way
+  const name = health.provider_name
+  const place = (at: string, words: string) => (
+    <Go main go={() => onModels(at)}>
+      {words}
+    </Go>
+  )
+  if (health.state === 'signed_out') return <SignedOut {...way} />
+  if (health.state === 'not_installed')
+    return (
+      <>
+        <p>{name} is not installed on this computer.</p>
+        <div className="first-step-ways">
+          {place(`setup:${health.provider_id}`, 'Show how to install it')}
+          {other}
+        </div>
+      </>
+    )
+  if (health.state === 'unknown')
+    return (
+      <>
+        <p>
+          {name} is installed. Whether it is signed in could not be checked
+          {way.byDefault
+            ? ': your first message will show it.'
+            : '. To use it all the same, make it the default in its settings.'}
+        </p>
+        <div className="first-step-ways">
+          {!way.byDefault && place(`setup:${health.provider_id}`, 'Open its settings')}
+          <Do go={onLook}>Check again</Do>
+          {other}
+        </div>
+      </>
+    )
+  return (
+    <>
+      <p>{unreachable(health) ? `${name} isn't answering.` : `${name} can't be used yet: ${health.error}`}</p>
+      <div className="first-step-ways">
+        {place(health.provider_id!, 'Open its settings')}
+        <Do go={onLook}>Check again</Do>
+        {other}
+      </div>
+    </>
+  )
+}
+
+/** The first step: the model the agents run on. */
+function ModelStep(p: Props & { asking: boolean; setAsking: (asking: boolean) => void }) {
+  const { health, told, asking, setAsking } = p
+  const question = <Question {...p} />
+  if (health?.state === 'ready') return <ModelReady {...p} onAsk={() => setAsking(!asking)} />
+  if (!health || !told) return <p className="muted">Looking for what is on this computer…</p>
+  // KOLONİ's own Local says nothing to who set none up: the CLIs that are there do, else the question alone.
+  const waiting: Health[] = onlySeeded(health, told)
+    ? told.providers
+        .filter(one => one.state === 'signed_out' || one.state === 'unknown')
+        .map(one => ({ ...health, provider_id: one.id, provider_name: one.name, state: one.state }))
+    : [health]
+  if (!health.provider_id || waiting.length === 0) return question
+  const other = (
+    <button type="button" className="btn btn-small" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+      Use something else
+    </button>
+  )
+  return (
+    <>
+      {waiting.map((one, at) => (
+        <NotReady
+          key={one.provider_id}
+          {...p}
+          health={one}
+          told={told}
+          byDefault={one === health}
+          other={at === waiting.length - 1 && other}
+        />
+      ))}
+      {asking && question}
+    </>
+  )
+}
+
+/** A name for a new, empty folder, and where it is made: seen before it is. */
+function NewFolder({ at, onNewFolder }: { at: string; onNewFolder: Props['onNewFolder'] }) {
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const make = (event: FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    onNewFolder(name)
+      .catch(err => setError(errorText(err)))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <form className="first-step-new" onSubmit={make}>
+      <label htmlFor="first-folder">Name of the new folder</label>
+      <div className="first-step-ways">
+        <input id="first-folder" className="input" autoFocus value={name} onChange={e => setName(e.target.value)} />
+        <button type="submit" className="btn btn-small btn-primary" disabled={busy || !name.trim()}>
+          Make it
+        </button>
+      </div>
+      <p className="muted">
+        It is made here:{' '}
+        <span className="mono">
+          {at}
+          {at.includes('\\') ? '\\' : '/'}
+          {name.trim() || '…'}
+        </span>
+      </p>
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+/** The second step: a folder to work in, one there is or a new one. */
+function FolderStep({ told, onBrowse, onOpenFolder, onNewFolder }: Props) {
+  const [browsing, setBrowsing] = useState(false)
+  const [naming, setNaming] = useState(false)
+  return (
+    <>
+      <p className="muted">
+        KOLONİ keeps a history of the folder (git), so changes can be taken back. It saves your files into that history
+        first and leaves them where they are.
+      </p>
+      <div className="first-step-ways">
+        <Go main go={() => setBrowsing(true)}>
+          Choose a folder
+        </Go>
+        {told?.make_in && (
+          <button type="button" className="btn btn-small" aria-expanded={naming} onClick={() => setNaming(now => !now)}>
+            Make me an empty one
+          </button>
+        )}
+      </div>
+      {naming && told && <NewFolder at={told.make_in} onNewFolder={onNewFolder} />}
+      {browsing && (
+        <FolderBrowser
+          start={null}
+          onBrowse={onBrowse}
+          onCancel={() => setBrowsing(false)}
+          onOpen={path => onOpenFolder(path).then(() => setBrowsing(false))}
+        />
+      )}
+    </>
+  )
+}
+
+/** The third step: jobs to start from, put in the message box and never sent. */
+const JobStep = ({ empty, folder, onSample }: Props) => (
+  <>
+    <div className="first-step-have">
+      {(empty || !folder ? EMPTY_SAMPLES : SAMPLES).map(text => (
+        <button key={text} type="button" className="mp-way" onClick={() => onSample(text)}>
+          <span>{text}</span>
+        </button>
+      ))}
+    </div>
+    <p className="muted">
+      Pick one, or write your own in the message box. Nothing starts before you press Send. Each job uses your own plan,
+      key or model.
+    </p>
+  </>
+)
+
+const folderDone = (folder: string | null) =>
+  folder ? (
+    <>
+      Working in{' '}
       <span className="mono" title={folder}>
         {folder}
       </span>
@@ -100,66 +425,67 @@ const folderText = (project: boolean, folder: string | null) =>
     'A project folder is added.'
   )
 
+function stored() {
+  try {
+    return localStorage.getItem(KEY) === 'hidden'
+  } catch {
+    return false // storage is closed to the page: shown until hidden in this session
+  }
+}
+
 /**
- * The first run's one path (0.1.0-ilk-calistirma), in the middle of the canvas: a provider, a folder, a message -
- * each read from what is so, never ticked by itself, so all three done they are gone without a flag. The first not
- * done is the current one and the only one with a button - and, where the default does not answer, one more that offers
- * another provider as the default. Hidden by hand, they come back only from Help.
+ * The first run's one path, in the middle of the canvas - on a phone, over the chat: a model, a folder, a first job. Each is
+ * read from what is so, never ticked by itself, so all three done they are gone without a flag. Only the current one is
+ * open. Hidden by hand, they come back only where they are asked for.
  */
-export function FirstSteps({
-  health,
-  project,
-  folder,
-  wrote,
-  turn,
-  again,
-  providers,
-  pinned,
-  onProvider,
-  onUse,
-  onHidden,
-  onSaysProvider,
-}: Props) {
-  const [hidden, setHidden] = useState(() => {
-    try {
-      return localStorage.getItem(KEY) === 'hidden'
-    } catch {
-      return false // storage is closed to the page: shown until hidden in this session
-    }
-  })
-  // A provider that does not answer is not done (a seeded "Local" with no server behind it); once the user wrote, it is -
-  // so a model that stops later brings no steps back: the banner says that.
-  const down = downOf(health, wrote)
-  const provider = wrote || answers(health)
-  // (The top bar leaves it to them while they say it; here it says what to do about it.)
-  const note = down && <ProviderNote name={down} health={health} providers={providers} pinned={pinned} onUse={onUse} />
+export function FirstSteps(props: Props) {
+  const { health, project, folder, answered, turn, again, onHidden, onSaysProvider } = props
+  const [hidden, setHidden] = useState(stored)
+  const ready = health?.state === 'ready'
+  // Another model is being asked for: the step after it waits, folded. Of the model as it stood then: once it is another,
+  // or ready, the question is over.
+  const stands = `${health?.provider_id} ${health?.state}`
+  const [askedAt, setAskedAt] = useState<string | null>(null)
+  const asking = askedAt === stands
   const steps = [
     {
-      done: provider,
-      text: provider ? 'A provider is set up.' : 'A provider: the model your agents run on.',
-      note,
-      button: 'Add a provider',
-      go: onProvider,
+      key: 'model',
+      done: ready,
+      title: 'An AI model',
+      body: (
+        <ModelStep
+          {...props}
+          asking={asking}
+          setAsking={now => setAskedAt(now ? stands : null)}
+          onHave={have => {
+            setAskedAt(null)
+            props.onHave(have)
+          }}
+        />
+      ),
     },
     {
+      key: 'folder',
       done: project,
-      text: folderText(project, folder),
-      button: 'Choose a folder',
-      go: openFolderPanel,
+      title: project ? folderDone(folder) : 'A folder to work in',
+      ask: 'Where should the work happen?',
+      body: <FolderStep {...props} />,
     },
     {
-      done: wrote,
-      text: wrote ? 'Your first message is written.' : 'Your first message: what you want done.',
-      button: 'Write your first message',
-      go: () => document.querySelector<HTMLElement>('.composer-input')?.focus(),
+      key: 'job',
+      done: answered,
+      title: answered ? 'Your first message was answered.' : 'Your first job',
+      ask: 'What would you like done?',
+      body: <JobStep {...props} />,
     },
   ]
-  const current = steps.findIndex(step => !step.done)
+  // (One that could not be checked is not done, and holds nothing up: the first message will show it.)
+  const current = steps.findIndex(step => !step.done && !(step.key === 'model' && health?.state === 'unknown'))
   // shortcut: before the conversations are read, `turn` is false for a moment and the steps can show for that moment;
   // upgrade when the store says its list was read.
   // Over a turn they would be in its way: they stand only on a conversation with none yet, unless asked for.
-  const shown = again || !(hidden || health === null || current === -1 || turn !== false)
-  const says = shown && down !== null
+  const shown = again || !(hidden || health === null || (answered && project) || turn !== false)
+  const says = shown && !ready
   useEffect(() => {
     onSaysProvider(says ? (health?.provider_id ?? null) : null)
     return () => onSaysProvider(null)
@@ -174,25 +500,30 @@ export function FirstSteps({
     setHidden(true)
   }
   return (
-    <section className="first-steps" aria-label="First steps">
+    <section className="first-steps" aria-label="First steps" tabIndex={-1}>
       <h2>First steps</h2>
       <ol>
         {steps.map((step, at) => (
           <li
-            key={step.button}
+            key={step.key}
             className={step.done ? 'first-step first-step-done' : 'first-step'}
             aria-current={at === current ? 'step' : undefined}
           >
             {step.done ? <Check size={14} aria-hidden /> : <Circle size={14} aria-hidden />}
-            <span className="visually-hidden">{step.done ? 'Done: ' : 'To do: '}</span>
-            <span className={step.done || at === current ? undefined : 'muted'}>{step.text}</span>
-            {at === current && (
-              <button type="button" className="btn btn-small btn-primary" onClick={step.go}>
-                {step.button}
-              </button>
-            )}
-            {/* (Only the current step has one: a provider that does not answer is not done.) */}
-            {step.note && <span className="muted first-step-note">{step.note}</span>}
+            <div className="first-step-body">
+              <span className="visually-hidden">{step.done ? 'Done: ' : 'To do: '}</span>
+              {/* (The model's own words say how it stands, done too: Change is there.) */}
+              {step.key === 'model' ? (
+                step.body
+              ) : at === current && !asking ? (
+                <>
+                  <p className="first-step-ask">{step.ask}</p>
+                  {step.body}
+                </>
+              ) : (
+                <span className={step.done ? undefined : 'muted'}>{step.title}</span>
+              )}
+            </div>
           </li>
         ))}
       </ol>

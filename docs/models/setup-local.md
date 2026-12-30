@@ -16,8 +16,8 @@ start the server.
 1. Open the provider's **Settings** and its **Server** tab. It is there for a server on this machine.
 2. Set **Program** to the full path of `llama-server`. The one on your PATH is filled in where there is one.
 3. Choose the **Model**. The list holds the `.gguf` files in the `models` folder next to that program.
-4. Check the values: **Context (-c)**, **GPU layers (-ngl)**, **Default thinking**, **Temperature**, **Top-p**, **Top-k**,
-   **Min-p**, and **Advanced: every other argument, as given** (at first `--port 8080 --jinja`).
+4. If you need them, set the values under **More settings (optional)**: **Context (-c)**, **GPU layers (-ngl)**, **Default
+   thinking**, **Temperature**, **Top-p**, **Top-k**, **Min-p**, and **Advanced: every other argument, as given** (at first `--port 8080 --jinja`).
 5. Press **Start**.
 
 The tab shows whether the server runs, the GPU's memory and load (from `nvidia-smi`), and **Server output**, what the

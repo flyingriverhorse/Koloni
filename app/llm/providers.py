@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import levels
 from app.config import Settings, is_local
-from app.db.models import Conversation, OwnRequest, Provider, Role
+from app.db.models import Conversation, Flag, OwnRequest, Provider, Role
 from app.executors.host import find_cli
 from app.levels import ELEVATED, FULL_ACCESS
 from app.llm import own_models
@@ -50,7 +50,7 @@ from app.llm.model_session import (
     ClaudeSessionClient,
     CopilotSessionClient,
 )
-from app.teams.roles import shown_name
+from app.teams.roles import LEAD, shown_name
 
 HTTP_KINDS = ("openai_compat", "anthropic")
 CLI_KINDS = ("claude_cli", "codex_cli", "copilot_cli", "agy_cli")
@@ -811,6 +811,30 @@ def find_provider(session: Session, name: str) -> Provider | None:
     return session.scalar(select(Provider).where(func.lower(Provider.name) == name.lower()))
 
 
+# Set once a default was taken - by the user, or by KOLONİ on a fresh install (`first_run`): KOLONİ
+# never takes one again.
+DEFAULT_CHOSEN = "default_chosen"
+# Set as a new install's first providers are put there; an install from before it never has it.
+FRESH = "seeded_fresh"
+
+
+def is_seeded(provider: Provider, settings: Settings) -> bool:
+    """Whether this is the local server `seed_providers` put there, as it put it there."""
+    return (
+        provider.name,
+        provider.kind,
+        provider.base_url,
+        provider.api_key,
+        provider.default_model,
+    ) == (
+        "Local",
+        "openai_compat",
+        settings.model_base_url,
+        settings.model_api_key,
+        settings.model_id,
+    )
+
+
 def seed_providers(
     session: Session, settings: Settings, which: Callable[[str], str | None] = find_cli
 ) -> None:
@@ -821,6 +845,9 @@ def seed_providers(
     alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
+    # (Chats there: an older install whose providers were all deleted, not a new one.)
+    if session.scalar(select(Conversation.id).limit(1)) is None:
+        session.merge(Flag(name=FRESH, value=""))
     session.add(
         Provider(
             name="Local",
@@ -856,14 +883,22 @@ Source = Literal["role", "tier", "conversation", "default"]
 
 
 def resolved(
-    session: Session, role: Role | None, conversation: Conversation | None
+    session: Session, role: Role | None, conversation: Conversation | None, sub: bool = False
 ) -> tuple[Provider, str | None, Source]:
     """The provider and model for an agent, and where that comes from: (provider, model, source).
     It is its role's choice ("role"), else the conversation's ("conversation"), else the first
     provider ("default"). A choice whose provider is gone counts as no choice. With no conversation:
     the Models page's first. Raises OwnStop where no provider is set up. (Between the role's own
     model and the conversation's comes the role's tier, which is read off the team guide:
-    `app.teams.team.would_run`, which is what everything that opens an agent asks.)"""
+    `app.teams.team.would_run`, which is what everything that opens an agent asks.) `sub`: it is
+    opened as a sub-agent, which in the Orchestrator's role too is an agent (`stand_in`)."""
+    lead = role is not None and role.name == LEAD and not sub
+
+    def unnamed(provider: Provider) -> str | None:
+        return provider.default_model or (
+            lead_model(session, provider) if lead else stand_in(provider)
+        )
+
     choices: list[tuple[Source, str | None, str | None]] = [
         ("role", role.provider_id, role.model_id) if role else ("role", None, None),
         ("conversation", conversation.provider_id, conversation.model_id)
@@ -877,11 +912,11 @@ def resolved(
                 # A role on the provider the conversation is on, with no model of its own:
                 # the model picked there, before the provider's default.
                 model_id = conversation.model_id
-            return provider, model_id or provider.default_model or stand_in(provider), source
+            return provider, model_id or unnamed(provider), source
     providers = list_providers(session)
     if not providers:
         raise OwnStop("no model provider is set up")
-    return providers[0], providers[0].default_model or stand_in(providers[0]), "default"
+    return providers[0], unnamed(providers[0]), "default"
 
 
 def routing_of(provider: Provider, model_id: str | None) -> str | None:
@@ -899,7 +934,7 @@ def stand_in(provider: Provider) -> str | None:
     what the provider's list lets agents use: the first of the tier nearest balanced, as
     `app.teams.team.tier_for` picks a tier, else the list's first. None for an HTTP provider, and
     for a CLI with no such list: the chat says the CLI's own default runs
-    (frontend/src/models/ModelPicker.tsx `runsOn`, the same rule).
+    (frontend/src/models/ModelPicker.tsx `runsOn`, the same rule). The chat's own: `lead_model`.
     shortcut: in the list's order, not the tier's order the user set (`app.api.tiers`)."""
     if provider.kind not in CLI_KINDS:
         return None
@@ -913,6 +948,44 @@ def stand_in(provider: Provider) -> str | None:
         default=None,
     )
     return (nearest or (mine[0] if mine else {})).get("name")
+
+
+def strong_lead(session: Session | None) -> bool:
+    """Whether a chat's own model, where none is named, is the strongest there is (the owner,
+    29 Dec 2026): on a new install; one from before keeps what its chats run on."""
+    return session is not None and session.get(Flag, FRESH) is not None
+
+
+def lead_model(session: Session, provider: Provider) -> str | None:
+    """`stand_in` for the chat's own model, the Orchestrator's: on a new install (`strong_lead`)
+    the first model of the list's strongest tier, open to agents or not. With none of that tier, or
+    no list, as `stand_in`: with no list the CLI runs the default it marks itself (neither Claude
+    Code nor Codex says which is its strongest)."""
+    strongest = (
+        next(
+            (
+                m["name"]
+                for m in provider.models or []
+                if m.get("tier") == "strongest" and m.get("enabled", True)
+            ),
+            None,
+        )
+        if provider.kind in CLI_KINDS and strong_lead(session)
+        else None
+    )
+    return strongest or stand_in(provider)
+
+
+def key_warning(kind: str, key: str | None) -> str | None:
+    """Why an Anthropic provider's key will not be taken by the API: only its prefix is read,
+    and only a subscription token's is known to be refused - the user's working key had a
+    prefix other than sk-ant-api, so no other is warned of."""
+    if kind == "anthropic" and key and key.startswith("sk-ant-oat"):
+        return (
+            "this looks like a Claude subscription token - the API does not accept it; "
+            "add Claude Code instead"
+        )
+    return None
 
 
 def most_at_once(provider: Provider) -> int:

@@ -1567,8 +1567,9 @@ fieldset.choice > label .choice-note {
   list-style: none;
 }
 
+/* (On a phone it goes under the shortcuts: beside them no word of it would fit.) */
 .folder-path {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
