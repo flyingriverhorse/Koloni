@@ -109,6 +109,7 @@ LANDS = "a path it names goes through a link, and lands elsewhere than it reads:
 # asked - "could not look → runs" is for a judge absent or broken, never for an input that breaks
 # the look.
 UNREAD_PROGRAM = "KOLONİ could not read the program it runs: {names}"
+TWO_PROGRAMS = "KOLONİ could not tell which of these files, an agent's among them, it runs: {names}"
 LOOK_CUT = "KOLONİ's own look at {what} failed, so it is not told here"
 LOOKS = {
     "words": "the line's words",
@@ -521,6 +522,8 @@ def temp_known(line: str) -> str:
         place = os.environ.get(str(found[1] or found[2] or found[3] or found[4]).upper(), "")
         before = line[: found.start()]
         known = os.path.isabs(place) and not far_or_device(place) and not before.count("'") % 2
+        # (Windows may say it short, `C:\\Users\\MURAT~1`: a name no script is looked up by)
+        place = os.path.realpath(place) if known else ""
         return place if known and (before.endswith('"') or " " not in place) else found[0]
 
     return _TEMP_READ.sub(folder, line[:end]) + line[end:]
