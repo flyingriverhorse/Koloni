@@ -9,8 +9,10 @@
 - "now": into the running work of one at work - a CLI's turn through its door, its outcome told
   as `_steer_message` tells it; else as "leave".
 
-Offered only where the sender is woken by what comes later: the Orchestrator of an API model, as
-`spawn_agent`'s background (`_background_offered`). Elsewhere it is sent as a reply, and said so.
+Offered to the Orchestrator of an API model only, as `spawn_agent`'s background
+(`_background_offered`). Elsewhere it is sent as a reply, and said so - but an Orchestrator on a
+CLI, whose calls of one message come one after another, never waits for the turn it starts: such a
+message is left (`at_once`), answered as its spawn_agent is.
 Reach is `_reachable`'s alone: `how` only picks among what it lets (a CLI at work with no door -
 an agy that only reads - stays out of reach; one not at work is "leave" for "now" too). Every end
 of a left message is told its sender: read, its reply, or why it was not taken up.
@@ -24,11 +26,12 @@ import logging
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from app.agent.cards import _sandboxed
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Message
 from app.llm.delivery import TAKEN, UNKNOWN
 from app.teams.team import quoted
-from app.toolbox.tools import ToolError
+from app.toolbox.tools import WRITE_TOOLS, ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -78,6 +81,30 @@ def how_of(runner: AgentRunner, ctx: Ctx, how: object) -> tuple[str, str]:
     return str(how), ""
 
 
+def on_a_cli(ctx: Ctx) -> bool:
+    """Whether this is an Orchestrator on a CLI, natively or as a session, at its own work."""
+    native, session = (getattr(ctx.model, one, False) for one in ("native", "session"))
+    return bool(native or session) and not (ctx.depth or ctx.answering or ctx.discussion)
+
+
+def at_once(runner: AgentRunner, ctx: Ctx, target: Ctx) -> bool:
+    """Whether a message that has `target` go on is answered at once (`left`) though it was sent
+    as a reply: an Orchestrator's on a CLI. Not where both are CLIs with tools of their own that
+    write in the project itself: one such works there at a time, so it waits, as its spawn_agent
+    does (`_see_through_told`; asked here without making `target` a copy, as `_native_place`
+    would)."""
+    if not on_a_cli(ctx):
+        return False
+    both = all(
+        getattr(one.model, "native", False) and WRITE_TOOLS & {*one.tools} for one in (ctx, target)
+    )
+    return not both or not (
+        runner._copy_owner(target) is None
+        or not _sandboxed(target.model)
+        or runner._in_project(ctx, target)
+    )
+
+
 async def left(
     runner: AgentRunner,
     ctx: Ctx,
@@ -92,19 +119,24 @@ async def left(
     and what comes of it its sender's later (`_taken_up`, in `_answers_out`: its turn is not over
     before every one is). "now" for a CLI's running turn is steered instead (`_steer_message`).
     What the sender gets back is "succeeded" and the text of `LEFT_AT_WORK` where the receiver is
-    at work, else `LEFT_NOW`."""
+    at work, else `LEFT_NOW` - on a CLI `SPAWN_STARTED` (`at_once`: its receiver's turn is the
+    message's one row in Talk)."""
+    from app.agent.spawn_mixin import SPAWN_STARTED  # (it imports the runner's package)
+
     if how == "now" and kind == "steer":  # (its CLI's turn: what came of it is told)
         return await runner._steer_message(ctx, target, body, files)
     with runner._factory() as session:
         at_work = session.get_one(Agent, target.agent_id).status in AT_WORK
     runner._hand_files(ctx, files, target.agent_id)
     note = runner._send(ctx, target, body, delivered=False)
-    runner._channel(ctx, ctx.agent_id, target.agent_id, "note", body)
+    if not (cli := on_a_cli(ctx)):
+        runner._channel(ctx, ctx.agent_id, target.agent_id, "note", body)
     runner._left.setdefault(ctx.run_id, set()).add(note)  # (its turn still to come: `_deliver`)
     later = asyncio.ensure_future(_taken_up(runner, ctx, call_id, target, body, note))
     later.add_done_callback(_retrieved)
     runner._answers_out.setdefault(ctx.agent_id, []).append(later)
-    return "succeeded", (LEFT_AT_WORK if at_work else LEFT_NOW).format(name=target.name)
+    said = SPAWN_STARTED if cli else LEFT_AT_WORK if at_work else LEFT_NOW
+    return "succeeded", said.format(name=target.name)
 
 
 def _retrieved(done: asyncio.Future) -> None:
@@ -172,6 +204,7 @@ async def _replied(
         status, result = runner._reply_read(ctx, call_id, status, result)
     sender = runner._ctxs.get(ctx.agent_id, ctx)
     reply = runner._send(replace(ctx, agent_id=target.agent_id), sender, result, False)
+    runner._notes_now(sender)  # (into its CLI's turn, where that has a door)
     return target.name, result, reply
 
 
@@ -207,6 +240,7 @@ async def _turn(
     """Its turn on the note, as `_message_turn`'s but its sender going on: a task of its own,
     on record as one its opener did not wait for (`_later_work`: Stop ends it, the turn's end
     waits for it), its sender's place lent and taken back once it is over (`_lend_slot`)."""
+    runner._notes.pop(note, None)  # (its last words are its reply: not told to send one, `_from`)
     work = asyncio.ensure_future(runner._reply_turn(ctx, target, kind, body, left=note))
     entry = (ctx.agent_id, target.agent_id, ctx.cid, work)
     runner._later_work.setdefault(ctx.run_id, []).append(entry)

@@ -22,7 +22,7 @@ from app.db.models import Agent, Message, Question
 from app.judge import injection
 from app.teams.team import quoted
 from tests import test_plan_candidates as plans
-from tests.conftest import answer_question, scaled
+from tests.conftest import Gate, answer_question, scaled
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_questions import OWN
@@ -642,12 +642,11 @@ def test_a_sub_agents_question_goes_to_the_orchestrator_not_its_opener(
 def test_an_orchestrator_on_a_cli_is_woken_by_the_question_and_answers_it(
     session_app, wait_run, project_dir
 ):
-    holder: dict = {}
+    holder, reviewed = {}, Gate()
     client, provider, _default = session_app(
         [{"call": "spawn_agent", "args": {"role": "Coder", "task": "review"}}, {"say": "At work."}],
         default_steps={
-            # (its third step: the stand-in CLI follows its later script again on the report)
-            "Coder": [when(lead_waits(holder), ask()), text("Reviewed strictly."), text("ok")]
+            "Coder": [when(lead_waits(holder), ask()), reviewed.step(text("Reviewed strictly."))]
         },
         later_when="a question for you",
         later_script=[
@@ -659,6 +658,9 @@ def test_an_orchestrator_on_a_cli_is_woken_by_the_question_and_answers_it(
     local = client.get("/api/providers").json()[0]  # (the Coder on the scripted model)
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
     cid, run_id = start(client, project_dir, provider)
+    reviewed.wait_partial()
+    session_app.rescript([{"say": "Read."}])  # (the report's step: its message once, not again)
+    reviewed.release()
     snap = wait_run(client, cid, run_id, timeout=60)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     asked_call = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
@@ -1008,12 +1010,11 @@ def test_a_sub_agent_asking_the_same_again_is_told_it_stands_and_goes_on(
     no_card(client, cid)
 
 
-def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_once(
+def test_one_a_cli_orchestrator_sent_on_asks_it_and_is_answered(
     session_app, wait_run, project_dir, tmp_path
 ):
-    # (a CLI Orchestrator's message_agent waits for the reply in its call - nothing lets it go -,
-    # so a question asked in that turn is told at once to say what it needs in its reply; the
-    # chat says so, and no card is made)
+    # (its message_agent does not wait for the reply: a question asked in that turn comes to it as
+    # any other, and is answered; no card is made)
     go = tmp_path / "go"
     holder: dict = {}
     client, provider, _default = session_app(
@@ -1024,8 +1025,18 @@ def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_o
             {"say": "Done."},
         ],
         default_steps={
-            "Coder": [text("Reviewed."), ask(), text("Said what I need."), text("ok"), text("ok")]
+            "Coder": [
+                text("Reviewed."),
+                when(lead_waits(holder), ask()),
+                text("Strict it is."),
+                text("ok"),
+            ]
         },
+        later_when="a question for you",
+        later_script=[
+            {"call": "message_agent", "args": {"to": "Coder", "message": "Strict."}},
+            {"say": "Answered it."},
+        ],
     )
     holder["runner"] = client.app.state.runner
     local = client.get("/api/providers").json()[0]  # (the Coder on the scripted model)
@@ -1035,16 +1046,7 @@ def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_o
     go.touch()
     snap = wait_run(client, cid, run_id, timeout=60)
     asked_call = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
-    assert asked_call["result"] == lead_questions.IN_REPLY, snap["tool_calls"]
-    # (its own line: it was told to ask in its reply - not that it went on without an answer)
-    in_reply = lead_questions.IN_REPLY_LINE.format(
-        name="Coder", question=quoted("Strict or lenient?")
-    )
-    assert lines(snap) == [in_reply], lines(snap)
-    # (Talk has the question too, and the line says how it ended: for the page alone)
-    (row,) = [c for c in snap["channel_messages"] if c["content"] == "Strict or lenient?"]
-    (mark,) = [m["question"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert (mark["part"], mark["row"], mark["outcome"]) == ("line", row["id"], "in_reply"), mark
+    assert asked_call["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), snap["tool_calls"]
     no_card(client, cid)
     assert not holder["runner"]._to_lead and not holder["runner"]._waited_on
 

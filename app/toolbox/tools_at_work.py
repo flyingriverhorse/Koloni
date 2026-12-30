@@ -38,11 +38,23 @@ SPAWN_RETURNS = (
 )
 
 
-def returns_at_once(model: object, schemas: list[dict]) -> None:
-    """spawn_agent's description made true for a CLI (`SPAWN_RETURNS`)."""
+# message_agent's, the same for an Orchestrator on a CLI (`message_modes.at_once`).
+REPLIES_WAITED = "replies while you wait;"  # (message_schema's, `tools.message_schema`)
+REPLIES_LATER = (
+    "replies later: the call returns at once, so messages to several of them have them work side "
+    "by side, and each reply comes to you as a report does - never message it to ask for it;"
+)
+
+
+def returns_at_once(model: object, schemas: list[dict], lead: bool = False) -> None:
+    """spawn_agent's description made true for a CLI (`SPAWN_RETURNS`), and message_agent's for an
+    Orchestrator on one (`lead`: `REPLIES_LATER`)."""
     if getattr(model, "native", False) or getattr(model, "session", False):
-        for one in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-            one["description"] = one["description"].replace(WAITS_FOR_IT, SPAWN_RETURNS)
+        for one in (s["function"] for s in schemas):
+            if one["name"] == "spawn_agent":
+                one["description"] = one["description"].replace(WAITS_FOR_IT, SPAWN_RETURNS)
+            elif one["name"] == "message_agent" and lead:
+                one["description"] = one["description"].replace(REPLIES_WAITED, REPLIES_LATER)
 
 
 SPAWN_WAIT_PROPERTY = {

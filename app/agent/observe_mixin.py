@@ -16,7 +16,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app.agent.cards import _cannot_write, _changes_nothing, _no_own_writes, _unasked_note
+from app.agent.cards import (
+    _cannot_write,
+    _changes_nothing,
+    _no_own_writes,
+    _only_looks,
+    _unasked_note,
+)
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
@@ -256,8 +262,9 @@ class ObserveMixin:
             yield
 
     def _beside_others(self: "AgentRunner", ctx: Ctx) -> list["_Watch"]:
-        """The other chats' native agents at work in this agent's project itself. (Its own chat's
-        take turns there: `_native_place`. One in a copy of its own writes in that.)
+        """The other native agents at work in this agent's project itself: another chat's, and of
+        its own those that only look, or beside one that does. (Its chat's others take turns there:
+        `_native_place`. One in a copy of its own writes in that.)
         shortcut: a command KOLONİ runs there for another chat's agent on an API model is not
         seen; count those too if its files are seen put down to a CLI."""
         return [
@@ -266,8 +273,9 @@ class ObserveMixin:
             for one in watches
             if one.ctx is not None
             and one.copy is None
-            and one.ctx.cid != ctx.cid
             and one.ctx.root == ctx.root
+            and one.ctx.agent_id != ctx.agent_id
+            and (one.ctx.cid != ctx.cid or _only_looks(ctx) or _only_looks(one.ctx))
         ]
 
     def _shared_with(self: "AgentRunner", ctx: Ctx) -> bool:
@@ -477,23 +485,34 @@ class ObserveMixin:
     ) -> set[str]:
         """Which of these files hold just what an answer of another chat, at work in the project
         during this one, wrote there last by its own record: that chat's work, on record once - as
-        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`). None this answer has
-        a later record of: put back since, by whom is not known.
+        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`). So with one of this
+        answer's own beside this one, where it is known to be that one's. None this answer has
+        any other later record of: put back since, by whom is not known.
         shortcut: one this look finds before the other's CLI has told of it is still not known
         whose; hold the look if that is seen often."""
-        if not (beside := self._runs_beside(ctx.run_id)):
-            return set()
         with self._factory() as session:
             wrote = session.execute(
-                select(FileChange.path, FileChange.after_sha, FileChange.run_id)
+                select(
+                    FileChange.path,
+                    FileChange.after_sha,
+                    FileChange.run_id,
+                    FileChange.agent_id,
+                    FileChange.origin,
+                )
                 .where(
-                    FileChange.run_id.in_([*beside, ctx.run_id]),
+                    FileChange.run_id.in_([*self._runs_beside(ctx.run_id), ctx.run_id]),
                     FileChange.status == "applied",
                     or_(FileChange.run_id == ctx.run_id, told_changes.on_record()),
                 )
                 .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
             )
-            last = {path: None if run == ctx.run_id else sha for path, sha, run in wrote}
+            last = {
+                path: sha
+                if run != ctx.run_id
+                or (agent != ctx.agent_id and origin not in ("cli", told_changes.BESIDE))
+                else None
+                for path, sha, run, agent, origin in wrote
+            }
         return {
             path
             for path, _before, after in found

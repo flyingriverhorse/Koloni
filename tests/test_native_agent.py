@@ -786,16 +786,15 @@ def test_native_codex_messages_a_sub_agent(native_app, wait_run, project_dir):
             {"say": "All done."},
         ],
         default_steps=[text("Looks fine."), text("There are none.")],
+        later_script=[{"say": "Read."}],  # (its reply comes later, as a report does)
+        later_when="There are none.",
     )
     local = client.get("/api/providers").json()[0]
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": local["id"]})
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [reported(r["content"][0]["text"]) for r in native_app.record()["results"]] == [
-        "Reviewer finished.\n\nLooks fine.",
-        "Reviewer replied:\n\nThere are none.",
-    ]
+    assert sum("replied:\n\nThere are none." in m["content"] for m in snap["messages"]) == 1
     assert [(t["name"], t["origin"]) for t in snap["tool_calls"]] == [
         ("spawn_agent", "koloni"),
         ("message_agent", "koloni"),

@@ -21,7 +21,7 @@ from app.agent import candidates_plans, chat_candidates, lead_questions
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
-from app.agent.message_modes import HOW_PROPERTY
+from app.agent.message_modes import HOW_PROPERTY, on_a_cli
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
 from app.agent.summary import _ById
@@ -1122,8 +1122,11 @@ class AtWorkMixin:
         in one step more, which `answers_out.woken` holds the turn open for until every one
         is back. The call's own record still ends with the report. One refused before it is
         opened, or one its opener waits for (`_see_through`), is answered as it ends - so is,
-        `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
-        if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
+        `unless`, a default spawn's (`_background`) agent that may not outlive the answer.
+        The Orchestrator's message_agent goes the same way: one that goes on with an agent of an
+        earlier answer opens it (`_go_on`); any other is answered by `_message` itself."""
+        opens = request.name == "spawn_agent" or (request.name == "message_agent" and on_a_cli(ctx))
+        if not opens or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
         told = lead_questions.opening(self, call_id)
         work = asyncio.ensure_future(

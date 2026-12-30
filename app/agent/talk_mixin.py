@@ -392,7 +392,7 @@ class TalkMixin:
             # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
-        returns_at_once(ctx.model, schemas)  # (a CLI's spawn_agent)
+        returns_at_once(ctx.model, schemas, message_modes.on_a_cli(ctx))
         self._offer_bring(ctx, schemas)
         self._at_work_offered(ctx, schemas)  # (background, stop_agent)
         if (
@@ -670,6 +670,8 @@ class TalkMixin:
         if target.run_id != ctx.run_id and candidates_plans.of(self, ctx.run_id):
             raise ToolError(candidates_plans.EARLIER_AGENT.format(name=target.name))
         self._on_step(ctx, target, args)
+        if how == "reply" and kind == "continue" and message_modes.at_once(self, ctx, target):
+            how = "leave"
         if how != "reply":
             return await message_modes.left(
                 self, ctx, call_id, target, kind, body, handed_files, how
