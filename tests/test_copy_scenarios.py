@@ -590,3 +590,17 @@ def test_the_folders_left_in_a_copy_are_named_three_at_most(tmp_path):
         "there with its build and `npm install`."
     )
     assert left_in(tmp_path / "nowhere") == ""
+
+
+def test_a_build_folder_git_tracks_is_not_said_to_stay_out(tmp_path, monkeypatch):
+    """Live, 30 Dec 2026: a site's new build went in, and its user read three times that it did not."""
+    from app.workspace.copies import left_in
+
+    tree = tmp_path / "tree"
+    (tree / "dist").mkdir(parents=True)
+    (tree / "dist" / "app.js").write_text("1")
+    git_project(tree, monkeypatch)
+    (tree / "build").mkdir()
+    assert left_in(tree) == (
+        "The build made in the copy stays out of the project: make it there with its build."
+    )

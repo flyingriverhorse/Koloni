@@ -295,6 +295,7 @@ def test_the_looks_in_a_repointed_tree_run_nothing_on_a_git_with_no_lazy_fetch_s
     monkeypatch.delenv("GIT_NO_LAZY_FETCH", raising=False)
     monkeypatch.setattr(git, "UNASKED_ENV", {})
     assert git.committed_since(copy.root, start) == []
+    assert git.built_since(copy.root, start) == []
     assert git.where(copy.root) is None  # ("git did not say", each)
     assert git.unsaved(copy.root)
     (copy.root / "sub").mkdir()  # (a git started in a folder of the worktree is held to it too)

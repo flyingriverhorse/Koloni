@@ -63,7 +63,8 @@ export function outputCards(
     }))
     const id = `output:${run.id}:${node.agentId}`
     const data: SharedData = {
-      who: `${(node.data as AgentData).name} · ${made.length} output${made.length === 1 ? '' : 's'}`,
+      who: (node.data as AgentData).name,
+      count: `${made.length} output${made.length === 1 ? '' : 's'}`,
       colour: 'var(--accent)',
       projectId: state.conversation.project_id,
       runId: run.id,

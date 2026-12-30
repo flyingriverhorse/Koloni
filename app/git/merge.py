@@ -1181,6 +1181,7 @@ def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, s
         "status",
         "--porcelain",
         "--untracked-files=no",
+        "--ignore-submodules=dirty",  # (`gitlinks`: `reset --hard` leaves what is in one)
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
         **off,

@@ -311,7 +311,8 @@ class MemoryMixin:
                 # (KOLONİ's own facts of the ways it speaks of, by code: `around.Around.ways`)
                 ways = best_way.tried(self, session, ctx, asked.kind, asked.about_key)
                 told += best_way.KEPT_TOLD if ways else ""
-                line = "Learned: " + quoted_in_chat(note.text)
+                # (its words as they are written: one line already, `kept.check_text`)
+                line = f'Learned: "{note.text}"'
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None

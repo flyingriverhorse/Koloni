@@ -582,7 +582,12 @@ def test_a_read_only_role_loads_only_koloni_s_skills(
     cid, run_id = start(client, project_dir, None, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert hooked(claude_app) == [None, "deny"]
-    assert "Reviewer role" in reasons(claude_app)[0]
+    # (K317: why, in plain words - to the agent, and on the call's row)
+    said = "it loads only the skills KOLONİ gives it (koloni:<name>)"
+    assert "Reviewer role" in reasons(claude_app)[0] and said in reasons(claude_app)[0]
+    calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+    (held,) = [one for one in calls if one["status"] == "denied"]
+    assert held["name"] == "claude__Skill" and said in held["result"], held
 
 
 @pytest.mark.parametrize(
