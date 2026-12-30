@@ -2919,7 +2919,7 @@ class AgentRunner(
             args = self._refuse_call(ctx, call_id, request)
             odd = unknown_arguments(request.name, args, ctx.arguments)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
-            if request.name in (*WRITE_TOOLS, "run_command", "run_skill_script"):
+            if request.name in (*WRITE_TOOLS, "run_command", "run_skill_script", "git"):
                 await self._there_read(ctx)
             if request.name in READ_TOOLS:
                 output = _kept_framed(

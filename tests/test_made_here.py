@@ -20,8 +20,11 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit, write
 from tests.test_candidates_chat import sent
 from tests.test_chat_flow import text
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 RECORD = "KOLONİ's record: an agent of this chat wrote these files whole"
@@ -250,6 +253,23 @@ def test_nor_a_folder_that_held_one_of_the_users(judging, wait_run, project_dir)
     (project_dir / "out" / "notes.md").write_text("the user's\n", encoding="utf-8")
     writes = {"out/look.html": PAGE}
     assert NEW not in ran_then_gone(judging, wait_run, project_dir, writes, "rm -r out")
+
+
+@needs_git
+def test_nor_one_a_stash_took_away_and_brought_back(judging, wait_run, repo):  # noqa: F811
+    """The files are listed before the git tool sets the user's new ones aside."""
+    (repo / "look.html").write_text("the user's\n", encoding="utf-8")
+    save = call("git", {"action": "stash", "what": "save", "untracked": True}, "g1")
+    client, _lead, judge, _executor = judging(
+        [step(save), cmd("python back.py", id="m1"), cmd(GONE_THEN_KEPT, id="k1"), text("done")],
+        [said("fine", "x")] * 4,
+        [Script([], writes={"look.html": "the user's\n"}), Script([]), Script([])],
+    )
+    _, cid, run_id = go(client, repo, "make the page")
+    calls = wait_run(client, cid, run_id)["tool_calls"]
+    assert "Saved working directory" in calls[0]["result"], calls[0]
+    asked = judge.calls[-1][0]["content"]
+    assert "Remove-Item look.html" in asked and NEW not in asked
 
 
 def test_what_a_project_held(tmp_path):
