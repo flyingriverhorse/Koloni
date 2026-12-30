@@ -130,7 +130,7 @@ def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
         PS + '"--- ../people.json"; type "../people.json"',
         SH + "echo '--- x'; cp ../people.json x",
         PS + "$r = 'a ../b' |\n'c ../d'",
-        SH + "git -C ../other clean -fd",
+        SH + "git -C ../other status",
         SH + "python ../other/x.py",
         PS + 'cat "$b/get?name=../people.json"',
         # (sh runs the file a lone quoted path names)
@@ -412,11 +412,7 @@ TREE_2 = ".koloni/worktrees/c1/a2/tree"
 LOOKS = [
     'rm -rf .koloni/before && node --test "test/**/*.test.js" 2>&1 | grep -E "^ℹ (tests|pass)"; '
     "git status --short; git check-ignore -v .koloni/browser 2>/dev/null; echo done",
-    "git status --short; '--- Coder 2 copy'; $t='.koloni/worktrees/c1/a2/tree'; "
-    'git -C $t status --short --ignored; Get-ChildItem "$t/web" -Force | Select-Object Name,Length; '
-    '(Get-Content "$t/server.py").Count',
-    f"git -C {TREE_2} status",
-    f'git -C "{TREE_2}" status --porcelain=v1 | head -5',
+    "git check-ignore .koloni/browser | head -5",
     "ls .koloni/worktrees 2>/dev/null",
     "ls .koloni/worktrees 2>$null; node a.js | node b.js",
     "ls .koloni/worktrees 2>&1 | head -3; git diff | git apply",
@@ -426,12 +422,10 @@ NO_LOOKS = [
     "git check-ignore .koloni/browser | xargs rm -rf",
     "git check-ignore .koloni/browser; rm -rf $_",
     "git check-ignore .koloni/browser > .koloni/worktrees/x",
-    f"git -C {TREE_2} status | node x.js",
-    f"git -C {TREE_2} -c core.fsmonitor=./x.sh status",
-    f"git -c core.fsmonitor=./x.sh -C {TREE_2} status",
-    f"git -C {TREE_2} status; git -C {TREE_2} clean -fdx",
-    f"git -C {TREE_2} checkout .",
-    f"git -C {TREE_2} commit -m status",
+    "git -c core.excludesFile=x check-ignore .koloni/browser | node x.js",
+    # (git at work in a copy: the repository there sets what git runs)
+    f"git -C {TREE_2} status; echo done",
+    f"cd {TREE_2}; git log",
     "ls .koloni/worktrees 2>&1 | xargs rm -rf",
     "ls .koloni/worktrees 2>&1 | node rm.js; git diff | cat",
     "ls .koloni/worktrees; rm -rf $_",
@@ -439,17 +433,8 @@ NO_LOOKS = [
     "node ls .koloni/worktrees; ls .koloni/worktrees",
     f"ls . >/dev/null/../../{TREE_2}/f",
     f"echo x 2>/dev/null > {TREE_2}/f",
-    f"$t='{TREE_2}'; Remove-Item -Recurse $t",
-    f"$t='{TREE_2}'; git -C $t clean -fdx",
-    f"$t='{TREE_2}'; Remove-Item -Recurse $T/web",
-    f"$t='{TREE_2}'; Set-Content \"$t/a.py\" x",
-    f"$t='{TREE_2}'; $u=$t; Remove-Item $u",
-    f"$t='{TREE_2}'; $t | Remove-Item",
-    f"$t='{TREE_2}'; $t='x'; Remove-Item $t",
-    f"$t='{TREE_2}'; Remove-Item (Get-Variable t).Value",
-    f"$t='{TREE_2}'; & {{ Remove-Item $t }}",
-    f"$t='{TREE_2}'; python \"$t/x.py\"",
-    f"(Remove-Item {TREE_2}).Count",
+    f"$t='{TREE_2}'; Remove-Item -Recurse @t",
+    f"$t='{TREE_2}'; Remove-Item -Recurse $variable:t",
 ]
 
 

@@ -103,7 +103,7 @@ is there to ask, a program an agent wrote is not run on a leave you gave before.
 
 | In `.koloni/` | A command |
 |---|---|
-| `worktrees/`, `copies/`: the agents' working copies ([where](workspace.md#where-copies-and-worktrees-are)) | May look, `git -C <copy> status` too. A write, a delete or a program run there does not run |
+| `worktrees/`, `copies/`: the agents' working copies ([where](workspace.md#where-copies-and-worktrees-are)) | May look. A write, a delete or a program run there, git too, does not run |
 | `browser/`: KOLONİ's browser | May look at its screenshots (`shots/`). The profile with its cookies and logins is not opened |
 | Everything else: `rules.md`, `specs/`, `plans/`, `knowledge/` | As any file of the project |
 | All of it at once (`rm -rf .koloni`, `tar cf x.tar .koloni`) | Judged. Not run at Full access or for a CLI run Native, where no judge of KOLONİ's is told. A look (`ls .koloni`) runs |

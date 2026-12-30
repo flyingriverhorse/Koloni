@@ -46,12 +46,10 @@ from app.shell.commands import (
     _ENCODED,
     _PARTS,
     _RENAMES,
-    _VAR_RE,
     _as_read,
     _blanked,
     _data_bodies,
     _filters,
-    _known_values,
     _looks_only,
     _words,
     harms,
@@ -983,7 +981,7 @@ def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, 
 # A `cd` to a full path that begins a line; a redirection that writes no file.
 _BEGINS_IN = re.compile(
     r"(?i)\s*(?:cd|set-location)[ \t]++"
-    r"(?:\"([^\"\n]+)\"\s*+|'([^'\n]+)'\s*+|([^\"'\n;&|]++))(?:&&|;|\n)\s*"
+    r"(?:\"([^\"\n]+)\"[ \t\r]*+|'([^'\n]+)'[ \t\r]*+|([^\"'\n;&|]++))(?:&&|;|\n)\s*"
 )
 _TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*]?>(?:&[12]|\s*/dev/null|\s*\$null)(?=[\s;|)]|$)")
 
@@ -1004,30 +1002,13 @@ def _from_own(line: str, root: Path) -> str:
     return at + line
 
 
-def _valued(line: str) -> str:
-    """A PowerShell line with the variables it sets once to a path in a `.koloni` (`_known_values`)
-    read as that path where they stand: `$t = '.koloni/worktrees/x/tree'; git -C $t status`."""
-    known = {
-        name: path
-        for name, path in _known_values(line).items()
-        if re.search(_KOLONI, path) and re.fullmatch(r"[\w./\\:~-]+", path)
-    }
-    if not known or _LAST_WORD.search(line):
-        return line
-    sets = rf"\$(?:{'|'.join(known)})\s*=\s*(?:'[^']*'|\"[^\"]*\")"
-    return _VAR_RE.sub(
-        lambda found: known.get((found[1] or found[2]).casefold(), found[0]),
-        re.sub(rf"(?i)(^|[;\n])[ \t]*+{sets}\s*(?=;|\r?\n)", r"\1", line),
-    )
-
-
 def _done(line: str, root: Path | None) -> str:
     """A line for the looks at `.koloni`, read from the folder it works in (`_from_own`), without
     its redirections to nowhere, and without the text it only writes: a here-document's body
     handed to what keeps it as text (`_written_later` too), unless it runs something in it, a
     here-string written to a file. shortcut: a script written so by a part that begins its line,
     and run by the same line, is not seen, as in two."""
-    line = _valued(_TO_NOWHERE.sub(" ", _from_own(line, root) if root else line))
+    line = _TO_NOWHERE.sub(" ", _from_own(line, root) if root else line)
     bodies = [
         (start, end)
         for start, end, quoted in _data_bodies(line)
@@ -1064,27 +1045,21 @@ def _koloni_words(
                 yield part.translate(_UNMARKS), word, landed
 
 
-# What git only tells of a path, or of a working copy: no more than its `status`, with no option
-# that sets what git runs. shortcut: a repository an agent made in its copy, in place of git's link
-# there, may set what `status` runs (`core.fsmonitor`); look at that `.git` on disk if one is met.
-_GIT_LOOKS = re.compile(
-    r"\s*git(?:\.exe)?\s+(?:check-ignore(?:\s+(?:[^\s\"'<>$`()]+|\"[^\"$`]*\"|'[^']*'))+"
-    r"|-C\s+(?:[^\s\"'<>$`()]+|\"[^\"$`]*\"|'[^']*')\s+status"
-    r"(?:\s+(?:-[sbz]+|--(?:short|branch|ignored|porcelain(?:=v?[12])?)))*)\s*"
+# git's word on whether it ignores a path: it opens nothing there, and runs nothing of a copy's.
+_CHECKS = re.compile(
+    r"\s*git(?:\.exe)?\s+check-ignore(?:\s+(?:[^\s\"'<>$`()]+|\"[^\"$`]*\"|'[^']*'))+\s*"
 )
 
 
 def _looks(part: str) -> bool:
-    """Whether a part of a line only looks at what it names in a `.koloni`; counted too:
-    `(Get-Content x).Count`."""
-    part = re.sub(r"(?i)^\s*\(([^()]*)\)\.(?:count|length)\s*$", r"\1", part)
-    return _looks_only(part) or bool(_GIT_LOOKS.fullmatch(part))
+    """Whether a part of a line only looks at what it names in a `.koloni`."""
+    return _looks_only(part) or bool(_CHECKS.fullmatch(part))
 
 
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s) does more than look at KOLONİ's own in a `.koloni` (`shut`): a
     part with a word that lands there is no look (`commands._looks_only`: a git at work in a working
-    copy neither, but for its `_GIT_LOOKS`), or the line hands on what it read; or, where it names
+    copy neither), or the line hands on what it read; or, where it names
     `.koloni` and does more than look, one of those there by a path it builds (`_BUILT_SHUT`: a
     quoted text of words is none, a commit's message). A look that goes no further is no part of
     it (`_listed_alone`)."""
