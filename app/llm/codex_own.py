@@ -66,18 +66,16 @@ WINDOWS = sys.platform == "win32"
 # Windows' own sandbox (MXC), which Codex does not turn on by itself: no set up, no administrator,
 # nothing two sign-in folders share. Where Windows has none, Codex goes on with its older one, and
 # in a folder that was never set up for that answers "readOnly" (0.179.0, 22 Dec 2026).
-# shortcut: not measured on an older Codex that does not know the setting, nor with two accounts at
-# work at once; look at both if one is seen to fail.
-MXC = ("-c", "features.prefer_mxc=true")
+# Named too, so that no config.toml - a project's own, or that of a home once set up for the older
+# one - chooses that for it (`ELEVATED`; the name taken, and the profile held: 30 Dec 2026).
+# shortcut: not measured on an older Codex, which may not start at all with a name it does not know,
+# nor on a Windows without it, nor with two accounts at work at once; look at each if seen to fail.
+MXC = ("-c", "features.prefer_mxc=true", "-c", "windows.sandbox='mxc'")
 # Its network proxy, which alone holds a sandbox to the addresses its profile names: with a network
 # and no proxy it has the whole of it (measured, 30 Dec 2026: a profile without `MXC` had). Both are
 # asked for on its line (`line`) and proven before its turn (`unproven`): `MXC` is a preference.
 PROXY = ("-c", "features.network_proxy=true")
 PROXIED = "CODEX_NETWORK_PROXY_ACTIVE"  # ("1" to a command that runs behind it)
-# ...named too, so that no project's own .codex/config.toml chooses the older one for its turn.
-# shortcut: the name is from Codex's schema of an administrator's requirements (0.179.0), not tried
-# in a config: one that refuses it starts again as before. Once seen taken it belongs in `MXC`.
-NAMED = ("-c", "windows.sandbox='mxc'")
 # This computer's own addresses, for its commands to try a server on. Measured with `codex sandbox`
 # (0.179.0, 30 Dec 2026): both answer; the internet and the router do not, round the proxy neither.
 # shortcut: only on Windows, in its own sandbox (`MXC`), as measured - not on macOS or Linux;
@@ -248,7 +246,7 @@ def line(argv: list[str], profile: Held | None, older: bool) -> list[str]:
         asked = f"permissions.{profile.name}={_toml(_rights(profile))}"
         # (one that names profiles and no default does not start: 0.179.0)
         named = ("-c", f"default_permissions='{profile.name}'", "-c", asked)
-        return [*argv[:-1], *(() if MXC[1] in argv else MXC), *NAMED, *PROXY, *named, argv[-1]]
+        return [*argv[:-1], *(() if MXC[1] in argv else MXC), *PROXY, *named, argv[-1]]
     return [*argv[:-1], *ELEVATED, argv[-1]] if older and profile is None else argv
 
 
@@ -268,16 +266,18 @@ async def unproven(
     """Why its commands are not known to run behind its proxy in Windows' own sandbox with KOLONİ's
     own data shut, or None: by one of KOLONİ's own, run as its own would be. A Codex that knows none
     of this, or runs them in another sandbox than asked, would open the whole network. Asked anew
-    each run: 0.4 s, the first time 0.7 (0.179.0, 30 Dec 2026)."""
+    each run: 0.4 s, the first time 0.7 (0.179.0, 30 Dec 2026).
+    shortcut: a project's own .codex/config.toml that turns its proxy off and sets the sign for its
+    commands changed nothing, but in a home that had not trusted it: try a trusted one."""
     shut = profile.shut if profile else ()
-    # (`dir` says 1 of a folder shut to it and of a missing one alike: one that is there, by a path
-    # that cmd reads as it stands)
+    # Asked for what is in it: `dir` of the shut folder itself says 0 and prints its name.
+    # (It says 1 of a missing one too: one that is there, by a path that cmd reads as it stands.)
     there = next((one for one in shut if one.is_dir() and PLAIN.fullmatch(str(one))), None)
     if there is None:
         return "no folder of KOLONİ's own data is there to try whether it is shut"
     shell = os.path.join(os.environ.get("SYSTEMROOT") or r"C:\Windows", "System32", "cmd.exe")
     command = {
-        "command": [shell, "/d", "/c", "echo", f"%{PROXIED}%&dir", "/b", str(there)],
+        "command": [shell, "/d", "/c", "echo", f"%{PROXIED}%&dir", "/b", str(there / "*")],
         "cwd": str(root),
         "permissionProfile": profile.name if profile else None,
         "timeoutMs": 20_000,

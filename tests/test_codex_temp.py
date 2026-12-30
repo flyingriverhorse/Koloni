@@ -259,7 +259,7 @@ def test_the_profile_on_its_line_is_the_one_its_thread_has(codex, tmp_path, wind
     assert f"default_permissions='{config['default_permissions']}'" in seen["argv"]
     assert seen["probe"]["permissionProfile"] == config["default_permissions"]
     # (what it proves: behind its proxy, and the page key's folder shut)
-    page = str((codex.runtime / "page").resolve())
+    page = str((codex.runtime / "page").resolve() / "*")
     assert seen["probe"]["command"][-3:] == ["%CODEX_NETWORK_PROXY_ACTIVE%&dir", "/b", page]
 
 
@@ -351,6 +351,7 @@ def test_any_other_codex_is_asked_for_no_network(codex, tmp_path, monkeypatch, w
         {"result": {"exitCode": 0, "stdout": "%CODEX_NETWORK_PROXY_ACTIVE%\r\n", "stderr": ""}},
         {"result": {"exitCode": 1, "stdout": "%CODEX_NETWORK_PROXY_ACTIVE%\r\n", "stderr": ""}},
         {"result": {"exitCode": 0, "stdout": "1\r\nkoloni.key\r\n", "stderr": ""}},  # (not shut)
+        {"result": {"exitCode": 0, "stdout": "1\r\npage\r\n", "stderr": ""}},  # (its name alone)
         {"result": {"exitCode": 0, "stdout": "1\r\n", "stderr": ""}},
         {"result": {"exitCode": 1, "stdout": "", "stderr": "1"}},
         {"result": {"exitCode": 0, "stdout": None}},
@@ -535,6 +536,7 @@ def test_no_home_koloni_made_is_ever_asked_for_the_older_sandbox(
     level = "full_access" if way == "full" else "full_auto"
     run(cli, tmp_path, FIRST, withheld=RUNS if way == "reads" else (), level=level)
     assert lines and not [one for line in lines for one in line if "elevated" in one], lines
+    assert all(line.count("windows.sandbox='mxc'") == 1 for line in lines), lines
 
 
 async def answering():

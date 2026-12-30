@@ -296,9 +296,21 @@ def native() -> None:  # noqa: C901
             able = (started["params"].get("capabilities") or {}).get("experimentalApi")
             on = proxy and "features.prefer_mxc=true" in argv and able and len(of_it) == 1
             printed = "1" if on else "%CODEX_NETWORK_PROXY_ACTIVE%"
-            shut = on and f"'{asked['command'][-1]}' = 'deny'" in of_it[0]
-            listed = {"exitCode": 1 if shut else 0, "stdout": f"{printed}\r\n", "stderr": ""}
-            ran = {"result": listed}
+            # `dir /b` under the profile: of what is in a shut folder, a missing one, an open one;
+            # and of a folder itself, shut or not: its name.
+            at = Path(asked["command"][-1])
+            folder = at.parent if at.name == "*" else at
+            shut = on and f"'{folder}' = 'deny'" in of_it[0]
+            code, names, error = 0, sorted(one.name for one in folder.glob("*")), ""
+            if at != folder and shut and folder.is_dir():
+                code, names, error = 1, [], "Access is denied.\r\n"
+            elif not folder.is_dir():
+                code, names = 1, []
+                error = "The system cannot find the file specified.\r\n"
+            elif at == folder:
+                names = [folder.name]
+            printed = "".join(f"{one}\r\n" for one in (printed, *names))
+            ran = {"result": {"exitCode": code, "stdout": printed, "stderr": error}}
             say({"id": thread["id"], **plan.get("proxy", ran)})
     record["thread"], record["thread_method"] = thread["params"], thread["method"]
     record["codex_home"] = os.environ.get("CODEX_HOME")
