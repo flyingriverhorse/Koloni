@@ -280,7 +280,7 @@ function round(messages) {
   const ordered = texts.findLastIndex(text => text.includes('Best way: round 1, three ways tried'))
   if (ordered >= 0)
     return messages.slice(ordered).some(m => m.tool_calls?.length)
-      ? 'I took in Coder 2’s: it reads each name once, and its change is small. I discarded the other two; git keeps their branches.'
+      ? 'I took in Coder 2’s: it reads each name once, and its change is small. I threw the other two away; git keeps their branches.'
       : [
           ['take_in', { agent: 'Coder 2' }],
           ['take_in', { agent: 'Coder', way: 'discard' }],

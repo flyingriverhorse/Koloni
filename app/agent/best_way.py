@@ -257,8 +257,8 @@ TAKE_ONE = (
     "decide."
 )
 ORCHESTRATOR_TAKES = (
-    " The Orchestrator takes in the one it judges best, or none. Once one is in, it discards the "
-    "others: git keeps their branches."
+    " The Orchestrator takes in the one it judges best, or none. Once one is in, it throws the "
+    "others away: git keeps their branches."
 )
 # ... of ways whose result is what they say, not a file.
 SAY_ONE = "Say which answer you judge best and why: they changed no file, so none is taken in."

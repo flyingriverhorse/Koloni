@@ -4,6 +4,6 @@ showed - an older card's yes once merged the newer card's commits too, unseen (r
 
 # A yes or a no on a branch's card whose branch is no longer at the tip the card showed (`moved`).
 MOVED = (
-    "{branch} moved since this card was shown ({old} → {new}): nothing was merged or discarded - "
-    "look again at what it holds now"
+    "{branch} moved since this card was shown ({old} → {new}): nothing was put in or thrown "
+    "away - look again at what it holds now"
 )

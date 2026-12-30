@@ -110,7 +110,8 @@ def test_with_nothing_measured_they_are_said_as_opened_with_no_places():
     assert said == f"{HEAD} {listed}{RAN}{TAKE}{on()}", said
     assert line == (
         f"Best way: round 1, two ways tried. {listed}{RAN} The Orchestrator takes in the one it "
-        "judges best, or none. Once one is in, it discards the others: git keeps their branches. "
+        "judges best, or none. Once one is in, it throws the others away: git keeps their "
+        "branches. "
         "2 rounds left. The Orchestrator decides whether to run another."
     ), line
     assert notes == [f"{HEAD} {listed}"]

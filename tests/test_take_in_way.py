@@ -939,9 +939,9 @@ def test_decided_for_you_says_a_discard_left_the_branch(make_client, wait_run, p
         for r in client.get(f"/api/projects/{pid}/decisions").json()["rows"]
         if r["kind"] == "take_in"
     ]
-    assert row["what"] == "Discarded Coder's work, left on branch koloni/two - on its own judgement"
+    assert row["what"] == "Threw away Coder's work, left on branch koloni/two - on its own judgement"
     # (G69: said as it was then - its agent may go on there, and merge it, later)
-    assert row["undo_reason"] == "it was left on branch koloni/two when it was discarded"
+    assert row["undo_reason"] == "it was left on branch koloni/two when it was thrown away"
 
 
 def test_a_stop_while_the_push_question_is_asked_sends_nothing(

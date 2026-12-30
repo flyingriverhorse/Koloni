@@ -21,10 +21,10 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
    says so. Git keeps their branches, so you can ask for one back ([below](#the-others)).
 5. **Say whether to go on**, where it asks. It asks before [another round](#another-round), unless you said how far to go.
 
-![One round in the chat: KOLONİ's lines on Coder 2's and Coder 3's work with the value measured, its facts on all three ways side by side with the value before, and the Orchestrator's answer: it took in Coder 2's and discarded the other two. Under it, that search.py went into the folder, with Open and Undo](../images/best-way-chat.png)
+![One round in the chat: KOLONİ's lines on Coder 2's and Coder 3's work with the value measured, its facts on all three ways side by side with the value before, and the Orchestrator's answer: it took in Coder 2's and threw the other two away. Under it, that search.py went into the folder, with Open and Undo](../images/best-way-chat.png)
 
 *One round in the chat: KOLONİ's facts on the three ways, then the Orchestrator's answer, which says which one was taken, why, and
-that the others were discarded. **Undo** under it takes the work back out.*
+that the others were thrown away. **Undo** under it takes the work back out.*
 
 | Limit | Default | Where to change it |
 |---|---|---|
