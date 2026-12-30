@@ -58,7 +58,9 @@ test('how a point is known stands on a line of its own, whatever mark the point 
   render(
     <ReactFlowProvider>
       <GoalNode
-        {...({ data: { points, over: true } } as unknown as NodeProps<Node<GoalData & Record<string, unknown>>>)}
+        {...({ data: { points, over: true, found: [] } } as unknown as NodeProps<
+          Node<GoalData & Record<string, unknown>>
+        >)}
       />
     </ReactFlowProvider>,
   )

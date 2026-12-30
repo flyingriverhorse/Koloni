@@ -1,9 +1,9 @@
-import type { Agent, ChannelMessage } from '../api/types'
+import type { Agent, ChannelMessage, Run } from '../api/types'
 import { handOns } from '../canvas/handOns'
 import { answersOf, overIn } from '../canvas/turns'
 import type { ConvState } from '../state/applyEvent'
-import { AT_WORK } from './agentStatus'
-import { type Finding, type FoundLook, type Stand, foundShort, foundState } from './foundWords'
+import { AT_WORK, titleOf } from './agentStatus'
+import { type Finding, type FoundLook, type Stand, becameWords, foundShort, foundState } from './foundWords'
 
 /** What one look of an agent found, and how that stands. */
 export interface Look extends Stand {
@@ -41,16 +41,49 @@ export function looksOf(state: ConvState, agent: Agent): Look[] {
 }
 
 /** All its looks in one line, how it stands first: "3 findings, all mended", "All 8 mended · looked 3 times". */
-export function looksSaid(looks: Look[]): { look: FoundLook; words: string } {
+export function looksSaid(looks: Look[]): ReturnType<typeof foundState> {
   const newest = looks.at(-1)!
+  if (looks.length < 2) return foundState(newest.findings, newest)
   const all = looks.flatMap(one => one.findings)
-  const { look, words } = foundState(newest.findings, newest)
-  if (looks.length < 2) return { look, words }
-  const short = all.length && all.every(one => one.became) ? foundShort(all) : words
-  return {
-    look,
-    words: `${/^\d+ mended$/.test(short) && all.length > 1 ? `All ${short}` : short} · looked ${looks.length} times`,
-  }
+  // (Something was said of each: of all of them at once. Else an earlier look's stand at the newest.)
+  const settled = all.length > 0 && all.every(one => one.became)
+  const state = settled ? foundState(all) : foundState(newest.findings, newest)
+  const words = state.look === 'done' && settled ? `${all.length > 1 ? 'All ' : ''}${foundShort(all)}` : state.words
+  return { ...state, words: `${words} · looked ${looks.length} times` }
+}
+
+/** A finding in the list of all that was found on a job (FoundList.tsx): who found it, and what became of it. */
+export interface FoundRow {
+  id: string
+  by: string
+  one: Finding
+  look: FoundLook
+  became: string
+}
+
+const FIRST: FoundLook[] = ['open', 'quiet', 'left', 'done']
+
+/** All that was found on a job, once its answers are over: what is open first, then what was left, then what is mended.
+ *  shortcut: one that a later look found again, and was said of twice, stands there twice; which are the same is not on
+ *  record. */
+export function foundFor(state: ConvState, answers: Run[]): FoundRow[] {
+  if (!overIn(state, answers)) return []
+  const ids = new Set(answers.map(run => run.id))
+  const rows = state.agents
+    .filter(agent => agent.depth > 0 && ids.has(agent.run_id))
+    .flatMap(agent => {
+      const by = titleOf(agent.name || agent.role_name)
+      return looksOf(state, agent).flatMap(look =>
+        look.findings
+          .map((one, i) => {
+            const id = `${look.id}:${i}`
+            return { id, by, one, look: foundState([one], look).look, became: becameWords(one, look) }
+          })
+          // (An earlier look's stand at the newest, and of an old chat's nobody could say.)
+          .filter(({ one }) => one.became || look.aside === undefined),
+      )
+    })
+  return rows.sort((a, b) => FIRST.indexOf(a.look) - FIRST.indexOf(b.look))
 }
 
 /** Those of its newest look that somebody is on: handed to who mends them, or - it looks again - all of them. */

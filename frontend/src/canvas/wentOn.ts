@@ -16,6 +16,8 @@ export interface Gone {
   found?: FoundLook
   /** `line` where there is little room, if it is shorter. */
   short?: string
+  /** Why some of it was left. */
+  whys?: string
 }
 
 /** The step a call of the Orchestrator's names, and whom it speaks to. */
@@ -63,12 +65,12 @@ export function goneFrom(state: ConvState, leads: Agent[], on: Map<number, Agent
 }
 
 /** What it came to between two moments. */
-function cameTo(state: ConvState, agent: Agent, from: string, till = '~'): Pick<Gone, 'line' | 'found' | 'short'> {
+function cameTo(state: ConvState, agent: Agent, from: string, till = '~'): Omit<Gone, 'id' | 'name' | 'to'> {
   const then = (when: string | null) => when !== null && when >= from && when < till
   const look = looksOf(state, agent).findLast(one => then(one.at))
   if (look) {
-    const { look: found, words: line } = foundState(look.findings, look)
-    return { line, found, short: foundShort(look.findings, look) }
+    const { look: found, words: line, whys } = foundState(look.findings, look)
+    return { line, found, short: foundShort(look.findings, look), whys }
   }
   const said = state.channelMessages.findLast(
     one => one.from_agent_id === agent.id && ['report', 'reply'].includes(one.kind) && then(one.created_at),

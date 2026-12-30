@@ -1,11 +1,11 @@
-import { CheckCircle, Circle, CircleNotch, Question, WarningCircle } from '@phosphor-icons/react'
+import { CheckCircle, Circle, CircleNotch, MinusCircle, WarningCircle } from '@phosphor-icons/react'
 import type { FoundLook } from './foundWords'
 
 const MARKS = {
   open: [WarningCircle, 'To be mended'],
   mending: [CircleNotch, 'Being mended'],
   done: [CheckCircle, 'Dealt with'],
-  unsaid: [Question, 'Not answered'],
+  left: [MinusCircle, 'Left on purpose'],
   quiet: [Circle, 'Noted'],
 } as const
 

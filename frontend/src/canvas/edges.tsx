@@ -22,6 +22,7 @@ export type LineData = {
   /** ...or on their way: how far their mending is; and the mark of it, either way. */
   said?: string
   look?: FoundLook
+  whys?: string
   /** A line drawn from the end it goes to: its arrow at its start. */
   turned?: boolean
   /** Another agent or line is picked: its label and doors fade with it. */
@@ -302,10 +303,12 @@ function FindingsLabel({
       <div
         ref={ref}
         className={`edge-arc nodrag nopan${data.past ? ' edge-arc-past' : ''}${data.faded ? ' edge-faded' : ''}`}
+        title={data.whys}
         style={{ transform: `translate(${by}) translate(${at.x}px, ${at.y}px)` }}
       >
         {data.look && <FoundMark look={data.look} size={12} />}
-        {data.past ?? data.said}
+        {/* (A number and its word stay on one line.) */}
+        {(data.past ?? data.said)?.replace(/(\d) /g, '$1\u00a0')}
       </div>
       {data.to && <span className="visually-hidden">back to {data.to}</span>}
     </EdgeLabelRenderer>

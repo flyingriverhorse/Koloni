@@ -6,11 +6,10 @@ import { titleOf } from './agentStatus'
 import { Markdown } from '../chat/Markdown'
 import { type Look, isAnswered, looksOf, looksSaid } from './foundLooks'
 import { FoundMark } from './FoundMark'
-import { type Finding, becameWords, foundState, isMended } from './foundWords'
+import { type Finding, WHOSE, becameWords, foundState, isMended } from './foundWords'
 
 /** The most lines of a look in the chat before it is opened. */
 const LINES = 5
-const WHOSE = 'What the Orchestrator says became of it. KOLONİ does not check it.'
 
 /** How what each look of an agent found stands, then a line for each, and what became of it. In the chat (`short`) three lines
  *  of each, five of a look, and once the answer is over one line for all of it, that opens; in the agent's panel all of it,
@@ -29,12 +28,12 @@ export function Found({ state, agent, short = false }: { state: ConvState; agent
     />
   ))
   if (!short || !isAnswered(state, agent)) return <div className={`found${short ? ' found-short' : ''}`}>{lists}</div>
-  const { look, words } = looksSaid(looks)
+  const { look, words, whys } = looksSaid(looks)
   return (
     <details className="found found-short found-fold">
       <summary>
         <FoundMark look={look} />
-        <span>
+        <span title={whys}>
           {name}: {words[0].toLowerCase()}
           {words.slice(1)}
         </span>
@@ -54,7 +53,7 @@ function LookList({ look, short, head, label }: { look: Look; short: boolean; he
     <section aria-label={label}>
       <div className="found-head">
         <FoundMark look={state.look} />
-        <span>
+        <span title={state.whys}>
           {head && `${head}: `}
           {state.words}
         </span>

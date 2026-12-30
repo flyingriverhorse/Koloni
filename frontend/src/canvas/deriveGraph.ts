@@ -198,6 +198,8 @@ export interface GraphEdge {
   said?: string
   /** How they stand: the mark beside that. */
   look?: FoundLook
+  /** Why some were left. */
+  whys?: string
   /** ...the one agent that found them all, and the one they all went to: where its step shows it, the line meets its box. */
   agents?: { from?: string; to?: string }
   /** On a map of steps: whether what is waited for is done. */
@@ -219,7 +221,7 @@ export function findingsLine(state: ConvState, agent: Agent): FoundSaid | null {
   const newest = looksOf(state, agent).at(-1)
   if (!newest) return null
   const { findings } = newest
-  const { look, words } = foundState(findings, newest)
+  const { look, words, whys } = foundState(findings, newest)
   if (!findings.length) return { look, line: NONE, detail: 'Its report said it found nothing.' }
   const byRole = new Map<string, number>()
   for (const f of findings) byRole.set(f.role ?? 'no role', (byRole.get(f.role ?? 'no role') ?? 0) + 1)
@@ -227,9 +229,10 @@ export function findingsLine(state: ConvState, agent: Agent): FoundSaid | null {
   // B-192: a suggestion sends no work back - said apart. (What it found, not what is left: a later look may say so.)
   return {
     look,
-    line: look === 'done' ? words : `${words} → ${roles}`,
+    line: look === 'done' || look === 'left' ? words : `${words} → ${roles}`,
     detail: findings
       .map(f => `${f.what} (${f.kind}${f.blocking === false ? ', suggestion' : ''}) → ${f.role ?? 'no role named'}`)
+      .concat(whys ?? [])
       .join('\n'),
   }
 }

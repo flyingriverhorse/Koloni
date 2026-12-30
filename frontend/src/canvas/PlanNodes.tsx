@@ -1,7 +1,9 @@
 import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
+import { FoundList } from '../agents/FoundList'
 import { FoundMark } from '../agents/FoundMark'
+import { tight } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
 import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
@@ -39,6 +41,12 @@ function hangsFrom(team: Worker[], at: number): number {
   return beside < 0 || team[beside].under < team[at].under ? 10 : (at - beside) * CREW - 22
 }
 
+/** How many letters of what was found an agent's box has room for (canvas.css `.step-found`). */
+const ROOM = 40
+
+/** What is cut off, and why some of what was found was left. */
+const titled = (words: string, whys?: string) => (whys ? `${words}\n${whys}` : words)
+
 /** An agent of a step, hanging under it or under the one of them that opened it: pressed, its window. */
 function StepAgent({ agent, up }: { agent: Worker; up: number }) {
   const { openAgent } = useContext(NodeActions)
@@ -59,9 +67,12 @@ function StepAgent({ agent, up }: { agent: Worker; up: number }) {
         <span className="step-model">{agent.model}</span>
         {agent.since && <Took since={agent.since} until={agent.until} />}
       </span>
-      <span className="step-said" title={agent.looks ?? agent.line}>
+      <span
+        className={`step-said${agent.found ? ' step-found' : ''}`}
+        title={titled(agent.looks ?? agent.line, agent.whys)}
+      >
         {agent.found && <FoundMark look={agent.found} />}
-        {agent.line}
+        {agent.found ? tight(agent.line, ROOM) : agent.line}
       </span>
     </button>
   )
@@ -96,14 +107,14 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
             </g>
           ))}
       </svg>
-      {lines.map(({ from, to, found, past, said, out }) => {
+      {lines.map(({ from, to, found, past, said, whys, out }) => {
         const words = `${past ?? said}, back to ${team[rowOf(to)].name}`
         return (
           <span
             key={`${from}>${to}`}
             className={`step-back-count${past ? ' edge-arc-past' : ''}`}
             style={{ top: out }}
-            title={words}
+            title={titled(words, whys)}
           >
             <span aria-hidden>{found}</span>
             <span className="visually-hidden">{words}</span>
@@ -125,7 +136,7 @@ const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
 
 /** One that was on the step and works on another now: what it did here stays. */
 const GoneRow = ({ one }: { one: Gone }) => (
-  <span className="step-try" title={`${one.line || 'No word of it'}. Went on with step ${one.to}`}>
+  <span className="step-try" title={titled(`${one.line || 'No word of it'}. Went on with step ${one.to}`, one.whys)}>
     <Robot size={12} aria-hidden />
     <span className="step-gone-name">{one.name}</span>
     <span className="step-gone">
@@ -192,7 +203,7 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
 }
 
 /** When all of it is done, as the Orchestrator said it, and what it says showed each. */
-export function GoalNode({ data: { points, over } }: NodeProps<Node<GoalData & Record<string, unknown>>>) {
+export function GoalNode({ data: { points, over, found } }: NodeProps<Node<GoalData & Record<string, unknown>>>) {
   return (
     <div className={`plan-goal${over ? '' : ' plan-goal-open'}`}>
       <Doors />
@@ -209,6 +220,7 @@ export function GoalNode({ data: { points, over } }: NodeProps<Node<GoalData & R
           </li>
         ))}
       </ul>
+      <FoundList rows={found} />
       <small>In the Orchestrator’s words: KOLONİ did not measure it.</small>
     </div>
   )

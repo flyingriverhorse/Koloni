@@ -7,12 +7,14 @@ import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'rea
 import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
 import { approvedPlan, isMeanwhile, isReplaced, unlisted } from './planText'
+import { foundUnder } from './foundUnder'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
 import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { Found } from '../agents/Found'
+import { FoundList } from '../agents/FoundList'
 import { SpawnRow } from '../agents/SpawnRow'
 import type {
   Agent,
@@ -1140,6 +1142,8 @@ export function MessageList({
         <InjectionWarning warning={w} agent={subAgents.has(w.agent_id ?? '') ? nameOf(w.agent_id) : undefined} />
       )),
     ]
+    const found = run ? foundUnder(state, run) : []
+    if (found.length) cards.push(['found', <FoundList rows={found} />])
     if (run?.plan_turn || run?.plan) {
       // (A later turn has started: as the server holds, it can only be turned down.)
       cards.push([

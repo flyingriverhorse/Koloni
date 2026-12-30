@@ -296,14 +296,14 @@ test('what the Orchestrator said became of a finding goes before what the record
   const back = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'message']]))
   const [coder] = back(mended(finding(), 'Coder'), mended(idea, 'Coder'), finding(), idea)
   expect(coder).toMatchObject({ to: 'Coder', active: true })
-  expect(onTheWay([coder], false).said).toBe('2 of 4 mended')
-  expect(onTheWay([coder], true)).toMatchObject({ said: '2 mended, 2 not answered', look: 'unsaid' })
+  expect(onTheWay([coder], false).said).toBe('4 findings: 2 mended, 2 being mended')
+  expect(onTheWay([coder], true)).toMatchObject({ said: '4 findings: 2 mended, 2 open', look: 'open' })
   // Nothing left to do: none of it is on its way.
   expect(back(mended(finding(), 'Coder'), left)).toMatchObject([{ over: true, active: false }])
   // Sent to the Coder, and mended by the Orchestrator all the same: each has its own.
   expect(back(finding(), mended()).map(one => [one.to, onTheWay([one], false).said])).toEqual([
     ['Coder', '1 finding'],
-    ['w', '1 finding, mended'],
+    ['w', '1 mended'],
   ])
   // Left alone, and nothing changed: no line.
   expect(handOns(base([left], []))).toEqual([])
@@ -322,17 +322,17 @@ test('handed on with a task, or opened for it without: only what that agent mend
     ).map(lineOf)
   expect(handedOn(finding(), mended())).toEqual([
     ['Coder', '1 finding'],
-    ['w', '1 finding, mended'],
+    ['w', '1 mended'],
   ])
   expect(handedOn(mended(finding(), 'Coder'), mended())).toEqual([
-    ['Coder', '1 finding, mended'],
-    ['w', '1 finding, mended'],
+    ['Coder', '1 mended'],
+    ['w', '1 mended'],
   ])
-  expect(handedOn(mended(), mended())).toEqual([['w', '2 findings, all mended']])
+  expect(handedOn(mended(), mended())).toEqual([['w', '2 mended']])
   // A new one, its task in the Orchestrator's own words: a line once it is said to have mended some.
   const opened = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'task']])).map(lineOf)
   expect(opened(finding(), finding())).toEqual([])
-  expect(opened(mended(finding(), 'Coder'), finding())).toEqual([['Coder', '1 finding, mended']])
+  expect(opened(mended(finding(), 'Coder'), finding())).toEqual([['Coder', '1 mended']])
 })
 
 test('one the finder wrote down for its own role is counted on the line as in its box, and draws none itself', () => {

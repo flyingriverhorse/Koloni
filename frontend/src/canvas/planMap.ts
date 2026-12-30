@@ -16,7 +16,7 @@ import {
   statusOf,
   wantsSecret,
 } from './deriveGraph'
-import { type Look, looksOf, looksSaid } from '../agents/foundLooks'
+import { type FoundRow, type Look, foundFor, looksOf, looksSaid } from '../agents/foundLooks'
 import {
   type Finding,
   type FoundLook,
@@ -52,7 +52,7 @@ export interface Try {
 /** What went back from one box to another, how it stands, and what is said of it: `said` while it is on its way; `past`: it is
  *  over, and how many it was, round by round. */
 export type Back = Pick<HandOn, 'from' | 'to' | 'found' | 'active'> & Words
-type Words = { past?: string; said?: string; look: FoundLook }
+type Words = { past?: string; said?: string; look: FoundLook; whys?: string }
 
 /** An agent of a step: a box of its own, hanging under the step's. */
 export interface Worker {
@@ -67,6 +67,8 @@ export interface Worker {
   /** How what it found stands, where `line` says that; and all its looks, where there was more than one. */
   found?: FoundLook
   looks?: string
+  /** Why some of it was left. */
+  whys?: string
   /** How deep it hangs under another of them, which opened it: 0, the Orchestrator opened it. */
   under: number
 }
@@ -101,6 +103,8 @@ export interface GoalData {
   points: PlanPoint[]
   /** Every step is done: a point not met was not shown. */
   over: boolean
+  /** What was found on the way and what became of it, once the answer is over. */
+  found: FoundRow[]
 }
 
 type Step = PlanRow & { n: number }
@@ -291,17 +295,24 @@ function together({ state, runs }: Reading, all: HandOn[]): Pick<Back, 'found' |
       found[i],
     ),
   )
-  const { look, words } = pastState(state, all)
-  return { found: found[0], active: false, look, past: said.length < 2 && look === 'unsaid' ? words : roundsSaid(said) }
+  const { look, whys } = pastState(state, all)
+  const isOpen = said.length < 2 && look === 'open'
+  const past = isOpen
+    ? foundShort(
+        rounds[0].flatMap(one => one.which),
+        { over: true },
+      )
+    : roundsSaid(said)
+  return { found: found[0], active: false, look, past, whys }
 }
 
-const WORST: FoundLook[] = ['open', 'mending', 'unsaid', 'quiet', 'done']
+const WORST: FoundLook[] = ['open', 'mending', 'quiet', 'left', 'done']
 
 /** How what went back and is over stands: as the newest look of those that found it does, if not all of it was dealt with. */
 function pastState(state: ConvState, all: HandOn[]) {
   const which = all.flatMap(one => one.which)
   const own = foundState(which, { over: true })
-  if (own.look === 'done') return own
+  if (own.look === 'done' || own.look === 'left') return own
   const finders = state.agents.filter(agent => all.some(one => one.from === agent.id))
   const looks = finders.flatMap(agent => foundBox(state, agent)?.look ?? [])
   return { ...own, look: WORST.find(one => looks.includes(one)) ?? own.look }
@@ -412,19 +423,22 @@ const roundName = (back: number) => (ROUNDS[back - 1] ? `${ROUNDS[back - 1]} rou
  *  words. */
 function lookSaid(findings: Finding[], must = findings.filter(mustChange).length): number | string {
   if (!findings.length || (must && !findings.some(one => one.became))) return must
-  return foundShort(findings, { aside: '' })
+  return foundShort(findings)
 }
 
 /** How what an agent found stands; `looks`: look by look, where there was more than one. Null: it said nothing of findings. */
-function foundBox(state: ConvState, agent: Agent): { look: FoundLook; line: string; looks?: string } | null {
+function foundBox(
+  state: ConvState,
+  agent: Agent,
+): { look: FoundLook; line: string; looks?: string; whys?: string } | null {
   const all: Look[] = lineOf({ state }, agent)
     .reverse()
     .flatMap(one => looksOf(state, one))
   if (!all.length) return null
-  const { look, words: line } = looksSaid(all)
-  if (all.length < 2 || !all.some(one => one.findings.length)) return { look, line }
+  const { look, words: line, whys } = looksSaid(all)
+  if (all.length < 2 || !all.some(one => one.findings.length)) return { look, line, whys }
   const looks = `Looked ${all.length} times: ${roundsSaid(all.map(one => lookSaid(one.findings)))}`
-  return { look, line, looks }
+  return { look, line, looks, whys }
 }
 
 /** How what these found last stands, as one; null: none said anything of findings. */
@@ -645,7 +659,12 @@ function asWorker(of: Reading, agent: Agent, under: number): Worker {
     since: agent.started_at,
     until: works ? null : agent.ended_at,
     line,
-    ...(found && [found.line, looksAgain(of, agent)].includes(line) && { found: found.look, looks: found.looks }),
+    ...(found &&
+      [found.line, looksAgain(of, agent)].includes(line) && {
+        found: found.look,
+        looks: found.looks,
+        whys: found.whys,
+      }),
     under,
     look: asks ? 'asks' : works ? 'run' : over ? 'done' : 'lost',
   }
@@ -790,8 +809,9 @@ function withMap(graph: Graph, of: Reading): Graph {
   }))
   const boxes = steps.map(step => step.data as StepData)
   const { points } = of.list
+  const done = { points, over: isOver(of, boxes), found: foundFor(of.state, of.runs) }
   const goal: GraphNode[] = points.length
-    ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data: { points, over: isOver(of, boxes) } }]
+    ? [{ id: `goal:${head}`, kind: 'goal', runId: head, refId: head, data: done }]
     : []
   const loose = nested(of, of.loose)
   const beside = [

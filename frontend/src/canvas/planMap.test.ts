@@ -626,9 +626,11 @@ test('a round that is over stays on the finished map: a quiet line, round by rou
 })
 
 test('ideas the Orchestrator says it mended: a quiet line to its box, how many of all, and the finder’s box says it too', () => {
-  const four = ['step:w:2', 'agent:w', '3 of 4 mended', false]
+  const four = ['step:w:2', 'agent:w', '4 suggestions: 3 mended, 1 open', false]
   expect(went(notes())).toEqual([four])
-  expect(mapOf(notes()).box(2).team[0].looks).toBe('Looked 2 times: 3 of 4 mended, then 2 suggestions')
+  expect(mapOf(notes()).box(2).team[0].looks).toBe(
+    'Looked 2 times: 4 suggestions: 3 mended, 1 open, then 2 suggestions',
+  )
   // Its word is enough: a change its CLI made is not always on record - nor is the step's tick in its way.
   expect(went(notes(undefined, { fileChanges: [] }))).toEqual([four])
   // Not said: suggestions have no line, and nothing is guessed.
@@ -638,14 +640,15 @@ test('ideas the Orchestrator says it mended: a quiet line to its box, how many o
 })
 
 test('looked at again in a step and an answer of its own: each round has its line, as the boxes and the chat count it', () => {
-  const [first, then] = ['6 mended, 7 left', '1 mended']
+  const [first, then] = ['13 findings: 6 mended, 7 left', '1 mended']
+  const whole = `${first} on purpose`
   const both = lookedAnew()
   const lineOf = (n: number) => mapOf(both).box(n).team[0].line
   expect(went(both)).toEqual([
     ['step:w:2', 'agent:y', first, false],
     ['step:w:4', 'agent:y', then, false],
   ])
-  expect([lineOf(2), lineOf(4)]).toEqual([first, '7 mended, 7 left · looked 2 times'])
+  expect([lineOf(2), lineOf(4)]).toEqual([whole, '14 findings: 7 mended, 7 left on purpose · looked 2 times'])
   expect(mapOf(both).box(4).team[0].looks).toBe(`Looked 2 times: ${first}, then ${then}`)
   // (The chat and the agent's panel are both `Found`.)
   const inChat = (id: string) =>
@@ -653,7 +656,7 @@ test('looked at again in a step and an answer of its own: each round has its lin
       both,
       both.agents.find(one => one.id === id)!,
     ).map(one => foundState(one.findings, one).words)
-  expect([inChat('Tester'), inChat('Tester b')]).toEqual([[first], ['1 suggestion, mended']])
+  expect([inChat('Tester'), inChat('Tester b')]).toEqual([[whole], ['1 suggestion, mended']])
   // All of both said to be mended, in one call after the second.
   const done = { by: 'Orchestrator', became: 'mended' as const, why: null }
   const all = (findings: Agent['findings']) => findings?.map(one => ({ ...one, ...done })) ?? null
@@ -679,10 +682,14 @@ test('what must change is red till the Orchestrator says that it is done: then h
   const said = (...which: ReturnType<typeof finding>[]) => went(mendsItself([], { reviewer: { findings: which } }))
   const [must, idea] = [finding(), finding('Coder', false)]
   expect(said(must, must, idea)).toEqual([['step:w:2', 'agent:w', '2 findings', true]])
-  expect(said(mended(must), must, idea)).toEqual([['step:w:2', 'agent:w', '1 of 3 mended', true]])
-  expect(said(mended(must), mended(must), idea)).toEqual([['step:w:2', 'agent:w', '2 of 3 mended', false]])
+  expect(said(mended(must), must, idea)).toEqual([
+    ['step:w:2', 'agent:w', '3 findings: 1 mended, 2 being mended', true],
+  ])
+  expect(said(mended(must), mended(must), idea)).toEqual([
+    ['step:w:2', 'agent:w', '3 findings: 2 mended, 1 open', false],
+  ])
   expect(mapOf(mendsItself([], { reviewer: { findings: [mended(must), idea] } })).box(2).team[0].line).toBe(
-    '1 of 2 mended',
+    '2 findings: 1 mended, 1 open',
   )
 })
 

@@ -69,7 +69,10 @@ export const isMap = (nodes: GraphNode[]) => nodes.some(node => node.kind === 's
 export function mapSize(node: GraphNode): Size {
   if (node.size) return node.size
   if (node.kind === 'goal') {
-    return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
+    const { points, found } = node.data as GoalData
+    const open = found.filter(one => one.look !== 'done').length
+    const list = found.length && 22 + open * 40 + (open < found.length ? 22 : 0)
+    return { width: GOAL_W, height: 44 + Math.ceil(points.length / 2) * 38 + list }
   }
   const { name, said, tries, more, gone } = node.data as StepData
   const lines = (text: string, most: number, at = 2) => Math.min(at, Math.ceil(text.length / most))

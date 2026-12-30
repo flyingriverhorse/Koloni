@@ -1,5 +1,13 @@
 import { ORCHESTRATOR } from '../agents/agentStatus'
-import { type Finding, type FoundLook, foundState, isMended, mustChange, plural } from '../agents/foundWords'
+import {
+  type Finding,
+  type FoundLook,
+  foundShort,
+  foundState,
+  isMended,
+  mustChange,
+  plural,
+} from '../agents/foundWords'
 import type { Agent, FileChange } from '../api/types'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { MADE } from '../chat/toolRuns'
@@ -66,13 +74,17 @@ const isOver = (which: Finding[]) => which.some(one => one.became) && !which.som
 
 /** How many must change of what a line carries on its way, and what it says: that, and once something was said of them how far
  *  their mending is; `over`: so is the request, and nobody goes on with them. */
-export function onTheWay(all: HandOn[], over: boolean): { found: number; said: string; look: FoundLook } {
+export function onTheWay(
+  all: HandOn[],
+  over: boolean,
+): { found: number; said: string; look: FoundLook; whys?: string } {
   const which = all.flatMap(one => one.which)
   const found = all.reduce((sum, one) => sum + one.found, 0)
   if (!over && !which.some(one => one.became)) return { found, said: plural(found, 'finding'), look: 'mending' }
-  if (!which.length) return { found, said: `${found} not answered`, look: 'unsaid' }
-  const { look, words } = foundState(which, { on: new Set(which), over })
-  return { found, said: words, look }
+  if (!which.length) return { found, said: `${plural(found, 'finding')}, ${found > 1 ? 'all ' : ''}open`, look: 'open' }
+  const stand = { on: new Set(which), over }
+  const { look, whys } = foundState(which, stand)
+  return { found, said: foundShort(which, stand), look, whys }
 }
 
 /** The agents one goes on from, answer by answer. */

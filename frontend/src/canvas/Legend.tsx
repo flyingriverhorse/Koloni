@@ -52,10 +52,10 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
 
 /** What the mark beside findings says, here and in the chat. */
 const FOUND: [look: FoundLook, what: string][] = [
-  ['open', 'Must change, and nobody is on it yet'],
-  ['mending', 'Being mended now: “1 of 3 mended”'],
-  ['done', 'Dealt with: mended, or left with a reason. Or nothing was found'],
-  ['unsaid', 'The work is over, and nothing was said about some'],
+  ['open', 'Must change, and nobody is on it, or has said a word about it'],
+  ['mending', 'Being mended now'],
+  ['done', 'All of it is mended. Or nothing was found'],
+  ['left', 'Settled, and some of it left on purpose: “3 findings: 1 mended, 2 left on purpose”'],
   ['quiet', 'Only suggestions are open, or a later look goes on with it'],
 ]
 

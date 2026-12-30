@@ -2162,8 +2162,7 @@ fieldset.choice > label .choice-note {
   color: var(--del);
 }
 
-.found-is-mending,
-.found-is-unsaid {
+.found-is-mending {
   color: var(--accent);
 }
 
@@ -2171,6 +2170,7 @@ fieldset.choice > label .choice-note {
   color: var(--ok);
 }
 
+.found-is-left,
 .found-is-quiet {
   color: var(--muted);
 }
@@ -2229,6 +2229,17 @@ fieldset.choice > label .choice-note {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+/* All that was found on a job: under its answer, or at the foot of its map's last box. */
+.found-list {
+  margin: 8px 0;
+  font-size: var(--text-note);
+  cursor: auto;
+}
+
+.found-list > b {
+  font-weight: var(--weight-strong);
 }
 
 .found-more {

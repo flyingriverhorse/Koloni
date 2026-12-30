@@ -46,7 +46,7 @@ test('under its row each look has its own list: what became of it, and once the 
   ])
   cleanup()
   chat(over(notes()))
-  const unsaid = 'x suggestion · not answered'
+  const unsaid = 'x suggestion · open'
   expect(lists()).toEqual([
     [MENDED, MENDED, MENDED, NEXT],
     [unsaid, unsaid],
@@ -55,7 +55,7 @@ test('under its row each look has its own list: what became of it, and once the 
   // An answer its agents' reports woke still works: it may say it yet.
   const woken = over(notes())
   chat({ ...woken, runs: [...woken.runs, run('x', 'running', { woken: true, woken_by: 'w' })] })
-  expect(screen.queryByText('not answered')).toBeNull()
+  expect(screen.queryByText(/· open/)).toBeNull()
 })
 
 test('found again at every look (dosya-31: 10, 9 and 10): only the newest says that nothing was said', () => {
@@ -66,7 +66,7 @@ test('found again at every look (dosya-31: 10, 9 and 10): only the newest says t
     ['Tester', 'w', 'reply', 'x', ten],
   )
   chat(over(notes(undefined, { channelMessages: looks })))
-  expect(lists().map(one => [...new Set(one)])).toEqual([[NEXT], [NEXT], ['x suggestion · not answered']])
+  expect(lists().map(one => [...new Set(one)])).toEqual([[NEXT], [NEXT], ['x suggestion · open']])
   expect(screen.getAllByRole('button', { name: /^Show \d more$/ })).toHaveLength(3)
   cleanup()
   // Gone on with in a later answer, where it looked again.
@@ -88,7 +88,7 @@ test('why one is left, who else mended one, and more than five lines behind a bu
   ]
   const state = notes(undefined, { channelMessages: handed(['Tester', 'w', 'report', 'Seven.', found]) })
   chat(state)
-  expect(lists()).toEqual([['x mended by Coder 2', 'x left: You decide.', 'x left', 'x ', 'x ']])
+  expect(lists()).toEqual([['x mended by Coder 2', 'x left on purpose: You decide.', 'x left on purpose', 'x ', 'x ']])
   fireEvent.click(screen.getByRole('button', { name: 'Show 2 more', expanded: false }))
   expect(lists()[0]).toHaveLength(7)
   fireEvent.click(screen.getByRole('button', { name: 'Show less', expanded: true }))
@@ -114,7 +114,7 @@ test('its panel says the same of each, with its kind and its role; one of an old
   const state = over(notes())
   render(<Report state={state} agent={{ ...tester(state), report: 'Two more.' }} />)
   expect(lists()[0][0]).toBe('x (code, suggestion) → no role named · mended by Orchestrator')
-  expect(lists()[1]).toEqual(Array(2).fill('x (code, suggestion) → no role named · not answered'))
+  expect(lists()[1]).toEqual(Array(2).fill('x (code, suggestion) → no role named · open'))
   cleanup()
   const old = { ...state, channelMessages: [] }
   render(<Report state={old} agent={{ ...tester(state), report: 'Two more.' }} />)
@@ -136,9 +136,9 @@ test('the answer over, one line says how all of it stands, and opens; at work th
   const six = Array.from({ length: 6 }, () => mended())
   expect(line(looks(six, [mended(), mended()], []))).toBe('Dealt with: Tester: all 8 mended · looked 3 times')
   expect(line(looks([mended(), mended()]))).toBe('Dealt with: Tester: 2 findings, all mended')
-  expect(line(looks([mended(), left]))).toBe('Dealt with: Tester: 1 mended, 1 left')
+  expect(line(looks([mended(), left]))).toBe('Left on purpose: Tester: 2 findings: 1 mended, 1 left on purpose')
   expect(line(looks([mended()], [mended(), finding()]))).toBe(
-    'Not answered: Tester: 1 mended, 1 not answered · looked 2 times',
+    'To be mended: Tester: 2 findings: 1 mended, 1 open · looked 2 times',
   )
   expect(line(looks([finding()], []))).toBe('Dealt with: Tester: no findings · looked 2 times')
   cleanup()
@@ -169,17 +169,28 @@ test('how a look stands is seen at its head and at each finding, and moves on wi
   }
   const three = () => [finding(), finding(), finding()]
   const [open, being, done] = ['To be mended', 'Being mended', 'Dealt with']
+  const kept = 'Left on purpose'
   expect(says(three(), false)).toEqual([`${open}: 3 findings`, open, open, open])
   // The Orchestrator changed a file since: KOLONİ knows that of itself.
   expect(says(three(), true)).toEqual([`${being}: 3 findings`, being, being, being])
-  expect(says([mended(), finding(), finding()], true)).toEqual([`${being}: 1 of 3 mended`, done, being, being])
-  expect(says([mended(), mended(), mended()], true)).toEqual([`${done}: 3 findings, all mended`, done, done, done])
-  expect(says([mended(), mended(), left], true)).toEqual([`${done}: 2 mended, 1 left`, done, done, done])
-  const unsaid = 'Not answered'
-  expect(says([mended(), finding(), finding()], true, true)).toEqual([
-    `${unsaid}: 1 mended, 2 not answered`,
+  expect(says([mended(), finding(), finding()], true)).toEqual([
+    `${being}: 3 findings: 1 mended, 2 being mended`,
     done,
-    unsaid,
-    unsaid,
+    being,
+    being,
+  ])
+  expect(says([mended(), mended(), mended()], true)).toEqual([`${done}: 3 findings, all mended`, done, done, done])
+  expect(says([mended(), mended(), left], true)).toEqual([
+    `${kept}: 3 findings: 2 mended, 1 left on purpose`,
+    done,
+    done,
+    kept,
+  ])
+  // All is over, and nobody said a word of two: they are the ones to look at.
+  expect(says([mended(), finding(), finding()], true, true)).toEqual([
+    `${open}: 3 findings: 1 mended, 2 open`,
+    done,
+    open,
+    open,
   ])
 })

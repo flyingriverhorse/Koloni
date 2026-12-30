@@ -472,6 +472,10 @@ button.shared-row:hover,
   pointer-events: none;
 }
 
+.edge-arc[title] {
+  pointer-events: auto;
+}
+
 /* (So that its first number does not stand alone beside the mark.) */
 .edge-arc .found-mark {
   margin-right: 2px;
@@ -2004,6 +2008,11 @@ button.plan-step:hover {
   overflow-wrap: anywhere;
 }
 
+/* (So that what became of what it found has room: "3 findings: 1 mended, 2 left on purpose".) */
+.step-agent .step-found {
+  font-size: var(--text-meta);
+}
+
 .step-agent-run {
   border-color: var(--accent);
 }
@@ -2032,7 +2041,7 @@ button.plan-step:hover {
 }
 
 .plan-step-wait .step-name,
-.plan-goal-open li {
+.plan-goal-open > ul > li {
   color: var(--muted);
 }
 
@@ -2124,22 +2133,22 @@ button.plan-step:hover {
   }
 }
 
-.plan-goal li {
+.plan-goal > ul > li {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
   gap: 7px;
   overflow-wrap: anywhere;
 }
 
-.plan-goal li > svg {
+.plan-goal > ul > li > svg {
   margin-top: 3px;
 }
 
-.plan-goal li.plan-met {
+.plan-goal > ul > li.plan-met {
   color: var(--text);
 }
 
-.plan-goal li.plan-unmet {
+.plan-goal > ul > li.plan-unmet {
   color: var(--warn);
 }
 

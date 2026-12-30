@@ -95,7 +95,10 @@ test('what it found has its mark before its state’s words; found nothing, the 
   expect(found('open', '2 findings → Coder')).toEqual(['To be mended', 'Done · 2 findings → Coder'])
   expect(found('mending', '1 of 2 mended → Coder')).toEqual(['Being mended', 'Done · 1 of 2 mended → Coder'])
   expect(found('done', '2 findings, all mended')).toEqual(['Dealt with', 'Done · 2 findings, all mended'])
-  expect(found('unsaid', '2 not answered')).toEqual(['Not answered', 'Done · 2 not answered'])
+  // (The box has room for what became of them; the whole stands under the pointer.)
+  const kept = '3 findings: 1 mended, 2 left on purpose'
+  expect(found('left', kept)).toEqual(['Left on purpose', 'Done · 1 mended, 2 left'])
+  expect(screen.getByTitle(`Done · ${kept}`)).toBeInTheDocument()
   expect(found('done', 'no findings')).toEqual(['Dealt with', 'Done ✓'])
 })
 

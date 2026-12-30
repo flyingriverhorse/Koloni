@@ -1,5 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
+import type { Finding } from '../agents/foundWords'
+import type { ChannelMessage } from '../api/types'
+import { deriveGraph } from '../canvas/deriveGraph'
+import { type GoalData, withPlanMaps } from '../canvas/planMap'
+import type { ConvState } from '../state/applyEvent'
 import { CommandRow } from '../commands/CommandRow'
 import { agent, assistantMessage, command, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
@@ -98,4 +103,71 @@ test.each([
   expect(line.closest('details')).not.toHaveAttribute('open')
   expect(container.querySelector('details.turn-steps')).not.toBeNull()
   expect(container.querySelector('details.turn-steps')).not.toContainElement(line)
+})
+
+/** "Kitap ödünç": one mended, two left; "Harbour boat": three looks, six and two mended, then nothing found. */
+const job = (looks: Finding[][], steps?: object) => {
+  const said = (findings: Finding[], i: number): ChannelMessage => ({
+    ...{ id: `c${i}`, run_id: 'r', from_agent_id: 'k', to_agent_id: 'r', content: 'x', findings },
+    ...{ kind: i ? 'reply' : 'report', created_at: `2026-12-30T10:0${i}:00Z` },
+  })
+  const tester = { id: 'k', name: 'Tester', role_name: 'Tester', parent_agent_id: 'r', depth: 1 }
+  const shows = toolCall('9', 'r', 'update_plan', 'succeeded', JSON.stringify(steps ?? {}), { message_id: 'm' })
+  return convState({
+    runs: [run('r', 'completed')],
+    agents: [agent('r', 'completed'), agent('r', 'completed', { ...tester, findings: looks.at(-1) })],
+    messages: [userMessage('r', 'go'), assistantMessage('m', 'r', 'I look.'), assistantMessage('z', 'r', 'Done.')],
+    toolCalls: steps ? [shows] : [],
+    channelMessages: looks.map(said),
+  })
+}
+const found = (what: string, became: Finding['became'] = null, why: string | null = null): Finding => ({
+  ...{ what, kind: 'code', role: null, blocking: true, became, why },
+  by: became === 'mended' ? 'Orchestrator' : null,
+})
+const list = (state: ConvState) => {
+  render(<MessageList state={state} onRemoveQueued={vi.fn()} onOpenChange={vi.fn()} onDecide={vi.fn()} />)
+  return screen.queryByRole('region', { name: 'What was found' })
+}
+
+test('what was found stands in a list under the answer: open first, then left and why, the mended ones in one line', () => {
+  const books = [
+    found('late', 'mended'),
+    found('no fines', 'left', 'you decide'),
+    found('no names'),
+    found('no log', 'left'),
+  ]
+  const its = list(job([books]))!
+  expect(its.closest('details')).toBeNull()
+  const lines = within(its).getAllByRole('listitem')
+  expect(lines.map(one => one.textContent)).toEqual([
+    'no namesTester · open',
+    'no finesTester · left on purpose: you decide',
+    'no logTester · left on purpose',
+    'lateTester · mended by Orchestrator',
+  ])
+  expect(lines[3].closest('details')).not.toHaveAttribute('open')
+  expect(within(its).getByText('1 mended')).toBeVisible()
+})
+
+test('three looks are one list, what an earlier one left open aside; nothing found, no list', () => {
+  const [six, two] = [6, 2].map(many => Array.from({ length: many }, (_, i) => found(`f${i}`, 'mended')))
+  expect(list(job([six, [...two, found('again')], []]))).toHaveTextContent(/^What was found8 mended/)
+  cleanup()
+  expect(list(job([[]]))).toBeNull()
+  cleanup()
+  // Still at work: under its agent's row alone.
+  const works = job([[found('late')]])
+  expect(list({ ...works, runs: [run('r', 'running')] })).toBeNull()
+})
+
+test('a job whose map says when all is done has the list there, and not in the chat', () => {
+  const steps = [1, 2, 3].map(id => ({ id, step: `Step ${id}`, status: 'completed' }))
+  const state = job([[found('late', 'left', 'you decide')]], { steps, done_when: [{ point: 'It runs', met: true }] })
+  expect(list(state)).toBeNull()
+  const goal = withPlanMaps(state, deriveGraph(state)).nodes.find(node => node.kind === 'goal')!.data as GoalData
+  expect(goal.found.map(one => [one.one.what, one.became])).toEqual([['late', 'left on purpose: you decide']])
+  cleanup()
+  // Steps, and no box that says when it is done.
+  expect(list(job([[found('late')]], { steps }))).not.toBeNull()
 })

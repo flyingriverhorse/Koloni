@@ -195,17 +195,23 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 Under the row of an agent that looked at the work (a Tester, a Reviewer, a Security reviewer) stands a short list of what it
 found, a line each. When it looks again, that look has a list of its own under the first. A look with more than five has the
 rest behind **Show more**. Once the answer is over, one line stands there in place of the lists, such as
-"Tester: all 8 mended · looked 3 times". Press it to open them. The agent's report, in the Inspector and in its window, says the same.
+"Tester: all 8 mended · looked 3 times" or "Tester: 3 findings: 1 mended, 2 left on purpose". Press it to open them. The agent's report, in the Inspector and in its window, says the same.
+
+Once the answer is over, **What was found** lists all of it in one place, a line for each finding and what became of it: what is still
+open first, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
+[map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. If nothing was found, there is no list.
 
 Over the list, beside each finding and on the canvas stands one mark, with the same meaning everywhere:
 
 | Mark | It means | Beside it, for example |
 |---|---|---|
-| Red, with an exclamation mark | It must change, and nobody is on it yet | "3 findings" |
-| Amber, turning | It is being mended now | "3 findings", then "1 of 3 mended" |
-| Green tick | All of it is dealt with: mended, or left with a reason. Or the agent looked and found nothing | "3 findings, all mended", "2 mended, 1 left", "No findings" |
-| Amber question mark, still | The work is over, and nothing was said about some | "2 not answered" |
+| Red, with an exclamation mark | It must change, and nobody is on it or has said a word about it | "3 findings", "3 findings: 1 mended, 2 open" |
+| Amber, turning | It is being mended now | "3 findings", then "3 findings: 1 mended, 2 being mended" |
+| Green tick | All of it is mended. Or the agent looked and found nothing | "3 findings, all mended", "No findings" |
+| Grey, with a minus | Nothing is open, and some of it was left on purpose | "3 findings: 1 mended, 2 left on purpose" |
 | Grey ring | Only suggestions are open, which are no fault, or the agent looked again since | "2 suggestions" |
+
+Where there is little room it says "2 left". Point at the count for why they were left.
 
 It changes while the work goes on. KOLONİ turns it amber by itself when the findings went to an agent, when the Orchestrator changed a
 file after the report, or while the agent looks again. The green tick needs the Orchestrator's word. It is told to give it as soon as one is
@@ -215,10 +221,10 @@ mended; where it keeps them for the end, the mark stays amber until then.
 |---|---|
 | **suggestion** | The work is not wrong without it |
 | "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
-| "left: …" | The Orchestrator left it as it is, and why |
+| "left on purpose: …" | The Orchestrator left it as it is, and why |
 | "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |
 | "being mended" | Somebody is on it now |
-| "not answered" | The answer is over, and the Orchestrator did not say what became of it |
+| "open" | The answer is over, and the Orchestrator did not say what became of it |
 
 This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
 [all of it is mended](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
@@ -334,8 +340,8 @@ starts does not move the canvas away from what you look at.
   that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
   says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, with what each
   round found: "2 findings, then 1". The box of the agent that looked says how that stands, then how often it looked: "1 finding · looked 2 times", with
-  each look under the pointer. Once the Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions
-  too: "3 of 4 mended".
+  each look under the pointer. Once the Orchestrator says which ones [are mended](#what-an-agent-found), both say what became of all of them,
+  suggestions too: "4 findings: 3 mended, 1 open".
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
@@ -381,7 +387,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   [the list](#the-steps-of-a-job).
 - **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
 - **It is done when** appears under the last step where the Orchestrator said what would show the job was done.
-  A point gets a tick only when it says what showed it.
+  A point gets a tick only when it says what showed it. Once the answer is over, [what was found](#what-an-agent-found) stands under the points.
 
 A step's name or line that is cut stands whole under the pointer. In a narrow window the canvas has a tab of its own, beside **Chat**.
 
