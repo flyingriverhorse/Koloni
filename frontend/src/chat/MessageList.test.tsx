@@ -1006,7 +1006,7 @@ test('a plan turn ends with its plan card; the decision goes with the turn it is
   )
   // a card under each plan turn, none under the other; the older one is past, with nothing to press
   expect(screen.getAllByText('Approve this plan?')).toHaveLength(1)
-  expect(screen.getAllByText(/A newer plan took this plan’s place/)).toHaveLength(1)
+  expect(screen.getAllByText(/A newer one took this plan’s place/)).toHaveLength(1)
   expect(screen.getAllByRole('button', { name: 'Reject' })).toHaveLength(1)
   expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
