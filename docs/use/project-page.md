@@ -131,5 +131,5 @@ sessions, its agents' worktrees, copies and usage, its memory, knowledge and To-
 a new, empty project.
 
 The delete is refused, and says why, while an answer or an agent is at work, a command it started still runs (a dev server, say), a
-kept copy waits for **Take in** or **Discard**, or its knowledge is learning. A finished branch on its **Merge** card does not stop
+kept copy waits for **Put it in** or **Throw it away**, or its knowledge is learning. A finished branch on its card does not stop
 it: the card goes with the chat, and the branch stays in git.

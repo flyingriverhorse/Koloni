@@ -417,6 +417,11 @@ BRIEF_PROMPT = (
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
     "a look of their own."
 )
+# When to stop mending: one rule, in HAND_ON_PROMPT and REVIEW_YOURS.
+LEAVE_ONLY = (
+    "Leave only a matter of taste, what goes beyond what was asked for (as a case neither a user "
+    "nor an attacker would meet), or the user's to decide"
+)
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
 REVIEW_TESTS_WHERE = (
@@ -435,17 +440,16 @@ REVIEW_YOURS = (
     "as a user would, also where the user only asks that somebody else look: tell it what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "
     "where both are worth it, open them in one reply. Then go "
-    "round until it holds: mend what they found that those it is made for, or someone misusing "
-    "it, could meet, small things too, see that it is in the project, and have the one who found "
-    "it look again (message_agent: it knows what it saw), unless the user wants it quick. What "
-    "takes a far-fetched case goes in your answer or on the To-do list, however it is marked. You "
-    "are through when nothing they could meet is wrong or unchecked, not after a number of looks. "
-    "A later look is at what was mended and what that touched: what it finds new beside what the "
-    "user asked for goes on the To-do list or in your answer. That starts no new look, nor does "
-    "an idea or a matter of taste. A fault that comes back twice, tell the user of. One you stop "
-    "before its report has checked nothing: open it again once what it looks at is ready. Say in "
-    "your answer what they found, what you did about it and what you left, in a sentence or two. "
-    "Either "
+    "round until it holds: mend what they found, small things too, see that it is in the project, "
+    "and have the one who found it look again (message_agent: it knows what it saw), unless the "
+    "user wants it quick. A later look is at what was mended and what that touched, and what it "
+    "finds is mended too. You are through when nothing is left to mend or to check, not after a "
+    f"number of looks. {LEAVE_ONLY}. A wish for something new beside the request goes in your "
+    "answer or on the To-do list and starts no new look. A fault that comes back twice, tell the "
+    "user of. One you stop before its report has checked nothing: open it again once what it looks "
+    "at is ready. Say in your answer what they "
+    "found and what you did about it, in a sentence, and each thing still open by name: with a "
+    "suggestion among it, never that they found no problems. Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "
     "branch the work is on in its task, and what was asked for, not what you think of the "
     "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
@@ -656,7 +660,7 @@ NOT_ON_BRANCH_AGAIN = (
 # One agent stopped - by the user from its box, or by the Orchestrator (stop_agent).
 STOPPED_BY = "stopped by {who}"
 YOU_STOPPED = (
-    "You stopped {name}. Its work so far is kept for your Take in; nothing of it is in the project."
+    "You stopped {name}. Its work so far is kept on its card; nothing of it is in the project."
 )
 # ...one on a git branch of its own, and one that worked in the project itself (git holding none).
 YOU_STOPPED_BRANCH = (

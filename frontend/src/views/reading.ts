@@ -79,7 +79,7 @@ async function readView(src: string): Promise<ProjectFile> {
  * such file yet (it is only in the agent's working copy), it is read there.
  */
 export function useFile({ projectId, path, branch, stamp }: Of, copy: string | null, on: boolean) {
-  const [read, setRead] = useState<ProjectFile | 'failed' | null>(null)
+  const [read, setRead] = useState<ProjectFile | 'failed' | 'gone' | null>(null)
   useEffect(() => {
     if (!on) return
     let gone = false
@@ -88,7 +88,7 @@ export function useFile({ projectId, path, branch, stamp }: Of, copy: string | n
       .catch(err => (copy ? readView(copy) : Promise.reject(err)))
       .then(
         file => !gone && setRead(file),
-        () => !gone && setRead('failed'),
+        err => !gone && setRead(errorText(err) === 'no such file' ? 'gone' : 'failed'),
       )
     return () => {
       gone = true

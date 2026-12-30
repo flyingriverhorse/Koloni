@@ -22,7 +22,7 @@ const ownTime = (run: Run) =>
 
 /** What of the turn is left for you, in words ('': nothing). */
 const leftOpen = (merges: number, serving: boolean) =>
-  [merges > 0 && 'changes to take in or discard', serving && 'a server running'].filter(Boolean).join(', ')
+  [merges > 0 && 'changes to put in or throw away', serving && 'a server running'].filter(Boolean).join(', ')
 
 /**
  * The questions the turn's agents put to you ('': none). Not KOLONİ's own cards (leave for a tool),

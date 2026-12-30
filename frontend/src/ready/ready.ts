@@ -38,10 +38,10 @@ const CARD_WORD: Record<Waiting['what'], string> = {
   question: 'Question',
   secret: 'Secret',
   plan: 'Plan',
-  merge: 'Take in',
+  merge: 'Work to put in',
 }
 
-export const kindWord = ({ row }: ReadyItem) => (row.kind === 'ready' ? 'Ready to take in' : CARD_WORD[row.what])
+export const kindWord = ({ row }: ReadyItem) => (row.kind === 'ready' ? 'Ready to put in' : CARD_WORD[row.what])
 
 /** Whether a chat of this project is shown under `scope` (`scopeOf`): null is every project; a plain chat is in none. */
 export const inScope = (projectId: string | null, scope: string | null): boolean =>

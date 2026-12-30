@@ -184,7 +184,7 @@ model's reading.
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
 A branch that holds a file named as a secret is the Orchestrator's to decide: `take_in` first tells it the names, and takes
-the work in when asked again. Your **Merge** and **Open pull request** say it too. No code keeps such work on its card, but for a
+the work in when asked again. Your **Put it in** and **Open pull request** say it too. No code keeps such work on its card, but for a
 file KOLONİ itself copied in for the agent.
 
 KOLONİ does not stop a model's own git command on the branch. `git merge koloni/coder-3f2a91` puts the file on your local

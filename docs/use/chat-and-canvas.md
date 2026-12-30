@@ -146,10 +146,12 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
   A question with a countdown stays in the conversation. Pick an option with keys 1–9 or type your answer and press **Submit**.
   Words you send with **Send now**
   [answer it too](talk-while-agents-work.md#a-question-waits-for-you).
-- **A finished agent's work** waits on its card, with the files it changed and each one's diff. **Merge** brings the
-  branch into yours as one commit; **Discard** deletes the branch. If the Orchestrator took the work in itself, the card
-  says **Taken in by the Orchestrator**
+- **A finished agent's work** waits on its card: "Put README.md into your folder?" **Look at it** shows its files,
+  each with its diff; **Put it in** brings them into your folder; **Throw it away** deletes them
   ([A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card)).
+- **Work that came in** is said at the end of the answer that brought it, by the Orchestrator or by you: "README.md went
+  into your folder. Coder wrote it: 1 new file, 7 lines.", with **Open** and **Undo**
+  ([what Undo does](workspace.md#once-it-is-in)).
 - **While agents work**, one line over the chat says so: "3 agents at work · 1 waits for you · ≈ 0.40 USD"
   ([The line over the chat](talk-while-agents-work.md#the-line-over-the-chat)).
 - **A link to a file of the project** opens it in a tab of the [Workspace](workspace.md#a-file), at its line where the link names one. A path outside the project
@@ -188,6 +190,24 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - **On the canvas** the same steps are [a map](#the-map-of-the-steps).
 - **Two requests at work**: the line above the message box is the newest one's.
 
+#### What an agent found, and what became of it { #what-an-agent-found }
+
+Under the row of an agent that looked at the work (a Tester, a Reviewer, a Security reviewer) stands a short list of what it
+found, a line each. When it looks again, that look has a list of its own under the first. A look with more than five has the
+rest behind **Show more**. The agent's report, in the Inspector and in its window, says the same.
+
+| It says | It means |
+|---|---|
+| **suggestion** | The work is not wrong without it |
+| "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
+| "left: …" | The Orchestrator left it as it is, and why |
+| "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |
+| "nothing said about it" | The answer is over, and the Orchestrator did not say what became of it |
+
+This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
+[all of it is mended](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
+An agent sent to look again in a later answer is given what it found before, by number.
+
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
 
 Under a sub-agent's report KOLONİ counts what the agent did from its own record, not from the agent's words: "read 4 files
@@ -206,10 +226,10 @@ sentence under the report names it.
 
 ### Taking work back
 
-KOLONİ has no Undo button for an answer. Taking work back is git's:
+There is no Undo for a whole answer. Taking work back is git's:
 
-- **Work an agent did** is one commit once it is merged. Say "take that back": the Orchestrator reverts that commit with
-  its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
+- **Work an agent did** is one commit once it is in. Press **Undo** on [its line](workspace.md#once-it-is-in), or say "take
+  that back": the Orchestrator reverts that commit with its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
 - **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Open the file in
   the [Workspace](workspace.md#a-file): **Put it back as it was**, under **More** (without git, over its lines), does so unless it was
   edited since.
@@ -225,7 +245,7 @@ done. The chat stays as it is. What commands did, and notes put in memory, are n
 
 **context 62%** in the top bar is how full the Orchestrator's context is, of its model's window. Click it: the panel says it
 for each agent. For an Orchestrator on an API model it has **Compact now**, which summarises the older part. A CLI compacts itself, or KOLONİ does it
-([which](../models/setup-cli.md#going-on-from-the-last-turn)). "context –" means that nothing was measured.
+([which](../models/setup-cli.md#going-on-from-the-last-turn)). It is not there while nothing was measured.
 
 ## Tabs above the canvas
 
@@ -296,7 +316,9 @@ starts does not move the canvas away from what you look at.
   counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
   looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
   that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
-  says so, such as "Looks again at 3 findings".
+  says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, with what each
+  round found: "2 findings, then 1". The box of the agent that looked says the same: "Looked 2 times: 2 findings, then 1". Once the
+  Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions too: "4 findings, 3 mended".
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
