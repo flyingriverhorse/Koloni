@@ -2,6 +2,7 @@
 (k-token), in the shapes measured on 22 Dec 2026 with one short turn of each real CLI."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -11,8 +12,9 @@ from app.agent import AgentRunner
 from app.api.usage import month_spend
 from app.db.models import Agent
 from app.db.settings_models import app_settings
-from app.llm.context_fill import last_fill, list_cost
+from app.llm.context_fill import claude_since, last_fill, list_cost, list_made
 from app.llm.model_native import CodexNativeClient
+from app.llm.model_session import SessionResult
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as claude_start
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
@@ -190,6 +192,42 @@ def test_claude_codes_context_and_its_own_amount_are_on_record_and_in_no_budget(
 def test_an_amount_not_said_to_be_by_list_prices_is_none(result):
     assert list_cost(result) is None
     assert list_cost(COST) == 0.00180781
+
+
+@pytest.mark.parametrize(
+    ("said", "spent", "cost", "kept"),
+    [
+        ((0.4, 4, 4), None, 0.4, (0.4, 4)),  # (a new session)
+        ((0.5, 9, 4), (0.4, 4), 0.1, (0.5, 9)),  # (it ran on, a sub-agent of its own writing too)
+        ((0.5, 4, 4), (0.4, 4), 0.5, (0.5, 4)),  # (it started again)
+        ((0.3, 9, 4), (0.4, 4), 0.3, (0.3, 9)),  # (so did this: never below nothing)
+        ((None, None, 4), (0.4, 4), None, (0.4, 4)),  # (unknown; the next is told from the last)
+        ((0.5, None, 4), (0.4, 4), None, (0.5, None)),
+        ((0.5, 9, None), (0.4, 4), None, (0.5, 9)),
+        # kept with no total, as before KOLONİ kept it: known only where nothing was written before
+        ((0.5, 9, 4), (), None, (0.5, 9)),
+        ((0.5, 4, 4), (), 0.5, (0.5, 4)),
+        ((0.5, 9, 4), (0.4, None), None, (0.5, 9)),
+    ],
+)
+def test_a_turn_costs_its_own_part_of_its_sessions_total_or_is_not_known(said, spent, cost, kept):
+    total, made, own = said
+    left = SessionResult(1, own, session={"id": "s"}, list_cost=total, list_made=(made, own))
+    names = ("list_cost", "made")
+    before = None if spent is None else dict(zip(names, spent, strict=False))
+    result = claude_since(left, before)
+    assert result.list_cost == (None if cost is None else pytest.approx(cost))
+    assert result.session == {"id": "s", "spent": dict(zip(names, kept, strict=True))}
+    # not kept (its turn outran a call): its cost is its own all the same
+    unkept = claude_since(replace(left, session=None), before)
+    assert (unkept.list_cost, unkept.session) == (result.list_cost, None)
+
+
+def test_the_tokens_behind_a_total_are_all_its_models_or_not_known():
+    models = {"m": {"outputTokens": 4}, "n": {"outputTokens": 3}}
+    assert list_made({"modelUsage": models}) == 7
+    assert list_made({"modelUsage": {**models, "o": {}}}) is None
+    assert list_made({}) is None
 
 
 @pytest.mark.anyio

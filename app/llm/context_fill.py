@@ -1,13 +1,19 @@
 """What a CLI says of itself beside its work: how full its context is (`_filled`; Claude Code is
-asked, `ask_fill` and `last_fill`), and what Claude Code says it cost (`list_cost`)."""
+asked, `ask_fill` and `last_fill`), and what Claude Code says it cost (`list_cost`; its run's own
+part of it: `claude_since`)."""
 
 import asyncio
 import contextlib
 import math
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from app.llm.model_cli import _dict, _events
 from app.llm.model_client import count_of
+
+if TYPE_CHECKING:
+    from app.llm.model_session import SessionResult
 
 Send = Callable[[dict], Awaitable[None]]
 OnItem = Callable[[str, dict], Awaitable[None]]
@@ -86,9 +92,10 @@ async def last_fill(
 
 
 def list_cost(result: dict) -> float | None:
-    """What Claude Code's result says its run cost, in USD at list prices - no money billed, most of
-    its users being on a plan. None where it says none, or does not say that each model's is by list
-    prices (`costBasis`): it fills an amount in for a local model too (measured on 2.1.311).
+    """What Claude Code's result says its session cost so far (its run's part: `claude_since`), in
+    USD at list prices - no money billed, most of its users being on a plan. None where it says
+    none, or does not say that each model's is by list prices (`costBasis`): it fills an amount in
+    for a local model too (measured on 2.1.311).
     Measured 22 Dec 2026: total_cost_usd 0.00180781, modelUsage[model].costBasis "list"."""
     said, models = result.get("total_cost_usd"), _dict(result.get("modelUsage")).values()
     if (
@@ -100,3 +107,38 @@ def list_cost(result: dict) -> float | None:
     ):
         return None
     return float(said)
+
+
+def list_made(result: dict) -> int | None:
+    """The output tokens behind `list_cost`: all its models wrote (`modelUsage`). None: not said."""
+    models = _dict(result.get("modelUsage")).values()
+    made = [count_of(_dict(one).get("outputTokens")) for one in models]
+    known = [one for one in made if one is not None]
+    return sum(known) if known and len(known) == len(made) else None
+
+
+def claude_since(result: "SessionResult", spent: dict | None) -> "SessionResult":
+    """A Claude Code turn with its own cost, and its session's total by its end kept with that
+    session ("spent") for its next turn. `spent`: what the session it went on in had kept so; None:
+    a new session, all of it this turn's.
+    Measured 31 Dec 2026: the total and `modelUsage` run on through a session, its later processes
+    too, while `usage` is each result's own. Seen live too: a total that started again in a session
+    gone on in. It ran on where the models wrote at least what they had by then besides what this
+    run did; else all of it is this turn's. Where that cannot be told (a session kept with no
+    total, before KOLONİ kept it) the cost is not known: None, never made up.
+    shortcut: a total that started again in a turn whose own sub-agents wrote more than the whole
+    session before is taken for one that ran on, and that turn's cost is too low by the kept total;
+    tell them apart by the id or a count of its own once Claude Code says one."""
+    cost, (made, own) = result.list_cost, result.list_made
+    total = {"list_cost": cost, "made": made}
+    if cost is None:
+        total = spent  # (the one before it stays, for the next turn to be told from)
+    elif spent is not None:
+        had, wrote = spent.get("list_cost"), spent.get("made")
+        before = None if made is None or own is None else made - own
+        if before is None or before > 0 and (had is None or wrote is None):
+            cost = None
+        elif had is not None and wrote is not None and before >= wrote and cost >= had:
+            cost -= had
+    session = {**result.session, "spent": total} if result.session and total else result.session
+    return replace(result, list_cost=cost, session=session)

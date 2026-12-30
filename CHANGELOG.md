@@ -136,6 +136,7 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
 - **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
 - **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
+- **Usage**: what Claude Code says an answer is worth at list prices is now that answer's own part. It was too high for an agent that goes on in its session, Native or as one session: each answer also held the worth of those before it. Where the part cannot be told, as in the first answer that goes on in a session from before this version, none is shown. Amounts already on record stay as they are ([docs](docs/money/usage.md#what-each-cli-says)).
 
 ### Removed
 

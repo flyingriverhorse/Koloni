@@ -411,6 +411,38 @@ def test_copilots_later_answer_counts_only_its_own_credits(chat):
     assert leads(chat)[-1].premium_requests == 1
 
 
+CLAUDE_BOTH_WAYS = pytest.mark.parametrize(
+    ("kind", "native"), [("claude", True), ("claude", False)]
+)
+
+
+def worth(chat, total: float, made: int) -> float | None:
+    """One more answer of Claude Code's that writes 4 tokens, whose result says `total` and `made`
+    for its session so far; what its Orchestrator is on record to have cost."""
+    models = {"claude-haiku-5-5": {"outputTokens": made, "costBasis": "list"}}
+    said = {"usage": {"input_tokens": 10, "output_tokens": 4}, "modelUsage": models}
+    chat.stand.plan(more_result={**said, "total_cost_usd": total})
+    chat("go on")
+    return leads(chat)[-1].list_cost
+
+
+@CLAUDE_BOTH_WAYS
+def test_claude_codes_later_answer_costs_only_its_own_part_of_its_sessions_total(chat):
+    # (The first answer's kept session has no total: as one kept before KOLONİ kept it. What its
+    # answers before cost is in this one, unknown how much.)
+    assert worth(chat, 0.36, 8) is None and chat.stand.resumed() == ID
+    # Measured 31 Dec 2026, over three processes of one session.
+    told = [(0.3806, 12), (0.40037, 16), (0.41949, 20), (0.43861, 24), (0.45772, 28)]
+    cost = [worth(chat, *one) for one in told]
+    assert cost == pytest.approx([0.0206, 0.01977, 0.01912, 0.01912, 0.01911])
+    # Its total started again (seen live, in a session gone on in): all of it is this answer's.
+    assert worth(chat, 0.149, 4) == pytest.approx(0.149)
+    assert worth(chat, 0.512, 8) == pytest.approx(0.363) and chat.stand.resumed() == ID
+    # A new session: all of it too.
+    chat("something else", new_topic=True)
+    assert chat.stand.resumed() is None and leads(chat)[-1].list_cost == pytest.approx(0.512)
+
+
 @EVERY
 def test_a_session_whose_turn_failed_is_not_gone_on_in(chat):
     ends = {"error": "boom"} if chat.stand.kind == "codex" else {"exit": 3, "stderr": "boom"}

@@ -26,7 +26,7 @@ it from there alone, else it ends with an error. "resumed_id": the id it says wh
 Each action is a model message of its own, unless it names one ("message": "m1"): the
 actions that name the same one are the pieces of one message.
 
-A script that runs to its end finishes with a normal result.
+A script that runs to its end finishes with a normal result ("more_result": what else it says).
 """
 
 import json
@@ -372,4 +372,4 @@ usage = plan.get(
     "usage", {"input_tokens": 300, "cache_read_input_tokens": 200, "output_tokens": 40}
 )
 done = {"type": "result", "is_error": False, "result": "done", **session}
-emit({**done, "usage": usage, "total_cost_usd": 1.0})
+emit({**done, "usage": usage, "total_cost_usd": 1.0, **plan.get("more_result", {})})

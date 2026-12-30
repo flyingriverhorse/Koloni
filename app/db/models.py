@@ -634,8 +634,8 @@ class Agent(Base):
     # "left_out": {name: why}} (`skills.split`). None: there were none, or from before this.
     skills: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The CLI session its last native turn left ({"id", "under"}: what it was
-    # started under, `ClaudeNativeClient._under`; Claude Code's - or Copilot's, with
-    # its "home" and what it has "spent" in all), for its next turn - or a later turn's
+    # started under, `ClaudeNativeClient._under`; with what it has "spent" in all, and
+    # Copilot's with its "home"), for its next turn - or a later turn's
     # lead going on from it - to resume with only what is new. None: none.
     cli_session: Mapped[dict | None] = mapped_column(JSON, default=None)
 
