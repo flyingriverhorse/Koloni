@@ -937,10 +937,9 @@ class CodexNativeClient(CliStepClient):
             # shortcut: the key is measured with `codex exec` (0.164.0: `CodexCliClient.DISABLED`),
             # not with this app-server; measure it before relying on it.
             *(("-c", "web_search='disabled'") if "search" in withheld else ()),
-            # And its apps (connectors: `codex_apps__github_fetch` read GitHub with no card) without
-            # either of KOLONİ's web tools. shortcut: the key is only known from Codex 0.164's list
-            # of features; an unknown one could refuse to start or be ignored - measure it.
-            *(("-c", "features.apps=false") if {"search", "fetch"} & set(withheld) else ()),
+            # Its apps (the ChatGPT account's connectors) off, as Claude Code's: one read GitHub
+            # unasked, one made a deck online, not in the project. Taken by 0.179.0, measured.
+            *("-c", "features.apps=false"),
             # Read-only for a role that may not run commands, no shell of its own at all:
             # its read-only sandbox keeps writes, not reads, and a command its own allow rules cover
             # runs unasked (0.172.0 asked of `Get-Content readme.txt` and of `.env` at "untrusted":

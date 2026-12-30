@@ -140,19 +140,9 @@ def test_codex_working_natively_has_its_own_search_off_only_while_switched_off(
     cid, run_id = codex_start(client, project_dir, provider)
     wait_run(client, cid, run_id)
     assert "web_search='disabled'" not in native_app.record()["argv"]
-    assert "features.apps=false" not in native_app.record()["argv"]
     switch(client, "web_search", False)
     native_app.rescript([{"say": "hi"}])
     cid, run_id = codex_start(client, project_dir, provider)
     wait_run(client, cid, run_id)
     argv = native_app.record()["argv"]
     assert argv[argv.index("web_search='disabled'") - 1] == "-c"
-    # B-185: its apps (connectors) too, with either web tool off
-    assert argv[argv.index("features.apps=false") - 1] == "-c"
-    switch(client, "web_search", True)
-    switch(client, "http_request", False)
-    native_app.rescript([{"say": "hi"}])
-    cid, run_id = codex_start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    argv = native_app.record()["argv"]
-    assert "features.apps=false" in argv and "web_search='disabled'" not in argv
