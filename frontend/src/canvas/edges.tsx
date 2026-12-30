@@ -49,9 +49,9 @@ const alone = () => () => {}
  * what it measures once drawn (`guess` before that; a transform does not change it): placing it does not change its size,
  * so it is measured again only where its words change.
  */
-function useChipAt(id: string, points: Pt[] | undefined, at: Pt, guess: number) {
+function useChipAt<T extends HTMLElement>(id: string, points: Pt[] | undefined, at: Pt, guess: number) {
   const { chips } = useContext(NodeActions)
-  const ref = useRef<HTMLButtonElement>(null)
+  const ref = useRef<T>(null)
   const [size, setSize] = useState({ width: guess, height: 24 })
   useLayoutEffect(() => {
     const [width, height] = [ref.current?.offsetWidth ?? 0, ref.current?.offsetHeight ?? 0]
@@ -86,7 +86,7 @@ function TalkLabel({
   words?: boolean
 }) {
   const { showTalk, hoverTalk } = useContext(NodeActions)
-  const { at, ref } = useChipAt(id, points, { x, y }, (words ? 100 : 44) + (data.colour ? 12 : 0))
+  const { at, ref } = useChipAt<HTMLButtonElement>(id, points, { x, y }, (words ? 100 : 44) + (data.colour ? 12 : 0))
   const mark =
     (on: boolean, byPointer = false) =>
     () =>
@@ -153,7 +153,7 @@ export function LaneEdge({
       {side && !data?.messages && <circle cx={side.x} cy={side.y} r={3} fill={style?.stroke} />}
       {data?.messages && <TalkLabel id={id} data={data} x={spot.x} y={spot.y} points={corners} />}
       {data?.findings !== undefined && (
-        <FindingsLabel data={data} x={x} y={y} from={sourcePosition} to={targetPosition} />
+        <FindingsLabel id={id} data={data} x={x} y={y} points={corners} from={sourcePosition} to={targetPosition} />
       )}
     </>
   )
@@ -279,19 +279,32 @@ function foundPath(ends: Ends, { points, way }: LineData): [string, number, numb
 const arrowOf = (marker: string | undefined, data: LineData | undefined) =>
   data?.turned ? { markerStart: marker } : { markerEnd: marker }
 
+const foundWords = ({ past, said, findings }: LineData) =>
+  past ?? said ?? `${findings} finding${findings === 1 ? '' : 's'}`
+
 /** How many findings a line carries, in its colour: on it - beside it where it runs straight from one box to the next, so
- *  that it is seen (slice 84d). */
-function FindingsLabel({ data, x, y, from, to }: { data: LineData; from: Position; to: Position } & Pt) {
+ *  that it is seen (slice 84d). On a map on its own line (`points`), over no other's and no box. */
+function FindingsLabel({
+  id,
+  data,
+  x,
+  y,
+  points,
+  from,
+  to,
+}: { id: string; data: LineData; points: Pt[]; from: Position; to: Position } & Pt) {
+  const { at, ref } = useChipAt<HTMLDivElement>(id, data.map ? points : undefined, { x, y }, 74)
   const across = from === Position.Left || from === Position.Right
   const beside = across ? '-50%, calc(-100% - 6px)' : '6px, -50%'
   const by = data.points || data.way || from === to ? '-50%, -50%' : beside
   return (
     <EdgeLabelRenderer>
       <div
+        ref={ref}
         className={`edge-arc nodrag nopan${data.past ? ' edge-arc-past' : ''}${data.faded ? ' edge-faded' : ''}`}
-        style={{ transform: `translate(${by}) translate(${x}px, ${y}px)` }}
+        style={{ transform: `translate(${by}) translate(${at.x}px, ${at.y}px)` }}
       >
-        {data.past ?? data.said ?? `${data.findings} finding${data.findings === 1 ? '' : 's'}`}
+        {foundWords(data)}
       </div>
       {data.to && <span className="visually-hidden">back to {data.to}</span>}
     </EdgeLabelRenderer>

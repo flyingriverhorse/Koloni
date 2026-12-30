@@ -51,6 +51,7 @@ import {
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
+import { stoodOn } from './planLayout'
 import { type StepData, withPlanMaps } from './planMap'
 import { GoalNode, StepNode } from './PlanNodes'
 import { StepPanel } from './StepPanel'
@@ -1069,6 +1070,7 @@ export function CanvasView({
   }
   // A box is as big as the layout made it; any other node is what was measured, or about a node's.
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
+  useLayoutEffect(() => chips.stand(stoodOn(graph.nodes, laid.positions, sizeOf)))
   const nodes: Node[] = graph.nodes.map(n => {
     const sized = auto.sizes[n.id]
     const placed = laid.positions[n.id] ?? { x: 0, y: 0 }

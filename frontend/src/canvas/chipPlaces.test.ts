@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { Position } from '@xyflow/react'
 import { type ChipLine, ChipBoard, chipPlaces, outerSpot, type Pt, pointsOf } from './chipPlaces'
+import type { GraphEdge } from './deriveGraph'
 import { lanePath } from './edges'
+import { type Direction, layoutGraph } from './layout'
+import { mapSize, stoodOn } from './planLayout'
+import { mapOf, planWork, row, shows, worker } from './planMap.fixtures'
 
 /** How far a point is from a line through its corners. */
 function off(points: Pt[], p: Pt): number {
@@ -154,4 +158,100 @@ test('two one under the other that talked: a bracket on their right, on no line 
     for (const other of boxes.slice(i + 1))
       expect(inside(b, { ...other, x: other.x - other.width / 2, y: other.y - other.height / 2 })).toBe(false)
   }
+})
+
+/** The findings lines of a plan's map as they are drawn, the words of each (74 px wide, as high as three rows), and the
+ *  boxes they may not cover. `after`: what each step waits for; `back`: from which step to which, 0 the Orchestrator. */
+function mapScene(after: number[][], back: [number, number][], direction: Direction, columns: number, stray = true) {
+  const rows = after.map((of, i) => row(i + 1, 'completed', { after: of }))
+  // (One of no step stands beside the Orchestrator: the line back to it runs further out than one to a step.)
+  const { nodes, edges } = mapOf(
+    planWork([shows(rows)], [worker('Coder', 1, 1, 2), ...(stray ? [worker('Scout', null, 1, 2)] : [])]),
+  )
+  const idOf = (n: number) => (n ? `step:w:${n}` : 'agent:w')
+  const found = back.map(([from, to]) => {
+    const [source, target] = [idOf(from), idOf(to)]
+    return { id: `findings:${source}>${target}`, source, target, findings: 3 } as GraphEdge
+  })
+  const { positions, sizes, trunks } = layoutGraph(nodes, [...edges, ...found], direction, columns)
+  const boxes = stoodOn(nodes, positions, id => {
+    const node = nodes.find(one => one.id === id)!
+    return sizes[id] ?? (/step|goal/.test(node.kind) ? mapSize(node) : { width: 220, height: 80 })
+  })
+  const ends = { sourceX: 0, sourceY: 0, sourcePosition: Right, targetX: 0, targetY: 0, targetPosition: Right }
+  const lines = found.map(({ id }) => {
+    const [path, x, y] = lanePath(ends, { findings: 3, map: true, points: trunks[id] })
+    return { id, points: pointsOf(path), at: { x, y }, width: 74, height: 48 }
+  })
+  return { boxes, lines }
+}
+const steps = (count: number) => Array.from({ length: count }, (_, i) => i + 1)
+const SHAPES: Record<string, (count: number) => number[][]> = {
+  'one after the other': count => steps(count).map(n => (n > 1 ? [n - 1] : [])),
+  'all but the last beside each other': count => steps(count).map(n => (n === count ? steps(count - 1) : [])),
+  'one, those that wait for it, and the last': count =>
+    steps(count).map(n => (n === 1 ? [] : n === count ? steps(count - 1).slice(1) : [1])),
+}
+
+describe('what the findings lines of a map say', () => {
+  test.each(Object.keys(SHAPES))(
+    'steps %s, 3 to 8 of them: two and three lines from one step, and into one - no words on others or on a box',
+    shape => {
+      for (const count of [3, 4, 5, 6, 7, 8])
+        for (const [direction, columns] of [
+          ['down', 1],
+          ['down', 3],
+          ['down', 5],
+          ['right', 5],
+        ] as [Direction, number][])
+          for (const back of [
+            [
+              [count, 1],
+              [count, 0],
+            ],
+            [
+              [count, 1],
+              [count, 2],
+              [count, 0],
+            ],
+            [
+              [count, 1],
+              [count - 1, 1],
+            ],
+            [
+              [count, 0],
+              [count - 1, 0],
+              [count - 1, 1],
+            ],
+          ] as [number, number][][]) {
+            const { boxes, lines } = mapScene(SHAPES[shape](count), back, direction, columns)
+            const places = chipPlaces(lines, boxes)
+            const what = `${count} steps, ${direction}, ${columns} in a row, ${JSON.stringify(back)}`
+            const words = lines.map(one => box(places[one.id], one))
+            for (const [i, a] of words.entries()) {
+              expect(off(lines[i].points, a), what).toBeLessThan(6) // (at a corner: on it, its line rounds it)
+              for (const b of words.slice(i + 1)) expect(meet(a, b), what).toBe(false)
+              for (const b of boxes) expect(meet(a, { x: b.x, y: b.y, w: b.width, h: b.height }), what).toBe(false)
+            }
+          }
+    },
+  )
+
+  test('two from one step: the further one says its words past where the other turns in, in any order', () => {
+    const { boxes, lines } = mapScene(
+      SHAPES['one after the other'](3),
+      [
+        [3, 1],
+        [3, 0],
+      ],
+      'down',
+      5,
+      false,
+    )
+    const [near, far] = lines
+    const places = chipPlaces(lines, boxes)
+    expect(places[near.id]).toEqual(near.at)
+    expect(places[far.id].y).toBeLessThan(near.points.at(-1)!.y)
+    expect(chipPlaces([...lines].reverse(), boxes)).toEqual(places)
+  })
 })
