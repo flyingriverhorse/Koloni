@@ -23,7 +23,7 @@ How to write an entry (every release looks the same):
 
 ### Added
 
-- **Chat**: in a chat with no folder you can say "make a folder on my desktop and build a page in it". The Orchestrator makes the folder, the chat moves there and your message goes on by itself; a folder that already holds something is opened only after your yes ([docs](docs/use/chat-and-canvas.md#a-folder-by-asking)).
+- **Chat**: in a chat with no folder you can say "make a folder on my desktop and build a page in it". The Orchestrator makes the folder, the chat moves there and your message goes on by itself; one that already holds something, or lies in a project or a repository, is opened only after your yes ([docs](docs/use/chat-and-canvas.md#a-folder-by-asking)).
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](docs/use/project-page.md#onboarding)).
 - **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](docs/use/plan-first.md#on-the-canvas)).
 - **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](docs/tools/skills.md#the-ready-skills)).

@@ -52,6 +52,13 @@ def test_browsing_lists_folders_only_with_what_each_one_is(client, tmp_path):
     assert found["shortcuts"]
 
 
+def test_the_desktop_shortcut_is_the_real_one(client, tmp_path, monkeypatch):
+    (tmp_path / "moved").mkdir()
+    monkeypatch.setattr("app.api.folders.desktop", lambda: tmp_path / "moved")
+    shortcuts = browse(client, tmp_path).json()["shortcuts"]
+    assert {"name": "Desktop", "path": str(tmp_path / "moved")} in shortcuts
+
+
 def test_a_place_kolonis_never_opens_is_shown_blocked_and_nothing_in_it_is_listed(client, tmp_path):
     home = Path.home()  # the test's (conftest): its .ssh is a place KOLONİ never opens
     (home / ".ssh").mkdir(parents=True)

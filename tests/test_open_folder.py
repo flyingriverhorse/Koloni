@@ -5,14 +5,26 @@ import asyncio
 import json
 import os
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
 
 from app.agent import open_folder
 from app.agent.ctx import Ctx
-from app.agent.open_folder import ASKED, HELD, NO, OPENED, YES
+from app.agent.open_folder import (
+    APPS_OWN,
+    ASKED,
+    BY_ITSELF,
+    HELD,
+    HOLDS,
+    IN_GIT,
+    IN_PROJECT,
+    NO,
+    OPENED,
+    YES,
+)
 from app.api import conversations, projects
 from app.db.models import Attachment, Message, Project, Run
 from app.toolbox.tools import ToolError
@@ -36,6 +48,12 @@ from tests.test_spec_and_plan import WAYS
 
 ASK = "make a folder on my desktop and build a repair shop page in it"
 WRITE = step(call("write_file", {"path": "index.html", "content": "<h1>Hi</h1>\n"}, "w"))
+
+
+@pytest.fixture(autouse=True)
+def the_tests_folder_is_no_apps(monkeypatch):
+    """Windows' temporary folder, where the tests' are, is in AppData."""
+    monkeypatch.setattr(open_folder, "APPS_OWN", APPS_OWN - {"appdata"})
 
 
 @pytest.fixture
@@ -131,7 +149,7 @@ def test_a_folder_that_holds_files_waits_for_the_users_yes(make_client, desk, le
     cid = plain(client, permission_mode=level)
     say(client, cid, ASK)
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    assert question["question"] == ASKED.format(path=desk / "shop")
+    assert question["question"] == ASKED.format(path=desk / "shop", why=HOLDS)
     assert question["options"] == [YES, NO]
     assert root_of(client, cid) is None
     assert answer_next(client, cid, YES).status_code == 200
@@ -190,7 +208,9 @@ def test_a_yes_is_for_the_folder_on_the_card_alone(make_client, wait_run, desk):
     cid = plain(client)
     run_id = say(client, cid, ASK)
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    assert question["question"] == ASKED.format(path=desk / "one")  # (where it really leads)
+    assert question["question"] == ASKED.format(
+        path=desk / "one", why=HOLDS
+    )  # (where it really leads)
     os.rmdir(link) if sys.platform == "win32" else link.unlink()
     linked(link, desk / "two")
     answer_next(client, cid, YES)
@@ -199,7 +219,7 @@ def test_a_yes_is_for_the_folder_on_the_card_alone(make_client, wait_run, desk):
         asked = snap_of(client, cid)["questions"]
         return asked[1:] and asked[1]
 
-    assert until(second)["question"] == ASKED.format(path=desk / "two")
+    assert until(second)["question"] == ASKED.format(path=desk / "two", why=HOLDS)
     answer_next(client, cid, NO)
     wait_run(client, cid, run_id)
     assert root_of(client, cid) is None
@@ -312,11 +332,143 @@ def spelled(desk):
         yield str(desk / "Shop").replace("\\", "/")
 
 
-def test_no_other_spelling_gets_a_folder_with_files_past_its_card(desk):
+def test_no_other_spelling_gets_a_folder_with_files_past_its_card(make_client, desk):
+    runner = make_client([])[0].app.state.runner
     (desk / "x").mkdir()
     for path in spelled(desk):
-        found = open_folder._found(path)
-        assert found == (desk / "Shop", True, True), path
+        assert open_folder._found(runner, path) == (desk / "Shop", True, HOLDS), path
+
+
+@pytest.mark.parametrize(
+    ("path", "its"),
+    [
+        ("C:/Users/me/Desktop/shop", False),
+        ("C:/Users/me/shop", False),
+        ("D:/work/shop", False),
+        ("/home/me/shop", False),
+        ("C:/Users/me/Documents/PowerShell", True),
+        ("C:/Users/me/OneDrive/Belgeler/WindowsPowerShell/Modules/x", True),
+        ("C:/Users/me/appdata/Roaming/Microsoft/Windows/Start Menu/Programs/Startup", True),
+        ("C:/ProgramData/x", True),
+        ("C:/Users/me/.kube", True),
+        ("C:/Users/me/.vscode/extensions/x", True),
+        ("/home/me/.config/autostart", True),
+        ("/home/me/.config/git", True),
+        ("/Users/me/Library/LaunchAgents", True),
+        ("/Users/me/LIBRARY/LaunchAgents", True),
+    ],
+)
+def test_where_programs_run_files_by_themselves(monkeypatch, path, its):
+    monkeypatch.setattr(open_folder, "APPS_OWN", APPS_OWN)
+    kind = PureWindowsPath if ":" in path else PurePosixPath
+    assert open_folder._by_itself(kind(path).parts) is its
+
+
+def asked_in(place, why):
+    """`place`, under the Desktop, and why a folder there is asked about."""
+    return pytest.param(place, why, id=place)
+
+
+@pytest.mark.parametrize("there", [False, True])
+@pytest.mark.parametrize(
+    ("place", "why"),
+    [
+        asked_in("repo/newsub", IN_GIT),
+        asked_in("repo/.github", f"{IN_GIT} {BY_ITSELF}"),
+        asked_in("repo/.git/hooks", f"{IN_GIT} {BY_ITSELF}"),
+        asked_in("worktree/deep/x", IN_GIT),
+        asked_in("open/newsub", IN_PROJECT.format(name="open")),
+        asked_in("open/.husky", f"{IN_PROJECT.format(name='open')} {BY_ITSELF}"),
+        asked_in("Library/LaunchAgents", BY_ITSELF),
+        asked_in("PowerShell", BY_ITSELF),
+    ],
+)
+def test_a_new_or_empty_folder_in_such_a_place_waits_for_a_yes(
+    make_client, wait_run, desk, place, why, there
+):
+    client, _model = make_client([opens(desk / place), text("As you say.")])
+    (desk / "repo" / ".git").mkdir(parents=True)
+    (desk / "worktree" / "deep").mkdir(parents=True)
+    (desk / "worktree" / ".git").write_text("gitdir: elsewhere")  # (a file, in a worktree)
+    (desk / "open").mkdir()
+    folder(client, desk / "open")
+    (desk / place).parent.mkdir(exist_ok=True)
+    if there:
+        (desk / place).mkdir()
+    cid = plain(client, permission_mode="full_access")
+    run_id = say(client, cid, ASK)
+    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
+    assert question["question"] == ASKED.format(path=desk / place, why=why)
+    answer_next(client, cid, NO)
+    wait_run(client, cid, run_id)
+    assert (desk / place).exists() is there and root_of(client, cid) is None
+
+
+def test_a_yes_makes_a_new_folder_in_a_project_too(make_client, desk):
+    client, _model = make_client([opens(desk / "repo" / "sub"), text("x"), text("y")])
+    (desk / "repo" / ".git").mkdir(parents=True)
+    cid = plain(client)
+    say(client, cid, ASK)
+    wait_status(client, cid, "waiting_approval")
+    assert not (desk / "repo" / "sub").exists()
+    answer_next(client, cid, YES)
+    all_over(client, cid)
+    assert root_of(client, cid) == str(desk / "repo" / "sub")
+
+
+def test_a_yes_is_for_what_the_card_said_of_it(make_client, wait_run, desk):
+    """Empty in a repository on the card, and by the time of the yes it holds files."""
+    client, _model = make_client([opens(desk / "repo" / "sub"), text("x")])
+    (desk / "repo" / ".git").mkdir(parents=True)
+    (desk / "repo" / "sub").mkdir()
+    cid = plain(client)
+    run_id = say(client, cid, ASK)
+    wait_status(client, cid, "waiting_approval")
+    (desk / "repo" / "sub" / "a.txt").write_text("mine")
+    answer_next(client, cid, YES)
+    second = until(lambda: snap_of(client, cid)["questions"][1:])[0]
+    assert f"{HOLDS} {IN_GIT}" in second["question"]
+    answer_next(client, cid, NO)
+    wait_run(client, cid, run_id)
+    assert root_of(client, cid) is None
+
+
+def test_over_the_budget_nothing_is_opened(make_client, wait_run, desk, monkeypatch):
+    """As since the message was sent: its own check (`conversations.over_budget`) let it through."""
+    client, _model = make_client([opens(desk / "shop"), text("You are over it.")])
+    cid = plain(client)
+    monkeypatch.setattr("app.api.usage.over_budget", lambda *_a: "over its budget")
+    run_id = say(client, cid, ASK)
+    ((status, result),) = said_by(wait_run(client, cid, run_id))
+    assert status == "failed" and "KOLONİ is over its budget" in result
+    assert not (desk / "shop").exists() and root_of(client, cid) is None
+
+
+@pytest.mark.parametrize("how", ["stopped", "ended"])
+def test_an_answer_that_is_over_opens_nothing(make_client, wait_run, desk, how):
+    """A CLI's call is a request of its own: it may come through after its answer was stopped."""
+    client, _model = make_client([text("Hi.")])
+    cid = plain(client)
+    run_id = say(client, cid, ASK)
+    wait_run(client, cid, run_id)
+    runner = client.app.state.runner
+    until(lambda: run_id not in runner._tasks)
+    if how == "stopped":  # (its task is ending still)
+        runner._tasks[run_id] = SimpleNamespace(done=lambda: False, cancelling=lambda: 1)
+    ctx = Ctx(run_id, cid, None, "lead", "Lead", (), 0, name="Lead")
+    with pytest.raises(ToolError, match="this answer is over"):
+        open_folder._opened(runner, ctx, str(desk / "shop"), None)
+    runner._tasks.pop(run_id, None)
+    assert not (desk / "shop").exists() and root_of(client, cid) is None
+
+
+def test_what_fails_after_the_move_leaves_the_folder(make_client, wait_run, desk, monkeypatch):
+    client, _model = make_client([opens(desk / "shop"), text("x"), text("y")])
+    monkeypatch.setattr(open_folder, "run_out", broken)
+    cid = plain(client)
+    say(client, cid, ASK)
+    all_over(client, cid)
+    assert (desk / "shop").is_dir() and root_of(client, cid) == str(desk / "shop")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows drops them")
@@ -324,7 +476,7 @@ def test_no_other_spelling_gets_a_folder_with_files_past_its_card(desk):
 def test_a_name_windows_would_write_as_another_is_refused(desk, ending):
     (desk / "shop").mkdir()
     with pytest.raises(ValueError, match="is not opened"):
-        open_folder._found(str(desk / "shop") + ending)
+        open_folder._found(None, str(desk / "shop") + ending)
 
 
 def refused(desk, home):
@@ -342,6 +494,8 @@ def refused(desk, home):
         desk / "file.txt" / "shop": "KOLONİ makes only the last folder",
         desk / "to-home": "cannot be opened",
         desk / "a\u202eb": "cannot be seen",
+        desk / "a\nIt is empty": "cannot be seen",
+        desk / "a\rb": "cannot be seen",
         f"{desk / 'a'}\0b": "is not the full path",
     }
 

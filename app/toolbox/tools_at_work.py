@@ -299,8 +299,8 @@ OPEN_FOLDER_SCHEMA = _fn(
     "Open a folder on the user's computer and go on with their request there: in this chat you can "
     "make no files. A folder that is not there yet is made; the one it goes in must exist. The "
     "chat moves to it and your answer ends; the next one begins there by itself, with the user's "
-    "same message and the tools for files and commands. For a folder that holds files the user is "
-    "asked first.",
+    "same message and the tools for files and commands. For a folder that holds files, or lies in "
+    "a project or among programs' own files, the user is asked first.",
     {
         "path": {
             "type": "string",

@@ -276,7 +276,7 @@ not measured.
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
 ([the git tool](source-control.md#the-orchestrators-git-tool)). `open_folder` asks you for a folder that holds
-anything, at every level ([A folder by asking](chat-and-canvas.md#a-folder-by-asking)). No tool makes a role: you do, on **Agents**.
+anything, or lies in a project, in a repository or among programs' own files, at every level ([A folder by asking](chat-and-canvas.md#a-folder-by-asking)). No tool makes a role: you do, on **Agents**.
 
 ### What limits sub-agents { #what-limits-sub-agents }
 

@@ -280,11 +280,13 @@ you did not say where, it asks you once.
 - **A new folder, or an empty one**, is opened at once. KOLONİ makes only the last folder of the path: the one it goes in
   must be there. "My desktop" is found where it really is, also where OneDrive moved it or Linux names it otherwise.
 - **A folder that holds anything** waits for your **Open it** on a card with its full path, at every permission level. Any
-  other answer leaves it closed.
+  other answer leaves it closed. So does a new or empty one inside a project you opened or a git repository, or where
+  programs read or run files by themselves (a folder that starts with a dot, `AppData`, `Library`, PowerShell's). The card says
+  why it asks.
 - Then the chat moves into the folder and your message goes on there in a new answer, with nothing more to type. The chat
   says "KOLONİ made … and moved this chat there". A folder that is no git repository becomes one, as when you add it yourself.
 - Your home folder, a whole drive, a network folder and KOLONİ's own folders are never opened. If something fails, the chat
-  stays where it was and a folder KOLONİ just made is removed again.
+  stays where it was and a folder KOLONİ just made is removed again. Over your [budget](../money/usage.md) none is opened either.
 - **Stop** in that first answer keeps the folder, and nothing goes on in it until you write.
 
 A chat that is in a project stays in it.
