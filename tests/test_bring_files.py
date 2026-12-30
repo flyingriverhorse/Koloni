@@ -901,17 +901,17 @@ def rules(shop, *more):
 def test_what_git_ignores_of_an_agents_work_is_named_by_its_folder(make_client, wait_run, shop):
     """A review's: 19,000 files of `.next/` pushed the trained model out of the list, and all their
     names went on the card; `dist/` went unsaid."""
-    rules(shop, ".next/", "dist/", "models/", "__pycache__/")
-    made = [f".next/{n}.js" for n in range(40)]
+    rules(shop, ".next/", "dist/", "models/", "__pycache__/", "net", "net.bin")
+    made = [f".next/{n}.js" for n in range(40)] + ["net", "net.bin"]  # (one the other's beginning)
     made += ["dist/app.whl", "models/m.pt", "__pycache__/x.pyc", "sub/__pycache__/y.pyc"]
     coder = [makes(made), step(edit("two", "TWO-agent")), text("Done.")]
     client, cid, run_id = ran(make_client, wait_run, shop, coder)
-    told = GIT_IGNORES.format(files=".next/, dist/, models/")
+    told = GIT_IGNORES.format(files=".next/, dist/, models/, net, net.bin")
     assert told in result_of(model_of(client), "s")
     assert waiting_card(client, run_id).branch["ignored"] == told
     # (the card: their names, the sentence its own; its worktree, to copy them from)
     (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
-    assert card["branch"]["made_ignored"] == [".next/", "dist/", "models/"]
+    assert card["branch"]["made_ignored"] == [".next/", "dist/", "models/", "net", "net.bin"]
     assert "only_ignored" not in card["branch"] and (Path(card["kept_in"]) / "models").is_dir()
 
 

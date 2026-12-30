@@ -220,6 +220,30 @@ def test_a_revert_brings_a_file_back_into_a_real_folder(repo, tmp_path):  # noqa
     assert (repo / "d" / "mine.txt").read_bytes() == b"mine"
 
 
+@pytest.mark.parametrize("asked", ["", "true"], ids=["git's own way", "the user's config"])
+def test_a_file_comes_back_in_its_own_folder_not_where_that_was_renamed_to(
+    repo,  # noqa: F811
+    tmp_path,
+    asked,
+):
+    """A review's: git puts it into the folder's new name, over the user's file that it ignores."""
+    (repo / "src").mkdir()
+    for name in ("src/a.txt", "src/b.txt", "src/c.txt"):
+        made(repo, name, f"{name}\n" * 9, f"Add {name}")
+    run(repo, "rm", "-q", "src/c.txt")
+    run(repo, "commit", "-q", "-m", "Remove c")
+    sha = head(repo)
+    run(repo, "mv", "src", "lib")
+    run(repo, "commit", "-q", "-m", "src is lib now")
+    made(repo, ".gitignore", "lib/c.txt\n", "Ignore")
+    (repo / "lib" / "c.txt").write_bytes(b"mine\n")
+    if asked:
+        run(repo, "config", "merge.directoryRenames", asked)
+    git.revert(repo, sha, tmp_path / "no-hooks")
+    assert (repo / "lib" / "c.txt").read_bytes() == b"mine\n"
+    assert run(repo, "ls-files", "src", "lib/c.txt") == "src/c.txt"
+
+
 def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F811
     run(repo, "switch", "-q", "-c", "side")
     made(repo, "side.txt", "side\n", "on side")

@@ -880,8 +880,11 @@ def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
 
     found = git.listed(copy.root, "--others", "--ignored", "--directory")
     # (A folder that holds only such ones is listed too, right before them.)
-    pairs = pairwise([*(["?"] if found is None else found), ""])
-    return [path for path, after in pairs if not after.startswith(path) and made(path)]
+    listed = ["?"] if found is None else found
+    holds = {
+        path for path, after in pairwise(listed) if path[-1:] == "/" and after.startswith(path)
+    }
+    return [path for path in listed if path not in holds and made(path)]
 
 
 def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:

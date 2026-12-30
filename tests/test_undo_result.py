@@ -5,6 +5,7 @@ says why."""
 
 import pytest
 
+from app.agent.on_top import OTHER_BRANCH
 from app.git import control
 from tests.conftest import Gate
 from tests.test_chat_flow import text
@@ -81,10 +82,15 @@ def test_deleted_files_come_back_and_what_a_shell_took_back_is_not_taken_twice(
     assert undo().json()["detail"] == f"Not undone: {control.NOTHING_LEFT}"
     assert not (project_dir / ".git" / "REVERT_HEAD").exists()
     git(project_dir, "reset", "-q", "--hard", sha)
-    # (another branch checked out, without it; then back, pushed: a revert is one more commit)
-    git(project_dir, "switch", "-q", "-c", "other", f"{sha}~1")
-    assert undo().json()["detail"] == f"Not undone: {control.NOT_IN_HISTORY.format(sha=sha[:12])}"
+    assert not (project_dir / ".git" / "MERGE_MSG").exists()  # (the user's next commit's words)
+    # (another branch checked out, that holds it too: the work would stay on the one it went into)
+    git(project_dir, "switch", "-q", "-c", "other")
+    refused = OTHER_BRANCH.format(now="other", into="main")
+    assert undo().json()["detail"] == f"Not undone: {refused}"
+    git(project_dir, "checkout", "-q", "--detach")
+    assert undo().status_code == 409 and git(project_dir, "rev-parse", "HEAD") == sha
     git(project_dir, "switch", "-q", "main")
+    # (pushed: a revert is one more commit)
     bare = project_dir.parent / "bare.git"
     git(project_dir, "init", "-q", "--bare", str(bare))
     git(project_dir, "remote", "add", "origin", str(bare))

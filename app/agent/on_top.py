@@ -39,6 +39,7 @@ REPLACED = (
 )
 NOT_PUT_IN = "this work is not in your folder uncommitted: there is nothing to undo"
 NOTHING_IN = "this work is not in your folder by a commit: there is nothing to undo"
+OTHER_BRANCH = "your folder is on the branch {now} now, and this work went into {into}"
 BRANCH_GONE = "its branch {branch} is gone, so Undo would lose this work: nothing was taken back"
 
 
@@ -334,11 +335,15 @@ class OnTopMixin:
                 raise git.Refused(NOTHING_IN)
             ctx, _project_id = _whose(session, merge)
             paths = {one["path"] for one in merge.files if one["state"] == "applied"}
+            into = (merge.branch or {}).get("into")
         root, no_hooks = Path(ctx.folder), self.settings.runtime_root / "no-hooks"
         # (the lock of the git actions, then the way in)
         async with self.switching(ctx.folder), self._way_in(root):
             async with self._looks_held(root):
                 try:
+                    now = (await asyncio.to_thread(git._on_a_branch, root))[2]
+                    if into and now != into:
+                        raise git.Refused(OTHER_BRANCH.format(now=now, into=into))
                     await asyncio.to_thread(git.revert, root, step["sha"], no_hooks, merges=True)
                 except git.Refused as exc:
                     raise git.Refused(f"Not undone: {exc}") from None

@@ -1012,6 +1012,10 @@ def revert(project: Path, sha: str, no_hooks: Path, merges: bool = False) -> str
             f"core.hooksPath={empty}",
             "-c",
             "commit.gpgsign=false",
+            # (else a file comes back where its folder was renamed to: `may_revert` looked at its
+            # own place, and git writes over a file it ignores)
+            "-c",
+            "merge.directoryRenames=false",
             *core.KEEP_REFLOG,
         )
         # (LC_ALL: what it says is read)
@@ -1023,6 +1027,8 @@ def revert(project: Path, sha: str, no_hooks: Path, merges: bool = False) -> str
         if not started.is_file() or started.read_text("ascii", "replace").strip() != full:
             # (git's status: "nothing to commit", "nothing added to commit but untracked files ...")
             if b"\nnothing " in out:
+                # (its message, which the user's next commit would take)
+                (folder / "MERGE_MSG").unlink(missing_ok=True)
                 raise core.Refused(core.NOTHING_LEFT)
             raise core.Refused(f"git revert failed: {core._text(out, said)[-core.TAIL :]}")
         words = ("diff", "--name-only", "--diff-filter=U", "-z")
