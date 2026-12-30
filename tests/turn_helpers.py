@@ -25,6 +25,7 @@ from app.llm.model_cli import ClaudeCliClient, CodexCliClient
 from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
+from app.shell import own_data
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 
@@ -357,13 +358,41 @@ def without_limits(client, sent: str) -> str:
     return sent.replace(json.dumps(f"\n\n{limits}", ensure_ascii=False)[1:-1], "")
 
 
+def cage_of(thread: dict) -> str:
+    """The sandbox a Codex's thread was asked for with. One that may write in its temp folder alone
+    is given a profile in place of it; so is, on Windows, one that writes."""
+    if "config" not in thread:
+        return thread["sandbox"]
+    (rights,) = thread["config"]["permissions"].values()
+    return {":read-only": "read-only in", ":workspace": "workspace-write"}[rights["extends"]]
+
+
+def written_too(seen: dict) -> list[str]:
+    """The folders outside its project a Codex that writes was given to write in (its record): by
+    its turn's sandbox, or by its profile where it has one (on Windows)."""
+    if "config" not in seen["thread"]:
+        return seen["turn"].get("sandboxPolicy", {}).get("writableRoots", [])
+    assert "sandbox" not in seen["thread"] and "sandboxPolicy" not in seen["turn"], seen["turn"]
+    (rights,) = seen["thread"]["config"]["permissions"].values()
+    assert rights["extends"] == ":workspace", rights
+    return [folder for folder, how in rights["filesystem"].items() if how == "write"]
+
+
 def only_temp(seen: dict) -> Path:
     """The one folder a read-only Codex was given to write in (`fake_codex_app_server.py`'s
-    record): its commands' temp folder, and nothing else asked for beside it."""
+    record): its commands' temp folder, and nothing else asked for beside it but, where its line
+    turns its network proxy on, this computer's own addresses with KOLONİ's own data shut."""
     thread = seen["thread"]
     assert "sandbox" not in thread, thread  # (Codex would pass the profile over)
     config = thread["config"]
     name, (folder,) = config["default_permissions"], set(seen["temp"])
-    rights = {"extends": ":read-only", "filesystem": {folder: "write"}}
+    rights: dict = {"extends": ":read-only", "filesystem": {folder: "write"}}
+    if "features.network_proxy=true" in seen["argv"]:
+        opened = {"localhost": "allow", "127.0.0.1": "allow"}
+        rights["network"] = {"enabled": True, "allow_local_binding": True, "domains": opened}
+        shut = [*set(config["permissions"][name]["filesystem"]) - {folder}]
+        assert "page" in {Path(one).name for one in shut}, shut
+        assert all(own_data.held(one, Path(one).parent) for one in shut), shut
+        rights["filesystem"] = {folder: "write", **dict.fromkeys(shut, "deny")}
     assert config == {"default_permissions": name, "permissions": {name: rights}}, config
     return Path(folder)

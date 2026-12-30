@@ -36,7 +36,7 @@ from tests.test_slow_model import armed, lines, told
 from tests.test_spawn import reported, role_id, spawn
 from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
-from tests.turn_helpers import HeldClock, fire, only_temp
+from tests.turn_helpers import HeldClock, cage_of, fire, only_temp
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 
@@ -170,7 +170,7 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
     assert argv[-1] == "app-server" and "exec" not in argv
     # its own sandbox and review decide, in a thread kept for the topic's next answer
     thread = seen["thread"]
-    assert (thread["approvalPolicy"], thread["sandbox"], thread["ephemeral"]) == (
+    assert (thread["approvalPolicy"], cage_of(thread), thread["ephemeral"]) == (
         "on-request",
         "workspace-write",
         False,
