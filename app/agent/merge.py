@@ -22,6 +22,7 @@ from sqlalchemy import and_, literal_column, or_, select
 
 from app import git
 from app.agent.bring_mixin import HELD_BROUGHT, learn_again
+from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
@@ -963,6 +964,8 @@ def recover_interrupted(session_factory) -> int:
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
+        for run in runs:
+            work_let_go(session, run)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.

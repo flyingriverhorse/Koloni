@@ -362,6 +362,17 @@
   background: var(--k);
 }
 
+/* (Where both have no room, the name is cut, not the count.) */
+.shared-whose {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shared-count {
+  flex: none;
+}
+
 .shared-row {
   display: flex;
   gap: 6px;

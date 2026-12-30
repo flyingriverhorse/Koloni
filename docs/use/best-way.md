@@ -226,7 +226,7 @@ In a chat with [Plan first](plan-first.md) on, the agents of `/best` write **pla
    its own plan, which says how each of these is met.
 2. The chat says who reported: "2 of 2 plans reported: Coder, Coder 2". KOLONİ does not rank plans.
 3. The Orchestrator tells you the plans and takes one, saying why. That one waits on the usual plan card: **Approve**, **Edit** or
-   **Reject**.
+   **Reject**, or [your yes in the chat](plan-first.md#approve-in-words).
 4. To have another one, say so in the chat, such as "use the second one". The one you ask for is then on the card, where it waits.
    If it is the one on the card already, that is taken as your yes: the work starts, and the chat says so.
 

@@ -24,7 +24,7 @@ function TestPart({ test }: { test: TestRun }) {
         <span aria-hidden="true">✗ </span>tests failed · {test.how}
       </li>
     )
-  return <li>tests: {test.how === 'its exit was masked' ? 'no verdict, its exit was masked' : test.how}</li>
+  return <li>tests: {test.how === 'no exit code reported' ? test.how : `no verdict, ${test.how}`}</li>
 }
 
 /**

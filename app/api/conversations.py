@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import os
 import re
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -566,21 +567,34 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
     new = session.get(Project, to) if to is not None else None
     if to is not None and new is None:
         raise HTTPException(404, "project not found")
-    cid = conversation.id
-    busy = session.scalar(select(Run.id).where(Run.conversation_id == cid, busy_runs()).limit(1))
-    if why := outlived(session, Run.conversation_id == cid):
+    live = bool(request.app.state.runner.commands.live_outputs(conversation.id))
+    if why := why_stays(session, conversation, live, new.name if new else "no folder"):
         raise HTTPException(409, why)
-    if busy or request.app.state.runner.commands.live_outputs(cid):
-        raise HTTPException(
-            409, "this chat is at work: change its folder once its answer and commands are over"
-        )
+    moved(session, conversation, to)
+
+
+def why_stays(
+    session: Session, conversation: Conversation, live: bool, new: str, but: str | None = None
+) -> str | None:
+    """Why a chat's folder does not change to `new` now, or None: anything of it is at work (`live`:
+    a command), or it left something that holds a path in its folder. `but`: the turn that asks
+    (`app.agent.open_folder`), which is no reason itself - nor are the messages queued behind it."""
+    cid = conversation.id
+    if why := outlived(session, Run.conversation_id == cid):
+        return why
+    others = (Run.id != but, Run.status != "queued") if but else ()
+    at_work = select(Run.id).where(Run.conversation_id == cid, busy_runs(), *others)
+    if live or session.scalar(at_work.limit(1)):
+        return "this chat is at work: change its folder once its answer and commands are over"
     if left := _left_in(session, cid):
         old = project_of(session, conversation)
-        raise HTTPException(
-            409,
-            f"this chat {left} {old.name if old else 'no folder'}; open "
-            f"a new chat for {new.name if new else 'no folder'}",
-        )
+        return f"this chat {left} {old.name if old else 'no folder'}; open a new chat for {new}"
+    return None
+
+
+def moved(session: Session, conversation: Conversation, to: str | None) -> None:
+    """The chat put in another folder (None: none), with what goes with it. (Not committed.)"""
+    cid = conversation.id
     conversation.project_id = to
     if to is not None:
         # A site the chat kept with no folder becomes the folder's, one rule a site: Ask first
@@ -925,6 +939,32 @@ def new_turn(
     session.flush()
     message = Message(conversation_id=conversation_id, run_id=run.id, role="user", content=content)
     session.add(message)
+    return run, message
+
+
+def said_again(session: Session, asked: Run, project: Project) -> tuple[Run, Message]:
+    """The user's message that started `asked`, again in a turn of the project its chat has moved to
+    (`app.agent.open_folder`), right behind `asked` and before what is queued: theirs as it was,
+    with all a message sent there has. The page shows it once (`Message.again`). Not committed."""
+    conversation = session.get_one(Conversation, asked.conversation_id)
+    first = session.scalars(
+        select(Message)
+        .where(Message.run_id == asked.id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+    ).one()
+    run, message = new_turn(
+        session,
+        conversation.id,
+        asked.topic_id,
+        first.content,
+        spoken=asked.spoken,
+        plan_turn=conversation.plan_first == "plan" or _asked_first(first.content) == "plan",
+        created_at=asked.created_at + timedelta(microseconds=1),
+    )
+    message.typed, message.pasted = first.typed, first.pasted
+    message.blocks = {**(first.blocks or {}), "again": first.id}
+    _users_own_message(project, conversation, run, first.typed or "")
     return run, message
 
 

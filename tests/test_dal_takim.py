@@ -510,15 +510,15 @@ def test_a_file_of_the_users_git_ignores_is_never_merged_over(repo, runtime):
 
 
 def test_a_new_file_where_the_project_has_its_own_is_not_committed(make_client, wait_run, repo):
-    """Finding 1b: a new file the project has, which git ignores there, is not taken."""
+    """Finding 1b: a new file the project has, ignored there, given to git by force (else: K325)."""
     (repo / ".gitignore").write_text(".venv/\nlocal.cfg\n")
     (repo / "local.cfg").write_text("the user's\n")
     client, cid, run_id = on_branch(
         make_client,
         repo,
         [
-            step(write("local.cfg", "agent's\n")),
-            step(edit("two", "TWO-agent", "e2")),
+            step(write("local.cfg", "agent's\n"), edit("two", "TWO-agent", "e2")),
+            step(call("run_command", {"command": "git add -f local.cfg"}, "g")),
             own_test("TWO-agent"),
             text("A done"),
         ],

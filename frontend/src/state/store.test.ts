@@ -308,6 +308,36 @@ test('switching the main folder of a chat that has a turn opens a new chat there
   localStorage.clear()
 })
 
+test('a chat its Orchestrator moved to a folder takes the page along: its tab, its board and the projects', async () => {
+  localStorage.clear()
+  readsFolders()
+  useApp.setState({ conversations: inFolders(['a', 'b']) })
+  await useApp.getState().openConversation('a')
+  await useApp.getState().openConversation('b')
+  expect(useApp.getState()).toMatchObject({ projectId: null, tabs: ['p', 'none'] })
+  const turn = { conversation_id: 'b', status: 'queued', started_at: null }
+  const at = (ms: string) => `2026-12-30T10:00:00.${ms}Z`
+  const [source] = FakeEventSource.open()
+  source.emit('run.started', { ...turn, id: 'r1', status: 'running', created_at: at('100000') }, '11')
+  source.emit('run.started', { ...turn, id: 'later', created_at: at('900000') }, '12')
+  vi.mocked(fetch).mockClear()
+
+  const project = { id: 'new', name: 'shop' }
+  source.emit('conversation.updated', { ...conversation, id: 'b', project_id: 'new', project }, '13')
+  // Its name is there at once, for the tab, and not only when the list is read again.
+  expect(useApp.getState().projects.find(one => one.id === 'new')?.name).toBe('shop')
+  source.emit('run.started', { ...turn, id: 'r2', created_at: at('100001') }, '14')
+
+  expect(useApp.getState()).toMatchObject({ projectId: 'new', tabs: ['p', 'new'] })
+  expect(JSON.parse(localStorage.getItem('koloni-open-chats')!)).toEqual(['p', 'new'])
+  expect(useApp.getState().conv?.conversation).toMatchObject({ id: 'b', project_id: 'new' })
+  // The message said again there goes before the one queued behind the answer that moved it.
+  expect(useApp.getState().conv?.runs.map(one => one.id)).toEqual(['r1', 'r2', 'later'])
+  const read = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+  expect(read).toContain('/api/projects')
+  localStorage.clear()
+})
+
 test('a chat deleted for good gives way to the next chat of its tab', async () => {
   localStorage.clear()
   readsFolders()
@@ -861,17 +891,12 @@ test('a turn the user picked stays picked when a trigger starts a turn, and give
   // a turn started while nothing was at work is drawn at once
   source.emit('run.started', started('r3', 'running'), '12')
   expect(useApp.getState().turnId).toBeNull()
-})
 
-test('a turn the user picked stays picked when they write while a Best way is open', async () => {
-  await useApp.getState().openConversation('a')
-  const source = FakeEventSource.open()[0]
-  source.emit('run.started', started('old', 'completed'), '4')
-  source.emit('run.started', started('best', 'running'), '5')
-  source.emit('agent.created', agent('best', 'running', { id: 'way', depth: 1, try_round: 1 }), '6')
-  useApp.getState().showTurn('old')
-  source.emit('run.started', started('r2', 'running'), '7')
-  expect(useApp.getState().turnId).toBe('old')
+  // one started while a Best way is open leaves the pick
+  source.emit('agent.created', agent('r3', 'running', { id: 'way', depth: 1, try_round: 1 }), '13')
+  useApp.getState().showTurn('r1')
+  source.emit('run.started', started('r4', 'running'), '14')
+  expect(useApp.getState().turnId).toBe('r1')
 })
 
 test('a turn of another conversation is drawn by opening that conversation first; another conversation forgets the pick', async () => {

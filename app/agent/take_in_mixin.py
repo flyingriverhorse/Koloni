@@ -773,9 +773,7 @@ class TakeInMixin(TakeInWaysMixin):
         done["notes"] = done.get("notes") or await self._keep_branch(copy, said, look["tip"])
         if here and (state.get("sent") or {}).get("sha"):
             done["notes"] = [*(done["notes"] or []), SENT_STAYS.format(branch=copy.branch)]
-        holds = (  # (None: nothing but commits - or no worktree at all, C18's)
-            await asyncio.to_thread(git.unsaved, copy.root) if copy.root.exists() else None
-        )
+        holds = await asyncio.to_thread(waiting.lost_with, copy.root)
         if left := await asyncio.to_thread(waiting.left_out, copy.root, files, holds):
             done["notes"] = [*(done["notes"] or []), *left]
         with self._factory() as session:

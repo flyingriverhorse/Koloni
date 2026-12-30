@@ -308,7 +308,8 @@ class MemoryMixin:
                     checked_how=checked,
                 )
                 told = learned.told(session, note, ctx.folder)
-                line = "Learned: " + quoted_in_chat(note.text)
+                # (its words as they are written: one line already, `kept.check_text`)
+                line = f'Learned: "{note.text}"'
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None
