@@ -854,6 +854,45 @@ def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     assert not client.app.state.runner._scored
 
 
+def test_a_way_taken_in_and_undone_is_looked_at_again_once_sent_on(
+    make_client, wait_run, project_dir
+):
+    # (Its card says "applied" still: it counted as in, and nobody looked at its new work. The
+    # round is over: what the work changed is said, and no value, as of any way sent on then.)
+    gates = [Gate(), Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(measured(2), text("two at work"), text("one back")),
+                *(step(call("take_in", {"agent": "Coder"}, "t")), text("took Coder")),
+                *(sent_on(), *[text("ok")] * 3),
+            ],
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    for at, gate in enumerate(gates[:2], 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 5
+    undone = client.post(f"/api/merges/{cards(client, cid)['Coder'].id}/undo", headers=OWN)
+    assert undone.status_code == 200 and undone.json()["commit"]["undone"], undone.text
+    say(client, cid, "send Coder on")
+    gates[2].wait_partial()
+    gates[2].release()
+    looked = "looked at Coder's work on its branch: "
+    until_true(lambda: lines(client, cid).count(looked) == 2, 30)
+    with client.app.state.session_factory() as session:
+        named = {one.id for one in session.query(Agent).filter(Agent.name == "Coder")}
+        found = session.query(Merge)
+        its = [one for one in found.order_by(Merge.created_at) if one.agent_id in named]
+        tried = [one.taken["tried"] for one in its]
+        assert len(tried) == 2, tried
+        assert [(one["round"], one["values"][0]["now"]) for one in tried] == [(1, None)] * 2, tried
+
+
 def test_an_agent_opened_beside_one_the_user_sends_on_is_no_candidate(
     make_client, wait_run, project_dir
 ):

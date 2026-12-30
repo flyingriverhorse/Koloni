@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { askedOf, askOf, cameIn, ignoredBy, whose } from './cameIn'
 import { Committed } from './Committed'
-import { decidedBy, isKept } from './copies'
+import { decidedBy, isIn, isKept } from './copies'
 import { DiffView } from './DiffView'
 import { ResultLine } from './ResultLine'
 import { Hint } from '../shell/Hint'
@@ -187,8 +187,7 @@ function chosenOver(conv: ConvState | null, { agent_id, created_at, taken }: Mer
   const other = conv?.merges.find(
     one =>
       one.agent_id !== agent_id &&
-      one.status === 'applied' &&
-      !one.commit?.undone &&
+      isIn(one) &&
       !(one.decided_at && one.decided_at < created_at) &&
       ((one.taken?.tried?.round === mine && agent(one.agent_id)?.parent_agent_id === opener) ||
         later(one.agent_id, one.taken?.tried?.round)),

@@ -108,7 +108,7 @@ record of each run.
    finish. One that changed no file is said to have: what you asked for may be an answer, and the Orchestrator then says which is best.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
-   each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
+   each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#once-it-is-in).
 5. **The others wait on their cards.** Once one is in, the cards of the others, also those of an earlier round, say first that another way was taken in, and that
    you can throw them away. Their branches are deleted only by **Throw it away**.
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and

@@ -4,7 +4,7 @@ import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
-import { isBeside, withoutTrials } from '../changes/copies'
+import { isBeside, isIn, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
 import { type ConvState, type PlanPoint, type PlanRow, TERMINAL } from '../state/applyEvent'
 import { type Crew, type CrewData, type Stood, type WayMark, crewsOf, holdsOf, stood, told } from './bestWay'
@@ -316,7 +316,7 @@ function waysOf(of: Reading, rounds: Agent[][]) {
     const origin = line.findLast(one => one.try_round)
     if (!origin) return []
     const cards = of.state.merges.filter(one => line.some(each => each.id === one.agent_id))
-    const taken = cards.find(card => card.status === 'applied')
+    const taken = cards.find(isIn)
     const tried = cards.findLast(card => card.taken?.tried)?.taken?.tried
     return [{ agent, origin, cards, line, taken, tried }]
   })
@@ -337,7 +337,8 @@ function triedIn(of: Reading): Pick<Reading, 'ways' | 'crews'> {
         from: first.created_at,
         to: overAt(of, first),
         round: way?.origin.try_round ?? null,
-        taken: way?.taken?.decided_at ?? null,
+        // (Undone since, it ended its round as well.)
+        taken: way?.cards.find(card => card.status === 'applied')?.decided_at ?? null,
       }
     }),
   )
