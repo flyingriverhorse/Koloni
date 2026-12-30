@@ -1416,10 +1416,15 @@ class ComputerMixin:
         if said["process"]:
             pid, started = said["process"]
             self._desk.opened.setdefault(ctx.cid, {})[pid, started] = name
-        for one in map(_target, said["windows"]):
-            if one.line and not one.before:
+        new_ones = [one for one in map(_target, said["windows"]) if not one.before]
+        for one in new_ones:
+            if one.line:
                 pid, started = one.line[0]
-                new = Came((pid, started), name, within, one.consoles)
+                # (Of two that came up, one may be a terminal the user opened: no console of theirs
+                # is said to have come with it. shortcut: one of theirs that came up alone, while
+                # what was opened showed nothing, is; until a console's own program is read.)
+                consoles = one.consoles if len(new_ones) == 1 else []
+                new = Came((pid, started), name, within, consoles)
                 self._desk.came.setdefault(ctx.cid, {})[one.window] = new
 
     async def _ids_of(self: "AgentRunner", program: str) -> list[str]:

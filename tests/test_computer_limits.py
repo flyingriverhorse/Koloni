@@ -433,6 +433,16 @@ def test_what_is_said_of_a_window_to_close_is_what_was_measured(then, now, told,
     assert not any(OPENED in fact for _kind, fact in others)
 
 
+def test_of_two_windows_that_came_up_neither_is_said_to_be_the_agents_own():
+    """The user opened a terminal by hand as the agent opened a program: closing it lost their work
+    on the word that what is in it is the agent's."""
+    runner, ctx = SimpleNamespace(_desk=Desk()), SimpleNamespace(cid="c")
+    came = [{"browser": False, **one} for one in (FOUND, {**DIALOG, "window": 4})]
+    AgentRunner._opened_kept(runner, ctx, {"process": [777, 5], "windows": came}, "calc", 3)
+    facts, users = AgentRunner._window_told(runner, ctx, base.Target(**came[0]))
+    assert users and "not come with it: 1 " in facts[0][1], facts
+
+
 def test_a_terminals_window_is_closed_only_with_the_consoles_the_judge_was_told_of():
     mine, theirs, close = [777, 5, True], [50, 2, False], ("window", {"action": "close"})
     one, two = {"consoles": [tuple(mine)]}, {"consoles": [mine, theirs]}
