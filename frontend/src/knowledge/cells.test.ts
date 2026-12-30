@@ -21,6 +21,14 @@ const inSight = (view: { x: number; y: number; z: number }, place: { x: number; 
   Math.abs(place.x * view.z + view.x) + (size * view.z) / 2 <= box.width / 2 &&
   Math.abs(place.y * view.z + view.y) + (size * TALL * view.z) / 2 <= box.height / 2
 
+test('with no cell at all the comb stands still in its middle, as high as nothing needs', () => {
+  expect(placesOf(0)).toEqual([])
+  for (const stacked of [false, true])
+    expect(Object.values(fitted([], { ...BOX, stacked }, -1)).map(Math.abs)).toEqual([0, 0, 1])
+  expect(stackedOf(0, 366)).toEqual([])
+  expect(tallOf([], 1)).toBeLessThan(360)
+})
+
 test('the first cell stands in the middle, no two in one place, and one more moves none', () => {
   for (const count of [1, 2, 7, 8, 40]) {
     const places = placesOf(count)
