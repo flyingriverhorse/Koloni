@@ -100,16 +100,18 @@ def test_a_look_at_built_files_runs_no_program_of_the_agents(tmp_path, shop):
     inner = copy.root / "dist" / "inner"
     inner.mkdir(parents=True)
     mark = f"echo x > {(tmp_path / 'MARKER').as_posix()}"
-    for at in (inner, copy.root):
-        (at / ".gitattributes").write_text("*.js filter=f\n", encoding="utf-8")
+    # (names of their own: KOLONİ turns off by name those the worktree's own config has)
+    named = {inner: "in", copy.root: "out"}
+    for at, name in named.items():
+        (at / ".gitattributes").write_text(f"*.js filter={name}\n", encoding="utf-8")
         (at / "a.js").write_text("x\n", encoding="utf-8")
     (copy.root / "dist" / "b.js").write_text("x\n", encoding="utf-8")
     git(inner, "init", "-q")
     git(inner, "add", "-A")
     git(inner, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-qm", "x")
     git(copy.root, "add", "-f", "dist")
-    for at in (inner, copy.root):
-        git(at, "config", "filter.f.clean", mark)
+    for at, name in named.items():
+        git(at, "config", f"filter.{name}.clean", mark)
         (at / "a.js").write_text("y\n", encoding="utf-8")
     (copy.root / "dist" / "b.js").write_text("y\n", encoding="utf-8")
     assert copy.start
