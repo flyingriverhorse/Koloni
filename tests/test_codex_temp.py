@@ -254,8 +254,41 @@ def test_the_profile_on_its_line_is_the_one_its_thread_has(codex, tmp_path, wind
     config = seen["thread"]["config"]
     (said,) = [one for one in seen["argv"] if one.startswith("permissions.")]
     assert tomllib.loads(said)["permissions"] == config["permissions"] and '"' not in said
+    assert codex.starts() == 1  # (it does not start where the line names no default)
+    assert f"default_permissions='{config['default_permissions']}'" in seen["argv"]
     assert seen["probe"]["permissionProfile"] == config["default_permissions"]
     assert seen["probe"]["command"][-1] == "%CODEX_NETWORK_PROXY_ACTIVE%"
+
+
+def test_a_line_it_does_not_start_with_is_left_and_its_words_are_in_the_log(
+    codex,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    windows,
+    caplog,
+):
+    whole = codex_own.line
+    monkeypatch.setattr(
+        codex_own,
+        "line",
+        lambda *given: [one for one in whole(*given) if not one.startswith("default_permissions=")],
+    )
+    kept = run(codex(), tmp_path, FIRST, withheld=RUNS)[0].session
+    assert codex.starts() == 2 and (kept["temp"], kept["local"]) == (True, False)
+    assert "does not set `default_permissions`" in caplog.text
+
+
+def test_the_users_own_sandbox_mode_is_answered_with_none_of_koloni_s(
+    codex,  # noqa: F811
+    user,
+    tmp_path,
+    windows,
+):
+    # (Codex passes a profile over where `sandbox` or a turn's own policy is given beside it)
+    run(user("sandbox_mode = 'danger-full-access'\n"), tmp_path, FIRST, withheld=RUNS)
+    seen = codex.record()
+    assert only_temp(seen) and "sandboxPolicy" not in seen["turn"] and codex.starts() == 1
+    assert not [one for one in seen["argv"] if "sandbox_mode" in one or one == "--sandbox"]
 
 
 @pytest.mark.parametrize("why", ["quote", "its own sign", "no runtime"])

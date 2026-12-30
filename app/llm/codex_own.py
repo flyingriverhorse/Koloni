@@ -23,7 +23,7 @@ from app.judge.masking import masked
 from app.judge.outside_read import TEMP_NAMES
 from app.levels import FULL_ACCESS
 from app.llm import own_check
-from app.llm.model_cli import CMD_ACTS_ON, _dict
+from app.llm.model_cli import CMD_ACTS_ON, _dict, _reason
 from app.page_key import FOLDER
 from app.shell.own_data import HELD, held
 
@@ -230,7 +230,9 @@ def line(argv: list[str], profile: Held | None, older: bool) -> list[str]:
     `older`: in the sandbox its user set up (`elevated`)."""
     if profile and profile.shut:
         asked = f"permissions.{profile.name}={_toml(_rights(profile))}"
-        return [*argv[:-1], *(() if MXC[1] in argv else MXC), *PROXY, "-c", asked, argv[-1]]
+        # (one that names profiles and no default does not start: 0.179.0)
+        named = ("-c", f"default_permissions='{profile.name}'", "-c", asked)
+        return [*argv[:-1], *(() if MXC[1] in argv else MXC), *PROXY, *named, argv[-1]]
     return [*argv[:-1], *ELEVATED, argv[-1]] if older and profile is None else argv
 
 
@@ -246,7 +248,8 @@ async def unproven(
 ) -> str | None:
     """Why its commands are not known to run behind its proxy in Windows' own sandbox, or None: by
     what one of KOLONİ's own, run as its own would be, prints. A Codex that knows none of this, or
-    runs them in another sandbox than asked, would open the whole network."""
+    runs them in another sandbox than asked, would open the whole network. Asked anew each run:
+    0.4 s, the first time 0.7 (0.179.0, 30 Dec 2026)."""
     shell = os.path.join(os.environ.get("SYSTEMROOT") or r"C:\Windows", "System32", "cmd.exe")
     command = {
         "command": [shell, "/d", "/c", "echo", f"%{PROXIED}%"],
@@ -259,6 +262,13 @@ async def unproven(
         return None
     said = no or masked(json.dumps(told))[:WHY_CHARS]
     return f"its commands do not run behind Codex's network proxy in Windows' own sandbox: {said}"
+
+
+def ended(hide: Callable[[str], str], complaint: bytes) -> str:
+    """Why one that is to reach this computer's servers never came to its thread, in its words."""
+    return (
+        _reason(hide(complaint.decode("utf-8", "replace"))) or "it ended before its thread started"
+    )
 
 
 def turn_input(text: str, pictures: list[str]) -> list[dict]:
@@ -375,8 +385,7 @@ def _not_only(profile: Held, root: Path, thread: dict, sandbox: dict) -> str | N
     (measured on 0.179.0, 26 Dec 2026). It says it has a network where the profile opens one, and
     only then (30 Dec 2026); it names neither the addresses nor the folder shut to it: they rest on
     the profile being KOLONİ's.
-    shortcut: what it says of one that writes (":workspace") is taken to be as today's, by its
-    schema, not measured; another answer is started as before."""
+    Of one that writes (":workspace") it says what it says without a profile (30 Dec 2026)."""
     told = _dict(thread.get("activePermissionProfile"))
     if (told.get("id"), told.get("extends")) != (profile.name, profile.extends):
         return f"its permission profile would be {json.dumps(told or None)}, not KOLONİ's"

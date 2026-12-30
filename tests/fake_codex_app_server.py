@@ -348,7 +348,7 @@ def native() -> None:  # noqa: C901
             "networkAccess": "network" in rights,  # (as measured, 30 Dec 2026)
             "writableRoots": opened,
             # (not left out where its own TMP is the folder it may write in: 3 of 3; of one that
-            # writes, ":workspace", assumed as without a profile, not measured)
+            # writes, ":workspace", as without a profile)
             "excludeTmpdirEnvVar": reads and not set(record["temp"]) <= set(opened),
             "excludeSlashTmp": reads,
         }
@@ -835,6 +835,12 @@ if sys.argv[1:] == ["debug", "models"]:
         sys.exit(0)
 if sys.argv[-1] != "app-server":
     sys.exit(2)
+line = "\n".join(sys.argv)
+if "\npermissions." in line and "\ndefault_permissions=" not in line:
+    # (0.179.0, 30 Dec 2026: it does not start at all)
+    sys.exit(
+        "Error: config defines `[permissions]` profiles but does not set `default_permissions`"
+    )
 if os.environ.get("FAKE_APP_SERVER_STARTED"):
     # One line for each time it is started, with which process it is.
     with open(os.environ["FAKE_APP_SERVER_STARTED"], "a", encoding="utf-8") as started:

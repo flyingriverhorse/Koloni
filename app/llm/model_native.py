@@ -1881,7 +1881,7 @@ class CodexNativeClient(CliStepClient):
                     complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
                 stderr.cancel()
             if local and not started:  # (its proxy may be why: again without)
-                not_resumed = not_resumed or unasked or "it ended before its thread started"
+                not_resumed = not_resumed or unasked or codex_own.ended(self._hide, complaint)
             if not_resumed is not None and broke is None and not server.ended:
                 raise NotResumed(not_resumed)
 
