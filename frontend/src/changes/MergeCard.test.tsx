@@ -688,3 +688,22 @@ test('D5: a merge’s long first line is shown cut - the commit keeps what was w
   expect(step.textContent).toContain(`${'x'.repeat(199)}…`)
   expect(step.textContent).not.toContain('x'.repeat(200))
 })
+
+test.each([
+  ['by_user', 'Not finished: you stopped Coder while it worked.'],
+  ['cut_off', 'Not finished: KOLONİ closed while Coder was at work, so it may be half done.'],
+  ['unfinished', 'Not finished: Coder was stopped before it was done.'],
+] as const)('work cut short (%s): the card says so once, and Look at it stands out', (cut_short, said) => {
+  const branch = { name: 'koloni/coder-1', into: 'main', conflicts: [], dirty: [], note: null }
+  const primary = () => screen.getAllByRole('button').filter(button => button.classList.contains('btn-primary'))
+  render(<MergeCard merge={kept({ branch: { ...branch, cut_short } })} name="Coder" unfinished onDecide={vi.fn()} />)
+  expect(screen.getByText(said)).toBeInTheDocument()
+  expect(screen.queryByText(/did not finish its work/)).toBeNull()
+  expect(primary().map(button => button.textContent)).toEqual(['Look at it'])
+  expect(pressed()).toEqual(['Look at it', 'Put it in', 'Throw it away'])
+  cleanup()
+  // (its agent finished: as any other)
+  render(<MergeCard merge={kept({ branch })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.queryByText(/^Not finished/)).toBeNull()
+  expect(primary().map(button => button.textContent)).toEqual(['Put it in'])
+})

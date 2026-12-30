@@ -2274,8 +2274,8 @@ def test_stop_everything_mid_work_keeps_the_branch_with_its_work_and_a_later_go_
     assert run(repo, "branch", "--list", "koloni/*").strip() == "+ koloni/fix"
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
     assert len(worktrees(repo)) == 2 and lines(repo)[1] == "two"
-    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert any("1 file on koloni/fix" in one for one in said), said
+    said = str([m["content"] for m in snap["messages"] if m["role"] in ("koloni", "landed")])
+    assert "Not in the project yet: lines.txt" in said and "WAITS: " not in said, said
     gate.release()
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"

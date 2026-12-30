@@ -30,11 +30,14 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Agents**: sub-agents have no limit unless you set one. The Orchestrator decides how many a job needs, and whoever wants a limit sets it in Settings › Limits and money. The update takes off a limit of exactly the old default (6 per request, 2 at the same time); any other number stays. Where agents wait for a provider with no free place, an Orchestrator goes before the sub-agents ([upgrade notes](docs/reference/upgrade-notes.md#025)).
 - **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](docs/agents/roles.md#the-page)).
 - **Agents**: a page or two is now for a Tester to try as well, not only big work that shows on the screen. A small edit needs nobody else ([docs](docs/agents/roles.md#the-roles)).
 - **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](docs/agents/roles.md#the-roles)).
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](docs/use/attachments.md)).
+- **Chat** › Talk and an agent's window show the short of what agents write to each other: a task's job and a report's opening, with whatever it says went wrong. **Show all** opens the whole in the same place. What KOLONİ wrote for the Orchestrator stands there under a heading of its own, no longer as if the agent had said it. The panel of a step on the map does the same. In Talk, reports from before this version stay as they were ([docs](docs/use/chat-and-canvas.md#the-chat)).
+- **Agents**: a report begins with two or three plain sentences: what came out, and what is missing or failed. The technical part follows ([docs](docs/agents/roles.md)).
 - **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](docs/use/candidates.md#compare-is-gone)).
 - **Chat**: the card that asks about an agent's work asks in plain words: "Put README.md into your folder?" Its buttons are **Look at it**, **Put it in** and **Throw it away**, before **Merge** or **Take in**, and **Discard**. The branch, by its git name, and **Keep this branch** are under **Details**. A picture or another file that is no text opens from the card ([docs](docs/use/workspace.md#a-finished-branch-waits-on-its-card)).
 - **Chat**: fewer inner words. An agent "waits for its turn", not "for a slot". The top bar leaves out tokens and context while nothing is known of them, and a step that opened an agent says "Open an agent", not the tool's name.
@@ -43,6 +46,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Agents**: when the Orchestrator opens agent after agent for the same task and each fails the same way, KOLONİ counts it, tells the Orchestrator and shows it on its box, as for any repeated failure. Before, each agent's name made it look like a new failure ([docs](docs/agents/step-limits.md)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator is told that you can open a waiting agent's files, a picture or a page too, with one click in the Workspace. A small model had sent the user to git for it.
 - **Changes**: a file an agent wrote on its branch no longer says that "the project changed this file too" once it is taken in. It says that it went in with the rest of its agent's work.
@@ -65,9 +69,12 @@ How to write an entry (every release looks the same):
 - **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](docs/knowledge.md#a-site)).
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
+- **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
+- **Chat**: when KOLONİ was closed while agents worked, or you stopped an answer, a line meant for the Orchestrator ("WAITS: Coder #163462's work is not in the project …") no longer shows in the chat. After a close, the line under the answer says it plainly: who was at work, that it may be half done, and that "go on" has it finished. The card of work that was cut short says so and why, and **Look at it** stands out there, not **Put it in** ([docs](docs/use/workspace.md#when-an-agent-stops)).
 
 ### Removed
 
+- **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the Orchestrator, which passes it on ([docs](docs/use/chat-and-canvas.md#the-chat)).
 - **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](docs/reference/upgrade-notes.md#025)).
 - **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](docs/use/decisions.md#ok-and-change)).
 - **Agents**: a role's record no longer says how often it was chosen in comparisons.

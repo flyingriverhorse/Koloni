@@ -1285,6 +1285,37 @@ def _in_the_project(
 BESIDE_LANDED = "Changed in the project meanwhile, by whom is not known"
 
 
+def _cut_off_said(session, run_id: str, merges: list[Merge]) -> list[str]:
+    """`landed`'s words where KOLONİ closed, or died, while the turn's agents worked and what one
+    wrote waits on its card (`branch["cut_off"]`); [] for any other."""
+    cut = [
+        merge.agent_id
+        for merge in merges
+        if merge.status == "interrupted" and merge.kept_in and (merge.branch or {}).get("cut_off")
+    ]
+    if not cut:
+        return []
+    names = session.scalars(
+        select(Agent.name)
+        .where(
+            Agent.run_id == run_id,
+            Agent.depth > 0,
+            # (one still at work as another's end writes the line is being cut off too)
+            or_(
+                Agent.status == "interrupted",
+                Agent.status.not_in(AGENT_TERMINAL),
+                Agent.id.in_(cut),
+            ),
+        )
+        .order_by(Agent.created_at, literal_column("agents.rowid"))
+    ).all()
+    were, they = ("were", "they") if names[1:] else ("was", "it")
+    return [
+        f"KOLONİ closed while {_named(names)} {were} at work: what {they} had written may be half "
+        'done. Write "go on" to have it finished.'
+    ]
+
+
 def landed(session, run_id: str) -> str | None:
     """One line of where a turn's work is - in the project, sent as a pull request, waiting
     on Work, or nowhere - from its file changes and merges. None for a turn that changed
@@ -1338,6 +1369,7 @@ def landed(session, run_id: str) -> str | None:
     if waiting:
         waits = "waits on its" if len(waiting) == 1 else "wait on their"
         said.append(f"Not in the project yet: {_named(waiting)} {waits} card on Work.")
+    said += _cut_off_said(session, run_id, merges)
     if said:
         return " ".join(said)
     was_in = {change.path for change in changes if change.status == "reverted"} | recorded

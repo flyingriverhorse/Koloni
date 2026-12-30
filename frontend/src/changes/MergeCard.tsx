@@ -115,6 +115,18 @@ function kickerOf(name: string, asked: MergeFile[], { applied }: ReturnType<type
   return `${before} — nothing ${applied.length > 0 ? 'more ' : ''}of it can be put in from here`
 }
 
+/** Its agent did not finish: why, and that this is not the whole of it. */
+const CUT_SHORT: Record<NonNullable<Branch['cut_short']>, (name: string) => string> = {
+  by_user: name => `Not finished: you stopped ${name} while it worked.`,
+  cut_off: name => `Not finished: KOLONİ closed while ${name} was at work, so it may be half done.`,
+  unfinished: name => `Not finished: ${name} was stopped before it was done.`,
+}
+/** ...that line; `unfinished`: of a card that does not say why. */
+function shortSaid({ branch }: Merge, name: string, unfinished: boolean) {
+  if (branch?.cut_short) return CUT_SHORT[branch.cut_short](name)
+  return unfinished && `${name} did not finish its work: this is what it had changed.`
+}
+
 const ON_TOP =
   'its changes go into your folder with no commit. Files you had changed then hold what the agent made of your version; Undo gives yours back.'
 // `BRANCH_ON_YOURS`, in a note that may say more: what the card's own two lines say already.
@@ -370,13 +382,13 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   const shown = Object.fromEntries([...ready, ...byHand].flatMap(f => (f.shown ? [[f.path, f.shown]] : [])))
   const look = worthALook(merge.files)
   const { branch, inTheWay } = branchOf(merge)
+  const cutShort = merge.branch?.cut_short
+  const short = shortSaid(merge, name, unfinished)
 
   /** Over the files: that it did not finish, the branch it was made on, what else Put it in takes, what a merge waits for, what is worth a look. */
   const heads = () => (
     <>
-      {unfinished && (
-        <div className="muted cmd-approval-note">{name} did not finish its work: this is what it had changed.</div>
-      )}
+      {short && <div className="muted cmd-approval-note">{short}</div>}
       {madeOn && now && madeOn !== now && (
         <div className="muted cmd-approval-note" role="note">
           made on <span className="mono">{madeOn}</span>, the project is now on <span className="mono">{now}</span>
@@ -438,7 +450,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   return (
     <DecisionCard
       kicker={kickerOf(name, asked, got)}
-      look={asked.length > 0 ? { open: looking, toggle: () => setLooking(!looking) } : undefined}
+      look={asked.length > 0 ? { open: looking, first: !!cutShort, toggle: () => setLooking(!looking) } : undefined}
       approve={approve}
       others={approve ? others : []}
       waits={branch ? JSON.stringify([branch.conflicts, branch.dirty, branch.note]) : undefined}

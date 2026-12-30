@@ -353,6 +353,19 @@ class TakeInMixin(TakeInWaysMixin):
             facts += " " + FROM_HEAD_FACT.format(branch=copy.branch, why=copy.from_head)
         return " ".join(filter(None, [facts, waiting.unopened(copy)]))
 
+    def _cut_short(self: "AgentRunner", owner: Ctx, status: str) -> dict:
+        """How a waiting branch's agent did not finish, for its card's branch - a fact in its
+        facts, not a lock: the user's own Stop, or the one of an agent it works for, or Stop
+        everything said as theirs (`by_user`); KOLONİ's end (`cut_off`); any other - the answer's
+        Stop, an error, a limit, KOLONİ's - as its agent's stop (`unfinished`). {} where it
+        finished its work."""
+        if status == "completed":
+            return {}
+        stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
+        if STOPPED_BY.format(who="the user") in stops:
+            return {"by_user": True}
+        return {"cut_off" if status == "interrupted" else "unfinished": True}
+
     async def _branch_waits(
         self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended, status: str = "completed"
     ) -> str | None:
@@ -368,12 +381,13 @@ class TakeInMixin(TakeInWaysMixin):
         (`_refused_card`, C19); its worktree not read: kept whole as 0.1.13 kept it, taken only by
         the user's click (`_branch_unread`). Nothing to merge and nothing unsaved: the branch goes
         as 0.1.13's did - never merged by KOLONİ (K3b-1)."""
+        short = self._cut_short(owner, status)
         try:
             ready = await to_its_end(self._branch_ready(owner, copy))
         except git.Refused as exc:  # (KOLONİ's commit refused: a waiting branch card all the same)
             ended()
             why = f"its branch {copy.branch} could not be committed: {exc}"
-            return await _landed(await to_its_end(self._refused_card(owner, copy, why)))
+            return await _landed(await to_its_end(self._refused_card(owner, copy, why, short)))
         except Exception as exc:  # (its worktree not read, or else: kept whole, for a click alone)
             ended()
             why = f"its branch {copy.branch} could not be read: {exc}"
@@ -381,7 +395,8 @@ class TakeInMixin(TakeInWaysMixin):
         if not isinstance(ready, tuple):  # (no start, nothing to merge, a secret given this turn)
             ended()
             if ready is None:
-                return await _landed(await to_its_end(self._refused_card(owner, copy, NO_START)))
+                refused = self._refused_card(owner, copy, NO_START, short)
+                return await _landed(await to_its_end(refused))
             if ready.startswith(NOTHING_TO_MERGE):  # (nothing on it, nor in its worktree)
                 self._drop_copy(owner.agent_id, "merged")
                 left = ready.removeprefix(NOTHING_TO_MERGE).strip()  # (its own .env, said)
@@ -389,15 +404,7 @@ class TakeInMixin(TakeInWaysMixin):
             return await _landed(ready)
         files, state, why = ready
         cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
-        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, or the
-        # one of an agent it works for, or Stop everything said as theirs; any other - the answer's
-        # Stop, an error, a limit, KOLONİ's - as its agent's stop. Neither where it finished its
-        # work.)
-        users = STOPPED_BY.format(who="the user")
-        stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
-        if status != "completed":
-            otherwise = "cut_off" if status == "interrupted" else "unfinished"
-            state["by_user" if users in stops else otherwise] = True
+        state.update(short)
         ended()
         if not cut:
             self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)

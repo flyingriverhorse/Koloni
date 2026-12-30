@@ -308,6 +308,14 @@ class StoryBranchMixin:
                 folder = masking.masked(merge.kept_in)
                 self._koloni_line(cid, merge.run_id, CLOSED_KEPT.format(name=name, folder=folder))
 
+    def _left_said(self: "AgentRunner", ctx: Ctx, said: str) -> None:
+        """What `_into_project` tells the opener of an agent a Stop or KOLONİ's end cut short, said
+        in the chat: its opener is stopped too. Not the facts of work that waits on its card
+        (`WAITS_FACTS`), which are the Orchestrator's: it reads them in its next turn
+        (`waiting_line`), and the user has the card and the answer's own line (`landed`)."""
+        if said and not said.startswith("WAITS"):
+            self._koloni_line(ctx.cid, ctx.run_id, said)
+
     async def _cut_off_one(self: "AgentRunner", merge_id: str) -> None:
         """One agent's work a close or a crash cut off, put where a Stop puts it: the agent and its
         copy as they were at work, then `_into_project` (`_stopped_in_copy`'s step) - its branch
@@ -322,8 +330,9 @@ class StoryBranchMixin:
         owner, copy = found
         self._ctxs[owner.agent_id], self._copies[owner.agent_id] = owner, copy
         try:
-            if said := await self._into_project(owner, copy, "interrupted", lambda: None):
-                self._koloni_line(owner.cid, owner.run_id, said)
+            self._left_said(
+                owner, await self._into_project(owner, copy, "interrupted", lambda: None)
+            )
         finally:
             for held in (self._ctxs, self._copies, self._kept_live):
                 held.pop(owner.agent_id, None)
@@ -380,25 +389,29 @@ class StoryBranchMixin:
         copy.not_taken = tuple(where.get("not_taken") or ())
         return owner, copy
 
-    async def _refused_card(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
+    async def _refused_card(
+        self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str, short: dict
+    ) -> str:
         """C19 (K3b-1): a finished branch git refused KOLONİ's commit on, or with no start on
         record, waits on a branch card all the same - never a plain kept copy, never merged unasked
         (`_refused_waits`). Where that card cannot be made (git or the disk failed it), its work is
         kept whole as 0.1.13 kept it (`_branch_unread`): its worktree is never left for the turn's
         end to delete."""
         try:
-            return await self._refused_waits(owner, copy, why)
+            return await self._refused_waits(owner, copy, why, short)
         except Exception:
             return self._branch_unread(owner, copy, why)
 
-    async def _refused_waits(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
+    async def _refused_waits(
+        self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str, short: dict
+    ) -> str:
         """`_refused_card`'s card: what IS committed on the branch, as git looks now (none where git
         cannot), the commit it is at, what its earlier cards held back and the secrets given while
         its agents worked (`_held_before`); `why` its note and take_in's reason to leave it to the
         user. A secret given this turn on it drops it, as `_branch_ready` does
         (`_secret_branch_gone`: what its opener is told). Its Merge takes what is committed; the
-        worktree stays while it holds anything git did not commit (`_branch_in`). What its opener
-        is told, the facts."""
+        worktree stays while it holds anything git did not commit (`_branch_in`). `short`:
+        `_cut_short`'s. What its opener is told, the facts."""
         from app.agent.take_in_mixin import _named_first, _named_in  # (it imports this module's)
 
         with self._factory() as session:
@@ -436,6 +449,7 @@ class StoryBranchMixin:
             "named": named,
             "config": copy.config_at,  # (git's settings as its work first began: `_pr_held`)
             "in_folder": not files,  # (nothing of it committed: `waiting.place` says where it is)
+            **short,
         }
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
         return self._kept_for_lead(owner, copy, why, (files, state))

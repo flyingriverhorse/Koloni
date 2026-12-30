@@ -33,7 +33,7 @@ took back is left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.5](#025) | Old comparisons, rooms and nights are plain chat now. Nothing to do. |
+| [0.2.5](#025) | Sub-agents have no limit unless you set one: if you want one, look at Settings › **Limits and money**. Old comparisons, rooms and nights are plain chat now. |
 | [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
@@ -57,6 +57,14 @@ took back is left out.
   The Orchestrator no longer knows what a room came to: if you go on in such a chat, tell it.
 - A command a night had parked is shown as rejected, and a question it had parked as not answered. Neither ran.
 
+**No limit on sub-agents unless you set one.** At first **Sub-agents per request** was 6 and **Agents at the same time** 2.
+Now both are empty, and the Orchestrator decides how many a job needs.
+
+- If yours was exactly 6 or exactly 2, the update takes that limit off, also where you had chosen that number yourself. Set
+  it again in Settings › **Limits and money** if you want it. Any other number stays.
+- Each provider's own limit still holds: [At most this many agents at once](../models/providers.md#the-provider-window).
+- Nothing else limits what one answer spends at first. **Tokens one message's work may take**, on the same page, does.
+
 **Change and redo** is gone from **Decided for you**. Such an answer has only **OK**: to change it, write what you want in its chat.
 
 ??? note "For scripts that use the API"
@@ -69,6 +77,7 @@ took back is left out.
 | Migration | What it does to your data |
 |---|---|
 | 0267 | Deletes the tables of comparisons, rooms and nights, and what pointed at them. Parked commands become rejected, parked questions not answered, and a night's closing line a line of KOLONİ's. Going back makes the tables again, empty. |
+| 0269 | Takes off **Sub-agents per request** where it is 6 and **Agents at the same time** where it is 2. Going back gives 6 and 2 where there is no limit. |
 
 ### 0.2.4
 

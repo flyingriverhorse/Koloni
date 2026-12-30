@@ -22,9 +22,10 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
+from app.shapes.schemas_git import MergeBranchOut
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut
+from app.shapes.schemas_notes import ChannelMessageOut, CiWatchOut, LearningOut, QuestionNoteOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -1097,41 +1098,6 @@ class MergeCommitOut(BaseModel):
     undone: bool | None = Field(None, exclude_if=lambda value: not value)
 
 
-class MergeBranchOut(BaseModel):
-    """A line's work on its own git branch, on its way into the project's: the branch, the one it
-    merges into (None where git did not say), the files both changed that git does not put
-    together, the user's files in the way (uncommitted where the branch changes them, or any
-    staged), and why git did not say or merge. Merge waits while any. `pr_offered`: the project's
-    origin is on GitHub (git's config): the card offers Open pull request beside Merge - a card
-    stored before 0.2.0 with `ask_way` or `way` "pull_request" reads so (`way_is_gone`).
-    `taken_in`: whose Take in, in the folder and not committed, is among what is in
-    the way; `started`: that the branch began from the user's last commit, not their folder as it
-    was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
-    said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
-    changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
-    `taken_out`: that they were in so, and Undo took them out."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def way_is_gone(cls, data):
-        if isinstance(data, dict) and (data.get("ask_way") or data.get("way") == "pull_request"):
-            return {**data, "pr_offered": True}
-        return data
-
-    name: str
-    into: str | None = None
-    conflicts: list[str] = Field(default_factory=list)
-    dirty: list[str] = Field(default_factory=list)
-    note: str | None = None
-    # The project's origin is on GitHub: the card offers Open pull request.
-    pr_offered: bool | None = Field(None, exclude_if=lambda value: not value)
-    taken_in: str | None = Field(None, exclude_if=lambda value: value is None)
-    started: str | None = Field(None, exclude_if=lambda value: value is None)
-    not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
-    on_top: str | None = Field(None, exclude_if=lambda value: value is None)
-    taken_out: str | None = Field(None, exclude_if=lambda value: value is None)
-
-
 class MergeChoices(BaseModel):
     """The user's Take in on a card. `shown`: each file the card showed, by path, as its `shown` -
     one not as the card has it now, and nothing is taken; None: as last shown. Since 0.2.0 a card
@@ -1512,18 +1478,6 @@ class BoardOut(BaseModel):
     decided: int | None = None  # decisions not OK'd yet: Not seen's (`decisions.unseen_count`)
 
 
-class ChannelMessageOut(Out):
-    id: str
-    run_id: str
-    from_agent_id: str
-    to_agent_id: str
-    kind: Literal["task", "report", "message", "reply", "note", "findings"]
-    content: str
-    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
-    record: str | None = None
-    created_at: datetime
-
-
 class LearnWith(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider_id: str = Field(max_length=32)
@@ -1761,8 +1715,9 @@ class ViewOut(BaseModel):
     at: datetime
 
 
-class BoardPostOut(BaseModel):
-    """A note on a turn's shared notebook; `agent_id` is None for the user's."""
+class BoardPostOut(Out):
+    """A note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and for the user's from
+    before 0.2.5."""
 
     id: str
     run_id: str
@@ -1770,16 +1725,8 @@ class BoardPostOut(BaseModel):
     content: str
     seq: int
     created_at: datetime
-    # The agents that were handed it, in the order they were.
-    read_by: list[str]
-    # KOLONİ's continuation note, written as the turn ended.
+    # KOLONİ's own: a round's result (`/evolve`), or where the work stood as the turn ended.
     koloni: bool
-
-
-class BoardPostIn(BaseModel):
-    """A note the user adds to a turn's shared notebook."""
-
-    content: str = Field(max_length=1500)
 
 
 class QuestionOut(Out):

@@ -117,6 +117,15 @@ SPENT = func.coalesce(Agent.input_tokens_total, 0) + func.coalesce(Agent.output_
 ASKED = func.coalesce(OwnRequest.input_tokens, 0) + func.coalesce(OwnRequest.output_tokens, 0)
 
 
+def by_role(session, call_id: str, said: str) -> str:
+    """A spawn_agent's result as it is counted (`_counted`), the agent it opened named by its role:
+    "Coder 2" and "Coder 3" that end the same way are one failure twice, not two."""
+    opened = session.execute(
+        select(Agent.name, Agent.role_name).where(Agent.tool_call_id == call_id)
+    ).first()
+    return said.replace(*opened) if opened else said
+
+
 def unattended(session) -> tuple[int, int | None]:
     """The minutes with nothing moving that end a turn nobody watches, and the hours a To-do
     task's turn or an agent that works on after its answer works at most (None: no ceiling, an
