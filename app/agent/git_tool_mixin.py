@@ -74,7 +74,7 @@ NOT_SIGNED_IN = (
 )
 IN_A_COPY = (
     "git is not available in a turn that works in a copy of the project: the tool works on the "
-    "project's own repository, and this turn's work reaches it by the user's Take in"
+    "project's own repository, and this turn's work reaches it by the user's Put it in"
 )
 NOT_PLAIN = "a remote of that name is pushed to by the user themselves, in Source Control"
 MOVED = "the branch or where the push goes changed since it was asked about: nothing was sent"

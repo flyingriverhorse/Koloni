@@ -146,10 +146,12 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
   A question with a countdown stays in the conversation. Pick an option with keys 1–9 or type your answer and press **Submit**.
   Words you send with **Send now**
   [answer it too](talk-while-agents-work.md#a-question-waits-for-you).
-- **A finished agent's work** waits on its card, with the files it changed and each one's diff. **Merge** brings the
-  branch into yours as one commit; **Discard** deletes the branch. If the Orchestrator took the work in itself, the card
-  says **Taken in by the Orchestrator**
+- **A finished agent's work** waits on its card: "Put README.md into your folder?" **Look at it** shows its files,
+  each with its diff; **Put it in** brings them into your folder; **Throw it away** deletes them
   ([A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card)).
+- **Work that came in** is said at the end of the answer that brought it, by the Orchestrator or by you: "README.md went
+  into your folder. Coder wrote it: 1 new file, 7 lines.", with **Open** and **Undo**
+  ([what Undo does](workspace.md#once-it-is-in)).
 - **While agents work**, one line over the chat says so: "3 agents at work · 1 waits for you · ≈ 0.40 USD"
   ([The line over the chat](talk-while-agents-work.md#the-line-over-the-chat)).
 - **A link to a file of the project** opens it in a tab of the [Workspace](workspace.md#a-file), at its line where the link names one. A path outside the project
@@ -224,10 +226,10 @@ sentence under the report names it.
 
 ### Taking work back
 
-KOLONİ has no Undo button for an answer. Taking work back is git's:
+There is no Undo for a whole answer. Taking work back is git's:
 
-- **Work an agent did** is one commit once it is merged. Say "take that back": the Orchestrator reverts that commit with
-  its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
+- **Work an agent did** is one commit once it is in. Press **Undo** on [its line](workspace.md#once-it-is-in), or say "take
+  that back": the Orchestrator reverts that commit with its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
 - **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Open the file in
   the [Workspace](workspace.md#a-file): **Put it back as it was**, under **More** (without git, over its lines), does so unless it was
   edited since.
@@ -243,7 +245,7 @@ done. The chat stays as it is. What commands did, and notes put in memory, are n
 
 **context 62%** in the top bar is how full the Orchestrator's context is, of its model's window. Click it: the panel says it
 for each agent. For an Orchestrator on an API model it has **Compact now**, which summarises the older part. A CLI compacts itself, or KOLONİ does it
-([which](../models/setup-cli.md#going-on-from-the-last-turn)). "context –" means that nothing was measured.
+([which](../models/setup-cli.md#going-on-from-the-last-turn)). It is not there while nothing was measured.
 
 ## Tabs above the canvas
 

@@ -84,7 +84,7 @@ test('the line reads what the turn cost, and opens At work in this turn with Sto
   await userEvent.click(line)
   const panel = screen.getByRole('region', { name: 'At work on this message' })
   expect(panel).toHaveTextContent(/Coder · working · since \d\d:\d\d/)
-  expect(panel).toHaveTextContent(/Scout · waiting for a slot · since/)
+  expect(panel).toHaveTextContent(/Scout · waiting for its turn · since/)
   expect(screen.getByRole('button', { name: 'Stop Coder' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Message Tester' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Stop Coder' }))
@@ -146,5 +146,5 @@ test('At work in this turn says what an agent waits for, where its records say i
   expect(panel).toHaveTextContent(
     /Coder · working · since \d\d:\d\d( [AP]M)? · waits for its command “pytest -q”, running/,
   )
-  expect(panel).toHaveTextContent(/Scout · waiting for a slot · since \d\d:\d\d( [AP]M)? · waits for a place among/)
+  expect(panel).toHaveTextContent(/Scout · waiting for its turn · since \d\d:\d\d( [AP]M)? · waits for a place among/)
 })

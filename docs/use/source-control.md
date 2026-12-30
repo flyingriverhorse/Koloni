@@ -254,7 +254,7 @@ files as well. What is set aside never leaves your machine. Each one has:
 - **Delete**: gone for good; asked first.
 
 A file of yours that stands where a new file would come back stays as it is, and what was set aside is kept. Setting aside and bringing back wait while an agent works in the project, or a finished
-copy waits for your **Take in**.
+copy waits for your **Put it in**.
 
 **Nothing in `.koloni/` is set aside**, and KOLONİ says what was left. While a change in `.koloni/` is ticked, it
 waits: untick it first. A stash made outside KOLONİ that holds anything of `.koloni/` is yours to apply with git itself.
@@ -280,7 +280,7 @@ An agent works on a branch of its own, so your lists do not move until its work 
 
 - **Ticking** and **unticking** always work.
 - **Throw away**, **Bring back**, setting aside and **Undo this commit** wait while an agent works in the project or a finished copy waits for
-  your **Take in**. KOLONİ says who: "Coder is at work".
+  your **Put it in**. KOLONİ says who: "Coder is at work".
 - **Commit** asks first: "A commit now may take half-done files. Commit anyway?"
 
 ## Ask the Orchestrator, from Source control { #ask-the-orchestrator-from-the-bar }
@@ -360,10 +360,10 @@ remote, or push to a remote with more than one address.
 
     A `revert` is refused, saying why, for a merge commit or one that is not in the branch's history; while something is staged; while a merge, a rebase or a revert is
     under way; where you have uncommitted changes in a file the commit touches; and where something git does not track stands
-    where the revert would write. A commit that does not revert cleanly is taken back at once: "does not revert cleanly: form.py".
+    where the revert would write. A commit that does not revert cleanly is taken back at once: "it does not revert cleanly: later changes are in the same place of form.py".
     Should that fail, it says the revert is still under way, for you to end with `git revert --abort`.
 
-    A `stash` waits while another agent works in the project or a finished copy waits for your **Take in**. A `drop` does not wait.
+    A `stash` waits while another agent works in the project or a finished copy waits for your **Put it in**. A `drop` does not wait.
 
 ### After a push: GitHub's checks { #after-a-push }
 

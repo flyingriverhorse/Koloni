@@ -71,7 +71,7 @@ test('KOLONİ’s line after the Lead’s answer stands above it: the answer sta
 
 test('B-205: where the turn’s work is stands under the Lead’s answer, as KOLONİ’s - not the model’s words', () => {
   const landed: Message = {
-    ...assistantMessage('l', 'r', 'Not in the project yet: a.py waits on Work - Take in to apply it.'),
+    ...assistantMessage('l', 'r', 'Not in the project yet: a.py waits on its card on Work.'),
     role: 'landed',
     agent_id: null,
   }
@@ -85,7 +85,7 @@ test('B-205: where the turn’s work is stands under the Lead’s answer, as KOL
     />,
   )
   const note = screen.getByRole('note')
-  expect(note).toHaveTextContent('KOLONİ: Not in the project yet: a.py waits on Work')
+  expect(note).toHaveTextContent('KOLONİ: Not in the project yet: a.py waits on its card on Work')
   expect(note).not.toHaveClass('msg-assistant')
   const text = container.textContent ?? ''
   expect(text.indexOf('Fixed, tests pass.')).toBeLessThan(text.indexOf('Not in the project yet'))
@@ -627,7 +627,7 @@ test('a spawn that never opened an agent stays an ordinary tool row', () => {
     toolCalls: [toolCall('1', 'r', 'spawn_agent', 'failed', '{"role":"Nobody","task":"x"}', { message_id: 'm' })],
   })
   render(<MessageList {...handlers} state={state} />)
-  expect(screen.getByRole('button', { name: /spawn_agent Nobody/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Open an agent: Nobody/ })).toBeInTheDocument()
   expect(screen.queryByText('Open this sub-agent?')).not.toBeInTheDocument()
 })
 
@@ -1843,7 +1843,7 @@ test('a failed step folds but is counted on the fold’s line; a sub-agent, a di
   const kept = [
     screen.getByTitle('Show this agent on the canvas'),
     screen.getByTitle('Open the discussion'),
-    screen.getByRole('button', { name: 'Take in' }),
+    screen.getByRole('button', { name: 'Put it in' }),
     screen.getByRole('button', { name: 'Stop python -m http.server' }),
   ]
   for (const one of kept) {
@@ -1854,10 +1854,10 @@ test('a failed step folds but is counted on the fold’s line; a sub-agent, a di
 
 test('a card kept outside the fold is the same element after the turn ends: nothing typed or chosen in it is lost', () => {
   const { rerender } = render(<MessageList {...handlers} state={busyTurn('running')} />)
-  const before = screen.getByRole('button', { name: 'Take in' })
+  const before = screen.getByRole('button', { name: 'Put it in' })
   rerender(<MessageList {...handlers} state={busyTurn('completed')} />)
   expect(document.querySelector('details.turn-steps')).not.toBeNull()
-  expect(screen.getByRole('button', { name: 'Take in' })).toBe(before)
+  expect(screen.getByRole('button', { name: 'Put it in' })).toBe(before)
 })
 
 test('while the turn runs nothing folds; its newest group of steps is open, and closes once words come after it', () => {

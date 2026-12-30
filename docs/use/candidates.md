@@ -21,7 +21,7 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 2. **Write `/candidates`** or `/evolve` and the task in the message box. A number after the command is how many.
 3. **Go on with your work.** The candidates work in the background, each with its own card and its own **Stop**.
 4. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
-   **Discard** it.
+   press **Throw it away**.
 
 ![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /spec, /grill, /explain, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds)](../images/candidates-chat.png)
 
@@ -69,13 +69,13 @@ start another in that answer.
    first. A candidate is out only where it did not finish or changed nothing.
 4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
    A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
-5. **The others wait on their cards.** Their branches are deleted only by **Discard**.
+5. **The others wait on their cards.** Their branches are deleted only by **Throw it away**.
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
    the next chats are given it. KOLONİ puts the measured scores, the order and the branches under it. The chat says **Learned: …**, with
    **Undo**. Where there is nothing worth keeping, it keeps nothing. The candidates write nothing into Memory themselves, so the
    same thing is not kept twice: each ends its report with what it learned, and the Orchestrator keeps what the next agent needs.
 
-![One round in the chat: KOLONİ's order with the score it measured for each, then the Orchestrator's choice, Coder 2's work; over the message box the first of the two cards that wait, with Merge and Discard](../images/candidates-order.png)
+![One round in the chat: KOLONİ's order with the score it measured for each, then the Orchestrator's choice, Coder 2's work; over the message box the first of the two cards that wait, with Put it in and Throw it away](../images/candidates-order.png)
 
 *One round of three: KOLONİ's order, the choice, and the two that wait: the arrows go from one card to the next.*
 

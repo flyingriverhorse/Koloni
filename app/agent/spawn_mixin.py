@@ -546,9 +546,7 @@ class SpawnMixin(OpenHereMixin):
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
             ended = "interrupted" if self._closing else "cancelled"
-            said = await self._into_project(owner, copy, ended, look)
-            if said:
-                self._koloni_line(child.cid, child.run_id, said)
+            self._left_said(child, await self._into_project(owner, copy, ended, look))
 
     async def _through_any_stop(self: "AgentRunner", run_id: str, work: Coroutine) -> Any:
         """`work`, which saves what a Stop would lose, run to its end whatever Stops

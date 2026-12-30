@@ -642,7 +642,7 @@ NOT_ON_BRANCH_AGAIN = (
 # One agent stopped - by the user from its box, or by the Orchestrator (stop_agent).
 STOPPED_BY = "stopped by {who}"
 YOU_STOPPED = (
-    "You stopped {name}. Its work so far is kept for your Take in; nothing of it is in the project."
+    "You stopped {name}. Its work so far is kept on its card; nothing of it is in the project."
 )
 # ...one on a git branch of its own, and one that worked in the project itself (git holding none).
 YOU_STOPPED_BRANCH = (

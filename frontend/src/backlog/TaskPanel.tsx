@@ -22,7 +22,7 @@ export const standsOn = (task: BacklogTask): [Stands, string] =>
   asksDone(task) ? ['yours', 'waits for your Done'] : taskStands(task)
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
-const NOT_IN = 'Its work is not in the project yet: take it in or discard it in its chat.'
+const NOT_IN = 'Its work is not in the project yet: put it in or throw it away in its chat.'
 
 /** What a task is: its type, its story, a priority other than normal, and the agent that added it. */
 function whatItIs(task: BacklogTask, card: Card | undefined) {

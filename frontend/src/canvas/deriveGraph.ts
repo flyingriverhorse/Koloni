@@ -329,7 +329,7 @@ export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const full = agent.status === 'queued' ? agent.queued_on : null
   if (full) return `queued · ${full.provider} full (${full.at_work}/${full.most})`
   // Only so many agents work at once; this one is next.
-  if (agent.status === 'queued') return 'Waiting for a slot'
+  if (agent.status === 'queued') return 'Waiting for its turn'
   // For a file another agent holds, until that one's work is done.
   if (status === 'blocked') return waitLine(agent, state.conversation.id) ?? 'waits for a file'
   if (status === 'waiting') return waitingFor(agent, run, state)

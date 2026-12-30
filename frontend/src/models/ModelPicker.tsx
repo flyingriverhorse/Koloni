@@ -132,7 +132,7 @@ export function nowOf(providers: Provider[], providerId: string | null, modelId:
   // A CLI's own default is said (B-193).
   const cliOwn = used && !usedModel && used.kind !== 'openai_compat' && used.kind !== 'anthropic'
   const rest = used
-    ? `${used.name}${usedModel ? ` · ${modelName(usedModel)}` : cliOwn ? '’s own default (unknown model)' : ''}`
+    ? `${used.name}${usedModel ? ` · ${modelName(usedModel)}` : cliOwn ? '’s own default' : ''}`
     : 'no provider'
   return { used, usedModel, rest, label: rest }
 }
