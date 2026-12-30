@@ -4,6 +4,7 @@ held against what git shows. Every repository here is made by the test, in its o
 
 import contextlib
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -15,8 +16,14 @@ import pytest
 from sqlalchemy import select
 
 from app import git
-from app.agent import git_prompt, record_mixin
-from app.agent.context_mixin import GIT_IN_PROJECT, GIT_ON_BRANCH, GIT_TAKE_IN
+from app.agent import record_mixin
+from app.agent.git_words import (
+    GIT_IN_PROJECT,
+    GIT_NAMELESS,
+    GIT_ON_BRANCH,
+    GIT_TAKE_IN,
+    git_prompt,
+)
 from app.db.models import ToolCall
 from app.teams.team import quoted
 from tests.conftest import Gate
@@ -268,6 +275,44 @@ def test_the_git_section_of_a_clis_instructions():
     for one in (said, lead, branch):
         assert "KOLONİ does that" not in one and "ask first" not in one and "ask_user" not in one
     assert "no branch" in git_prompt("", in_copy=False, reports=False)
+
+
+def test_a_commit_in_a_repository_with_no_name_and_no_remote_is_kolonis_unasked(repo):
+    """Live, 30 Dec 2026: with no name one run asked a workshop's owner which to write, and another
+    left a whole app uncommitted without saying so."""
+    assert not git.nameless(repo)
+    for key in ("name", "email"):
+        run(repo, "config", "--unset", f"user.{key}")
+    assert git.nameless(repo)
+    lead = git_prompt("main", False, True, takes_in=True, nameless=True)
+    assert GIT_NAMELESS + GIT_TAKE_IN in lead and "ask the user which name" not in lead
+    line = re.search(r"git -c .*? commit(?=\.)", lead)[0]
+    assert "stays uncommitted, say so" in lead and "own name in Source Control" in lead
+    (repo / "b.txt").write_text("b\n")
+    run(repo, "add", "b.txt")
+    run(repo, *line.split()[1:], "-m", "x")
+    who = ["git", "log", "-1", "--format=%an %ae"]
+    said = subprocess.run(who, cwd=repo, capture_output=True).stdout.decode("utf-8").strip()
+    assert said == "KOLONİ koloni@localhost" and git.nameless(repo)  # (for that commit alone)
+    # (with a remote the name goes out: the user is asked, as ever)
+    run(repo, "remote", "add", "origin", "https://example.com/x.git")
+    assert not git.nameless(repo)
+
+
+@pytest.mark.parametrize("remote", [False, True])
+def test_a_cli_orchestrator_is_told_the_one_that_holds(make_client, wait_run, repo, remote):
+    for key in ("name", "email"):
+        run(repo, "config", "--unset", f"user.{key}")
+    if remote:
+        run(repo, "remote", "add", "origin", "https://example.com/x.git")
+    client, model, cid = cli_chat(
+        make_client, repo, [step(call("list_dir", {"path": "."}, "a")), text("done")]
+    )
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    first, second = (one[0]["content"] for one in model.calls[:2])
+    assert (GIT_NAMELESS in first, GIT_IN_PROJECT in first) == (not remote, remote)
+    assert first == second  # (the prompt cache: the same at each step)
 
 
 def test_a_turn_that_switches_the_branch_is_said_in_the_chat_with_what_the_cli_said(

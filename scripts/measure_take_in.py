@@ -394,7 +394,7 @@ def system_prompt(root: str, case: dict) -> str:
     """The Orchestrator's instructions for `case` (see the module's text)."""
     lead = BUILTIN_ROLES[LEAD]
     parts = [
-        SYSTEM_PROMPT.format(root=root, where=""),
+        SYSTEM_PROMPT.format(root=root, where="", port=8790),
         LANGUAGE_PROMPT,
         f"{ASK_PROMPT} {ASKED_IN_WORDS}",
         KEEP_PROMPT,
