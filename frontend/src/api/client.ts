@@ -1,7 +1,7 @@
 export class ApiError extends Error {
   status: number
   detail: string
-  /** The server's `detail` as it was sent: a list says where each refusal is (a recipe's step, slice 84a). */
+  /** The server's `detail` as it was sent: a push of what has moved says in it how the branch stands (git/repo.ts). */
   raw: unknown
 
   constructor(status: number, detail: string, raw?: unknown) {

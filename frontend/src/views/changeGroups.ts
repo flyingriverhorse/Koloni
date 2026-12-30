@@ -9,7 +9,6 @@ import { fileName, keyOf } from './views'
  * group, by the agent and your message it came from; each state in words, not git's letters.
  */
 export const GROUPS = [
-  'Waits for you',
   'At work',
   'Proposed',
   'Kept',
@@ -46,7 +45,7 @@ export const GIT_SAYS: Record<GitChange['status'], string> = {
 /** What a change did to its file: one git does not hold yet stays new, however often it was written since. */
 export const didOf = (change: FileChange, inGit?: GitChange['status']) =>
   change.kind === 'modify' && (inGit === '?' || inGit === 'A') ? 'new' : DID[change.kind]
-const COPY_GROUP = { waits: 'Waits for you', kept: 'Kept', 'at work': 'At work' } as const
+const COPY_GROUP = { kept: 'Kept', 'at work': 'At work' } as const
 
 /** A change that changed its file, or will: the others left it as it was. */
 export const LIVE: FileChange['status'][] = ['proposed', 'approved', 'applied', 'merged']

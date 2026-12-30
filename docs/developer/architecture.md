@@ -66,7 +66,7 @@ At the root of `app/`:
 | `memory/` | Project memory, Knowledge, the map of the code | `__init__.py`, `knowledge.py` |
 | `teams/` | Roles, and the work between agents: hand-offs, discussions, candidates | `roles.py`, `handoff.py` |
 | `todo/` | To-do: stories and tasks | `backlog.py`, `stories.py` |
-| `nights/` | Decided for you, Change and redo | `decisions.py`, `redo.py` |
+| `nights/` | Decided for you | `decisions.py` |
 | `extensions/` | Your MCP servers and skills | `mcp_client.py`, `skills.py` |
 | `voice/` | Talk: the models' files, and the process they run in | `engine.py` (KOLONİ's side), `worker.py` (the process) |
 | `computer/` | Your computer's programs (Windows, macOS) | `client.py` (KOLONİ's side), `worker.py` (the process) |

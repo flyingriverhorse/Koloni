@@ -691,9 +691,9 @@ LEARN_SOURCE_SCHEMA = _fn(
         "source": {
             "type": "string",
             "description": "What they named: a web address in full (https://…; a GitHub "
-            "repository's too), a file or folder of the project by its path, a folder on this "
-            "computer by its full path, a topic to research on the web as `research: <topic>`, or "
-            "`code:` for the project's own code.",
+            "repository's too), a file or folder of the project by its path (`.` for "
+            '"learn this project" or its code), a folder on this computer by its full path, or a '
+            "topic to research on the web as `research: <topic>`.",
         },
         "topic": {
             "type": "string",

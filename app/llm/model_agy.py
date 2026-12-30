@@ -318,9 +318,8 @@ class AgyClient(KeepsSessions, CodexNativeClient):
     # Nothing keeps what its commands write to the folder it works in (`agent._sandboxed`).
     sandboxed = False
     # KOLONİ's tools over its bridge, in its home (not on an agy older than BRIDGE_FROM:
-    # `cli_surface.checked`), and this kind has a way of running that only reads.
+    # `cli_surface.checked`).
     collaborates = True
-    can_read_only = True
     # It reads a word sent while it works, and goes on in its conversation (not one older than
     # HEARS_FROM: `cli_surface`).
     hears = True

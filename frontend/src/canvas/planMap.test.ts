@@ -200,13 +200,13 @@ test('a step added on the way that says no wait stands under all before it; thos
   expect(apart.boxes.map(box => box.row)).toEqual([0, 1, 2])
 })
 
-test('a list of three steps is drawn without a plan; one of two, one of a comparison, none and one of an old chat are not', () => {
-  const plain = (steps: number, over = {}, old = false) => {
+test('a list of three steps is drawn without a plan; one of two, none and one of an old chat are not', () => {
+  const plain = (steps: number, old = false) => {
     const list = Array.from({ length: steps }, (_, i) =>
       row(i + 1, i ? 'pending' : 'inProgress', old ? { id: undefined } : {}),
     )
     const state = convState({
-      runs: [run('w', 'running', over)],
+      runs: [run('w', 'running')],
       agents: [agent('w')],
       messages: [userMessage('w', 'x')],
       toolCalls: steps ? [shows(list)] : [],
@@ -219,8 +219,7 @@ test('a list of three steps is drawn without a plan; one of two, one of a compar
     [3, 'Step 3'],
   ])
   // (Before 0.2.4 a list had no numbers: it stays as it was.)
-  for (const none of [plain(2), plain(0), plain(3, { compare_id: 'c' }), plain(3, {}, true)])
-    expect(none.same).toEqual(none.was)
+  for (const none of [plain(2), plain(0), plain(3, true)]) expect(none.same).toEqual(none.was)
 })
 
 test('waiting: who is meant for it and those not done that it waits for; nothing known, that it is not begun', () => {

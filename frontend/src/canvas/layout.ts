@@ -430,7 +430,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
     const opener = (talk: GraphNode) =>
       agents.some(a => key(a) === talk.agentId) ? talk.agentId : roots[0] && key(roots[0])
     const byId = new Map(own.map(n => [n.id, n]))
-    // Everyone's card: beside the Lead - each side's, in a compare turn -, level with it, on a short line from it. Going
+    // Everyone's card: beside the Lead, level with it, on a short line from it. Going
     // down each agent's is beside its own box too: right of the turn its line would run through those beside it, and under
     // its box the lines of the work would run behind it.
     const besides = besideCards(own, edges, agents, runId, axis.down)
@@ -600,7 +600,7 @@ const ASIDE = 8
 /** And findings beside talk, whose colours would mix. */
 const APART = 6
 
-/** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
+/** An agent's line to the one whose file it waits for (by its id). */
 export const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
 
 /** `card`: how much of its height is under its box: its cards beside it where they reach lower - of your words, their files. */

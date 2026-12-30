@@ -14,7 +14,7 @@ export const turnsOf = (conv: ConvState | null, again: boolean) =>
   Math.min(MOST_TURNS, Math.max(TURNS_PAGE, again ? (conv?.runs.length ?? 0) : 0))
 
 /**
- * A turn asked for by its id - a job's, a night's - in the chat open now: its older pages are read until it is there,
+ * A turn asked for by its id in the chat open now: its older pages are read until it is there,
  * or none is left. Whether that chat is the one open.
  */
 export async function reachTurn(

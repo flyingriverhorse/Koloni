@@ -16,11 +16,18 @@ agents, their tools, commands and the files they changed. Nothing on it is simul
 The chat is a column at the left. Drag its right edge to make it wider, or focus the edge and use the arrow keys. **Hide
 chat** (or Esc) folds it to one line that says how many messages are unread and how many things wait for you.
 
-It has three tabs:
+It has two tabs:
 
 - **Chat**: your conversation with the Orchestrator.
-- **Talk**: what the agents say to each other. A long message shows its first 12 lines, with **Show all**.
-- **Notes**: a shared notebook. You and the agents leave notes there, and new agents get them.
+- **Talk**: what the agents say to each other, and the notes they leave for every agent at work, such as "Coder →
+  everyone · note", in the order of time. A task shows the job in a few words and a long report its first sentences;
+  where its end tells of open work or a problem, a line under them says so. **Show all** opens the whole in the same
+  place, as it was written. What KOLONİ wrote for the agent that reads it stands
+  there too, apart, under **KOLONİ added for the Orchestrator**; what it says before a report, such as that the agent
+  changed no file, is never folded. Any other long message shows its first 12 lines.
+
+To tell the agents at work something, write it in the chat: it goes into the answer
+([Talking while agents work](talk-while-agents-work.md)).
 
 ### Writing a message
 
@@ -390,7 +397,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
 
 ### An agent's window { #an-agents-window }
 
-From the top: its report; **What it did**, told in a few plain steps you can unfold; its **Changes**, **Earlier work** and
+From the top: what it was asked and its report, each in short, with **Show all** for the whole of it as in
+[Talk](#the-chat); **What it did**, told in a few plain steps you can unfold; its **Changes**, **Earlier work** and
 **Sub-agents**; and **Details**, folded: its model and who chose it, how full its context is, its tools, **Copy raw** and
 **Every step as recorded**.
 

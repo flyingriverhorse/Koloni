@@ -1012,4 +1012,4 @@ def test_a_moved_tip_says_what_is_new_and_the_next_take_in_merges_it(
     assert went.startswith("MERGED "), went
     assert (project_dir / "zed_new.py").exists()
     (card,) = [m for m in snap_of(client, cid)["merges"] if m["id"] == merge["id"]]
-    assert card["check"] is None and set(card["taken"]) == {"waits", "by", "said"}, card
+    assert set(card["taken"]) == {"waits", "by", "said"}, card

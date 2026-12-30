@@ -1,9 +1,10 @@
 import { expect, type Page, test } from './fixtures'
 import { contrasts, openFreshConversation, say } from './helpers'
 
-// K-not-oda, since 0.2.1: a turn has one notebook. An old chat's turn that ran two teams - their agents and notes, the
-// team rows gone - opens with every note in that one notebook; KOLONİ's note stands apart. One real turn gives a real record; the page is then handed it with the old teams' agents and notes
-// put in it (no model plays a turn like that). Nothing leaves the machine.
+// K-not-oda; since 0.2.5 there is no Notes tab. An old chat's turn that ran two teams - their agents and notes, the team
+// rows gone - and a note of yours, from when you could leave one, opens with every note in Talk, KOLONİ's
+// too. One real turn gives a real record; the page is then handed it with the old teams' agents and notes put
+// in it (no model plays a turn like that). Nothing leaves the machine.
 
 type Json = Record<string, unknown>
 
@@ -33,7 +34,6 @@ async function twoTeams(page: Page, id: string): Promise<Json> {
     content,
     seq,
     created_at: run.started_at,
-    read_by: [],
     koloni: false,
   })
   const L = lead.id as string
@@ -45,19 +45,13 @@ async function twoTeams(page: Page, id: string): Promise<Json> {
       note(2, 'wl', 'The API is /v2 from now on.'),
       note(3, 'dl', 'b.md waits for the API.'),
       note(4, null, 'Keep the words short.'),
-      {
-        ...note(5, null, 'This turn is done. Done: Web app lead, Coder, Docs lead.'),
-        koloni: true,
-        created_at: run.ended_at,
-      },
+      { ...note(5, null, 'The room between the Web app and Docs teams ended: the API is /v2.'), koloni: true },
     ],
   }
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`an old chat's turn of two teams has one notebook, and KOLONİ's note stands apart (${theme})`, async ({
-    page,
-  }, testInfo) => {
+  test(`an old chat's notes, yours and KOLONİ's too, are read in Talk (${theme})`, async ({ page }, testInfo) => {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     // (The chat is as tall as the canvas: every note in the shot.)
@@ -74,26 +68,29 @@ for (const theme of ['light', 'dark'] as const) {
     await page.reload()
 
     const chat = page.getByRole('region', { name: 'Chat' })
-    await chat.getByRole('tab', { name: /^Notes/ }).click()
-    // One notebook: no group by team, no team's colour, nothing marked for every team.
+    await expect(chat.getByRole('tab')).toHaveText(['Chat', /^Talk\s*5$/])
+    await chat.getByRole('tab', { name: /^Talk/ }).click()
+    // No group by team, no team's colour, nothing marked for every team.
     await expect(chat.getByRole('region')).toHaveCount(0)
     const list = chat.locator('.msg-list')
+    await expect(list.locator('.channel-head > :first-child')).toHaveText([
+      'Coder → everyone · note',
+      'Web app lead → everyone · note',
+      'Docs lead → everyone · note',
+      'You → everyone · note',
+      'KOLONİ → everyone · note',
+    ])
     for (const said of ['web/app.js is mine.', 'The API is /v2 from now on.', 'b.md waits for the API.'])
       await expect(list).toContainText(said)
-    await expect(list).not.toContainText('for every team')
+    await expect(list.locator('.channel-message').nth(3)).toContainText('Keep the words short.')
     await expect(list.locator('.team-dot')).toHaveCount(0)
-    // KOLONİ's note: who wrote it, drawn apart, for the next turn; yours is not.
-    const koloni = list.locator('.channel-message', { hasText: 'This turn is done. Done:' })
-    await expect(koloni).toHaveClass(/note-koloni/)
-    await expect(koloni.locator('.channel-head')).toContainText('KOLONİ')
-    await expect(koloni).toContainText('written as this work ended, for the next answer')
-    await expect(list.locator('.channel-message', { hasText: 'Keep the words short.' })).not.toHaveClass(/note-koloni/)
+    await expect(list).not.toContainText(/for every team/)
     // Every word of it reads in this theme.
     expect((await chat.locator('.msg-list').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
 
     const file = testInfo.outputPath(`notes-two-teams-${theme}.png`)
     await chat.screenshot({ path: file })
-    await testInfo.attach(`the Notes tab of an old chat of two teams (${theme})`, {
+    await testInfo.attach(`Talk of an old chat of two teams (${theme})`, {
       path: file,
       contentType: 'image/png',
     })

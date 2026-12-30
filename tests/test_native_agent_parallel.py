@@ -1,7 +1,8 @@
 """Slice 9 of `test_native_agent`: a Codex Lead's Coders on Codex work at the same time, each on a
-branch of its own in a git project (0.2.0), the chat's two at once and a third in line. The Lead's
-answer ends meanwhile; their reports are read in a woken answer. (Here: `test_native_agent`'s size.)"""
+branch of its own in a git project (0.2.0), two at once where the user set that, and a third in line.
+The Lead's answer ends meanwhile; their reports are read in a woken answer. (Here: `test_native_agent`'s size.)"""
 
+from tests.keyed import OWN
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import _names, _roles_on, native_app, start, wait_run  # noqa: F401
 from tests.test_parallel import until
@@ -67,6 +68,7 @@ def test_a_third_codex_coder_waits_in_line_at_the_chats_two(native_app, wait_run
         later_when="Message from Coder",
     )
     _roles_on(client, provider, "Coder")
+    client.patch("/api/settings", json={"spawn_max_parallel": 2}, headers=OWN)
     cid, run_id = start(client, project_dir, provider)
     until(
         client,

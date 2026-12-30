@@ -22,7 +22,7 @@ from app.llm.providers import (
     dashed,
     mode_of,
 )
-from app.memory import code_map, kept_pages, knowledge, knows
+from app.memory import kept_pages, knowledge, knows
 from app.memory.learning import known_by, learner, source_of, start, stop, under_a_free_name
 from app.shapes.schemas import (
     Knowledge,
@@ -95,8 +95,6 @@ def priced(session: Session, row: ProjectKnowledge, root: str) -> KnowledgeState
     later; price them there too if the gap shows."""
     known = knows.knowledge_of(row)
     found = state(root, known)
-    if knowledge.is_code(known):  # (answered from the scan: no model)
-        return found
     try:
         provider, model = learner(session, row)
     except knowledge.LearnError as exc:
@@ -315,10 +313,9 @@ async def learn(
     knowledge_id: str, body: LearnIn, request: Request, session: Session = Depends(get_session)
 ):
     """Learn (again), in the background (202): its sources read and its guide written in the
-    project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
-    The page reads how it went. 409 while it learns already, for Project notes, where no model
-    can learn it or its model is over its provider's limit, and where KOLONİ is over its monthly
-    budget unless `over_budget` is set."""
+    project, spending on Usage as "KOLONİ itself". The page reads how it went. 409 while it learns
+    already, for Project notes, where no model can learn it or its model is over its provider's
+    limit, and where KOLONİ is over its monthly budget unless `over_budget` is set."""
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     start_learning(request, session, row, project, body.over_budget)
@@ -330,12 +327,10 @@ async def stop_learning(
     knowledge_id: str, project_id: str, session: Session = Depends(get_session)
 ):
     """KOLONİ learns it no more, whether Learn or a chat started it (that chat's line says so). A
-    guide that was there before stays as it was. 409 where it is not learning, an agent is
-    learning it at its own work, or it is the scan of the project's code."""
+    guide that was there before stays as it was. 409 where it is not learning, or an agent is
+    learning it at its own work."""
     project = project_of(session, project_id)
     known = knows.knowledge_of(row_in(session, knowledge_id, project_id))
-    if knowledge.is_code(known):  # (its thread goes on, and what it writes is kept)
-        raise HTTPException(409, "a scan ends by itself")
     if stop(project.root_path, known):
         return
     if knowledge.learning(project.root_path, known):
@@ -353,14 +348,6 @@ async def try_it(
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     known = knows.knowledge_of(row)
-    if knowledge.is_code(known):  # (answered from the scan itself - no model)
-        if await asyncio.to_thread(code_map.graph, project.root_path) is None:
-            raise HTTPException(409, "its code is not scanned in this project yet: Scan first")
-        found = await asyncio.to_thread(code_map.lookup, project.root_path, body.question)
-        return TryOut(
-            answer="\n\n".join(f"**{where}**\n\n```\n{part}\n```" for where, part in found)
-            or "The scan has nothing of it: name a function, a class or a file."
-        )
     if knowledge.guide(project.root_path, known) is None:
         raise HTTPException(409, "it has learned nothing in this project yet: Learn first")
     try:
@@ -438,8 +425,6 @@ def copy(
     if Path(root).resolve() == Path(there).resolve():
         raise HTTPException(422, "that is the project it was learned in")
     known = knows.knowledge_of(row)
-    if knowledge.is_code(known):
-        raise HTTPException(422, "a scan of the code is of its own project: scan it there")
     if knowledge.is_notes(known):
         raise HTTPException(422, "Project notes are of their own project's work")
     if knowledge.is_repo(known):  # (its guide names files of its clone, which stays here)

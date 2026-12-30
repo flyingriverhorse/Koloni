@@ -21,7 +21,6 @@ from tests.conftest import Gate
 from tests.test_agree_first import PLAN
 from tests.test_background_spawn import bg, tool_result
 from tests.test_chat_flow import text
-from tests.test_decisions_redo import finished, redo_it
 from tests.test_outlive_scenarios import a_repository, until_true  # noqa: F401  (a fixture)
 from tests.test_plain_chat_scenarios import say
 from tests.test_plan_document import approve, documents
@@ -692,17 +691,6 @@ def calling(kind, tool, **args):
     """A call of KOLONİ's tool, as each CLI's stand-in makes it."""
     way = {"claude": "call", "copilot": "call"}.get(kind, "koloni")
     return {way: tool, "args": args, **({"wrapped": True} if kind == "agy" else {})}
-
-
-def test_change_and_redo_lists_nothing(make_client, wait_run, tmp_path):
-    """The user's click starts it, as an approved plan's work - on another message of KOLONİ's."""
-    client, model = make_client([text("Done anew.")])
-    pid, cid, ids = finished(client, tmp_path)
-    assert redo_it(client, pid, ids["answer"]).status_code == 204
-    (*_, run) = client.get(f"/api/conversations/{cid}").json()["runs"]
-    snap = wait_run(client, cid, run["id"])
-    assert snap["runs"][-1]["status"] == "completed" and model.calls
-    assert lists(snap) == [] and "carries out an approved plan" not in str(model.calls)
 
 
 def test_kolonis_list_is_no_step_or_deed_of_the_agents(make_client, wait_run, project_dir):

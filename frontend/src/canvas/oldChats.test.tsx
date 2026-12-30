@@ -147,7 +147,7 @@ test('a card’s rows: a note in full on hover, the memory page; its name lights
   )
   const block = screen.getByRole('region', { name: 'Coder: shared, noted, remembered' })
   expect(
-    within(block).getByRole('button', { name: /Pages are 20, by name\.” - open it on the Notes tab$/ }),
+    within(block).getByRole('button', { name: /Pages are 20, by name\.” - open it on the Talk tab$/ }),
   ).toHaveAttribute('title', expect.stringMatching(/^Coder · .* · to the notebook\nPages are 20, by name\.$/))
   await userEvent.click(within(block).getByRole('button', { name: 'Show Coder’s line' }))
   expect(light).toHaveBeenCalledWith(id)

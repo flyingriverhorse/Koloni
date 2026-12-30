@@ -236,7 +236,7 @@ async def delete_project(
     project_id: str, request: Request, session: Session = Depends(get_session)
 ):
     """KOLONİ's record of the project gone for good, in one transaction: its chats with all
-    of their turns, its memory, knowledge, To-do, nights and usage. Not
+    of their turns, its memory, knowledge, To-do and usage. Not
     while anything of it is at work (409, why in words). Its folder, files, git and .koloni/
     are never touched - but KOLONİ's own worktrees and copies in .koloni/ go
     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them

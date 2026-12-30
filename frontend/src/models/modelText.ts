@@ -181,7 +181,6 @@ export function endOf(job: Job): [word: string, look: 'good' | 'bad' | 'plain'] 
   if (job.taken === 'applied') return ['taken in', 'good']
   if (job.taken === 'rejected') return ['turned down', 'bad']
   if (job.taken === 'discarded') return ['not taken in', 'plain']
-  if (job.taken === 'pending') return ['waits for you', 'plain']
   if (job.stopped_by_koloni) return ['stopped by KOLONİ', 'bad']
   return [AGENT_STATUS[job.status][0], job.status === 'failed' ? 'bad' : job.status === 'completed' ? 'good' : 'plain']
 }

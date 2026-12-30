@@ -19,7 +19,6 @@ import type {
   Run,
   ToolCall,
   Topic,
-  WebRequest,
   View,
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
@@ -35,9 +34,9 @@ export const appSettings: AppSettings = {
   monthly_budget: null,
   turn_token_limit: null,
   max_agents: null,
-  spawn_max_parallel: 2,
+  spawn_max_parallel: null,
   spawn_max_depth: 2,
-  spawn_max_agents: 6,
+  spawn_max_agents: null,
   discussion_budget: null,
   candidates_most: 3,
   evolve_rounds: 4,
@@ -89,7 +88,6 @@ export function run(id: string, status: Run['status'] = 'running', over: Partial
     topic_id: null,
     plan_turn: false,
     plan: null,
-    compare_id: null,
     by_user: true,
     woken: false,
     ...over,
@@ -135,7 +133,6 @@ export function userMessage(runId: string, content: string): Message {
     delivered_at: null,
     discussion_id: null,
     board_post_id: null,
-    room_post_id: null,
     by_voice: false,
     content,
     status: 'complete',
@@ -159,7 +156,6 @@ export function assistantMessage(
     delivered_at: null,
     discussion_id: null,
     board_post_id: null,
-    room_post_id: null,
     by_voice: false,
     content,
     status,
@@ -244,16 +240,6 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
 }
 
 /** A lead agent; by default it shares its run's id so records made by the builders belong to it. */
-/** A web request an agent asks leave for (a search, by default), waiting for your answer. */
-export function webRequest(id: string, runId: string, over: Partial<WebRequest> = {}): WebRequest {
-  return {
-    ...{ id, run_id: runId, agent_id: runId, tool_call_id: 't', kind: 'search', method: null },
-    ...{ target: 'python docs', host: null, headers: [], body_chars: null, status: 'proposed' },
-    ...{ created_at: '2026-10-20T10:00:00Z', decided_at: null },
-    ...over,
-  }
-}
-
 export function agent(runId: string, status: Agent['status'] = 'running', over: Partial<Agent> = {}): Agent {
   return {
     id: runId,
@@ -337,7 +323,6 @@ export function note(id: string, runId: string, over: Partial<BoardPost> = {}): 
     content: 'hello.py is mine',
     seq: Number(id.replace(/\D/g, '')) || 1,
     created_at: '2026-10-05T10:00:03Z',
-    read_by: [],
     koloni: false,
     ...over,
   }

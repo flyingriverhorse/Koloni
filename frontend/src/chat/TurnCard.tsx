@@ -32,13 +32,12 @@ interface Props {
 }
 
 /**
- * When the turn last said something: its last message of the Lead's or of KOLONİ's (a sub-agent's are not in the chat) -
- * not a night's closing line, which KOLONİ puts on the last turn there was, hours later.
+ * When the turn last said something: its last message of the Lead's or of KOLONİ's (a sub-agent's are not in the chat).
  */
 function lastAt(state: ConvState, run: Run, lead: Agent | undefined) {
   return (
     state.messages.findLast(
-      m => m.run_id === run.id && m.role !== 'away' && m.role !== 'checked' && (!m.agent_id || m.agent_id === lead?.id),
+      m => m.run_id === run.id && m.role !== 'checked' && (!m.agent_id || m.agent_id === lead?.id),
     )?.created_at ?? run.created_at
   )
 }

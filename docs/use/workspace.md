@@ -441,8 +441,7 @@ listed in Settings › [Your data](../settings.md#your-data) with **Discard**. K
 
 There is no commit step after **Merge** or `take_in`: the card says which commit it made ("Committed 2 files of Coder's as
 0123456789: …"), or which pull request. You commit only what a kept card's **Take in** wrote, and your own work: with git,
-[Source Control](source-control.md) or the Orchestrator. An older card whose commit was never made says "The commit this card offered is gone in 0.2.0 - commit
-it with git."
+[Source Control](source-control.md) or the Orchestrator.
 
 Work goes into your folder one way at a time: a Take in waits while a branch is merged, and the other way round. A file
 whose line ends alone differ (`core.autocrlf` on Windows) counts as no change of yours.
@@ -466,8 +465,8 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
   see: agents are given no more of them than before ([the security model](../security/model.md#secrets)). KOLONİ's own keys and data
   stay hidden.
 - **Changed** groups files under **At work**, **Kept**, **In the project**, **Not by an agent**, **Needs a look**
-  and **Closed**. **Waits for you** lists working copies you can take in.
-  **Show folders as a tree** puts the files in their folders. **Take in…** or **Look** opens the working copy's card.
+  and **Closed**. **Kept** lists working copies you can take in: **Look** opens a copy's card.
+  **Show folders as a tree** puts the files in their folders.
 
 With no file open, **What changed** lists the files one under another beside the list.
 The first eight files are open, with at most 60 lines each. A file's name opens it in a
