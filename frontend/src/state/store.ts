@@ -659,9 +659,12 @@ export const useApp = create<AppStore>()((set, get) => {
     }
     if (type !== 'conversation.updated') return
     // Moved to a folder by its Orchestrator: the page goes along. Renamed: its tab keeps the new name once it is left.
-    const [was, now] = [get().conv?.conversation, payload as Conversation]
+    const [was, now] = [get().conv?.conversation, payload as Conversation & { project?: Project }]
     const gone = was?.id === now.id && was.project_id !== now.project_id
     void (gone ? goAlong(was.project_id, now) : refreshConversations()).catch(() => {})
+    // (A new project comes with it: its tab has its name before the list is read.)
+    const { project } = now
+    if (project && !get().projects.some(p => p.id === project.id)) set(s => ({ projects: [...s.projects, project] }))
   }
 
   /** The open chat is in another folder now than `was`: its tab, the board and the list go with it. */

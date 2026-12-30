@@ -21,6 +21,7 @@ from sqlalchemy import select
 from app.agent.ctx import Ctx, _NobodyToAsk
 from app.agent.words import AGENT_TERMINAL
 from app.db.models import Agent, Conversation, Project, Question, Run, now
+from app.shapes.schemas import ProjectOut
 from app.shapes.serialize import conversation_out, message_out, run_out
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
@@ -245,6 +246,8 @@ def _opened(
         runner._folder_run[ctx.run_id] = run.id
         project_id = project.id if new else None
         chat, turn, said = conversation_out(conversation), run_out(run), message_out(message)
+        # (with its project: the page names the chat's tab at once)
+        chat["project"] = ProjectOut.model_validate(project).model_dump(mode="json")
     runner.bus.emit(ctx.cid, None, "conversation.updated", chat)
     runner.bus.emit(ctx.cid, turn["id"], "run.started", turn)
     runner.bus.emit(ctx.cid, turn["id"], "message.created", said)

@@ -322,7 +322,10 @@ test('a chat its Orchestrator moved to a folder takes the page along: its tab, i
   source.emit('run.started', { ...turn, id: 'later', created_at: at('900000') }, '12')
   vi.mocked(fetch).mockClear()
 
-  source.emit('conversation.updated', { ...conversation, id: 'b', project_id: 'new' }, '13')
+  const project = { id: 'new', name: 'shop' }
+  source.emit('conversation.updated', { ...conversation, id: 'b', project_id: 'new', project }, '13')
+  // Its name is there at once, for the tab, and not only when the list is read again.
+  expect(useApp.getState().projects.find(one => one.id === 'new')?.name).toBe('shop')
   source.emit('run.started', { ...turn, id: 'r2', created_at: at('100001') }, '14')
 
   expect(useApp.getState()).toMatchObject({ projectId: 'new', tabs: ['p', 'new'] })

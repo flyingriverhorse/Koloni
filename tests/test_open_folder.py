@@ -26,7 +26,7 @@ from app.agent.open_folder import (
     YES,
 )
 from app.api import conversations, projects
-from app.db.models import Attachment, Message, Project, Run
+from app.db.models import Attachment, Event, Message, Project, Run
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import OPEN_FOLDER_PROMPT, PICK_A_FOLDER, SAID_AGAIN
 from app.workspace import desktop
@@ -107,6 +107,11 @@ def test_a_new_folder_is_made_and_the_work_goes_on_in_it(make_client, desk, leve
     assert snap["questions"] == []
     assert [run["status"] for run in snap["runs"]] == ["completed", "completed"]
     assert snap["conversation"]["permission_mode"] == level
+    # The page is told of the project with the chat's move: its tab has the name at once.
+    with client.app.state.session_factory() as session:
+        moves = session.scalars(select(Event).where(Event.type == "conversation.updated"))
+        (project,) = [one.payload["project"] for one in moves if "project" in one.payload]
+    assert (project["id"], project["name"]) == (snap["conversation"]["project_id"], "shop")
     # The user's message once more, marked as the first (the page shows it once).
     one, again = [m for m in snap["messages"] if m["role"] == "user"]
     assert (one["run_id"], one["again"]) == (first, None)
