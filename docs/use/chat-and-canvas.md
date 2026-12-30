@@ -46,7 +46,7 @@ To tell the agents at work something, write it in the chat: it goes into the ans
 - **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
   at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
-  [`/onboarding`](project-page.md#onboarding), `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
+  [`/onboarding`](project-page.md#onboarding), `/best`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
 - **Select text** in an answer, a file or a diff and press **Ask about this**: it is quoted in the box, with its file, lines and commit
   where it has them. Write your question under it and send.
@@ -63,6 +63,8 @@ A chat's own settings stand where they are used ([a chat's own settings](../sett
     - A message that was queued when KOLONİ restarted stays as "Not sent: KOLONİ restarted", with **Send**.
     - On GitHub Copilot's `auto` or `fusion` the line names the model Copilot picked last ("fusion → gpt-6-luna"), with
       its reason in the tooltip.
+    - "Orchestrator is ready" means its model is there. Else the line says what is missing, such as "Claude Code is not
+      signed in"; press it for the [first steps](../getting-started/quick-start.md#2-add-a-model).
     - While an answer runs, the line shows for how long, the tokens written and the tier or model. What is not known is
       left out: a CLI that does not tell its tokens shows none.
     - In a narrow chat some words are left out or become icons. The permission level always shows its name.
@@ -194,18 +196,41 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 
 Under the row of an agent that looked at the work (a Tester, a Reviewer, a Security reviewer) stands a short list of what it
 found, a line each. When it looks again, that look has a list of its own under the first. A look with more than five has the
-rest behind **Show more**. The agent's report, in the Inspector and in its window, says the same.
+rest behind **Show more**. Once the answer is over, one line stands there in place of the lists, such as
+"Tester: all 8 mended · looked 3 times" or "Tester: 3 findings: 1 mended, 2 left on purpose". Press it to open them. The agent's report, in the Inspector and in its window, says the same.
+
+Once the answer is over, **What was found** lists all of it in one place, a line for each finding and what became of it: what is still
+open first, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
+[map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. There more than four that are open, or left, are one line too,
+such as "15 left, with the reason". Press it to read them. If nothing was found, there is no list.
+
+Over the list, beside each finding and on the canvas stands one mark, with the same meaning everywhere:
+
+| Mark | It means | Beside it, for example |
+|---|---|---|
+| Red, with an exclamation mark | It must change, and nobody is on it or has said a word about it | "3 findings", "3 findings: 1 mended, 2 open" |
+| Amber, turning | It is being mended now | "3 findings", then "3 findings: 1 mended, 2 being mended" |
+| Green tick | All of it is mended. Or the agent looked and found nothing | "3 findings, all mended", "No findings" |
+| Grey, with a minus | Nothing is open, and some of it was left on purpose | "3 findings: 1 mended, 2 left on purpose" |
+| Grey ring | Only suggestions are open, which are no fault, or the agent looked again since | "2 suggestions" |
+
+Where there is little room it says "2 left". Point at the count for why they were left.
+
+It changes while the work goes on. KOLONİ turns it amber by itself when the findings went to an agent, when the Orchestrator changed a
+file after the report, or while the agent looks again. The green tick needs the Orchestrator's word. It is told to give it as soon as one is
+mended; where it keeps them for the end, the mark stays amber until then.
 
 | It says | It means |
 |---|---|
-| **suggestion** | The work is not wrong without it |
+| **suggestion** | The work is not wrong without it, as with the wording of a message. It is mended too, but opens no new look |
 | "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
-| "left: …" | The Orchestrator left it as it is, and why |
+| "left on purpose: …" | The Orchestrator left it as it is, and why |
 | "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |
-| "nothing said about it" | The answer is over, and the Orchestrator did not say what became of it |
+| "being mended" | Somebody is on it now |
+| "open" | The answer is over, and the Orchestrator did not say what became of it |
 
-This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
-[all of it is mended](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
+This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told
+[to have all of it mended, and when to look again](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
 An agent sent to look again in a later answer is given what it found before, by number.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
@@ -291,6 +316,26 @@ one here.
 **Project page** opens the project's [own settings](project-page.md). In a chat with no folder, **Runs without asking in this
 chat** stands in its place.
 
+### A folder by asking { #a-folder-by-asking }
+
+A chat with no folder talks and looks things up, but changes no files and runs no commands. Ask there for something that
+needs files, such as "make a folder on my desktop and build a price list in it", and the Orchestrator opens a folder itself. If
+you did not say where, it asks you once.
+
+- **A new folder, or an empty one**, is opened at once. KOLONİ makes only the last folder of the path: the one it goes in
+  must be there. "My desktop" is found where it really is, also where OneDrive moved it or Linux names it otherwise.
+- **A folder that holds anything** waits for your **Open it** on a card with its full path, at every permission level. Any
+  other answer leaves it closed. So does a new or empty one inside a project you opened or a git repository, or where
+  programs read or run files by themselves (a folder that starts with a dot, `AppData`, `Library`, PowerShell's). The card says
+  why it asks.
+- Then the chat moves into the folder and your message goes on there in a new answer, with nothing more to type. The chat
+  says "KOLONİ made … and moved this chat there". A folder that is no git repository becomes one, as when you add it yourself.
+- Your home folder, a whole drive, a network folder and KOLONİ's own folders are never opened. If something fails, the chat
+  stays where it was and a folder KOLONİ just made is removed again. Over your [budget](../money/usage.md) none is opened either.
+- **Stop** in that first answer keeps the folder, and nothing goes on in it until you write.
+
+A chat that is in a project stays in it.
+
 ## The canvas
 
 Every agent is a small box: its name and model, its state, and its job's short name, where it was given one, with
@@ -311,14 +356,17 @@ starts does not move the canvas away from what you look at.
   ([more](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 - **Lines** show work handed on, agents that talked, and an agent that waits for a file another holds. **Canvas legend**
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
-- **What one agent found goes back to the one that mends it**: a line in the warning colour with how many findings, also where the
+- **What one agent found goes back to the one that mends it**: an amber line with [the same mark](#what-an-agent-found) and how many findings, also where the
   Orchestrator sends an agent that worked before back to work. One line for each two agents, however many rounds; only what must change
   counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
   looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
   that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
-  says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, with what each
-  round found: "2 findings, then 1". The box of the agent that looked says the same: "Looked 2 times: 2 findings, then 1". Once the
-  Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions too: "4 findings, 3 mended".
+  says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, and says in a few
+  words how all that went that way stands: "39 mended, 15 left". Point at the words, or reach them with Tab, for what each round found:
+  "2 findings, then 1". The box of the agent that looked says the same of all its looks, then how often it looked: "39 mended, 15 left · looked 6 times", with
+  each look under the pointer. This is what the Orchestrator says [became of them](#what-an-agent-found), suggestions too. Where it said nothing, both
+  count what the newest look found: "1 finding". What an earlier look found and nothing was said of is not called mended: it stands only among
+  the looks.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
@@ -347,11 +395,22 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
   one while that was the only step under way, or the only one left for its role. An agent of no step stands
   beside the Orchestrator, and those it opened under it.
-- **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
-  "and 2 more". A score stands only beside one that was measured.
+- **When a step's agents are back** and the Orchestrator has not ticked it, the step says where the work is: "Its work is in the
+  project", "Back, waits to be taken in", "What it found is being mended", or "The Orchestrator reads it". Once the answer is over
+  without a tick, it reads "Not said to be done": it may have been done all the same.
+- **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now;
+  or, where it said nothing there, "went on with step 3".
+- **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its
+  own, also where there is no plan. The frame says what was measured of your project before them, such as "Search time: 1.8 s". A way's
+  box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged.
+  Its files and lines are those of the finished work: one it wrote and deleted on the way is not counted.
+  The way that was taken has a green edge and says why. A later round has a frame of its own below.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
-- **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
-  done again.
+- **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
+  that mends them, or from step to step where there are several. It runs round the outside, on the side with fewer boxes in its way:
+  from the left one of two steps on the left, from the right one on the right. Drag one of the two steps, and it takes its side again.
+  Where two such lines leave one step, the words of each stand at the end it goes to. An agent that mended what it found itself has no line.
+  A step that was tried several ways says "Taken up again" instead, since the rounds under it are those of its ways.
 - **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
   found them.
 - **Left out** reads as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
@@ -360,7 +419,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   [the list](#the-steps-of-a-job).
 - **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
 - **It is done when** appears under the last step where the Orchestrator said what would show the job was done.
-  A point gets a tick only when it says what showed it.
+  A point gets a tick only when it says what showed it. Once the answer is over, [what was found](#what-an-agent-found) stands under the points.
 
 A step's name or line that is cut stands whole under the pointer. In a narrow window the canvas has a tab of its own, beside **Chat**.
 
@@ -369,8 +428,8 @@ when space is short. Press the box again or press **Escape** to close the panel 
 
 - Answer a waiting question here just as you would in the chat. See who worked on the step, which model each agent used
   and why, how long it took, what it and the Orchestrator said to each other, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
-- For several tries, compare the files, times and any scores, including earlier **Evolve** rounds. The panel marks the work
-  taken in and shows the Orchestrator’s words when recorded with the decision.
+- For several ways, compare the files, the times and what was measured, earlier rounds too. The panel marks the work
+  taken in and shows why the Orchestrator chose it, or its words in the chat then, where they are on record.
 - While an agent works, **Open** its inspector, **Tell it something** or **Stop** just that agent. When it finishes,
   open its **report**.
 - **Change it** and **Leave it out** are for a step that waits, **Do it again** for one that is done, and **Do it after all**

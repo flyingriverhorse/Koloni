@@ -7,7 +7,7 @@ import json
 import pytest
 
 from app.agent.context_mixin import HAND_ON_PROMPT
-from app.agent.spawn_mixin import CHECK_BESIDE
+from app.agent.spawn_mixin import CHECK_BESIDE, NO_FILES
 from app.agent.words import (
     BRIEF_PROMPT,
     CAN_OPEN_PAGES,
@@ -175,10 +175,22 @@ def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_op
         "what shows on the screen, be it a page or two, once it is in the project, used by a "
         in (REVIEW_YOURS)
     )
-    assert "A small edit needs neither" in REVIEW_YOURS and LEAVE_ONLY in REVIEW_YOURS
-    assert LEAVE_ONLY in HAND_ON_PROMPT  # (one rule for when to stop)
+    assert "A small edit needs neither" in REVIEW_YOURS
     assert "says it did not check, is still open" in BRIEF_PROMPT
     assert "give it to a role that can" in BRIEF_PROMPT
+
+
+def test_when_the_looks_end_is_said_the_same_way_everywhere_and_what_is_left_once(
+    make_client, wait_run, project_dir
+):
+    for told in (HAND_ON_PROMPT, REVIEW_YOURS):
+        assert "a look finds nothing blocking" in told and "left to mend" not in told
+    assert "suggestions alone open no new look" in HAND_ON_PROMPT
+    client, model = make_client([text("ok")])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls[0][0]["content"]
+    assert told.count(LEAVE_ONLY) == 1 and HAND_ON_PROMPT in told and REVIEW_YOURS in told
 
 
 @pytest.mark.parametrize("role", ["Coder", "Lead"])
@@ -286,9 +298,28 @@ def test_a_role_with_instructions_sends_those_alone(make_client, wait_run, proje
     assert "Picks short names." not in told
 
 
+@pytest.mark.parametrize("role", ["Coder", "Reviewer"])
+@pytest.mark.parametrize("name", [None, ".koloni/notes.txt", "src/app.py"])
+def test_who_writes_is_told_of_a_project_with_no_files(
+    make_client, wait_run, project_dir, role, name
+):
+    """(Seen live, 30 Dec 2026: two luna Coders took the empty folder for a fault.)"""
+    (project_dir / "hello.py").unlink()
+    if name:
+        (project_dir / name).parent.mkdir()
+        (project_dir / name).write_text("x")
+    client, model = make_client({"Lead": [spawn(role), text("ok")], role: [text("done")]})
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    task = model.calls_of[role][0][-1]["content"]
+    assert task.startswith("do the thing")
+    assert (NO_FILES in task) == (role == "Coder" and name != "src/app.py"), task
+
+
 def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
     for said in (
         CHECK_BESIDE,
+        NO_FILES,
         project_map.DOCS_HEAD,
         knows.MAP,
         knows.PAGES,

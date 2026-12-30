@@ -17,8 +17,11 @@ const way = (title: string, says: string, kind: ProviderKind, name = title, addr
   address,
 })
 
-const GROUPS: [string, Choice[]][] = [
+/** What the user has: the first steps ask it, and open its own part alone. */
+export type Have = 'plan' | 'key' | 'local'
+const GROUPS: [Have, string, Choice[]][] = [
   [
+    'plan',
     'A plan you already pay for',
     [
       way('Claude Code', 'Runs on your Claude plan', 'claude_cli'),
@@ -27,6 +30,7 @@ const GROUPS: [string, Choice[]][] = [
     ],
   ],
   [
+    'key',
     'An API key, paid per token',
     [
       way('Anthropic', 'Claude models with a key', 'anthropic', 'Anthropic API'),
@@ -34,6 +38,7 @@ const GROUPS: [string, Choice[]][] = [
     ],
   ],
   [
+    'local',
     'A model on this computer',
     [
       way(
@@ -56,8 +61,16 @@ function freeName(name: string, providers: Provider[]): string {
   return at === 2 ? name : `${name} ${at - 1}`
 }
 
-/** What the user has - a plan, a key, a model here -, before any field is asked. */
-export function AddProvider({ providers, onWay }: { providers: Provider[]; onWay: (way: Way) => void }) {
+/** What the user has - a plan, a key, a model here -, before any field is asked; `only`: said already, its part alone. */
+export function AddProvider({
+  providers,
+  only,
+  onWay,
+}: {
+  providers: Provider[]
+  only?: Have
+  onWay: (way: Way) => void
+}) {
   const button = ({ title, says, kind, name, address }: Choice) => (
     <button
       key={title}
@@ -71,17 +84,19 @@ export function AddProvider({ providers, onWay }: { providers: Provider[]; onWay
   )
   return (
     <>
-      <p className="muted">What do you have?</p>
-      {GROUPS.map(([title, ways]) => (
+      {!only && <p className="muted">What do you have?</p>}
+      {GROUPS.filter(([have]) => !only || have === only).map(([, title, ways]) => (
         <section key={title}>
           <h3>{title}</h3>
           {ways.map(button)}
         </section>
       ))}
-      <details className="mp-more">
-        <summary>Experimental</summary>
-        {button(AGY)}
-      </details>
+      {(!only || only === 'plan') && (
+        <details className="mp-more">
+          <summary>Experimental</summary>
+          {button(AGY)}
+        </details>
+      )}
     </>
   )
 }

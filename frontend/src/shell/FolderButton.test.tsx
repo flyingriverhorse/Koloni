@@ -22,7 +22,7 @@ const chat = (id: string, project_id: string | null, updated_at: string): Listed
   kept: false,
   reports: 0,
   backlog_task: null,
-  wrote: false,
+  answered: false,
   archived_at: null,
 })
 const [agent, game, notes] = [folder('a', 'Skyulf-Agent'), folder('g', 'oyun-projesi'), folder('n', 'notes')]
@@ -33,6 +33,7 @@ const listing = (path: string, entries: Partial<FolderBrowse['entries'][number]>
     path,
     parts: names.map((name, at) => ({ name: at === 0 ? `${name}\\` : name, path: names.slice(0, at + 1).join('\\') })),
     shortcuts: [{ name: 'Home', path: 'C:\\Users\\me' }],
+    blocked: null,
     entries: entries.map(entry => ({
       name: 'x',
       path: `${path}\\${entry.name}`,

@@ -32,9 +32,10 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   name of a file or folder in them that it names by a path (`tmp/serve.py`), and how many more there are. A step that only read is left out where another names it. They show what
   the agent did, such as making the file or downloading it, and give no permission. A step that failed says so,
 - the first 16 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
-  agent wrote it: one an agent wrote, one git has in the project, or that of your
-  [measure](candidates.md). One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just
-  that text in this answer. Any other, such as one that was downloaded, is not shown. On a line of several commands
+  agent wrote it: one an agent wrote, or one git has in the
+  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just
+  that text in this answer. Any other, such as one that was downloaded, is not shown, except where
+  KOLONİ itself runs the line to [measure a way](best-way.md#what-is-measured). On a line of several commands
   the first three are shown, in whichever part they stand, a pipe's later one too (`echo. | cmd /c .\x.bat`). So is one
   that a program is handed whose name stands in a variable (`& $ps5 -File .\x.ps1`); which program that is, KOLONİ says it
   could not read. One that another part may change, or run otherwise, is marked

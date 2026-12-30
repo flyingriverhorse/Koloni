@@ -211,7 +211,7 @@ class DiscussionsMixin:
                 new = sum(1 for _known, spec in plans if spec is not None)
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
                 tools = effective_tools(role.tools, self._caps(ctx))
-                would = would_run(session, role, conversation, tools=tools)
+                would = would_run(session, role, conversation, tools=tools, sub=True)
                 provider, model_name = would.provider, would.model_id
                 self._discuss_on(session, ctx, role, would)
                 # (The user's list for agents holds for a new member too: `model_gate`.)

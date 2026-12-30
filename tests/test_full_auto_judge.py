@@ -152,7 +152,10 @@ def test_risky_is_refused_and_the_turn_goes_on(judging, wait_run, project_dir, w
         "seen": False,
     }
     assert statuses == ["refused"] and executor.started == [] and len(judge.calls) == 1
-    assert [one["status"] for one in snap["tool_calls"]] == ["denied"]
+    (call_,) = snap["tool_calls"]
+    # (K316: ...and on the call's row, as any judged step's: what KOLONİ saw, and the sentence)
+    row = f"KOLONİ saw: nothing to point out. KOLONİ's judge refused: {why or 'it gave no reason'}"
+    assert (call_["status"], call_["why_asked"]) == ("denied", row)
     # (...never its agent's: it read the user's chat, and would guide the next try - review)
     told = lead.calls[1][-1]["content"]
     assert told == REFUSED and "acme" not in told and ".env" not in told
@@ -541,6 +544,10 @@ def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project
     (giant_row,) = [c for c in snap["commands"] if c["command"] == giant]
     assert giant_row["status"] == "refused" and not giant_row["judged"].get("not_run"), giant_row
     assert command_facts.too_long(giant)[0][1] in giant_row["judged"]["facts"], giant_row
+    (asked, *_) = snap["tool_calls"]  # (K316: its facts on the call's row; the card says neither)
+    assert asked["why_asked"].startswith("KOLONİ saw: " + giant_row["judged"]["facts"][0])
+    assert asked["why_asked"].endswith("KOLONİ's judge refused: It runs the user's script.")
+    assert not giant_row["danger"]
     assert "GGGG" not in prompt and prompt.count(" …cut") == 4 and len(prompt) < 6000
 
 

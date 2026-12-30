@@ -198,7 +198,7 @@ class RoomsMixin:
         """What the agent last wrote in the turn's chat (`_answers`); None: nothing. `between`: its
         messages said between its steps (`_commentary`), taken only where it wrote nothing else.
         shortcut: a plan and the `Say:` line are read so, in the turn itself. What reads the record
-        later (recall, what a candidate ended on, the page) takes the last message as
+        later (recall, what a way ended on, the page) takes the last message as
         it is: commentary where Codex ends on that, not seen live; mark the row (a migration) then.
         """
         texts = session.scalars(_answers(run_id, agent_id)).all()
@@ -208,9 +208,12 @@ class RoomsMixin:
         """A plan turn's last answer is its plan, put before the user to decide on - or, where it
         is none by its shape (`is_plan`), the last before it that is (seen live, gpt-6-luna: asked
         on after its plan, it wrote that it could not change files, and that stood on the card).
-        None written, there is nothing to approve: the turn ends as any other."""
+        None written, there is nothing to approve: the turn ends as any other - and so where the
+        user's message approved the plan that waited (`PlanningMixin._start_plan`)."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
+            if run.plan:
+                return
             between = self._commentary.get(ctx.agent_id, ())
             message = self.last_answer(session, run_id, ctx.agent_id, between)
             if message is None:

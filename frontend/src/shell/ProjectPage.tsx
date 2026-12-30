@@ -7,7 +7,7 @@ import { FolderNotes } from './FolderNotes'
 import { DraftsProvider, Modal, useClosing, useDrafts } from './Modal'
 import { type ProjectSettingsValues, savedSaid } from './ProjectSettings'
 import { Rules } from './sections/Asked'
-import { useTestsAndGit } from './sections/Checks'
+import { testsAndGit } from './sections/Checks'
 import { useProjectCommands } from './sections/Commands'
 import { useMemoryLinks } from './sections/MemoryWeb'
 import { useNewChats } from './sections/NewChats'
@@ -65,7 +65,7 @@ interface Props {
  */
 export function ProjectPage({ project, shell, shellNote, onSave, chat, asked, hidden, onClose }: Props) {
   const commands = useProjectCommands(project, { shell, shellNote })
-  const tests = useTestsAndGit(project)
+  const tests = testsAndGit(project)
   const chats = useNewChats(project)
   const memory = useMemoryLinks(project)
   const groups = [commands, tests, chats, memory]

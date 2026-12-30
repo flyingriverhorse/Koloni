@@ -5,10 +5,11 @@ import { api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { askedOf, askOf, cameIn, ignoredBy, whose } from './cameIn'
 import { Committed } from './Committed'
-import { decidedBy, isKept } from './copies'
+import { decidedBy, isIn, isKept } from './copies'
 import { DiffView } from './DiffView'
 import { ResultLine } from './ResultLine'
 import { Hint } from '../shell/Hint'
+import type { ConvState } from '../state/applyEvent'
 import { type BranchSaid, useApp } from '../state/store'
 import { worthALook } from './worthALook'
 
@@ -170,10 +171,37 @@ const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string
     .filter(Boolean)
     .join(' ')
 
+/** Of a way of the user's /best: that another of its round, or of a later one, is in, and whose; null: none is, or this
+ * card was made after it: its agent was sent on, so it is wanted too. (Undone, it is in no longer.)
+ * shortcut: a round is known by its number and who opened it; of two in one answer, one way taken in is said on both.
+ * Put the round's own id on record if that is met. */
+function chosenOver(conv: ConvState | null, { agent_id, created_at, taken }: Merge) {
+  const agent = (of: string) => conv?.agents.find(a => a.id === of)
+  const opener = agent(agent_id)?.parent_agent_id
+  const mine = taken?.tried?.round ?? 0
+  /** (Rounds count up: with a first one begun in between, the later one is of another job.) */
+  const later = (way: string, round = 0) =>
+    round > mine &&
+    !!agent(way) &&
+    !conv!.agents.some(a => a.try_round === 1 && a.created_at > created_at && a.created_at < agent(way)!.created_at)
+  const other = conv?.merges.find(
+    one =>
+      one.agent_id !== agent_id &&
+      isIn(one) &&
+      !(one.decided_at && one.decided_at < created_at) &&
+      ((one.taken?.tried?.round === mine && agent(one.agent_id)?.parent_agent_id === opener) ||
+        later(one.agent_id, one.taken?.tried?.round)),
+  )
+  if (!taken?.tried || !opener || !other) return null
+  const how = other.commit?.state === 'pull_request' ? 'sent as a pull request' : 'taken in'
+  const whose = agent(other.agent_id)!
+  return `Another way was ${how}: ${titleOf(whose.name || whose.role_name)}'s. This one was not chosen, so you can throw it away.`
+}
+
 /** What a branch's work waits for - conflicts, your changes in the way, git's note - and what to do about it: a line
  * each, the rest behind ⓘ. While it is on the screen it is looked at again, there and as the window gets the focus
- * back: nothing tells KOLONİ of a commit made by hand (K60). */
-function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: string }) {
+ * back: nothing tells KOLONİ of a commit made by hand (K60). `passed`: another way was chosen, this is in only if wanted. */
+function NotMergedYet({ id, branch, name, passed }: { id: string; branch: Branch; name: string; passed: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let inView = false
@@ -204,7 +232,8 @@ function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: 
             two together.
           </div>
           <div>
-            Ask the Orchestrator to send {name} on: its next card goes in. {dirty.length === 0 && more}
+            {passed ? 'If you want it too, ask' : 'Ask'} the Orchestrator to send {name} on: its next card goes in.{' '}
+            {dirty.length === 0 && more}
           </div>
         </>
       )}
@@ -404,6 +433,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   // by an agent): what it takes in goes onto that other branch.
   const madeOn = useApp(s => s.conv?.agents.find(a => a.id === merge.agent_id)?.copy?.branch ?? null)
   const now = useApp(s => s.gitBranch)
+  const passed = useApp(s => chosenOver(s.conv, merge))
   // N11: its agent as the screen calls it, whatever name it is given - the Lead is the Orchestrator.
   const name = titleOf(given)
   if (!isKept(merge)) return decided(merge, name)
@@ -417,6 +447,11 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   /** Over the files: that it did not finish, the branch it was made on, what else Put it in takes, what a merge waits for, what is worth a look. */
   const heads = () => (
     <>
+      {passed && (
+        <div className="muted cmd-approval-note merge-note" role="note" aria-label="Not chosen">
+          {passed}
+        </div>
+      )}
       {short && <div className="muted cmd-approval-note">{short}</div>}
       <Ignored merge={merge} name={name} />
       {madeOn && now && madeOn !== now && (
@@ -439,7 +474,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
           {branch.not_taken}
         </div>
       )}
-      {branch && inTheWay > 0 && <NotMergedYet id={merge.id} branch={branch} name={name} />}
+      {branch && inTheWay > 0 && <NotMergedYet id={merge.id} branch={branch} name={name} passed={!!passed} />}
       {look.length > 0 && (
         <div className="muted cmd-approval-note merge-note" role="note" aria-label="Worth a look">
           <span className="tag tag-warn">Worth a look</span>{' '}
@@ -480,11 +515,14 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   return (
     <DecisionCard
       kicker={kickerOf(merge, name, got)}
-      look={asked.length > 0 ? { open: looking, first: !!short, toggle: () => setLooking(!looking) } : undefined}
+      look={
+        asked.length > 0 ? { open: looking, first: !!short && !passed, toggle: () => setLooking(!looking) } : undefined
+      }
       approve={approve}
       others={approve ? others : []}
       waits={branch ? JSON.stringify([branch.conflicts, branch.dirty, branch.note]) : undefined}
       reject="Throw it away"
+      leansNo={!!passed}
       sure={
         nowhereElse(merge) ? `Throw ${name}'s work away? It is nowhere else, and cannot be brought back.` : undefined
       }

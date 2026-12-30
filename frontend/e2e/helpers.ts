@@ -454,14 +454,13 @@ export async function faintModels(page: Page) {
   return faint
 }
 
-/** On the Models page, Add a provider at one of its ways ("What do you have?"); a CLI's own settings unfolded. */
+/** On the Models page, Add a provider at one of its ways ("What do you have?"); its other settings unfolded. */
 export async function addProvider(page: Page, way: string) {
   await page.getByRole('button', { name: 'Add a provider', exact: true }).click()
   const beside = page.getByRole('complementary', { name: 'Add a provider' })
   await beside.getByRole('button', { name: new RegExp(`^${way}`) }).click()
+  await beside.getByText('More settings (optional)').click()
   await beside.getByLabel('Kind').waitFor()
-  const more = beside.getByText('More settings (optional)')
-  if (await more.isVisible()) await more.click()
   return beside
 }
 

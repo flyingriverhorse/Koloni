@@ -1,6 +1,7 @@
 import { SUMMARISING, titleOf } from '../agents/agentStatus'
 import { failureText } from '../agents/failure'
-import { foundWords } from '../agents/foundWords'
+import { isAnswered, looksOf } from '../agents/foundLooks'
+import { type FoundLook, foundState } from '../agents/foundWords'
 import { isOwnSubAgent } from '../agents/ownWork'
 import type { Agent, Run, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
@@ -15,10 +16,11 @@ import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
 import { wokenFrom } from '../chat/woken'
 import { firstLine } from '../chat/chatLine'
-import { countOf, handOns } from './handOns'
+import { handOns, onTheWay } from './handOns'
 import { outputCards } from './outputs'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
+import type { CrewData } from './bestWay'
 import type { GoalData, StepData } from './planMap'
 
 export type NodeKind =
@@ -35,6 +37,8 @@ export type NodeKind =
   // A step of the request's list, and when all of it is done (planMap.ts).
   | 'step'
   | 'goal'
+  // Those opened side by side for a step or for none: the ways of a round (bestWay.ts).
+  | 'crew'
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
 export const FOLD_FILES = 4
@@ -100,13 +104,20 @@ export interface AgentData extends GroupData {
   /** What was counted of its own tool calls; null: nothing. */
   sign: Agent['sign']
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
-  findings: { line: string; detail: string } | null
+  findings: FoundSaid | null
   /** The short name its opener gave its job; none: not named. */
   job?: string | null
   /** What it spent, where its provider counts so: "0.45 AI credits", "2 premium requests"; none: not counted. */
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
   asks?: string
+}
+
+/** What an agent's look found: how it stands, by its mark and on a short line, and each of them in `detail`. */
+export interface FoundSaid {
+  look: FoundLook
+  line: string
+  detail: string
 }
 
 export interface DiscussionData {
@@ -147,6 +158,7 @@ export interface GraphNode {
   size?: { width: number; height: number }
   data:
     | StepData
+    | CrewData
     | GoalData
     | RequestData
     | AgentData
@@ -186,10 +198,18 @@ export interface GraphEdge {
   findings?: number
   /** ...on a map of steps, once looked at again or ticked: how many, round by round ("2 findings, then 1"). */
   past?: string
-  /** ...or once some of them are mended: "3 findings, 1 mended". */
+  /** ...and while they are on their way: "1 of 3 mended". */
   said?: string
+  /** How they stand: the mark beside that. */
+  look?: FoundLook
+  /** For the pointer: once over, each round of them; and why some were left. */
+  whys?: string
+  /** ...the one agent that found them all, and the one they all went to: where its step shows it, the line meets its box. */
+  agents?: { from?: string; to?: string }
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
+  /** Findings to or from one of those side by side (`crew`): the two agents' own nodes. */
+  ends?: readonly [from: string, to: string]
   /** K-shared-bagli: an agent's line to its card, in its colour. */
   shared?: { colour: string; dotted?: boolean }
   /**
@@ -200,23 +220,31 @@ export interface GraphEdge {
 }
 
 /**
- * What an agent's report found: on a short line the roles it is for ("3 findings → Coder ×2, Tester"),
- * and each finding in `detail`; null where it said nothing of findings.
+ * What an agent's newest look found: how it stands and, till something is said of it, the roles it is for ("3 findings → Coder ×2,
+ * Tester"), and each finding in `detail`; null where it said nothing of findings.
  */
-export function findingsLine(findings: Agent['findings']): { line: string; detail: string } | null {
-  if (!findings) return null
-  if (!findings.length) return { line: 'no findings', detail: 'Its report said it found nothing.' }
+export function findingsLine(state: ConvState, agent: Agent): FoundSaid | null {
+  const newest = looksOf(state, agent).at(-1)
+  if (!newest) return null
+  const { findings } = newest
+  const { look, words, whys } = foundState(findings, newest)
+  if (!findings.length) return { look, line: NONE, detail: 'Its report said it found nothing.' }
   const byRole = new Map<string, number>()
   for (const f of findings) byRole.set(f.role ?? 'no role', (byRole.get(f.role ?? 'no role') ?? 0) + 1)
   const roles = [...byRole].map(([role, n]) => (n > 1 ? `${role} ×${n}` : role)).join(', ')
   // B-192: a suggestion sends no work back - said apart. (What it found, not what is left: a later look may say so.)
   return {
-    line: `${foundWords(findings)} → ${roles}`,
+    look,
+    // (Once something is said of them, that has the room.)
+    line: findings.some(one => one.became) ? words : `${words} → ${roles}`,
     detail: findings
       .map(f => `${f.what} (${f.kind}${f.blocking === false ? ', suggestion' : ''}) → ${f.role ?? 'no role named'}`)
+      .concat(whys ?? [])
       .join('\n'),
   }
 }
+
+const NONE = 'no findings'
 
 /** Its state in plain words (the user's, 5 Nov): what it does now, or how it ended. */
 export function statusWords({
@@ -228,7 +256,7 @@ export function statusWords({
   if (left) return left.charAt(0).toUpperCase() + left.slice(1)
   if (status === 'running') return `Working · ${activity.charAt(0).toLowerCase()}${activity.slice(1)}`
   if (activity === 'Waits for your approval') return 'Waits for your OK'
-  if (status === 'completed') return findings && findings.line !== 'no findings' ? `Done · ${findings.line}` : 'Done ✓'
+  if (status === 'completed') return findings && findings.line !== NONE ? `Done · ${findings.line}` : 'Done ✓'
   if (status === 'failed' && !/^(Failed|Stopped)/.test(activity)) return `Failed: ${activity}`
   return activity
 }
@@ -655,7 +683,7 @@ function agentNodes(
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),
     sign: agent.sign,
-    findings: findingsLine(agent.findings),
+    findings: findingsLine(state, agent),
     inside: 0,
     job: agent.job,
     summary: summaryOf(shown.length, commands.length, files.size, subs.length),
@@ -719,10 +747,16 @@ function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   for (const one of handOns(state)) {
     const { from, to, active } = one
     if (one.own || one.over) continue
-    const { found, said } = countOf([one])
+    const { found, ...more } = onTheWay(
+      [one],
+      isAnswered(
+        state,
+        state.agents.find(({ id }) => id === from)!,
+      ),
+    )
     const [source, target] = [`agent:${from}`, `agent:${to}`]
     if (drawn.has(source) && drawn.has(target))
-      edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found, said })
+      edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found, ...more })
   }
   waitLines(state, drawn, edges)
 }

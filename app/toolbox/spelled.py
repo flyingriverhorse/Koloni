@@ -14,6 +14,7 @@ TO_USER = frozenset(
     {
         "ask_user",
         "agree_first",
+        "start_plan",
         "update_plan",
         "note_decision",
         "suggest_preference",

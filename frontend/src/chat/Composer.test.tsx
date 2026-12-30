@@ -154,6 +154,13 @@ test('the level shows its short name; its button and tooltip say it in full, and
   )
 })
 
+test('before a first answer Full auto is a calm sentence that still says commands run on this computer', () => {
+  render(<Composer {...props} />)
+  expect(
+    screen.getByText('Full auto: agents change files and run commands on this computer without asking each time.'),
+  ).toBeInTheDocument()
+})
+
 // --- topics (slice 18b) ------------------------------------------------------------------------
 
 // (No line above the box: "New topic" stands beside the model, and says in its tooltip where the message goes.)
@@ -336,8 +343,7 @@ test('/ at the start opens the commands above the box; in the middle it is plain
     '/grill',
     '/explain',
     '/onboarding',
-    '/candidates',
-    '/evolve',
+    '/best',
   ])
   // each says what it does; the first is the one Enter takes
   expect(option(/^\/stop/)).toHaveTextContent('Stop the work in progress')
@@ -454,8 +460,7 @@ test('/<role> task: a chip with its sign; the message asks the Lead to hand the 
     '/grill',
     '/explain',
     '/onboarding',
-    '/candidates',
-    '/evolve',
+    '/best',
     '/Coder',
     '/Security reviewer',
   ])
@@ -567,8 +572,7 @@ test('a role of the user named as a command is not a second command of that name
     '/grill',
     '/explain',
     '/onboarding',
-    '/candidates',
-    '/evolve',
+    '/best',
     '/Coder',
   ])
 })
@@ -679,8 +683,7 @@ test('own commands are listed under the built-ins, with their line', async () =>
     '/grill',
     '/explain',
     '/onboarding',
-    '/candidates',
-    '/evolve',
+    '/best',
     '/Coder',
     '/test-yaz',
   ])
@@ -771,8 +774,7 @@ test('an own command named like a role is not offered: the role’s chip is mean
     '/grill',
     '/explain',
     '/onboarding',
-    '/candidates',
-    '/evolve',
+    '/best',
     '/Coder',
     '/tidy',
   ])

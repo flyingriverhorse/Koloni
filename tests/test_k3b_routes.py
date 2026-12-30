@@ -18,12 +18,12 @@ from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.judged_helpers import judge_first  # noqa: F401  (a fixture)
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
-from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (autouse)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, needs_git, ready
 from tests.test_take_in_tool import result_of, take
+from tests.test_way_evidence import _this_python_first  # noqa: F401  (autouse)
 from tests.turn_helpers import until
 
 pytestmark = pytest.mark.usefixtures("kept_roles")

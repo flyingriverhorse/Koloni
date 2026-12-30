@@ -4,8 +4,6 @@
 export interface ProjectSettingsValues {
   /** The secret variables commands are given all the same: sent only when changed. */
   pass_env?: string
-  /** K-evrim: the command that scores a candidate's work - the last line of its output, 0–100; empty: none. */
-  measure_command?: string
   /** 22c: the other projects whose memory an agent's recall also looks in (ids): the whole list. */
   memory_links?: string[]
   /** The extra folders a new chat in this folder starts with (slice 86b), to work and to read only in: each whole list. */

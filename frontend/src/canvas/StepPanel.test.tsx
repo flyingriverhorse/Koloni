@@ -9,7 +9,7 @@ import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { assistantMessage, fileChange, question, toolCall } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
-import { at, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
+import { at, finding, handed, mended, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -186,15 +186,56 @@ test('the checker’s own findings, file and clock stay on the step that went ba
   expect(useApp.getState().filesAt.key).toBe('a.py')
 })
 
-test('all tries including earlier rounds keep their own model, times, files, score and decision', () => {
+test('what an agent found stands under its name with its marks, also in the step it went on from', () => {
+  const found = [mended(), finding()]
+  const [said, again] = handed(['Tester', 'w', 'report', 'x', found], ['Tester', 'w', 'reply', 'x', []])
+  const calls = [
+    toolCall('open', 'w', 'spawn_agent', 'succeeded', '{"role":"Tester","step":1}', { started_at: at(1) }),
+    toolCall('on', 'w', 'message_agent', 'succeeded', '{"to":"Tester","step":2}', { started_at: at(40.5) }),
+  ]
+  const work = (step: number, messages: (typeof said)[]) =>
+    planWork(
+      [shows([row(1, 'inProgress'), row(2)]), ...calls.slice(0, step)],
+      [worker('Tester', step, 1, 3, { tool_call_id: 'open', findings: step === 1 ? found : [] })],
+      { channelMessages: messages },
+    )
+  const marks = () =>
+    within(panel())
+      .getAllByRole('img')
+      .map(mark => mark.getAttribute('aria-label'))
+  show(work(1, [said]))
+  open(1)
+  expect(panel()).toHaveTextContent('2 findings: 1 mended, 1 being mended')
+  // (It mended one of them itself: it is on the rest.)
+  expect(marks()).toEqual(['Being mended', 'Dealt with', 'Being mended'])
+  cleanup()
+  resetStoreForTests()
+  show(work(2, [said, again]))
+  open(1)
+  expect(panel()).toHaveTextContent('Tester, went on with step 2: 2 findings: 1 mended, 1 looked at again')
+  expect(marks()).toEqual(['Noted'])
+})
+
+test('all tries including earlier rounds keep their own model, times, files, measure and decision', () => {
   const first = worker('One', 1, 1, 3, { try_round: 1, model_id: 'tiny' })
   const last = worker('Two', 1, 4, 7, { try_round: 2, model_id: 'large' })
+  const values = [{ what: 'Search time', before: '1.8 s', now: '0.2 s' }]
   const take = toolCall('t', 'w', 'take_in', 'succeeded', '{"agent":"Two"}', { message_id: 'why' })
   const state = planWork([shows([row(1, 'completed', { why: 'Try both' }), row(2)]), take], [first, last], {
     merges: [
-      taken('One', 'discarded', { waits: false, tried: { round: 1, rounds: 2, score: null } }),
+      taken('One', 'discarded', { waits: false, tried: { round: 1, rounds: 2, values: [] } }),
       {
-        ...taken('Two', 'applied', { by: 'orchestrator', waits: false, tried: { round: 2, rounds: 2, score: 91 } }),
+        ...taken('Two', 'applied', {
+          by: 'orchestrator',
+          waits: false,
+          tried: {
+            round: 2,
+            rounds: 2,
+            values,
+            looked_for: 3,
+            misses: [{ number: 2, what: 'Offline', why: 'asks a server' }],
+          },
+        }),
         decided_at: at(8),
       },
     ],
@@ -208,13 +249,24 @@ test('all tries including earlier rounds keep their own model, times, files, sco
   open(1)
   const ways = panel().querySelectorAll('.step-way')
   expect(ways[0]).toHaveTextContent(/Round 1 of 2.*tiny.*2m 00s.*a.py/)
-  expect(ways[0]).not.toHaveTextContent(/Score|Taken|b.py/)
+  expect(ways[0]).not.toHaveTextContent(/Search time|things looked for|Taken|b.py/)
   expect(ways[1]).toHaveTextContent(
-    /Round 2 of 2.*large.*3m 00s.*Score 91.*Taken by the Orchestrator.*both checks.*b.py/,
+    /Round 2 of 2.*large.*3m 00s.*Search time: 0.2 s, before 1.8 s.*2 of 3 things.*Not: Offline - asks a server.*Taken by the Orchestrator.*both checks.*b.py/,
   )
   expect(panel()).toHaveTextContent('Two’s work taken in')
   fireEvent.click(button(/a.py/))
   expect(useApp.getState().filesAt.key).toBe('copy:One/a.py')
+  // The reason it gave as it took the work in stands whole, as text alone.
+  cleanup()
+  const why = `in the other, typing a date erased its day <b>and</b> ${'month, '.repeat(20)}the end`
+  state.merges[1].taken!.tried!.why = why
+  show(state) // (the step is still the one that is open)
+  expect(panel().querySelectorAll('.step-way')[1]).toHaveTextContent(`Orchestrator · ${why}`)
+  // Sent back later: "round" is said of its ways alone.
+  cleanup()
+  const later = [shows([row(1, 'inProgress'), row(2)]), shows([row(1, 'completed'), row(2)])]
+  show({ ...state, toolCalls: [...state.toolCalls, ...later] })
+  expect(panel()).toHaveTextContent('Done · Taken up again')
 })
 
 test('a question passed on by the Orchestrator uses the chat’s choices and Submit', async () => {

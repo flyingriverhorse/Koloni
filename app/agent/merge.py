@@ -22,6 +22,7 @@ from sqlalchemy import and_, literal_column, or_, select
 
 from app import git
 from app.agent.bring_mixin import HELD_BROUGHT, learn_again
+from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
@@ -626,7 +627,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     that is not the project's is shown against that alone, as a conflict
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
-    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
+    its ref). One the Orchestrator left with work git does not hold (`left` on its
+    agent's record: `_left_waiting`) stays, no card.
     A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays. A branch
     whose worktree goes here goes too, still at the commit it began from, as where an agent ends
     with nothing written, or at the one its merge took in (`_drop_empty`). (What a close or a
@@ -643,7 +645,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             if not line:
                 return False
             agent = session.get_one(Agent, line[0])
-            if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_leave_copy`)
+            if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_left_waiting`)
                 return True  # (its work is nowhere else: the user's to copy or discard)
             run = session.get_one(Run, agent.run_id)
             project = session.get_one(
@@ -951,6 +953,8 @@ def recover_interrupted(session_factory) -> int:
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
+        for run in runs:
+            work_let_go(session, run)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.

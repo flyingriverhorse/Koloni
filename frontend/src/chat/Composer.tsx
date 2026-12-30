@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { ApiError, errorText, overWhat } from '../api/client'
 import type { PermissionMode } from '../api/types'
+import { answeredOf } from '../shell/firstRun'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
@@ -21,7 +22,7 @@ import { stopReading, useVoice } from '../voice/voice'
 import { AttachMenu, Chips } from './Attach'
 import { linksIn, MAX_BYTES, sizeText } from './attachments'
 import { leadQuestion } from './chatLine'
-import { candidatesArgs, candidatesWrong } from './candidates'
+import { bestArgs, bestWrong } from './bestWay'
 import { ComposerStatus, OPENING } from './ComposerStatus'
 import { asCode } from './pastedCode'
 import { type Range, sentRanges, typedInput } from './pastedMarks'
@@ -87,8 +88,8 @@ interface Props {
   model?: ReactNode
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
   unseen?: string | null
-  /** A message's Candidates (`/candidates`, `/evolve`): why not here (null: they may be asked for), Settings' bounds. */
-  candidates?: { off: string | null; most: number | null; rounds: number | null }
+  /** A message's `/best`: why not here (null: it may be asked for), Settings' bounds. */
+  best?: { off: string | null; most: number | null; rounds: number | null }
   /** What waits for you outside this chat (tek-ev §1): its count under the box, and what opens the Work page. */
   waits?: { count: number; onOpen: () => void }
   /**
@@ -148,7 +149,7 @@ export function Composer({
   ownCheck,
   model,
   unseen = null,
-  candidates = { off: null, most: 3, rounds: 4 },
+  best = { off: null, most: 3, rounds: 4 },
   waits,
   topic = null,
   other = null,
@@ -183,7 +184,7 @@ export function Composer({
     fresh,
     startTopic: () => setFreshIn(scope),
     model: Boolean(model),
-    candidates,
+    best,
     planFirst,
     onPlanFirst: planFirstSet,
     row,
@@ -243,7 +244,7 @@ export function Composer({
     // (Nothing written: what is being said in a talk goes at once.)
     if (!canSend) return talk.waits ? talk.now() : undefined
     const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
-    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length, planFirst)
+    const { wrong, into } = wishIn(role ? '' : content, best.most, now, files.length, planFirst)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
@@ -362,6 +363,8 @@ export function Composer({
   // Full auto and Full access: commands run on this machine unasked - said on the permission level and, in the small box,
   // which does not show the level, in a line of its own.
   const unasked = permissionMode !== null
+  // Until a first message was answered, what that means is a sentence, not a warning nobody explained yet.
+  const calm = useCalm(permissionMode)
   return (
     <div className={compact ? 'composer composer-compact' : 'composer'} {...drop}>
       <Notes
@@ -375,12 +378,14 @@ export function Composer({
           input.current?.focus()
         }}
         warn={unasked}
+        calm={calm}
+        onLevel={() => row.current?.querySelector<HTMLElement>('.composer-level')?.click()}
         compact={compact}
         goes={goesOf(compact, topic, fresh)}
       />
       {talk.line}
       {/* One framed box (0.1.5, "Kovan konsolu"): what the chat does now, the message, one row; under it, quiet words. */}
-      <div className="composer-row" ref={row}>
+      <div className="composer-row" ref={row} data-calm={calm ?? undefined}>
         <div className="composer-box">
           {/* What the chat does now, over the box: ready (its model chosen there), at work with Stop, or waiting for your answer. */}
           <ComposerStatus
@@ -501,13 +506,13 @@ function useFresh(topic: ComposerTopic | 'new' | null, scope: string) {
 }
 
 /**
- * A message's Candidates (`/candidates`, `/evolve`): a number the server would refuse, said here and nothing sent; and
- * whether it goes into the turn at work - never: Candidates start a turn of their own. And `/grill`, `/explain` or `/onboarding` with Plan first on.
+ * A message's `/best`: a number the server would refuse, said here and nothing sent; and
+ * whether it goes into the turn at work - never: it starts a turn of its own. And `/grill`, `/explain` or `/onboarding` with Plan first on.
  */
 function wishIn(content: string, most: number | null, now: boolean, files: number, planFirst: PlanFirst) {
   return {
-    wrong: candidatesWrong(content, most, files) ?? talkWrong(content, planFirst),
-    into: now && !candidatesArgs(content),
+    wrong: bestWrong(content, most, files) ?? talkWrong(content, planFirst),
+    into: now && !bestArgs(content),
   }
 }
 
@@ -638,6 +643,14 @@ function PastedNote({
   )
 }
 
+/** Full auto in a sentence, until a first message was answered; null: then, and at another level. */
+const useCalm = (mode: PermissionMode | null) =>
+  useApp(s =>
+    mode !== 'full_auto' || answeredOf(s)
+      ? null
+      : 'Full auto: agents change files and run commands on this computer without asking each time.',
+  )
+
 /** Over the box: files dropped on it, an error, the month's budget asked about, a reading that failed, Full auto's warning, where the message goes. */
 function Notes(p: {
   dropping: boolean
@@ -648,6 +661,9 @@ function Notes(p: {
   onGoOn: () => void
   onCancel: () => void
   warn: boolean
+  /** Full auto in a sentence, in place of the warning; null: a first message was answered since. */
+  calm: string | null
+  onLevel: () => void
   compact: boolean
   goes: string | null
 }) {
@@ -686,7 +702,17 @@ function Notes(p: {
       <ReadFailed />
       {/* (In the small box too: a message sent from it starts a turn as well. The open box says it on its permission
           level, which the small one does not show - 0.1.11.) */}
-      {p.warn && p.compact && (
+      {p.calm && (
+        <div className="composer-topic muted">
+          {p.calm}{' '}
+          {!p.compact && (
+            <button type="button" className="link-btn" onClick={p.onLevel}>
+              Change
+            </button>
+          )}
+        </div>
+      )}
+      {p.warn && !p.calm && p.compact && (
         <div role="note" className="composer-warning">
           {RUNS_UNASKED}
         </div>

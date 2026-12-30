@@ -85,7 +85,7 @@ from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, WRITE, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
-from app.toolbox import browser
+from app.toolbox import browser, tools_at_work
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, steps_prompt
 from app.workspace import WorkspaceError, attachments, koloni, never
@@ -113,8 +113,7 @@ DONE_PROMPT = "When you are done, say briefly what you did and what you did not 
 PLAIN_PROMPT = (
     "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "
     "runs commands.{reads} Talk with the user, look things up on the web where you have the "
-    "tools for it, and hand parts of the work to sub-agents. Where the work needs files, say "
-    "so: the user picks a folder with the folder button at the top of the chat."
+    "tools for it, and hand parts of the work to sub-agents. {files}"
 )
 # In it, to an agent offered read_file. "~", not the home folder's path: that
 # holds the user's name, which would go to the provider with every turn.
@@ -183,24 +182,24 @@ NOTE_PROMPT = (
 FINDINGS_PROMPT = (
     f"{EACH_ASKED} End your report with a section `## Findings`, one line per finding: "
     "`- <what> | kind: <kind> | role: <role> | blocking` (or `| suggestion`), where kind is one "
-    f"of {', '.join(FINDING_KINDS)} and role is the one of these that should take it: "
-    "{roles}. Mark blocking only what must change before the work is done - a bug, what was asked "
-    "and not done, a security problem or a test or command that fails (both always blocking); a "
-    "nicety, style, idea or a case those it is made for would hardly meet is a suggestion. Nothing "
-    "found is a good result: end it with `Findings: none`. A finding is about the work you were "
-    "given to check; what was already failing before it (an old broken test, say) is no finding: "
-    "say it on a line of its own before that section, `Already failing before: <what>`."
+    f"of {', '.join(FINDING_KINDS)} and role the one of these to take it: "
+    "{roles}. Mark blocking only what must change before the work is done: a bug, and always what "
+    "was asked and not done, a security problem, a failing test or command. The wording of a "
+    "message, what you would call cosmetic, an idea or a case its users would hardly meet is a "
+    "suggestion. Code, options or limits nobody asked for are findings too: say which lines can "
+    "go. Nothing found is a good result: end it with `Findings: none`. What failed before the work "
+    "is no finding: say it on a line before that section, `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
     f"{EACH_ASKED} Hand your report in with StructuredOutput. `report` is your report in words, "
-    "with no finding in it: each finding goes in `findings` only - what it is, its kind (one of "
-    f"{', '.join(FINDING_KINDS)}), the role of these that should take it: {{roles}}, and "
-    "`blocking`: true only for what must change before the work is done - a bug, what was asked "
-    "and not done, a security problem or a test or command that fails (both always blocking); a "
-    "nicety, style, idea or a case those it is made for would hardly meet is not. Nothing found is "
-    "a good result: `findings` is empty. A finding is about the work you were given to check; what "
-    "was already failing before it (an old broken test, say) is no finding: `failing_before`."
+    "with no finding in it: each goes in `findings` only - what it is, its kind (one of "
+    f"{', '.join(FINDING_KINDS)}), the role of these to take it: {{roles}}, and `blocking`: "
+    "true only for what must change before the work is done: a bug, and always what was asked and "
+    "not done, a security problem, a failing test or command. The wording of a message, what you "
+    "would call cosmetic, an idea or a case its users would hardly meet is not. Code, options or "
+    "limits nobody asked for are findings too: say which lines can go. Nothing found is a good "
+    "result: `findings` is empty. What failed before the work is no finding: `failing_before`."
 )
 
 # The line `ledger.did` adds under a report, said to whoever reads reports.
@@ -216,15 +215,15 @@ NO_CHANGE_TOLD = (
 )
 # Told to an agent that opens sub-agents. (Live, a finished Coder was said to wait for an answer.)
 HAND_ON_PROMPT = (
-    "A sub-agent's report may end with findings, each for a role. Where the work was asked for, "
-    "all found is mended, suggestions too: a few lines yourself where you may write, more by the "
-    "one who made it (message_agent) or by the role named there, opened with spawn_agent and "
-    "findings_from set to the agent that found it. Then that one looks again, what it finds is "
-    f"mended as well, until nothing is left to mend. {LEAVE_ONLY}, each by name and with why, "
-    "never summed up (mark_findings, your answer). Where only a look was asked for, change "
-    "nothing. A sub-agent whose report came back has finished and waits for nobody: never tell the "
-    "user one waits for them unless its ask_user question is still open. A question in its "
-    "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
+    "A sub-agent's report may end with findings. Where the work was asked for, mend all, "
+    "suggestions too, each by the smallest change: a few lines yourself where you may write, more "
+    "by the one who made it (message_agent) or the role named there (spawn_agent, findings_from "
+    "set to who found it). Once something blocking was mended, that one looks again, until a look "
+    f"finds nothing blocking; suggestions alone open no new look. {LEAVE_ONLY}, each by name and "
+    "with why, never summed up (mark_findings, your answer). Where only a look was asked for, "
+    "change nothing. One that reported has finished: never tell the user it waits for them unless "
+    "its ask_user question is open. A question in its report is yours: "
+    "answer it, or use ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command. Said to a role that opens agents and has none of them.
@@ -1216,7 +1215,7 @@ class ContextMixin:
         copy = self._copy_of(ctx)
         here = copy.root if copy is not None else root
         system = (
-            PLAIN_PROMPT.format(reads=reads)
+            PLAIN_PROMPT.format(reads=reads, files=tools_at_work.plain_files(has))
             if root is None
             else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(
                 root=here, where=where, port=self.settings.port
@@ -1445,7 +1444,8 @@ class ContextMixin:
         told_files: dict[str | None, tuple[str, list[dict]]] = {}
         seen: dict[str, str] = {}  # (put on record below: `_shown`)
         if ctx.depth == 0:
-            turn_of = {row.id: row.run_id for row in rows}
+            # (a message said again in its chat's folder: its files are of that turn)
+            turn_of = {row.again or row.id: row.run_id for row in rows}
             for sent_with in dict.fromkeys(one.message_id for one in files):
                 if sent_with in turn_of:
                     told, parts, of = self._told_files(

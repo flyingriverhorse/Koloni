@@ -74,13 +74,14 @@ written to sell: that is why its pages stand beside it. It opens no model that i
 
 1. Press **Add a provider** and say what you have: **Claude Code**, **Codex** or **GitHub Copilot**, a key for **Anthropic** or
    **Another service**, or **Your own model server**. agy is under **Experimental**.
-2. Fill in what it needs: an **Address**, an **API key**, or nothing at all for a CLI, whose fields are folded under
-   **More settings (optional)**. "Keys are kept in plain text in KOLONİ's local database on this machine."
+2. Fill in what it needs: an **Address**, an **API key**, a **Default model**, or nothing at all for a CLI. The rest is folded
+   under **More settings (optional)**. "Keys are kept in plain text in KOLONİ's local database on this machine."
 3. Press **Add provider**. A CLI goes on at its [Setup box](setup-cli.md#the-setup-box).
 4. Press **Test** on its **Connection** tab.
 5. Give its models a [tier](tiers.md), so that there is a next one where a model cannot run.
 
-The provider marked **default** is the one a new chat runs on.
+The provider marked **default** is the one a new chat runs on. On a fresh install KOLONİ gives that place, once, to the first
+CLI that is ready; after that only you change it, with **Make default**.
 
 ## A provider's settings { #the-provider-window }
 
@@ -187,7 +188,17 @@ This model runs the **Orchestrator**, which plans the work, hands it out and che
 role has a model of its own, that one runs it, and the window says so. Pick a strong one:
 a small model skips more of that. It can still give small jobs to cheaper models. The agents it opens run on their roles'
 models, and the window lists them: "Agents run on their roles' models: …". A role set to **As the chat** runs on the chat's
-model.
+model. Where you pick one of the **Fast** tier, a line there says so; the chat runs on it all the same.
+
+Where you picked no model, a chat runs on its provider's **Default model**. With none of those either, on a CLI:
+
+- **On a new installation** the Orchestrator runs on the first **Strongest** model of the provider's
+  [list](tiers.md). The agents it opens with no model named take a **Balanced** one, so the strong model
+  is not spent on small jobs. A strong model uses a small plan up faster.
+- **Where KOLONİ was used before this rule**, the chat stays on the list's **Balanced** model, or the nearest to it.
+- **With an empty list**, as on the first day, KOLONİ names none and the CLI runs its own default. Codex marks that
+  one in its list, so the first steps and the model's button name it, unless your Codex settings use a profile. Claude Code
+  does not say it reliably: the button says only "own default", and each answer names the model that wrote it.
 
 An agent's model is the first of these that can be used:
 
@@ -225,5 +236,5 @@ frame reads it again, without calling a model; only a Claude Code that does not 
 ## A model server on this machine: the Server tab
 
 The **Server** tab starts and stops your own llama.cpp `llama-server`. "It starts only when you press Start, and stops
-when KOLONİ closes. No agent can start it; Start runs exactly what is shown here." The steps are in
+when KOLONİ closes. No agent can start it; Start runs exactly what is set here." The steps are in
 [Set up a local model](setup-local.md#starting-the-server-from-koloni).

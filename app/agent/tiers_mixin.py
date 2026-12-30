@@ -512,6 +512,7 @@ class TiersMixin:
                 conversation,
                 tools=child.tools,
                 tier=None if listed else tier,
+                sub=True,
             )
             if listed:
                 tier = tier_for(role, None)
@@ -684,6 +685,7 @@ class TiersMixin:
                 session.get_one(Conversation, child.cid),
                 tools=child.tools,
                 tier=up,
+                sub=True,
             )
         if found.source != "tier" or found.model_id is None:
             return ""

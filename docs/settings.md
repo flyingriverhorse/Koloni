@@ -208,8 +208,8 @@ its [Limits](models/limits.md) tab.
 |---|---|---|
 | **Agents at work, all chats together** | In all of KOLONİ's chats. A new agent waits for a free place. | No limit |
 | **Tokens of one discussion** | A limit for each [discussion](agents/discussions.md#when-it-ends). It counts toward the message's limit too. | No limit |
-| **Candidates at most** | How many [Candidates](use/candidates.md) the Orchestrator may open. Each is an agent run. 2 to 5. | 3 |
-| **Evolve rounds** | How many rounds an [Evolve](use/candidates.md#evolve) runs, the first one too. 2 to 6. | 4 |
+| **Ways at most** | How many ways the Orchestrator may open in one round of a [Best way](use/best-way.md). Each is an agent run. 2 to 5. | 3 |
+| **Rounds at most** | How many rounds a [Best way](use/best-way.md#another-round) runs, the first one too. All that start in the work on one message share them. 1 to 6. | 4 |
 | **Stuck after** | A background agent that moves nothing for this long is told once, then stopped. Its work is kept. 5 to 1,440 minutes. | 30 |
 | **A background agent runs at most** | A last resort: a background agent is stopped after this long however it goes. Its work is kept. 1 to 72 hours. Empty: no limit. | 8 |
 
@@ -351,7 +351,7 @@ made it from your projects is in the [upgrade notes](reference/upgrade-notes.md#
 | Asking and away, Commands and secrets | When you're asked. The secret variables commands see: the [Project page](use/project-page.md#commands) |
 | New chats start with: folders | The Project page, [New chats here start with](use/project-page.md#new-chats-here-start-with) |
 | Runs without asking, This folder, Delete project | The Project page: [Runs without asking](use/project-page.md#runs-without-asking), [rules](use/project-page.md#this-folders-rules), [Delete project](use/project-page.md#delete-project) |
-| Checks and git, When the work is done | Gone. The Orchestrator judges when to run the tests and have a change reviewed ([its own tools](tools/built-in.md#the-orchestrators-own-tools)). Measure command: the [Project page](use/project-page.md#tests-and-git) |
+| Checks and git, When the work is done | Gone. The Orchestrator judges when to run the tests and have a change reviewed ([its own tools](tools/built-in.md#the-orchestrators-own-tools)) |
 | KOLONİ's test runs at once, Test processes per run | Gone: KOLONİ makes no test runs of its own |
 | Continue gives this many more steps | Gone, with the step limit |
 | Note what the work found, by itself | Gone ([Memory](memory.md#who-writes-what)) |

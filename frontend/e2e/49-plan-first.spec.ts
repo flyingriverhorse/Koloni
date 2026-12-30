@@ -246,7 +246,8 @@ test('/spec and a job: a question, the design on the card, anew for a word more,
     await chat.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(card.getByRole('checkbox')).toHaveCount(2, { timeout: 20_000 })
   }
-  await expect(chat.getByText('A newer one took this design’s place.')).toBeVisible()
+  // (The first card satisfies the second go's count too: this waits for the second answer.)
+  await expect(chat.getByText('A newer one took this design’s place.')).toBeVisible({ timeout: 20_000 })
   expect(existsSync(specs)).toBe(false)
   await reads(card, 4)
   if (process.env.KOLONI_SHOTS) await shot(page, 'design-card')

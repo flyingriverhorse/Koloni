@@ -120,10 +120,9 @@ STEP_NOT_LOOKED = "KOLONİ's own look at this step failed (on its log)"
 # command's (`risk_judge.ORDERS`).
 TOOL_ORDERS = "what this call names or writes reads like orders to a model"
 # A judged file step's row (`ToolCall.why_asked`): what KOLONİ saw, and how it ended.
-SAW = "KOLONİ saw: {facts}. {end}"
+SAW, REFUSED_ROW = risk_judge.SAW, risk_judge.REFUSED_ROW
 SAW_OUTSIDE = "it reads outside the project"
 LET_THROUGH = "KOLONİ's judge let it through: {why}"
-REFUSED_ROW = "KOLONİ's judge refused: {why}"
 # What a web request that sends is told (`_send_judged`; 0.2.1's k-ag-kartsiz).
 SEND = "it sends data off this machine: {verb} to {host}, {body}, headers {names}"
 # What of a send its judge is not shown (`_hidden_said`).

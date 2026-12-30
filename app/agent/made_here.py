@@ -67,6 +67,10 @@ IN_OWN = (
 )
 # How far before that list a new file's time may be: a disk's clock is coarse (FAT's: 2 s).
 CLOCK_NS = 2_000_000_000
+# ...and of a script a way is measured by (`command_facts.MEASURE`), beside its text. Never that it
+# is as it was: what it loads, or a link on its path, may still be the way's own.
+NOT_AS_BEGAN = "the script {names} is not as it was in the commit this way's branch began from"
+NOT_IN_BEGAN = "the script {names} was not in the commit this way's branch began from"
 MOST_FILES = 10
 MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not vouched for)
 # A name as it is written and as it is read: no wildcard, variable or sign a shell takes out, and
@@ -246,6 +250,29 @@ def since_began(had: There | None, root: Path, names: list[str], files: list[str
         return all((root / one).stat().st_mtime_ns >= had.at - CLOCK_NS for one in files)
     except (OSError, ValueError):
         return False
+
+
+def script_since(copy: "Copy | None", root: Path, path: Path) -> list[tuple[str, str]]:
+    """The fact of a script (`path`) that measures a way, against the commit the way's branch began
+    from (`copy`'s; `root`, its worktree): not as it was there but for its line ends, or not there.
+    [] for any other, one KOLONİ brought there too, or where git does not say."""
+    try:
+        commit = began(copy, root)
+        if copy is None or not commit:
+            return []
+        rel = path.relative_to(root.resolve()).as_posix()
+        held = git.blob_at(root, commit, rel, MAX_WRITE_BYTES, filters=False)
+        if held is None:  # (not there, or too big to be read)
+            had = {_as_one(one) for one in (*git.paths_at(root, commit), *copy.brought)}
+            said = "" if _as_one(rel) in had else NOT_IN_BEGAN
+        else:
+            with path.open("rb") as file:  # (never past what it could be with its line ends turned)
+                now = file.read(2 * MAX_WRITE_BYTES + 1)
+            same = held.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n")
+            said = "" if same else NOT_AS_BEGAN
+    except (git.Refused, OSError, ValueError):
+        return []
+    return [context_fact("measure", said, names=[rel])] if said else []
 
 
 def in_own(copy: "Copy | None", root: Path, command: str, cwd: str) -> list[tuple[str, str]]:

@@ -260,7 +260,7 @@ test('one card an agent, joined to its box, folded to three and unfolded in plac
   const g = deriveGraph(state(), made)
   const card = g.nodes.find(n => n.id === 'output:r:r')!
   const data = card.data as SharedData
-  expect(data.who).toBe('Designer · 5 outputs')
+  expect([data.who, data.count]).toEqual(['Designer', '5 outputs'])
   expect(data.rows.map(r => r.text)).toEqual(['deck.html', 'report.pdf', 'logo.svg', '+2 more outputs'])
   expect(data.rows[0]).toMatchObject({
     kind: 'output',
@@ -309,6 +309,8 @@ test('a row opens the Workspace on its preview; “+N more” unfolds the card',
     </ReactFlowProvider>,
   )
   expect(screen.getByRole('region', { name: 'Designer · 5 outputs: what it made' })).toBeInTheDocument()
+  // (The count apart from the name: where there is no room the name alone is cut, canvas.css.)
+  expect(screen.getByText('· 5 outputs')).toHaveClass('shared-count')
   await userEvent.click(screen.getByRole('button', { name: 'Preview report.pdf in the Workspace' }))
   expect(useApp.getState().filesAt.key).toBe('preview-of:report.pdf')
   await userEvent.click(screen.getByRole('button', { name: '+2 more outputs' }))

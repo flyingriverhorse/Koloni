@@ -25,7 +25,9 @@ import '@xyflow/react/dist/style.css'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ConvState } from '../state/applyEvent'
+import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
+import { CrewNode } from './CrewNode'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
@@ -46,13 +48,14 @@ import {
   isWait,
   keepInside,
   layoutGraph,
-  leftmost,
+  nearest,
   withPut,
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
 import { stoodOn } from './planLayout'
 import { type StepData, withPlanMaps } from './planMap'
+import { isMap } from './planLayout'
 import { GoalNode, StepNode } from './PlanNodes'
 import { StepPanel } from './StepPanel'
 import { SharedNode } from './SharedNode'
@@ -93,6 +96,7 @@ const edgeTypes = { lane: LaneEdge, round: LaneEdge, level: LevelEdge }
 
 const nodeTypes = {
   step: StepNode,
+  crew: CrewNode,
   goal: GoalNode,
   request: RequestNode,
   agent: AgentNode,
@@ -256,7 +260,7 @@ const planLine = (e: GraphEdge): Edge => ({
 const standing = (n: GraphNode) =>
   n.kind === 'shared'
     ? { draggable: false, selectable: false, focusable: false }
-    : isStep(n) && { selectable: false, focusable: false }
+    : (isStep(n) || n.kind === 'crew') && { selectable: false, focusable: false }
 const isStep = (n: GraphNode | undefined) => n?.kind === 'step' || n?.kind === 'goal'
 
 /** The graph with its steps as big as they were measured to be. */
@@ -284,7 +288,7 @@ const edgeColour = (e: GraphEdge, talkHue: string | undefined, talking: boolean)
     : e.findings !== undefined
       ? e.past
         ? 'var(--border-strong)'
-        : 'var(--warn)'
+        : 'var(--accent)'
       : (talkHue ??
         (talking
           ? 'var(--tool-team)'
@@ -459,7 +463,7 @@ export function CanvasView({
   const [sizes, setSizes] = useState<Sizes>({})
   const graph = useMemo(() => measured(folded, sizes), [folded, sizes])
   // The request's steps are drawn as a map (planMap.ts).
-  const map = graph.nodes.some(isStep)
+  const map = isMap(graph.nodes)
   const { direction, down, turn } = useDirection()
   // Going down, how many agents stand side by side: what the canvas's width has room for (`recount`).
   const [columns, setColumns] = useState(5)
@@ -562,7 +566,7 @@ export function CanvasView({
   const running = useCallback((): Rect | null => {
     const nodes = (flow.current?.getNodes() ?? []).filter(node => atWork(node.data) && node.measured?.width)
     if (!nodes.length) return null
-    const steps = nodes.filter(node => node.type === 'step')
+    const steps = nodes.filter(node => node.type === 'step' || node.type === 'crew')
     const all = flow.current!.getNodesBounds(steps.length ? steps : nodes)
     const stage = stageSize()
     const apart = steps.length > 1 && stage && all.width * READ_ZOOM > roomIn(stage).width - 2 * EDGE
@@ -586,14 +590,15 @@ export function CanvasView({
     drawn.current = graph
     if (down) recount()
   }, [graph, down, recount])
-  // The leftmost line that goes past the rows: part of the turn as its boxes are.
-  const lines = useRef(0)
+  // How far left of the boxes, and over them, the lines go that run past the rows: part of the turn as its boxes are.
+  const lines = useRef({ x: 0, y: 0 })
   // How far a map's lines run right of its boxes, and under them; and, the work going right, findings round a column.
   const far = useRef({ x: 0, y: 0 })
   useEffect(() => {
     const past = graph.edges.filter(e => laid.ways[e.id])
     const left = past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE))
-    lines.current = Math.min(0, ...left, leftmost(laid) - EDGE)
+    const near = nearest(graph.nodes, laid)
+    lines.current = { x: Math.min(0, ...left, near.x), y: near.y }
     const found = graph.edges.filter(e => !down && e.findings !== undefined && laid.positions[e.source])
     const right = found.map(e => laid.positions[e.source].x + NODE_W + ARC_HOOK * 2)
     far.current = map ? farthest(graph.nodes, laid) : { x: Math.max(0, ...right), y: 0 }
@@ -604,9 +609,9 @@ export function CanvasView({
     if (nodes.length === 0 || nodes.some(node => !node.measured?.width)) return null
     const bounds = flow.current?.getNodesBounds(nodes)
     if (!bounds) return null
-    const x = Math.min(bounds.x, lines.current)
+    const [x, y] = [Math.min(bounds.x, lines.current.x), Math.min(bounds.y, lines.current.y)]
     const width = Math.max(bounds.x + bounds.width, far.current.x) - x
-    return { x, y: bounds.y, width, height: Math.max(bounds.y + bounds.height, far.current.y) - bounds.y }
+    return { x, y, width, height: Math.max(bounds.y + bounds.height, far.current.y) - y }
   }, [])
 
   /** A view for the box picked: with those beside it as the work goes down (`keepRow`) - in a view of the user's own the
@@ -1041,7 +1046,10 @@ export function CanvasView({
       return laid.lines[e.id]
         ? { type: 'level', data: { line: laid.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    if (laid.trunks[e.id]) return roundLine(e, { ...data, findings: e.findings, map, points: laid.trunks[e.id] })
+    if (laid.trunks[e.id]) {
+      const forks = map && graph.edges.some(one => one !== e && one.findings !== undefined && one.source === e.source)
+      return roundLine(e, { ...data, findings: e.findings, map, forks, points: laid.trunks[e.id] })
+    }
     if (laid.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: laid.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.findings !== undefined) {
@@ -1114,6 +1122,7 @@ export function CanvasView({
     [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
   const foundTo = (e: GraphEdge) => {
     const to = byId.get(e.target)
+    if (to?.kind === 'crew' && e.ends) return nameOf(e.ends[1].replace(/^agent:/, ''))
     return to?.kind === 'step' ? `step ${(to.data as StepData).n}` : whoOf(e.target)
   }
   // (On a trunk many run on each other: those at work, and lit, over the rest.)
@@ -1140,7 +1149,7 @@ export function CanvasView({
             faded: !!lit && !lit.includes(e),
             ...(talkHue && { colour: talkHue }),
             ...(e.messages && { who: whoOn(e) }),
-            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said }),
+            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said, look: e.look, whys: e.whys }),
           },
         }),
         animated: e.active,
@@ -1156,7 +1165,8 @@ export function CanvasView({
             markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: colour },
           }),
         style: {
-          // Findings handed on from the agent that found them: a dashed line in the warn colour. A file handed to an
+          // Findings handed on from the agent that found them: a dashed line in the accent, as all that
+          // is under way. A file handed to an
           // agent (slice 85b): dashed, in the accent. Talk on a line of its own: in the talk colour of the canvas's
           // legend, dotted.
           stroke: colour,
@@ -1304,7 +1314,7 @@ export function CanvasView({
                 const source = graph.nodes.find(n => n.id === node.id)
                 // (A card lights the two: K-shared-bagli.)
                 if (source?.kind === 'shared') return setLight({ id: node.id, under: selectedNow.current })
-                if (source?.kind === 'goal') return
+                if (source?.kind === 'goal' || source?.kind === 'crew') return
                 setTalk(null)
                 setLight(null)
                 if (source?.kind === 'step') {
@@ -1429,7 +1439,9 @@ export function CanvasView({
       <StepPanel
         key={selectedId}
         state={state}
-        node={graph.nodes.find(node => node.id === selectedId)}
+        node={graph.nodes
+          .flatMap(node => [node, ...(node.kind === 'crew' ? (node.data as CrewData).hidden : [])])
+          .find(node => node.id === selectedId)}
         onSelect={onSelect}
         onMemory={() => onOpenNode?.('memory', '')}
       />

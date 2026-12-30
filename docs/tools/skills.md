@@ -69,6 +69,9 @@ and why. Tools named only in the skill's text are not checked.
     | agy set to **Reads with its own tools** | `use_skill` only |
     | agy older than 1.4.9, or a model that takes no tools | The names and lines only. It cannot open one, and says so in its answer when its work needed it |
 
+    A Claude Code in a role without **Run commands** or without **Write files** and **Edit files** opens only the skills KOLONİ
+    gives it. Its other skills, built in or your own, can run a command as they open, before KOLONİ sees it.
+
 ## Scripts
 
 Files ending in `.py`, `.js`, `.mjs`, `.cjs`, `.sh` or `.ps1` are scripts. No card waits for you before one runs.

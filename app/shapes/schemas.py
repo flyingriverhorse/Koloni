@@ -31,6 +31,7 @@ from app.shapes.schemas_notes import (
     FindingOut,
     LearningOut,
     QuestionNoteOut,
+    TriedOut,
 )
 from app.shell.commands import held_back
 from app.workspace import copies
@@ -83,8 +84,6 @@ class ProjectOut(Out):
     name: str
     root_path: str
     created_at: datetime
-    # The command whose last line of output scores a candidate (0-100); None: none.
-    measure_command: str | None
     # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
     git_start: str | None = None
     # Other projects whose memory and earlier turns `recall` also looks in (ids), read only.
@@ -130,8 +129,6 @@ class ProjectPatch(BaseModel):
     def refused_here(cls, data):
         return _refused(data, "project")
 
-    # Left out: kept as it is. Empty: none.
-    measure_command: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
     # Left out: kept as it is. The whole list, as it is to be.
@@ -180,32 +177,11 @@ class FolderBrowseOut(BaseModel):
     parts: list[FolderPlace]
     # The home folder, Desktop, Documents, and the drives.
     shortcuts: list[FolderPlace]
+    # Why this folder itself cannot be opened as a project; None: it can.
+    blocked: str | None
     entries: list[FolderEntry]
     # There were more folders in it than are listed.
     more: bool
-
-
-class HealthOut(BaseModel):
-    model_reachable: bool
-    model_id: str | None
-    tools_supported: bool | None
-    model_base_url: str
-    # The provider asked: the one given, else the default (the one a conversation uses when
-    # nothing else is chosen). None: there is none.
-    provider_id: str | None
-    provider_name: str | None
-    error: str | None
-    # The provider is there, but may not run with its default model ("Only these models").
-    not_listed: bool
-    # Whether a desktop notification can be shown on this system at all.
-    desktop_available: bool
-    # A hash of the API this server's code has; a page built from other code has another.
-    # None: not known (the typed API is not where it is looked for).
-    api_hash: str | None
-    # The shell commands on this machine run in ("PowerShell 7" where it is found).
-    shell: str | None
-    # Why a PowerShell 7 that is there is not used (the Store's); None otherwise.
-    shell_note: str | None
 
 
 def _level_gone(value: object) -> object:
@@ -288,8 +264,8 @@ class ConversationListed(ConversationOut):
 
     # A working copy of one of its turns was kept on disk and is not decided yet.
     kept: bool
-    # It has a turn the user started (not a trigger's).
-    wrote: bool
+    # It has a turn the user started (not a trigger's) that was answered.
+    answered: bool
     # The To-do task at work in it, else the first waiting in its queue, else the last it worked on
     # (Do in chat); None: none.
     backlog_task: ListedBacklogTask | None
@@ -390,6 +366,7 @@ class PlanOut(BaseModel):
     why: str | None = None  # Why the user turned it down, in their words, if they said.
     design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
     of: str | None = None  # The turn that wrote it, where it went on waiting on a later answer.
+    changed: bool | None = None  # Approved in words that changed it: `text` was on no card before.
 
 
 class RunOut(Out):
@@ -416,8 +393,7 @@ class RunOut(Out):
     task_id: str | None = None
     # A plan turn: it only reads, and its answer is a plan put before the user.
     plan_turn: bool
-    # What it planned; None until a plan turn has written one.
-    plan: PlanOut | None
+    plan: PlanOut | None  # What it planned; None until a plan turn has written one.
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
@@ -533,8 +509,8 @@ class MessageOut(Out):
     content: str
     # What the lead said to be read aloud, taken off the end of its written answer.
     spoken: str | None = None
-    # The user said it aloud: a speech model wrote it down.
-    by_voice: bool = False
+    by_voice: bool = False  # (the user said it aloud: a speech model wrote it down)
+    again: str | None = None  # (said again in the folder its chat moved to: the message it is)
     # KOLONİ's record of what a sub-agent did (`ledger.did`'s line), at the end of this report.
     record: str | None = None
     # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set
@@ -1121,15 +1097,6 @@ class MergeChoices(BaseModel):
     way: FinishWay | None = None
 
 
-class TriedOut(BaseModel):
-    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-    command printed (None: none), and its round of how many there may be."""
-
-    score: float | None = None
-    round: int = 1
-    rounds: int = 1
-
-
 class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
@@ -1137,7 +1104,7 @@ class MergeTakenOut(BaseModel):
     No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
     not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
     request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
-    does not. `tried`: the work of a candidate. `run`: the answer that decided it."""
+    does not. `tried`: the work of a way. `run`: the answer that decided it."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
@@ -1239,7 +1206,7 @@ class AgentOut(Out):
     task: str | None
     job: str | None = None  # the short name its opener gave the job
     step: int | None = None  # the number of the step it works on, as the Orchestrator said it
-    try_round: int | None = None  # the round of candidates it was opened in; null: it is none
+    try_round: int | None = None  # the round of ways it was opened in; null: it is none
     depth: int
     status: AgentStatus
     report: str | None
@@ -1719,7 +1686,7 @@ class BoardPostOut(Out):
     content: str
     seq: int
     created_at: datetime
-    # KOLONİ's own: a round's result (`/evolve`), or where the work stood as the turn ended.
+    # KOLONİ's own: a round's result (`/best`), or where the work stood as the turn ended.
     koloni: bool
 
 
@@ -2487,6 +2454,12 @@ class ProviderOut(Out):
     has_key: bool
     # Why its key will not be taken (kept all the same), said of the key and never with it.
     key_warning: str | None = None
+    # Where a chat names no model and `default_model` is none: its Orchestrator runs on the
+    # strongest of `models` (a new install: `providers.lead_model`), its agents as ever.
+    strong_lead: bool | None = None
+    # The model Codex marks as its own default, as its list last said; None: not read, or another
+    # CLI, which does not say it.
+    own_default: str | None = None
     # The CLI version it last ran natively on, where KOLONİ did not measure it.
     version_note: str | None = None
     # Copilot on GitHub's plan: what its account offered when last asked; None: not asked yet.
@@ -2503,8 +2476,9 @@ class ProviderOut(Out):
     def _without_the_key(cls, value):
         if isinstance(value, dict):
             return value
-        from app.llm import cli_surface  # (they import the clients: not at the top)
-        from app.llm.providers import RETIRED, mode_of, most_at_once, not_watched
+        from sqlalchemy.orm import object_session
+
+        from app.llm import cli_surface, own_models, providers  # (not at the top: clients)
 
         fields = {
             name: getattr(value, name)
@@ -2515,6 +2489,8 @@ class ProviderOut(Out):
                 "key_warning",
                 "off_why",
                 "most_at_once",
+                "strong_lead",
+                "own_default",
                 "version_note",
                 "not_watched",
             )
@@ -2523,26 +2499,16 @@ class ProviderOut(Out):
             **fields,
             "models": value.models or [],
             "has_key": bool(value.api_key),
-            "key_warning": _key_warning(value.kind, value.api_key),
-            "off_why": RETIRED.get(value.kind),
-            "most_at_once": most_at_once(value),
-            "not_watched": not_watched(value.kind),
+            "key_warning": providers.key_warning(value.kind, value.api_key),
+            "off_why": providers.RETIRED.get(value.kind),
+            "most_at_once": providers.most_at_once(value),
+            "strong_lead": providers.strong_lead(object_session(value)),
+            "own_default": own_models.default_of(value),
+            "not_watched": providers.not_watched(value.kind),
             "version_note": cli_surface.note(value.kind, value.executable)
-            if mode_of(value) in ("native", "reads")
+            if providers.mode_of(value) in ("native", "reads")
             else None,
         }  # (reads: agy's)
-
-
-def _key_warning(kind: str, key: str | None) -> str | None:
-    """Why an Anthropic provider's key will not be taken by the API: only its prefix is read,
-    and only a subscription token's is known to be refused - the user's working key had a
-    prefix other than sk-ant-api, so no other is warned of."""
-    if kind == "anthropic" and key and key.startswith("sk-ant-oat"):
-        return (
-            "this looks like a Claude subscription token - the API does not accept it; "
-            "add Claude Code instead"
-        )
-    return None
 
 
 class ProviderIn(BaseModel):

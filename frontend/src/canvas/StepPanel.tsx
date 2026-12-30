@@ -3,16 +3,22 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ChosenBy } from '../agents/AgentDetails'
 import { PanelQuestion } from '../chat/AskCard'
 import { AT_WORK } from '../agents/agentStatus'
+import { Found } from '../agents/Found'
+import { looksOf } from '../agents/foundLooks'
+import { FoundMark } from '../agents/FoundMark'
+import { foundState } from '../agents/foundWords'
 import { agentWhere } from '../agents/AgentWindow'
 import type { Agent } from '../api/types'
 import { appendDraft } from '../chat/askAbout'
+import { Markdown } from '../chat/Markdown'
 import { InspectorFrame } from '../inspector/Inspector'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { clock } from '../views/views'
 import { StopAndMessage } from './agentStop'
 import { type GraphNode, findingsOf } from './deriveGraph'
-import { type StepDetails, points, stepDetails } from './planMap'
+import { holdsOf, stood } from './bestWay'
+import { type StepDetails, stepDetails, takenUp } from './planMap'
 import { Took } from './PlanNodes'
 import { Bubble, SAID_LINES } from './SaidBox'
 import { SharedRows } from './SharedNode'
@@ -68,14 +74,63 @@ function Who({ state, agent }: { state: ConvState; agent: Agent }) {
           <ChosenBy state={state} agent={agent} />
         </span>
       </p>
+      <Found state={state} agent={agent} />
     </div>
+  )
+}
+
+/** One that did something for the step and is on another now. */
+const WentOn = ({ one }: { one: StepDetails['box']['gone'][number] }) => (
+  <p>
+    <b>{one.name}</b>, went on with step {one.to}
+    {one.line && (
+      <>
+        : {one.found && <FoundMark look={one.found} />}
+        {one.line}
+      </>
+    )}
+  </p>
+)
+
+/** What was handed to one of the step's agents, each as it stands now. */
+function Handed({ state, message }: { state: ConvState; message: StepDetails['findings'][number] }) {
+  const by = sourceName(state, message.from_agent_id)
+  const finder = state.agents.find(one => one.id === message.from_agent_id)
+  const looks = finder ? looksOf(state, finder) : []
+  const markOf = (what: string) => {
+    for (const look of [...looks].reverse()) {
+      const one = look.findings.find(f => f.what === what)
+      if (one) return <FoundMark look={foundState([one], look).look} />
+    }
+    return null
+  }
+  const found = findingsOf(message.content)
+  return (
+    <section>
+      <h3>{by ? `What the ${by} found` : 'Findings'}</h3>
+      {found.length ? (
+        <ul>
+          {found.map((one, i) => (
+            <li key={i}>
+              {markOf(one)}
+              <div className="markdown">
+                <Markdown written>{one}</Markdown>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{message.content}</p>
+      )}
+    </section>
   )
 }
 
 function Way({ state, way }: { state: ConvState; way: StepDetails['ways'][number] }) {
   const { line, cards, taken, tried, origin } = way
   const decision = taken ?? cards.find(card => card.status === 'discarded')
-  const words = decision && decisionWords(state, decision, origin.name)
+  const holds = holdsOf(tried)
+  const words = (taken && tried?.why) || (decision && decisionWords(state, decision, origin.name))
   return (
     <section className="step-way">
       <h3>
@@ -85,7 +140,19 @@ function Way({ state, way }: { state: ConvState; way: StepDetails['ways'][number
       {line.map(one => (
         <Who key={one.id} state={state} agent={one} />
       ))}
-      {tried?.score != null && <p>Score {points(tried.score)}</p>}
+      {stood(tried, 'now').map(({ what, value }) => {
+        const was = way.before.find(one => one.what === what)
+        return (
+          <p key={what}>
+            {what}: {value}
+            {was && `, before ${was.value}`}
+          </p>
+        )
+      })}
+      {holds && <p>{holds.whole}</p>}
+      {holds?.misses.map(miss => (
+        <p key={miss}>Not: {miss}</p>
+      ))}
       {taken && <b className="step-taken">Taken{taken.taken?.by === 'orchestrator' && ' by the Orchestrator'}</b>}
       {words && <p>Orchestrator · {words}</p>}
       {decision?.taken?.said && (
@@ -123,10 +190,13 @@ function Work({ state, details }: Details) {
           <p>{step.why}</p>
         </section>
       )}
-      {(intended || agents.length > 0) && (
+      {(intended || agents.length > 0 || box.gone.length > 0) && (
         <section>
           <h3>Who</h3>
           {intended && <p>{intended}</p>}
+          {box.gone.map(one => (
+            <WentOn key={one.id} one={one} />
+          ))}
           {other.map(agent => (
             <Who key={agent.id} state={state} agent={agent} />
           ))}
@@ -146,24 +216,9 @@ function Work({ state, details }: Details) {
           ))}
         </section>
       )}
-      {details.findings.map(message => {
-        const by = sourceName(state, message.from_agent_id)
-        const found = findingsOf(message.content)
-        return (
-          <section key={message.id}>
-            <h3>{by ? `What the ${by} found` : 'Findings'}</h3>
-            {found.length ? (
-              <ul>
-                {found.map((one, i) => (
-                  <li key={i}>{one}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>{message.content}</p>
-            )}
-          </section>
-        )
-      })}
+      {details.findings.map(message => (
+        <Handed key={message.id} state={state} message={message} />
+      ))}
       <Files state={state} agents={other} />
     </>
   )
@@ -275,17 +330,17 @@ function Actions({ details, onSelect }: { details: StepDetails; onSelect: Props[
 
 const labels = {
   wait: 'Not started',
-  begun: 'Not ticked',
+  begun: 'Begun',
   run: 'At work',
   asks: 'Waits for you',
   done: 'Done',
   out: 'Left out',
 }
 
-function statusOf({ box, step, round, agents }: StepDetails) {
+function statusOf({ box, step, round, agents, ways }: StepDetails) {
   if (box.lost || box.look === 'begun' || (box.look === 'wait' && agents.length)) return box.line
   const status = step.status === 'left_out' && box.running ? 'Left out · ' : ''
-  const again = round ? ` · Round ${round + 1}` : ''
+  const again = round ? ` · ${ways.length ? takenUp(round) : `Round ${round + 1}`}` : ''
   return status + labels[box.look] + again + (step.added ? ' · Added on the way' : '')
 }
 

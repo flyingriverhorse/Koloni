@@ -215,6 +215,10 @@ BRANCH = "{said}"
 CWD_ELSEWHERE = "it runs in a folder outside the project: {names}"
 READ_ONLY = "it names a folder the user listed to read in only: {names}"
 SEARCHED = "{said}"
+MEASURE = "KOLONİ runs this itself to measure the ways of a job"
+# ...and which run this is.
+OF_A_WAY = "it runs in a way's own copy; the program may be that way's own"
+OF_BEFORE = "it runs on the project as it was before the ways"
 # A skill's script that has not the user's leave to run unasked (S7 of the security re-check): what
 # KOLONİ measured of it, said (its name is the user's skill's).
 SKILL_CHANGED = "a script of a skill that changed since it was copied: {said}"
@@ -241,13 +245,6 @@ SKILL_ARGS = (
     "a script the user lets run without asking, of the skill {said}: that leave is for the script "
     "- its arguments are this agent's own; the program shown is that script as the skill holds it"
 )
-# The project's own measure on the line (`Project.measure_command`: the user's page alone sets it),
-# and whether its script is as git has it (`RiskJudgeMixin._shown_files`: measured, not guessed).
-MEASURE = "{part} is the command the user set as this project's measure"
-AS_COMMITTED = "; its script holds what git has of it in {since}"
-NOT_AS_COMMITTED = "; its script does not hold what git has of it in {since}"
-BRANCH_BEGAN = "the commit this agent's branch began from"
-TURN_BEGAN, LAST_COMMIT = "the commit this turn began from", "the last commit"
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 

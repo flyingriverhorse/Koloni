@@ -10,6 +10,7 @@ from app.checked.ledger import (
     _PICKS,
     _VALUES,
     _WHOLE,
+    CUT_OFF,
     FAILED,
     _clears,
     _exit,
@@ -18,6 +19,7 @@ from app.checked.ledger import (
     _quoted,
     _Test,
     _test_of,
+    cut_off,
     read_test,
     tail,
 )
@@ -125,8 +127,10 @@ def _names_some(tool: str, names: bool, positional: list[str]) -> bool:
 
 
 def _failed(one: Command) -> bool:
-    """Whether a test run failed: its output counts a failure, or it exited non-zero where its exit
-    is its test's (`read_test`: not masked)."""
+    """Whether a test run failed: its output counts a failure (or names one, where it timed out),
+    or it exited non-zero where its exit is its test's (`read_test`: not masked)."""
+    if one.status == "timed_out":
+        return not cut_off(one)
     read = read_test(one.command)
     masked = read is not None and read[1]
     return bool(FAILED.search(tail(one.output))) or (one.exit_code not in (0, None) and not masked)
@@ -145,15 +149,17 @@ def _readable(command: str) -> _Test | None:
 
 
 def last_test(last: Command, since: bool) -> str:
-    """`did`'s word on the last test run: failed; no verdict, where its exit is masked
-    (`read_test`) or none was reported; or passed, in three grades - whole (`PASSED`, its command
-    and "no need to run it again", `AGAIN`: a run KOLONİ reads, that picked nothing, no file changed
-    after it), on the tests it picked (`PICKED`), or plain ("last test run passed": a test
-    command it cannot read, or a whole run a file changed after). Its command is said with its
-    keys hidden.
+    """`did`'s word on the last test run: failed; no verdict, where it only timed out (`cut_off`),
+    its exit is masked (`read_test`) or none was reported; or passed, in three grades - whole
+    (`PASSED`, its command and "no need to run it again", `AGAIN`: a run KOLONİ reads, that
+    picked nothing, no file changed after it), on the tests it picked (`PICKED`), or plain ("last
+    test run passed": a test command it cannot read, or a whole run a file changed after). Its
+    command is said with its keys hidden.
     shortcut: a command with a comment or more than one line is read as plain - a `#` can hide a
     pick from the line's reader (`_lexed`: `--junitxml=a#b -k x`); read such lines whole if that
     is seen to cost a pass its tick."""
+    if cut_off(last):
+        return CUT_OFF
     if _failed(last):
         return f"last test run failed ({_exit(last)})"
     if (read := read_test(last.command)) is not None and read[1]:
@@ -170,9 +176,9 @@ def last_test(last: Command, since: bool) -> str:
 
 def deciding(tests: list[Command]) -> Command:
     """The test run `did` speaks of: the last - but where that is a plain pass (`last_test`: one
-    KOLONİ cannot read, `echo pytest`), the latest failure before it that nothing since clears: a
-    pass of the same line in the same folder, or a pass it reads that covers it (`_clears`). A plain
-    pass covers nothing."""
+    KOLONİ cannot read, `echo pytest`), the latest failure or time-out before it that
+    nothing since clears: a pass of the same line in the same folder, or a pass it reads that
+    covers it (`_clears`). A plain pass covers nothing."""
     last = tests[-1]
     if not _passed(last) or _readable(last.command) is not None:
         return last
@@ -182,7 +188,7 @@ def deciding(tests: list[Command]) -> Command:
         if _passed(one):
             later.append(one)
             passes += [(one, test)] if test is not None else []
-        if not _failed(one):
+        if not _failed(one) and not cut_off(one):
             continue
         same = any(
             p.command.split() == one.command.split() and _place(p.cwd) == _place(one.cwd)

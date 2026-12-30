@@ -11,7 +11,8 @@ import os
 import re
 import time
 import unicodedata
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
+from functools import partial
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
@@ -71,7 +72,7 @@ from app.agent.take_in_texts import (
     WORKTREE_STAYS,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
-from app.db.models import Agent, FileChange, Merge, Run
+from app.db.models import Agent, Conversation, FileChange, Merge, Project, Run
 from app.git.merge import GIT_OWN
 from app.judge import masking
 from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, standing_names
@@ -260,9 +261,18 @@ def tell_shut(files: list[dict]) -> list[str]:
     return [TELL_SHUT.format(files=paths_said(shut))] if shut else []
 
 
+def lost_with(tree: Path) -> str | None:
+    """What a merged, or sent, branch's worktree holds that would go with it: `git.unsaved`, or a
+    repository inside with files in it, of whose own edits git says nothing (`_unsaved_names`).
+    None: nothing but commits and what git ignores - or no worktree at all (C18's). Blocking."""
+    if not tree.exists():
+        return None
+    return git.unsaved(tree) or ", ".join(_unsaved_names(tree)) or None
+
+
 def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:
     """A merged, or sent, card's note of its worktree, kept for what git did not commit (`holds`:
-    `git.unsaved`), with those files by name - one that holds a secret by none; [] where nothing
+    `lost_with`), with those files by name - one that holds a secret by none; [] where nothing
     keeps it. Of `files`, one that waited to be opened (`copies.SHUT`) says that it stayed out:
     nothing looks at it again. Blocking."""
     for one in files.values():
@@ -349,10 +359,10 @@ Writes = dict[str, list[tuple[str, str | None, str | None]]]
 
 
 def _own_of(cid: str, *columns):
-    """The chat Orchestrator's own writes in the project as a query of `columns` (the path first),
-    oldest first."""
+    """The chat Orchestrator's own writes in the project as a query of `columns` (the path and the
+    time first), oldest first."""
     return (
-        select(FileChange.path, *columns)
+        select(FileChange.path, FileChange.created_at, *columns)
         .join(Run, Run.id == FileChange.run_id)
         .join(Agent, Agent.id == FileChange.agent_id)
         .where(
@@ -366,15 +376,61 @@ def _own_of(cid: str, *columns):
     )
 
 
+def _put_in(session, cid: str) -> list[tuple]:
+    """What KOLONİ put into the project for the chat with no commit (`on_top`), taken in by the
+    Orchestrator or by the card's button, each file as `_own_of` gives a write: (path, time, kind,
+    before, after digests, and where its texts are: the project's folder, the commits before and
+    after). None once it is undone: its card has no such step then."""
+    found = session.execute(
+        select(Merge.decided_at, Merge.commit, Merge.branch, Project.root_path)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .join(Project, Project.id == Conversation.project_id)
+        .where(Run.conversation_id == cid, Merge.status == "applied")
+        .order_by(Merge.decided_at)
+    ).tuples()
+    return [
+        (
+            one["path"],
+            when,
+            "create" if one["was"] is None else "delete" if one["now"] is None else "modify",
+            one["was"],
+            one["now"],
+            (Path(root), str(commit["since"]), str((branch or {}).get("tip"))),
+        )
+        for when, commit, branch, root in found
+        # (`put`: none on a card of before 0.2.5)
+        for one in (commit or {}).get("put") or []
+    ]
+
+
+def _in_time(puts: list[tuple], writes: Iterable[tuple]) -> list[tuple]:
+    """Both, oldest first: of one time, what was put in first (an edit comes after its take_in)."""
+    return sorted([*puts, *writes], key=lambda one: one[1])
+
+
+def _put_text(root: Path, commit: str, path: str, sha: str | None) -> str | None:
+    """The text of a file put in, by its digest: as `commit` holds it, checked out or as stored
+    (`held_as`); None where git no longer has it, or it is no text."""
+    for way in (True, False) if sha else ():
+        with contextlib.suppress(git.Refused, UnicodeDecodeError):
+            held = git.blob_at(root, commit, path, 2**20, filters=way)
+            if held is not None and hashlib.sha256(held).hexdigest() == sha:
+                return held.decode("utf-8")
+    return None
+
+
 def own_writes(factory, cid: str | None) -> Writes:
-    """The chat Orchestrator's own writes in the project, by `path_key`: (kind, before, after
-    digests), oldest first - none for None (the user's own click)."""
+    """The chat Orchestrator's own writes in the project, and what KOLONİ put there for the chat
+    with no commit (`_put_in`), by `path_key`: (kind, before, after digests), oldest first - none
+    for None (the user's own click)."""
     writes: Writes = {}
     if cid is None:
         return writes
     columns = (FileChange.kind, FileChange.before_sha, FileChange.after_sha)
     with factory() as session:
-        for path, kind, before, after in session.execute(_own_of(cid, *columns)).tuples():
+        found = _in_time(_put_in(session, cid), session.execute(_own_of(cid, *columns)).tuples())
+        for path, _at, kind, before, after, *_texts in found:
             writes.setdefault(path_key(path), []).append((kind, before, after))
     return writes
 
@@ -382,7 +438,8 @@ def own_writes(factory, cid: str | None) -> Writes:
 def own_texts(factory, cid: str, path: str) -> list[tuple]:
     """`own_writes` of one file, each with its texts as kept and how it was recorded: (kind, before,
     after digests, before, after text, origin - "cli": what the watcher saw change while a CLI
-    worked, which can be the user's own save; `told_changes.TOLD` where the CLI said exactly that),
+    worked, which can be the user's own save; `told_changes.TOLD` where the CLI said exactly that;
+    what was put in is KOLONİ's own doing, each of its texts read from git only as it is called),
     oldest first (`own_stage`)."""
     columns = (
         FileChange.kind,
@@ -393,8 +450,17 @@ def own_texts(factory, cid: str, path: str) -> list[tuple]:
         FileChange.origin,
     )
     with factory() as session:
-        found = session.execute(_own_of(cid, *columns)).tuples()
-        return [one[1:] for one in found if path_key(one[0]) == path_key(path)]
+        writes = session.execute(_own_of(cid, *columns)).tuples().all()
+        puts = _put_in(session, cid)
+    key = path_key(path)
+    texts = [
+        (name, when, kind, was, now)
+        + (partial(_put_text, root, since, name, was), partial(_put_text, root, tip, name, now))
+        + ("koloni",)
+        for name, when, kind, was, now, (root, since, tip) in puts
+        if path_key(name) == key
+    ]
+    return [one[2:] for one in _in_time(texts, writes) if path_key(one[0]) == key]
 
 
 def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
@@ -869,10 +935,9 @@ def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
     """What an agent made in its branch's worktree that git ignores there: a whole folder by its
     name. Not `but`, what was brought in for it, nor installed packages and caches, which every
     run makes. Where git does not say, "?": it counts as there. For a thread."""
-    passed = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
 
     def made(path: str) -> bool:
-        if path in but or PurePosixPath(path).name.casefold() in passed:
+        if path in but or PurePosixPath(path).name.casefold() in copies.NEVER_TAKEN:
             return False
         at = copy.root / path
         files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
@@ -971,7 +1036,8 @@ def said_kept(said: str | None) -> str | None:
 
 def _unsaved_names(tree: Path) -> list[str]:
     """What a worktree holds that is not committed, by name (`git status`, no filter run): a
-    file changed, or new. ["?"] where git does not say: it counts as holding."""
+    file changed, or new - and each repository inside with files in it (`git.gitlinks`), whose own
+    changes git is not asked for. ["?"] where git does not say: it counts as holding."""
     try:
         exe, _folder = git.repository(tree)
         code, out, _said = git._in(
@@ -982,17 +1048,21 @@ def _unsaved_names(tree: Path) -> list[str]:
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
+            "--ignore-submodules=dirty",
             "--no-renames",
             seconds=git.SHORT_SECONDS,
             **git.UNASKED_ENV,
             **git._no_filters(tree, exe, git.SHORT_SECONDS),
         )
+        inside = git.gitlinks(tree) if code == 0 else None
+        if inside is None:
+            return ["?"]
+        # (an empty folder: a submodule nobody set up here)
+        kept = {path for path in inside if os.path.isdir(tree / path) and os.listdir(tree / path)}
     except (git.Refused, OSError):
         return ["?"]
-    if code != 0:
-        return ["?"]
     found = out.decode("utf-8", "surrogateescape").split("\0")
-    return sorted(entry[3:] for entry in found if len(entry) > 3)
+    return sorted({entry[3:] for entry in found if len(entry) > 3} | kept)
 
 
 def clashes_now(copy: copies.Copy, card: dict) -> bool:

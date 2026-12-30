@@ -1,5 +1,7 @@
 import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps, Position, getSmoothStepPath } from '@xyflow/react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { FoundMark } from '../agents/FoundMark'
+import type { FoundLook } from '../agents/foundWords'
 import { outerSpot, type Pt, pointsOf } from './chipPlaces'
 import { ARC_HOOK, bendOf, cornersOf, type Way } from './layout'
 import { NodeActions } from './toggleGroup'
@@ -17,8 +19,10 @@ export type LineData = {
   to?: string
   /** ...and done with: what is said on it in place of how many. */
   past?: string
-  /** ...or some of them mended: the same. */
+  /** ...or on their way: how far their mending is; and the mark of it, either way. */
   said?: string
+  look?: FoundLook
+  whys?: string
   /** A line drawn from the end it goes to: its arrow at its start. */
   turned?: boolean
   /** Another agent or line is picked: its label and doors fade with it. */
@@ -29,6 +33,8 @@ export type LineData = {
   points?: Pt[]
   /** ...of a map of steps: no dot where it meets a box, and what it says in the middle of its longest leg. */
   map?: boolean
+  /** ...findings of which others went from the same box elsewhere: what it says stands by the end it goes to. */
+  forks?: boolean
   /** K-shared-bagli: where a line to a card runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
@@ -218,12 +224,15 @@ function mapPath(points: Pt[]): [string, number, number] {
 }
 
 /** Findings back to an earlier step, and how many: on the part no other to that step runs on, before the lane outside the
- *  boxes - or, right beside it, where it comes to that. */
-function backPath(points: Pt[]): [string, number, number] {
+ *  boxes - or, right beside it, where it comes to that. Of two that begin as one (`forks`), where each leaves that lane. */
+function backPath(points: Pt[], forks?: boolean): [string, number, number] {
   const out = points[0].y === points[1].y ? 'x' : 'y'
-  const lane = Math.max(...points.map(p => p[out]))
-  const at = points.findIndex(p => p[out] === lane)
-  if (at < 2) return [through(points), points[at].x, points[at].y]
+  // (Right of both its ends, or left of them.)
+  const ends = [points[0][out], points[points.length - 1][out]]
+  const past = (at: number) => Math.max(at - Math.max(...ends), Math.min(...ends) - at)
+  const lane = points.map(p => p[out]).reduce((most, at) => (past(at) > past(most) ? at : most))
+  const at = forks ? points.findLastIndex(p => p[out] === lane) : points.findIndex(p => p[out] === lane)
+  if (forks || at < 2) return [through(points), points[at].x, points[at].y]
   // (On its longest level part: over an upright one the words lie on the box beside it.)
   const [from, to] = points
     .slice(1, at + 1)
@@ -267,8 +276,8 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
 
 /** Findings, where the layout found their way; else straight to the box beside; or, past others of a column, round its right:
  *  on one line with those of the others, how many by the box that found them. */
-function foundPath(ends: Ends, { points, way }: LineData): [string, number, number] {
-  if (points) return backPath(points)
+function foundPath(ends: Ends, { points, way, forks }: LineData): [string, number, number] {
+  if (points) return backPath(points, forks)
   if (way) return roundPath(ends, way, true)
   const round = ends.sourcePosition === ends.targetPosition
   const [path, x, y] = getSmoothStepPath({ ...ends, borderRadius: 8, ...(round && { offset: ARC_HOOK }) })
@@ -279,11 +288,11 @@ function foundPath(ends: Ends, { points, way }: LineData): [string, number, numb
 const arrowOf = (marker: string | undefined, data: LineData | undefined) =>
   data?.turned ? { markerStart: marker } : { markerEnd: marker }
 
-const foundWords = ({ past, said, findings }: LineData) =>
-  past ?? said ?? `${findings} finding${findings === 1 ? '' : 's'}`
+/** What the pointer shows, and the keyboard too (canvas.css). */
+const pointedAt = (title?: string) => (title ? { title, tabIndex: 0, role: 'note' } : {})
 
-/** How many findings a line carries, in its colour: on it - beside it where it runs straight from one box to the next, so
- *  that it is seen (slice 84d). On a map on its own line (`points`), over no other's and no box. */
+/** How the findings a line carries stand, their mark before it: on it - beside it where it runs straight from one box to the next, so
+ *  that it is seen (slice 84d). On a map, and on a way past a row, on its own line (`points`), over no other's. */
 function FindingsLabel({
   id,
   data,
@@ -293,18 +302,22 @@ function FindingsLabel({
   from,
   to,
 }: { id: string; data: LineData; points: Pt[]; from: Position; to: Position } & Pt) {
-  const { at, ref } = useChipAt<HTMLDivElement>(id, data.map ? points : undefined, { x, y }, 74)
+  const onIt = data.points || data.way
+  const { at, ref } = useChipAt<HTMLDivElement>(id, onIt ? points : undefined, { x, y }, 74)
   const across = from === Position.Left || from === Position.Right
   const beside = across ? '-50%, calc(-100% - 6px)' : '6px, -50%'
-  const by = data.points || data.way || from === to ? '-50%, -50%' : beside
+  const by = onIt || from === to ? '-50%, -50%' : beside
   return (
     <EdgeLabelRenderer>
       <div
         ref={ref}
         className={`edge-arc nodrag nopan${data.past ? ' edge-arc-past' : ''}${data.faded ? ' edge-faded' : ''}`}
+        {...pointedAt(data.whys)}
         style={{ transform: `translate(${by}) translate(${at.x}px, ${at.y}px)` }}
       >
-        {foundWords(data)}
+        {data.look && <FoundMark look={data.look} size={12} />}
+        {/* (A number and its word stay on one line.) */}
+        {(data.past ?? data.said)?.replace(/(\d) /g, '$1\u00a0')}
       </div>
       {data.to && <span className="visually-hidden">back to {data.to}</span>}
     </EdgeLabelRenderer>

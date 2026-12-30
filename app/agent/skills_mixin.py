@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import and_, literal_column, or_, select
 
-from app.agent import candidates_plans
+from app.agent import best_way_plans
 from app.agent.ctx import Ctx
 from app.agent.outside_mixin import _by
 from app.db.judge_models import JudgedRead
@@ -177,7 +177,7 @@ class SkillsMixin:
             "run_command" in ctx.tools
             and not getattr(ctx.model, "reads", False)
             and not reads_only(ctx.model, ctx.tools)
-            and not candidates_plans.of(self, ctx.run_id)
+            and not best_way_plans.of(self, ctx.run_id)
         )
 
     def _skills_told(self: "AgentRunner", ctx: Ctx, has: Collection[str]) -> str:

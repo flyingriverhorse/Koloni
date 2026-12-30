@@ -21,7 +21,7 @@ from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_wake_scenarios import settled, woken_one
 
-UNSAID = {"became": None, "by": None, "why": None}
+UNSAID = {"became": None, "by": None, "by_id": None, "why": None}
 
 
 def looks(*found):
@@ -120,6 +120,9 @@ def test_who_mended_it_and_why_it_is_left_and_the_latest_word_stands(
     ((one, two, (became, by, why)),) = said(snap)
     assert (one, two, became, by) == (("mended", "Coder", None), MINE, "left", None)
     assert why.startswith("You decide: keep ") and KEY not in why
+    # Which agent it was is kept too: another of that name may be opened later.
+    found = next(one["findings"] for one in snap["channel_messages"] if one["findings"])
+    assert [one["by_id"] for one in found] == [agent(snap, "Coder")["id"], None, None]
     # The agent's own record is in step with the look's.
     (row,) = (one["findings"] for one in snap["channel_messages"] if one["findings"])
     assert agent(snap, "Tester")["findings"] == row

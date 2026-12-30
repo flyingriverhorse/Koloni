@@ -34,6 +34,7 @@ const health = {
   model_base_url: 'http://x/v1',
   model_id: null,
   model_reachable: true,
+  state: 'ready',
   not_listed: false,
   provider_name: null,
   tools_supported: null,
@@ -60,11 +61,13 @@ const snapshot = {
 }
 /** What the server answers: the project, the model, one chat in the project (opened at the start) - or what `over` says of a path. */
 const BOARD = { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0 }
+const NONE_READ = { providers: [], only_seeded: false, make_in: '' }
 const answer = (url: string, over: Record<string, unknown> = {}) => {
   const said: Record<string, unknown> = {
     '/api/projects': [project],
     '/api/settings': appSettings,
     '/api/health': health,
+    '/api/first-steps': NONE_READ,
     '/api/conversations': [chat],
     '/api/conversations/c': snapshot,
     '/api/projects/p/board': { limit: null, running: 0, conversations: [], conflicts: [] },
@@ -282,8 +285,9 @@ test('with no folder and no chat KOLONİ opens on the canvas, not on a setup pag
   )
   expect(screen.getByRole('tab', { name: 'No folder' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Project settings for/ })).toBeNull()
-  // Nothing is made at the start: the first message makes a plain chat.
-  expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  // Nothing is made at the start (the first steps' reading alone is a POST): the first message makes a plain chat.
+  const posted = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST')
+  expect(posted.filter(([url]) => url !== '/api/first-steps')).toEqual([])
   // (To-do is Work's second tab, 0.1.10.)
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Work' }))
   await userEvent.click(screen.getByRole('tab', { name: 'To-do' }))
@@ -354,9 +358,10 @@ test('in a project whose conversations are all archived, none is opened, and the
   const down = {
     ...health,
     model_reachable: false,
+    state: 'down',
     provider_id: 'p-local',
     provider_name: 'Local',
-    error: 'connection refused',
+    error: 'model server unreachable: refused',
   }
   // (A new chat's Orchestrator would run on the default: it is in use.)
   const inUse = {
@@ -370,9 +375,7 @@ test('in a project whose conversations are all archived, none is opened, and the
   )
   render(<App />)
   // (First steps say it, with what to do: the top bar leaves it to them - and says it once they are hidden.)
-  expect(
-    await screen.findByText("Local isn't answering - add another provider, or start its model server."),
-  ).toBeInTheDocument()
+  expect(await screen.findByText("Local isn't answering.")).toBeInTheDocument()
   expect(screen.queryByText(/Local isn't answering at/)).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Hide the first steps' }))
   expect(await screen.findByText(/Local isn't answering at/)).toBeInTheDocument()
@@ -408,6 +411,10 @@ test('the model server is not asked every 15 s while the tab is hidden; it is as
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) // (findBy and waitFor keep real timeouts)
   let hidden = false
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  // (With a message answered the first steps read nothing of their own.)
+  vi.mocked(fetch).mockImplementation(async url =>
+    answer(String(url), { '/api/conversations': [{ ...chat, answered: true }] }),
+  )
   const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/health').length
   try {
     render(<App />)
@@ -719,31 +726,32 @@ test("another chat opened is a step of the browser's history: Back opens the one
   expect(history.length).toBe(steps + 1)
 })
 
-test('while the default does not answer, First steps offers another provider for new chats without asking anything of it; its button makes it the default, and the step is done once that one answers', async () => {
+test('while the default does not answer, First steps offers another provider that is ready; its button makes it the default, and the step is done', async () => {
   const down = {
     ...health,
     model_reachable: false,
+    state: 'down',
     provider_id: 'p-local',
     provider_name: 'Local',
-    error: 'connection refused',
+    error: 'model server unreachable: refused',
   }
   const local = { id: 'p-local', name: 'Local', kind: 'openai_compat', default_model: 'qwen', models: [] }
   const cli = { ...local, id: 'p-cli', name: 'Claude Code', kind: 'claude_cli' }
+  const stands = [
+    { ...local, state: 'down', sign_in: null },
+    { ...cli, state: 'ready', sign_in: null },
+  ]
   // (The server's side of the press: the list turned round, and the default's reading the other one's.)
   let pressed = false
   const fetched = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST' && url.endsWith('/default')) pressed = true
-    const now = pressed
-      ? {
-          '/api/health': { ...health, provider_id: 'p-cli', provider_name: 'Claude Code' },
-          '/api/providers': [cli, local],
-        }
-      : { '/api/health': down, '/api/providers': [local, cli] }
     return answer(url, {
       '/api/projects': [],
       '/api/conversations': [],
       '/api/providers/p-cli/limits': { unknown: true },
-      ...now,
+      '/api/first-steps': { ...NONE_READ, providers: pressed ? stands.toReversed() : stands },
+      '/api/health': pressed ? { ...health, provider_id: 'p-cli', provider_name: 'Claude Code' } : down,
+      '/api/providers': pressed ? [cli, local] : [local, cli],
     })
   })
   vi.stubGlobal('fetch', fetched)
@@ -751,28 +759,39 @@ test('while the default does not answer, First steps offers another provider for
   localStorage.removeItem('koloni-first-steps')
   render(<App />)
   const steps = await screen.findByRole('region', { name: 'First steps' })
-  const use = await within(steps).findByRole('button', { name: 'Use Claude Code for new chats' })
-  expect(use.closest('li')).toHaveTextContent(
-    "Local isn't answering, and new chats run on it. Claude Code is set up too.",
-  )
-  // (Not done by the offer: nothing is known to answer yet.)
-  expect(use.closest('li')).toHaveAttribute('aria-current', 'step')
-  // No provider is asked whether it answers but the one the chat runs on: such a reading may send its model a request.
-  const asked = () => fetched.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
-  expect(asked().filter(call => call.includes('provider_id='))).toEqual([])
-  expect(asked().some(call => call.startsWith('POST'))).toBe(false)
-  await userEvent.click(use)
-  expect(asked()).toContain('POST /api/providers/p-cli/default')
-  // The new default answers: the step is done, its note and offer are gone, and the focus is on the page, not nowhere.
-  expect(await within(steps).findByText('A provider is set up.')).toBeInTheDocument()
+  // The message box says it too, and leads here: no green "is ready" without a model.
+  const missing = await screen.findByRole('button', { name: "Local isn't answering" })
+  await userEvent.click(missing)
+  await vi.waitFor(() => expect(steps).toHaveFocus())
+  await userEvent.click(within(steps).getByRole('button', { name: 'Use something else' }))
+  await userEvent.click(within(steps).getByRole('button', { name: 'Use Claude Code for new chats' }))
+  const asked = fetched.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
+  expect(asked).toContain('POST /api/providers/p-cli/default')
+  expect(await within(steps).findByText('Claude Code is ready.')).toBeInTheDocument()
   expect(within(steps).queryByText(/isn't answering/)).toBeNull()
-  expect(
-    within(steps)
-      .getAllByRole('button')
-      .map(button => button.textContent),
-  ).toEqual(['Choose a folder', 'Hide the first steps'])
   await vi.waitFor(() => expect(document.activeElement).toHaveClass('main'))
-  expect(asked().filter(call => call.includes('provider_id='))).toEqual([])
+})
+
+test('a first job from the first steps fills the message box and sends nothing; a folder with nothing but git has others', async () => {
+  let files = [{ name: '.git' }, { name: 'a.py' }]
+  const fetched = vi.fn(async (url: string, _init?: RequestInit) => answer(url, { '/api/projects/p/files': files }))
+  vi.stubGlobal('fetch', fetched)
+  localStorage.removeItem('koloni-first-steps')
+  render(<App />)
+  const steps = await screen.findByRole('region', { name: 'First steps' })
+  const press = (name: string) => userEvent.click(within(steps).getByRole('button', { name }))
+  await press('Explain this project to me in plain words')
+  await press('Write a README that says how to run it')
+  // (In the first one's place: no words of the user's own were there.)
+  expect(screen.getByLabelText('Message')).toHaveValue('Write a README that says how to run it')
+  await vi.waitFor(() => expect(screen.getByLabelText('Message')).toHaveFocus())
+  const posts = fetched.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url)
+  expect(posts.filter(url => url.includes('/messages'))).toEqual([])
+  cleanup()
+  resetStoreForTests()
+  files = [{ name: '.git' }]
+  render(<App />)
+  expect(await screen.findByRole('button', { name: /^Make a small web page/ })).toBeInTheDocument()
 })
 
 /** A server whose pages read nothing yet: what is not a list is not there, the usage and the day are refused. */
