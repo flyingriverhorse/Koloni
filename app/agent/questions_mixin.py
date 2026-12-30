@@ -84,6 +84,14 @@ AWAY_LEFT = (
     "undone (a push, a send, a delete, spending) for them; go on with the rest, and say in your "
     "answer what you decided for them and what still waits for their word."
 )
+# ...and after it, where the chat's design is agreed on first (`_design_waits`). Live, 30 Dec 2026:
+# asked which of three drafts, unanswered, Opus took its own pick and changed the page with no card.
+AWAY_DESIGN = (
+    " This is not their yes to a design: Spec and plan is on in this chat. For a job whose design "
+    "they have not approved, take the answer you recommended, say in the design's details that you "
+    "chose it, and put the design on its card with agree_first. The card waits for them: change "
+    "nothing before they approve it."
+)
 RECORDED = "with note_decision"
 RECORDED_IN_ANSWER = "in your answer (not with note_decision here)"
 # The repeat guard's mark of a question that went on (`_asked_again`): the same question asked
@@ -223,7 +231,9 @@ class QuestionsMixin:
             self._update_run(ctx.run_id, ctx.cid, status="running")
         if went:  # (its card and the chat's line said so as the minutes ended: `_question_went_on`)
             said = f"{went[0]} minute" + ("" if went[0] == 1 else "s")
-            return "succeeded", AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
+            left = AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
+            with self._factory() as session:
+                return "succeeded", left + (AWAY_DESIGN if self._design_waits(session, ctx) else "")
         await self._answer_steered(ctx, answer)
         note = f"\n\n{ANSWERED_BY_VOICE}" if isinstance(answer, ByVoice) else ""
         return "succeeded", ANSWER_PREFIX + answer + note
