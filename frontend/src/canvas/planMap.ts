@@ -22,7 +22,6 @@ import {
   type FoundLook,
   foundShort,
   foundState,
-  foundWords,
   isMended,
   mustChange,
   plural,
@@ -428,6 +427,15 @@ function foundBox(state: ConvState, agent: Agent): { look: FoundLook; line: stri
   return { look, line, looks }
 }
 
+/** How what these found last stands, as one; null: none said anything of findings. */
+function foundByAll(state: ConvState, agents: Agent[]): string | null {
+  const looks = agents.flatMap(agent => looksOf(state, agent).slice(-1))
+  if (!looks.length) return null
+  const on = new Set(looks.flatMap(one => [...(one.on ?? [])]))
+  const all = looks.flatMap(one => one.findings)
+  return foundState(all, { over: looks[0].over, on }).words
+}
+
 /** What an agent's work came to: what it found, else its files, else what it says it did not find, else its report's first
  *  words; null: nothing is known. */
 function cameTo(of: Reading, agents: Agent[]): string | null {
@@ -443,7 +451,7 @@ function cameTo(of: Reading, agents: Agent[]): string | null {
     return `${plural(new Set(changes.map(f => f.path)).size, 'file')}, +${sum('additions')} −${sum('deletions')}`
   }
   if (looked) return looked.line
-  return agents.some(agent => agent.findings) ? foundWords(agents.flatMap(one => one.findings ?? [])) : reported(agents)
+  return foundByAll(state, agents) ?? reported(agents)
 }
 
 // (Not a line that only opens a list, nor a heading where words follow: boxes said "ran:" and "Done".)
@@ -961,6 +969,9 @@ function backLines(of: Reading, placeOf: (agentNode: string) => string | undefin
   return grouped(drawn, one => ends(one).join('>')).map(all => {
     const [source, target] = ends(all[0]) as [string, string]
     const { found, ...more } = together(of, all)
-    return { ...line(source, target, { ...more, findings: found }), id: `findings:${source}>${target}` }
+    // (Of several, the line is the step's.)
+    const only = (ids: string[]) => (new Set(ids).size === 1 ? ids[0] : undefined)
+    const agents = { from: only(all.map(one => one.from)), to: only(all.map(one => one.to)) }
+    return { ...line(source, target, { ...more, agents, findings: found }), id: `findings:${source}>${target}` }
   })
 }

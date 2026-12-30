@@ -3,7 +3,19 @@ import type { ConvState } from '../state/applyEvent'
 import { agent, fileChange, run } from '../test-fixtures'
 import { foundWords } from '../agents/foundWords'
 import { type HandOn, handOns, onTheWay } from './handOns'
-import { at, finding, handed, mended, mendsItself, sentBack, worker } from './planMap.fixtures'
+import {
+  at,
+  finding,
+  handed,
+  mapOf,
+  mended,
+  mendsItself,
+  planWork,
+  row,
+  sentBack,
+  shows,
+  worker,
+} from './planMap.fixtures'
 
 const lines = (state: ConvState) =>
   handOns(state).map(
@@ -346,4 +358,42 @@ test('one the finder wrote down for its own role is counted on the line as in it
   expect(lines(two)).toEqual(['Tester > Coder: 2, at work', 'Tester > UI designer: 1'])
   // Nothing in it for anybody else: nobody is sent back with it.
   expect(lines(base([finding('Tester')], [['w', 'Coder', 'message']]))).toEqual([])
+})
+
+/** The chat of 30 Dec, shortened: a finder marked as the one that mended it, and one of its name opened for a later step. */
+const sameName = (mark: ReturnType<typeof mended> & { by_id?: string }) => {
+  const reviewer = { role_name: 'Security reviewer', name: 'Security reviewer' }
+  return planWork(
+    [shows([row(1, 'completed'), row(2, 'completed'), row(3, 'completed')])],
+    [
+      worker('Coder', 1, 1, 8),
+      worker('first', 1, 9, 13, { ...reviewer, findings: [mark] }),
+      worker('later', 3, 45, 50, { ...reviewer, findings: [] }),
+    ],
+    {
+      channelMessages: handed(
+        ['w', 'first', 'task'],
+        ['first', 'w', 'report', 'x', [mark]],
+        ['w', 'later', 'task'],
+        ['later', 'w', 'report', 'x', []],
+      ),
+    },
+  )
+}
+
+test('one opened later under the same name did not mend it: the finder that mended its own has no line', () => {
+  const own = mended(finding(null), 'Security reviewer')
+  expect(handOns(sameName(own))).toEqual([])
+  expect(handOns(sameName({ ...own, by_id: 'first' }))).toEqual([])
+  // The very agent is on record since: that one, whatever another is named.
+  expect(handOns(sameName({ ...own, by_id: 'later' })).map(one => [one.from, one.to])).toEqual([['first', 'later']])
+  expect(mapOf(sameName(own)).edges.filter(e => e.findings !== undefined)).toEqual([])
+  // Beside others on its step, the step's own line does not say it once more, nor leaves out that it is mended.
+  const two = sameName(own)
+  const idea = { ...mended(finding(null, false)), by: 'Coder' }
+  const beside = worker('Tester', 1, 9, 13, { role_name: 'Tester', findings: [idea] })
+  expect(mapOf({ ...two, agents: [...two.agents, beside] }).said(1)).toEqual([
+    'done',
+    '1 finding, 1 suggestion, all mended',
+  ])
 })

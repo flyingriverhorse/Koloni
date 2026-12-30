@@ -198,6 +198,8 @@ export interface GraphEdge {
   said?: string
   /** How they stand: the mark beside that. */
   look?: FoundLook
+  /** ...the one agent that found them all, and the one they all went to: where its step shows it, the line meets its box. */
+  agents?: { from?: string; to?: string }
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
   /** K-shared-bagli: an agent's line to its card, in its colour. */

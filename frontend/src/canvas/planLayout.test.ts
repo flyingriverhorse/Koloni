@@ -5,7 +5,7 @@ import { agent, note, run } from '../test-fixtures'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, bestColumns, crosses, layoutGraph, withPut } from './layout'
 import { at, finding, handed, mapOf, planWaits, planWork, row, shows, worker } from './planMap.fixtures'
-import { STEP_W, mapSize } from './planLayout'
+import { CREW, STEP_W, mapSize } from './planLayout'
 
 const FOUND = {
   id: 'f',
@@ -354,4 +354,21 @@ test('a row that is broken: what waits for its first half does not turn under it
   const line = trunks[edges.find(e => e.source === 'step:w:2' && e.target === 'step:w:7')!.id]
   const turns = line.filter((to, i) => i && to.y === line[i - 1].y && to.x !== line[i - 1].x)
   expect(turns.map(to => to.y > p['step:w:5'].y)).toEqual([true])
+})
+
+test('a line back runs from the box of the one that found it to that of the one that mends it', () => {
+  const { nodes, edges } = mapOf(six())
+  const back = edges.find(e => e.findings !== undefined)!
+  expect(back.agents).toEqual({ from: 'Reviewer', to: 'Coder' })
+  /** How far down the box of its step each end is; the agents' boxes hang at its foot. */
+  const ends = (edge: GraphEdge) => {
+    const { positions, trunks } = layoutGraph(nodes, [...edges.filter(e => e !== back), edge], 'down', 5)
+    const [first, last] = [trunks[edge.id][0], trunks[edge.id].at(-1)!]
+    return [first.y - positions[edge.source].y, last.y - positions[edge.target].y]
+  }
+  const own = [back.source, back.target].map(id => mapSize(nodes.find(n => n.id === id)!).height - CREW)
+  const rows = ends(back)
+  rows.forEach((y, i) => expect(y).toBeGreaterThan(own[i]))
+  // Several found it, or its box is not shown: at the step's own.
+  ends({ ...back, agents: { from: undefined, to: 'gone' } }).forEach((y, i) => expect(y).toBe(own[i] / 2))
 })

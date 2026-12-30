@@ -89,7 +89,7 @@ def test_a_report_s_findings_are_read_each_with_its_kind_and_an_existing_role(
         Reviewer=[text(REPORT)],
     )
     found = agent(snap, "Reviewer")["findings"]
-    unsaid = {"became": None, "by": None, "why": None}  # (tests/test_mark_findings.py)
+    unsaid = ("became", "by", "by_id", "why")  # (tests/test_mark_findings.py)
     assert [{k: v for k, v in one.items() if k not in unsaid} for one in found] == [
         {"what": 'greet() prints "Helo"', "kind": "code", "role": "Coder", "blocking": True},
         {

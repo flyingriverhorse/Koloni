@@ -749,7 +749,7 @@ class ChannelMessage(Base):
     record: Mapped[str | None] = mapped_column(Text, default=None)
     # On a report or reply of one that looks: what that look found (`Agent.findings` has the newest
     # only); None where it said nothing of findings. On each, once the Orchestrator says it, what
-    # became of it: "became", "by", "why" (`app.agent.findings_marked`).
+    # became of it: "became", "by", "by_id", "why" (`app.agent.findings_marked`).
     findings: Mapped[list | None] = mapped_column(JSON, default=None)
     # {"before", "after"}: what KOLONİ wrote around the agent's words in `content`, exactly as it
     # stands there (`record`'s line in it), on a report and the reply of one gone on with. Set by

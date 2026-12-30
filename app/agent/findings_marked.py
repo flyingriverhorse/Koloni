@@ -1,6 +1,6 @@
 """What became of an agent's findings, in the Orchestrator's word (`mark_findings`): kept on each
-finding of the look that found it (`ChannelMessage.findings`: "became", "by", "why"). Its word and
-no more: nothing here checks it, asks for it or decides by it."""
+finding of the look that found it (`ChannelMessage.findings`: "became", "by", "by_id", "why"). Its
+word and no more: nothing here checks it, asks for it or decides by it."""
 
 import re
 from collections.abc import Callable
@@ -16,6 +16,7 @@ from app.toolbox import web
 from app.toolbox.tools import ToolError
 
 BECAME = ("mended", "left")
+SAID = ("became", "by", "by_id", "why")
 NUMBERED = "\n\nWhat it found, in its words, by number:\n{lines}"
 SAY_IT = (
     "\nOnce you know what became of {which}, say it with mark_findings (name: {name}): mended, and "
@@ -36,9 +37,7 @@ EACH = 'findings: each {"number": n, "became": "mended" or "left"}'
 def on_record(session: Session, agent_id: str) -> list[dict]:
     """What an agent's newest look found, as found: what became of it was said of that look."""
     findings = session.get_one(Agent, agent_id).findings or []
-    return [
-        {key: one[key] for key in one if key not in ("became", "by", "why")} for one in findings
-    ]
+    return [{key: one[key] for key in one if key not in SAID} for one in findings]
 
 
 def _looks(session: Session, cid: str) -> list[tuple[str, ChannelMessage]]:
@@ -128,16 +127,16 @@ def framed(said: str, what: str, name: str) -> str:
     return web.framed(said[:start] + said[end:], what) + said[start:end]
 
 
-def _by(said: object, agents: list[Agent]) -> str:
-    """Who mended it, as the chat's record names them: an agent, by its name or else its role; the
-    Orchestrator itself where nobody is said."""
+def _by(said: object, agents: list[Agent]) -> Agent | None:
+    """Who mended it: the newest agent of that name by now, or else of that role; None: the
+    Orchestrator itself, or nobody is said."""
     name = " ".join(said.split()) if isinstance(said, str) else ""
     asked = name.casefold().removeprefix("the ")
     if not asked or asked == ORCHESTRATOR.casefold():
-        return ORCHESTRATOR
+        return None
     for named in (lambda one: one.name, lambda one: title_of(one.role_name)):
         if found := next((one for one in agents if named(one).casefold() == asked), None):
-            return found.name
+            return found
     names = ", ".join(dict.fromkeys(one.name for one in agents))
     raise ToolError(
         f"by: no agent of this chat is named {quoted(name[:60])}. There are: {names} - or leave "
@@ -171,9 +170,12 @@ def _marks(
             asked = quoted(str(one.get("number"))[:20])
             raise ToolError(f"number: {finder} has no finding {asked}. It has 1 to {most}")
         mended, why = one["became"] == "mended", one.get("why")
+        by = _by(one.get("by"), agents) if mended else None
         marks[n] = {
             "became": one["became"],
-            "by": _by(one.get("by"), agents) if mended else None,
+            "by": (by.name if by else ORCHESTRATOR) if mended else None,
+            # (Another of that name may be opened later: it did not mend this.)
+            "by_id": by.id if by else None,
             "why": line(why) if not mended and isinstance(why, str) and why.strip() else None,
         }
     if not marks:

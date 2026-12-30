@@ -7155,6 +7155,8 @@ export interface components {
             blocking: boolean;
             /** By */
             by?: string | null;
+            /** By Id */
+            by_id?: string | null;
             /**
              * Kind
              * @enum {string}

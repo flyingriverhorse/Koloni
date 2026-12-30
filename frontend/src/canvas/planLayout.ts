@@ -33,6 +33,8 @@ const OUT = 42
 export const CREW = 58
 export const BACK = 24
 export const BACK_NEXT = 10
+/** Where the middle of an agent's box is in its `CREW`. */
+const ROW_MIDDLE = 33
 
 interface Point {
   x: number
@@ -157,13 +159,21 @@ export function planLayout(
   const start = Math.min(...all.map(box => box.cross))
   const point = ([along, across]: Corner): Point =>
     down ? { x: across - start, y: along + head } : { x: along, y: across - start }
+  /** How far down a step's box a line back meets it: at its agent's own row, where that is shown; else at the step's.
+   *  shortcut: one gone on with since is drawn as who goes on, under another id: the step's. */
+  const meetsAt = (id: string, agent?: string) => {
+    const node = nodes.find(one => one.id === id)!
+    const own = at.get(id)!.own
+    const row = down && node.kind === 'step' ? (node.data as StepData).team.findIndex(one => one.id === agent) : -1
+    return row < 0 ? own / 2 : own + row * CREW + ROW_MIDDLE
+  }
   const trunks: Layout['trunks'] = {}
   for (const edge of edges) {
     const [from, to] = [at.get(edge.source), at.get(edge.target)]
     if (!from || !to) continue
     const way =
       edge.findings !== undefined
-        ? wayBack(around, from, to)
+        ? wayBack(around, from, to, meetsAt(edge.source, edge.agents?.from), meetsAt(edge.target, edge.agents?.to))
         : edge.step
           ? wayOn(rows, inGap, railOf(edges, edge), from, to)
           : from.main < 0
@@ -330,13 +340,13 @@ function laneBy(past: Box[], out: number, into: number): number {
 }
 
 /** Back to an earlier step, round the outside of all that stands between. */
-function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
+function wayBack(rows: Box[][], from: Box, to: Box, out = from.own / 2, into = to.own / 2): Corner[] {
   const [a, b] = [rowWith(rows, from), rowWith(rows, to)]
   const between = rows.slice(Math.min(a, b), Math.max(a, b) + 1).flat()
   const lane = Math.max(...between.map(endOf)) + OUT
   /** Out of a box's side to the lane: over the row it stands in where another stands beside it there. */
-  const side = (box: Box, row: number): Corner[] => {
-    const [end, at] = [endOf(box), box.main + box.own / 2]
+  const side = (box: Box, row: number, down: number): Corner[] => {
+    const [end, at] = [endOf(box), box.main + down]
     if (!rows[row].some(other => other.cross > box.cross))
       return [
         [at, end - box.back],
@@ -349,7 +359,7 @@ function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
       [box.main - 8, lane],
     ]
   }
-  return straightened([...side(from, a), ...side(to, b).reverse()])
+  return straightened([...side(from, a, out), ...side(to, b, into).reverse()])
 }
 
 /** From the one's foot, cards and all, to the other's top, turning half way. */

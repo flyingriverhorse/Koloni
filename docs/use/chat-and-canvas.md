@@ -371,8 +371,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
-- **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
-  done again.
+- **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
+  that mends them, or from step to step where there are several. An agent that mended what it found itself has no line.
 - **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
   found them.
 - **Left out** reads as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or

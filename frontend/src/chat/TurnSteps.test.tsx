@@ -66,7 +66,10 @@ test('a turn folded names the skills it used, and a script of one opened is name
   expect(screen.getByText('ran make.py of the skill letters')).toBeInTheDocument()
 })
 
-test('what an agent found is one line of its own beside the closed steps', () => {
+test.each([
+  ['KOLONİ', {}],
+  ['a CLI, under a call of its own', { origin: 'cli' as const, parent_call_id: '1' }],
+])('what an agent found is one line of its own beside the closed steps: opened through %s', (_, how) => {
   const mended = {
     what: 'x',
     kind: 'code' as const,
@@ -86,7 +89,7 @@ test('what an agent found is one line of its own beside the closed steps', () =>
       assistantMessage('m', 'r', 'I look first.'),
       assistantMessage('z', 'r', 'Done.'),
     ],
-    toolCalls: [by('1', 'read_file'), by('2', 'spawn_agent')],
+    toolCalls: [by('1', 'read_file'), { ...by('2', 'spawn_agent'), ...how }],
   })
   const { container } = render(
     <MessageList state={conv} onRemoveQueued={vi.fn()} onOpenChange={vi.fn()} onDecide={vi.fn()} />,
