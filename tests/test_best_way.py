@@ -3,6 +3,7 @@ agents the Orchestrator opens, each on a git branch of its own; KOLONİ looks at
 with the last report of a round, says its facts on them side by side; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
 
+import pytest
 from sqlalchemy import select
 
 from app import git as app_git
@@ -255,6 +256,44 @@ def test_a_way_it_discards_keeps_its_branch_and_values_and_comes_back_when_asked
     assert card.branch["name"] == found["Coder"].branch["name"]
     assert [one["path"] for one in card.files] == ["a.py"] and card.taken.get("waits")
     assert card.taken["tried"]["values"][0]["now"] == "5"
+
+
+@pytest.mark.parametrize("waits", [False, True])
+def test_a_question_to_a_ways_agent_leaves_what_was_seen_of_it(
+    make_client, wait_run, project_dir, waits
+):
+    judged = [{"agent": "Coder", "misses": [{"number": 1, "why": "it is only 5"}]}]
+    first = {"agent": "Coder 3", "way": "discard", "judged": judged}
+    drops = [first] if waits else [first, {"agent": "Coder", "way": "discard"}]
+    calls = [call("take_in", one, f"d{at}") for at, one in enumerate(drops)]
+    client, model, cid, _run = three(
+        make_client, wait_run, project_dir, [step(*calls), text("left")]
+    )
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
+    was, lines = cards(client, cid)["Coder"], said(client, cid)
+    seen = was.taken["tried"]
+    assert seen["values"][0]["now"] == "5" and seen["misses"] and seen["looked_for"]
+    assert was.status == ("interrupted" if waits else "discarded")
+
+    def then(content, *script):
+        model.by_agent["Lead"] += script
+        sent = client.post(
+            f"/api/conversations/{cid}/messages", json={"content": content}, headers=OWN
+        )
+        wait_run(client, cid, sent.json()["run"]["id"], 60)
+        with client.app.state.session_factory() as session:
+            return session.query(Merge).filter(Merge.agent_id == was.agent_id).one()
+
+    model.by_agent["Coder"].append(text("it is short to read"))
+    asks = step(call("message_agent", {"to": "Coder", "message": "why so short?"}, "m"))
+    card = then("ask Coder why", asks, text("asked"))
+    assert (card.id, card.status) == (was.id, was.status) and card.taken["tried"] == seen
+    assert said(client, cid) == lines  # (nothing changed: nothing to say)
+    if not waits:
+        takes = step(call("take_in", {"agent": "Coder", "way": "back"}, "b"))
+        card = then("bring it back", takes, text("back"))
+        assert card.status == "interrupted" and card.taken["tried"] == seen
+    assert len(cards(client, cid)) == 3 and card.files
 
 
 def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project_dir):

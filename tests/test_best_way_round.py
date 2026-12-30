@@ -567,6 +567,52 @@ def evolved(make_client, wait_run, project_dir, lead, coders, gates):
     return client, cid, model
 
 
+def test_back_brings_the_way_the_answer_names_where_two_rounds_have_its_name(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate() for _ in range(4)]
+
+    def chosen(n):
+        drops = call("take_in", {"agent": "Coder 2", "way": "discard"}, f"d{n}")
+        return [step(call("take_in", {"agent": "Coder"}, f"t{n}")), step(drops)]
+
+    again = step(*spawns(2, 2, round_why="longer still"))
+    client, cid, model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [*chosen(1), again, text("round 2"), text("one back"), *chosen(2), text("done")],
+        {
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(12, gates[1]) + coder(20, gates[3]),
+        },
+        gates,
+    )
+
+    def left():
+        with client.app.state.session_factory() as session:
+            found = session.query(Merge).filter(Merge.status == "discarded")
+            return {one.taken["tried"]["round"]: one.id for one in found}
+
+    first, second = left()[1], left()[2]
+    asks = [
+        step(call("message_agent", {"to": f"Coder 2 #{of[:6]}", "message": "why?"}, f"m{at}"))
+        for at, of in enumerate((second, first))
+    ]
+    model.by_agent["Lead"] += [*asks, text("asked both")]
+    for name in ("Coder", "Coder 2", "Coder 3", "Coder 4"):  # (one reached by handle is renamed)
+        model.by_agent.setdefault(name, []).append(text("because"))
+    wait_run(client, cid, say(client, cid, "ask both why"), 60)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    (answer,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "m1"]
+    named = re.search(r"(\S.*)'s work stays discarded", answer)
+    assert named, answer
+    back = call("take_in", {"agent": named[1], "way": "back"}, "b")
+    model.by_agent["Lead"] += [step(back), text("back")]
+    wait_run(client, cid, say(client, cid, "bring that one back"), 60)
+    assert left() == {2: second}, (first, named[1])
+
+
 NO_ROUND = "No round was opened: only round_why opens one, for an agent that does the task."
 ENDED = "Best way ended after round {n} of 3."
 

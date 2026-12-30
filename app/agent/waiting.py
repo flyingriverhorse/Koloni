@@ -865,14 +865,17 @@ def left_said(state: dict) -> list[str]:
     return [said for said in (env, state.get("ignored")) if said]
 
 
+# The folders every run leaves or needs, no work of an agent's: packages and caches.
+EVERY_RUNS = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
+
+
 def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
     """What an agent made in its branch's worktree that git ignores there: a whole folder by its
     name. Not `but`, what was brought in for it, nor installed packages and caches, which every
     run makes. Where git does not say, "?": it counts as there. For a thread."""
-    passed = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
 
     def made(path: str) -> bool:
-        if path in but or PurePosixPath(path).name.casefold() in passed:
+        if path in but or PurePosixPath(path).name.casefold() in EVERY_RUNS:
             return False
         at = copy.root / path
         files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
@@ -885,6 +888,29 @@ def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
         path for path, after in pairwise(listed) if path[-1:] == "/" and after.startswith(path)
     }
     return [path for path in listed if path not in holds and made(path)]
+
+
+def changed_since(copy: copies.Copy, began: float) -> bool:
+    """Whether a branch's worktree holds, beside its branch, what was written since `began`: not
+    committed, or ignored by git - no cache, link of KOLONİ's or file brought in, as `ignored_made`.
+    One gone, or git that does not say: it does. For a thread."""
+    own = {path for path in copy.links if copies._is_link(copy.root / path)}
+    names = [path for path in _unsaved_names(copy.root) if path not in own]
+    for name in names + ignored_made(copy, own):
+        at = copy.root / name
+        for file in at.rglob("*") if at.is_dir() else [at]:
+            path = file.relative_to(copy.root)
+            if file.is_dir() or copies.under(path.parts, EVERY_RUNS):
+                continue
+            if copy.is_brought(path.as_posix()):
+                continue
+            try:  # (its own time too: one copied here can keep the time it was written)
+                at_last = file.lstat()
+            except OSError:
+                return True
+            if max(getattr(at_last, one) for one in ("st_mtime", "st_ctime")) >= began:
+                return True
+    return False
 
 
 def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:

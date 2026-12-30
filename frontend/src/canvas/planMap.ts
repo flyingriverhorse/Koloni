@@ -4,7 +4,7 @@ import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
 import { MADE } from '../chat/toolRuns'
-import { isBeside, isIn, withoutTrials } from '../changes/copies'
+import { isBeside, isIn, isKept, withoutTrials } from '../changes/copies'
 import { modelName } from '../shell/modelName'
 import { type ConvState, type PlanPoint, type PlanRow, TERMINAL } from '../state/applyEvent'
 import { type Crew, type CrewData, type Stood, type WayMark, crewsOf, holdsOf, stood, told } from './bestWay'
@@ -925,10 +925,12 @@ function crewNodes(of: Reading, head: string, rows: Map<number, number>): GraphN
     const team = its.map(({ agent, over }) => {
       const way = read && of.ways.get(agent.id)
       const step = isOnlyWays(of, crew) && of.steps.find(({ n }) => of.on.get(n)?.includes(agent))
-      return {
-        ...asWorker(of, agent, over.length),
-        ...(way && { way: markOf(way, read, step ? step.step : way.origin.job) }),
-      }
+      const worker = asWorker(of, agent, over.length)
+      if (!way) return worker
+      const mark = markOf(way, read, step ? step.step : way.origin.job)
+      // (Not the one chosen, but not thrown away: its card is there to be decided.)
+      const waits = mark.left && way.cards.some(isKept) ? ', waits on its card' : ''
+      return { ...worker, way: mark, line: worker.line + waits }
     })
     const running = team.some(one => ['run', 'asks'].includes(one.look))
     const data: CrewData = {

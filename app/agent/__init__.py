@@ -937,6 +937,7 @@ class AgentRunner(
         self._kept_apart: dict[str, list[str]] = {}
         # ... and the owners whose copy was given back: Stop keeps it for the user again.
         self._given_back: set[str] = set()
+        self._withdrawn: dict[str, tuple[str, dict, float]] = {}  # (its card: `_withdraw`)
         self._copying: dict[str, asyncio.Lock] = {}
         # Agent id -> the short name of the git branch its copy is to be on (the
         # Orchestrator's `on_branch`) - or the whole name of the one it stopped on, `koloni/x`, to
@@ -1504,11 +1505,11 @@ class AgentRunner(
                 if branch
                 else set()
             )
-            # (Where it is told it is not on it: after where it stopped - one opened from an
-            # earlier turn has no message of its own yet for `_nudge` to put it after.)
+            # (Told it is not on it after where it stopped: its own words, or of the one before it.)
+            told = (target.agent_id, target.continues_id or earlier)
             at = session.scalar(
                 select(Message.id)
-                .where(Message.agent_id == earlier, Message.role == "assistant")
+                .where(Message.agent_id.in_(told), Message.role == "assistant")
                 .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)
             )
@@ -1708,8 +1709,7 @@ class AgentRunner(
                 copies.relink(copy)
                 # Withdrawn, not turned down: no files, so no card and no "not applied".
                 card = mine.branch or {}
-                mine.status, mine.files, mine.kept_in = "discarded", [], None
-                mine.decided_at = now()
+                self._withdraw(owner, mine)
                 session.commit()
                 payload = merge_out(mine)
             # (What of them is in the project is as the agent last saw it.)

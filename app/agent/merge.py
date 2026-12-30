@@ -542,6 +542,17 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
     return None, recorded, part
 
 
+def work_of(session, agent_id: str) -> str:
+    """The agent whose work one goes on with: itself, where it has a card; else the last before it
+    that has one - one that changed nothing left none, and its work where it was (`_still_left`)."""
+    one = session.get(Agent, agent_id)
+    while one is not None:
+        if session.scalar(select(Merge.id).where(Merge.agent_id == one.id).limit(1)):
+            return one.id
+        one = session.get(Agent, one.continues_id) if one.continues_id else None
+    return agent_id
+
+
 def waiting_branch(merge: Merge) -> dict | None:
     """A waiting branch's record on its card (`_kept_for_lead`), as `_kept_branch` gives a kept
     copy's - {"branch", "start", "snapshot", "tip"}. None for any other card, and for one whose

@@ -36,7 +36,7 @@ from app.judge import masking
 from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
 from app.judge.push_ask import Leave
 from app.judge.push_judge import PR_NO
-from tests.conftest import scaled
+from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
 from tests.test_spawn import call, step
@@ -121,7 +121,7 @@ def test_the_orchestrators_discard_leaves_the_branch_at_its_tip_and_removes_only
 
 
 def gone_on(client, cid, wait_run) -> dict:
-    """Where the discarded Coder works once told to go on: its new agent's `copy`."""
+    """The discarded Coder is asked something, and changes nothing: its new agent's `copy`."""
     model_of(client).by_agent["Lead"] += [
         step(call("message_agent", {"to": "Coder", "message": "end here"}, "m")),
         text("back"),
@@ -145,11 +145,98 @@ def test_a_question_to_its_agent_leaves_discarded_work_discarded(
 ):
     client, cid, tip = discarded(make_client, wait_run, project_dir)
     for _ in range(2):  # (its second question goes to the agent that answered the first)
-        assert gone_on(client, cid, wait_run).get("on_branch") == "koloni/two"
-        snap = client.get(f"/api/conversations/{cid}").json()
-        assert [m["status"] for m in snap["merges"]] == ["discarded"]
+        gone_on(client, cid, wait_run)
+        merge = card(client.get(f"/api/conversations/{cid}").json())
+        assert merge["status"] == "discarded"
         assert git(project_dir, "rev-parse", "koloni/two") == tip and worktrees(project_dir) == 1
-        assert STAYS_LEFT.format(name="Coder") in result_of(model_of(client), "m")
+        handle = f"Coder #{merge['id'][:HANDLE_LEN]}"
+        assert STAYS_LEFT.format(name=handle) in result_of(model_of(client), "m")
+
+
+def test_a_question_to_its_agent_leaves_a_waiting_card_as_it_was(
+    make_client, wait_run, project_dir
+):
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    was = card(snap)
+    for _ in range(2):
+        gone_on(client, cid, wait_run)
+        now = card(client.get(f"/api/conversations/{cid}").json())
+        for one in ("id", "agent_id", "status", "files", "kept_in", "taken", "decided_at"):
+            assert now[one] == was[one], one
+        assert "nothing of it changed" not in result_of(model_of(client), "m")
+        assert f"WAITS: Coder #{was['id'][:HANDLE_LEN]}" in result_of(model_of(client), "m")
+    # (by its name alone: the ones that answered hold nothing)
+    model_of(client).by_agent["Lead"] += [take("merge", "in"), text("in")]
+    snap = wait_run(client, cid, said_later(client, cid, "put it in"), timeout=LONG)
+    assert result_of(model_of(client), "in").startswith("MERGED")
+    assert line(project_dir) == "TWO-agent" and card(snap)["status"] == "applied"
+
+
+@pytest.mark.parametrize("waits", [False, True])
+@pytest.mark.parametrize(
+    ("made", "counts"),
+    [
+        ("outputs/model.txt", True),
+        ("__pycache__/lines.cpython-312.pyc", False),
+        (".pytest_cache/v/lastfailed", False),
+        ("outputs/__pycache__/model.pyc", False),
+    ],
+)
+def test_what_git_ignores_is_work_of_its_agent_and_a_cache_is_not(
+    make_client, wait_run, project_dir, made, counts, waits
+):
+    if waits:
+        client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    else:
+        client, cid, _tip = discarded(make_client, wait_run, project_dir)
+    (project_dir / ".git" / "info" / "exclude").write_text("outputs/\n.pytest_cache/\n")
+    before = card(client.get(f"/api/conversations/{cid}").json())
+    gate = Gate()
+    model_of(client).by_agent["Lead"] += [
+        step(call("message_agent", {"to": "Coder", "message": "train it"}, "m")),
+        text("ok"),
+    ]
+    model_of(client).by_agent["Coder"] += [gate.step(text("trained"))]
+    run_id = said_later(client, cid, "train it")
+    gate.wait_partial()
+    (copy,) = [one for one in client.app.state.runner._copies.values() if one is not None]
+    file = copy.root / made
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text("hours of training")
+    gate.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    if not counts:
+        assert card(snap)["status"] == before["status"] and card(snap)["id"] == before["id"]
+        return
+    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert Path(kept["kept_in"], made).read_text() == "hours of training"
+    assert "nothing of it changed" not in result_of(model_of(client), "m")
+
+
+def test_back_keeps_why_a_card_is_the_users(make_client, wait_run, project_dir, monkeypatch):
+    """Git refused KOLONİ's commit: its work lies in the folder alone, and take_in merges none."""
+    from app import git as app_git
+    from app.db.models import Merge
+
+    def why_of(client):
+        with client.app.state.session_factory() as session:
+            return (session.query(Merge).one().taken or {}).get("why")
+
+    def refused(*_args, **_more):
+        raise app_git.Refused("no identity")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app_git, "commit_branch", refused)
+        client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    why, folder = why_of(client), Path(card(snap)["kept_in"])
+    assert "no identity" in why
+    ways = [take("discard", "d"), take("back", "b"), take("merge", "in"), text("it waits")]
+    model_of(client).by_agent["Lead"] += ways
+    snap = wait_run(client, cid, said_later(client, cid, "drop it, no, back"), timeout=LONG)
+    assert result_of(model_of(client), "b").startswith("BACK ON ITS CARD")
+    assert result_of(model_of(client), "in") == WAITS.format(why=why)
+    assert card(snap)["status"] == "kept" and why_of(client) == why
+    assert (folder / "lines.txt").read_text().splitlines()[1] == "TWO-agent"
 
 
 def test_discarded_work_its_agent_changes_waits_on_a_card_again(make_client, wait_run, project_dir):
@@ -175,6 +262,7 @@ def test_way_back_puts_discarded_work_on_its_card_again_and_opens_no_agent(
     make_client, wait_run, project_dir, asked_first
 ):
     client, cid, tip = discarded(make_client, wait_run, project_dir)
+    before = card(client.get(f"/api/conversations/{cid}").json())
     if asked_first:
         gone_on(client, cid, wait_run)
     agents = len(client.get(f"/api/conversations/{cid}").json()["agents"])
@@ -187,8 +275,16 @@ def test_way_back_puts_discarded_work_on_its_card_again_and_opens_no_agent(
     assert git(project_dir, "rev-parse", "koloni/two") == tip and merge["decided_at"] is None
     assert Path(merge["kept_in"], "lines.txt").read_text().splitlines()[1] == "TWO-agent"
     assert len(snap["agents"]) == agents + 1  # (the answer's Orchestrator alone)
+    assert merge["agent_id"] == before["agent_id"] and merge["files"] == before["files"]
+    assert {one["status"] for one in snap["file_changes"]} == {"in_copy"}
     assert not [m for m in snap["messages"] if m["role"] == "git"]  # (KOLONİ's own worktree)
     assert line(project_dir) == "two"
+    if asked_first:
+        model_of(client).by_agent["Lead"] += [take("merge", "in"), text("in")]
+        snap = wait_run(client, cid, said_later(client, cid, "put it in"), timeout=LONG)
+        assert result_of(model_of(client), "in").startswith("MERGED")
+        assert not {one["status"] for one in snap["file_changes"]} & {"in_copy", "discarded"}
+        return
     # It is a card as any: its agent goes on in it, and it is taken in.
     snap = wait_run(client, cid, changed_on(client, cid), timeout=LONG)
     (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
@@ -244,6 +340,10 @@ def test_a_discard_keeps_a_worktree_that_holds_what_git_does_not(
     assert card(snap)["status"] == "kept" and card(snap)["kept_in"] == str(folder)
     recover_copies(runner._factory, runner.settings.runtime_root)
     assert (folder / "later.txt").exists() and git(project_dir, "rev-parse", "koloni/two") == tip
+    # ...and its agent goes on there, the one asked something meanwhile or not.
+    snap = wait_run(client, cid, changed_on(client, cid), timeout=LONG)
+    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert kept["kept_in"] == str(folder) and kept["branch"]["name"] == "koloni/two"
 
 
 def test_in_a_project_with_no_git_the_orchestrators_discard_keeps_the_folder(
@@ -838,7 +938,8 @@ def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(
     where = LEFT_OFF_BRANCH.format(**on)
     assert result_of(model_of(client), "t") == DISCARDED.format(name="Coder", where=where)
     assert card(snap)["taken"]["left"] == str(folder)
-    assert gone_on(client, cid, wait_run).get("on_branch") == "koloni/two"  # (free to check out)
+    gone_on(client, cid, wait_run)  # (on its branch, free to check out: as it was, it says)
+    assert "work stays discarded" in result_of(model_of(client), "m")
 
 
 def test_a_discard_whose_folder_could_not_be_deleted_says_what_the_next_start_leaves(

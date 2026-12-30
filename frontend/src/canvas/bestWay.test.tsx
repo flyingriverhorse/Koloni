@@ -645,6 +645,22 @@ test('the frame says its round and how it was before; each box its own, is read 
   expect(openAgent).toHaveBeenCalledWith('Coder')
 })
 
+test('a way not chosen that is back on its card says it waits, asked something since or not: what was seen of it stays', () => {
+  const files = [{ path: 'page.html', state: 'waiting', additions: 5, deletions: 2 }] as unknown as Merge['files']
+  const boxOf = (status: Merge['status'], kept_in: string | null) => {
+    const its = { ...taken('Coder', status, measured(78, { before: 91 })), files, kept_in }
+    // (One that only answered a question has no card.)
+    const asked = worker('Asked', null, 8, 9, { name: 'Coder', continues_id: 'Coder' })
+    const state = noPlan([way('Coder', 1, 5), way('Coder 2', 1, 6), asked], {
+      merges: [its, takenIn('Coder 2', 7, measured(80, { before: 91 }))],
+    })
+    const team = crewsIn(mapOf(state)).flatMap(({ data }) => (data as CrewData).team)
+    return team.find(one => one.id === 'Asked')!
+  }
+  expect(boxOf('discarded', null)).toMatchObject({ line: '1 file, +5 −2', way: { seen: { value: '78' }, left: true } })
+  expect(boxOf('interrupted', 'C:/there')).toMatchObject({ line: '1 file, +5 −2, waits on its card' })
+})
+
 test('as the app loads its styles: no line of its own to a way, its name whole and its reason on two lines, the rest faded', () => {
   // (main.tsx loads the theme after a component's own styles: a rule of one class less loses to it.)
   const style = document.createElement('style')

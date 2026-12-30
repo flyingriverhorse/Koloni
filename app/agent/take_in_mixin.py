@@ -20,7 +20,6 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
 import asyncio
 import contextlib
 import os
-import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -31,7 +30,14 @@ from app.agent import best_way, branch_rows, card_closed, on_top, waiting
 from app.agent.bring_mixin import HELD_BROUGHT, brought_back
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
-from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, waiting_branch
+from app.agent.merge import (
+    _as_branch,
+    _branch_files,
+    _kept_as,
+    _secret_forms,
+    waiting_branch,
+    work_of,
+)
 from app.agent.take_in_texts import (
     AT_WORK,
     BRANCH_THEIRS,
@@ -65,10 +71,15 @@ from app.agent.take_in_texts import (
     WENT_BEFORE,
 )
 from app.agent.take_in_ways import (
+    HANDLE,
+    HANDLE_LEN,
     NOT_SENT,
+    WAITS_KEPT,
     WAYS,
     TakeInWaysMixin,
     _by_lead,
+    _handle_of,
+    _is,
     _measured,
     _message,
     _told_once,
@@ -81,7 +92,7 @@ from app.agent.waiting import _unsaved_names as _unsaved_names
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
 from app.agent.words import AGENT_TERMINAL, STOPPED_BY
-from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
+from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall
 from app.git import pr_words
 from app.shapes.serialize import merge_out
 from app.teams.roles import WRITE, can_change_things, find_role, title_of
@@ -92,11 +103,6 @@ from app.workspace import copies, secret_in_branch, secret_in_push
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# Why a waiting piece's copy is kept (`_keep_live`'s `why`).
-WAITS_KEPT = "it waits for the Orchestrator's take_in or for you"
-HANDLE_LEN = 6
-# "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
-HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
 WORDS = ("said",)  # (take_in's own text arguments: data, kept masked and cut)
 
 
@@ -240,7 +246,9 @@ class TakeInMixin(TakeInWaysMixin):
         worktree - and, one the Orchestrator opens with none of those, on a new branch, as any it
         opens (`_branch_unasked`): never a plain copy."""
         self._branch_only.discard(target.agent_id)  # (a holdout's go-on: its copy, as before)
-        self._branch_again(target, earlier)
+        with self._factory() as session:
+            work = work_of(session, earlier)
+        self._branch_again(target, work)
         if target.agent_id not in self._copies and self._gets_branch(target):
             self._branch_unasked(target, self._on_branch.get(target.agent_id))
 
@@ -300,7 +308,7 @@ class TakeInMixin(TakeInWaysMixin):
         takes work in (`_held_for_lead`) - since K3b-2 no plain copy waits on a card."""
         if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
-        said = await self._still_left(owner, copy, ended)
+        said = await self._still_left(owner, copy, ended, status)
         if said is None:
             said = await self._branch_waits(owner, copy, ended, status)
         # (G110: after its answer - where it said none, its first write came after it ended)
@@ -885,11 +893,10 @@ class TakeInMixin(TakeInWaysMixin):
                     self._waiting_gone(session, merge, Path(root), record)
                     continue
                 card = merge.branch or {}
-                merge.status, merge.files, merge.kept_in = "discarded", [], None
+                self._withdraw(target.agent_id, merge)
                 was = run.conversation_id, run.id
                 if run.id != target.run_id:  # (its own answer's line says so: `landed`)
                     merge.branch = {**card, "went_on": True}
-                merge.decided_at = now()
                 where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
                 where |= {"brought": [*copy.brought]} if copy.brought else {}
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
@@ -1111,7 +1118,8 @@ class TakeInMixin(TakeInWaysMixin):
                 )
                 if _is(a, key)
             ]
-            others = [a for a in mine if a.id not in {card.agent_id for card, _a in cards}]
+            theirs = {card.agent_id for card, _a in cards}
+            others = [a for a in mine if work_of(session, a.id) not in theirs]
             if len(cards) == 1:
                 others = [a for a in others if a.created_at > cards[0][1].created_at]
             if len(cards) == 1 and not others:
@@ -1462,19 +1470,9 @@ def _project_key(project: Path | str) -> str:
     return os.path.normcase(str(Path(project).resolve()))
 
 
-def _handle_of(merge: Merge, agent: Agent) -> str:
-    """A card's name in the list and in a take_in: its agent's, and its id's first characters."""
-    return f"{title_of(agent.name)} #{merge.id[:HANDLE_LEN]}"
-
-
 def _applied(merge: Merge) -> set[str]:
     """The paths of a card that are in the project."""
     return {one["path"] for one in merge.files if one["state"] == "applied"}
-
-
-def _is(agent: Agent, key: str) -> bool:
-    """Whether an agent bears a name (`key`, casefolded): compared in Python, never in SQL."""
-    return key in (agent.name.casefold(), title_of(agent.name).casefold())
 
 
 def _waiting(session, cid: str) -> list[tuple[Merge, Agent]]:

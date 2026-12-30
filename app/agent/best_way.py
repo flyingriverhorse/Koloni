@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent.ctx import TERMINAL
+from app.agent.merge import work_of
 from app.agent.words import KoloniWord
 from app.db.models import Agent, Conversation, Merge, Role, Run, project_of
 from app.db.settings_models import app_settings
@@ -769,7 +770,7 @@ def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, args: dict) -> None
     of the round that it `judged`, this one or not. What does not fit is let go."""
     with runner._factory() as session:
         merge = session.get_one(Merge, merge_id)
-        its = _judged(runner, ctx, merge, args.get("judged"))
+        its = _judged(runner, session, ctx, merge, args.get("judged"))
         why = _sentence(args.get("why"))
         if why and merge.status == "applied" and (merge.taken or {}).get("run") == ctx.run_id:
             its.setdefault(merge.agent_id, {})["why"] = why
@@ -781,11 +782,15 @@ def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, args: dict) -> None
                 runner.bus.emit(ctx.cid, card.run_id, "merge.updated", merge_out(card))
 
 
-def _judged(runner: "AgentRunner", ctx: "Ctx", merge: Merge, said: object) -> dict[str, dict]:
+def _judged(
+    runner: "AgentRunner", session, ctx: "Ctx", merge: Merge, said: object
+) -> dict[str, dict]:
     """take_in's `judged` by the agent of each way of `merge`'s round it names: how many things
     were looked for as it judged, and its misses."""
     wish = of_agent(runner, merge.agent_id) or _ordered(runner).get(ctx.cid)
-    if wish is None or merge.agent_id not in wish.opened or not wish.looks_for:
+    # (One only asked something has no card: its way's is that of the agent before it.)
+    whose = {one: work_of(session, one) for one in wish.opened} if wish is not None else {}
+    if wish is None or merge.agent_id not in whose.values() or not wish.looks_for:
         return {}
     named = {runner._name_of(one).casefold(): one for one in wish.opened}
     named |= {_shown(runner, wish, one).casefold(): one for one in wish.opened}
@@ -795,7 +800,7 @@ def _judged(runner: "AgentRunner", ctx: "Ctx", merge: Merge, said: object) -> di
         agent = named.get(" ".join(name.split()).casefold()) if isinstance(name, str) else None
         misses = _misses(wish, one.get("misses")) if agent else None
         if agent and misses is not None:
-            found[agent] = {"looked_for": len(wish.looks_for), "misses": misses}
+            found[whose[agent]] = {"looked_for": len(wish.looks_for), "misses": misses}
     return found
 
 
@@ -833,8 +838,12 @@ def _sentence(said: object) -> str:
     return words.rstrip(" .")
 
 
-def _again(runner: "AgentRunner") -> dict[str, tuple[dict, Wish | None]]:
-    """The ways sent on after their round's order, at work: what their card said ("tried"),
+# What the Orchestrator judged of a way, on its card (`_judged`).
+JUDGED = ("looked_for", "misses")
+
+
+def _again(runner: "AgentRunner") -> dict[str, tuple[str, dict, Wish | None]]:
+    """The ways sent on, at work: their card and what it said ("tried"),
     and their wish (None: let go since, so nothing is measured)."""
     return runner.__dict__.setdefault("_chat_again", {})
 
@@ -842,23 +851,25 @@ def _again(runner: "AgentRunner") -> dict[str, tuple[dict, Wish | None]]:
 def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
     """`child` goes on with the work of the agent `earlier` (itself, in the same answer), once its
     opener wrote to it. What KOLONİ saw of a way is of other work now: it goes from its card, and
-    KOLONİ looks again as it ends (`measures`, `after`).
+    KOLONİ looks again as it ends (`measures`, `after`) - or, had it changed nothing, it is
+    back (`stands`).
     Before its round's order it is the round's way in `earlier`'s place, and the order waits
     for it. One taken in, and not undone, stands as it went in: its card does too."""
     wish = of_agent(runner, earlier)
     if wish is not None and wish.plans:
         return
     with runner._factory() as session:
-        cards = select(Merge).where(Merge.agent_id == earlier).order_by(Merge.created_at.desc())
+        whose = work_of(session, earlier)
+        cards = select(Merge).where(Merge.agent_id == whose).order_by(Merge.created_at.desc())
         merge = next(
             (one for one in session.scalars(cards) if (one.taken or {}).get("tried")), None
         )
-        tried = None
         if merge is not None and (merge.status != "applied" or (merge.commit or {}).get("undone")):
             was = (merge.taken or {})["tried"]
             tried = {**was, "values": [{**one, "now": None} for one in was.get("values", ())]}
-            for judged in ("looked_for", "misses"):
-                tried.pop(judged, None)
+            tried = {key: one for key, one in tried.items() if key not in JUDGED}
+            on = wish or _ordered(runner).get(child.cid)
+            _again(runner)[child.agent_id] = merge.id, was, on
             merge.taken = {**(merge.taken or {}), "tried": tried}
             session.commit()
             runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
@@ -868,8 +879,19 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
         wish.beside |= {child.run_id} - wish.runs
         wish.runs.add(child.run_id)
         runner._scored.pop(earlier, None)
-    elif tried is not None:
-        _again(runner)[child.agent_id] = tried, wish or _ordered(runner).get(child.cid)
+
+
+def stands(runner: "AgentRunner", child: "Ctx") -> None:
+    """One sent on changed nothing (`_still_left`): what was seen of its work, and judged of it, is
+    on its card again as it was, and `after` has nothing to say of it."""
+    if (again := _again(runner).pop(child.agent_id, None)) is None:
+        return
+    merge_id, was, _wish = again
+    with runner._factory() as session:
+        merge = session.get_one(Merge, merge_id)
+        merge.taken = {**(merge.taken or {}), "tried": was}
+        session.commit()
+        runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
 
 
 async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
@@ -880,7 +902,7 @@ async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
     if wish is not None and child.agent_id not in wish.done:
         runner._scored[child.agent_id] = await measured(runner, child, wish)
     elif child.agent_id in (again := _again(runner)):
-        runner._scored[child.agent_id] = await measured(runner, child, again[child.agent_id][1])
+        runner._scored[child.agent_id] = await measured(runner, child, again[child.agent_id][2])
 
 
 async def measured(runner: "AgentRunner", child: "Ctx", wish: Wish | None) -> dict:
@@ -984,22 +1006,24 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     the last of its round, of them all (`_order`), or that it is the only one so far (`ALONE`). Said
     in the chat too, but that. `stopped`: cancelled with its turn - the user's Stop, Stop everything
     (no next round opens). "" for an agent that is no way.
-    One sent on after the order (`goes_on`): what KOLONİ sees of it now, alone."""
+    One sent on after the order (`goes_on`): what KOLONİ sees of it now, alone - nothing of one that
+    changed nothing (`stands`)."""
     from app.agent.living_mixin import USERS_STOP  # (it imports the agent's modules)
 
     agent = child.agent_id
-    if (again := _again(runner).pop(agent, None)) is not None:
-        tried, wish = again
+    again, wish = _again(runner).pop(agent, None), of_agent(runner, agent)
+    if again is not None and (wish is None or agent in wish.done):
+        _merge, tried, wish = again
         name = way_evidence.shown_name(runner._name_of(agent), 0)
         line = _looked_at(runner, wish, agent, name, finished)
         if finished:
             now = {one["what"]: one["now"] for one in _tried(wish, agent)["values"]} if wish else {}
             values = [{**one, "now": now.get(one["what"])} for one in tried["values"]]
-            _on_card(runner, child, {**tried, "values": values})
+            kept = {key: one for key, one in tried.items() if key not in JUDGED}
+            _on_card(runner, child, {**kept, "values": values})
         runner._scored.pop(agent, None)
         runner._koloni_line(child.cid, child.run_id, line)
         return f"\n\n{line}"
-    wish = of_agent(runner, agent)
     if wish is None or agent in wish.done:
         return ""
     wish.done[agent] = finished

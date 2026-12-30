@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
@@ -310,6 +310,15 @@ test('the card of a way that was not chosen says so first, and that it can be th
     'If you want it too, ask the Orchestrator to send Coder on: its next card goes in.',
   )
   expect(pressed()).toEqual(['Look at it', 'Put it in', 'Throw it away'])
+  // (One of another round can have its name: whose it was says nothing then.)
+  act(() =>
+    useApp.setState(({ conv }) => ({
+      conv: { ...conv!, agents: conv!.agents.map(one => (one.id === 'coder2' ? { ...one, name: 'Coder' } : one)) },
+    })),
+  )
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent(
+    'Another way was taken in. This one was not chosen, so you can throw it away.',
+  )
   // (Cut short too: only one button stands out.)
   show([{ ...waiting, branch: { ...branch, cut_short: 'by_user' } }, other])
   expect(standsOut()).toEqual(['Throw it away'])

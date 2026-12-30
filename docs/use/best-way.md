@@ -130,7 +130,7 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
 
 - **To get one back**, say so in the chat: "bring Coder 2's work back", and which round's where two had one. Git kept its branch,
   so its card waits for you again with the work as it was. If something in it should change, say that too: its agent goes on with
-  it, and a card waits when it is done. A question about it brings nothing back: the work stays thrown away.
+  it, and a card waits when it is done. A question about it changes nothing: the work stays thrown away.
 - **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you put one in or
   throw it away.
 - **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
@@ -140,7 +140,7 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
   Either way, files git ignores in the way's copy go with it, such as a built output or a trained model.
 
 The Orchestrator is told to throw them away; KOLONİ itself throws none away. The Canvas and the chat go on showing what was measured of
-each.
+each, and the Canvas says of one not taken that it still waits on its card.
 
 ## Another round { #another-round }
 
@@ -172,7 +172,8 @@ instead, that Best way is over: your yes starts a new one.
       your tests: it ends once they are done and no other round was opened.
     - Where only one was opened and is done, one opened later in that answer still joins the round. If none does, the round ends with that
       one, compared with your project alone.
-    - One the Orchestrator sends on with a message is looked at again when it is done, and what was measured of it before no longer counts. While the
+    - One the Orchestrator sends on with a message is looked at again when it is done, and what was measured of it before no longer counts -
+      unless it changed nothing, as when it was only asked something: then its card stays as it was. While the
       round goes on, the round waits for it. After it, its card and the Canvas show the new value, and the round's line is not said again.
       If your message sent it on, another agent opened in the same answer is not one of the ways.
     - One stopped before its end counts as one that did not finish. The facts on the others still come, and another round may follow. After **Stop everything** it ends.
@@ -226,7 +227,8 @@ In a chat with [Plan first](plan-first.md) on, the agents of `/best` write **pla
 2. The chat says who reported: "2 of 2 plans reported: Coder, Coder 2". KOLONİ does not rank plans.
 3. The Orchestrator tells you the plans and takes one, saying why. That one waits on the usual plan card: **Approve**, **Edit** or
    **Reject**.
-4. To have another one, say so in the chat, such as "use the second one".
+4. To have another one, say so in the chat, such as "use the second one". The one you ask for is then on the card, where it waits.
+   If it is the one on the card already, that is taken as your yes: the work starts, and the chat says so.
 
 Nothing is changed or measured meanwhile, so the project need not be a git repository. There is one round of plans.
 

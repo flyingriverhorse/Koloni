@@ -1085,6 +1085,7 @@ class LivingMixin:
     def _forget_agent(self: "AgentRunner", agent_id: str) -> None:
         """`_forget_turn`'s part: what KOLONİ kept of one agent of the turn."""
         self._placed.discard(agent_id)
+        self._withdrawn.pop(agent_id, None)
         self._slot_lent.discard(agent_id)
         self._went_on.discard(agent_id)
         self._heard_started.discard(agent_id)
