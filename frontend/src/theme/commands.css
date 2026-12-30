@@ -2131,23 +2131,52 @@ fieldset.choice > label .choice-note {
   display: none;
 }
 
-.agent-found {
+.found ul {
   margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+
+/* (Its mark hangs before it: no line of its words goes under that.) */
+.found li {
+  position: relative;
+  padding: 1px 0 1px 17px;
+}
+
+.found li > .found-mark {
+  position: absolute;
+  top: 4px;
+  left: 0;
+}
+
+/* How what was found stands: one mark, wherever findings are (agents/FoundMark.tsx). Amber is the honey of what is at work. */
+.found-mark {
+  display: inline-grid;
+  flex: none;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.found-is-open {
+  color: var(--del);
+}
+
+.found-is-mending,
+.found-is-unsaid {
+  color: var(--accent);
+}
+
+.found-is-done {
+  color: var(--ok);
+}
+
+.found-is-quiet {
   color: var(--muted);
 }
 
-.found ul {
-  margin: 0;
-  padding-left: 18px;
-  overflow-wrap: anywhere;
-}
-
 .found-head {
-  font-size: var(--text-meta);
-}
-
-.found-mended {
-  color: var(--ok);
+  font-weight: var(--weight-strong);
 }
 
 /* Under an agent's row in the chat: a finding, three lines of it at most, and what became of it - that goes under it where the
@@ -2161,16 +2190,10 @@ fieldset.choice > label .choice-note {
   margin-top: 6px;
 }
 
-.found-short ul {
-  padding: 0;
-  list-style: none;
-}
-
 .found-short li {
   display: flex;
   flex-wrap: wrap;
   column-gap: 8px;
-  padding: 1px 0;
 }
 
 .found-short .found-what {

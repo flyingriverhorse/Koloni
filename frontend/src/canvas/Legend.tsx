@@ -1,4 +1,6 @@
 import { AGENT_STATUS } from '../agents/agentStatus'
+import { FoundMark } from '../agents/FoundMark'
+import type { FoundLook } from '../agents/foundWords'
 import { StatusLabel } from '../shell/StatusLabel'
 import { DASH } from './layout'
 
@@ -36,9 +38,9 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
   [DASH.waits, 'var(--border-strong)', 1, 'Waits for a file another agent holds'],
   [
     DASH.findings,
-    'var(--warn)',
+    'var(--accent)',
     1.5,
-    'Findings handed on: from the agent - or the step - that found them to the one that mends them, and how many. It moves while they are being mended, and is gone once that agent, or a new one of its role, has looked again. On a map of steps it stays then, thin and grey: “2 findings, then 1” went back in two rounds',
+    'Findings handed on: from the agent - or the step - that found them to the one that mends them, and how far that is. It moves while they are being mended, and is gone once that agent, or a new one of its role, has looked again. On a map of steps it stays then, thin and grey: “2 findings, then 1” went back in two rounds',
   ],
   [
     DASH.talkLine,
@@ -46,6 +48,15 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     2,
     'Talk between two agents: on the line that already joins them, or else on a line of its own - “💬 2 messages”. A line of its own has its pair’s colour (talk on a line already there keeps that line’s), and a click shows what was said',
   ],
+]
+
+/** What the mark beside findings says, here and in the chat. */
+const FOUND: [look: FoundLook, what: string][] = [
+  ['open', 'Must change, and nobody is on it yet'],
+  ['mending', 'Being mended now: “1 of 3 mended”'],
+  ['done', 'Dealt with: mended, or left with a reason. Or nothing was found'],
+  ['unsaid', 'The work is over, and nothing was said about some'],
+  ['quiet', 'Only suggestions are open, or a later look goes on with it'],
 ]
 
 /** What the canvas's colours, lines and signs mean, at a glance (the "?" among its buttons). */
@@ -69,6 +80,14 @@ export function Legend() {
         <li>
           <span className="legend-ring legend-ring-approval" aria-hidden /> Waits for you
         </li>
+      </ul>
+      <div className="kicker">What an agent found</div>
+      <ul className="legend-list">
+        {FOUND.map(([look, what]) => (
+          <li key={look}>
+            <FoundMark look={look} /> {what}
+          </li>
+        ))}
       </ul>
       <div className="kicker">Lines</div>
       <ul className="legend-list">

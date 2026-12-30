@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { Agent, View } from '../api/types'
-import { foundWords, isMended, looksOf } from '../agents/foundWords'
+import { looksOf } from '../agents/foundLooks'
+import { foundState, isMended } from '../agents/foundWords'
 import { stepLists } from '../chat/stepList'
 import type { ConvState, PlanRow } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
@@ -615,7 +616,8 @@ const went = (state: ConvState) =>
 test('a round that is over stays on the finished map: a quiet line, round by round, and the finder’s box says its looks', () => {
   const { box } = mapOf(recorded())
   expect(went(recorded())).toEqual([['step:w:4', 'agent:w', '2 findings, then 1', false]])
-  expect(box(4).team[0].line).toBe('Looked 2 times: 2 findings, then 1')
+  expect(box(4).team[0].looks).toBe('Looked 2 times: 2 findings, then 1')
+  expect(box(4).team[0].line).toBe('Look 2: 1 finding')
   expect(box(4).said).toBe('')
   // Changed once the step was ticked: for something else.
   expect(went(recorded('22:26:20'))).toEqual([['step:w:4', 'agent:w', '2 findings', false]])
@@ -624,32 +626,33 @@ test('a round that is over stays on the finished map: a quiet line, round by rou
 })
 
 test('ideas the Orchestrator says it mended: a quiet line to its box, how many of all, and the finder’s box says it too', () => {
-  const four = ['step:w:2', 'agent:w', '4 findings, 3 mended', false]
+  const four = ['step:w:2', 'agent:w', '3 of 4 mended', false]
   expect(went(notes())).toEqual([four])
-  expect(mapOf(notes()).box(2).team[0].line).toBe('Looked 2 times: 4 findings, 3 mended, then 2 suggestions')
+  expect(mapOf(notes()).box(2).team[0].looks).toBe('Looked 2 times: 3 of 4 mended, then 2 suggestions')
   // Its word is enough: a change its CLI made is not always on record - nor is the step's tick in its way.
   expect(went(notes(undefined, { fileChanges: [] }))).toEqual([four])
   // Not said: suggestions have no line, and nothing is guessed.
   const unsaid = notes([1, 2, 3].map(() => finding(null, false)))
   expect(went(unsaid)).toEqual([])
-  expect(mapOf(unsaid).box(2).team[0].line).toBe('Looked 2 times: 4 suggestions, then 2 suggestions')
+  expect(mapOf(unsaid).box(2).team[0].looks).toBe('Looked 2 times: 4 suggestions, then 2 suggestions')
 })
 
 test('looked at again in a step and an answer of its own: each round has its line, as the boxes and the chat count it', () => {
-  const [first, then] = ['13 findings, 6 mended', '1 finding, 1 mended']
+  const [first, then] = ['6 mended, 7 left', '1 mended']
   const both = lookedAnew()
   const lineOf = (n: number) => mapOf(both).box(n).team[0].line
   expect(went(both)).toEqual([
     ['step:w:2', 'agent:y', first, false],
     ['step:w:4', 'agent:y', then, false],
   ])
-  expect([lineOf(2), lineOf(4)]).toEqual([first, `Looked 2 times: ${first}, then ${then}`])
+  expect([lineOf(2), lineOf(4)]).toEqual([first, `Look 2: ${then}`])
+  expect(mapOf(both).box(4).team[0].looks).toBe(`Looked 2 times: ${first}, then ${then}`)
   // (The chat and the agent's panel are both `Found`.)
   const inChat = (id: string) =>
     looksOf(
       both,
       both.agents.find(one => one.id === id)!,
-    ).map(one => foundWords(one.findings))
+    ).map(one => foundState(one.findings, one).words)
   expect([inChat('Tester'), inChat('Tester b')]).toEqual([[first], [then]])
   // All of both said to be mended, in one call after the second.
   const done = { by: 'Orchestrator', became: 'mended' as const, why: null }
@@ -659,8 +662,9 @@ test('looked at again in a step and an answer of its own: each round has its lin
     agents: both.agents.map(one => ({ ...one, findings: all(one.findings) })),
     channelMessages: both.channelMessages.map(one => ({ ...one, findings: all(one.findings) })),
   }
-  expect(went(over).map(one => one[2])).toEqual(['13 findings, 13 mended', then])
-  expect(mapOf(over).box(4).team[0].line).toBe(`Looked 2 times: 13 findings, 13 mended, then ${then}`)
+  const all13 = '13 mended'
+  expect(went(over).map(one => one[2])).toEqual([all13, then])
+  expect(mapOf(over).box(4).team[0].looks).toBe(`Looked 2 times: ${all13}, then ${then}`)
   expect(
     looksOf(
       over,
@@ -674,11 +678,11 @@ test('looked at again in a step and an answer of its own: each round has its lin
 test('what must change is red till the Orchestrator says that it is done: then how many are mended, as the box says', () => {
   const said = (...which: ReturnType<typeof finding>[]) => went(mendsItself([], { reviewer: { findings: which } }))
   const [must, idea] = [finding(), finding('Coder', false)]
-  expect(said(must, must, idea)).toEqual([['step:w:2', 'agent:w', 2, true]])
-  expect(said(mended(must), must, idea)).toEqual([['step:w:2', 'agent:w', '3 findings, 1 mended', true]])
-  expect(said(mended(must), mended(must), idea)).toEqual([['step:w:2', 'agent:w', '3 findings, 2 mended', false]])
+  expect(said(must, must, idea)).toEqual([['step:w:2', 'agent:w', '2 findings', true]])
+  expect(said(mended(must), must, idea)).toEqual([['step:w:2', 'agent:w', '1 of 3 mended', true]])
+  expect(said(mended(must), mended(must), idea)).toEqual([['step:w:2', 'agent:w', '2 of 3 mended', false]])
   expect(mapOf(mendsItself([], { reviewer: { findings: [mended(must), idea] } })).box(2).team[0].line).toBe(
-    '2 findings, 1 mended',
+    '1 of 2 mended',
   )
 })
 
@@ -701,12 +705,13 @@ test('a Coder sent back and looked at again: its line is quiet too, red again on
     )
   const clean = state([['Reviewer', 'w', 'reply', 'x', []]], 'completed', [])
   expect(went(clean)).toEqual([['step:w:2', 'step:w:1', '2 findings', false]])
-  expect(mapOf(clean).box(2).team[0].line).toBe('Looked 2 times: 2 findings, then none')
+  expect(mapOf(clean).box(2).team[0].looks).toBe('Looked 2 times: 2 findings, then none')
+  expect(mapOf(clean).box(2).team[0]).toMatchObject({ line: 'Look 2: no findings', found: 'done' })
   const more: Parameters<typeof handed> = [
     ['Reviewer', 'w', 'reply', 'x', [finding()]],
     ['w', 'Coder', 'message'],
   ]
-  expect(went(state(more, 'inProgress', [finding()]))).toEqual([['step:w:2', 'step:w:1', 1, false]])
+  expect(went(state(more, 'inProgress', [finding()]))).toEqual([['step:w:2', 'step:w:1', '1 finding', false]])
   expect(went(state(more, 'completed', [finding()]))).toEqual([['step:w:2', 'step:w:1', '2 findings, then 1', false]])
   // Many rounds: the first and the last.
   const again = (n: number) =>
@@ -717,7 +722,7 @@ test('a Coder sent back and looked at again: its line is quiet too, red again on
     ['w', 'Reviewer', 'message'],
     ['Reviewer', 'w', 'reply', 'x', []],
   ] as typeof more
-  expect(mapOf(state(four, 'completed', [])).box(2).team[0].line).toBe('Looked 4 times: 2 findings, …, then none')
+  expect(mapOf(state(four, 'completed', [])).box(2).team[0].looks).toBe('Looked 4 times: 2 findings, …, then none')
 })
 
 test('mended by the Orchestrator itself: the line goes to its box, and the finder’s says that it looks again', () => {
@@ -848,7 +853,7 @@ test('one a step’s agent opened hangs under that one, whichever answer goes on
   ])
 })
 
-test('two agents on one step: both are named, and the one at work says how it stands; over, its agent back and not ticked, it says so', () => {
+test('two agents on one step: both are named, and the one at work says how it stands; over, its agent back, where its work stands', () => {
   const two = [worker('Coder', 1, 1, 3), worker('Coder 2', 1, 2)]
   expect(mapOf(planWork([shows([row(1, 'inProgress'), row(2)])], two)).box(1)).toMatchObject({
     look: 'run',
@@ -856,7 +861,7 @@ test('two agents on one step: both are named, and the one at work says how it st
     tries: [],
   })
   const back = planWork([shows([row(1, 'inProgress'), row(2)])], [worker('Coder', 1, 1, 3, { report: 'It is in' })])
-  expect(mapOf(back).said(1)).toEqual(['begun', 'It is in. Not ticked'])
+  expect(mapOf(back).said(1)).toEqual(['begun', 'It is in. The Orchestrator reads it'])
 })
 
 test('agents side by side on one step: each is named with its own line, and each is counted', () => {
@@ -968,4 +973,57 @@ test('an evolve says its round and the best so far, and shows this round’s way
       .box(2)
       .tries.map(one => one.name),
   ).toEqual(['Coder 3', 'Coder 4'])
+})
+
+test('a step whose agents are back says where its work stands, from the record alone', () => {
+  const back = (over: Partial<ConvState> = {}, coder: Partial<Agent> = {}) => {
+    const state = planWork([shows([row(1, 'inProgress'), row(2), row(3)])], [worker('Coder', 1, 1, 3, coder)], over)
+    return mapOf(state).box(1).said
+  }
+  const change = (status: 'in_copy' | 'merged' | 'applied') => ({
+    fileChanges: [fileChange('f', 'w', { agent_id: 'Coder', status })],
+  })
+  expect(back()).toBe('The Orchestrator reads it')
+  expect(back(change('in_copy'))).toBe('Back, waits to be taken in')
+  expect([back(change('merged')), back(change('applied'))]).toEqual(Array(2).fill('Its work is in the project'))
+  expect(back({ ...change('in_copy'), merges: [taken('Coder', 'pending')] })).toBe('Back, waits to be taken in')
+  // (What the merge did not take is still in its copy.)
+  expect(back({ ...change('in_copy'), merges: [taken('Coder', 'applied')] })).toBe('Its work is in the project')
+  const over = [run('w', 'completed', { started_at: at(0), ended_at: at(9) })]
+  expect(back({ runs: over })).toBe('Back. Not said to be done')
+  expect(back({ runs: over }, { status: 'failed', error: 'boom' })).toContain('Not said to be done')
+})
+
+test('one sent on with another step leaves what it found where it found it, and that stands as it does everywhere', () => {
+  const call = (name: string, minute: number, args: object, id: string) =>
+    toolCall(id, 'w', name, 'succeeded', JSON.stringify(args), { started_at: at(minute) })
+  const said = (first: ReturnType<typeof finding>[], ...more: Parameters<typeof handed>) =>
+    planWork(
+      [
+        shows([row(1, 'completed'), row(2, 'inProgress', { who: 'Reviewer' }), row(3)]),
+        call('spawn_agent', 5, { role: 'Reviewer', step: 2 }, 'open'),
+        call('message_agent', 41.5, { to: 'reviewer', step: '3', message: 'Look again' }, 'on'),
+      ],
+      [worker('Reviewer', 3, 5, 44, { role_name: 'Reviewer', tool_call_id: 'open', findings: first })],
+      { channelMessages: handed(['w', 'Reviewer', 'task'], ['Reviewer', 'w', 'report', 'Read.', first], ...more) },
+    )
+  const there = (...args: Parameters<typeof said>) => mapOf(said(...args)).box(2)
+  const row2 = { id: 'Reviewer', name: 'Reviewer', to: 3 }
+  expect(there([finding()])).toMatchObject({ look: 'begun', line: 'Its agent went on with step 3', team: [] })
+  expect(there([finding()]).gone).toEqual([{ ...row2, line: '1 finding', short: '1 finding', found: 'open' }])
+  const again: Parameters<typeof handed> = [
+    ['w', 'Reviewer', 'message'],
+    ['Reviewer', 'w', 'reply', 'x', []],
+  ]
+  expect(there([finding()], ...again).gone).toEqual([
+    { ...row2, line: '1 finding', short: '1 finding', found: 'quiet' },
+  ])
+  expect(there([mended()], ...again).gone).toEqual([
+    { ...row2, line: '1 finding, mended', short: '1 mended', found: 'done' },
+  ])
+  // On the step it is on now it is an agent as any, with both its looks.
+  expect(mapOf(said([mended()], ...again)).box(3)).toMatchObject({ gone: [], team: [{ line: 'Look 2: no findings' }] })
+  // No call that names a step: nothing is guessed.
+  const state = said([finding()])
+  expect(mapOf({ ...state, toolCalls: state.toolCalls.slice(0, 1) }).box(2).gone).toEqual([])
 })

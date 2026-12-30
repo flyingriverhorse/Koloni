@@ -4,6 +4,7 @@ import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import { type AgentData, type DiscussionData, type RequestData, statusWords } from './deriveGraph'
+import type { FoundLook } from '../agents/foundWords'
 import { AgentNode, AttachmentNode, DiscussionNode, PlanNode, RequestNode } from './nodes'
 import { useApp } from '../state/store'
 
@@ -84,6 +85,20 @@ test('the user’s (5 Nov): an agent’s node is three lines - name and model, i
   expect(lines()[0]).toBe('Coder 3 · Copilot · auto → gpt-6-luna')
 })
 
+test('what it found has its mark before its state’s words; found nothing, the tick stands without a word more', () => {
+  const found = (look: FoundLook, line: string) => {
+    cleanup()
+    draw(<AgentNode {...props('agent:kid', { ...coder, findings: { look, line, detail: line } })} />)
+    const mark = document.querySelector('.node-line .found-mark')!
+    return [mark.getAttribute('aria-label'), lines()[1]]
+  }
+  expect(found('open', '2 findings → Coder')).toEqual(['To be mended', 'Done · 2 findings → Coder'])
+  expect(found('mending', '1 of 2 mended → Coder')).toEqual(['Being mended', 'Done · 1 of 2 mended → Coder'])
+  expect(found('done', '2 findings, all mended')).toEqual(['Dealt with', 'Done · 2 findings, all mended'])
+  expect(found('unsaid', '2 not answered')).toEqual(['Not answered', 'Done · 2 not answered'])
+  expect(found('done', 'no findings')).toEqual(['Dealt with', 'Done ✓'])
+})
+
 test('K29: a named job is the third line alone; what it did stands behind the state once its work is over', () => {
   const named = { ...coder, job: 'Add titleCase', spent: '0.45 AI credits' }
   const did = '3 tools · 2 commands · 1 file · 0.45 AI credits'
@@ -149,8 +164,10 @@ test('its state in plain words: working at what, waiting for your OK (lit), done
   expect(said('waiting_approval', 'Waits for your approval')).toBe('Waits for your OK')
   expect(said('waiting_approval', 'Waits for your answer')).toBe('Waits for your answer')
   expect(said('completed', 'Completed')).toBe('Done ✓')
-  expect(said('completed', 'Completed', { line: '2 findings → Coder', detail: '' })).toBe('Done · 2 findings → Coder')
-  expect(said('completed', 'Completed', { line: 'no findings', detail: '' })).toBe('Done ✓')
+  expect(said('completed', 'Completed', { look: 'open', line: '2 findings → Coder', detail: '' })).toBe(
+    'Done · 2 findings → Coder',
+  )
+  expect(said('completed', 'Completed', { look: 'done', line: 'no findings', detail: '' })).toBe('Done ✓')
   expect(said('failed', 'Codex: quota reached')).toBe('Failed: Codex: quota reached')
   expect(said('failed', 'Stopped at its step limit')).toBe('Stopped at its step limit')
   expect(said('cancelled', 'Stopped')).toBe('Stopped')

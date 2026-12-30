@@ -1,52 +1,82 @@
-import type { Agent, ChannelMessage } from '../api/types'
-import { answersOf, overIn } from '../canvas/turns'
-import type { ConvState } from '../state/applyEvent'
+import type { Agent } from '../api/types'
 
 export type Finding = NonNullable<Agent['findings']>[number]
 
-/** What one look of an agent found; `unsaid`: what stands at a finding of which nothing is said. */
-export interface Look {
-  id: string
-  findings: Finding[]
-  unsaid: string
+/** How what was found stands, as its one mark says it wherever it is: open, and it must change · being mended · done with:
+ *  all of it said to be mended or left, or nothing found · unsaid: all is over, and of some nothing was said · quiet: what is
+ *  open is no fault, or stands at a later look. */
+export type FoundLook = 'open' | 'mending' | 'done' | 'unsaid' | 'quiet'
+
+/** What is known of a look beside what it found. */
+export interface Stand {
+  /** The request it was for is over: nothing more is said of it. */
+  over?: boolean
+  /** Those that KOLONİ knows are being mended (handOns.ts). */
+  on?: ReadonlySet<Finding>
+  /** What one of which nothing is said reads instead, where that is no lack: a later look has it, or it is an old chat's. */
+  aside?: string
 }
 
 export const isMended = (one: Finding) => one.became === 'mended'
+export const mustChange = (one: Finding) => one.blocking !== false
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** How much was found, "3 findings, 1 suggestion" - and, once the Orchestrator said it, how many of all are mended. */
+/** How much was found: "3 findings, 1 suggestion". */
 export function foundWords(findings: Finding[]): string {
-  const mended = findings.filter(isMended).length
-  if (mended) return `${plural(findings.length, 'finding')}, ${mended} mended`
-  const faults = findings.filter(one => one.blocking !== false).length
+  const faults = findings.filter(mustChange).length
   const ideas = findings.length - faults
+  if (!findings.length) return 'No findings'
   return [faults && plural(faults, 'finding'), ideas && plural(ideas, 'suggestion')].filter(Boolean).join(', ')
 }
 
-/** What became of a finding, in the Orchestrator's word (mark_findings). */
-export function becameWords({ became, by, why }: Finding, unsaid: string): string {
-  if (became === 'mended') return `mended by ${by}`
-  if (became === 'left') return why ? `left: ${why}` : 'left'
-  return unsaid
+/** The same where there is little room: "3 mended" for "3 findings, all mended". */
+export function foundShort(findings: Finding[], stand: Stand = {}): string {
+  const mended = findings.filter(isMended).length
+  if (mended && mended === findings.length) return `${mended} mended`
+  return foundState(findings, stand).words
 }
 
-const says = ({ kind, findings }: ChannelMessage) => (kind === 'report' || kind === 'reply') && !!findings
+/** How these stand, by one rule for all places: the look their mark has, and the words beside it. */
+export function foundState(findings: Finding[], stand: Stand = {}): { look: FoundLook; words: string } {
+  const look = lookOf(
+    findings.filter(one => !one.became),
+    stand,
+  )
+  return { look, words: wordsOf(findings, look, !!stand.over && stand.aside === undefined) }
+}
 
-/** Each look of an agent that said what it found, the first one first. What is still open it writes again at its next look, in
- *  other words maybe: which are the same is not guessed, an earlier look only points on. One of before they were kept apart
- *  (0.2.5) has its newest alone, and an agent the Orchestrator did not open reports to another: nothing is missing there. */
-export function looksOf(state: ConvState, agent: Agent): Look[] {
-  const rows = state.channelMessages.filter(row => row.from_agent_id === agent.id && says(row))
-  if (!rows.length) return agent.findings ? [{ id: agent.id, findings: agent.findings, unsaid: '' }] : []
-  const run = state.runs.find(one => one.id === agent.run_id)
-  const ended = agent.depth === 1 && !!run && overIn(state, answersOf(state, run))
-  // (Gone on with in a later answer: that look stands under its row there.)
-  const goneOn = state.agents.some(one => one.continues_id === agent.id && one.findings)
-  const newest = goneOn ? 'see its next look' : ended ? 'nothing said about it' : ''
-  return rows.map((row, i) => ({
-    id: row.id,
-    findings: row.findings!,
-    unsaid: i < rows.length - 1 ? 'see its next look' : newest,
-  }))
+function lookOf(open: Finding[], { over, on, aside }: Stand): FoundLook {
+  if (!open.length) return 'done'
+  if (!over && open.some(one => on?.has(one))) return 'mending'
+  if (aside !== undefined || !open.some(mustChange)) return 'quiet'
+  return over ? 'unsaid' : 'open'
+}
+
+function doneWords(findings: Finding[], mended: number, left: number): string {
+  if (mended && left) return `${mended} mended, ${left} left`
+  const what = foundWords(findings)
+  return findings.length ? `${what}, ${findings.length > 1 ? 'all ' : ''}${mended ? 'mended' : 'left'}` : what
+}
+
+function wordsOf(findings: Finding[], look: FoundLook, over: boolean): string {
+  const mended = findings.filter(isMended).length
+  const left = findings.filter(one => one.became === 'left').length
+  const [all, open] = [findings.length, findings.length - mended - left]
+  if (look === 'done') return doneWords(findings, mended, left)
+  const said = [mended && `${mended} mended`, left && `${left} left`].filter(Boolean)
+  if (over && look === 'quiet' && !said.length) return `${foundWords(findings)}, not answered`
+  if (over) return [...said, `${open} not answered`].join(', ')
+  // (Nothing said yet is not "none mended": the mark says whether somebody is on it.)
+  if (!said.length) return foundWords(findings)
+  return mended ? [`${mended} of ${all} mended`, ...said.slice(1)].join(', ') : `${left} of ${all} left`
+}
+
+/** What became of one of them, in words: the Orchestrator's (mark_findings), else what KOLONİ knows. */
+export function becameWords(one: Finding, { over, on, aside }: Stand): string {
+  const { became, by, why } = one
+  if (became === 'mended') return `mended by ${by}`
+  if (became === 'left') return why ? `left: ${why}` : 'left'
+  if (!over && on?.has(one)) return 'being mended'
+  return aside ?? (over ? 'not answered' : '')
 }

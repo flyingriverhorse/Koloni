@@ -284,7 +284,7 @@ const edgeColour = (e: GraphEdge, talkHue: string | undefined, talking: boolean)
     : e.findings !== undefined
       ? e.past
         ? 'var(--border-strong)'
-        : 'var(--warn)'
+        : 'var(--accent)'
       : (talkHue ??
         (talking
           ? 'var(--tool-team)'
@@ -1140,7 +1140,7 @@ export function CanvasView({
             faded: !!lit && !lit.includes(e),
             ...(talkHue && { colour: talkHue }),
             ...(e.messages && { who: whoOn(e) }),
-            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said }),
+            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said, look: e.look }),
           },
         }),
         animated: e.active,
@@ -1156,7 +1156,8 @@ export function CanvasView({
             markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: colour },
           }),
         style: {
-          // Findings handed on from the agent that found them: a dashed line in the warn colour. A file handed to an
+          // Findings handed on from the agent that found them: a dashed line in the accent, as all that
+          // is under way. A file handed to an
           // agent (slice 85b): dashed, in the accent. Talk on a line of its own: in the talk colour of the canvas's
           // legend, dotted.
           stroke: colour,

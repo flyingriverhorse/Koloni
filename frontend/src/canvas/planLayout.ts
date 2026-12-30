@@ -69,9 +69,9 @@ export function mapSize(node: GraphNode): Size {
   if (node.kind === 'goal') {
     return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
   }
-  const { name, said, tries, more } = node.data as StepData
+  const { name, said, tries, more, gone } = node.data as StepData
   const lines = (text: string, most: number, at = 2) => Math.min(at, Math.ceil(text.length / most))
-  const rows = tries.length + (more ? 1 : 0)
+  const rows = tries.length + (more ? 1 : 0) + gone.length
   return {
     width: STEP_W,
     height: 24 + lines(name, 32, 4) * 19 + rows * 20 + lines(said, 38) * 18 + crewOf(node),

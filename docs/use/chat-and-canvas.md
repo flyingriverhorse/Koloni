@@ -196,13 +196,28 @@ Under the row of an agent that looked at the work (a Tester, a Reviewer, a Secur
 found, a line each. When it looks again, that look has a list of its own under the first. A look with more than five has the
 rest behind **Show more**. The agent's report, in the Inspector and in its window, says the same.
 
+Over the list, beside each finding and on the canvas stands one mark, with the same meaning everywhere:
+
+| Mark | It means | Beside it, for example |
+|---|---|---|
+| Red, with an exclamation mark | It must change, and nobody is on it yet | "3 findings" |
+| Amber, turning | It is being mended now | "3 findings", then "1 of 3 mended" |
+| Green tick | All of it is dealt with: mended, or left with a reason. Or the agent looked and found nothing | "3 findings, all mended", "2 mended, 1 left", "No findings" |
+| Amber question mark, still | The work is over, and nothing was said about some | "2 not answered" |
+| Grey ring | Only suggestions are open, which are no fault, or the agent looked again since | "2 suggestions" |
+
+It changes while the work goes on. KOLONİ turns it amber by itself when the findings went to an agent, when the Orchestrator changed a
+file after the report, or while the agent looks again. The green tick needs the Orchestrator's word. It is told to give it as soon as one is
+mended; where it keeps them for the end, the mark stays amber until then.
+
 | It says | It means |
 |---|---|
 | **suggestion** | The work is not wrong without it |
 | "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
 | "left: …" | The Orchestrator left it as it is, and why |
 | "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |
-| "nothing said about it" | The answer is over, and the Orchestrator did not say what became of it |
+| "being mended" | Somebody is on it now |
+| "not answered" | The answer is over, and the Orchestrator did not say what became of it |
 
 This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
 [all of it is mended](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
@@ -311,14 +326,15 @@ starts does not move the canvas away from what you look at.
   ([more](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 - **Lines** show work handed on, agents that talked, and an agent that waits for a file another holds. **Canvas legend**
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
-- **What one agent found goes back to the one that mends it**: a line in the warning colour with how many findings, also where the
+- **What one agent found goes back to the one that mends it**: an amber line with [the same mark](#what-an-agent-found) and how many findings, also where the
   Orchestrator sends an agent that worked before back to work. One line for each two agents, however many rounds; only what must change
   counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
   looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
   that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
   says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, with what each
-  round found: "2 findings, then 1". The box of the agent that looked says the same: "Looked 2 times: 2 findings, then 1". Once the
-  Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions too: "4 findings, 3 mended".
+  round found: "2 findings, then 1". The box of the agent that looked says how its newest look stands: "Look 2: 1 finding", with all its
+  looks under the pointer. Once the Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions
+  too: "3 of 4 mended".
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
@@ -347,6 +363,10 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
   one while that was the only step under way, or the only one left for its role. An agent of no step stands
   beside the Orchestrator, and those it opened under it.
+- **When a step's agents are back** and the Orchestrator has not ticked it, the step says where the work is: "Its work is in the
+  project", "Back, waits to be taken in", "What it found is being mended", or "The Orchestrator reads it". Once the answer is over
+  without a tick, it reads "Not said to be done": it may have been done all the same.
+- **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.

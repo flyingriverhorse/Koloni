@@ -19,6 +19,7 @@ const step = (over: Partial<StepData>) => {
     lost: false,
     tries: [],
     more: 0,
+    gone: [],
     running: false,
     ...over,
   }
@@ -112,19 +113,38 @@ test('what one of a step’s agents found and to whom it went back is said at it
     found,
     active,
     past,
+    said: `${found} on the way`,
+    look: past ? ('done' as const) : ('mending' as const),
   })
   const { container } = shown({
     team: ['Coder', 'Tester', 'Reviewer', 'Tester 2'].map(mate),
     back: [back('Tester', 3, false), back('Reviewer', 1, true), back('Tester 2', 2, false, '2 findings, then 1')],
   })
-  expect(Array.from(container.querySelectorAll('.step-back-count'), one => one.textContent)).toEqual([
-    '3 findings back to Coder',
-    '1 finding back to Coder',
-    '2 findings, then 1 back to Coder',
+  expect(
+    Array.from(container.querySelectorAll('.step-back-count'), one => [one.textContent, one.getAttribute('title')]),
+  ).toEqual([
+    ['33 on the way, back to Coder', '3 on the way, back to Coder'],
+    ['11 on the way, back to Coder', '1 on the way, back to Coder'],
+    ['22 findings, then 1, back to Coder', '2 findings, then 1, back to Coder'],
   ])
   expect(container.querySelectorAll('.step-back-past')).toHaveLength(1)
   expect(container.querySelectorAll('.step-back-tip')).toHaveLength(3)
   expect(container.querySelectorAll('.step-back-run')).toHaveLength(1)
+})
+
+test('what an agent found has its mark on its box, and on the step it went on from', () => {
+  const agent = { id: 'T', model: null, since: null, until: null, look: 'done' as const, under: 0 }
+  shown({
+    look: 'begun',
+    team: [
+      { ...agent, name: 'Tester', line: 'Look 2: 1 of 3 mended', found: 'mending', looks: 'Looked 2 times: 2, then 3' },
+    ],
+    gone: [{ id: 'R', name: 'Reviewer', to: 3, line: '1 finding, mended', found: 'done' }],
+  })
+  const box = screen.getByRole('button', { name: /Tester.*Being mended.*1 of 3 mended/ })
+  expect(box.querySelector('.step-said')).toHaveAttribute('title', 'Looked 2 times: 2, then 3')
+  expect(screen.getByRole('img', { name: 'Being mended' }).querySelector('svg')).toHaveClass('spin')
+  expect(screen.getByRole('button', { name: /Reviewer.*Dealt with.*1 finding, mended/ })).toHaveClass('plan-step')
 })
 
 test('a score is said in two places at most, and what went wrong under a tick is not green', () => {

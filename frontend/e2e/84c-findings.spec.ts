@@ -23,8 +23,8 @@ for (const theme of ['light', 'dark'] as const) {
       agents.filter({ has: page.locator('.node-title', { hasText: new RegExp(`^${name}$`) }) })
     // Done, its state line says what it found, by role (each finding is in the side panel - the user's, 5 Nov).
     const found = box('Reviewer').locator('.node-line')
-    await expect(found).toHaveText('Done · 2 findings → Coder, Tester')
-    await expect(found).toHaveAttribute('title', 'Done · 2 findings → Coder, Tester')
+    await expect(found).toHaveText('Done · 2 not answered → Coder, Tester')
+    await expect(found).toHaveAttribute('title', 'Done · 2 not answered → Coder, Tester')
     // (the Coder's report has no Findings section: its node says nothing of findings)
     await expect(box('Coder').locator('.node-line')).toHaveText('Done ✓')
     expect((await found.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(line).toHaveCount(1)
     await expect(line.locator('.react-flow__edge-path')).toHaveAttribute(
       'style',
-      /stroke: var\(--warn\).*stroke-dasharray: 8,? 3/,
+      /stroke: var\(--accent\).*stroke-dasharray: 8,? 3/,
     )
     // a short line from the Reviewer's box to the Coder's beside it, not round them
     await settled(page)
@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(path!.x).toBeGreaterThanOrEqual(from!.x + from!.width - 2)
     expect(path!.x + path!.width).toBeLessThanOrEqual(to!.x + 2)
     const label = page.locator('.edge-arc')
-    await expect(label).toHaveText('1 finding')
+    await expect(label).toHaveText('1 not answered')
     // its label stands on the canvas's own background and reads at 4.5 or more
     const canvas = await page.locator('.react-flow').evaluate(element => getComputedStyle(element).backgroundColor)
     expect(await label.evaluate(element => getComputedStyle(element).backgroundColor)).toBe(canvas)
@@ -77,7 +77,7 @@ test('sent back by a message: what the review found goes back to the Coder that 
       .filter({ has: page.locator('.node-title', { hasText: new RegExp(`^${name}$`) }) })
   const line = page.locator('.react-flow__edge.edge-findings')
   await expect(line).toHaveCount(1)
-  await expect(page.locator('.edge-arc')).toHaveText('1 finding')
+  await expect(page.locator('.edge-arc')).toHaveText('1 not answered')
   await settled(page)
   const [from, to, path] = await Promise.all(
     [box('Reviewer'), box('Coder'), line.locator('.react-flow__edge-path')].map(l => l.boundingBox()),

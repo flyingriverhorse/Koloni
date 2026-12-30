@@ -13,6 +13,7 @@ import {
   toolCall,
   userMessage,
 } from '../test-fixtures'
+import type { Finding } from '../agents/foundWords'
 import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
 import { sentBack } from './planMap.fixtures'
 
@@ -278,11 +279,15 @@ test('findings handed on are a line of their own from the agent that found them,
   )
   // (the Coder they were handed to is at work on them: the line flows - slice 84d)
   expect(g.edges.filter(e => e.findings !== undefined)).toEqual([
-    { id: 'findings:rev>fix', source: 'agent:rev', target: 'agent:fix', active: true, findings: 1 },
+    {
+      ...{ id: 'findings:rev>fix', source: 'agent:rev', target: 'agent:fix', active: true, findings: 1 },
+      ...{ said: '1 finding', look: 'mending' },
+    },
   ])
   const line = (id: string) => (g.nodes.find(n => n.id === id)!.data as AgentData).findings
   // the roles on a short line, a count only where a role has more than one; each finding under the pointer
   expect(line('agent:rev')).toEqual({
+    look: 'mending',
     line: '4 findings → Coder ×2, UI designer, no role',
     detail:
       'greet() prints "Helo" (code) → Coder\ntoo light (ui) → UI designer\nslow (other) → no role named\nno test (test) → Coder',
@@ -764,9 +769,13 @@ test('an approved plan has one line of its own down to the Lead of its work turn
 
 test('B-192: a suggestion is said apart from a finding on the node line', () => {
   const said = (what: string, blocking: boolean) => ({ what, kind: 'code' as const, role: 'Coder', blocking })
-  expect(findingsLine([said('greet says Helo', true), said('rename x', false)])?.line).toBe(
-    '1 finding, 1 suggestion → Coder ×2',
-  )
-  expect(findingsLine([said('rename x', false)])?.line).toBe('1 suggestion → Coder')
-  expect(findingsLine([said('a', true), said('b', true)])?.line).toBe('2 findings → Coder ×2')
+  const line = (...findings: Finding[]) => {
+    const its = agent('r', 'completed', { id: 'rev', parent_agent_id: 'r', depth: 1, findings })
+    return findingsLine(convState({ runs: [run('r')], agents: [agent('r'), its] }), its)?.line
+  }
+  expect(line(said('greet says Helo', true), said('rename x', false))).toBe('1 finding, 1 suggestion → Coder ×2')
+  expect(line(said('rename x', false))).toBe('1 suggestion → Coder')
+  expect(line(said('a', true), said('b', true))).toBe('2 findings → Coder ×2')
+  // Dealt with, it is for nobody any more.
+  expect(line({ ...said('a', true), became: 'mended', by: 'Coder' })).toBe('1 finding, mended')
 })

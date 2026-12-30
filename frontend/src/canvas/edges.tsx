@@ -1,5 +1,7 @@
 import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps, Position, getSmoothStepPath } from '@xyflow/react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { FoundMark } from '../agents/FoundMark'
+import type { FoundLook } from '../agents/foundWords'
 import { outerSpot, type Pt, pointsOf } from './chipPlaces'
 import { ARC_HOOK, bendOf, cornersOf, type Way } from './layout'
 import { NodeActions } from './toggleGroup'
@@ -17,8 +19,9 @@ export type LineData = {
   to?: string
   /** ...and done with: what is said on it in place of how many. */
   past?: string
-  /** ...or some of them mended: the same. */
+  /** ...or on their way: how far their mending is; and the mark of it, either way. */
   said?: string
+  look?: FoundLook
   /** A line drawn from the end it goes to: its arrow at its start. */
   turned?: boolean
   /** Another agent or line is picked: its label and doors fade with it. */
@@ -279,10 +282,7 @@ function foundPath(ends: Ends, { points, way }: LineData): [string, number, numb
 const arrowOf = (marker: string | undefined, data: LineData | undefined) =>
   data?.turned ? { markerStart: marker } : { markerEnd: marker }
 
-const foundWords = ({ past, said, findings }: LineData) =>
-  past ?? said ?? `${findings} finding${findings === 1 ? '' : 's'}`
-
-/** How many findings a line carries, in its colour: on it - beside it where it runs straight from one box to the next, so
+/** How the findings a line carries stand, their mark before it: on it - beside it where it runs straight from one box to the next, so
  *  that it is seen (slice 84d). On a map on its own line (`points`), over no other's and no box. */
 function FindingsLabel({
   id,
@@ -304,7 +304,8 @@ function FindingsLabel({
         className={`edge-arc nodrag nopan${data.past ? ' edge-arc-past' : ''}${data.faded ? ' edge-faded' : ''}`}
         style={{ transform: `translate(${by}) translate(${at.x}px, ${at.y}px)` }}
       >
-        {foundWords(data)}
+        {data.look && <FoundMark look={data.look} size={12} />}
+        {data.past ?? data.said}
       </div>
       {data.to && <span className="visually-hidden">back to {data.to}</span>}
     </EdgeLabelRenderer>

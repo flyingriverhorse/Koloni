@@ -1,16 +1,18 @@
 import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
+import { FoundMark } from '../agents/FoundMark'
 import { useNow } from '../agents/useNow'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
 import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
 import { took } from './timeline'
 import { NodeActions } from './toggleGroup'
+import type { Gone } from './wentOn'
 
 /** How a step stands, to who cannot see its frame. */
 const LOOKS: Record<StepLook, string> = {
   wait: 'waits',
-  begun: 'not ticked',
+  begun: 'begun',
   run: 'at work',
   asks: 'waits for you',
   done: 'done',
@@ -57,7 +59,8 @@ function StepAgent({ agent, up }: { agent: Worker; up: number }) {
         <span className="step-model">{agent.model}</span>
         {agent.since && <Took since={agent.since} until={agent.until} />}
       </span>
-      <span className="step-said" title={agent.line}>
+      <span className="step-said" title={agent.looks ?? agent.line}>
+        {agent.found && <FoundMark look={agent.found} />}
         {agent.line}
       </span>
     </button>
@@ -93,18 +96,17 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
             </g>
           ))}
       </svg>
-      {lines.map(({ from, to, found, past, said: some, out }) => {
-        const said = past ?? some ?? `${found} finding${found === 1 ? '' : 's'}`
-        const words = `${said.slice(`${found} `.length)} back to ${team[rowOf(to)].name}`
+      {lines.map(({ from, to, found, past, said, out }) => {
+        const words = `${past ?? said}, back to ${team[rowOf(to)].name}`
         return (
           <span
             key={`${from}>${to}`}
             className={`step-back-count${past ? ' edge-arc-past' : ''}`}
             style={{ top: out }}
-            title={`${found} ${words}`}
+            title={words}
           >
-            {found}
-            <span className="visually-hidden"> {words}</span>
+            <span aria-hidden>{found}</span>
+            <span className="visually-hidden">{words}</span>
           </span>
         )
       })}
@@ -118,6 +120,18 @@ const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
     {one.taken ? <Check size={12} weight="bold" aria-hidden /> : <Robot size={12} aria-hidden />}
     <span>{one.name}</span>
     <span className="step-time">{one.score === null ? (one.atWork ? 'at work' : '') : scored(one.score)}</span>
+  </span>
+)
+
+/** One that was on the step and works on another now: what it did here stays. */
+const GoneRow = ({ one }: { one: Gone }) => (
+  <span className="step-try" title={`${one.line || 'No word of it'}. Went on with step ${one.to}`}>
+    <Robot size={12} aria-hidden />
+    <span className="step-gone-name">{one.name}</span>
+    <span className="step-gone">
+      {one.found && <FoundMark look={one.found} />}
+      {one.short || one.line || `on step ${one.to} now`}
+    </span>
   </span>
 )
 
@@ -135,7 +149,7 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
 }
 
 export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData & Record<string, unknown>>>) {
-  const { n, name, look, team, back, said, line, lost, tries, more } = data
+  const { n, name, look, team, back, said, line, lost, tries, more, gone } = data
   return (
     <>
       <Doors />
@@ -161,6 +175,9 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
           <TryRow key={one.name} one={one} over={look === 'done'} />
         ))}
         {more > 0 && <span className="step-said">and {more} more</span>}
+        {gone.map(one => (
+          <GoneRow key={one.id} one={one} />
+        ))}
       </button>
       {team.length > 0 && (
         <div className="step-crew">

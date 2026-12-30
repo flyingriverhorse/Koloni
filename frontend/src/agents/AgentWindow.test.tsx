@@ -1138,8 +1138,8 @@ test('K-inspector: a Reviewer’s report is on top and whole, its findings liste
   render(<AgentWindow state={s} agentId="rev" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />)
   const own = screen.getByRole('region', { name: 'Agent window' })
   const report = screen.getByText('Report').nextElementSibling as HTMLElement
-  // the node's own line, then each finding with where it went; the report's prose, its Findings lines not twice
-  expect(report).toHaveTextContent('2 suggestions → Coder ×2')
+  // how it stands, then each finding with where it went; the report's prose, its Findings lines not twice
+  expect(report).toHaveTextContent('2 suggestions')
   expect(
     within(report)
       .getAllByRole('listitem')

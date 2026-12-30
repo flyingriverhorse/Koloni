@@ -460,10 +460,10 @@ button.shared-row:hover,
 /* Findings handed back, said at the top (or foot) of their arc. */
 .edge-arc {
   position: absolute;
-  padding: 0 5px;
+  padding: 0 3px;
   border-radius: 5px;
   background: var(--bg);
-  color: var(--warn);
+  color: var(--accent);
   font-size: var(--text-meta);
   text-align: center;
   /* (Its line runs near a box - `OUT`, planLayout.ts -: longer words go on a second line, not under it.) */
@@ -1866,6 +1866,17 @@ button.plan-step:hover {
   color: var(--muted);
 }
 
+/* (Its name gives way last: what it found is cut first.) */
+.step-try > .step-gone-name {
+  flex: none;
+  max-width: 60%;
+}
+
+.step-gone {
+  min-width: 0;
+  color: var(--muted);
+}
+
 .step-said {
   display: -webkit-box;
   margin-top: 3px;
@@ -1898,7 +1909,7 @@ button.plan-step:hover {
   width: 1px;
   height: 1px;
   fill: none;
-  stroke: var(--warn);
+  stroke: var(--accent);
   stroke-width: 1.5;
   stroke-dasharray: 8 3;
   pointer-events: none;
@@ -1923,7 +1934,7 @@ button.plan-step:hover {
 }
 
 .step-back-tip {
-  fill: var(--warn);
+  fill: var(--accent);
   stroke: none;
 }
 
@@ -1942,7 +1953,7 @@ button.plan-step:hover {
   left: 100%;
   padding: 0 3px;
   background: var(--bg);
-  color: var(--warn);
+  color: var(--accent);
   font-size: var(--text-meta);
   font-weight: var(--weight-strong);
   line-height: 14px;

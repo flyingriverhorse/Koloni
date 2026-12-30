@@ -707,8 +707,10 @@ LEARN_SOURCE_SCHEMA = _fn(
 # What became of what an agent found, in the Orchestrator's word (`app.agent.findings_marked`).
 MARK_FINDINGS_SCHEMA = _fn(
     "mark_findings",
-    "Say what became of what an agent found: the user sees it beside each finding. It changes "
-    "nothing else, and your latest word on a finding stands.",
+    "Say what became of what an agent found: the user sees it beside each finding, as you say it. "
+    "Call it as soon as one is mended, before you go on to the next, and do not keep them for the "
+    "end: till then it reads as open. It changes nothing else, and your latest word on a finding "
+    "stands.",
     {
         "name": {"type": "string", "description": "The agent that found them, by its name."},
         "findings": {

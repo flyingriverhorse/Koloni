@@ -1,5 +1,5 @@
 import { ORCHESTRATOR } from '../agents/agentStatus'
-import { type Finding, foundWords, isMended } from '../agents/foundWords'
+import { type Finding, type FoundLook, foundState, isMended, mustChange, plural } from '../agents/foundWords'
 import type { Agent, FileChange } from '../api/types'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { MADE } from '../chat/toolRuns'
@@ -52,18 +52,21 @@ export function handOns({ agents, channelMessages, fileChanges, runs }: Read): H
 
 const nameOf = (one: HandOn) => [one.from, one.to, one.look].join('|')
 
-export const mustChange = (one: Finding) => one.blocking !== false
 /** A suggestion counts once it is mended: before that nobody has to take it up. */
 const counts = (one: Finding) => mustChange(one) || isMended(one)
 
 /** What the Orchestrator said became of them leaves nothing to be mended. */
 const isOver = (which: Finding[]) => which.some(one => one.became) && !which.some(one => mustChange(one) && !one.became)
 
-/** What a line says it carries: as many as the box of the one that found them, and once some are mended in its words. */
-export function countOf(all: HandOn[]): { found: number; said?: string } {
+/** How many must change of what a line carries on its way, and what it says: that, and once something was said of them how far
+ *  their mending is; `over`: so is the request, and nobody goes on with them. */
+export function onTheWay(all: HandOn[], over: boolean): { found: number; said: string; look: FoundLook } {
   const which = all.flatMap(one => one.which)
-  if (which.some(isMended)) return { found: which.length, said: foundWords(which) }
-  return { found: all.reduce((sum, one) => sum + one.found, 0) }
+  const found = all.reduce((sum, one) => sum + one.found, 0)
+  if (!over && !which.some(one => one.became)) return { found, said: plural(found, 'finding'), look: 'mending' }
+  if (!which.length) return { found, said: `${found} not answered`, look: 'unsaid' }
+  const { look, words } = foundState(which, { on: new Set(which), over })
+  return { found, said: words, look }
 }
 
 /** The agents one goes on from, answer by answer. */

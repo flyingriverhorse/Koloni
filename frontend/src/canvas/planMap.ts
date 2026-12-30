@@ -13,15 +13,25 @@ import {
   type GraphNode,
   activityOf,
   askedLine,
-  findingsLine,
   statusOf,
   wantsSecret,
 } from './deriveGraph'
-import { type Finding, foundWords, isMended } from '../agents/foundWords'
-import { type HandOn, countOf, handOns, mustChange } from './handOns'
+import { type Look, looksOf } from '../agents/foundLooks'
+import {
+  type Finding,
+  type FoundLook,
+  foundShort,
+  foundState,
+  foundWords,
+  isMended,
+  mustChange,
+  plural,
+} from '../agents/foundWords'
+import { type HandOn, handOns, onTheWay } from './handOns'
 import type { SharedData } from './sharedColumn'
 import { lastEnd, took } from './timeline'
-import { answersOf, atWorkIn, endedOf, workedOn } from './turns'
+import { answersOf, atWorkIn, endedOf, overIn, workedOn } from './turns'
+import { type Gone, goneFrom } from './wentOn'
 
 /**
  * A request's list of steps, drawn as a map of them (0.2.4): the message, the Orchestrator beside it, and each step one box
@@ -29,8 +39,8 @@ import { answersOf, atWorkIn, endedOf, workedOn } from './turns'
  * long and with what files is KOLONİ's record, and goes before it. It shows, and holds nobody to it.
  */
 
-/** wait: not begun · begun: said to be under way, or its agent is back and it is not ticked · run: an agent is at work on
- *  it · asks: one waits for the user · done · out: left out. */
+/** wait: not begun · begun: said to be under way, or its agent is back and the Orchestrator has not said it is done · run: an
+ *  agent is at work on it · asks: one waits for the user · done · out: left out. */
 export type StepLook = 'wait' | 'begun' | 'run' | 'asks' | 'done' | 'out'
 
 export interface Try {
@@ -40,10 +50,10 @@ export interface Try {
   taken: boolean
 }
 
-/** What went back from one box to another; `past`: all of it is done with, and how many it was, round by round. */
+/** What went back from one box to another, how it stands, and what is said of it: `said` while it is on its way; `past`: it is
+ *  over, and how many it was, round by round. */
 export type Back = Pick<HandOn, 'from' | 'to' | 'found' | 'active'> & Words
-/** What is said of it in place of how many: `said` while some of it is still to be mended. */
-type Words = { past?: string; said?: string }
+type Words = { past?: string; said?: string; look: FoundLook }
 
 /** An agent of a step: a box of its own, hanging under the step's. */
 export interface Worker {
@@ -55,6 +65,9 @@ export interface Worker {
   /** What it does now, or came to; `look`: at work, waiting for the user, over, or over before its end. */
   line: string
   look: 'run' | 'asks' | 'done' | 'lost'
+  /** How what it found stands, where `line` says that; and all its looks, where there was more than one. */
+  found?: FoundLook
+  looks?: string
   /** How deep it hangs under another of them, which opened it: 0, the Orchestrator opened it. */
   under: number
 }
@@ -74,6 +87,8 @@ export interface StepData {
   said: string
   /** Ticked, though its agent failed or was stopped: `line` says how it ended. */
   lost: boolean
+  /** Those that did something for it and were sent on with another step. */
+  gone: Gone[]
   /** Of a step tried several ways: each, in place of `team`, at most `ROWS`, and how many more. */
   tries: Try[]
   more: number
@@ -100,7 +115,6 @@ const LEAST = 3
 /** Of a step's agents or tries, the most that are shown. */
 const ROWS = 4
 
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 const and = (all: (string | number)[]) =>
   all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : String(all[0] ?? '')
 
@@ -201,6 +215,8 @@ interface Reading {
   loose: Agent[]
   /** What went back to the one that mends it; `over` once its step is done again. */
   back: HandOn[]
+  /** By step, those that were on it and are on another now. */
+  gone: Map<number, Gone[]>
 }
 
 function reading(state: ConvState, list: StepList): Reading {
@@ -221,7 +237,8 @@ function reading(state: ConvState, list: StepList): Reading {
     else on.set(step, [...(on.get(step) ?? []), agent])
   }
   const leads = agents.filter(one => one.depth === 0)
-  return { state, list, steps, runs, leads, on, loose, back: backTo(state, list, steps, on) }
+  const back = backTo(state, list, steps, on)
+  return { state, list, steps, runs, leads, on, loose, back, gone: goneFrom(state, leads, on) }
 }
 
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
@@ -254,9 +271,9 @@ function backTo(state: ConvState, list: StepList, steps: Step[], on: Map<number,
 }
 
 /** What went from one box to another, as one: what is on its way now, or else each round of it. */
-function together({ state }: Reading, all: HandOn[]): Pick<Back, 'found' | 'active'> & Words {
+function together({ state, runs }: Reading, all: HandOn[]): Pick<Back, 'found' | 'active'> & Words {
   const now = all.filter(one => !one.over)
-  if (now.length) return { ...countOf(now), active: now.some(one => one.active) }
+  if (now.length) return { ...onTheWay(now, overIn(state, runs)), active: now.some(one => one.active) }
   const rounds: HandOn[][] = []
   // (A round is a look: of an agent, or of the next one of its role.)
   const looks = new Map<string, number[]>()
@@ -268,8 +285,27 @@ function together({ state }: Reading, all: HandOn[]): Pick<Back, 'found' | 'acti
     const round = looks.get(role)!.indexOf(look)
     rounds[round] = [...(rounds[round] ?? []), one]
   }
-  const counts = rounds.map(countOf)
-  return { found: counts[0].found, active: false, past: roundsSaid(counts.map(({ said, found }) => said ?? found)) }
+  const found = rounds.map(round => round.reduce((sum, one) => sum + one.found, 0))
+  const said = rounds.map((round, i) =>
+    lookSaid(
+      round.flatMap(one => one.which),
+      found[i],
+    ),
+  )
+  const { look, words } = pastState(state, all)
+  return { found: found[0], active: false, look, past: said.length < 2 && look === 'unsaid' ? words : roundsSaid(said) }
+}
+
+const WORST: FoundLook[] = ['open', 'mending', 'unsaid', 'quiet', 'done']
+
+/** How what went back and is over stands: as the newest look of those that found it does, if not all of it was dealt with. */
+function pastState(state: ConvState, all: HandOn[]) {
+  const which = all.flatMap(one => one.which)
+  const own = foundState(which, { over: true })
+  if (own.look === 'done') return own
+  const finders = state.agents.filter(agent => all.some(one => one.from === agent.id))
+  const looks = finders.flatMap(agent => foundBox(state, agent)?.look ?? [])
+  return { ...own, look: WORST.find(one => looks.includes(one)) ?? own.look }
 }
 
 /** "2 findings, then 1, then none", or in the words of a round; of many, the first and the last. */
@@ -297,7 +333,7 @@ function roundsOf(of: Reading, agents: Agent[]): Agent[][] {
 }
 
 /** An agent, before it the one it goes on from in a later answer, and so on. */
-function lineOf(of: Reading, agent: Agent): Agent[] {
+function lineOf(of: Pick<Reading, 'state'>, agent: Agent): Agent[] {
   const before = of.state.agents.find(one => one.id === agent.continues_id)
   return [agent, ...(before ? lineOf(of, before) : [])]
 }
@@ -373,27 +409,32 @@ function timesBack(was: ReturnType<typeof historyOf>): number {
 const ROUNDS = ['Second', 'Third', 'Fourth', 'Fifth']
 const roundName = (back: number) => (ROUNDS[back - 1] ? `${ROUNDS[back - 1]} round` : `Round ${back + 1}`)
 
-/** What a look found: how many must change - or, of suggestions alone or once some are mended, in words. */
-function lookSaid(findings: Finding[]): number | string {
-  const must = findings.filter(mustChange).length
-  return must && !findings.some(isMended) ? must : foundWords(findings)
+/** What a look found, as one of several: how many must change - or, of suggestions alone or once something was said of them, in
+ *  words. */
+function lookSaid(findings: Finding[], must = findings.filter(mustChange).length): number | string {
+  if (!findings.length || (must && !findings.some(one => one.became))) return must
+  return foundShort(findings, { aside: '' })
 }
 
-/** What it found, look by look, where there was more than one; null: it looked once, or never found anything. */
-function looksOf(of: Reading, agent: Agent): string | null {
-  const ids = lineOf(of, agent).map(one => one.id)
-  const found = of.state.channelMessages.flatMap(({ from_agent_id, findings }) =>
-    findings && ids.includes(from_agent_id) ? lookSaid(findings) : [],
-  )
-  return found.length > 1 && found.some(Boolean) ? `Looked ${found.length} times: ${roundsSaid(found)}` : null
+/** How what an agent found stands; `looks`: look by look, where there was more than one. Null: it said nothing of findings. */
+function foundBox(state: ConvState, agent: Agent): { look: FoundLook; line: string; looks?: string } | null {
+  const all: Look[] = lineOf({ state }, agent)
+    .reverse()
+    .flatMap(one => looksOf(state, one))
+  const newest = all.at(-1)
+  if (!newest) return null
+  const { look, words } = foundState(newest.findings, newest)
+  if (all.length < 2 || !all.some(one => one.findings.length)) return { look, line: words }
+  const looks = `Looked ${all.length} times: ${roundsSaid(all.map(one => lookSaid(one.findings)))}`
+  return { look, line: `Look ${all.length}: ${words[0].toLowerCase()}${words.slice(1)}`, looks }
 }
 
-/** What an agent's work came to: its looks, else its files, else its findings, else its report's first words; null: nothing
- *  is known. */
+/** What an agent's work came to: what it found, else its files, else what it says it did not find, else its report's first
+ *  words; null: nothing is known. */
 function cameTo(of: Reading, agents: Agent[]): string | null {
   const { state } = of
-  const looked = agents.length === 1 && looksOf(of, agents[0])
-  if (looked) return looked
+  const looked = agents.length === 1 && foundBox(state, agents[0])
+  if (looked && (looked.looks || agents[0].findings?.length)) return looked.line
   const ids = agents.map(agent => agent.id)
   const changes = withoutTrials(state.fileChanges).filter(
     f => ids.includes(f.agent_id) && MADE.has(f.status) && !isBeside(f),
@@ -402,10 +443,8 @@ function cameTo(of: Reading, agents: Agent[]): string | null {
     const sum = (key: 'additions' | 'deletions') => changes.reduce((n, change) => n + change[key], 0)
     return `${plural(new Set(changes.map(f => f.path)).size, 'file')}, +${sum('additions')} −${sum('deletions')}`
   }
-  if (!agents.some(agent => agent.findings)) return reported(agents)
-  // (By how many, not for whom.)
-  const [found] = findingsLine(agents.flatMap(agent => agent.findings ?? []))!.line.split(' → ')
-  return found[0].toUpperCase() + found.slice(1)
+  if (looked) return looked.line
+  return agents.some(agent => agent.findings) ? foundWords(agents.flatMap(one => one.findings ?? [])) : reported(agents)
 }
 
 // (Not a line that only opens a list, nor a heading where words follow: boxes said "ran:" and "Done".)
@@ -518,11 +557,14 @@ function notAtWork(of: Reading, step: Step, undone: number[], back: number): Sta
     const line = `The ${ORCHESTRATOR} works on it`
     return { look: 'run', line: back ? againLine(back, 0, step, line) : line }
   }
-  if (step.status === 'inProgress') return { look: 'begun', line: `Begun, the ${ORCHESTRATOR} says` }
+  if (step.status === 'inProgress') {
+    const to = of.gone.get(step.n)?.at(-1)?.to
+    return { look: 'begun', line: to ? `Its agent went on with step ${to}` : `Begun, the ${ORCHESTRATOR} says` }
+  }
   const added = step.added ? '. Added on the way' : ''
   return {
     look: 'wait',
-    line: (['working', 'proposed'].includes(of.list.look) ? waitLine(step, undone) : 'Not ticked') + added,
+    line: (['working', 'proposed'].includes(of.list.look) ? waitLine(step, undone) : NOT_SAID) + added,
   }
 }
 
@@ -537,6 +579,21 @@ function ticked(of: Reading, step: Step, last: Agent[], result: string | null, b
   return { look: 'done', line: back ? `${said}, ${roundName(back).toLowerCase()}` : said, lost }
 }
 
+const NOT_SAID = 'Not said to be done'
+
+/** Where the work of a step stands whose agents are back, from KOLONİ's record. */
+function backSaid({ state, runs }: Reading, last: Agent[]): string {
+  const ids = new Set(last.flatMap(agent => lineOf({ state }, agent)).map(one => one.id))
+  const made = withoutTrials(state.fileChanges).filter(one => ids.has(one.agent_id) && !isBeside(one))
+  const card = state.merges.findLast(one => ids.has(one.agent_id))
+  if (card?.status === 'pending') return 'Back, waits to be taken in'
+  if (card?.status === 'applied' || made.some(one => ['applied', 'merged'].includes(one.status)))
+    return 'Its work is in the project'
+  if (made.some(one => one.status === 'in_copy')) return 'Back, waits to be taken in'
+  if (last.some(agent => foundBox(state, agent)?.look === 'mending')) return 'What it found is being mended'
+  return runs.at(-1)?.status === 'running' ? `The ${ORCHESTRATOR} reads it` : `Back. ${NOT_SAID}`
+}
+
 /** Its agents are back, and it is not ticked: it waits to be gone over again, or for the Orchestrator's word. */
 function cameBack(of: Reading, step: Step, last: Agent[], result: string | null, undone: number[]) {
   const ended = last.at(-1)!
@@ -544,7 +601,7 @@ function cameBack(of: Reading, step: Step, last: Agent[], result: string | null,
   const after = undone.length ? ` after ${and(undone)}` : ''
   if (step.status === 'pending' && of.list.look === 'working')
     return { look: 'wait' as const, line: `${said ?? 'Done once'}. ${foundBy(last) ? 'Looks' : 'Runs'} again${after}` }
-  return { look: 'begun' as const, line: `${said ?? 'Its agent is back'}. Not ticked` }
+  return { look: 'begun' as const, line: [said, backSaid(of, last)].filter(Boolean).join('. ') }
 }
 
 interface Nested {
@@ -571,19 +628,17 @@ function asWorker(of: Reading, agent: Agent, under: number): Worker {
   const works = AT_WORK.has(agent.status)
   const over = agent.status === 'completed'
   const asks = atIt(of, [agent]).asking !== undefined
+  const ended = () => (over ? (cameTo(of, [agent]) ?? 'Done') : endedAs(of, agent))
+  const line = asks ? asksLine(of, agent) : works ? nowOf(of, agent) : ended()
+  const found = foundBox(of.state, agent)
   return {
     id: agent.id,
     name: titleOf(agent.name || agent.role_name),
     model: agent.model_id && modelName(agent.model_id),
     since: agent.started_at,
     until: works ? null : agent.ended_at,
-    line: asks
-      ? asksLine(of, agent)
-      : works
-        ? nowOf(of, agent)
-        : over
-          ? (cameTo(of, [agent]) ?? 'Done')
-          : endedAs(of, agent),
+    line,
+    ...(found && [found.line, looksAgain(of, agent)].includes(line) && { found: found.look, looks: found.looks }),
     under,
     look: asks ? 'asks' : works ? 'run' : over ? 'done' : 'lost',
   }
@@ -847,6 +902,7 @@ function stepNodes(of: Reading, head: string, waits: Map<number, number[]>) {
       lost: lost && !tried,
       tries: tried?.tries ?? [],
       more,
+      gone: of.gone.get(step.n) ?? [],
       running: look === 'run' || look === 'asks',
       shared: [],
     }

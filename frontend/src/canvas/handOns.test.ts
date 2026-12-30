@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
 import { agent, fileChange, run } from '../test-fixtures'
 import { foundWords } from '../agents/foundWords'
-import { countOf, type HandOn, handOns } from './handOns'
+import { type HandOn, handOns, onTheWay } from './handOns'
 import { at, finding, handed, mended, mendsItself, sentBack, worker } from './planMap.fixtures'
 
 const lines = (state: ConvState) =>
@@ -284,20 +284,21 @@ test('what the Orchestrator said became of a finding goes before what the record
   const back = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'message']]))
   const [coder] = back(mended(finding(), 'Coder'), mended(idea, 'Coder'), finding(), idea)
   expect(coder).toMatchObject({ to: 'Coder', active: true })
-  expect(countOf([coder]).said).toBe('4 findings, 2 mended')
+  expect(onTheWay([coder], false).said).toBe('2 of 4 mended')
+  expect(onTheWay([coder], true)).toMatchObject({ said: '2 mended, 2 not answered', look: 'unsaid' })
   // Nothing left to do: none of it is on its way.
   expect(back(mended(finding(), 'Coder'), left)).toMatchObject([{ over: true, active: false }])
   // Sent to the Coder, and mended by the Orchestrator all the same: each has its own.
-  expect(back(finding(), mended()).map(one => [one.to, countOf([one]).said ?? one.found])).toEqual([
-    ['Coder', 1],
-    ['w', '1 finding, 1 mended'],
+  expect(back(finding(), mended()).map(one => [one.to, onTheWay([one], false).said])).toEqual([
+    ['Coder', '1 finding'],
+    ['w', '1 finding, mended'],
   ])
   // Left alone, and nothing changed: no line.
   expect(handOns(base([left], []))).toEqual([])
 })
 
 test('handed on with a task, or opened for it without: only what that agent mended is on its line', () => {
-  const lineOf = (one: HandOn) => [one.to, countOf([one]).said ?? one.found]
+  const lineOf = (one: HandOn) => [one.to, onTheWay([one], false).said]
   // (Its task is written first. Two lines handed to the Coder, and one of them mended by the Orchestrator after all.)
   const two = '- x | kind: code | role: Coder\n- x | kind: code | role: Coder'
   const handedOn = (...found: ReturnType<typeof finding>[]) =>
@@ -308,18 +309,18 @@ test('handed on with a task, or opened for it without: only what that agent mend
       ]),
     ).map(lineOf)
   expect(handedOn(finding(), mended())).toEqual([
-    ['Coder', 1],
-    ['w', '1 finding, 1 mended'],
+    ['Coder', '1 finding'],
+    ['w', '1 finding, mended'],
   ])
   expect(handedOn(mended(finding(), 'Coder'), mended())).toEqual([
-    ['Coder', '1 finding, 1 mended'],
-    ['w', '1 finding, 1 mended'],
+    ['Coder', '1 finding, mended'],
+    ['w', '1 finding, mended'],
   ])
-  expect(handedOn(mended(), mended())).toEqual([['w', '2 findings, 2 mended']])
+  expect(handedOn(mended(), mended())).toEqual([['w', '2 findings, all mended']])
   // A new one, its task in the Orchestrator's own words: a line once it is said to have mended some.
   const opened = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'task']])).map(lineOf)
   expect(opened(finding(), finding())).toEqual([])
-  expect(opened(mended(finding(), 'Coder'), finding())).toEqual([['Coder', '1 finding, 1 mended']])
+  expect(opened(mended(finding(), 'Coder'), finding())).toEqual([['Coder', '1 finding, mended']])
 })
 
 test('one the finder wrote down for its own role is counted on the line as in its box, and draws none itself', () => {

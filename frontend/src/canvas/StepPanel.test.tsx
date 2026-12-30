@@ -9,7 +9,7 @@ import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { assistantMessage, fileChange, question, toolCall } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
-import { at, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
+import { at, finding, handed, mended, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -184,6 +184,34 @@ test('the checker’s own findings, file and clock stay on the step that went ba
   expect(Array.from(panel().querySelectorAll('time'), t => t.dateTime)).toEqual([1, 3, 4, 5].map(at))
   fireEvent.click(button(/a.py/))
   expect(useApp.getState().filesAt.key).toBe('a.py')
+})
+
+test('what an agent found stands under its name with its marks, also in the step it went on from', () => {
+  const found = [mended(), finding()]
+  const [said, again] = handed(['Tester', 'w', 'report', 'x', found], ['Tester', 'w', 'reply', 'x', []])
+  const calls = [
+    toolCall('open', 'w', 'spawn_agent', 'succeeded', '{"role":"Tester","step":1}', { started_at: at(1) }),
+    toolCall('on', 'w', 'message_agent', 'succeeded', '{"to":"Tester","step":2}', { started_at: at(41.2) }),
+  ]
+  const work = (step: number, messages: (typeof said)[]) =>
+    planWork(
+      [shows([row(1, 'inProgress'), row(2)]), ...calls.slice(0, step)],
+      [worker('Tester', step, 1, 3, { tool_call_id: 'open', findings: step === 1 ? found : [] })],
+      { channelMessages: messages },
+    )
+  const marks = () =>
+    within(panel())
+      .getAllByRole('img')
+      .map(mark => mark.getAttribute('aria-label'))
+  show(work(1, [said]))
+  open(1)
+  expect(panel()).toHaveTextContent('1 of 2 mended')
+  expect(marks()).toEqual(['To be mended', 'Dealt with', 'To be mended'])
+  cleanup()
+  show(work(2, [said, again]))
+  open(1)
+  expect(panel()).toHaveTextContent('Tester, went on with step 2: 1 of 2 mended')
+  expect(marks()).toEqual(['Noted'])
 })
 
 test('all tries including earlier rounds keep their own model, times, files, score and decision', () => {
