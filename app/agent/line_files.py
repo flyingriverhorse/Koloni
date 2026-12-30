@@ -2,6 +2,7 @@
 auto's judge is shown of them (`RiskJudgeMixin`) and what a line's key holds - out of
 `app.agent.risk_judge_mixin`."""
 
+import glob
 import hashlib
 import json
 import os
@@ -29,6 +30,7 @@ from app.shell.commands import (
     is_wrapped,
     only_reads,
 )
+from app.shell.own_data import _HOLDS_WORDS, QUOTED
 from app.shell.quoting import flat, hidden, shown
 from app.workspace import MAX_WRITE_BYTES, far_or_device, is_secret
 
@@ -171,7 +173,9 @@ def _script(words: list[str]) -> _Files:
         if python and word.startswith("-m"):
             module = (word[2:] or next(rest, "")).replace(".", "/")
             inner = [f"{module}.py", f"{module}/__init__.py", f"{module}/__main__.py"]
-            return _Files(inner if module else [], exact)
+            # (a compiled one goes before m.py: m.pyd, m.cp312-win_amd64.pyd, m.abi3.so)
+            built = [f"{module}{one}" for one in (".pyd", ".*.pyd", ".so", ".*.so")]
+            return _Files(inner, exact, built) if module else _NONE
         if _inline(program, word, interpreter):
             return _NONE if interpreter or _ENCODED.fullmatch(word) else _first_of(next(rest, ""))
         if program in ("powershell", "pwsh") and _FILE.fullmatch(word):
@@ -264,8 +268,9 @@ def _may_run(root: Path, command: str, cwd: str) -> tuple[list[Path], bool]:
     names, exact, rivals = _files(words) if words else _NONE
     if any(map(_ALTERED.search, names)) or any(map(far_or_device, [cwd, *names])):
         return [], False
+    others = [one for rival in rivals for one in glob.glob(rival, root_dir=root / cwd)]
     # (sh takes a `\\` out of a name: `bash ev\\il.sh` runs evil.sh)
-    others = [*rivals, *(name.replace("\\", "") for name in names if "\\" in name)]
+    others += [name.replace("\\", "") for name in names if "\\" in name]
     found: dict[Path, None] = {}
     for name in [*names, *others]:
         try:
@@ -293,7 +298,7 @@ def _named_file(root: Path, command: str, cwd: str, temp: bool = False) -> tuple
     homes = [root.resolve(), *(Path(one).resolve() for one in _temp_places() if temp)]
     if len(found) != 1 or not any(map(found[0].is_relative_to, homes)):
         return None, False
-    if found[0].suffix.lower() in (".exe", ".com"):  # (no text to show)
+    if found[0].suffix.lower() in (".exe", ".com", ".pyd", ".so"):  # (no text)
         return None, False
     # (a package's __main__.py: its __init__.py runs first - `python -m pkg`)
     return found[0], exact and found[0].name not in ("__main__.py", "__init__.py")
@@ -311,28 +316,35 @@ MOST_SHOWN = 3
 _THROWN = re.compile(
     r"[\d*]?>\s*(?:\$null|/dev/null)(?![\w/\\.])|[\d*]?>&\d(?![\w.])", re.IGNORECASE
 )
-# A part after which which file a later name is is not known: one that goes to another folder,
-# wherever it says so (`\cd x`, `eval 'cd x'`). Anything else that may change what runs marks it.
+# A part after which which file a later name is is not known: one that goes to another folder
+# (`\cd x`, `CI=1 cd x`; not words in quotes: `git commit -m 'cd x'`). Anything else that may
+# change what runs marks it.
 _ELSEWHERE = re.compile(
     r"(?i)(?<![\w./-])(?:cd|chdir|sl|pushd|popd|(?:set|push|pop)-location)(?![\w-])"
 )
 # What may stand before a program on its part of the line: variables set for it, `time`, `env`.
 _BEFORE = re.compile(r"\s*(?:(?:(?:time|env)|\w+=(?:[^\s'\"]|'[^']*'|\"[^\"]*\")*)\s+)+")
+# A part that goes on over its line's end: sh's `\` there, a pipe that begins the next line.
+_GOES_ON = re.compile(r"\\[\r\n]|[\r\n][ \t]*\|")
 
 
 def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:
     """The first MOST_SHOWN files a line's parts run as their programs (`_named_file`), in order and
     each once: its part's words, the file, and whether anything KOLONİ does not know to only read
     stands before it or beside it (it may be another by the time it runs: the judge is told) - a
-    part, a pipe's stage, a bracket or a backtick, a variable or `time` before the program, what
-    runs on beside one sent behind (`x.sh & cp a x.sh`). None named like a secret. The look ends
+    part, a pipe's stage, a bracket or a backtick (in a command of several lines, on any: a
+    here-document's `$(...)` runs first), a variable or `time` before the program, what runs on
+    beside one sent behind (`x.sh & cp a x.sh`). None named like a secret. The look ends
     after a `cd` (`_ELSEWHERE`): which file a name is is not known there. One in the temporary
     folder too, by its variable or not (`temp_known`)."""
     found: dict[Path, tuple[str, bool]] = {}
     # (PowerShell and sh read `%TEMP%` as a folder of that name)
     if "%" not in command or not (far_or_device(cwd) or any(Path(root, cwd).glob("%*%"))):
         command = command_facts.temp_known(command)
-    changed = False
+    changed = bool(
+        re.search(r"[\r\n]", command)
+        and (re.search(r"[{}()`]", flat(command, True)) or _GOES_ON.search(command))
+    )
     line = hidden(_THROWN.sub(" ", command), True)
     parts = commands._CHAIN.split(line)
     for at, (part, joined) in enumerate(
@@ -357,7 +369,8 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
             if path in found or len(found) < MOST_SHOWN:
                 found[path] = (words, marked or beside)
         reads = only_reads(whole)
-        if not reads and _ELSEWHERE.search(whole):
+        said = QUOTED.sub(lambda text: "" if _HOLDS_WORDS.search(text[0]) else text[0], whole)
+        if not reads and _ELSEWHERE.search(said):
             break
         changed = changed or not reads
     return [(words, path, may) for path, (words, may) in found.items()]
