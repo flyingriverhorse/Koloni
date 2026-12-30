@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app.agent import asks_open, candidates_plans, open_folder, plan_document
+from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
@@ -130,6 +131,12 @@ class PlanningMixin:
         run = session.get_one(Run, ctx.run_id)
         others = run.woken or run.users_click or run.task_id or run.plan_turn
         return bool(ctx.root and self._at_work_open(ctx) and run.by_user and not others)
+
+    def _design_waits(self: "AgentRunner", session, ctx: Ctx) -> bool:
+        """Whether a job of this answer is agreed on first, on a card it can still put up: Spec and
+        plan is on, and this is no approved work's answer."""
+        on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
+        return on and self._agree_open(session, ctx) and not plan_work(session, ctx.run_id)
 
     def _by_words(self: "AgentRunner", session, ctx: Ctx) -> bool:
         """Whether agree_first and try_ways, and when to call them, are told in this answer: the

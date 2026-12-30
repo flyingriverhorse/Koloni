@@ -32,6 +32,7 @@ import ctypes
 import fnmatch
 import functools
 import glob
+import itertools
 import os
 import re
 import sys
@@ -57,6 +58,7 @@ from app.shell.commands import (
     only_searches,
     runs_another,
 )
+from app.shell.heredocs import heredocs
 from app.shell.quoting import followed, hidden
 from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
@@ -192,7 +194,7 @@ MOST_GLOBBED = 2_000
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
     r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|pushd|sl|set-location|push-location)"
-    r"(?:\s+(?:-\w+|/d))*\s+([^\s;&|()<>{}]+)"
+    r"(?:\s+(?:-\w+|/d))*\s+((?:\"[^\"$`]*\"|'[^']*'|[^\s;&|()<>{}])+)"
 )
 # A part that takes a folder whole: a recursive copy, read, search, archive, change or delete, a
 # move - of a folder that holds a runtime root, a fact for the judge (`holders`), never a limit:
@@ -428,7 +430,7 @@ def _places_of(
                     known = here is not None or os.path.isabs(path)
                     yield part, word, spelt, os.path.join(here or "", path) if known else None
         if heres[0] is not None and (moved := _CD.match(part)):
-            to = _spellings(moved[1], own)[0].translate(_UNMARKS)
+            to = (_spellings(moved[1], own) or [""])[0].translate(_UNMARKS)
             # (each as a shell reads `..` in it: by its words - `src/..` is the folder itself -, and
             # where it really lands, the link first - POSIX's `cd -P r/..` is the target's parent)
             joined = [os.path.join(here or "", to) for here in heres]
@@ -847,7 +849,8 @@ _TAKES_NO_FILE = re.compile(
 # (nor after an option's plain value; one that may be an option itself, were the first one a value
 # too, is none: `-A -w "-o"`)
 _VALUE_GIVEN = re.compile(
-    r"\s(?:-[sSifLkvIgG]*[Xdwom]|--(?:request|data|write-out|output|max-time))\s+"
+    r"\s(?:-[sSifLkvIgG]*[XdwomHbcuAe]|--(?:request|data|write-out|output|max-time|header|cookie"
+    r"|cookie-jar|user|user-agent|referer))\s+"
     r"(?:\"(?![-@])(?:[^\"$`%]|%\{)*\"|'(?![-@])(?:[^'%]|%\{)*'|[\w./][\w./=:-]*)\s+$"
 )
 # A statement that sets a variable: what is left without it is what it runs.
@@ -905,10 +908,11 @@ def _asked(fetch: str, known: str) -> Iterator[tuple[int, int]]:
     and right after the fetch's name, an option that names no file (`_TAKES_NO_FILE`) or one with
     its value (`_VALUE_GIVEN`: that is looked at itself). None with a `{` or `[`: curl may name the
     files it writes by what they hold (`-o "#1"`)."""
-    address = re.compile(rf"[\"'](?:{known})(?=[/?\"'])[^\s|<>{{}}\[\]]*")
+    address = re.compile(rf"[\"']?(?:{known})(?=[/?\"'])[^\s|<>{{}}\[\]]*")
     # (a `<` or `>` in quotes ends it too: no more is let off)
     stage = fetch[: len(re.split(r"[|&<>]", hidden(fetch))[0])]
-    for found in QUOTED.finditer(stage):
+    # (each quoted text, and each address with no quotes)
+    for found in re.finditer(rf"{QUOTED.pattern}|(?:{known})[\w./?=%-]*", stage):
         start, end = found.span()
         if not address.fullmatch(found[0]) or not (stage[start - 1] + stage[end:][:1]).isspace():
             continue
@@ -922,16 +926,109 @@ def _asked(fetch: str, known: str) -> Iterator[tuple[int, int]]:
 _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 
 
-def _done(line: str) -> str:
-    """A line for the looks at `.koloni`, without the text it only writes: a here-document's body
-    handed to what keeps it as text, unless it runs something in it, a here-string written to a
-    file. shortcut: a script written so and run by the same line is not seen, as in two."""
+# What may take up, in the same line, a text a part of it wrote (`_written_later`): a shell, a
+# group's or a substitution's output; what may stand before a program.
+_TAKES_UP = re.compile(
+    r"(?i)(?<![\w.-])(?:(?:ba|z|da|k)?sh|wsl|pwsh|powershell|cmd|eval|source|exec|xargs|alias)"
+    r"(?:\.exe)?(?![\w./-])|(?:^|[;&|\n])\s*\.\s"
+)
+_GROUPED = re.compile(r"[(){}`]|(?:^|[;&|\n])\s*(?:done|fi|esac)(?![\w-])")
+_LEADS = re.compile(r"\w+=.*|time|env|nohup|command|sudo|nice|timeout|\d+\w?|-\S+")
+
+
+def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Where the here-documents stand that a later part of their line writes as text: `mkdir -p t &&
+    cat > t/a.js <<'EOF'` (one that begins its line: `bodies`, found already). It is a
+    file's content, as a file tool's is; what then runs the file is another matter (the judge is
+    shown this line whole). None where KOLONİ does not follow the line's quotes, or where the line
+    may take the text up itself: a shell in it (`_TAKES_UP`), a group (`_GROUPED`), the file run by
+    its path."""
+    spans: list[tuple[int, int]] = []
+    names: set[str] = set()
+    past = 0  # (a `<<` in another's body is that one's text)
+    for head, at, mark, start, end, quoted in heredocs(line):
+        if at < past:
+            continue
+        past = end
+        read = _blanked(head, [mark])  # (the quotes' readings follow no `<<`)
+        bare = re.sub(r"\d?>&\d|&>", lambda found: "_" * len(found[0]), hidden(read))
+        joins = [(0, 0), *(join.span() for join in re.finditer(r"&&|\|\||;", bare))]
+        first = max(after for _before, after in joins if after <= mark[0])
+        last = min((before for before, _after in joins if before > mark[0]), default=len(head))
+        words = _words(read[first:last].strip())
+        if (
+            words[:1] in (["cat"], ["tee"])
+            and first
+            and followed(read)
+            and not re.search(r"[|&()`]|\\$", bare[first:last])
+            and (quoted or not _RUNS_IN.search(line[start:end]))
+        ):
+            spans.append((start, end))
+            names |= {re.split(r"[\\/>]", word.strip("'\""))[-1] for word in words[1:]}
+    rest, past = "", 0
+    for start, end in sorted([*bodies, *spans]):
+        rest, past = rest + line[past:start], max(past, end)
+    rest = (rest + line[past:]).replace("<<", "  ")
+    if not followed(rest) or _TAKES_UP.search(rest) or _GROUPED.search(QUOTED.sub("", rest)):
+        return []
+    for part in _PARTS.split(rest):
+        led = itertools.dropwhile(_LEADS.fullmatch, _words(part.strip()))
+        if re.split(r"[\\/]", next(led, "").strip("'\""))[-1] in names - {""}:
+            return []
+    return spans
+
+
+# A `cd` to a full path that begins a line; a redirection that writes no file.
+_BEGINS_IN = re.compile(
+    r"(?i)\s*(?:cd|set-location)[ \t]++"
+    r"(?:\"([^\"\n]+)\"[ \t\r]*+|'([^'\n]+)'[ \t\r]*+|([^\"'\n;&|]++))(?:&&|;|\n)\s*"
+)
+_TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*]?>(?:&[12]|\s*/dev/null)(?=[\s;|)]|$)")
+# PowerShell's `$null`: a variable of sh's where the line may set it, or changes folder.
+_TO_NULL = re.compile(r"(?i)(?<!\S)[\d*]?>\s*\$null(?=[\s;|)]|$)")
+_NULL_SET = re.compile(
+    r"(?i)(?<![$\w/])null(?!\w)"
+    r"|(?<![\w.-])(?:cd|chdir|pushd|popd|sl|(?:set|push|pop)-location)(?![\w.-])"
+)
+
+
+def _from_own(line: str, root: Path) -> str:
+    """A line without the `cd`s it begins with into the folder it works in (`root`; `with_cwd`'s,
+    and the agent's own `cd "<its tree>" && ...`), which change nothing; one into a folder below
+    by its path from there: a full path's `\\` would leave the line's quotes unread."""
+    at = ""
+    while found := _BEGINS_IN.match(line):
+        raw = found[1] or found[2] or found[3]
+        path = raw.strip().replace("\\", "/").rstrip("/")
+        folded = path.casefold()
+        top = next((one for one in _tops(root) if f"{folded}/".startswith(f"{one}/")), None)
+        # (a `\\` is sh's escape in a path with `/` - `.\\.` is `..` -, and a letter off Windows)
+        escaped = "\\" in raw and ("/" in raw or sys.platform != "win32" or raw.endswith("\\"))
+        if top is None or escaped:
+            break
+        below = path.split("/")[top.count("/") + 1 :]
+        # (plain folders alone: a shell makes another of `~`, `$x`, `..`; `//` ends in none)
+        if not all(re.fullmatch(r"[\w.-]+", one) and one.strip(".") for one in below):
+            break
+        at, line = f'cd "{"/".join(below)}"; ' if below else "", line[found.end() :]
+    return at + line
+
+
+def _done(line: str, root: Path | None) -> str:
+    """A line for the looks at `.koloni`, read from the folder it works in (`_from_own`), without
+    its redirections to nowhere, and without the text it only writes: a here-document's body
+    handed to what keeps it as text (`_written_later` too), unless it runs something in it, a
+    here-string written to a file. shortcut: a script written so by a part that begins its line,
+    and run by the same line, is not seen, as in two."""
+    line = _TO_NOWHERE.sub(" ", _from_own(line, root) if root else line)
+    line = line if _NULL_SET.search(line) else _TO_NULL.sub(" ", line)
     bodies = [
         (start, end)
         for start, end, quoted in _data_bodies(line)
         if (quoted or not _RUNS_IN.search(line[start:end]))
         and _KEEPS_TEXT.match(line, line.rfind("\n", 0, start - 1) + 1)
     ]
+    bodies += _written_later(line, bodies)
     return _blanked(line, [*bodies, *(found.span() for found in _WRITTEN.finditer(line))])
 
 
@@ -961,13 +1058,29 @@ def _koloni_words(
                 yield part.translate(_UNMARKS), word, landed
 
 
+# git's word on whether it ignores a path: it opens nothing there, and runs nothing of a copy's.
+_CHECKS = re.compile(
+    r"\s*git(?:\.exe)?\s+check-ignore(?:\s+(?:[^\s\"'<>$`()]+|\"[^\"$`]*\"|'[^']*'))+\s*"
+)
+
+
+def _looks(part: str) -> bool:
+    """Whether a part of a line only looks at what it names in a `.koloni`."""
+    return _looks_only(part) or bool(_CHECKS.fullmatch(part))
+
+
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s) does more than look at KOLONİ's own in a `.koloni` (`shut`): a
     part with a word that lands there is no look (`commands._looks_only`: a git at work in a working
-    copy neither), or the line hands on what it read; or, where it names `.koloni` and does more
-    than look, one of those there by a path it builds (`_BUILT_SHUT`: a quoted text of words is
-    none, a commit's message)."""
-    line = _done(line)
+    copy neither), or the line hands on what it read; or, where it names
+    `.koloni` and does more than look, one of those there by a path it builds (`_BUILT_SHUT`: a
+    quoted text of words is none, a commit's message). A look that goes no further is no part of
+    it (`_listed_alone`)."""
+    line = _done(line, root)
+    line = "".join(
+        " " if _looks(one.split("|")[0]) and not _CD.match(one) and _alone(line, one) else one
+        for one in re.split(f"({_CHAIN.pattern})", line)
+    )
     text = as_own(line, root)
     named = re.search(f"(?i){_KOLONI}", _as_read(text))
     if (
@@ -985,7 +1098,7 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
         for part, _w, landed in _koloni_words(line, root, runtime)
         if shut(landed, root or _NOWHERE)
     }
-    return any(not _looks_only(part) for part in parts) or bool(parts) and _hands_on(line)
+    return any(not _looks(part) for part in parts) or bool(parts) and _hands_on(line)
 
 
 # What takes a folder it is handed away, or out: a delete, a move, an archive, a link to it, a loop
@@ -1034,16 +1147,45 @@ def takes_koloni(
     profile (`_is_profile`). A file put into it (`mv a.md .koloni`) is none. `searched`: a search
     or a listing of all of it too. Told the judge (`command_facts.KOLONI_ALL`); a limit where no
     judge is told (`command_facts.takes_whole`)."""
-    line = _done(line)
+    line = _done(line, root)
     if re.search(rf"(?i){_KOLONI}[\\/]*[\"']", _unread_code(as_own(line, root))):
         return True
     root, piped = root or _NOWHERE, _piped_on(line)
     for part, word, landed in _koloni_words(line, root, runtime):
-        if taken_whole(part, word, landed, root, piped):
+        if taken_whole(part, word, landed, root, piped and not _listed_alone(line, part)):
             return True
         if searched and _WHOLE.search(part) and any(map(_all_of, _in_koloni(landed, root))):
             return True
     return False
+
+
+def _listed_alone(line: str, part: str) -> bool:
+    """Whether what a part of a line lists goes no further than its own pipeline of filters,
+    whatever the others pipe (`node a.js | node b.js; ls .koloni`): wherever it stands, plain words
+    between two joins, in a line with no group, no shell (`_GROUPED`, `_TAKES_UP`) and no last word
+    (`; rm $_`) that may take it up."""
+    own = [one for one in _CHAIN.split(line) if part.strip() in one]
+    return bool(own) and all(_alone(line, one) for one in own)
+
+
+def _alone(line: str, piece: str) -> bool:
+    """`_listed_alone` of a whole piece of a line, between two joins."""
+    return (
+        bool(re.fullmatch(r"[\w\s./|-]+", piece))
+        and all(map(_filters, piece.split("|")[1:]))
+        and not _takes_up(line)
+    )
+
+
+@functools.lru_cache(maxsize=8)  # (asked for each part of a line)
+def _takes_up(line: str) -> bool:
+    """Whether a line may take up what a part of it writes past that part's own pipeline."""
+    return bool(
+        any(one.lstrip().startswith("|") for one in line.splitlines())
+        or _TAKES_UP.search(line)
+        or _GROUPED.search(QUOTED.sub("", line))
+        or _LAST_WORD.search(line)
+    )
 
 
 def _all_of(after: list[str]) -> bool:
