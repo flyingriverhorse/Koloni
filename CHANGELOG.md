@@ -104,6 +104,7 @@ How to write an entry (every release looks the same):
 - **Agents**: a file an agent added to git on purpose in a `dist` or `build` folder now goes in with its work, as does a change to a file there that your git tracks. Before, it stayed behind in the agent's worktree ([docs](docs/use/workspace.md#run-the-app)).
 - **Workspace**: a worktree kept after its work went in, because it still held files, is deleted at the next start once your folder has the same files. Before, it stayed for good ([docs](docs/use/workspace.md#put-in-uncommitted)).
 - **Permissions**: when Full auto's judge refuses a command, what KOLONİ saw and the judge's reason are also kept with the call in the chat's record, as for any other refused step. The command's row shows them as before ([docs](docs/use/permissions-judge.md)).
+- **CLIs**: when a Claude Code run Native, in a role that may not write or run commands, tries to open a skill KOLONİ did not give it, the refusal says why and which skills it can open ([docs](docs/tools/skills.md#giving-a-skill-to-roles)).
 
 ### Removed
 
