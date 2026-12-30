@@ -999,11 +999,12 @@ def test_the_worktrees_own_rules_say_what_is_ignored(make_client, wait_run, shop
 
 
 @pytest.mark.parametrize("name", [".env", ".npmrc"])
-def test_an_agents_own_env_alone_is_said_and_a_key_file_still_holds(
+def test_an_agents_own_env_alone_is_said_and_no_ignored_file_holds(
     make_client, wait_run, shop, name
 ):
     """The review of the rule above: an agent asked for a line in the user's .env writes just that
-    - its copy went, and nobody heard of it. Another file of keys is held, as before."""
+    - its copy went, and nobody heard of it. Another file of keys git ignores is said as any such
+    file, and holds nothing back (K325): it reaches no branch."""
     (shop / ".gitignore").write_text(".env\n.npmrc\n", encoding="utf-8")
     git(shop, "commit", "-qam", "ignore")
     (shop / ".npmrc").write_text("the user's\n", encoding="utf-8")
@@ -1015,3 +1016,6 @@ def test_an_agents_own_env_alone_is_said_and_a_key_file_still_holds(
     held = client.get(f"/api/conversations/{cid}").json()["merges"]
     assert (OWN_ENV.format(files=name) in said) == (name == ".env"), said
     assert bool(held) == (name == ".npmrc"), said
+    assert (GIT_IGNORES.format(files=name) in said) == (name == ".npmrc"), said
+    assert not held or [one["path"] for one in held[0]["files"]] == ["lines.txt"]
+    assert name == ".env" or (shop / name).read_text(encoding="utf-8") == "the user's\n"
