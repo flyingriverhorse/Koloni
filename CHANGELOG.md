@@ -110,6 +110,7 @@ How to write an entry (every release looks the same):
 - **Chat**: a test run that was only cut off by its time limit no longer counts as a failed test under an agent's report. A later run of the same tool that passes settles it; without one, the report says "no verdict (it timed out)".
 - **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
 - **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
+- **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
 
 ### Removed
 
