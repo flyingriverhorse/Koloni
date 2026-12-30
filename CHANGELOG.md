@@ -44,6 +44,8 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Agents**: work an agent was sent back to at the very moment it had finished is no longer lost. KOLONİ had put its worktree away while it worked.
+- **Agents**: when you write while a Native agent works on after its answer ended, the new answer can pass your words on to it. Before, it was told there was no such agent. The agent reads them as the Orchestrator's instruction, and where both answers have an agent of one name, the name means the new answer's, also while the older one waits for an answer to its question: that one is named with its id. Where the agent's CLI takes no message at that moment, the answer is told that it is at work ([docs](docs/use/talk-while-agents-work.md#messages-between-agents-reply-leave-now)).
 - **Agents**: when the Orchestrator opens agent after agent for the same task and each fails the same way, KOLONİ counts it, tells the Orchestrator and shows it on its box, as for any repeated failure. Before, each agent's name made it look like a new failure ([docs](docs/agents/step-limits.md)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](docs/agents/roles.md#the-roles)).
