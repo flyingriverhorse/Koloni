@@ -67,7 +67,7 @@ function StepAgent({ agent, up }: { agent: Worker; up: number }) {
 /**
  * What one of a step's agents found, back to the one that mends it: out of its box's side, along beside those between and in
  * at the other's - all to one on one line, how many of them at the box that found them. Those being mended now move, over
- * the rest.
+ * the rest; what is done with is grey, under them.
  */
 function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
   const to = [...new Set(back.map(one => one.to))]
@@ -84,19 +84,25 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
     <>
       <svg className="step-back" aria-hidden>
         {[...lines]
-          .sort((a, b) => Number(a.active) - Number(b.active))
-          .map(({ from, to, active, path, into }) => (
-            <g key={`${from}>${to}`}>
+          .sort((a, b) => Number(a.active) - Number(b.active) || Number(!a.past) - Number(!b.past))
+          .map(({ from, to, active, past, path, into }) => (
+            <g key={`${from}>${to}`} className={past && 'step-back-past'}>
               <path className="step-back-under" d={path} />
               <path className={active ? 'step-back-run' : undefined} d={path} />
               <path className="step-back-tip" d={`M1 ${into}l8 -4v8z`} />
             </g>
           ))}
       </svg>
-      {lines.map(({ from, to, found, out }) => {
-        const words = `finding${found === 1 ? '' : 's'} back to ${team[rowOf(to)].name}`
+      {lines.map(({ from, to, found, past, said: some, out }) => {
+        const said = past ?? some ?? `${found} finding${found === 1 ? '' : 's'}`
+        const words = `${said.slice(`${found} `.length)} back to ${team[rowOf(to)].name}`
         return (
-          <span key={`${from}>${to}`} className="step-back-count" style={{ top: out }} title={`${found} ${words}`}>
+          <span
+            key={`${from}>${to}`}
+            className={`step-back-count${past ? ' edge-arc-past' : ''}`}
+            style={{ top: out }}
+            title={`${found} ${words}`}
+          >
             {found}
             <span className="visually-hidden"> {words}</span>
           </span>

@@ -1,0 +1,114 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, expect, test } from 'vitest'
+import type { Agent } from '../api/types'
+import { finding, handed, mended, notes } from '../canvas/planMap.fixtures'
+import type { ConvState } from '../state/applyEvent'
+import { run } from '../test-fixtures'
+import { Report } from './agentParts'
+import { Found } from './Found'
+
+afterEach(cleanup)
+
+const over = (state: ConvState): ConvState => ({
+  ...state,
+  runs: state.runs.map(one => ({ ...one, status: 'completed' as const })),
+})
+const tester = (state: ConvState): Agent => state.agents.find(one => one.id === 'Tester')!
+/** Each look's lines, as they are read. */
+const lists = () =>
+  screen.getAllByRole('list').map(list =>
+    within(list)
+      .getAllByRole('listitem')
+      .map(one => one.textContent),
+  )
+const chat = (state: ConvState) => render(<Found state={state} agent={tester(state)} short />)
+
+const MENDED = 'x suggestion · mended by Orchestrator'
+// (What is still open is written again at the next look: an earlier one points on.)
+const NEXT = 'x suggestion · see its next look'
+
+test('under its row each look has its own list: what became of it, and once the answer is over what was not said', () => {
+  chat(notes())
+  expect(lists()).toEqual([
+    [MENDED, MENDED, MENDED, NEXT],
+    ['x suggestion', 'x suggestion'],
+  ])
+  expect(screen.getAllByRole('region').map(one => one.getAttribute('aria-label'))).toEqual([
+    'What Tester found, look 1',
+    'What Tester found, look 2',
+  ])
+  cleanup()
+  chat(over(notes()))
+  const unsaid = 'x suggestion · nothing said about it'
+  expect(lists()).toEqual([
+    [MENDED, MENDED, MENDED, NEXT],
+    [unsaid, unsaid],
+  ])
+  cleanup()
+  // An answer its agents' reports woke still works: it may say it yet.
+  const woken = over(notes())
+  chat({ ...woken, runs: [...woken.runs, run('x', 'running', { woken: true, woken_by: 'w' })] })
+  expect(screen.queryByText('nothing said about it')).toBeNull()
+})
+
+test('found again at every look (dosya-31: 10, 9 and 10): only the newest says that nothing was said', () => {
+  const [ten, nine] = [10, 9].map(many => Array.from({ length: many }, () => finding(null, false)))
+  const looks = handed(
+    ['Tester', 'w', 'report', 'x', ten],
+    ['Tester', 'w', 'reply', 'x', nine],
+    ['Tester', 'w', 'reply', 'x', ten],
+  )
+  chat(over(notes(undefined, { channelMessages: looks })))
+  expect(lists().map(one => [...new Set(one)])).toEqual([[NEXT], [NEXT], ['x suggestion · nothing said about it']])
+  expect(screen.getAllByRole('button', { name: /^Show \d more$/ })).toHaveLength(3)
+  cleanup()
+  // Gone on with in a later answer, where it looked again.
+  const state = over(notes())
+  chat({ ...state, agents: [...state.agents, { ...tester(state), id: 'Tester b', continues_id: 'Tester' }] })
+  expect(lists()[1]).toEqual([NEXT, NEXT])
+})
+
+test('why one is left, who else mended one, and more than five lines behind a button', () => {
+  const left = (why: string | null) => ({ ...finding(), became: 'left' as const, by: null, why })
+  const found = [
+    mended(finding(), 'Coder 2'),
+    left('You decide.'),
+    left(null),
+    finding(),
+    finding(),
+    finding(),
+    finding(),
+  ]
+  const state = notes(undefined, { channelMessages: handed(['Tester', 'w', 'report', 'Seven.', found]) })
+  chat(state)
+  expect(lists()).toEqual([['x mended by Coder 2', 'x left: You decide.', 'x left', 'x ', 'x ']])
+  fireEvent.click(screen.getByRole('button', { name: 'Show 2 more', expanded: false }))
+  expect(lists()[0]).toHaveLength(7)
+  fireEvent.click(screen.getByRole('button', { name: 'Show less', expanded: true }))
+  expect(lists()[0]).toHaveLength(5)
+})
+
+test('a later look that found nothing is said; one that never found anything has no list', () => {
+  const looks = (...rows: ReturnType<typeof finding>[][]) =>
+    notes(undefined, {
+      channelMessages: handed(
+        ...rows.map(one => ['Tester', 'w', 'report', 'x', one] as const).map(one => [...one] as never),
+      ),
+    })
+  chat(looks([mended()], []))
+  expect(screen.getByRole('region', { name: 'What Tester found, look 2' })).toHaveTextContent('Found nothing')
+  cleanup()
+  const { container } = chat(looks([]))
+  expect(container).toBeEmptyDOMElement()
+})
+
+test('its panel says the same of each, with its kind and its role; one of an older chat says nothing of what was not said', () => {
+  const state = over(notes())
+  render(<Report state={state} agent={{ ...tester(state), report: 'Two more.' }} />)
+  expect(lists()[0][0]).toBe('x (code, suggestion) → no role named · mended by Orchestrator')
+  expect(lists()[1]).toEqual(Array(2).fill('x (code, suggestion) → no role named · nothing said about it'))
+  cleanup()
+  const old = { ...state, channelMessages: [] }
+  render(<Report state={old} agent={{ ...tester(state), report: 'Two more.' }} />)
+  expect(lists()).toEqual([Array(2).fill('x (code, suggestion) → no role named')])
+})

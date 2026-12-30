@@ -100,19 +100,20 @@ Orchestrator's answer may end while the Coder works. You can go on writing; the 
     Code, Codex or Copilot you added runs **Native**, on [its own check](../models/setup-cli.md#how-it-runs) instead.
     Neither is a wall: see [Permission levels](../use/permissions.md).
 
-## 5. Look at the work and merge it { #5-answer-the-cards }
+## 5. Look at the work and put it in { #5-answer-the-cards }
 
-When the Coder is done, a card comes in the chat: **Merge koloni/coder-… into main?** Click a file on it to see its diff.
+When the Coder is done, a card comes in the chat: **Put README.md into your folder?** Press **Look at it** to see what is in it.
 
-![The chat after the first piece of work: the card Merge koloni/coder-… into main? with README.md's diff open, and Merge and Discard](../images/first-merge.png)
+![The chat after the first piece of work: the card Put README.md into your folder? with the file's lines open, and Look at it, Put it in and Throw it away](../images/first-merge.png)
 
 *The Coder's work on its card, the README's diff open.*
 
-- **Merge** brings the work into your folder as one commit. Nothing is pushed.
-- **Discard** deletes the branch.
+- **Put it in** brings the work into your folder, as one git commit. Nothing is pushed.
+- **Throw it away** deletes it.
 - Or write what should be different, and the Orchestrator sends the Coder on.
 
-Your first piece of work is done. Changed your mind? Say "take that back", and the Orchestrator reverts the commit.
+Your first piece of work is done. The answer ends with what came of it: "README.md went into your folder. Coder wrote it: 1
+new file, 7 lines.", with **Open**. Changed your mind? **Undo** takes it out of your folder again.
 
 ??? note "If no such card comes"
 

@@ -340,8 +340,8 @@ function WorkingLine({ data, said, sign }: { data: AgentData; said: string; sign
 function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   const tone = toneOf(data.status)
   const name = data.name || data.role
-  // Provider and model; with neither on record it says so rather than nothing.
-  const where = ranOn(data.provider, data.modelId, data.modelFrom) || 'model unknown'
+  // Provider and model; nothing with neither on record.
+  const where = ranOn(data.provider, data.modelId, data.modelFrom)
   const said = statusWords(data)
   const did = didOf(data).join(' · ')
   return (
@@ -352,9 +352,9 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
           <Robot size={13} />
         </span>
         {/* Its name read in full; where it runs gives way first. */}
-        <span className="node-names" title={`${name} · ${where}`}>
+        <span className="node-names" title={[name, where].filter(Boolean).join(' · ')}>
           <span className="node-title">{name}</span>
-          <span className="node-where"> · {where}</span>
+          {where && <span className="node-where"> · {where}</span>}
         </span>
         <StopAndMessage agentId={id.replace(/^agent:/, '')} name={name} />
         <OpenWindow id={id} name={name} />

@@ -22,7 +22,7 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   // (the Coder stays at work a while after each of its two writes)
   test.setTimeout(90_000)
   const LINES = path.join(root, 'lines.txt')
-  const cid = await openFreshConversation(page, { root })
+  await openFreshConversation(page, { root })
   const chat = page.getByRole('region', { name: 'Chat' })
   await page.getByLabel('Message', { exact: true }).fill('a clash in lines.txt')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -35,12 +35,11 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   writeFileSync(LINES, text(NUMBERS.map(line => (line === 'six' ? 'SIX-user' : line))))
 
   // One card: its branch and its two files (the change and the Coder's test).
-  const branch = await branchOf(page, cid, 'Coder')
-  await expect(chat.getByText(`Merge ${branch} into main? · 2 files`)).toBeVisible({ timeout: 30_000 })
+  await expect(chat.getByText('Put 2 files into your folder?').last()).toBeVisible({ timeout: 30_000 })
   // Merge: your change is in the way - nothing is merged, and the card says why and what to do.
   // (the card may say so before the click: its refusal is waited for, or the commit below is there first)
   const refused = page.waitForResponse(answer => answer.url().endsWith('/approve') && answer.status() === 409)
-  await chat.getByRole('button', { name: 'Merge', exact: true }).click()
+  await chat.getByRole('button', { name: 'Put it in', exact: true }).click()
   await refused
   await expect(chat.getByText('Your folder has changes that are not committed: lines.txt')).toBeVisible({
     timeout: 15_000,
@@ -51,14 +50,22 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   // Committed by the user: back at the window the card knows (K60), and Merge brings the branch in beside it.
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
   git('commit', '-q', '-am', 'mine')
-  const merge = chat.getByRole('button', { name: 'Merge', exact: true })
+  const merge = chat.getByRole('button', { name: 'Put it in', exact: true })
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   // (at most one look in 10 s a card: this one comes by itself as they are over)
-  await expect(chat.getByRole('note', { name: 'Not merged yet' })).toHaveCount(0, { timeout: 30_000 })
+  await expect(chat.getByRole('note', { name: 'It cannot go in yet' })).toHaveCount(0, { timeout: 30_000 })
   await merge.click()
-  await expect(chat.getByText(`Merge ${branch} into main?`)).toHaveCount(0, { timeout: 15_000 })
+  await expect(chat.getByText('Put 2 files into your folder?')).toHaveCount(0, { timeout: 15_000 })
   await expect
     .poll(() => readFileSync(LINES, 'utf8'))
     .toBe(text(NUMBERS.map(line => ({ two: 'TWO-agent', six: 'SIX-user' })[line] ?? line)))
   expect(readFileSync(path.join(root, 'test_lines.py'), 'utf8')).toContain("assert 'TWO-agent' in said")
+
+  // The answer ends with where the work is. Undo makes a commit that reverts it: the files are as they were before.
+  const line = chat.getByRole('group', { name: 'What Coder made' })
+  await expect(line).toContainText('2 files went into your folder. Coder changed them: 1 new file, 1 changed file')
+  await line.getByRole('button', { name: 'Undo' }).click()
+  await expect(line).toContainText('Undone: 2 files were put back as they were before.', { timeout: 15_000 })
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: root, encoding: 'utf8' }).trim()).toMatch(/^Revert "/)
+  expect(readFileSync(path.join(root, 'lines.txt'), 'utf8')).not.toContain('TWO-agent')
 })

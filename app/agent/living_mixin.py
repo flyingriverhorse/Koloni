@@ -21,7 +21,13 @@ from sqlalchemy import and_, exists, func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
-from app.agent import answers_out, candidates_plans, chat_candidates, secret_cards
+from app.agent import (
+    answers_out,
+    candidates_plans,
+    chat_candidates,
+    findings_marked,
+    secret_cards,
+)
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of, plan_waits, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
@@ -710,12 +716,12 @@ class LivingMixin:
             return []
         return [who_line(lead.name, lead.role, *facts[lead.agent_id], CAN["later"])]
 
-    def _framed_as(self: "AgentRunner", sender: str, name: str) -> str:
-        """How an earlier answer's agent's note is framed for the Orchestrator that reads it: its
+    def _framed(self: "AgentRunner", said: str, sender: str, name: str) -> str:
+        """An earlier answer's agent's note as the Orchestrator reads it, framed as data: its
         report - or, from one still at work (`_to_lead_later`), its message, never read as done."""
-        return (
-            f"message from {name}, still at work" if self._lives_on(sender) else f"report of {name}"
-        )
+        still = self._lives_on(sender)
+        what = f"message from {name}, still at work" if still else f"report of {name}"
+        return findings_marked.framed(said, what, name)
 
     def _to_lead_later(self: "AgentRunner", ctx: Ctx, lead: Ctx, body: str, files: list) -> str:
         """Leave the message for the Orchestrator as a report is left (`_waiting_notes`), on the

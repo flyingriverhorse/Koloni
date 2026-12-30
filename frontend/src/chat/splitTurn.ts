@@ -10,7 +10,14 @@ export type Piece = { key: string; node: ReactNode; folds: boolean; calls?: Tool
 export type Group = { message: Message; pieces: Piece[] }
 
 /** The tools that only write a sentence down: a step with none but these is still its answer (`KEEPS`, app/agent/rooms_mixin.py). */
-export const KEEPS = new Set(['post_note', 'remember', 'note_decision', 'note_model', 'suggest_preference'])
+export const KEEPS = new Set([
+  'post_note',
+  'remember',
+  'note_decision',
+  'note_model',
+  'suggest_preference',
+  'mark_findings',
+])
 
 const onlyKeeps = (message: Message, calls: ToolCall[]) =>
   message.role === 'assistant' && calls.length > 0 && calls.every(call => KEEPS.has(call.name))

@@ -68,8 +68,8 @@ KOLONİ does not check that a step you left out was not done: look at what chang
 
 <a id="while-the-card-waits"></a>
 You can still write while the card waits. A yes [starts the work](#approve-in-words). An answer that brings no new plan and changes nothing leaves it as it is: the card moves
-under that answer, and you approve it there. A new plan, or work done since, takes its place: the old card says "This plan was not
-decided", and what you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
+under that answer, and you approve it there. A new plan takes its place: the old card says so, and asks
+nothing more. After work done since, it says "This plan was not decided", and can only be rejected. What you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
 
 ### Approve in your own words { #approve-in-words }
 

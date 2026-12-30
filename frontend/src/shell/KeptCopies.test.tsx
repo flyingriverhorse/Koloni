@@ -15,7 +15,7 @@ afterEach(() => {
   resetStoreForTests()
 })
 
-const DISCARD = 'Discard Fix the login'
+const DISCARD = 'Throw away Fix the login'
 const sizes = { db_mb: 1, backups_mb: 0, copies_mb: 30, logs_mb: 0 }
 const kept = (n: number, mb: number | null): Storage => ({
   ...sizes,
@@ -60,16 +60,16 @@ test('Discard asks first, then discards that copy as its card does and counts ag
   await userEvent.click(screen.getByRole('button', { name: 'Keep it' }))
   expect(discarded).not.toHaveBeenCalled()
   await userEvent.click(discards[1])
-  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Throw it away' }))
   await waitFor(() => expect(onChanged).toHaveBeenCalled())
   expect(discarded).toHaveBeenCalledWith('/merges/m1/reject')
 })
 
-test('a Discard that fails says why', async () => {
+test('a Throw it away that fails says why', async () => {
   vi.spyOn(api, 'post').mockRejectedValue(new Error('nothing of these changes can be decided like this'))
   render(<KeptCopies storage={kept(1, 3)} onChanged={async () => null} />)
   await userEvent.click(screen.getByRole('button', { name: DISCARD }))
-  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Throw it away' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('nothing of these changes can be decided')
 })
 
@@ -90,43 +90,43 @@ test('Open chat goes to its chat, where its card is: on the canvas, Settings clo
   window.removeEventListener(OPEN_CANVAS, canvas)
 })
 
-test('Discard all asks once with how many, the focus on the no, and sends the ones in the list as it was pressed', async () => {
+test('Throw all away asks once with how many, the focus on the no, and sends the ones in the list as it was pressed', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({ discarded: 2, left: [] })
   const onChanged = vi.fn().mockResolvedValue(null)
   const { rerender } = render(<KeptCopies storage={kept(2, 3)} onChanged={onChanged} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Discard all' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Throw all away' }))
   const asked = screen.getByRole('alertdialog')
   expect(asked).toHaveTextContent('Delete all 2 copies for good? What they hold is not in the project')
   expect(asked).toHaveTextContent('cannot be brought back')
   expect(within(asked).getByRole('button', { name: 'Keep them' })).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(post).not.toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: 'Discard all' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Throw all away' }))
   // (one that comes while it asks is not among them)
   rerender(<KeptCopies storage={kept(3, 4)} onChanged={onChanged} />)
   await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete them' }))
   expect(post.mock.calls).toEqual([['/merges/discard-all', { merge_ids: ['m0', 'm1'] }]])
   await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
-  expect(await screen.findByRole('status')).toHaveTextContent('2 copies discarded.')
+  expect(await screen.findByRole('status')).toHaveTextContent('2 copies deleted.')
   // None left: it is still said, with nothing to press.
   rerender(<KeptCopies storage={kept(0, 0)} onChanged={onChanged} />)
-  expect(screen.getByRole('status')).toHaveTextContent('2 copies discarded.')
+  expect(screen.getByRole('status')).toHaveTextContent('2 copies deleted.')
   expect(screen.queryByRole('button')).toBeNull()
 })
 
-test('while Discard all works the page says so', async () => {
+test('while Throw all away works the page says so', async () => {
   let done = (_: object) => {}
   vi.spyOn(api, 'post').mockReturnValue(new Promise(resolve => (done = resolve)) as never)
   render(<KeptCopies storage={kept(3, 3)} onChanged={async () => null} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Discard all' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Throw all away' }))
   await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete them' }))
-  expect(screen.getByRole('status')).toHaveTextContent('Discarding 3 copies. This can take a while.')
-  expect(screen.getByRole('button', { name: 'Discarding…' })).toHaveFocus()
+  expect(screen.getByRole('status')).toHaveTextContent('Deleting 3 copies. This can take a while.')
+  expect(screen.getByRole('button', { name: 'Deleting…' })).toHaveFocus()
   done({ discarded: 3, left: [] })
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('3 copies discarded.'))
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('3 copies deleted.'))
 })
 
-test('Discard all: how many are left is said, each reason once; one that fails whole says why; one copy has no Discard all', async () => {
+test('Throw all away: how many are left is said, each reason once; one that fails whole says why; one copy has no Throw all away', async () => {
   const why = 'Coder is at work again: its work waits until it is done'
   const left = [
     { merge_id: 'm0', why },
@@ -136,14 +136,14 @@ test('Discard all: how many are left is said, each reason once; one that fails w
   const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ discarded: 1, left })
   const { rerender } = render(<KeptCopies storage={kept(4, 3)} onChanged={async () => null} />)
   const all = async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Discard all' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Throw all away' }))
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete them' }))
   }
   await all()
-  expect(await screen.findByRole('status')).toHaveTextContent(`1 copy discarded. 3 left: ${why}; its branch moved.`)
+  expect(await screen.findByRole('status')).toHaveTextContent(`1 copy deleted. 3 left: ${why}; its branch moved.`)
   post.mockRejectedValueOnce(new Error('KOLONİ does not answer'))
   await all()
   expect(await screen.findByRole('alert')).toHaveTextContent('KOLONİ does not answer')
   rerender(<KeptCopies storage={kept(1, 3)} onChanged={async () => null} />)
-  expect(screen.queryByRole('button', { name: 'Discard all' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Throw all away' })).toBeNull()
 })

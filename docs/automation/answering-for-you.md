@@ -34,8 +34,8 @@ In a [Full access](../use/permissions.md#full-access) chat, the rest of such an 
 
 ## What always waits for you
 
-At either choice: a secret an agent asks for, the plan of **Plan first**, and your own **Merge**, **Take in** and
-**Discard** on a card. (The Orchestrator may take work in [by itself](../use/permissions.md#sub-agents).) **Stop** is always
+At either choice: a secret an agent asks for, the plan of **Plan first**, and your own **Put it in** and
+**Throw it away** on a card. (The Orchestrator may take work in [by itself](../use/permissions.md#sub-agents).) **Stop** is always
 yours. The full list is under [What still waits on a card](../use/permissions.md#the-cards).
 
 A command, a file change, a web request, an MCP tool or a skill never waits on a card: Full auto's judge decides.

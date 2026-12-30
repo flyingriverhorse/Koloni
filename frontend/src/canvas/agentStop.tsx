@@ -58,7 +58,7 @@ export function StopAndMessage({ agentId, name, panel = false }: { agentId: stri
           type="button"
           className={style}
           aria-label={`Stop ${name}`}
-          title={`Stop ${name}: its work so far is kept for your Take in`}
+          title={`Stop ${name}: its work so far is kept on its card`}
           disabled={busy}
           onClick={event => {
             event.stopPropagation()

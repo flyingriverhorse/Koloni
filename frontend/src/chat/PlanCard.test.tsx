@@ -55,7 +55,8 @@ test('a plan the user’s own words changed stands open on its card: nobody saw 
       plan_turn: true,
       plan: { ...proposed().plan!, text: '1. read only', status: 'approved', changed },
     })
-  const { rerender } = render(<PlanCard run={approved(true)} onDecide={vi.fn()} />)
+  // (a newer plan after it takes nothing of that away)
+  const { rerender } = render(<PlanCard run={approved(true)} replaced onDecide={vi.fn()} />)
   expect(screen.getByText('read only').closest('details')).toBeNull()
   expect(screen.getByRole('note')).toHaveTextContent('Plan approved with the change you wrote')
   expect(screen.queryByRole('button')).not.toBeInTheDocument()

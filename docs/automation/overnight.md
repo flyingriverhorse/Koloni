@@ -66,6 +66,6 @@ More: [What stops an agent](../agents/step-limits.md).
 
 1. Read the Orchestrator's last answer: what was done, and what waits.
 2. Open [Work](../use/ready.md): what waits for you is first, then **Decided for you** with **OK** and **Change**.
-3. Work that nobody took in waits there on its card, **Merge koloni/coder-3f2a91 into main?**: press **Merge** or **Discard**.
+3. Work that nobody took in waits there on its card, **Put checkout.py into your folder?**: press **Put it in** or **Throw it away**.
 
 With notifications on, your desktop tells you when an agent you were not looking at finished.

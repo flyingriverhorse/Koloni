@@ -15,6 +15,8 @@ interface Props {
   run: Run
   /** A later turn has started since: it can only be turned down (the server says the same). */
   stale?: boolean
+  /** A later turn made a plan: this one is past, nothing is asked. */
+  replaced?: boolean
   /** An answer after it is being written: the plan may go on waiting under that one. */
   meanwhile?: boolean
   /** It stands without its answer (Work): the card holds the plan's text itself, in a part that scrolls. */
@@ -74,16 +76,32 @@ function Alone({ plan, steps }: { plan: Plan; steps: Steps | null }) {
 const approvedLine = (plan: Plan) =>
   `${plan.design ? 'Design' : 'Plan'} approved${plan.changed ? ' with the change you wrote' : ''}: its work starts as a new answer.`
 
-/** A plan that was decided, on record: approved, or rejected with why. */
-const decided = (plan: Plan, children: ReactNode) => (
+/** A plan nothing is asked of any more: what became of it, whose it was, and its text. */
+const past = (said: string, plan: Plan, children: ReactNode) => (
   <div role="note" className="muted cmd-approval-note">
-    {plan.status === 'approved'
-      ? approvedLine(plan)
-      : `${plan.design ? 'Design' : 'Plan'} rejected${plan.why ? `: ${plan.why}` : '.'}`}
+    {said}
     <div className="mono">{plannedBy(plan)}</div>
     {children}
   </div>
 )
+
+/** A plan that was decided, on record: approved, or rejected with why. */
+const decided = (plan: Plan, children: ReactNode) => {
+  const said =
+    plan.status === 'approved'
+      ? approvedLine(plan)
+      : `${plan.design ? 'Design' : 'Plan'} rejected${plan.why ? `: ${plan.why}` : '.'}`
+  if (!plan.changed) return past(said, plan, children)
+  // (Changed by the user's own words, as the Orchestrator wrote it: seen here first, so it stands open.)
+  return (
+    <>
+      <div className="msg msg-assistant markdown">
+        <PlanText waits>{plan.text}</PlanText>
+      </div>
+      {past(said, plan, null)}
+    </>
+  )
+}
 
 /** Not to be chosen from while an answer writes: its messages come under the card and make it anew. The line there then. */
 function whileWriting(run: Run, plan: NonNullable<Run['plan']>, meanwhile: boolean) {
@@ -95,7 +113,7 @@ function whileWriting(run: Run, plan: NonNullable<Run['plan']>, meanwhile: boole
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
  * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
-export function PlanCard({ run, stale = false, meanwhile = false, alone = false, chat, openChat, onDecide }: Props) {
+export function PlanCard({ run, stale, replaced, meanwhile = false, alone = false, chat, openChat, onDecide }: Props) {
   const plan = run.plan
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
@@ -108,17 +126,9 @@ export function PlanCard({ run, stale = false, meanwhile = false, alone = false,
   }
   // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
   const own = !run.plan_turn
-  // (Changed by the user's own words, as the Orchestrator wrote it: seen here first, so it stands open.)
-  if (plan.changed)
-    return (
-      <>
-        <div className="msg msg-assistant markdown">
-          <PlanText waits>{plan.text}</PlanText>
-        </div>
-        {decided(plan, null)}
-      </>
-    )
-  if (plan.status !== 'proposed') return decided(plan, own && whole(plan))
+  const text = own && whole(plan)
+  if (plan.status !== 'proposed') return decided(plan, text)
+  if (replaced) return past(`A newer one took this ${nameOf(plan)}’s place.`, plan, text)
   const waits = whileWriting(run, plan, meanwhile)
   if (waits)
     return (

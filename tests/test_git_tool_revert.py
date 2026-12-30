@@ -136,7 +136,7 @@ def test_a_revert_of_a_commit_outside_head_s_history_is_refused(repo, tmp_path, 
     run(repo, "switch", "-q", "main")
     asked = other if sha == "other" else sha
     before = head(repo)
-    with pytest.raises(git.Refused, match="is not a commit of this branch's history"):
+    with pytest.raises(git.Refused, match="is not in the history of the branch you are on"):
         git.revert(repo, asked, tmp_path / "no-hooks")
     assert head(repo) == before and run(repo, "status", "--porcelain") == ""
 
@@ -220,6 +220,30 @@ def test_a_revert_brings_a_file_back_into_a_real_folder(repo, tmp_path):  # noqa
     assert (repo / "d" / "mine.txt").read_bytes() == b"mine"
 
 
+@pytest.mark.parametrize("asked", ["", "true"], ids=["git's own way", "the user's config"])
+def test_a_file_comes_back_in_its_own_folder_not_where_that_was_renamed_to(
+    repo,  # noqa: F811
+    tmp_path,
+    asked,
+):
+    """A review's: git puts it into the folder's new name, over the user's file that it ignores."""
+    (repo / "src").mkdir()
+    for name in ("src/a.txt", "src/b.txt", "src/c.txt"):
+        made(repo, name, f"{name}\n" * 9, f"Add {name}")
+    run(repo, "rm", "-q", "src/c.txt")
+    run(repo, "commit", "-q", "-m", "Remove c")
+    sha = head(repo)
+    run(repo, "mv", "src", "lib")
+    run(repo, "commit", "-q", "-m", "src is lib now")
+    made(repo, ".gitignore", "lib/c.txt\n", "Ignore")
+    (repo / "lib" / "c.txt").write_bytes(b"mine\n")
+    if asked:
+        run(repo, "config", "merge.directoryRenames", asked)
+    git.revert(repo, sha, tmp_path / "no-hooks")
+    assert (repo / "lib" / "c.txt").read_bytes() == b"mine\n"
+    assert run(repo, "ls-files", "src", "lib/c.txt") == "src/c.txt"
+
+
 def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F811
     run(repo, "switch", "-q", "-c", "side")
     made(repo, "side.txt", "side\n", "on side")
@@ -228,6 +252,26 @@ def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F8
     run(repo, "merge", "-q", "--no-ff", "--no-edit", "side")
     with pytest.raises(git.Refused, match="merge commit"):
         git.revert(repo, head(repo), tmp_path / "no-hooks")
+
+
+def test_the_user_s_undo_takes_a_merge_commit_out_as_well(repo, tmp_path):  # noqa: F811
+    """What the merge brought goes, what was on the branch it went into stays - and the user's
+    uncommitted work in a file it brought is seen (a merge's own diff names no file)."""
+    run(repo, "switch", "-q", "-c", "side")
+    made(repo, "side.txt", "side\n", "on side")
+    run(repo, "switch", "-q", "main")
+    made(repo, "main.txt", "main\n", "on main")
+    run(repo, "merge", "-q", "--no-ff", "--no-edit", "side")
+    merge = head(repo)
+    (repo / "side.txt").write_bytes(b"mine\n")
+    with pytest.raises(git.Refused) as said:
+        git.revert(repo, merge, tmp_path / "no-hooks", merges=True)
+    assert str(said.value) == control.YOURS_IN_IT.format(files="side.txt")
+    assert head(repo) == merge and (repo / "side.txt").read_bytes() == b"mine\n"
+    run(repo, "checkout", "-q", "--", "side.txt")
+    git.revert(repo, merge, tmp_path / "no-hooks", merges=True)
+    assert run(repo, "rev-parse", "HEAD~1") == merge
+    assert not (repo / "side.txt").exists() and (repo / "main.txt").exists()
 
 
 def test_a_revert_runs_as_a_commit_does(make_client, wait_run, repo):  # noqa: F811
@@ -321,5 +365,5 @@ def test_a_revert_refused_before_anyone_is_asked_makes_no_card(make_client, wait
         make_client, repo, acts({"action": "revert", "sha": "0000000"}), permission_mode="full_auto"
     )
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert "is not a commit of this branch's history" in told(model, 1)
+    assert "is not in the history of the branch you are on" in told(model, 1)
     assert commands(client) == []

@@ -1,7 +1,8 @@
 /**
  * Where each line's 💬 count sits (the owner's, 10 Dec: three counts round two agents one under the other sat on each
- * other in the gap between the columns). A pure function of the lines - their corners and where each would sit -, and a
- * small board the lines put themselves on as they are drawn, from which each reads its place.
+ * other in the gap between the columns) - and, on a map of steps, what its findings lines say. A pure function of the
+ * lines - their corners and where each would sit -, and a small board the lines put themselves on as they are drawn, from
+ * which each reads its place.
  */
 
 export type Pt = { x: number; y: number }
@@ -89,29 +90,53 @@ function sOf(points: Pt[], p: Pt): number {
   return best
 }
 
-type Box = Pt & { width: number; height: number }
+/** By its middle. */
+export type Box = Pt & { width: number; height: number }
 const meets = (a: Box, b: Box) =>
   Math.abs(a.x - b.x) < (a.width + b.width) / 2 + GAP && Math.abs(a.y - b.y) < (a.height + b.height) / 2 + GAP
 
+/** The places on a line a few px apart, the nearest to where its count would sit first. */
+function spotsOf({ points, at }: ChipLine): Pt[] {
+  const [long, s0] = [lengthOf(points), sOf(points, at)]
+  return Array.from({ length: Math.floor(long / STEP) + 1 }, (_, step) => [s0 - step * STEP, s0 + step * STEP])
+    .flat()
+    .filter(s => s >= 0 && s <= long)
+    .map(s => along(points, s))
+}
+
+const legsOf = (points: Pt[]): Box[] =>
+  points.slice(1).map((to, i) => ({
+    x: (points[i].x + to.x) / 2,
+    y: (points[i].y + to.y) / 2,
+    width: Math.abs(to.x - points[i].x),
+    height: Math.abs(to.y - points[i].y),
+  }))
+
 /**
- * Each line's count, by its id: where it would sit, unless a count placed before it (by id, so the same lines give the
- * same places in any order) is within a few px of it - then it slides along its own line to the nearest free place, the
- * nearer side first; where its line has none, it stays where it would sit.
+ * Each line's count, by its id: where it would sit, unless one placed before it or one of `boxes` is within a few px of
+ * it - then it slides along its own line to the nearest free place, first where it runs by itself; where its line has
+ * none, it stays where it would sit. The line with the least room beside the boxes first (then by id): the same lines give
+ * the same places in any order.
  */
-export function chipPlaces(lines: ChipLine[]): Record<string, Pt> {
-  const placed: Box[] = []
+export function chipPlaces(lines: ChipLine[], boxes: Box[] = []): Record<string, Pt> {
+  const taken = [...boxes]
+  const legs: Box[] = []
   const out: Record<string, Pt> = {}
-  for (const line of [...lines].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
-    const [long, s0] = [lengthOf(line.points), sOf(line.points, line.at)]
-    const free = (p: Pt) => !placed.some(box => meets(box, { ...p, width: line.width, height: line.height }))
+  const all = lines.map(line => {
+    const clearOf = (others: Box[]) => (p: Pt) =>
+      !others.some(box => meets(box, { ...p, width: line.width, height: line.height }))
+    return { line, clearOf, spots: spotsOf(line).filter(clearOf(boxes)) }
+  })
+  all.sort((a, b) => a.spots.length - b.spots.length || (a.line.id < b.line.id ? -1 : 1))
+  for (const { line, clearOf, spots } of all) {
     let at = line.at
-    for (let step = 0; !free(at) && step * STEP <= long; step++) {
-      const ways = [s0 - step * STEP, s0 + step * STEP].filter(s => s >= 0 && s <= long)
-      const found = ways.map(s => along(line.points, s)).find(free)
-      if (found) at = found
+    if (!clearOf(taken)(at)) {
+      const free = spots.filter(clearOf(taken))
+      at = free.find(clearOf(legs)) ?? free[0] ?? at
     }
-    out[line.id] = free(at) ? at : line.at
-    placed.push({ ...out[line.id], width: line.width, height: line.height })
+    out[line.id] = at
+    taken.push({ ...at, width: line.width, height: line.height })
+    legs.push(...legsOf(line.points))
   }
   return out
 }
@@ -122,6 +147,7 @@ export function chipPlaces(lines: ChipLine[]): Record<string, Pt> {
  */
 export class ChipBoard {
   private lines = new Map<string, ChipLine>()
+  private boxes: Box[] = []
   private places: Record<string, Pt> = {}
   private told = new Set<() => void>()
 
@@ -129,6 +155,13 @@ export class ChipBoard {
     const was = this.lines.get(line.id)
     if (was && JSON.stringify(was) === JSON.stringify(line)) return
     this.lines.set(line.id, line)
+    this.settle()
+  }
+
+  /** The boxes none may cover. */
+  stand(boxes: Box[]) {
+    if (JSON.stringify(boxes) === JSON.stringify(this.boxes)) return
+    this.boxes = boxes
     this.settle()
   }
 
@@ -146,7 +179,7 @@ export class ChipBoard {
   }
 
   private settle() {
-    const next = chipPlaces([...this.lines.values()])
+    const next = chipPlaces([...this.lines.values()], this.boxes)
     // (A place that did not move keeps its object: a count reads no change for it.)
     for (const [id, p] of Object.entries(next)) {
       const was = this.places[id]

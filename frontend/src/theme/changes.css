@@ -283,3 +283,16 @@
   border-top: 1px solid var(--border);
   overflow-x: auto;
 }
+
+/* An agent's work that came into the project, in one line under the answer that brought it (ResultLine). */
+.result-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.result-files {
+  margin: 0;
+  padding-left: 18px;
+}

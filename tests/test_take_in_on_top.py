@@ -531,7 +531,7 @@ def test_a_second_agents_work_on_the_same_file_is_refused_and_told_whose(
     assert result_of(model, "t1").startswith("PUT IN")
     assert "lines.txt changed in the project's folder" in result_of(model, "t2")
     told = result_of(model, "t3")
-    assert "Coder's Take in is in your folder, not committed" in told
+    assert "Coder's work is in your folder, not committed" in told
     waits = [names[m["agent_id"]] for m in snap["merges"] if m["status"] == "kept"]
     assert waits == ["Coder 2"]
 
