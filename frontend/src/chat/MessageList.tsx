@@ -1055,7 +1055,6 @@ export function MessageList({
           ),
         }
     }
-    if (message.role === 'landed' && saidInFull(state, message.run_id)) return null
     if (KOLONI_LINES.has(message.role)) {
       const leads = TAKEN_AS_YES.test(message.content)
       return {
@@ -1086,7 +1085,8 @@ export function MessageList({
   /** Where the topic changes, its line; then what the message says. */
   const bodyOf = (message: Message, run: Run | undefined, count: number): Piece[] => {
     const divider = dividers.get(message.id)
-    const body = messageBody(message, run, count)
+    const inFull = message.role === 'landed' && saidInFull(state, message.run_id)
+    const body = inFull ? null : messageBody(message, run, count)
     const line = (
       <div role="separator" className="topic-divider">
         <span>{divider}</span>
