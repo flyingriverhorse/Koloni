@@ -233,8 +233,8 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 
 Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
 when you come back to KOLONİ's window, so a commit you made in a terminal takes the line off the card. It also
-looks again when another agent's work goes into the project, which may now be in its way. What the card leaves out, where
-the branch is and what the buttons do with it, is behind its ⓘ.
+looks again when another agent's work goes into the project, which may now be in its way, or is taken
+back out with **Undo**. What the card leaves out, where the branch is and what the buttons do with it, is behind its ⓘ.
 
 | The card says | What to do |
 |---|---|

@@ -237,8 +237,9 @@ class OnTopMixin:
         task.add_done_callback(self._telling.discard)
 
     def others_looked_at(self: "AgentRunner", merge_id: str, project_id: str, root: Path) -> None:
-        """A card's work went into the project: the other cards waiting there, as git has them now -
-        it may be in their way, and the user would learn it only on pressing Merge."""
+        """A card's work went into the project, or came back out: the other cards waiting there, as
+        git has them now - it may be in their way, or no more, and the user would learn it only on
+        pressing Merge."""
         with self._factory() as session:
             others = session.scalars(
                 select(Merge.id)
@@ -322,8 +323,11 @@ class OnTopMixin:
         self._deciding.add(merge_id)
         try:
             with self._factory() as session:
-                made = (session.get_one(Merge, merge_id).commit or {}).get("state") == "committed"
+                merge = session.get_one(Merge, merge_id)
+                made = (merge.commit or {}).get("state") == "committed"
+                ctx, project_id = _whose(session, merge)
             await to_its_end(self._reverted(merge_id) if made else self._undone(merge_id))
+            self.others_looked_at(merge_id, project_id, Path(ctx.folder))
         finally:
             self._deciding.discard(merge_id)
 
