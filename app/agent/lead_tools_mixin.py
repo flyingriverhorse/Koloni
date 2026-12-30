@@ -100,6 +100,7 @@ from app.toolbox.tools_at_work import (
     STANDING_MOST,
     STANDING_NOTED,
     STANDING_SCOPE,
+    START_PLAN_SCHEMA,
     STEP_PROPERTY,
     STEPS_SO_FAR,
     STOP_AGENT_SCHEMA,
@@ -237,7 +238,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _as_offered(self: "AgentRunner", ctx: Ctx, name: str) -> None:
         """ToolError where one of the tools beside the turn's agents is not this agent's now."""
-        if name == "update_plan" and self._plans(ctx):
+        if name in ("update_plan", "start_plan") and self._plans(ctx):
             return
         if not self._at_work_open(ctx):
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
@@ -247,11 +248,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (in a plan turn
-        update_plan alone, for the map its plan waits as), those about agents (`OF_AGENTS`) where it
-        may open them - each where it is this one's. The same all through a turn: the tools are the
-        prompt cache's first part."""
+        update_plan, for the map its plan waits as, and start_plan where one waits), those about
+        agents (`OF_AGENTS`) where it may open them - each where it is this one's. The same all
+        through a turn: the tools are the prompt cache's first part."""
         if not self._at_work_open(ctx):
             schemas += [UPDATE_PLAN_SCHEMA] if self._plans(ctx) else []
+            schemas += [START_PLAN_SCHEMA] if self._start_open(ctx) else []
             return
         schemas += [STOP_AGENT_SCHEMA, AGENTS_AT_WORK_SCHEMA, UPDATE_PLAN_SCHEMA]
         schemas += [MARK_FINDINGS_SCHEMA] if self._opens_agents(ctx) else []
@@ -288,6 +290,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         if name == "update_plan":
             return await self._update_plan(ctx, call_id, args)
         alone = {
+            "start_plan": self._start_plan,
             "try_ways": self._try_ways,
             "ask_advisor": self._ask_advisor,
             "watch_ci": self._watch_ci,

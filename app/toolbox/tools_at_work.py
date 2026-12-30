@@ -273,6 +273,23 @@ AGREE_PROMPT = (
     "a plan or a document in their way unasked."
 )
 
+# The user's yes in words to the plan that waits, in a plan turn (`PlanningMixin._start_plan`).
+START_PLAN_SCHEMA = _fn(
+    "start_plan",
+    "Start the work of your plan that waits, where the user's message approves it, in any words "
+    "or language. It does what Approve on its card does: the work starts as a new answer with the "
+    "plan in it, once this one ends. Not for a question or a change with no yes in it.",
+    {
+        "plan": {
+            "type": "string",
+            "description": "Only where their yes also changes the plan: the whole plan anew with "
+            f"that change in it, its `{DETAILS}` too. Left out, the plan starts as it stands on "
+            "the card.",
+        },
+    },
+    [],
+)
+
 # Several tries of one job, measured, by the user's plain words (`ChatRowsMixin._try_ways`).
 TRY_WAYS_SCHEMA = _fn(
     "try_ways",
@@ -788,6 +805,7 @@ LEAD_TOOLS = frozenset(
     {
         "update_plan",
         "agree_first",
+        "start_plan",
         "try_ways",
         "close_role",
         "ask_advisor",

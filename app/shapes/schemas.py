@@ -390,6 +390,7 @@ class PlanOut(BaseModel):
     why: str | None = None  # Why the user turned it down, in their words, if they said.
     design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
     of: str | None = None  # The turn that wrote it, where it went on waiting on a later answer.
+    changed: bool | None = None  # Approved in words that changed it: `text` was on no card before.
 
 
 class RunOut(Out):
@@ -416,8 +417,7 @@ class RunOut(Out):
     task_id: str | None = None
     # A plan turn: it only reads, and its answer is a plan put before the user.
     plan_turn: bool
-    # What it planned; None until a plan turn has written one.
-    plan: PlanOut | None
+    plan: PlanOut | None  # What it planned; None until a plan turn has written one.
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool

@@ -9,6 +9,8 @@ import pytest
 from app.agent.tiers_mixin import MOVED_ON
 from app.db.models import Conversation, Provider, Role
 from app.llm.model_client import ModelUnavailable
+from app.llm.providers import looked_down
+from app.teams.roles import LEAD
 from app.teams.team import would_run
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import clis, patch_role, spawn  # noqa: F401  (a fixture)
@@ -114,6 +116,79 @@ def test_refused_for_the_limit_it_goes_to_another_kind_never_to_another_account(
         True,
         "Paid is paid per token, Codex is not",
     )
+
+
+@pytest.mark.parametrize(
+    ("tier", "stands", "writer"),
+    [
+        ("strongest", "", "Fast"),
+        ("balanced", "", "Local"),
+        ("strongest", "limit", "Local"),
+        ("strongest", "down", "Local"),
+        # (the user's own pick for this chat: its work runs there anyway)
+        ("strongest", "share", "Fast"),
+        ("strongest", "closed", "Fast"),
+        ("strongest", "closed, limit", "Local"),
+    ],
+)
+def test_the_chats_own_model_writes_it_where_it_is_of_the_strongest(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+    tier,
+    stands,
+    writer,
+):
+    """K321: a chat on the second strongest had its plan from the first, a weaker one."""
+    client, _default, _fast = team([text("PLAN of Local")], [text("PLAN of Fast")])
+    _local, fast = both_strongest(team, client)  # (Local big-model first, then Fast deep)
+    deep = {"name": "deep", "tier": tier, "agents": "closed" not in stands}
+    body = {"models": [deep, {"name": "quick"}], "step_down_at": 80}
+    assert client.patch(f"/api/providers/{fast}", json=body).status_code == 200
+    if "limit" in stands:
+        full(client, fast)
+    if stands == "down":
+        with client.app.state.session_factory() as session:
+            looked_down(session)[fast] = ("not answering", None)
+    if stands == "share":
+        reading(client, fast, 84)
+    cid, run_id = begin(client, project_dir, provider_id=fast, model_id="deep", plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    run, lead = snap["runs"][0], snap["agents"][0]
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == (f"PLAN of {writer}", True)
+    assert (lead["provider_name"], lead["chosen_why"]) == (writer, None)
+
+
+def test_why_it_is_not_the_first_of_the_roles_list_is_said(team, wait_run, project_dir):  # noqa: F811
+    client, _default, _fast = team([text("PLAN of Local")], [text("PLAN of Fast")])
+    local, fast = both_strongest(team, client)
+    full(client, local)
+    both = [(local, "big-model"), (fast, "deep")]
+    listed = [{"provider_id": one, "model_id": model} for one, model in both]
+    lead = f"/api/roles/{role_id(client, LEAD)}"
+    assert client.patch(lead, json={"models": listed}).status_code == 200
+    run, lead = planned(client, wait_run, project_dir)
+    assert run["plan"]["text"] == "PLAN of Fast"
+    assert lead["chosen_why"] == "Local's 5-hour plan is used up: the role's 2nd choice"
+
+
+@pytest.mark.parametrize("agents", [True, False], ids=["for agents too", "closed to agents"])
+def test_the_chats_own_strongest_refused_the_next_writes_it(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+    agents,
+):
+    refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
+    client, _default, _fast = team([text("PLAN of Local")], [refused])
+    _local, fast = both_strongest(team, client)
+    body = {"models": [{"name": "deep", "tier": "strongest", "agents": agents}, {"name": "quick"}]}
+    assert client.patch(f"/api/providers/{fast}", json=body).status_code == 200
+    cid, run_id = begin(client, project_dir, provider_id=fast, model_id="deep", plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    run, lead = snap["runs"][0], snap["agents"][0]
+    assert (run["plan"]["text"], lead["provider_name"]) == ("PLAN of Local", "Local")
+    assert "the next strongest model" in lead["chosen_why"]
 
 
 def test_a_plan_cut_short_by_the_limit_is_written_by_the_next(team, wait_run, project_dir):  # noqa: F811
