@@ -318,13 +318,16 @@ function comb(count: number): [number, number][] {
 }
 
 function Team({ values }: PictureProps) {
-  const [per, most, depth] = [values.spawn_max_agents, values.spawn_max_parallel, values.spawn_max_depth].map(Number)
-  const cells = comb(per + 1)
+  const [per, most] = [values.spawn_max_agents, values.spawn_max_parallel] as (number | null)[]
+  const depth = Number(values.spawn_max_depth)
+  // (No limit: one ring of them, or as many as may work at once.)
+  const drawn = per ?? Math.max(6, most ?? 0)
+  const cells = comb(drawn + 1)
   const [xs, ys] = [cells.map(([x]) => x), cells.map(([, y]) => y)]
   const [left, top] = [Math.min(...xs) - 40, Math.min(...ys) - 44]
   const width = Math.max(330, Math.max(...xs) + 40 - left)
   const middle = (Math.max(...xs) + Math.min(...xs)) / 2
-  const together = Math.min(per, most)
+  const together = Math.min(drawn, most ?? drawn)
   return (
     <div className="st-team">
       <svg viewBox={`${middle - width / 2} ${top} ${width} ${Math.max(...ys) + 44 - top}`} aria-hidden="true">
@@ -346,7 +349,18 @@ function Team({ values }: PictureProps) {
         ))}
       </svg>
       <p>
-        At most <b>{times(per, 'sub-agent')}</b>, <b>{together}</b> at the same time
+        {per === null ? (
+          <b>As many sub-agents as the job needs</b>
+        ) : (
+          <>
+            At most <b>{times(per, 'sub-agent')}</b>
+          </>
+        )}
+        {most !== null && (
+          <>
+            , <b>{together}</b> at the same time
+          </>
+        )}
         {depth > 1 && '. A dot is a level of its own sub-agents'}.
       </p>
     </div>

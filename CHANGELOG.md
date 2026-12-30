@@ -28,6 +28,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Agents**: sub-agents have no limit unless you set one. The Orchestrator decides how many a job needs, and whoever wants a limit sets it in Settings › Limits and money. The update takes off a limit of exactly the old default (6 per request, 2 at the same time); any other number stays. Where agents wait for a provider with no free place, an Orchestrator goes before the sub-agents ([upgrade notes](docs/reference/upgrade-notes.md#025)).
 - **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](docs/agents/roles.md#the-page)).
 - **Agents**: a page or two is now for a Tester to try as well, not only big work that shows on the screen. A small edit needs nobody else ([docs](docs/agents/roles.md#the-roles)).
 - **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](docs/agents/roles.md#the-roles)).
@@ -41,6 +42,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Agents**: when the Orchestrator opens agent after agent for the same task and each fails the same way, KOLONİ counts it, tells the Orchestrator and shows it on its box, as for any repeated failure. Before, each agent's name made it look like a new failure ([docs](docs/agents/step-limits.md)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](docs/agents/roles.md#the-roles)).
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.

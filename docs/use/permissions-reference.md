@@ -275,7 +275,7 @@ revert or a dropped stash is judged, and a push goes on the push question
 
 ### What limits sub-agents { #what-limits-sub-agents }
 
-- **Sub-agents per request** (6 at first) and **Sub-agent levels** hold one answer.
+- **Sub-agents per request** (no limit at first) and **Sub-agent levels** hold one answer.
 - **Tokens one message's work may take** stops a whole answer in its middle. A CLI run **Native** says what
   it used only as its answer ends, so its tokens count only before the next answer begins.
 - A role's **At most this many tokens** stops that agent alone.

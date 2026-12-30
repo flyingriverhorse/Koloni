@@ -147,7 +147,7 @@ def test_stop_ends_background_children_and_no_lead_step_follows(make_client, wai
             "Coder": [a.step(text("A done"))],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=2)
     until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     snap = wait_run(client, cid, run_id)

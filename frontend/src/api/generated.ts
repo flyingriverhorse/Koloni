@@ -5513,11 +5513,11 @@ export interface components {
             /** Search Url */
             search_url: string | null;
             /** Spawn Max Agents */
-            spawn_max_agents: number;
+            spawn_max_agents: number | null;
             /** Spawn Max Depth */
             spawn_max_depth: number;
             /** Spawn Max Parallel */
-            spawn_max_parallel: number;
+            spawn_max_parallel: number | null;
             /** Turn Token Limit */
             turn_token_limit: number | null;
             /**
