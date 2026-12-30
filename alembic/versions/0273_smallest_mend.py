@@ -1,10 +1,10 @@
 """The smallest change, also when a finding is mended (0.2.5)
 
 The Coder is told to make the smallest change that does all that was asked, and to make a place found
-at fault again simpler; the Tester that what does not work is blocking, no longer "what is wrong",
-which took in the wording of a message. That code nobody asked for is a finding is said to every
-checking role by KOLONİ now, so it goes from the Reviewer's words. Each only where KOLONİ's own words
-still stand: the user's stay. Going back gives the old words where the new ones still stand.
+at fault again simpler; the Tester that what does not work or comes out wrong is blocking, no longer
+"what is wrong", which took in the wording of a message. That code nobody asked for is a finding is
+said to every checking role by KOLONİ now, so it goes from the Reviewer's words. Each only where
+KOLONİ's own words still stand: the user's stay. Going back gives the old words where the new ones still stand.
 
 Revision ID: 0273
 Revises: 0272
@@ -70,7 +70,7 @@ WORDS = {
     ),
     "Tester": (
         _TESTER.format(wrong="What is wrong"),
-        _TESTER.format(wrong="What does not work"),
+        _TESTER.format(wrong="What does not work or comes out wrong"),
     ),
     "Reviewer": (
         _REVIEWER.format(code="code or a limit the job does not need, "),

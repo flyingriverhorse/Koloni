@@ -52,7 +52,7 @@ no limit on the rounds:
   wording of a message, or anything else cosmetic, is a suggestion. Code, options or limits nobody asked for are something to find
   too, with the lines that can go.
 - A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
-  what you asked for, the Orchestrator is told to stop and tell you.
+  what you asked for, the Orchestrator is told to stop and tell you. A security problem is mended all the same.
 - When the same agent has looked again in one answer, KOLONİ tells the Orchestrator how much the code changed since its first look
   has grown, such as "from 41 to 1,259 lines". It counts from its own record, and says nothing where that does not tell.
 
