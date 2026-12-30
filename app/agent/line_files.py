@@ -132,7 +132,7 @@ def _first_of(code: str) -> _Files:
 def _by_path(name: str, exact: bool) -> _Files:
     """A program by its path (`.\\x`), which may be a binary of that name too."""
     names = _endings(name, _RUN_ENDINGS)
-    return _Files(names, exact, [name + one for one in (".exe", ".com")] if names[1:] else [])
+    return _Files(names, exact, [name + one for one in planted.RUNNABLE] if names[1:] else [])
 
 
 def _loads_nothing(program: str, word: str) -> bool:
@@ -375,15 +375,17 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     return [(words, path, may) for path, (words, may) in found.items()]
 
 
-# A whole line that hands a shell one file's name and nothing else: cmd's `/c x.bat`, PowerShell's
+# A whole line that hands a shell one file's name and nothing else: cmd's `/c .\x.bat`, PowerShell's
 # `-c "& .\x.ps1"` or `-File x.ps1`, a POSIX shell's `-c ./x.sh` or `x.sh`. Only a name the shell
-# reads as it stands, and as that file: cmd takes a `/` for an option, sh takes a `\` out, and both
-# sh and PowerShell look for a bare name on PATH. The shell by its bare name: `./cmd` is another.
-# shortcut: a name with a space, `-ExecutionPolicy Bypass` and `& cmd /c x.bat` keep the fact; add
-# them if a judge refuses one for it.
+# reads as it stands, and as that file: cmd takes a `/` for an option and a `'` for a letter, sh
+# takes a `\` out, and all three look for a bare name on PATH (cmd too, as KOLONİ starts it:
+# `host.no_cwd_search`). The shell by its bare name: `./cmd` is another.
+# shortcut: a name with a space, `-ExecutionPolicy Bypass` and `& cmd /c .\x.bat` keep the fact;
+# add them if a judge refuses one for it.
 _ONE_FILE = re.compile(
     r"""(?ix)[ ]*(?P<shell>["']?)(?:
-      cmd(?:\.exe)?(?P=shell) (?:[ ]+/[adqsu])* [ ]+/[ck] [ ]+(?P<a>["']?)[\w.:\\-]+(?P=a)
+      cmd(?:\.exe)?(?P=shell) (?:[ ]+/[adqsu])* [ ]+/[ck]
+        [ ]+(?P<a>"?)[\w.:-]*\\[\w.:\\-]*\.(?:bat|cmd)(?P=a)
     | (?:powershell|pwsh)(?:\.exe)?(?P=shell)
       (?:[ ]+-(?:nop|noprofile|noni|noninteractive|nologo))* [ ]+(?:
         -c(?:ommand)? [ ]+(?P<b>["']?)(?:&[ ]+)?[\w.:-]*[\\/][\w.:\\/-]+(?P=b)
@@ -395,14 +397,31 @@ _ONE_FILE = re.compile(
 )
 
 
+def _not_as_shown(file: risk_judge.Shown) -> bool:
+    """Whether a file's text may not be all of what a shell reads in it: cut, one that may change,
+    no text, or bytes that are no UTF-8. And a `.ps1` past ASCII with no mark at its start: Windows
+    PowerShell reads it byte by byte, where half of an `Ó` is a curly quote that ends a string."""
+    unsaid = not (file.text.isascii() or file.text.startswith("\ufeff"))
+    odd = "\0" in file.text or "\ufffd" in file.text
+    odd = odd or unsaid and file.path.lower().endswith(".ps1")
+    return bool(file.left or file.may_change or odd)
+
+
+def runs_script(program: str) -> bool:
+    """Whether a program opened by itself (computer_open) is a script or runs one: a picture or a
+    README opened is no program of the agent's."""
+    name = _program(program)
+    script = PurePosixPath(program.replace("\\", "/")).suffix.lower() in _SCRIPT_ENDINGS
+    return script or name in _SHELLS or bool(_INTERPRETER.fullmatch(name))
+
+
 def without_handed(
     command: str, files: Sequence[risk_judge.Shown], facts: Sequence[tuple[str, str]]
 ) -> list[tuple[str, str]]:
     """`facts` without "KOLONİ could not read what this runs: a part hands a line to a shell", where
     that is not so: all the shell is handed is one file's name (`_ONE_FILE`), and the judge is shown
     that file, all of it, as text."""
-    read = len(files) == 1 and not (files[0].left or files[0].may_change or "\0" in files[0].text)
-    if not (read and _ONE_FILE.fullmatch(command)):
+    if len(files) != 1 or _not_as_shown(files[0]) or not _ONE_FILE.fullmatch(command):
         return list(facts)
     part = command_facts.HANDED_PART.partition("{")[0]  # (as it is said of a line in a subfolder)
     return [one for one in facts if one[1] != command_facts.HANDED and not one[1].startswith(part)]

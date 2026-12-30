@@ -9,6 +9,7 @@ Carried from Kovan (`desktop/win.rs`; AGPL-3.0, the same owner). Runs in the hel
 
 import contextlib
 import ctypes
+import shutil
 import struct
 import sys
 import threading
@@ -1257,13 +1258,19 @@ class Windows(base.Backend):
         ids, others = self.menu.pop(program, None) or start_menu.found(program)
         # shortcut: whether arguments reach a program opened by its id is not measured
         app = ids[0] if ids and not arguments else ""
+        # A bare name by its full path: Windows looks in `folder` first, where an agent may have
+        # written a `cmd.bat`. (`which` does not, as this helper is started: `host.no_cwd_search`)
+        # shortcut: a name not on PATH (`excel`, by Windows' App Paths) is still looked for in
+        # `folder` first; read those too if one is seen planted there
+        bare = not any(one in program for one in "\\/:")
+        path = (shutil.which(program) if bare else None) or program
         also = ", ".join(others[:8])
         front, before, running = in_front(), {*_listed()}, _parents()
         since = time.monotonic()
         asked = ShellExecute(
             cbSize=ctypes.sizeof(ShellExecute),
             fMask=0x40 | 0x100 | 0x400,  # its process kept, waited for, no box of Windows' own
-            lpFile=f"{start_menu.APPS}\\{app}" if app else program,
+            lpFile=f"{start_menu.APPS}\\{app}" if app else path,
             lpParameters=arguments or None,
             lpDirectory=folder,
             nShow=4,  # SW_SHOWNOACTIVATE

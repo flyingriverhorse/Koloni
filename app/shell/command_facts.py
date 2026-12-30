@@ -118,6 +118,7 @@ LOOKS = {
     "program": "the file it runs",
     "orders": "its words for orders to a model",
     "held": "where the paths it names lead",
+    "steps": "what this agent did before",
 }
 
 

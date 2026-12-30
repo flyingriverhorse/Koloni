@@ -17,6 +17,7 @@ from urllib.parse import unquote
 
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk
+from app.agent.line_files import runs_script
 from app.agent.outside_mixin import SHOWN_CHARS, STEP_NOT_LOOKED, TOOL_ORDERS, _by, _shown_cut
 from app.agent.risk_judge_mixin import NO_REASON, UNLOOKED
 from app.agent.words import IMAGE_HERE, IMAGE_SHOWN, STOP_FINISHED
@@ -1323,7 +1324,9 @@ class ComputerMixin:
                 more = (MENU_FIRST if len(ids) > 1 else MENU).format(where=where)
                 facts.append(context_fact("opens", more, names=ids))
             self._words_heard(ctx)
-        let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts, known=True)
+        # (a picture, a document: opened, not run - nothing of it is shown)
+        runs = runs_script(program)
+        let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts, known=runs)
         async with self._at_computer(ctx):
             held_to = ""
             if args.get("front") is not None and not self._ways():

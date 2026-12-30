@@ -281,3 +281,37 @@ def test_a_running_answer_shows_its_judge_the_older_step(judging, wait_run, proj
     prompt = judge.calls[0][0]["content"]
     assert f'"{OLDER_STEP}write_file ' in prompt and prompt.count("write_file") == 9
     assert len(executor.started) == 1
+
+
+# Nested past what a JSON reader follows on Python 3.12 (3.14 reads far deeper).
+DEEP = "[" * 100_000
+
+
+@pytest.mark.parametrize("tool", ["run_command", "http_request", "write_file"])
+@pytest.mark.parametrize("others", [0, 20], ids=["last", "older"])
+def test_a_step_too_deep_to_read_is_shown_all_the_same(tool, others):
+    deep = f'{{"path": "{TMP}/serve.py", "more": {DEEP}'
+    assert tool in "".join(earlier(SERVE, [(tool, deep), *between(others)]))
+    secret = f'{{"path": "{TMP}/.env", "more": {DEEP}'
+    assert "it names a secret file" in earlier("", [("write_file", secret)])[0]
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_a_step_is_asked_about_without_the_steps_before_it_where_they_cannot_be_read(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    def fails(*_args, **_more):
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_earlier", staticmethod(fails))
+    calls = [cmd("rm -rf build"), write(".claude/settings.json", "{}"), text("done")]
+    client, _lead, judge, executor = judging(calls, [said("risky"), said("risky")], [Script([])])
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert len(judge.calls) == 2 and not executor.started
+    assert not (project_dir / ".claude" / "settings.json").exists()
+    assert all("what this agent did before" in one[0]["content"] for one in judge.calls)

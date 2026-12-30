@@ -943,7 +943,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if project is None:
                 return None
             own = project_map.own_test(project.test_commands, command, cwd) and not must
-            earlier = self._risk_earlier(session, ctx, read)
+            earlier = _looked("steps", unread, [], self._risk_earlier, session, ctx, read)
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
             measure = project.measure_command
@@ -978,7 +978,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             files, digests, said = await asyncio.to_thread(
                 _looked, "program", unread, ([], [], []), look
             )
-            facts = without_handed(read, files, [*facts, *said])
+            facts = without_handed(command, files, [*facts, *said])
         # (one file, an agent's: shown as it was measured - `risk_judge.prompt`)
         if program and program not in [one[:3] for one in files]:
             files = (

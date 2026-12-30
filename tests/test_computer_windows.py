@@ -339,6 +339,7 @@ def opening(monkeypatch):
         seen.front = window
 
     monkeypatch.setattr(start_menu, "names", lambda: MENU)
+    monkeypatch.setattr(windows.shutil, "which", lambda _name: None)
     monkeypatch.setattr(windows, "COMES_WITHIN", 0.1)
     monkeypatch.setattr(windows, "_listed", lambda: seen.after if seen.asked else [1])
     monkeypatch.setattr(windows.shell32, "ShellExecuteExW", start)
@@ -397,6 +398,17 @@ def test_what_is_no_name_there_is_opened_as_before_and_no_window_is_no_window(op
     assert failed.value.seen == "Outlook, Outlook (classic)"
     opening.code = 0
     assert "also has: Snip {beta}" in opening.open("snip")[0]
+
+
+def test_a_bare_name_is_opened_by_its_full_path_never_from_the_project(monkeypatch, opening):
+    """Windows looked in the project first: a `cmd.bat` an agent wrote ran for `cmd`."""
+    full = r"C:\Windows\system32\cmd.EXE"
+    monkeypatch.setattr(windows.shutil, "which", lambda name: full if name == "cmd" else None)
+    for program in ("cmd", "nowhere", r"C:\x\cmd", "ms-settings:display"):
+        opening.open(program, "/c x")
+    assert [one for one, _with in opening.asked] == [
+        *(full, "nowhere", r"C:\x\cmd", "ms-settings:display")
+    ]
 
 
 def test_two_entries_of_one_name_are_said_and_the_first_the_judge_was_told_is_opened(

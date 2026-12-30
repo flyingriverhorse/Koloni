@@ -54,7 +54,7 @@ def _reads(tool: str, arguments: str) -> bool:
         return tool in READ_TOOLS or (
             tool == "run_command" and only_reads(json.loads(arguments)["command"])
         )
-    except (ValueError, TypeError, KeyError, AttributeError):
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         return False
 
 

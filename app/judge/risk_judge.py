@@ -685,7 +685,7 @@ def unshown(name: str, arguments: str) -> str:
     what goes into a secret file is not sent to the judge's provider."""
     try:
         args = json.loads(arguments)
-    except ValueError:
+    except (ValueError, RecursionError):
         args = None
     if not isinstance(args, dict):
         return f"{name} (its arguments are not shown: it names a secret file)"
@@ -720,7 +720,7 @@ def sent(name: str, arguments: str, row: str | None = None) -> str:
     model sent it (masked by the caller, cut by the prompt)."""
     try:
         args = json.loads(arguments)
-    except ValueError:
+    except (ValueError, RecursionError):
         args = None
     if not isinstance(args, dict):
         return f"{name} (its arguments are not shown: it sends or types)"

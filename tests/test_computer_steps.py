@@ -146,6 +146,22 @@ def test_the_judge_reads_the_file_an_opening_hands_a_shell(
     assert "it names a path outside the project" in opened
 
 
+@pytest.mark.parametrize("name", ["README.md", "LICENSE", "kayit.bat"])
+def test_a_file_opened_is_shown_where_it_runs(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    name,
+):
+    computer.set(windows=[{**CALCULATOR, "opened": True}], came=[7], started=[70, 5])
+    steps = [call("write_file", {"path": name, "content": "@echo 7731\n"}, "w"), opens(name)]
+    _c, _snap, held = run(judging, project_dir, wait_run, steps, [lets("fine")])
+    (opened,) = prompts(held)
+    none = f"{risk_judge.PROGRAM_HEAD}\n(none)" in opened
+    assert none != name.endswith(".bat")
+
+
 # --- a step brings back what it led to ---------------------------------------------------------
 
 LINES = ['[1] button "Send"', '[2] text field "Subject"', '[3] text "a"', '[4] text "b"']

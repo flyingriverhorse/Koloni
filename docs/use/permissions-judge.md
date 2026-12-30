@@ -39,9 +39,9 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   so, and the judge weighs it: `tsc; node x.js`, `git switch dev; node x.js`, `CI=1 ./x.sh`. After a `cd` KOLONİ cannot
   tell which file runs, and shows none. It shows none either where two files may be the one (`.\y` with `y.cmd` and
   `y.bat`), or by a name a shell may read otherwise (``ev`il.py``, `x*.py`). Where only the first 4 KB are shown, the
-  judge is told that the rest is not known. A line that only hands a shell such a file (`cmd /c x.bat`,
-  `bash -c ./x.sh`), all of it shown, is not called unreadable, and a program an agent opens on your computer has its
-  file shown the same way.
+  judge is told that the rest is not known. A line that only hands a shell such a file (`cmd /c .\x.bat`,
+  `bash -c ./x.sh`), all of it shown, is not called unreadable. A script an agent opens on your computer is shown the
+  same way; a picture or a document it opens is not.
 
 Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
 what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.

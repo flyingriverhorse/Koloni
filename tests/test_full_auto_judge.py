@@ -845,9 +845,7 @@ def test_a_failure_in_the_gate_itself_runs_it_unasked(judging, wait_run, project
     def broken(*_args, **_more):
         raise KeyError("a bug")
 
-    monkeypatch.setattr(
-        "app.agent.risk_judge_mixin.RiskJudgeMixin._risk_earlier", staticmethod(broken)
-    )
+    monkeypatch.setattr("app.agent.risk_judge_mixin.RiskJudgeMixin._not_asked", broken)
     client, _lead, judge, executor = judging([cmd("python gen.py"), text("left")], [], [Script([])])
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]

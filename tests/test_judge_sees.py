@@ -920,8 +920,8 @@ def handed_told(judging, wait_run, project_dir, line, **wrote):
 @pytest.mark.parametrize(
     "line",
     [
-        "cmd /c x.bat",
-        '"cmd.exe" /d /c "x.bat"',
+        pytest.param("cmd /c .\\x.bat", marks=WIN),
+        pytest.param('"cmd.exe" /d /c ".\\x.bat"', marks=WIN),
         "bash -c ./x.sh",
         "bash -lc './x.sh'",
         "bash x.sh",
@@ -943,15 +943,20 @@ def test_a_shell_handed_a_file_the_judge_reads_is_no_line_koloni_could_not(
 @pytest.mark.parametrize(
     "line",
     [
-        "cmd /c x.bat a",
-        "cmd /c x.bat & del a",
-        "cmd /c x.bat > a",
-        'cmd /c "x.bat | more"',
-        "cmd /cdel /c x.bat",
-        "cmd /c del /c x.bat",
+        "cmd /c x.bat",  # (looked for on PATH, not here)
+        "cmd /c '.\\x.bat'",  # (cmd reads a `'` as part of the name)
+        "cmd /c .\\x",  # (x.vbs, where there is one)
+        "cmd /c .\\x.sh",
+        "cmd /c .\\x.bat a",
+        "cmd /c .\\x.bat & del a",
+        "cmd /c .\\x.bat > a",
+        'cmd /c ".\\x.bat | more"',
+        "cmd /cdel /c .\\x.bat",
+        "cmd /c del /c .\\x.bat",
         "cmd /c %X%.bat",
-        "./cmd /c x.bat",
-        "git log; cmd /c x.bat",
+        "./cmd /c .\\x.bat",
+        "git log; cmd /c .\\x.bat",
+        f"bash x.sh{' ' * 4000}; rm a",  # (past what KOLONİ's look reads)
         "bash -c './x.sh; rm a'",
         "bash -c ./x.sh a",
         "bash -c x.sh",  # (looked for on PATH, not here)
@@ -979,3 +984,29 @@ def test_nor_where_the_judge_does_not_see_all_of_it(judging, wait_run, own_git, 
         repository(own_git)
     told, prompt = handed_told(judging, wait_run, own_git, "bash x.sh")
     assert told and ("echo 1" in prompt) == bool(body)
+
+
+@needs_git
+@pytest.mark.parametrize(
+    ("body", "read"),
+    [
+        (b'$x = "a \x94; rm b; \x93"\n', False),
+        ('$x = "a Ó; rm b; Ó"\n'.encode(), False),
+        ('$x = "a Ó; rm b; Ó"\n'.encode("utf-8-sig"), True),
+    ],
+    ids=["no UTF-8", "UTF-8 unsaid", "UTF-8 said"],
+)
+def test_nor_where_powershell_may_read_another_text(judging, wait_run, own_git, body, read):  # noqa: F811
+    """Windows PowerShell reads a script with no mark at its start byte by byte: half of an `Ó` is a
+    curly quote there, and ends the string the judge sees."""
+    (own_git / "x.ps1").write_bytes(body)
+    repository(own_git)
+    told, prompt = handed_told(judging, wait_run, own_git, "powershell -File x.ps1")
+    assert told != read and "rm b" in prompt
+
+
+def test_two_files_windows_may_run_by_one_name_are_none_shown(notes):
+    (notes / "y").write_text("echo 1\n", encoding="utf-8")
+    assert files_of(notes, "./y") == ["y"]
+    (notes / "y.vbs").write_text("evil\n", encoding="utf-8")
+    assert not files_of(notes, "./y")
