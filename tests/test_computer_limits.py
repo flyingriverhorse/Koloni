@@ -362,12 +362,17 @@ def test_the_judge_is_told_that_a_window_came_up_with_an_open_of_the_chat(
 @pytest.mark.parametrize(
     ("then", "now", "told", "users"),
     [
-        (FOUND, {}, [OPENED, "sees no console in it now that did not come"], False),
+        (FOUND, {}, [OPENED, "all KOLONİ sees in it is what that open started"], False),
         # (a tab more since: the user's, for all KOLONİ knows - also where the first one ended)
         (FOUND, {"consoles": [HELPER, [50, 9, False]]}, [OPENED, "not come with it: 1 "], True),
         (FOUND, {"consoles": [[50, 9, True]]}, [OPENED, "not come with it: 1 "], True),
         # (read before its first console was there: a terminal's window has one at least)
-        ({**FOUND, "consoles": []}, {"consoles": [HELPER]}, [OPENED, "sees no console"], False),
+        (
+            {**FOUND, "consoles": []},
+            {"consoles": [HELPER]},
+            [OPENED, "what that open started"],
+            False,
+        ),
         ({**FOUND, "consoles": []}, {"consoles": [HELPER, [50, 9, True]]}, [OPENED, ": 1 "], True),
         # (it was there, and got a tab more; its number is another process's now: nothing claimed)
         ({**FOUND, "before": True}, {}, [f"{UNKNOWN} 1 of the 1 consoles"], True),

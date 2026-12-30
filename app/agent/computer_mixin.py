@@ -121,7 +121,11 @@ CONSOLES_UNKNOWN = (
 )
 # A window that came up as an agent of this chat opened something, and what is in it since.
 CAME_UP = "this window came up within {within} s of an agent of this chat opening {{names}}"
-CAME_ALONE = "; KOLONİ sees no console in it now that did not come with it"
+# (Measured, 30 Dec 2026: told only that no other console is in it, haiku refused the agent its own
+# window three times of three; told so, not once in three.)
+CAME_ALONE = (
+    "; all KOLONİ sees in it is what that open started, so what could be lost is the agent's own"
+)
 CAME_MORE = (
     "; consoles in it now that did not come with it: {more} - closing it ends those too, and "
     "KOLONİ cannot tell whose they are"
