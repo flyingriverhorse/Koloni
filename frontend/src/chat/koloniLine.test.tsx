@@ -1,9 +1,10 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Message, Provider } from '../api/types'
+import type { Message, Provider, Run } from '../api/types'
 import { useApp } from '../state/store'
 import {
+  agent,
   assistantMessage,
   convState,
   fileChange,
@@ -22,6 +23,37 @@ afterEach(() => {
 })
 
 const line = (content: string) => ({ id: 'm1', role: 'koloni', content }) as Message
+
+test('a message said again in the folder its chat moved to stands once, and what KOLONİ did stays in sight', async () => {
+  const moved = 'KOLONİ made C:\\Users\\me\\Desktop\\shop and moved this chat there.'
+  const again = { ...userMessage('r2', 'build a shop'), id: 'u2', again: 'u1' }
+  const list = (second: Run) => (
+    <MessageList
+      onRemoveQueued={vi.fn()}
+      onOpenChange={vi.fn()}
+      onDecide={vi.fn()}
+      state={convState({
+        runs: [run('r1', 'completed'), second],
+        agents: [agent('r1', 'completed'), agent('r2', 'completed')],
+        messages: [
+          { ...userMessage('r1', 'build a shop'), id: 'u1' },
+          assistantMessage('a1', 'r1', 'It goes on in there.'),
+          { ...line(moved), id: 'k1', run_id: 'r1' },
+          again,
+          ...(second.started_at ? [assistantMessage('a2', 'r2', 'Built.')] : []),
+        ],
+      })}
+    />
+  )
+  const { rerender } = render(list({ ...run('r2', 'completed'), started_at: '2026-12-30T10:00:00Z' }))
+  expect(screen.getAllByText('build a shop')).toHaveLength(1)
+  expect(screen.getByText('Built.')).toBeInTheDocument()
+  expect(screen.getByText(moved)).toBeVisible()
+  // One a restart left unsent is there to be sent.
+  rerender(list({ ...run('r2', 'interrupted'), started_at: null, by_user: true }))
+  expect(screen.getAllByText('build a shop')).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
+})
 
 test('suggest_preference at Add them, tell me: the chat says what was added, and Undo takes it out', async () => {
   const asked = vi.fn(async () => new Response(null, { status: 204 }))

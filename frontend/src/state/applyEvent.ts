@@ -204,12 +204,10 @@ export function applyEvent(state: ConvState, id: number | null, type: string, pa
   )
 }
 
-/** A turn upserted - one sent again after a restart (its time moved) under the others, by when each was sent, as the chat is read. */
-function resent(runs: Run[], run: Run): Run[] {
-  const moved = runs.some(r => r.id === run.id && r.created_at !== run.created_at)
-  const next = upsert(runs, run)
-  return moved ? next.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)) : next
-}
+/** A turn upserted, by when each was sent, as the chat is read: one sent again after a restart goes under the others, the
+ *  user's message again in its chat's new folder before what is queued. */
+const resent = (runs: Run[], run: Run): Run[] =>
+  upsert(runs, run).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
 
 /** An agent still at work: one that outlives its answer thinks on after it. */
 const AT_WORK: ReadonlySet<string> = new Set(['queued', 'running', 'waiting', 'blocked'])
