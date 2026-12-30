@@ -129,7 +129,7 @@ class Worker:
         window behind may be known only once it is in front (Explorer names its list there, and its
         chosen file in front): that alone is no difference, but for what `_unasked` says."""
         if self.op not in ("press", "type", "keys"):  # (of the window, whatever is chosen in it)
-            # (a close is judged by the consoles in it: `ComputerMixin._consoles_of`)
+            # (a close is judged by the consoles in it: `ComputerMixin._window_told`)
             closes = self.op == "window" and self.args.get("action") == "close"
             told = closes and not was.get("free")
             keys = ("window", "path", "consoles") if told else ("window", "path")

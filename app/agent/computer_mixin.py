@@ -5,6 +5,7 @@ may use and what a press may do unwatched, and that one agent uses it at a time 
 import asyncio
 import contextlib
 import logging
+import math
 import os
 import re
 import time
@@ -114,6 +115,18 @@ CONSOLES_OTHER = (
     "that window also holds a console KOLONİ did not see an agent of this chat open: closing it "
     "ends that one too"
 )
+CONSOLES_UNKNOWN = (
+    "KOLONİ cannot tell whose program runs in {n} of the {all} consoles it sees in that window: "
+    "closing it ends them all"
+)
+# A window that came up as an agent of this chat opened something, and what is in it since.
+CAME_UP = "this window came up within {within} s of an agent of this chat opening {{names}}"
+CAME_ALONE = "; KOLONİ sees no console in it now that did not come with it"
+CAME_MORE = (
+    "; consoles in it now that did not come with it: {more} - closing it ends those too, and "
+    "KOLONİ cannot tell whose they are"
+)
+CAME_SINCE = "; what else was opened in it since, KOLONİ does not know"
 FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
 TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
 BEHIND = (
@@ -170,6 +183,16 @@ class Line:
 
 
 @dataclass
+class Came:
+    """A window that was not there before a computer_open (`_program_opened`)."""
+
+    process: tuple[int, int]  # the one that shows it: a window's number may be given out again
+    name: str  # what was opened
+    within: int  # s it took to come, at most
+    consoles: list[tuple[int, int, bool]]
+
+
+@dataclass
 class Desk:
     """The computer as KOLONİ keeps it: its helper, who uses it, and what was let through."""
 
@@ -203,6 +226,8 @@ class Desk:
     # conversation id -> the processes computer_open started for it (id, when it started), each
     # with the name of what was opened.
     opened: dict[str, dict[tuple[int, int], str]] = field(default_factory=dict)
+    # conversation id -> the windows that came up with those, by their number.
+    came: dict[str, dict[int, Came]] = field(default_factory=dict)
     # conversation id -> the commands and CLIs started for it (`host.STARTED`).
     started: dict[str, list[asyncio.subprocess.Process]] = field(default_factory=dict)
     ending: set[asyncio.Task] = field(default_factory=set)
@@ -1043,16 +1068,32 @@ class ComputerMixin:
         mine = self._desk.opened.get(ctx.cid, {})
         return any((pid, started) in mine for pid, started in one.line)
 
-    def _consoles_of(self: "AgentRunner", ctx: Ctx, one: base.Target) -> list[Shown]:
-        """What the judge is told of a terminal's window that would be closed: whose consoles KOLONİ
-        sees in it. A fact, no leave: whether it sees each tab is not measured."""
-        if not one.consoles:
-            return []
+    def _window_told(self: "AgentRunner", ctx: Ctx, one: base.Target) -> tuple[list[Shown], bool]:
+        """What the judge is told of a window that would be closed: whose consoles KOLONİ sees in a
+        terminal's, or that it came up with an open of this chat; and whether its program is still
+        said to be the user's. Facts, no leave: whether each tab is seen is not measured, and the
+        user may have opened a window of their own at that moment."""
         mine = self._desk.opened.get(ctx.cid, {})
-        names = [mine.get((pid, started)) for pid, started in one.consoles]
-        if None in names:
-            return [("button", CONSOLES_OTHER)]
-        return [context_fact("button", CONSOLES, names=[*dict.fromkeys(filter(None, names))])]
+        names = [mine.get((pid, started)) for pid, started, _its in one.consoles]
+        if names and None not in names:
+            known = [*dict.fromkeys(filter(None, names))]
+            return [context_fact("button", CONSOLES, names=known)], False
+        others = [it for it, name in zip(one.consoles, names, strict=True) if name is None]
+        came = self._desk.came.get(ctx.cid, {}).get(one.window)
+        if came and one.line and came.process == tuple(one.line[0]):
+            more = sum(it not in came.consoles for it in others)
+            if not came.consoles and len(others) == len(names):
+                more -= 1  # (a terminal comes with one at least: it was read before it was there)
+            since = CAME_ALONE if one.consoles else CAME_SINCE
+            since = CAME_MORE.format(more=more) if more > 0 else since
+            told = context_fact(
+                "button", CAME_UP.format(within=came.within) + since, names=[came.name]
+            )
+            return [told], more > 0 or one.browser
+        if any(its for _pid, _started, its in others):
+            return [("button", CONSOLES_OTHER)], True
+        unknown = CONSOLES_UNKNOWN.format(n=len(others), all=len(names))
+        return [("button", unknown)] if others else [], True
 
     async def _let(
         self: "AgentRunner",
@@ -1099,9 +1140,9 @@ class ComputerMixin:
         if place and await self._program_free(ctx, call_id, does, one, place, facts):
             allowed.add(one.path)
             return line
-        told = self._consoles_of(ctx, one) if closing else []
-        # (all in a terminal's window is the agents': "the user's own" beside it misled the judge)
-        if not known and told in ([], [("button", CONSOLES_OTHER)]):
+        told, users = self._window_told(ctx, one) if closing else ([], True)
+        # (a window that is the agents': "the user's own" beside it misled the judge)
+        if not known and users:
             facts.append(("program", WHOLE_SCREEN) if one.path == SCREEN else self._whose(ctx, one))
         if weighed is not None:
             facts.append(context_fact("button", ACT, weighed, [one.program]))
@@ -1324,8 +1365,10 @@ class ComputerMixin:
                 more = (MENU_FIRST if len(ids) > 1 else MENU).format(where=where)
                 facts.append(context_fact("opens", more, names=ids))
             self._words_heard(ctx)
-        # (a picture, a document: opened, not run - nothing of it is shown)
-        runs = runs_script(program)
+        # (a picture, a document: opened, not run - nothing of it is shown; a page of the web is no
+        # file of the project's, whatever it ends with)
+        web = address and address[0].lower() in ("http:", "https:", "www.")
+        runs = not web and runs_script(program)
         let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts, known=runs)
         async with self._at_computer(ctx):
             held_to = ""
@@ -1334,12 +1377,12 @@ class ComputerMixin:
             elif args.get("front") is True and not self._in_front():
                 held_to = f"\n{STAYS_BEHIND}"
             await self._shown_at_work(ctx, name)
+            asked = time.monotonic()
             said = await self._asked_helper(
                 "open", program=program, arguments=arguments, folder=str(ws.root)
             )
-            if said["process"]:
-                pid, started = said["process"]
-                self._desk.opened.setdefault(ctx.cid, {})[pid, started] = name
+            within = math.ceil(time.monotonic() - asked)
+            self._opened_kept(ctx, said, name, within)
             for one in said["windows"]:
                 self._settled(ctx, _target(one), let.get("work"))
             told = held_to + self._idle_said(ctx, said, always=True)
@@ -1358,6 +1401,17 @@ class ComputerMixin:
         new = "\n".join(_listed(one, "") for one in said["windows"])
         heads = OPEN_ALREADY if said["windows"][0]["before"] else "New windows since:"
         return raw.hidden(f"{done}. {heads}\n") + self._from_window(new) + also + told + led
+
+    def _opened_kept(self: "AgentRunner", ctx: Ctx, said: dict, name: str, within: int) -> None:
+        """What a computer_open started, and the windows that came up with it (`Desk`)."""
+        if said["process"]:
+            pid, started = said["process"]
+            self._desk.opened.setdefault(ctx.cid, {})[pid, started] = name
+        for one in map(_target, said["windows"]):
+            if one.line and not one.before:
+                pid, started = one.line[0]
+                new = Came((pid, started), name, within, one.consoles)
+                self._desk.came.setdefault(ctx.cid, {})[one.window] = new
 
     async def _ids_of(self: "AgentRunner", program: str) -> list[str]:
         """What the system opens by that name, for the judge, who sees the name alone."""

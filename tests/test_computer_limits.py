@@ -1,12 +1,13 @@
 """0.2.2: what no agent opens or uses on the user's computer, and which programs are the chat's own:
 the decisions in code, by the shapes of each system on every system."""
 
+import re
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import AgentRunner
-from app.agent.computer_mixin import _never_opened
+from app.agent.computer_mixin import Desk, _never_opened
 from app.computer import base, macos, macos_calls, start_menu
 from tests.computer_fake import MAIL, NOTES, TERMINAL, computer  # noqa: F401  (a fixture)
 from tests.test_computer import calls, held, prompts, run
@@ -300,7 +301,7 @@ def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_clos
     close was refused as one of the user's (live, 30 Dec 2026). Asked about still; the judge knows."""
     (project_dir / "app.bat").write_text("pause")
     shown = {**TERMINAL, "program": "WindowsTerminal.exe", "line": [[900, 1]]}
-    shown["consoles"] = [[777, 5], *([[50, 2]] if beside else [])]
+    shown["consoles"] = [[777, 5, True], *([[50, 2, True]] if beside else [])]
     computer.set(started=[777, 5], windows=[shown])
     _client, snap, held = run(
         judging,
@@ -321,8 +322,89 @@ def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_clos
     assert not any(ALL in one for one in before)
 
 
+OPENED = "this window came up within"
+UNKNOWN = "KOLONİ cannot tell whose program runs in"
+USERS = "the user's own - its name"
+HELPER = [35816, 5, False]  # (Terminal's own `OpenConsole.exe -Embedding`, not the .bat's cmd.exe)
+FOUND = {"window": 3, "program": "WindowsTerminal.exe", "line": [[900, 1]], "consoles": [HELPER]}
+DIALOG = {"window": 3, "program": "OpenWith.exe", "line": [[900, 1]]}
+
+
+@pytest.mark.parametrize("window", [FOUND, DIALOG])
+def test_the_judge_is_told_that_a_window_came_up_with_an_open_of_the_chat(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    window,
+):
+    """Refused live (30 Dec 2026): the agent's own terminal, as holding a console of another's, and
+    the "Pick an app" its open brought up."""
+    (project_dir / "Lap counter.bat").write_text("pause")
+    shown = {**window, "title": "t", "path": "w"}
+    computer.set(started=[33828, 5], windows=[shown], came=[3])
+    _client, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_open", {"program": "Lap counter.bat"}, "a"),
+            call("computer_window", {"window": 3, "action": "close"}, "b"),
+        ],
+        [said("fine")] * 2,
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 2
+    close = prompts(held)[-1]
+    assert re.search(f"{OPENED} [0-9]+ s of an agent of this chat opening ..Lap counter.bat", close)
+    assert SOME not in close and UNKNOWN not in close and USERS not in close
+
+
+@pytest.mark.parametrize(
+    ("then", "now", "told", "users"),
+    [
+        (FOUND, {}, [OPENED, "sees no console in it now that did not come"], False),
+        # (a tab more since: the user's, for all KOLONİ knows - also where the first one ended)
+        (FOUND, {"consoles": [HELPER, [50, 9, False]]}, [OPENED, "not come with it: 1 "], True),
+        (FOUND, {"consoles": [[50, 9, True]]}, [OPENED, "not come with it: 1 "], True),
+        # (read before its first console was there: a terminal's window has one at least)
+        ({**FOUND, "consoles": []}, {"consoles": [HELPER]}, [OPENED, "sees no console"], False),
+        ({**FOUND, "consoles": []}, {"consoles": [HELPER, [50, 9, True]]}, [OPENED, ": 1 "], True),
+        # (it was there, and got a tab more; its number is another process's now: nothing claimed)
+        ({**FOUND, "before": True}, {}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        (FOUND, {"line": [[901, 7]]}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        (FOUND, {"line": [[900, 8]]}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        (FOUND, {"window": 4}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
+        ({**FOUND, "line": []}, {"line": []}, [UNKNOWN], True),
+        # (a program that is no agent's is one, whatever else is not known)
+        ({**FOUND, "before": True}, {"consoles": [HELPER, [50, 9, True]]}, [SOME], True),
+        (
+            {**FOUND, "before": True},
+            {"consoles": [HELPER, [777, 5, True]]},
+            [f"{UNKNOWN} 1 of"],
+            True,
+        ),
+        (FOUND, {"consoles": [[777, 5, True]]}, [ALL], False),
+        # (what has no console may hold tabs KOLONİ does not see; a browser is the user's still)
+        (DIALOG, {}, [OPENED, "opened in it since, KOLONİ does not know"], False),
+        ({**DIALOG, "browser": True}, {}, [OPENED, "opened in it since"], True),
+        ({**DIALOG, "before": True}, {}, [], True),
+    ],
+)
+def test_what_is_said_of_a_window_to_close_is_what_was_measured(then, now, told, users):
+    runner, ctx = SimpleNamespace(_desk=Desk()), SimpleNamespace(cid="c")
+    came = {"browser": False, **then}
+    AgentRunner._opened_kept(runner, ctx, {"process": [777, 5], "windows": [came]}, "x.bat", 3)
+    facts, its = AgentRunner._window_told(runner, ctx, base.Target(**{**came, **now}))
+    assert its is users and len(facts) == bool(told)
+    assert all(kind == "button" and one in fact for kind, fact in facts for one in told), facts
+    others, _its = AgentRunner._window_told(
+        runner, SimpleNamespace(cid="another"), base.Target(**{**came, **now})
+    )
+    assert not any(OPENED in fact for _kind, fact in others)
+
+
 def test_a_terminals_window_is_closed_only_with_the_consoles_the_judge_was_told_of():
-    mine, theirs, close = [777, 5], [50, 2], ("window", {"action": "close"})
+    mine, theirs, close = [777, 5, True], [50, 2, False], ("window", {"action": "close"})
     one, two = {"consoles": [tuple(mine)]}, {"consoles": [mine, theirs]}
     assert "not what it was" in held(*close, one, two)[0]
     assert held(*close, one, {"consoles": [mine]})[0] == ""

@@ -326,6 +326,7 @@ def opening(monkeypatch):
     the windows and the front one after it."""
     machine = windows.Windows(lambda _event: None)
     seen = types.SimpleNamespace(asked=[], after=[1], front=1, back=[], process=0, code=0, idle=0)
+    seen.elsewhere = []
 
     def start(asked):
         one = asked._obj
@@ -342,6 +343,7 @@ def opening(monkeypatch):
     monkeypatch.setattr(windows.shutil, "which", lambda _name: None)
     monkeypatch.setattr(windows, "COMES_WITHIN", 0.1)
     monkeypatch.setattr(windows, "_listed", lambda: seen.after if seen.asked else [1])
+    monkeypatch.setattr(windows, "_windows", lambda elsewhere: [1, *seen.elsewhere * elsewhere])
     monkeypatch.setattr(windows.shell32, "ShellExecuteExW", start)
     monkeypatch.setattr(windows.kernel32, "CloseHandle", lambda _handle: True)
     front = lambda: seen.front if seen.asked else 1  # noqa: E731
@@ -471,6 +473,12 @@ def test_the_windows_of_the_process_windows_named_are_the_opened_programs(monkey
     opening.after, opening.process = [7, 8, 1], 5
     _said, process, came = opening.open("mspaint")
     assert process == (70, 5) and [one.opened for one in came] == [True, False]
+
+
+def test_a_window_of_another_desktop_the_user_went_to_did_not_come_with_the_open(opening):
+    opening.after, opening.elsewhere = [7, 8, 1], [8]
+    _said, _process, came = opening.open("mspaint")
+    assert [(one.window, one.before) for one in came] == [(7, False), (8, True)]
 
 
 @pytest.mark.parametrize("known", ["a store app", "a file of the menu", "a program that ended"])
@@ -735,9 +743,14 @@ def soon(is_so) -> bool:
     return True
 
 
-def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch):
-    """Windows Terminal's window owns the hidden window of each console it shows."""
-    monkeypatch.setattr(windows, "_process", lambda pid: ("cmd.exe", pid + 1))
+@pytest.mark.parametrize(
+    ("program", "its"),
+    [(r"C:\cmd.exe", True), (r"C:\Terminal\OpenConsole.exe", False), (r"C:\conhost.exe", False)],
+)
+def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch, program, its):
+    """Windows Terminal's window owns the hidden window of each console it shows; of one that was
+    handed over, its helper is all that is known (measured 30 Dec 2026)."""
+    monkeypatch.setattr(windows, "_process", lambda pid: (program, pid + 1))
     user32, kind = glow_windows.user32, "PseudoConsoleWindow"
 
     def shown():
@@ -759,7 +772,7 @@ def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch):
                 user32.DestroyWindow(window)
             user32.UnregisterClassW(kind, ctypes.c_void_p(module))
 
-    assert unseen(shown) == ([(os.getpid(), os.getpid() + 1)], [])
+    assert unseen(shown) == ([(os.getpid(), os.getpid() + 1, its)], [])
 
 
 def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):

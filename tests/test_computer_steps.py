@@ -9,6 +9,7 @@ import time
 
 import pytest
 
+from app.agent import AgentRunner
 from app.agent.computer_mixin import IN_A_WINDOW, ROW_CHARS, _briefly, _in_short
 from app.computer import base
 from app.computer.worker import QUIET, Worker
@@ -160,6 +161,27 @@ def test_a_file_opened_is_shown_where_it_runs(
     (opened,) = prompts(held)
     none = f"{risk_judge.PROGRAM_HEAD}\n(none)" in opened
     assert none != name.endswith(".bat")
+
+
+@pytest.mark.parametrize("name", ["https://example.com/app.js", "www.example.com/app.js", "app.js"])
+def test_a_web_address_with_a_scripts_ending_is_no_script(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    monkeypatch,
+    name,
+):
+    known, whole = [], AgentRunner._as_command
+
+    async def looked(self, *args, **more):
+        known.append(more["known"])
+        return await whole(self, *args, **more)
+
+    monkeypatch.setattr(AgentRunner, "_as_command", looked)
+    computer.set(windows=[{**CALCULATOR, "opened": True}], came=[7], started=[70, 5])
+    run(judging, project_dir, wait_run, [opens(name)], [lets("fine")])
+    assert known == [name == "app.js"]
 
 
 # --- a step brings back what it led to ---------------------------------------------------------

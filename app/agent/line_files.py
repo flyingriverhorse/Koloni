@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
@@ -130,9 +131,11 @@ def _first_of(code: str) -> _Files:
 
 
 def _by_path(name: str, exact: bool) -> _Files:
-    """A program by its path (`.\\x`), which may be a binary of that name too."""
+    """A program by its path (`.\\x`), which may be a binary of that name too - on Windows whatever
+    else it runs by that name."""
     names = _endings(name, _RUN_ENDINGS)
-    return _Files(names, exact, [name + one for one in planted.RUNNABLE] if names[1:] else [])
+    rivals = planted.RUNNABLE if sys.platform == "win32" else (".exe", ".com")
+    return _Files(names, exact, [name + one for one in rivals] if names[1:] else [])
 
 
 def _loads_nothing(program: str, word: str) -> bool:
@@ -397,13 +400,14 @@ _ONE_FILE = re.compile(
 )
 
 
-def _not_as_shown(file: risk_judge.Shown) -> bool:
+def _not_as_shown(file: risk_judge.Shown, shell: str) -> bool:
     """Whether a file's text may not be all of what a shell reads in it: cut, one that may change,
-    no text, or bytes that are no UTF-8. And a `.ps1` past ASCII with no mark at its start: Windows
-    PowerShell reads it byte by byte, where half of an `Ó` is a curly quote that ends a string."""
+    no text, or bytes that are no UTF-8. And a `.ps1` past ASCII with no mark at its start, in
+    Windows' own `powershell` (`pwsh` reads UTF-8): it goes byte by byte, where half of an `Ó` is a
+    curly quote that ends a string."""
     unsaid = not (file.text.isascii() or file.text.startswith("\ufeff"))
     odd = "\0" in file.text or "\ufffd" in file.text
-    odd = odd or unsaid and file.path.lower().endswith(".ps1")
+    odd = odd or unsaid and shell == "powershell" and file.path.lower().endswith(".ps1")
     return bool(file.left or file.may_change or odd)
 
 
@@ -421,7 +425,8 @@ def without_handed(
     """`facts` without "KOLONİ could not read what this runs: a part hands a line to a shell", where
     that is not so: all the shell is handed is one file's name (`_ONE_FILE`), and the judge is shown
     that file, all of it, as text."""
-    if len(files) != 1 or _not_as_shown(files[0]) or not _ONE_FILE.fullmatch(command):
+    shell = _program((_words(command) or [""])[0])
+    if len(files) != 1 or _not_as_shown(files[0], shell) or not _ONE_FILE.fullmatch(command):
         return list(facts)
     part = command_facts.HANDED_PART.partition("{")[0]  # (as it is said of a line in a subfolder)
     return [one for one in facts if one[1] != command_facts.HANDED and not one[1].startswith(part)]

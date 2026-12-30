@@ -100,6 +100,8 @@ STARTERS = frozenset(
         *("backgroundtaskhost", "openwith"),
     )
 )
+# What serves a console to the terminal that shows it: never the program that runs in it.
+CONSOLE_HELPERS = frozenset(("openconsole", "conhost"))
 COMES_WITHIN = 5.0  # s a program opened is given to show a window
 # ...where it has one already. shortcut: not measured; longer if a second window is missed.
 COMES_AGAIN = 1.5
@@ -109,8 +111,9 @@ MENU_AGAIN = 10.0  # s till a Start menu that could not be read is asked again
 # --- the windows -----------------------------------------------------------------------------
 
 
-def _windows() -> list[int]:
-    """Every window on the screen, the front one first (this process's own left out)."""
+def _windows(elsewhere: bool = False) -> list[int]:
+    """Every window on the screen, the front one first (this process's own left out); with those
+    of the user's other desktops where `elsewhere`."""
     found: list[int] = []
 
     @EACH_WINDOW
@@ -123,7 +126,7 @@ def _windows() -> list[int]:
     return [
         one
         for one in found
-        if user32.IsWindowVisible(one) and not _cloaked(one) and _pid(one)[0] != own
+        if user32.IsWindowVisible(one) and (elsewhere or not _cloaked(one)) and _pid(one)[0] != own
     ]
 
 
@@ -260,10 +263,11 @@ def _line(pid: int, parents: dict[int, int]) -> list[tuple[int, int]]:
     return line
 
 
-def _consoles(window: int) -> list[tuple[int, int]]:
-    """The process each console was made for that a Windows Terminal's window shows: it is handed
-    the console of a program opened, which then stands nowhere in its `_line`. A console's own
-    hidden window says that process as its own, and belongs to the window that shows it.
+def _consoles(window: int) -> list[tuple[int, int, bool]]:
+    """The process of each console a Windows Terminal's window shows (`Target.consoles`): it is
+    handed the console of a program opened, which then stands nowhere in its `_line`. A console's
+    own hidden window belongs to the window that shows it, and says a process for its own: the
+    program in it, or (one that was handed over: a .bat opened) the helper that serves it.
     shortcut: Terminal's way, not documented (measured 30 Dec 2026, Windows 11 26300), and whether
     every tab is seen so (a cloud shell, one dragged in) is not measured: told to the judge, never
     a leave; measure those before anything goes unasked by it."""
@@ -271,7 +275,9 @@ def _consoles(window: int) -> list[tuple[int, int]]:
     while one := user32.FindWindowExW(None, one, "PseudoConsoleWindow", None):
         if user32.GetAncestor(one, 3) == window:  # GA_ROOTOWNER
             pid = _pid(one)[0]
-            found.append((pid, _process(pid)[1]))
+            path, started = _process(pid)
+            stem = path.rsplit("\\", 1)[-1].casefold().removesuffix(".exe")
+            found.append((pid, started, stem not in CONSOLE_HELPERS))
     return found
 
 
@@ -1266,6 +1272,7 @@ class Windows(base.Backend):
         path = (shutil.which(program) if bare else None) or program
         also = ", ".join(others[:8])
         front, before, running = in_front(), {*_listed()}, _parents()
+        there = {*_windows(elsewhere=True)}  # (one of another desktop, come to now, is not new)
         since = time.monotonic()
         asked = ShellExecute(
             cbSize=ctypes.sizeof(ShellExecute),
@@ -1313,7 +1320,7 @@ class Windows(base.Backend):
         said += f"\nThe Start menu also has: {also}" if others else ""
         shown = [self._target(one) for one in came if user32.IsWindow(one)]
         for one in shown:
-            one.before = one.window in before
+            one.before = one.window in there
         return said, _began(app, process, shown, running), shown
 
     def named(self, program: str) -> list[str]:

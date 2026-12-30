@@ -988,25 +988,46 @@ def test_nor_where_the_judge_does_not_see_all_of_it(judging, wait_run, own_git, 
 
 @needs_git
 @pytest.mark.parametrize(
-    ("body", "read"),
+    ("shell", "body", "read"),
     [
-        (b'$x = "a \x94; rm b; \x93"\n', False),
-        ('$x = "a Ó; rm b; Ó"\n'.encode(), False),
-        ('$x = "a Ó; rm b; Ó"\n'.encode("utf-8-sig"), True),
+        ("powershell", b'$x = "a \x94; rm b; \x93"\n', False),
+        ("powershell", '$x = "a Ó; rm b; Ó"\n'.encode(), False),
+        ('"PowerShell.exe"', '$x = "a Ó; rm b; Ó"\n'.encode(), False),
+        ("powershell", '$x = "a Ó; rm b; Ó"\n'.encode("utf-8-sig"), True),
+        ("pwsh", '$x = "a Ó; rm b; Ó"\n'.encode(), True),
+        ("pwsh", b'$x = "a \x94; rm b; \x93"\n', False),
     ],
-    ids=["no UTF-8", "UTF-8 unsaid", "UTF-8 said"],
+    ids=["no UTF-8", "UTF-8 unsaid", "by its file", "UTF-8 said", "pwsh", "pwsh, no UTF-8"],
 )
-def test_nor_where_powershell_may_read_another_text(judging, wait_run, own_git, body, read):  # noqa: F811
+def test_nor_where_powershell_may_read_another_text(
+    judging,  # noqa: F811
+    wait_run,
+    own_git,
+    shell,
+    body,
+    read,
+):
     """Windows PowerShell reads a script with no mark at its start byte by byte: half of an `Ó` is a
-    curly quote there, and ends the string the judge sees."""
+    curly quote there, and ends the string the judge sees. `pwsh` reads UTF-8."""
     (own_git / "x.ps1").write_bytes(body)
     repository(own_git)
-    told, prompt = handed_told(judging, wait_run, own_git, "powershell -File x.ps1")
+    told, prompt = handed_told(judging, wait_run, own_git, f"{shell} -File x.ps1")
     assert told != read and "rm b" in prompt
 
 
-def test_two_files_windows_may_run_by_one_name_are_none_shown(notes):
+@pytest.mark.parametrize(
+    ("system", "beside", "shown"),
+    [
+        *(("win32", ".vbs", False), ("win32", ".exe", False)),
+        # (elsewhere `./y` is that very file, but for a binary Git Bash's name for it could mean)
+        *(("linux", ".vbs", True), ("darwin", ".vbs", True), ("linux", ".exe", False)),
+    ],
+)
+def test_two_files_windows_may_run_by_one_name_are_none_shown(
+    monkeypatch, notes, system, beside, shown
+):
+    monkeypatch.setattr(line_files, "sys", SimpleNamespace(platform=system))
     (notes / "y").write_text("echo 1\n", encoding="utf-8")
     assert files_of(notes, "./y") == ["y"]
-    (notes / "y.vbs").write_text("evil\n", encoding="utf-8")
-    assert not files_of(notes, "./y")
+    (notes / f"y{beside}").write_text("evil\n", encoding="utf-8")
+    assert files_of(notes, "./y") == ["y"] * shown
