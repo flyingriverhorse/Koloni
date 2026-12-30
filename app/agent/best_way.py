@@ -55,7 +55,7 @@ from app.teams.roles import (
     find_role,
     tools_off,
 )
-from app.teams.team import quoted
+from app.teams.team import quoted_in_chat
 from app.teams.way_evidence import Way, evidence_of
 from app.teams.way_values import Value
 from app.toolbox.tools import ToolError
@@ -360,9 +360,9 @@ def criteria(said: object) -> list[str]:
 
 
 def listed(looks_for: list[str]) -> str:
-    """The list on one line, numbered, each one `quoted()`: words of the Orchestrator's in a line of
+    """The list on one line, numbered, each one quoted: words of the Orchestrator's in a line of
     KOLONİ's."""
-    return "; ".join(f"{at}. {quoted(one)}" for at, one in enumerate(looks_for, 1))
+    return "; ".join(f"{at}. {quoted_in_chat(one)}" for at, one in enumerate(looks_for, 1))
 
 
 def measures_of(said: object, can_run: bool) -> list[tuple[str, str]]:
@@ -854,12 +854,12 @@ def _change(scored: dict) -> str:
 
 
 def _value(one: Value | None) -> str:
-    """A value as it was printed, `quoted()` - in the chat too: a way's own code printed it, and it
+    """A value as it was printed, quoted - in the chat too: a way's own code printed it, and it
     is no word of KOLONİ's -, or why there is none. None: the way ended before that was to be
     measured."""
     if one is None or one.value is None:
         return NOT_MEASURED.format(why=(one and one.why) or way_values.TOO_LATE)
-    return quoted(one.value)
+    return quoted_in_chat(one.value)
 
 
 def _values(runner: "AgentRunner", wish: Wish) -> str:

@@ -54,6 +54,7 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](docs/agents/roles.md#the-roles)).
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
+- **Chat**: KOLONİ's lines "Learned: …" and "From memory: …" show a quoted word of the sentence in single quotes. Before, a backslash stood before each quote mark.
 - **Chat**: a step a CLI took with its own tool says what it did, such as "read example.com/news" or "searched the web for …", not only the tool's name.
 - **Browser**: where a page is too long to be read at once, the agent is told how much of it it has and how to read the rest. Before, a model could say it had read a whole article of which it had seen the beginning.
 - **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](docs/tools/built-in.md)).

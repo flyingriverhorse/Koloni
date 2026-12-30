@@ -37,7 +37,7 @@ from app.memory import earlier, knows, learned
 from app.shapes.serialize import message_out
 from app.teams import handoff
 from app.teams.roles import title_of
-from app.teams.team import quoted
+from app.teams.team import quoted_in_chat
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
 
@@ -312,8 +312,7 @@ class MemoryMixin:
                 # (KOLONİ's own facts of the ways it speaks of, by code: `around.Around.ways`)
                 ways = best_way.tried(self, session, ctx, asked.kind, asked.about_key)
                 told += best_way.KEPT_TOLD if ways else ""
-                # (a Windows path as it is written: not each `\\` twice)
-                line = "Learned: " + quoted(note.text).replace("\\\\", "\\")
+                line = "Learned: " + quoted_in_chat(note.text)
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None
@@ -362,7 +361,7 @@ class MemoryMixin:
             rows = {one.id: one for one in learned.clean(session, list(found))}
             named = [kept.one_line(rows[one].about or rows[one].text) for one in ids if one in rows]
         if named:
-            said = ", ".join(quoted(one) for one in named)
+            said = ", ".join(quoted_in_chat(one) for one in named)
             self._koloni_line(ctx.cid, ctx.run_id, f"{learned.FROM_MEMORY}{said}", {"memory": ids})
 
     async def _look_up(self: "AgentRunner", ctx: Ctx, args: dict) -> str:

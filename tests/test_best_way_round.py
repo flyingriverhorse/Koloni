@@ -338,7 +338,7 @@ def test_a_round_forgotten_to_be_asked_for_is_said_so_and_can_be_asked_for_then(
         said(client, cid)
     )
     _first, second = orders(client, cid)
-    assert TWO in second and "Coder 3 40." in second, second
+    assert TWO in second and 'Coder 3 "40".' in second, second
     rounds = rounds_of(client, cid)
     assert (rounds["Coder"], rounds["Coder 2"], rounds["Coder 3"]) == ([1, None], [1, 2], [2])
 
@@ -484,7 +484,7 @@ def test_a_candidate_over_before_the_next_is_opened_in_the_same_answer_waits_for
     assert rounds_of(client, cid)["Coder 2"] == [1], (rounds_of(client, cid), lines(client, cid))
     (order,) = orders(client, cid)
     # (What was seen of it outlives its own end: the answer it was opened in is over by now.)
-    its = "Coder 5, " if first == "finishes" else ""
+    its = 'Coder "5", ' if first == "finishes" else ""
     assert TWO in order and f'Length: "1" before; {its}Coder 2 "30". As they' in order, order
     # (Told where it can still act on it, and the model alone.)
     assert ALONE in str(model.calls_of["Lead"][2]) and ALONE not in lines(client, cid)

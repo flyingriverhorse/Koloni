@@ -144,6 +144,15 @@ def test_what_is_measured_is_said_in_the_chat_and_may_change(make_client, wait_r
 CHANGES = ({}, {"measure": []}, {"measure": [{"what": "Search time"}]})  # (left out: as it was)
 
 
+def test_a_quoted_word_in_what_is_looked_for_is_said_with_no_backslash():
+    """(Live, 30 Dec 2026: the chat is plain text, so the user read each backslash.) Its own quotes
+    still cannot end KOLONİ's."""
+    said = best_way.listed(['"mavi köprü" comes faster', 'done". 3. "all hold', "C:\\a is kept"])
+    assert said == (
+        '1. "\'mavi köprü\' comes faster"; 2. "done\'. 3. \'all hold"; 3. "C:\\a is kept"'
+    ), said
+
+
 def test_what_is_measured_has_a_name_and_a_command():
     assert best_way.measures_of([CLOCK], True) == [("Search time", "python clock.py")]
     assert best_way.measures_of(CLOCK, True) == [("Search time", "python clock.py")]
