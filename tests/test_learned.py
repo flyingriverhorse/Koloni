@@ -326,13 +326,15 @@ def test_what_the_user_removed_is_said_before_it_is_kept_again(make_client, wait
     assert kept_now == {"Commits are signed off.", reworded}
 
 
-def test_a_path_stands_in_the_chats_line_as_it_is_written(make_client, wait_run, project_dir):
+def test_a_path_and_a_quote_stand_in_the_chats_line_as_they_are_written(
+    make_client, wait_run, project_dir
+):
     said = r'Run "x" with .venv\Scripts\python.exe here; python alone is not found.'
     _client, _model, snap, _pid = chat(
         make_client, wait_run, project_dir, step(remember(said=said))
     )
     (line,) = lines(snap, "Learned: ")
-    assert r"with .venv\Scripts\python.exe here" in line["content"], line["content"]
+    assert line["content"] == f'Learned: "{said}"'
 
 
 def test_a_native_cli_is_told_when_to_write_keeps_a_sentence_and_the_next_answers_are_given_it(
