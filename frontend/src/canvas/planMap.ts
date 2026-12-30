@@ -950,6 +950,8 @@ interface Round {
   /** What was measured of the project as it began, and as it ended. */
   before: Stood[]
   after: Stood[]
+  /** The thing measured that its frame and its boxes say. */
+  what?: string
   /** One of it was taken - or none was, and it is over. */
   taken: boolean
   none: boolean
@@ -982,23 +984,27 @@ function roundOf(of: Reading, crew: Crew, i: number, was: Round | undefined): Ro
   const taken = ways.findLast(way => way.taken)
   const none = noneTaken(of, ways, crew, i)
   const goesOn = was && was.round < round ? was : undefined
-  const before = beforeOf(ways, goesOn)
+  const { before, what } = beforeOf(ways, goesOn)
   const plans = of.runs.find(run => run.id === ways[0].origin.run_id)?.plan_turn && 'plans'
   const says = (all: string[]) => [plans, ...all, none && 'none taken'].filter(Boolean).join(' · ')
-  const [note, whole] = [says(told(before).slice(0, 1)), says(told(before))]
+  const [note, whole] = [says(told(before.filter(one => one.what === what))), says(told(before))]
   const after = taken ? stood(taken.tried, 'now') : before
-  return { round, before, after, taken: !!taken, none, note, whole }
+  return { round, before, what, after, taken: !!taken, none, note, whole }
 }
 
-/** How the project stood before a round: as the server recorded it with its ways; with nothing on record yet, as the last
- *  round left it. */
-function beforeOf(ways: Tried[], was: Round | undefined): Stood[] {
-  return ways.map(way => stood(way.tried, 'before')).find(all => all.length) ?? was?.after ?? []
+/** How the project stood before a round, as the server recorded it with its ways - with nothing on record yet, as the last
+ *  round left it - and the one thing the round is told by: the first that was measured of a way of it. */
+function beforeOf(ways: Tried[], was: Round | undefined): Pick<Round, 'before' | 'what'> {
+  const kept = ways.flatMap(way => way.tried?.values ?? [])
+  const own = ways.map(way => stood(way.tried, 'before')).find(all => all.length) ?? []
+  const before = kept.length ? own : (was?.after ?? [])
+  return { before, what: (kept.find(one => one.now) ?? before[0])?.what }
 }
 
-const markOf = (way: Tried, round: Round, what?: string | null): WayMark => ({
-  what: what || null,
+const markOf = (way: Tried, round: Round, job?: string | null): WayMark => ({
+  what: job || null,
   now: stood(way.tried, 'now'),
+  seen: stood(way.tried, 'now').find(one => one.what === round.what),
   holds: holdsOf(way.tried),
   taken: !!way.taken,
   why: way.taken?.taken?.tried?.why ?? null,

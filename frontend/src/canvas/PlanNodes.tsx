@@ -70,10 +70,10 @@ export function StepAgent({ agent, up, at }: { agent: Worker; up: number; at?: C
           {agent.model}
         </span>
         {agent.since && <Took since={agent.since} until={agent.until} />}
-        {!!way?.now.length && (
+        {way?.seen && (
           <span className="way-now" title={told(way.now).join('\n')}>
-            <span className="visually-hidden">{way.now[0].what}: </span>
-            {way.now[0].value}
+            <span className="visually-hidden">{way.seen.what}: </span>
+            {way.seen.value}
           </span>
         )}
         {way?.holds && <HoldsOf {...way.holds} />}

@@ -59,6 +59,8 @@ export interface WayMark {
   /** What way it is: the job its opener gave it; null: not named. */
   what: string | null
   now: Stood[]
+  /** Of these the one its round is told by. */
+  seen?: Stood
   holds: Holds | null
   taken: boolean
   why: string | null

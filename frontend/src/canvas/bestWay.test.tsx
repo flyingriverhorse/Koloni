@@ -691,3 +691,48 @@ test('what the job is done by is not said to be unmeasured where KOLONİ measure
   for (const merges of [[], [takenIn('Coder', 7)]])
     expect(said(merges)).toBe('In the Orchestrator’s words: KOLONİ did not measure it.')
 })
+
+test('a round is told by one thing measured: the frame and its boxes say the same, never another in its place', () => {
+  type Kept = [what: string, before: string | null, now: string | null]
+  const round = (...all: Kept[][]) => {
+    const names = all.map((_, i) => `Coder ${i + 1}`)
+    const merges = all.map((kept, i) => {
+      const values = kept.map(([what, before, now]) => ({ what, before, now }))
+      return taken(names[i], 'interrupted', { waits: true, tried: { values, round: 2, rounds: 3 } })
+    })
+    const state = noPlan(
+      names.map(name => way(name, 1, 5)),
+      { merges },
+    )
+    const { note, team } = crewsIn(mapOf(state))[0].data as CrewData
+    const { container, unmount } = render(team.map(one => <StepAgent key={one.id} agent={one} up={0} />))
+    const said = Array.from(
+      container.querySelectorAll('.step-agent'),
+      box => box.querySelector('.way-now')?.textContent,
+    )
+    unmount()
+    return [note, ...said]
+  }
+  // The first command gave nothing of one way: its box does not say its size as if it were its time.
+  expect(
+    round(
+      [
+        ['Time', '9 s', '2 s'],
+        ['Size', '91 KB', '80 KB'],
+      ],
+      [
+        ['Time', '9 s', null],
+        ['Size', '91 KB', '70 KB'],
+      ],
+    ),
+  ).toEqual(['Time: 9 s', 'Time: 2 s', undefined])
+  // It gave nothing of any: the next that did.
+  expect(
+    round([
+      ['Time', '9 s', null],
+      ['Size', '91 KB', '80 KB'],
+    ]),
+  ).toEqual(['Size: 91 KB', 'Size: 80 KB'])
+  // Not known of the project as it was: the boxes alone say it.
+  expect(round([['Time', null, '2 s']])).toEqual(['', 'Time: 2 s'])
+})
