@@ -21,9 +21,10 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
    one in or **Discard** it.
 5. **Say whether to go on**, where it asks. It asks before [another round](#another-round), unless you said how far to go.
 
-![One round in the chat: what the Orchestrator looks for and what KOLONİ measures, KOLONİ's facts on the ways with the value before and of each, then which one was taken and why, with the small table](../images/best-way-chat.png)
+![One round in the chat: what the Orchestrator looks for and what KOLONİ measures, the two ways, and KOLONİ's facts on them with the value before and of each](../images/best-way-chat.png)
 
-*One round in the chat: what is looked for, KOLONİ's facts, and the choice.*
+*One round in the chat: what is looked for, the two ways, and KOLONİ's facts. The Orchestrator's answer below it says which one was
+taken and why.*
 
 | Limit | Default | Where to change it |
 |---|---|---|
@@ -109,9 +110,10 @@ each run.
    themselves, so the same thing is not kept twice: each ends its report with what it learned, and the Orchestrator keeps what the next
    agent needs.
 
-![A round on the canvas: a dashed frame, Best way · round 1, with what was measured before; in it a box for each way with what way it is, its value and how many of the things looked for hold; the one that was taken has a green edge and says why](../images/best-way-canvas.png)
+![A round on the canvas: under the step it belongs to a dashed frame, Best way · round 1, with the search time before, 6.69 s; in it a box for each way with what way it is, its value and what it changed, 0.16 s and 0.06 s; the one with 0.16 s was taken, has a green edge and says why; the next step stands below](../images/best-way-canvas.png)
 
-*The same round on the canvas.*
+*The same round on the canvas. The number alone does not decide: the slower one was taken here, as it is shorter and simpler, and the
+other is ahead only where several searches run in one go.*
 
 KOLONİ runs none of their tests. An agent runs what it judges worth running, and its report says what ran.
 
