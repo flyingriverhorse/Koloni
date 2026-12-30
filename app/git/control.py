@@ -158,6 +158,19 @@ def identity(project: Path) -> dict | None:
     return found
 
 
+def nameless(project: Path) -> bool:
+    """Whether git has no name to commit with here and the repository has no remote: a commit is
+    KOLONİ's then, unasked, as nothing goes out under its name. False where git does not say."""
+    try:
+        if core.identity(project) is not None:
+            return False
+        git, _folder = core.repository(project)
+        code, out, _said = core._in(project, git, "remote")
+    except core.Refused:
+        return False
+    return code == 0 and not out.strip()
+
+
 def set_identity(project: Path, name: str, email: str) -> dict:
     """Set the user's name and e-mail for this repository alone (`git config --local`); return them.
     Each is stripped, then one line of 1 to `IDENTITY_CHARS` characters with no `<`, `>` or control
@@ -815,12 +828,14 @@ def _pushed(project: Path, git: str) -> bool:
     return code != 0 or bool(out.strip())
 
 
-def _may_commit(project: Path, git: str, folder: Path, amend: str | None) -> None:
+def _may_commit(
+    project: Path, git: str, folder: Path, amend: str | None, as_koloni: bool = False
+) -> None:
     """Refused, with why, where `commit_own` would make no commit worth the name."""
     under_way = core._under_way(folder)
     if under_way and under_way != "a merge":
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
-    if core.identity(project) is None:
+    if not as_koloni and core.identity(project) is None:
         raise core.Refused(core.NO_IDENTITY)
     code, head, _said = core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")
     has_head = code == 0
@@ -845,9 +860,11 @@ def commit_own(
     amend: str | None = None,
     signoff: bool = False,
     no_hooks: Path | None = None,
+    as_koloni: bool = False,
 ) -> str:
-    """The user's own commit of what is staged, as themselves, with their hooks: the new commit's
-    id. `amend` changes the last commit instead (its message, and whatever is staged into it): the
+    """The user's own commit of what is staged, as themselves (`as_koloni`: an agent's, where git is
+    `nameless`), with their hooks: the new commit's id.
+    `amend` changes the last commit instead (its message, and whatever is staged into it): the
     id the user was shown, whole or its start - Refused where another one is the last by now
     (`A_NEWER_ONE`), and only while it is on no remote. `no_hooks`: the user's
     choice to commit without the repository's hooks - git's hooks folder is then an empty one, made
@@ -860,7 +877,7 @@ def commit_own(
     if not message.strip():
         raise core.Refused(core.NO_MESSAGE)
     git, folder = core.repository(project)
-    core._may_commit(project, git, folder, amend)
+    core._may_commit(project, git, folder, amend, as_koloni)
     if no_hooks is not None:
         no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
@@ -875,6 +892,7 @@ def commit_own(
             *(["--signoff"] if signoff else []),
             seconds=core.COMMIT_SECONDS,
             GIT_TERMINAL_PROMPT="0",
+            **(core.KOLONI_ID if as_koloni else {}),
         )
     if code != 0:
         raise core.Refused(f"git commit failed: {core._text(out, said)[-core.TAIL :]}")
@@ -905,25 +923,24 @@ def undo_commit(project: Path) -> str:
     return parents[0]
 
 
-NOT_IN_HISTORY = "{sha} is not a commit of this branch's history"
+NOT_IN_HISTORY = "the commit {sha} is not in the history of the branch you are on"
 A_MERGE_COMMIT = "it is a merge commit: revert it with git itself, choosing its side (-m)"
-STAGED_FIRST = "something is staged: commit or unstage it first"
-YOURS_IN_IT = (
-    "uncommitted changes are in files the commit touches ({files}): commit them or set them "
-    "aside first"
-)
-NOT_CLEAN = "does not revert cleanly: {files}"
+STAGED_FIRST = "something is staged (ticked) for a commit: commit or unstage it first"
+YOURS_IN_IT = "changes in {files} are not committed yet: commit them or set them aside first"
+NOT_CLEAN = "it does not revert cleanly: later changes are in the same place of {files}"
+NOTHING_LEFT = "its changes are no longer there: there is nothing to take out"
 THE_ABORT = "the user ends it themselves (git revert --abort)"
 _HEX = re.compile(r"[0-9a-fA-F]{4,64}")
 
 
-def may_revert(project: Path, sha: str) -> str:
+def may_revert(project: Path, sha: str, merges: bool = False) -> str:
     """The full id of the commit `sha` names, where `revert` would make one revert commit of it;
     else Refused, saying why: a merge, a rebase, a revert or the like under way, no identity, a
     sha that is no commit of HEAD's history (only hex: never an option, never `HEAD~1`), a merge
-    commit, something staged, or the user's uncommitted work in a file it touches - changed, any
-    file (new, ignored) standing where git does not track one, or a folder above it that is no
-    plain folder git does not track (a file, a link, a junction: `_in_the_way`). Read only."""
+    commit (`merges`: taken too, for what it brought), something staged, or the user's uncommitted
+    work in a file it touches - changed, any file (new, ignored) standing where git does not track
+    one, or a folder above it that is no plain folder git does not track (a file, a link, a
+    junction: `_in_the_way`). Read only."""
     git, folder = core.repository(project)
     if under_way := core._under_way(folder):
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
@@ -939,11 +956,12 @@ def may_revert(project: Path, sha: str) -> str:
         code != 0
         or core._in(project, git, *core.NO_GRAPH, "merge-base", "--is-ancestor", full, "HEAD")[0]
     ):
-        raise core.Refused(core.NOT_IN_HISTORY.format(sha=sha[:64] or "''"))
-    if len(core._in(project, git, "rev-list", "--parents", "-n", "1", full)[1].split()) > 2:
+        raise core.Refused(core.NOT_IN_HISTORY.format(sha=sha[:12] or "''"))
+    merge = len(core._in(project, git, "rev-list", "--parents", "-n", "1", full)[1].split()) > 2
+    if merge and not merges:
         raise core.Refused(core.A_MERGE_COMMIT)
     seen = core.state(project)
-    touched = core._reverted(project, git, full)
+    touched = core._reverted(project, git, *((f"{full}^1", full) if merge else (full,)))
     if seen is None or touched is None:
         raise core.Refused(core.NO_ANSWER_HERE)
     if seen["staged"]:
@@ -955,12 +973,12 @@ def may_revert(project: Path, sha: str) -> str:
     return full
 
 
-def _reverted(project: Path, git: str, sha: str) -> list[str] | None:
-    """The paths the commit `sha` (a full id) touches - those its revert brings back, changes or
-    takes out. None where git does not answer."""
+def _reverted(project: Path, git: str, *sha: str) -> list[str] | None:
+    """The paths the commit `sha` (a full id; a merge's after its first parent) touches - those its
+    revert brings back, changes or takes out. None where git does not answer."""
     words = ("diff-tree", "--root", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z")
     code, out, _said = core._in(
-        project, git, *core.UNASKED, *words, sha, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV
+        project, git, *core.UNASKED, *words, *sha, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV
     )
     return out.decode("utf-8", "surrogateescape").split("\0")[:-1] if code == 0 else None
 
@@ -987,17 +1005,20 @@ def filters_on_revert(project: Path, sha: str, every: bool = False) -> list[str]
     return sorted(found)
 
 
-def revert(project: Path, sha: str, no_hooks: Path) -> str:
+def revert(project: Path, sha: str, no_hooks: Path, merges: bool = False) -> str:
     """`git revert --no-edit` of the commit `sha` names, where `may_revert` lets it (looked at
     here, as it is done): one new commit that takes its changes out, as the user - none of the
     repository's hooks (git's hooks folder an empty one, in `no_hooks`, a folder of KOLONİ's), no
     signing, no merge driver (as KOLONİ's own merges); its filters run, as the user's commit's do
-    (asked about first: `GitToolMixin._filters_asked`). The new commit's id. Where it does not
+    (asked about first: `GitToolMixin._filters_asked`; the user's own click asks for it). `merges`:
+    a merge commit too, back to its first parent (`-m 1`). The new commit's id. Where it does not
     apply cleanly, the revert it started - and only that one: nothing was under way before it, and
     git's REVERT_HEAD names this commit - is taken back (`git revert --abort`; nothing of the
     user's was in those files, by `may_revert`) and Refused (`NOT_CLEAN`); where git refused before
     starting one, Refused in its words."""
-    full = core.may_revert(project, sha)
+    full = core.may_revert(project, sha, merges)
+    # (git takes -m of a commit with one parent too)
+    how = ("revert", "--no-edit", *(("-m", "1") if merges else ()), full)
     git, folder = core.repository(project)
     seconds = core.COMMIT_SECONDS
     off = core._no_filters(project, git, seconds, core._drivers(project, git, seconds), merges=True)
@@ -1009,22 +1030,30 @@ def revert(project: Path, sha: str, no_hooks: Path) -> str:
             f"core.hooksPath={empty}",
             "-c",
             "commit.gpgsign=false",
+            # (else a file comes back where its folder was renamed to: `may_revert` looked at its
+            # own place, and git writes over a file it ignores)
+            "-c",
+            "merge.directoryRenames=false",
             *core.KEEP_REFLOG,
         )
-        more = {"GIT_TERMINAL_PROMPT": "0", **core.UNASKED_ENV, **off}
-        code, out, said = core._in(
-            project, git, *own, "revert", "--no-edit", full, seconds=seconds, **more
-        )
+        # (LC_ALL: what it says is read)
+        more = {"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", **core.UNASKED_ENV, **off}
+        code, out, said = core._in(project, git, *own, *how, seconds=seconds, **more)
         if code == 0:
             return core._in(project, git, "rev-parse", "HEAD")[1].decode("ascii", "replace").strip()
         started = folder / "REVERT_HEAD"
         if not started.is_file() or started.read_text("ascii", "replace").strip() != full:
+            # (git's status: "nothing to commit", "nothing added to commit but untracked files ...")
+            if b"\nnothing " in out:
+                # (its message, which the user's next commit would take)
+                (folder / "MERGE_MSG").unlink(missing_ok=True)
+                raise core.Refused(core.NOTHING_LEFT)
             raise core.Refused(f"git revert failed: {core._text(out, said)[-core.TAIL :]}")
         words = ("diff", "--name-only", "--diff-filter=U", "-z")
         clashed = core._in(project, git, *words, seconds=core.SHORT_SECONDS, **off)[1]
         aborted = core._in(project, git, *own, "revert", "--abort", seconds=seconds, **more)
     names = clashed.decode("utf-8", "surrogateescape").split("\0")[:-1]
-    said = core.NOT_CLEAN.format(files=", ".join(names)[:300] or "its changes are no longer there")
+    said = core.NOT_CLEAN.format(files=", ".join(names)[:300]) if names else core.NOTHING_LEFT
     if aborted[0] != 0:  # (said plainly: the revert is still under way)
         said += f"; and git revert --abort failed, the revert is still under way: {core.THE_ABORT}"
     raise core.Refused(said)

@@ -17,7 +17,7 @@ from sqlalchemy import func, literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import asks_open, best_way, lead_questions
+from app.agent import asks_open, best_way, findings_marked, lead_questions
 from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _writes_by_command
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
@@ -166,8 +166,8 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
 FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
 FINDINGS_ANSWERED = (
     "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
-    "<why it is not to be fixed>`. Leave none out. A line marked suggestion is an idea, not a "
-    "finding: do it only where your task or whoever opened you asks for it; say which you left."
+    "<why it is not to be fixed>`. Leave none out, a line marked suggestion neither: only a matter "
+    "of taste, what goes beyond what was asked for, or the user's to decide is left as it is."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
@@ -546,9 +546,7 @@ class SpawnMixin(OpenHereMixin):
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
             ended = "interrupted" if self._closing else "cancelled"
-            said = await self._into_project(owner, copy, ended, look)
-            if said:
-                self._koloni_line(child.cid, child.run_id, said)
+            self._left_said(child, await self._into_project(owner, copy, ended, look))
 
     async def _through_any_stop(self: "AgentRunner", run_id: str, work: Coroutine) -> Any:
         """`work`, which saves what a Stop would lose, run to its end whatever Stops
@@ -693,10 +691,6 @@ class SpawnMixin(OpenHereMixin):
             if tier is not None and would.source != "tier":
                 # Said with the result: the opener is not left to think it was heeded.
                 unmoved += "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
-            elif not named_model and _tier_had_none(session, would):
-                where = f"the {'default provider' if would.source == 'default' else 'chat'}'s model"
-                unmoved += "\n\n" + NO_TIER_MODEL.format(tier=would.tier, where=where)
-                fell = None if would.moved else f"no {would.tier} model to pick: {where}"
             if not_to_be_had is None:
                 # The role's own model (as the table of who uses what says it) or the
                 # agent's pick: no sub-agent is opened, and nobody is asked, for a model
@@ -706,6 +700,13 @@ class SpawnMixin(OpenHereMixin):
                     would, role, provider, model_name, tier, refused
                 )
                 not_to_be_had = refused.to_agent if refused else None
+                if tier is None and not named_model and _tier_had_none(session, would):
+                    # (Its own is closed to agents: another of its provider's, by its name.)
+                    its = "default provider" if would.source == "default" else "chat"
+                    open_one = model_name if would.model_id is None else None
+                    where = f"{open_one}, open to agents" if open_one else f"the {its}'s model"
+                    unmoved += "\n\n" + NO_TIER_MODEL.format(tier=would.tier, where=where)
+                    fell = None if would.moved else f"no {would.tier} model to pick: {where}"
                 if isinstance(refused, ClosedToAgents) and role is not None:
                     self._closed_said.setdefault(ctx.run_id, {})[role.name] = str(refused)
             # Whatever it came from - the role's own model, the agent's pick, or the
@@ -974,6 +975,7 @@ class SpawnMixin(OpenHereMixin):
             model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
             had = past.effort
+            body += findings_marked.found_before(session, ctx.cid, earlier.name)
         child, paid = self._propose(
             ctx,
             call_id,
@@ -1396,7 +1398,7 @@ class SpawnMixin(OpenHereMixin):
         said = before + report + after
         added = (before, after)
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, added, found)
-        on = _hand_on(found)
+        on = _hand_on(found) + self._numbered(ctx, child.agent_id, found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
 
     def _see_through_failed(

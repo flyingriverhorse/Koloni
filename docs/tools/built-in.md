@@ -263,7 +263,7 @@ A search a CLI answered names that CLI. Copilot does not search here.
 
 ## The Orchestrator's own tools { #the-orchestrators-own-tools }
 
-The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * open agents or take their work in: they go
+The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * are about agents it opens: they go
 where it may open none ([Open sub-agents](#the-switches)).
 
 | Tool | What it does |
@@ -276,6 +276,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows the steps of a job and tells the Orchestrator how many are done and which went back to waiting |
+| **mark_findings** * | Says what became of what an agent found: mended, or left and why. You see it [beside each finding](../use/chat-and-canvas.md#what-an-agent-found) |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **try_ways** * | Starts a [Best way](../use/best-way.md#in-words), where you asked for it in words, and says in the chat [what the ways are judged by](../use/best-way.md#what-it-looks-for) |
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
@@ -302,8 +303,8 @@ have a [Tester](../agents/roles.md) use as you would; a small edit needs none. T
 
 ## Taking work in { #take-in }
 
-An agent opened in a chat works on a branch of its own. Its finished work waits on a card, **Merge koloni/coder-3f2a91
-into main?** You can press the card's buttons, or leave it to the Orchestrator. It takes work in with `take_in` when it
+An agent opened in a chat works on a branch of its own. Its finished work waits on a card, **Put README.md into
+your folder?** You can press the card's buttons, or leave it to the Orchestrator. It takes work in with `take_in` when it
 judges it ready, unless you said you want to look first ([Sub-agents](../use/permissions.md#sub-agents)).
 
 | You say | What `take_in` does |

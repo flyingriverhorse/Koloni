@@ -598,6 +598,33 @@ def test_nothing_of_a_copy_for_a_line_in_the_project_nor_one_that_deletes_nothin
 
 
 @needs_git
+def test_what_a_measures_script_is_told_to_be(own_git):
+    """Not as the way's branch began, or not there then; nothing of one that is as it was (what it
+    loads may not be) nor of one KOLONİ itself brought into the copy."""
+    for name in ("same.py", "old.py"):
+        (own_git / name).write_text("print(1)\n", encoding="utf-8", newline="\n")
+    sources(own_git)
+    root = own_git / ".koloni" / "worktrees" / "c1" / "a1" / "tree"
+    git(own_git, "worktree", "add", "-q", "-b", "koloni/x", str(root))
+    start = ("main", git(own_git, "rev-parse", "HEAD"))
+    copy = SimpleNamespace(root=root, branch="koloni/x", snapshot_sha=None, start=start)
+    copy.brought = ("given.py",)
+    (root / "same.py").write_text("print(1)\n", encoding="utf-8", newline="\r\n")
+    for name in ("old.py", "new.py", "given.py"):
+        (root / name).write_text("print(2)\n", encoding="utf-8")
+
+    def told(name, about=copy):
+        path = (root / name).resolve()
+        return [said for _kind, said in made_here.script_since(about, root, path)]
+
+    assert told("old.py") == [made_here.NOT_AS_BEGAN.format(names='["old.py"]')]
+    assert told("new.py") == [made_here.NOT_IN_BEGAN.format(names='["new.py"]')]
+    assert told("same.py") == told("given.py") == told("new.py", None) == []
+    copy.start = ("main", "0" * 40)  # (git does not say)
+    assert told("old.py") == told("new.py") == []
+
+
+@needs_git
 def test_the_orchestrator_is_told_of_what_came_in_with_an_agents_branch(judging, wait_run, own_git):
     sources(own_git)
     line = "Remove-Item before/app.js, before/index.html; Remove-Item before"

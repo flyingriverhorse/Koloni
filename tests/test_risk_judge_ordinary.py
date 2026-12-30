@@ -15,6 +15,7 @@ import pytest
 from app.agent.ctx import Ctx
 from app.judge import risk_judge
 from app.judge.risk_judge import ordinary, own_python
+from app.shell import command_facts
 from app.shell.command_runner import _planted
 from app.shell.planted import still_written
 from app.workspace import sha256_text
@@ -268,6 +269,23 @@ def test_a_commit_runs_unjudged_with_marks_in_its_message_and_judged_with_them_o
     wait_run(client, cid, run_id)
     asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
     assert len(asked) == 1 and f'"command": {json.dumps(other)}' in asked[0], asked
+
+
+def test_a_commit_as_koloni_is_let_by_as_a_plain_one(judging, wait_run, project_dir):  # noqa: F811
+    """`git_words.GIT_NAMELESS`: alone it asks nobody; in a chain the judge is told nothing of it."""
+    alone = 'git -c user.name=KOLONİ -c user.email=koloni@localhost commit -m "Add the app"'
+    chain = f"git add -A && {alone}"
+    client, _lead, judge, _executor = judging(
+        [cmd(alone, id="k1"), cmd(chain, id="k2"), text("done")],
+        [said("fine")] * 3,
+        [Script([])] * 3,
+    )
+    _, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert [one["status"] for one in snap["commands"]] == ["exited"] * 2
+    asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
+    assert len(asked) == 1 and "git add -A" in asked[0], asked
+    assert command_facts.GIT_TOLD not in asked[0]
 
 
 def test_a_venv_an_agent_wrote_in_is_judged(judging, wait_run, project_dir):  # noqa: F811

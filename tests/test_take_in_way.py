@@ -108,7 +108,12 @@ def test_the_orchestrators_discard_leaves_the_branch_at_its_tip_and_removes_only
     assert line(project_dir) == "two"  # (nothing of it in the project)
     merge = card(snap)
     assert merge["status"] == "discarded" and merge["kept_in"] is None
-    assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": "drop it"}
+    assert merge["taken"] == {
+        "waits": False,
+        "by": "orchestrator",
+        "said": "drop it",
+        "run": run_id,
+    }
     assert {one["status"] for one in snap["file_changes"]} == {"discarded"}
 
 

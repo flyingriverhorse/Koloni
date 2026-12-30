@@ -31,7 +31,7 @@ The tests are in `tests/` (Python), beside each file in `frontend/src/` (`*.test
    its own. Its answer can end while they work.
 4. A step out of the ordinary goes to Full auto's judge. What needs you becomes a card. An agent asking for a secret
    works on where it can.
-5. A sub-agent's finished work waits until the Orchestrator's `take_in` or your **Merge** takes it in. Its report wakes a
+5. A sub-agent's finished work waits until the Orchestrator's `take_in` or your **Put it in** takes it in. Its report wakes a
    new answer if the one that opened it has ended. So does the end of GitHub's checks that KOLONİ was asked to watch.
 6. Every step is recorded, and the page draws the chat and the canvas from that record.
 

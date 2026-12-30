@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app import judge
+from app import git, judge
 from app.judge import push_ask, risk_judge
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
@@ -20,6 +20,58 @@ from app.shell.commands import harms, with_cwd
 
 def kinds(line: str) -> list[str]:
     return [kind for kind, _sentence in line_facts(line)]
+
+
+NAME, EMAIL = git.KOLONI_ID["GIT_AUTHOR_NAME"], git.KOLONI_ID["GIT_AUTHOR_EMAIL"]
+AS_KOLONI = f"git -c user.name={NAME} -c user.email={EMAIL} commit"
+
+
+@pytest.mark.parametrize(
+    ("line", "plain"),
+    [
+        (f'{AS_KOLONI} -m "Add the app"', True),
+        (f'git add -A && {AS_KOLONI} -m "Add the app"', True),
+        (f"git -c 'user.name={NAME}' -c user.email=\"{EMAIL}\" commit -m x", True),
+        # (another's name, an account's say: the judge is told, as before)
+        ("git -c user.name=Ann -c user.email=ann@example.com commit -m x", False),
+        (f"git -c user.name={NAME} -c user.email=ann@example.com commit -m x", False),
+        (f"git -c user.name={NAME} -c user.email={EMAIL} -c core.editor=y commit", False),
+        (f"git -c core.hooksPath=h -c user.name={NAME} -c user.email={EMAIL} commit", False),
+        (f"git -c user.name={NAME} -c user.email={EMAIL} push commit", False),
+        (f"{AS_KOLONI} -m x && git -c alias.x=!rm x", False),
+    ],
+)
+def test_a_commit_told_its_name_for_itself_is_a_plain_commit(line, plain):
+    """`git_words.GIT_NAMELESS`: the judge was told that git is told what to run, RISKY by rule."""
+    assert (("steering", command_facts.GIT_TOLD) in line_facts(line)) is not plain
+    if plain:
+        assert line_facts(line) == [] and limit(line) == harms(line) == ""
+    # (alone it is ordinary work, as `git commit` is: the judge is not asked)
+    assert risk_judge.ordinary(line) is (plain and "&&" not in line)
+
+
+@pytest.mark.parametrize(
+    "program", ["eslint", "pytest", "tsc", "mypy", "ruff check", "go test", "cargo test", "echo"]
+)
+@pytest.mark.parametrize("between", [" ", " \\\n", " `\n", " ^\r\n", " \\; ", " >& "])
+def test_kolonis_name_is_taken_off_only_where_git_is_the_program(program, between):
+    line = f"{program}{between}{AS_KOLONI} -m x"
+    assert command_facts.commits_as(line) == line and not risk_judge.ordinary(line)
+
+
+@pytest.mark.parametrize("space", ["\n", "\r\n", "\t", "\u00a0", "\u2003"])
+def test_only_a_space_stands_between_the_words_of_a_commit_as_koloni(space):
+    """`git<line end>-c ... commit` runs as two lines, PowerShell splits at a no-break space."""
+    words = f"{AS_KOLONI} -m x".split(" ")
+    for at in range(1, 7):
+        line = " ".join(words[:at]) + space + " ".join(words[at:])
+        assert command_facts.commits_as(line) == line and not risk_judge.ordinary(line), at
+
+
+def test_after_what_parts_a_line_git_is_the_program():
+    for parts in ("; ", " && ", " || ", "\n", "\r\n", " & "):
+        line = f"git add -A{parts}{AS_KOLONI} -m x"
+        assert command_facts.commits_as(line) == f"git add -A{parts}git commit -m x", parts
 
 
 # The five lines live looks found the old card reasons misreading (21 Dec 2026): a word inside the

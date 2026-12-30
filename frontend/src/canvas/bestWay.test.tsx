@@ -29,6 +29,9 @@ const takenIn = (id: string, minute: number, tried = measured(null)): Merge => (
   decided_at: at(minute),
 })
 
+const committed = (undone: boolean) =>
+  ({ state: 'committed', message: '', sha: 'abc', undone }) as unknown as Merge['commit']
+
 /** A request with no list of steps: its Orchestrator, at work, and those it opened. */
 const noPlan = (agents: Agent[], over: Partial<ConvState> = {}) =>
   convState({
@@ -108,6 +111,26 @@ test('the one taken says why, the other is left; one that failed says so and sta
     merges: [{ ...takenIn('Coder', 7), taken: null }],
   })
   expect(read(bare)).toEqual([[1, '', 'Coder taken', 'Coder 2 left']])
+})
+
+test('one taken in and undone since is not the one taken, nor what a later round begins with; its round stays a frame of its own', () => {
+  const undone = { ...takenIn('Coder 2', 7, measured(74, { before: 62, why: 'lighter' })), commit: committed(true) }
+  const merges = [taken('Coder', 'interrupted', measured(70, { before: 62 })), undone]
+  const ways = [way('Coder', 1, 5), way('Coder 2', 1, 6)]
+  const begun = way('Coder 3', 10, undefined, { try_round: 2 })
+  expect(read(noPlan([...ways, begun], { merges }))).toEqual([
+    [1, 'Load: 62 · none taken', 'Coder 70 left', 'Coder 2 74 left'],
+    [2, 'Load: 62', 'Coder 3'],
+  ])
+  // (...and of another job of the same answer.)
+  const other = { ...begun, try_round: 1 }
+  expect(read(noPlan([...ways, other], { merges })).map(([round, , ...boxes]) => [round, boxes.length])).toEqual([
+    [1, 2],
+    [1, 1],
+  ])
+  expect(read(noPlan(ways, { merges: [merges[0], { ...undone, commit: committed(false) }] }))[0]).toContain(
+    'Coder 2 74 taken lighter',
+  )
 })
 
 test('a later round is a frame of its own under the first, and begins with what that one left; one sent back opens none', () => {

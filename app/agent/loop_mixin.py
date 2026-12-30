@@ -30,6 +30,7 @@ from app.agent.words import (
     NATIVE_NEEDS_A_FOLDER,
     STEERED,
     KoloniWord,
+    MarkedNote,
 )
 from app.checked.proof import LISTED_CALL
 from app.db.models import (
@@ -835,6 +836,10 @@ class LoopMixin:
         for is recorded under the message before it and run the usual way."""
         transcript = _Transcript(self, ctx, held=True)
 
+        def washed(text: str) -> str:
+            """`text` without this run's mark: an agent can read its own, and tell another."""
+            return re.sub(mark, "...", text, flags=re.IGNORECASE)
+
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
             asks_open.claim()  # (first: a question or read its CLI lets go of: `asks_open.held`)
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
@@ -844,27 +849,24 @@ class LoopMixin:
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.
-            notes = (
-                self._deliver(ctx)
-                + self._no_longer_given(ctx)
-                # (the user's marked: its instructions say what the mark means, `_told_how_heard`)
-                + [
-                    one if isinstance(one, KoloniWord) else f"[KOLONİ {mark}] {one}"
-                    for one in self._heard_later.pop(ctx.agent_id, [])
-                ]
-                + [f"[KOLONİ {mark}] {one}" for one in self._word_on_result(ctx)]  # (G54)
-            )
+            # The user's words and those of the agent it works for come marked (its instructions
+            # say what the mark means, `_told_how_heard`), and last: nothing else stands behind one.
+            told, gone = self._deliver(ctx, marks=True), self._no_longer_given(ctx)
+            later = self._heard_later.pop(ctx.agent_id, [])
+            marked: list[str] = [one for one in told if isinstance(one, MarkedNote)]
+            marked += [one for one in later if not isinstance(one, KoloniWord)]
+            marked += self._word_on_result(ctx)  # (G54)
+            plain = [output, *(one for one in told if not isinstance(one, MarkedNote)), *gone]
+            plain += [one for one in later if isinstance(one, KoloniWord)]
             # Told near its limit to report, each wording once (`_near_a_limit`). Its tokens are
             # known only at its end: that repeats.
             near = "" if ctx.answering or ctx.discussion else self._near_a_limit(ctx)
             if near in told_near:
                 near = ""
             told_near.add(near)
-            return (
-                status == "succeeded",
-                "\n\n".join(filter(None, [output, *notes, near])),  # pyrefly: ignore[no-matching-overload]  # (filter(None, ...))
-                images,
-            )
+            said = [washed(one) for one in (*plain, near) if one]
+            said += [f"[KOLONİ {mark}] {washed(one)}" for one in marked]
+            return status == "succeeded", "\n\n".join(said), images
 
         told_near: set[str] = set()
         mark = secrets.token_hex(4)  # (this run's alone: no file, page or command knows it)

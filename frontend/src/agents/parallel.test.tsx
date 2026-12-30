@@ -68,13 +68,13 @@ test('the top bar says how many agents are at work', () => {
 
 test('an agent waiting for a place says so', () => {
   const node = deriveGraph(state).nodes.find(n => n.id === 'agent:c')
-  expect(node?.data).toMatchObject({ status: 'queued', activity: 'Waiting for a slot' })
+  expect(node?.data).toMatchObject({ status: 'queued', activity: 'Waiting for its turn' })
 })
 
 test('a lead in line with no provider to name says it waits for a slot, not a bare status', () => {
   const lead = { ...state, agents: state.agents.map(a => (a.id === 'lead' ? { ...a, status: 'queued' as const } : a)) }
   expect(deriveGraph(lead).nodes.find(n => n.id === 'agent:lead')?.data).toMatchObject({
-    activity: 'Waiting for a slot',
+    activity: 'Waiting for its turn',
   })
 })
 

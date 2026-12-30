@@ -20,6 +20,7 @@ from app.checked.ledger import MEASURE_CALL
 from app.db.models import Message, now
 from app.judge import risk_judge
 from app.llm.model_client import ToolCallRequest
+from app.shell import command_facts
 from app.shell.command_runner import longest_seconds
 from app.shell.foreground import STOPPED
 from app.shell.web_reach import web_off_reason
@@ -163,9 +164,10 @@ class BestWayMixin:
         self._set_call(child.cid, call_id, status="running", started_at=now())
         code, output, said, ended, refused = None, "", UNFINISHED, None, None
         status = "interrupted"  # (what Stop leaves of it)
+        which = command_facts.OF_BEFORE if of else command_facts.OF_A_WAY
         try:
             code, output, said, ended = await self._run_in_copy(
-                child, copy.workspace(), command, call_id, most
+                child, copy.workspace(), command, call_id, most, which
             )
             status = "failed" if code is None else "succeeded"
         except ToolError as exc:

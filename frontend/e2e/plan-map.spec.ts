@@ -12,16 +12,22 @@ import { PAGES, letMapOn } from './plan-map.mjs'
 test.use({ viewport: { width: 1440, height: 900 } })
 test.afterAll(async ({ request }) => putAppBack(request))
 
-/** What lies on what: two boxes, or a line and a box that is at neither of its ends. */
+/** What lies on what: two boxes, or what a findings line says and a box or another's words, or a line and a box that is at
+ *  neither of its ends. */
 const tangles = (page: Page) =>
   page.locator('.canvas-flow').evaluate(flow => {
     const boxes = [...flow.querySelectorAll('.react-flow__node')].map(el => ({
       id: el.getAttribute('data-id')!,
       at: el.getBoundingClientRect(),
     }))
+    const words = [...flow.querySelectorAll('.edge-arc')].map(el => ({
+      id: `"${el.textContent}"`,
+      at: el.getBoundingClientRect(),
+    }))
     const found: string[] = []
-    for (const [i, a] of boxes.entries())
-      for (const b of boxes.slice(i + 1))
+    const all = [...boxes, ...words]
+    for (const [i, a] of all.entries())
+      for (const b of all.slice(i + 1))
         if (a.at.left < b.at.right && b.at.left < a.at.right && a.at.top < b.at.bottom && b.at.top < a.at.bottom)
           found.push(`${a.id} on ${b.id}`)
     for (const edge of flow.querySelectorAll('.react-flow__edge')) {

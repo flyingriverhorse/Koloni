@@ -46,8 +46,8 @@ KOLONİ's own words, as they appear on screen.
 **Branch (an agent's) and its card**
 : Each agent the Orchestrator opens works on a git branch of its own, `koloni/coder-3f2a91`, in a folder of its
   own (a worktree) under your project's `.koloni/worktrees/`. It starts from your folder as it is, your uncommitted
-  files too. Its finished work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with **Merge** and
-  **Discard**, and **Open pull request** where the project's origin is on GitHub. Where git can hold no branch, the
+  files too. Its finished work waits on a card, **Put README.md into your folder?**, with **Look at it**, **Put it in** and
+  **Throw it away** (the branch is under **Details**), and **Open pull request** where the project's origin is on GitHub. Where git can hold no branch, the
   agent works in the project itself. See [Branches](../use/workspace.md#branches).
 
 **Card**
@@ -92,7 +92,7 @@ KOLONİ's own words, as they appear on screen.
   its row says so. It is a net, not a wall. See [Full auto's judge](../use/permissions.md#full-autos-judge).
 
 **Kept card**
-: A card for work kept on disk as files, not as a branch to merge, with **Take in** and **Discard**. It comes from
+: A card for work kept on disk as files, not as a branch to merge, with **Put it in** and **Throw it away**. It comes from
   before 0.2.0, or from a worktree that could not be read. Only your click takes it in: it writes every file
   your project did not change since, and lists the rest under **Copy by hand**. See [Taking work
   in](../use/workspace.md#taking-work-in).

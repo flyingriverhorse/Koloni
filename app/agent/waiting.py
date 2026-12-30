@@ -12,6 +12,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Collection
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
 from sqlalchemy import func, literal_column, or_, select
@@ -30,6 +31,7 @@ from app.agent.take_in_texts import (
     COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
+    GIT_IGNORES,
     IN_FOLDER,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
@@ -49,6 +51,7 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
+    ONLY_IGNORED,
     OWN_ENV,
     STEERS_FACT,
     STORED_WORD,
@@ -839,10 +842,10 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
     under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
     judgement the model's. Before either, `BEGAN_FACT` where its branch began from the user's
-    uncommitted work (the state's "snapshot"), `OWN_ENV` where it wrote a .env. Blocking: a few
-    paths followed in the project."""
+    uncommitted work (the state's "snapshot"), what of its own stays out (`left_said`). Blocking: a
+    few paths followed in the project."""
     began = [BEGAN_FACT] if state.get("snapshot") else []
-    began += [OWN_ENV.format(files=paths_said(stays))] if (stays := state.get("stays")) else []
+    began += left_said(state)
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
@@ -852,6 +855,43 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
     said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
     return " ".join([*said, MAY])
+
+
+def left_said(state: dict) -> list[str]:
+    """What an agent wrote that git leaves out of its branch, as said: a .env to run the app with
+    (`OWN_ENV`), anything else (`ignored_said`)."""
+    stays = state.get("stays")
+    env = OWN_ENV.format(files=paths_said(stays)) if stays else ""
+    return [said for said in (env, state.get("ignored")) if said]
+
+
+def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
+    """What an agent made in its branch's worktree that git ignores there: a whole folder by its
+    name. Not `but`, what was brought in for it, nor installed packages and caches, which every
+    run makes. Where git does not say, "?": it counts as there. For a thread."""
+    passed = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
+
+    def made(path: str) -> bool:
+        if path in but or PurePosixPath(path).name.casefold() in passed:
+            return False
+        at = copy.root / path
+        files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
+        return any(not copy.is_brought(one.relative_to(copy.root).as_posix()) for one in files)
+
+    found = git.listed(copy.root, "--others", "--ignored", "--directory")
+    # (A folder that holds only such ones is listed too, right before them.)
+    listed = ["?"] if found is None else found
+    holds = {
+        path for path, after in pairwise(listed) if path[-1:] == "/" and after.startswith(path)
+    }
+    return [path for path in listed if path not in holds and made(path)]
+
+
+def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:
+    """`ignored_made`, as said (`GIT_IGNORES`; `ONLY_IGNORED` where nothing `merges`)."""
+    said = GIT_IGNORES if merges else ONLY_IGNORED
+    folder = masking.masked(str(copy.root))
+    return said.format(files=paths_said(made), folder=folder) if made else ""
 
 
 def is_env(path: str) -> bool:

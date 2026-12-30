@@ -648,7 +648,7 @@ class RecordMixin:
             if plan.get("status") == "proposed"
         ]
         waits += [
-            f"{names.get(kept.agent_id, 'an agent')}'s work, kept for Take in or Discard "
+            f"{names.get(kept.agent_id, 'an agent')}'s work, kept on its card for the user "
             f"({len(kept.files)} {'file' if len(kept.files) == 1 else 'files'})"
             for kept in session.scalars(
                 select(Merge)

@@ -272,6 +272,7 @@ data, with secrets masked.
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
+| **mark_findings** | Says what became of what an agent found: mended, or left and why ([more](chat-and-canvas.md#what-an-agent-found)) |
 | **agree_first** | Puts its plan or design on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
 | **try_ways** | Starts a Best way, where [you asked for it](best-way.md#in-words) |
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |

@@ -23,7 +23,7 @@ const SHORT: Partial<Record<Look, string>> = { run: 'At work', wait: 'Waits for 
 
 /**
  * How full its lead's context is, as its window shows it (`contextOf`); where the window is not known, what its last
- * step sent. "–" where nothing was measured.
+ * step sent. Null where nothing was measured.
  * shortcut: after a summary it still says what its last step sent, until a next step measures it again; say
  * "before its summary" there if that misleads.
  */
@@ -31,15 +31,15 @@ function leadContext(conv: ConvState, run: Run) {
   const lead = conv.agents.find(a => a.run_id === run.id && a.depth === 0 && a.started_at)
   if (!lead) return null
   const { used, window } = contextOf(lead, conv.live[lead.id])
-  return contextFull(used, window) ?? (used === null ? 'context –' : `context ${used.toLocaleString('en-US')} tokens`)
+  return contextFull(used, window) ?? (used === null ? null : `context ${used.toLocaleString('en-US')} tokens`)
 }
 
-/** "17,304 in, 123 out"; what no model reported stays unknown, never a zero. */
-function tokensOf(conv: ConvState, run: Run): string {
+/** "17,304 in, 123 out"; what no model reported stays unknown, never a zero - null where none of it is known. */
+function tokensOf(conv: ConvState, run: Run): string | null {
   const parts = partTokens(conv, run)
   if (parts) return parts
   const { input_tokens: sent, output_tokens: wrote } = turnTokens(conv, run)
-  if (sent === null && wrote === null) return 'tokens unknown'
+  if (sent === null && wrote === null) return null
   const show = (n: number | null) => (n === null ? 'unknown' : n.toLocaleString('en-US'))
   return `${show(sent)} in, ${show(wrote)} out`
 }
@@ -116,11 +116,14 @@ interface Props {
 /** The open chat's last answer in tokens, how many of them were only the chat read again, and its agents' contexts. */
 function Spent({ now, conv, run }: { now: Now; conv: ConvState; run: Run }) {
   const again = readAgain(conv, run)
+  const spent = tokensOf(conv, run)
+  const line = [
+    now.elsewhere && `The open chat: ${nowIn(conv)!.words}.`,
+    spent && `${now.elsewhere ? 'Its last answer' : 'This answer'}: ${spent}`,
+  ].filter(Boolean)
   return (
     <>
-      <p className="muted">
-        {now.elsewhere ? `The open chat: ${nowIn(conv)!.words}. Its last answer` : 'This answer'}: {tokensOf(conv, run)}
-      </p>
+      {line.length > 0 && <p className="muted">{line.join(' ')}</p>}
       {again && <p className="muted">{again}</p>}
       <Contexts conv={conv} run={run} />
     </>
@@ -271,6 +274,15 @@ type Holding = Omit<ReturnType<typeof useHold>, 'fresh' | 'read' | 'failed'>
 /** The name of Stop everything's panel. */
 const holdName = (hold: Hold) => (hold.held ? 'Everything is held' : 'Stop everything')
 
+/** The open chat's tokens and how full its lead's context is, beside the state: what is known of them. */
+const Numbers = ({ said, full }: Pick<ReturnType<typeof saidOf>, 'said' | 'full'>) =>
+  (said || full) && (
+    <span className="now-numbers">
+      {said && <span className="now-tokens">{full ? `${said}, ` : said}</span>}
+      {full}
+    </span>
+  )
+
 /** The state in words, and its panel - where Stop everything asks, while the strip has no Stop. */
 function StateButton({
   at,
@@ -320,12 +332,7 @@ function StateButton({
         <Cell tone={tone} fill={fill} label={words} hidden />
         <b className="now-words">{words}</b>
         <b className="now-short">{short}</b>
-        {said && (
-          <span className="now-numbers">
-            <span className="now-tokens">{full ? `${said}, ` : said}</span>
-            {full}
-          </span>
-        )}
+        <Numbers said={said} full={full} />
       </button>
       {at.open && (
         <div

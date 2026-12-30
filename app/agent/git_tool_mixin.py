@@ -74,7 +74,7 @@ NOT_SIGNED_IN = (
 )
 IN_A_COPY = (
     "git is not available in a turn that works in a copy of the project: the tool works on the "
-    "project's own repository, and this turn's work reaches it by the user's Take in"
+    "project's own repository, and this turn's work reaches it by the user's Put it in"
 )
 NOT_PLAIN = "a remote of that name is pushed to by the user themselves, in Source Control"
 MOVED = "the branch or where the push goes changed since it was asked about: nothing was sent"
@@ -125,6 +125,10 @@ NAMED_LIKE_SECRETS = (
     "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly, "
     "without opening them (a diff that shows what they hold may be refused), and name them to the "
     "user in your answer."
+)
+AS_KOLONI = (  # (`git.nameless`)
+    "\nIt is KOLONİ's, as git knows no name here: say in a line of your answer that the user can "
+    "set their own in Source Control."
 )
 COMMITTED_SECRETS = (
     "\nIt holds files named like secrets: {files} - name them to the user in your answer; if one "
@@ -216,7 +220,10 @@ def _texts(seen: dict, there: str = "") -> str:
     if len(said) == 1:
         said.append("Nothing changed: the folder is as the last commit has it.")
     if seen["identity"] is None:
-        said.append("git does not know who commits here: the user sets that in Source Control.")
+        said.append(
+            "git does not know who commits here: with no remote your commit is KOLONİ's; the user "
+            "sets their own name in Source Control."
+        )
     return "\n".join(said)
 
 
@@ -820,7 +827,8 @@ class GitToolMixin:
                 if waiting.path_key(path) in partly
                 and not own_stage.ours(self._factory, cid, root, path)
             ]
-            made = git.commit_own(root, message, signoff=signoff)
+            nameless = git.nameless(root)
+            made = git.commit_own(root, message, signoff=signoff, as_koloni=nameless)
             own_stage.forget(root, [one["path"] for one in now_staged["staged"]])
             said = [
                 *([COMMITTED_NOT_YOURS.format(files=waiting.paths_said(others))] if others else []),
@@ -829,6 +837,7 @@ class GitToolMixin:
             back = COMMIT_BACK.format(sha=made[:12]) if said else ""
             back = waiting.taken_back(back, made, not now_staged["born"])
             named = COMMITTED_SECRETS.format(files=waiting.paths_said(secrets)) if secrets else ""
+            named += AS_KOLONI if nameless else ""
             return f"Committed {made[:12]}: {_subject(message)}" + "".join(said) + named + back
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]

@@ -61,7 +61,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import best_way_plans, lead_questions, on_top, secret_cards
+from app.agent import best_way_plans, findings_marked, lead_questions, on_top, secret_cards
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -101,7 +101,6 @@ from app.agent.context_mixin import TEAM_PROMPT as TEAM_PROMPT
 from app.agent.context_mixin import TRUST_RECORD as TRUST_RECORD
 from app.agent.context_mixin import ContextMixin
 from app.agent.context_mixin import _taken_from as _taken_from
-from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
     ASKED_OUTSIDE,
@@ -365,7 +364,7 @@ USER_WROTE = (
 # Why a sub-agent's copy is kept when it did not finish - or, finished, where it waits on no
 # branch card (`_into_project`: none in a turn that takes work in).
 STOPPED_KEPT = "its agent stopped before it finished"
-NOT_WAITING = "its work waits for your Take in"
+NOT_WAITING = "its work waits on its card for you"
 # What an agent told to go on is told where its earlier work is on a card of the user's - a kept
 # card: it goes on on a branch of its own (`_give_back`, `_goes_on_branch`).
 KEPT_APART = (
@@ -518,7 +517,7 @@ KEPT = (
 # A line's work on a git branch of its own (`_commit_line`, `_merge_asks`).
 BRANCH_SECRET = (
     "{files} on the branch holds a secret KOLONİ knows: not merged - take it off "
-    "the branch first, or Discard, which deletes the branch"
+    "the branch first, or Throw it away, which deletes the branch"
 )
 BRANCH_SPECIAL = (
     "{files}: the branch changes how git reads the project (.gitattributes, "
@@ -537,12 +536,12 @@ BRANCH_ON_YOURS = (
 # (`waiting.lead_look`, `MERGED_OVER`).
 BRANCH_OVER_YOURS = (
     "{files}: the agent changed what you had not committed when it began - look "
-    "at what Merge brings into them before you merge"
+    "at what it brings into them before you put it in"
 )
 # What stands in a branch's way is another agent's Take in, in the folder, not committed.
 TAKEN_IN_FIRST = (
-    "{files}: {name}'s Take in is in your folder, not committed - commit it with git first, then "
-    "Merge"
+    "{files}: {name}'s work is in your folder, not committed - commit it with git first, then "
+    "Put it in"
 )
 # How many of a project's latest Take in cards are looked at for that (`_taken_in`).
 # shortcut: an older one is not named, only its files under "in the way"; look further if missed.
@@ -2204,20 +2203,18 @@ class AgentRunner(
         holding a secret KOLONİ knows, a new file where the project has its own that git does not
         track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
         the clash is git's to say, as of any file. An agent's own .env to run the app with, which
-        git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold.
-        A file named as a secret (.env, id_rsa) is committed as any other: take_in's first call
-        names it to the Orchestrator, whose judgement it then is (the owner, 21 Dec 2026:
-        `NAMED_TOLD`), and its card names it before the user's Merge (`NAMED_CARD`).
-        `git.Refused` as `git.commit_branch`."""
+        git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold. Nor is
+        what else git ignores there (`waiting.ignored_said`), or a file of the project's its agent
+        took out of git alone (a merge would delete it). A file named as a secret goes in as any:
+        take_in's first call names it to the Orchestrator, whose judgement it is (the owner, 21 Dec
+        2026: `NAMED_TOLD`), its card to the user (`NAMED_CARD`). Refused as `git.commit_branch`."""
+        copy.ignores.clear()  # (its agent may have made a rule since, or taken one out)
         found = await asyncio.to_thread(copy.changes)
         # (Since the snapshot it began from: the user's own uncommitted work is not theirs.)
-        own = (
-            await asyncio.to_thread(
-                git.committed_since, copy.root, copy.snapshot_sha or copy.start[1]
-            )
-            if (copy.start)
-            else []
-        )
+        own: list[str] = []
+        if copy.start:
+            began = copy.snapshot_sha or copy.start[1]
+            own = await asyncio.to_thread(git.committed_since, copy.root, began)
         changed = sorted(
             {path for path, _kind, state in found if state not in ("left_out", "refused")}
             | {
@@ -2226,18 +2223,20 @@ class AgentRunner(
                 if not copies.under(path.split("/"), copies.LINKED | copies.NOT_COPIED)
             }
         )
-        # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file.
         theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
-        to_run: set[str] = set()
-        try:
-            ignored = await asyncio.to_thread(git.ignored, copy.root, theirs)
-            to_run = {path for path in ignored if is_env(path) and path not in own}
+        to_run, tracked = set[str](), set[str]()
+        with contextlib.suppress(git.Refused):  # (git does not say: held)
+            # (Of what is there: one gone, by its agent's `git rm` too, goes in as any deletion.)
+            root, wait = copy.root, git.SHORT_SECONDS
+            here = [path for path in changed if os.path.lexists(root / path)]
+            ignored = await asyncio.to_thread(git.ignored, root, here, seconds=wait)
+            to_run = {path for path in theirs if path in ignored and is_env(path)} - {*own}
             theirs = [path for path in theirs if path not in to_run]
-            changed = [path for path in changed if path not in to_run]
+            # (One that its agent's own commits made goes out of the branch again.)
+            new = {*theirs} | {path for path, kind, _ in found if kind == "new" and path in own}
+            changed = [path for path in changed if path in new or path not in ignored]
             # (Tracked there by force, though ignored: `git add` would refuse it on the branch.)
             tracked = set(await asyncio.to_thread(git.tracked, copy.project, theirs)) - ignored
-        except git.Refused:  # (git does not say: held)
-            tracked = set()
         # (The secret last, so that it is what a file of both is held for: `_held_before` keeps it.)
         held = {path: BRANCH_THEIRS for path in theirs if path not in tracked} | {
             path: SECRET_IN_COPY
@@ -2518,13 +2517,13 @@ class AgentRunner(
         command: str,
         call_id: str,
         most: int,
+        of: str,
     ) -> tuple[int | None, str, str, str | None]:
-        """KOLONİ's own run of a command where the agent's commands run (`ws`: its
-        working copy, or the project), on record under `call_id` (a way's measure): held to
-        KOLONİ's code limits and always put to Full auto's judge (`command_facts.MEASURE`: in
-        Native too it runs outside the CLI's own sandbox), with what KOLONİ knows of it beside its
-        line - what may empty the project's linked dependency folders, name the project, move its
-        branch (`_command_context`). Refused: `_GateRefused`, the caller says why; of an agent on
+        """KOLONİ's own run of a command where the agent's commands run (`ws`: its working copy, or
+        the project), on record under `call_id` (a way's measure): held to KOLONİ's code limits and
+        always put to Full auto's judge (`command_facts.MEASURE`, and which run it is, `of`: in
+        Native too it runs outside the CLI's own sandbox), with what KOLONİ knows of its line
+        (`_command_context`). Refused: `_GateRefused`, the caller says why; of an agent on
         its CLI's own check also where the judge could not look: its own commands run in that
         CLI's sandbox, this one would not. It runs from the root, for `most` seconds at most.
         Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
@@ -2532,7 +2531,7 @@ class AgentRunner(
         reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
         owner = ctx.agent_id if in_copy else None
-        context = [("measure", MEASURE)]
+        context = [("measure", MEASURE), ("measure", of)]
         context += self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
         context += await self._searched(command, ws.root, ".")
         judged = await self._limited(ctx, command, ".", root=ws.root) or await self._risk_judged(
@@ -3233,7 +3232,7 @@ class AgentRunner(
             "use_skill",
             "read_attachment",
             "recall_output",
-            "close_role",
+            *("close_role", "mark_findings"),
             "note_decision",
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.
@@ -3493,7 +3492,7 @@ class AgentRunner(
                 else (_findings(report or "", roles, agents), _failing_before(report or ""))
             )
             held = [] if _blocking(found) else self._failing_held(session, child, before)
-            on = (session.get_one(Agent, child.agent_id).findings if found is None else found) or []
+            on = findings_marked.on_record(session, child.agent_id) if found is None else found
             return [*on, *(one for one in held if one not in on)] if held else found
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:

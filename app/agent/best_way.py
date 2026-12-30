@@ -844,7 +844,7 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
     opener wrote to it. What KOLONİ saw of a way is of other work now: it goes from its card, and
     KOLONİ looks again as it ends (`measures`, `after`).
     Before its round's order it is the round's way in `earlier`'s place, and the order waits
-    for it. One taken in stands as it went in: its card does too."""
+    for it. One taken in, and not undone, stands as it went in: its card does too."""
     wish = of_agent(runner, earlier)
     if wish is not None and wish.plans:
         return
@@ -854,7 +854,7 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
             (one for one in session.scalars(cards) if (one.taken or {}).get("tried")), None
         )
         tried = None
-        if merge is not None and merge.status != "applied":
+        if merge is not None and (merge.status != "applied" or (merge.commit or {}).get("undone")):
             was = (merge.taken or {})["tried"]
             tried = {**was, "values": [{**one, "now": None} for one in was.get("values", ())]}
             for judged in ("looked_for", "misses"):

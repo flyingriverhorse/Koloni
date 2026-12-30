@@ -113,8 +113,9 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
       sentence says so.
 - Where git does not know who you are, KOLONİ asks for a name and an e-mail, and saves them for this repository alone. As whom
   it commits is under **Say who commits here** in **All commands**. Until it knows, an agent commits on its own branch as
-  KOLONİ. In your folder KOLONİ's git tool makes no commit, and a CLI agent is told to ask you, never to take a name from your
-  accounts.
+  KOLONİ. In your folder the Orchestrator commits as KOLONİ too while the repository has no remote, and says that you can set
+  your own name. With a remote, KOLONİ's git tool makes no commit, and a CLI agent is told to ask you which name to use, never
+  to take one from your accounts.
 - Your message stays while you stay in the project. Another project drops it.
 
 ## Fetch, pull and push
@@ -194,7 +195,7 @@ Click the branch in either place, or **Branch** in [the project's panel](chat-an
 - **+ New branch…** makes one where the project stands, and switches to it.
 
 The picker lists your local branches, of the 50 committed to most recently, local and remote together. It says "Can't switch branches now" and why while an answer or an agent works in the
-project, a Take in waits, or files are not committed. A branch that is "open in its own folder" (a worktree) can only be switched to
+project, a kept card waits, or files are not committed. A branch that is "open in its own folder" (a worktree) can only be switched to
 there.
 
 ### Where the work is
@@ -254,7 +255,7 @@ files as well. What is set aside never leaves your machine. Each one has:
 - **Delete**: gone for good; asked first.
 
 A file of yours that stands where a new file would come back stays as it is, and what was set aside is kept. Setting aside and bringing back wait while an agent works in the project, or a finished
-copy waits for your **Take in**.
+copy waits for your **Put it in**.
 
 **Nothing in `.koloni/` is set aside**, and KOLONİ says what was left. While a change in `.koloni/` is ticked, it
 waits: untick it first. A stash made outside KOLONİ that holds anything of `.koloni/` is yours to apply with git itself.
@@ -280,7 +281,7 @@ An agent works on a branch of its own, so your lists do not move until its work 
 
 - **Ticking** and **unticking** always work.
 - **Throw away**, **Bring back**, setting aside and **Undo this commit** wait while an agent works in the project or a finished copy waits for
-  your **Take in**. KOLONİ says who: "Coder is at work".
+  your **Put it in**. KOLONİ says who: "Coder is at work".
 - **Commit** asks first: "A commit now may take half-done files. Commit anyway?"
 
 ## Ask the Orchestrator, from Source control { #ask-the-orchestrator-from-the-bar }
@@ -360,10 +361,10 @@ remote, or push to a remote with more than one address.
 
     A `revert` is refused, saying why, for a merge commit or one that is not in the branch's history; while something is staged; while a merge, a rebase or a revert is
     under way; where you have uncommitted changes in a file the commit touches; and where something git does not track stands
-    where the revert would write. A commit that does not revert cleanly is taken back at once: "does not revert cleanly: form.py".
+    where the revert would write. A commit that does not revert cleanly is taken back at once: "it does not revert cleanly: later changes are in the same place of form.py".
     Should that fail, it says the revert is still under way, for you to end with `git revert --abort`.
 
-    A `stash` waits while another agent works in the project or a finished copy waits for your **Take in**. A `drop` does not wait.
+    A `stash` waits while another agent works in the project or a finished copy waits for your **Put it in**. A `drop` does not wait.
 
 ### After a push: GitHub's checks { #after-a-push }
 

@@ -35,6 +35,7 @@ from app.agent.words import (
     CUT_TOLD,
     END_UNREAD,
     NOT_HEARD,
+    OF_THE_USER,
     STEERED,
     STILL_AT_WORK,
     STOP_ASKED,
@@ -477,7 +478,8 @@ class AtWorkMixin:
                 agent.run_id
             )
             if opener is not None:
-                self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)
+                said = USER_STOPPED.format(name=agent.name)
+                self._send(opener, opener, said, False, True, blocks={OF_THE_USER: True})
         return None
 
     async def _see_through_run(self: "AgentRunner", ctx: Ctx, child: Ctx) -> tuple[str, str | None]:

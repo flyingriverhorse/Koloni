@@ -21,7 +21,7 @@ export const CELL: Record<Stands, { tone: CellTone; fill: CellFill }> = {
  */
 export function taskStands(task: BacklogTask): [Stands, string] {
   if (task.status === 'done') return ['done', 'done']
-  if (task.status === 'review') return ['yours', task.not_in ? 'waits for Take in' : 'done?']
+  if (task.status === 'review') return ['yours', task.not_in ? 'waits to go in' : 'done?']
   if (task.status === 'doing') return task.waiting ? ['yours', 'waits for you'] : ['running', 'doing']
   if (task.status === 'blocked') return ['stuck', 'blocked']
   if (task.status === 'proposed') return ['proposed', 'proposed']

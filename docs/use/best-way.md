@@ -108,7 +108,7 @@ record of each run.
    finish. One that changed no file is said to have: what you asked for may be an answer, and the Orchestrator then says which is best.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
-   each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
+   each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#once-it-is-in).
    The Canvas stays on them when you write something else meanwhile, until your first message after the Best way is over; that other work is under **Recent**.
 5. **It discards the others** once one is in, also those of an earlier round, and says which
    ([what stays, and how to get one back](#the-others)).
@@ -129,12 +129,12 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
 
 - **To get one back**, say so in the chat: "bring Coder 2's work back". Git kept its branch. Its agent goes on there, and a card
   waits for its work again.
-- **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you take one in or
-  discard it.
+- **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you put one in or
+  throw it away.
 - **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
-  its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, such a card says so
-  first, and that you can discard it.
-- **Your own Discard** on a card deletes the branch too. The Orchestrator's does not.
+  its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
+  finished says so first, and that you can throw it away. The card of one that was stopped does not.
+- **Throw it away** on a card deletes the branch too. What the Orchestrator discards keeps its branch.
 
 The Orchestrator is told to discard them; KOLONİ itself discards none. The Canvas and the chat go on showing what was measured of
 each.
@@ -199,7 +199,7 @@ change the test it should pass. So KOLONİ says beside the value what it changed
 | *KOLONİ has no evidence of its change* | KOLONİ could not read what it changed |
 
 **KOLONİ judges none of it.** A fact puts no way out or behind another. A changed test can be right, or can be a trick. Read the
-change on its card before you take it in.
+change on its card, with **Look at it**, before you put it in.
 
 ??? note "What counts as a test file, and how names are said"
 
@@ -268,4 +268,4 @@ how far to go in your message. There is no score from 0 to 100 any more: you see
 ## Compare is gone { #compare-is-gone }
 
 **Compare…** and `/compare` are gone. Comparisons you made before still show in their chats, as two ordinary answers. Work of a side
-you had not decided waits on that side's own card: take it in or discard it there. For a second model's answer to a question, choose that model in the chat's model picker and ask again.
+you had not decided waits on that side's own card: put it in or throw it away there. For a second model's answer to a question, choose that model in the chat's model picker and ask again.

@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
 import { agent, fileChange, run } from '../test-fixtures'
-import { handOns } from './handOns'
-import { at, finding, handed, mendsItself, sentBack, worker } from './planMap.fixtures'
+import { foundWords } from '../agents/foundWords'
+import { countOf, type HandOn, handOns } from './handOns'
+import { at, finding, handed, mended, mendsItself, sentBack, worker } from './planMap.fixtures'
 
 const lines = (state: ConvState) =>
   handOns(state).map(
@@ -104,6 +105,27 @@ test('two makers and a finder each: each line goes to the maker of its own step'
   expect(lines(two(null))).toEqual(own)
   // A finder of a step where nobody made anything: the role decides.
   expect(lines(two('Coder', 3))).toEqual(['Tester > Coder: 2, at work', 'Tester 2 > Coder: 1, at work'])
+})
+
+test('gone on with on another step: its first round is over, and that of another of its role, at work beside it, is not', () => {
+  const found = (id: string, step: number, over: object = {}) =>
+    worker(id, step, 5, 6, { role_name: 'Tester', findings: [finding()], ...over })
+  const state = sentBack({
+    agents: [
+      ...[agent('w'), worker('Coder', 1, 1), found('Tester', 1), worker('Coder 2', 2, 1), found('Tester 2', 2)],
+      found('Tester b', 3, { created_at: at(45), continues_id: 'Tester', findings: [] }),
+    ],
+    fileChanges: ['Coder', 'Coder 2'].map(id => fileChange(id, 'w', { agent_id: id })),
+    channelMessages: handed(
+      ['Tester', 'w', 'report', 'x', [finding()]],
+      ['Tester 2', 'w', 'report', 'x', [finding()]],
+      ['w', 'Coder', 'message'],
+      ['w', 'Coder 2', 'message'],
+      ['w', 'Tester b', 'task'],
+      ['Tester b', 'w', 'report', 'x', []],
+    ),
+  })
+  expect(lines(state)).toEqual(['Tester > Coder: 1, over', 'Tester 2 > Coder 2: 1, at work'])
 })
 
 test('sent back again for the same findings, it is at work on them again', () => {
@@ -255,4 +277,72 @@ test('mended by the Orchestrator itself, and looked at by a new one of that role
   // What it changes after that is for something else.
   const later = fileChange('later', 'w', { created_at: at(50) })
   expect(lines({ ...over, fileChanges: [...over.fileChanges, later] })).toEqual([])
+})
+
+test('what the Orchestrator said became of a finding goes before what the record lets one think', () => {
+  const [idea, left] = [finding('Coder', false), { ...finding(), became: 'left' as const }]
+  const back = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'message']]))
+  const [coder] = back(mended(finding(), 'Coder'), mended(idea, 'Coder'), finding(), idea)
+  expect(coder).toMatchObject({ to: 'Coder', active: true })
+  expect(countOf([coder]).said).toBe('4 findings, 2 mended')
+  // Nothing left to do: none of it is on its way.
+  expect(back(mended(finding(), 'Coder'), left)).toMatchObject([{ over: true, active: false }])
+  // Sent to the Coder, and mended by the Orchestrator all the same: each has its own.
+  expect(back(finding(), mended()).map(one => [one.to, countOf([one]).said ?? one.found])).toEqual([
+    ['Coder', 1],
+    ['w', '1 finding, 1 mended'],
+  ])
+  // Left alone, and nothing changed: no line.
+  expect(handOns(base([left], []))).toEqual([])
+})
+
+test('handed on with a task, or opened for it without: only what that agent mended is on its line', () => {
+  const lineOf = (one: HandOn) => [one.to, countOf([one]).said ?? one.found]
+  // (Its task is written first. Two lines handed to the Coder, and one of them mended by the Orchestrator after all.)
+  const two = '- x | kind: code | role: Coder\n- x | kind: code | role: Coder'
+  const handedOn = (...found: ReturnType<typeof finding>[]) =>
+    handOns(
+      base(found, [
+        ['w', 'Coder', 'task'],
+        ['Tester', 'Coder', 'findings', two],
+      ]),
+    ).map(lineOf)
+  expect(handedOn(finding(), mended())).toEqual([
+    ['Coder', 1],
+    ['w', '1 finding, 1 mended'],
+  ])
+  expect(handedOn(mended(finding(), 'Coder'), mended())).toEqual([
+    ['Coder', '1 finding, 1 mended'],
+    ['w', '1 finding, 1 mended'],
+  ])
+  expect(handedOn(mended(), mended())).toEqual([['w', '2 findings, 2 mended']])
+  // A new one, its task in the Orchestrator's own words: a line once it is said to have mended some.
+  const opened = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'task']])).map(lineOf)
+  expect(opened(finding(), finding())).toEqual([])
+  expect(opened(mended(finding(), 'Coder'), finding())).toEqual([['Coder', '1 finding, 1 mended']])
+})
+
+test('one the finder wrote down for its own role is counted on the line as in its box, and draws none itself', () => {
+  // (dosya-31, 30 Dec: a Tester's fault for the Coder, and what it could not try, for a Tester.)
+  const found = [finding(), finding('Tester')]
+  expect(foundWords(found)).toBe('2 findings')
+  const [sent, handedOn] = [
+    base(found, [['w', 'Coder', 'message']]),
+    base(found, [['Tester', 'Coder', 'findings', '- x | kind: code | role: Coder']]),
+  ]
+  for (const state of [sent, handedOn]) expect(lines(state)).toEqual(['Tester > Coder: 2, at work'])
+  expect(lines(mendsItself([], { reviewer: { findings: [finding(), finding('Reviewer')] } }))).toEqual([
+    'Reviewer > w: 2, at work',
+  ])
+  // Of two it goes to, counted once.
+  const two = base(
+    [finding(), finding('UI designer'), finding('Tester')],
+    [
+      ['w', 'Coder', 'message'],
+      ['w', 'UI designer', 'message'],
+    ],
+  )
+  expect(lines(two)).toEqual(['Tester > Coder: 2, at work', 'Tester > UI designer: 1'])
+  // Nothing in it for anybody else: nobody is sent back with it.
+  expect(lines(base([finding('Tester')], [['w', 'Coder', 'message']]))).toEqual([])
 })

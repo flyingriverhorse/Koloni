@@ -116,7 +116,7 @@ export function PlanCard({ run, stale, replaced, meanwhile = false, alone = fals
   const own = !run.plan_turn
   const text = own && whole(plan)
   if (plan.status !== 'proposed') return decided(plan, text)
-  if (replaced) return past(`A newer plan took this ${nameOf(plan)}’s place.`, plan, text)
+  if (replaced) return past(`A newer one took this ${nameOf(plan)}’s place.`, plan, text)
   const waits = whileWriting(run, plan, meanwhile)
   if (waits)
     return (

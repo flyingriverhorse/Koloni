@@ -101,7 +101,7 @@ test('the project’s git in the top bar, its branch picker, where the work is o
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   // (0.2.1: no card asks before an agent opens - both open at once.) Coder 2 is done and its card waits; Coder is still at work on its branch (0.2.0: each on a branch of its own).
-  await expect(chat.getByText(/^Merge koloni\/coder-2-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
+  await expect(chat.getByText('Put beta.txt into your folder?').last()).toBeVisible({
     timeout: 15_000,
   })
 
@@ -253,7 +253,7 @@ test('the project’s git in the top bar, its branch picker, where the work is o
   git('switch', '-q', '-c', 'fix-login')
   // (Each Coder's branch was made from main, and its card merges into main: both are discarded here.)
   await discard(chat)
-  await expect(chat.getByText(/^Merge koloni\/coder-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
+  await expect(chat.getByText('Put alpha.txt into your folder?').last()).toBeVisible({
     timeout: 40_000,
   })
   await discard(chat)

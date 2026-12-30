@@ -127,18 +127,16 @@ test('an agent’s own question that starts like KOLONİ’s Ready for you card 
   expect(screen.getByRole('button', { name: 'Deny' })).toBeInTheDocument()
 })
 
-test('a copy’s card says Take in, as the recipe’s card and the counts do; Discard stays: it deletes the copy', async () => {
+test('a copy’s card says Put it in and Throw it away: it deletes the copy', async () => {
   const onDecide = vi.fn(async () => {})
   render(<MergeCard merge={merge()} name="Coder" onDecide={onDecide} />)
-  expect(
-    screen.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file"),
-  ).toHaveClass('cmd-approval-kicker')
+  expect(screen.getByText(/^Put .* into your folder\?$/)).toHaveClass('cmd-approval-kicker')
   expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument()
-  // (where the copy is and what Discard deletes stays in sight)
+  // (where the copy is and what Throw it away deletes stays in sight)
   expect(folded(/Its working copy is kept in/)).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Put it in' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {})
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Throw it away' })).toBeInTheDocument()
 })
 
 test('cards that only tell are quiet - no honey edge - and those that ask are not', () => {
@@ -237,7 +235,7 @@ test('the Work page has the question and the copy to take in, each saying what i
   const cards = Array.from(waiting.querySelectorAll('.wk-card'))
   expect(cards.map(card => card.getAttribute('aria-label')?.split(':')[0]).sort()).toEqual([
     'Question',
-    'Ready to take in',
+    'Ready to put in',
   ])
   expect(cards.filter(card => !card.hasAttribute('hidden'))).toHaveLength(1)
 })
