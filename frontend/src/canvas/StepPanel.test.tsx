@@ -191,7 +191,7 @@ test('what an agent found stands under its name with its marks, also in the step
   const [said, again] = handed(['Tester', 'w', 'report', 'x', found], ['Tester', 'w', 'reply', 'x', []])
   const calls = [
     toolCall('open', 'w', 'spawn_agent', 'succeeded', '{"role":"Tester","step":1}', { started_at: at(1) }),
-    toolCall('on', 'w', 'message_agent', 'succeeded', '{"to":"Tester","step":2}', { started_at: at(41.2) }),
+    toolCall('on', 'w', 'message_agent', 'succeeded', '{"to":"Tester","step":2}', { started_at: at(40.5) }),
   ]
   const work = (step: number, messages: (typeof said)[]) =>
     planWork(
@@ -206,8 +206,10 @@ test('what an agent found stands under its name with its marks, also in the step
   show(work(1, [said]))
   open(1)
   expect(panel()).toHaveTextContent('1 of 2 mended')
-  expect(marks()).toEqual(['To be mended', 'Dealt with', 'To be mended'])
+  // (It mended one of them itself: it is on the rest.)
+  expect(marks()).toEqual(['Being mended', 'Dealt with', 'Being mended'])
   cleanup()
+  resetStoreForTests()
   show(work(2, [said, again]))
   open(1)
   expect(panel()).toHaveTextContent('Tester, went on with step 2: 1 of 2 mended')

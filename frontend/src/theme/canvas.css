@@ -460,7 +460,7 @@ button.shared-row:hover,
 /* Findings handed back, said at the top (or foot) of their arc. */
 .edge-arc {
   position: absolute;
-  padding: 0 3px;
+  padding: 0 2px;
   border-radius: 5px;
   background: var(--bg);
   color: var(--accent);
@@ -469,8 +469,12 @@ button.shared-row:hover,
   /* (Its line runs near a box - `OUT`, planLayout.ts -: longer words go on a second line, not under it.) */
   width: max-content;
   max-width: 74px;
-  text-wrap: balance;
   pointer-events: none;
+}
+
+/* (So that its first number does not stand alone beside the mark.) */
+.edge-arc .found-mark {
+  margin-right: 2px;
 }
 
 /* (Looked at again since: done with.) */

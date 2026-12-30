@@ -645,7 +645,7 @@ test('looked at again in a step and an answer of its own: each round has its lin
     ['step:w:2', 'agent:y', first, false],
     ['step:w:4', 'agent:y', then, false],
   ])
-  expect([lineOf(2), lineOf(4)]).toEqual([first, `Look 2: ${then}`])
+  expect([lineOf(2), lineOf(4)]).toEqual([first, 'Look 2: 1 suggestion, mended'])
   expect(mapOf(both).box(4).team[0].looks).toBe(`Looked 2 times: ${first}, then ${then}`)
   // (The chat and the agent's panel are both `Found`.)
   const inChat = (id: string) =>
@@ -653,7 +653,7 @@ test('looked at again in a step and an answer of its own: each round has its lin
       both,
       both.agents.find(one => one.id === id)!,
     ).map(one => foundState(one.findings, one).words)
-  expect([inChat('Tester'), inChat('Tester b')]).toEqual([[first], [then]])
+  expect([inChat('Tester'), inChat('Tester b')]).toEqual([[first], ['1 suggestion, mended']])
   // All of both said to be mended, in one call after the second.
   const done = { by: 'Orchestrator', became: 'mended' as const, why: null }
   const all = (findings: Agent['findings']) => findings?.map(one => ({ ...one, ...done })) ?? null
