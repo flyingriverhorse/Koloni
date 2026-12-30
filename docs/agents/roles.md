@@ -180,8 +180,9 @@ On **Overview** each question about the model is one line with its answer. Click
 **Try first** lists up to 5 models that are tried before that choice. The Orchestrator itself has no **Orchestrator**
 choice.
 
-An agent runs only on a model you allowed for agents ([Agents may use](../models/tiers.md#agents-may-use)). Where none
-is left for it, it does not open, and the Orchestrator is told what you can do.
+An agent runs only on a model you allowed for agents ([Agents may use](../models/tiers.md#agents-may-use)). Where the
+chat's own model is not allowed and nothing else is named, the agent runs on an allowed model of the same provider. Where
+none is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ??? note "What this limit does not cover"
     A role run inside a CLI by the CLI itself on a model your list does not name, a CLI's web search or page read, and a
