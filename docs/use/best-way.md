@@ -33,7 +33,7 @@ taken and why.*
 
 Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models. Both limits hold: beyond them, or
 beyond your own number, the next agent is refused and the Orchestrator is told which limit it is. One that ended before its work was done
-may be opened again.
+may be opened again. An agent for other work of the same message can be opened once the round is over.
 
 ## Say it in words { #in-words }
 

@@ -85,7 +85,8 @@ NO_GIT = (
 # More of them than that, opened by the Orchestrator (`held`, `rounds_left`): refused to it.
 WAYS_HELD = (
     "No more ways in this round: {most} is the most, {whose}. Go on with those there are; one that "
-    "ended before its work was done may be opened again"
+    "ended before its work was done may be opened again. An agent for other work: once this round "
+    "is over"
 )
 USERS_MOST = "the number the user asked for"
 SETTINGS_MOST = "by Ways at most in Settings › Limits and money"

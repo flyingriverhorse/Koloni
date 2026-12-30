@@ -226,6 +226,7 @@ def test_a_round_has_no_more_ways_than_the_users_number(make_client, wait_run, p
     result = told_at_once(client, cid, "s2")
     said_ = "No more ways in this round: 2 is the most, the number the user asked for."
     assert said_ in result, result
+    assert "An agent for other work: once this round is over" in result, result
     fails.wait_partial()
     fails.release()
     until_true(lambda: OVER["fails"] in lines(client, cid), 30)
@@ -271,8 +272,11 @@ def test_a_new_best_way_in_the_same_answer_is_no_way_past_rounds_at_most(
     again = step(call("try_ways", {}, "w2"))
     client, _model = make_client(
         {
-            "Lead": [measured(2), text("at work"), text("one back"), again, *[text("done")] * 3],
-            "Coder": coder(5, gates[0]),
+            "Lead": [
+                *(measured(2), text("at work"), text("one back"), step(*spawns(1, 2)), again),
+                *[text("done")] * 3,
+            ],
+            "Coder": [*coder(5, gates[0]), text("the README is right")],
             "Coder 2": coder(12, gates[1]),
         }
     )
@@ -282,6 +286,8 @@ def test_a_new_best_way_in_the_same_answer_is_no_way_past_rounds_at_most(
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
+    # (No round is left, and nothing holds an agent for other work any more, a Coder too.)
+    assert told_at_once(client, cid, "s2").startswith("started: Coder"), lines(client, cid)
     held = "No round is left for another best way in this answer: Rounds at most in Settings"
     assert held in told_at_once(client, cid, "w2"), told_at_once(client, cid, "w2")
     until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
