@@ -30,6 +30,7 @@ from app.agent.words import (
     NOT_HEARD,
     NOTES_STEERED,
     OWN_STEERED,
+    LeadWord,
 )
 from app.db.models import (
     Agent,
@@ -1159,7 +1160,17 @@ class TalkMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "message.created", payload)
         for where, content in heard:
             self._orders(ctx, "agent", where, content)
-        return [self._note_read(ctx, one, earlier, far, leads) for one in notes] + from_notebook
+        read = [
+            LeadWord(
+                AGENT_STEERED.format(
+                    message=self._note_read(ctx, one, earlier, far, leads, quote=True)
+                )
+            )
+            if one[1] in leads
+            else self._note_read(ctx, one, earlier, far, leads)
+            for one in notes
+        ]
+        return read + from_notebook
 
     @staticmethod
     def _note_from(ctx: Ctx, writer: str | None, post: BoardPost) -> str:

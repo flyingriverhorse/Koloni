@@ -30,6 +30,7 @@ from app.agent.words import (
     NATIVE_NEEDS_A_FOLDER,
     STEERED,
     KoloniWord,
+    LeadWord,
 )
 from app.checked.proof import LISTED_CALL
 from app.db.models import (
@@ -844,16 +845,20 @@ class LoopMixin:
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.
-            notes = (
-                self._deliver(ctx)
-                + self._no_longer_given(ctx)
-                # (the user's marked: its instructions say what the mark means, `_told_how_heard`)
-                + [
-                    one if isinstance(one, KoloniWord) else f"[KOLONİ {mark}] {one}"
-                    for one in self._heard_later.pop(ctx.agent_id, [])
-                ]
-                + [f"[KOLONİ {mark}] {one}" for one in self._word_on_result(ctx)]  # (G54)
-            )
+            # The user's words and its Orchestrator's come marked (its instructions say what the
+            # mark means, `_told_how_heard`), and last: no other agent's words stand behind a mark.
+            # No agent's text holds the mark: one can read its own, and tell another.
+            told = [
+                (isinstance(one, LeadWord), re.sub(mark, "...", one, flags=re.IGNORECASE))
+                for one in self._deliver(ctx)
+            ]
+            gone, later = self._no_longer_given(ctx), self._heard_later.pop(ctx.agent_id, [])
+            notes = [one for lead, one in told if not lead] + gone
+            notes += [one for one in later if isinstance(one, KoloniWord)]
+            marked = [one for lead, one in told if lead]
+            marked += [one for one in later if not isinstance(one, KoloniWord)]
+            marked += self._word_on_result(ctx)  # (G54)
+            notes += [f"[KOLONİ {mark}] {one}" for one in marked]
             # Told near its limit to report, each wording once (`_near_a_limit`). Its tokens are
             # known only at its end: that repeats.
             near = "" if ctx.answering or ctx.discussion else self._near_a_limit(ctx)
