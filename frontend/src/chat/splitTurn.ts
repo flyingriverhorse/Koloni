@@ -3,7 +3,7 @@ import type { Message, ToolCall } from '../api/types'
 
 /**
  * One part of a message's group in the chat, in its place: `folds` - at its turn's end it may go into the turn's steps;
- * `leads` - it stands before them (where the topic changes).
+ * `leads` - it stands before them (where the topic changes, a message of yours read as your yes to a plan).
  */
 export type Piece = { key: string; node: ReactNode; folds: boolean; calls?: ToolCall[]; leads?: boolean }
 /** What the chat draws of one message, part by part. */

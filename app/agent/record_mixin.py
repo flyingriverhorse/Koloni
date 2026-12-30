@@ -646,7 +646,7 @@ class RecordMixin:
                 .where(Run.conversation_id == cid, Run.plan.is_not(None), other)
                 .order_by(Run.created_at)
             )
-            if plan.get("status") == "proposed"
+            if plan and plan.get("status") == "proposed"  # (one carried on left JSON null here)
         ]
         waits += [
             f"{names.get(kept.agent_id, 'an agent')}'s work, kept for Take in or Discard "

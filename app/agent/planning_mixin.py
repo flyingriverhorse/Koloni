@@ -75,7 +75,8 @@ NOT_ASKED = (
     "{tool} is not for this answer: it is for the user's own message, and they wrote none now. Go "
     "on without it."
 )
-# start_plan, answered. STARTED_BY: KOLONİ's line in the chat, over the work.
+# start_plan, answered. STARTED_BY: KOLONİ's line in the chat, over the work
+# (the page keeps it out of the steps' fold by its first words: `TAKEN_AS_YES`, MessageList.tsx).
 STARTED = (
     "The plan is approved, and its work starts as a new answer once this one ends. End your answer "
     "now, in one short sentence: change nothing."

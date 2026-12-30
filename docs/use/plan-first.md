@@ -82,7 +82,7 @@ With **Plan first** on, write your yes instead of pressing **Approve**:
 | "Leave the last step out" | No yes in it: the changed plan comes on the card |
 | A question | An answer. The plan waits on |
 
-Whether your message is a yes is the Orchestrator's reading. If it was one, the chat says so over the work, with your words: "The
+Whether your message is a yes is the Orchestrator's reading. If it was one, the chat says so over the work, with your words, and that stays in sight once the work is done: "The
 Orchestrator took your message "go ahead" as your yes to the plan". If it misread you, press **Stop**: on that answer, and the work does not begin, or on the work itself. What was done by then you find in
 **Workspace** and in git.
 

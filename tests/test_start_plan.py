@@ -91,7 +91,7 @@ def answered(client, wait_run, cid, words):
 
 
 @pytest.mark.parametrize("args", [{}, {"plan": SMALLER}], ids=["a yes", "a yes with a change"])
-def test_a_yes_in_words_does_what_the_button_does(make_client, wait_run, project_dir, args):
+def test_a_yes_in_words_does_what_the_button_does(make_client, wait_run, project_dir, caplog, args):
     write = step(call("write_file", {"path": "made.txt", "content": "x"}, "w"))
     then = [start(**args), text("It starts."), write, text("Exported.")]
     client, model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
@@ -120,6 +120,8 @@ def test_a_yes_in_words_does_what_the_button_does(make_client, wait_run, project
     # Offered only to that answer, all through it: not to the first, which had no plan yet.
     assert [offered(model, at) for at in range(5)] == [False, True, True, False, False]
     assert PLAN_TURN in model.calls[1][0]["content"]
+    # The plan carried on left none on the first answer: what waits is still read past it.
+    assert "no continuation note" not in caplog.text and "of the turn before" not in caplog.text
 
 
 @pytest.mark.parametrize("answer", [SMALLER, "Two days, I think."], ids=["a change", "a question"])
