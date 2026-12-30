@@ -2233,7 +2233,8 @@ class AgentRunner(
             here = [path for path in changed if os.path.lexists(root / path)]
             ignored = await asyncio.to_thread(git.ignored, root, here, seconds=wait)
             to_run = {path for path in theirs if path in ignored and is_env(path)} - {*own}
-            theirs = [path for path in theirs if path not in to_run]
+            # (One git ignores, never given to it, reaches no branch: nothing is written over.)
+            theirs = [path for path in theirs if path in own or path not in ignored]
             # (One that its agent's own commits made goes out of the branch again.)
             new = {*theirs} | {path for path, kind, _ in found if kind == "new" and path in own}
             changed = [path for path in changed if path in new or path not in ignored]
