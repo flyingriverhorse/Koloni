@@ -232,6 +232,11 @@ test('all tries including earlier rounds keep their own model, times, files, mea
   state.merges[1].taken!.tried!.why = why
   show(state) // (the step is still the one that is open)
   expect(panel().querySelectorAll('.step-way')[1]).toHaveTextContent(`Orchestrator · ${why}`)
+  // Sent back later: "round" is said of its ways alone.
+  cleanup()
+  const later = [shows([row(1, 'inProgress'), row(2)]), shows([row(1, 'completed'), row(2)])]
+  show({ ...state, toolCalls: [...state.toolCalls, ...later] })
+  expect(panel()).toHaveTextContent('Done · Taken up again')
 })
 
 test('a question passed on by the Orchestrator uses the chat’s choices and Submit', async () => {

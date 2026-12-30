@@ -362,6 +362,10 @@ function timesBack(was: ReturnType<typeof historyOf>): number {
 
 const ROUNDS = ['Second', 'Third', 'Fourth', 'Fifth']
 const roundName = (back: number) => (ROUNDS[back - 1] ? `${ROUNDS[back - 1]} round` : `Round ${back + 1}`)
+/** (Of a step tried several ways: the frames under it count rounds, so this is not called one.) */
+export const takenUp = (back: number) => (back > 1 ? `Taken up again, ${back} times` : 'Taken up again')
+const againOf = ({ crews }: Reading, { n }: Step, back: number) =>
+  crews.some(crew => crew.round !== null && crew.steps.includes(n)) ? takenUp(back) : roundName(back)
 
 /** What it found, look by look, where there was more than one; null: it looked once, or never found anything. */
 function looksOf(of: Reading, agent: Agent): string | null {
@@ -412,8 +416,8 @@ function waitLine(step: Step, waits: number[]): string {
 }
 
 /** A step under way again, by what sent it back: the findings handed to its agent, else the Orchestrator's reason. */
-const againLine = (back: number, found: number, step: Step, now: string) =>
-  `${roundName(back)}: ${found ? `mends ${plural(found, 'finding')}` : (step.why ?? now)}`
+const againLine = (of: Reading, back: number, found: number, step: Step, now: string) =>
+  `${againOf(of, step, back)}: ${found ? `mends ${plural(found, 'finding')}` : (step.why ?? now)}`
 
 const runOf = ({ runs }: Reading, agent: Agent) => runs.find(run => run.id === agent.run_id)!
 
@@ -484,7 +488,7 @@ function standsAs(of: Reading, step: Step, undone: number[], found: number): Sta
   const back = timesBack(historyOf(of, step))
   if (working.length) {
     const line = nowOf(of, working.find(agent => agent.depth === 1) ?? working[0])
-    return { look: 'run', line: out + (back && !out ? againLine(back, found, step, line) : line) }
+    return { look: 'run', line: out + (back && !out ? againLine(of, back, found, step, line) : line) }
   }
   if (out) return { look: 'out', line: `Left out: ${step.why ?? 'no reason given'}` }
   return notAtWork(of, step, undone, back)
@@ -497,7 +501,7 @@ function notAtWork(of: Reading, step: Step, undone: number[], back: number): Sta
   if (last.length && !byLead(step.who)) return cameBack(of, step, last, result, undone)
   if (leadOn(of, step)) {
     const line = `The ${ORCHESTRATOR} works on it`
-    return { look: 'run', line: back ? againLine(back, 0, step, line) : line }
+    return { look: 'run', line: back ? againLine(of, back, 0, step, line) : line }
   }
   if (step.status === 'inProgress') return { look: 'begun', line: `Begun, the ${ORCHESTRATOR} says` }
   const added = step.added ? '. Added on the way' : ''
@@ -521,7 +525,7 @@ function ticked(of: Reading, step: Step, last: Agent[], result: string | null, b
   const lost = last.length > 0 && last.every(agent => agent.status !== 'completed')
   const came = lost ? endedAs(of, last.at(-1)!) : result
   const said = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
-  return { look: 'done', line: back ? `${said}, ${roundName(back).toLowerCase()}` : said, lost }
+  return { look: 'done', line: back ? `${said}, ${againOf(of, step, back).toLowerCase()}` : said, lost }
 }
 
 /** Its agents are back, and it is not ticked: it waits to be gone over again, or for the Orchestrator's word. */

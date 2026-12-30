@@ -361,6 +361,22 @@ test('a plan with a step for each round, and the same names in both: each frame 
   expect(map.nodes.filter(node => node.kind === 'agent')).toHaveLength(1)
 })
 
+test('a step whose ways have rounds is taken up again, not in a round of its own; one with none reads as ever', () => {
+  const lists = (...all: ('completed' | 'inProgress')[]) =>
+    all.map(status => shows([row(1, status), row(2, status), row(3)]))
+  const ways = [way('Coder', 1, 5, { step: 1 }), way('Coder 2', 1, 6, { step: 1 })]
+  const said = (...all: Parameters<typeof lists>) => {
+    const { box } = mapOf(planWork(lists(...all), ways, { merges: [takenIn('Coder', 7)] }))
+    return [box(1).line, box(2).line]
+  }
+  const [done, begun] = ['completed', 'inProgress'] as const
+  expect(said(done)).toEqual(['Done', 'Done'])
+  const works = 'The Orchestrator works on it'
+  expect(said(done, begun)[1]).toBe(`Second round: ${works}`)
+  expect(said(done, begun, done)).toEqual(['Done, taken up again', 'Done, second round'])
+  expect(said(done, begun, done, begun, done)).toEqual(['Done, taken up again, 2 times', 'Done, third round'])
+})
+
 test('a plan that waits comes after the ways that wrote it', () => {
   const base = planWaits([row(1), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [2] })])
   const state = { ...base, agents: [...base.agents, way('Coder', 1, 5), way('Coder 2', 1, 6)] }

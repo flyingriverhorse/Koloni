@@ -13,7 +13,7 @@ import { clock } from '../views/views'
 import { StopAndMessage } from './agentStop'
 import { type GraphNode, findingsOf } from './deriveGraph'
 import { holdsOf, stood } from './bestWay'
-import { type StepDetails, stepDetails } from './planMap'
+import { type StepDetails, stepDetails, takenUp } from './planMap'
 import { Took } from './PlanNodes'
 import { Bubble, SAID_LINES } from './SaidBox'
 import { SharedRows } from './SharedNode'
@@ -296,10 +296,10 @@ const labels = {
   out: 'Left out',
 }
 
-function statusOf({ box, step, round, agents }: StepDetails) {
+function statusOf({ box, step, round, agents, ways }: StepDetails) {
   if (box.lost || box.look === 'begun' || (box.look === 'wait' && agents.length)) return box.line
   const status = step.status === 'left_out' && box.running ? 'Left out · ' : ''
-  const again = round ? ` · Round ${round + 1}` : ''
+  const again = round ? ` · ${ways.length ? takenUp(round) : `Round ${round + 1}`}` : ''
   return status + labels[box.look] + again + (step.added ? ' · Added on the way' : '')
 }
 
