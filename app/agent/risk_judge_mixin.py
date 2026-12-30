@@ -820,10 +820,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         its digest. Only one an agent wrote, one git has in the project, or one of the temporary
         folder's as this agent wrote it in the turn (`_told`): the text of any other (a fetched
         `tmp/x.py`) is what a tool gave back, not shown - but on KOLONİ's own measuring line
-        (`measures`), which it runs itself: there any is, with the fact whether it is as the way's
-        branch began (`script_since`). One KOLONİ cannot read goes into `unread`. Blocking."""
+        (`measures`), which it runs itself: any is shown there, with the fact where the branch did
+        not begin with it so (`script_since`). One KOLONİ cannot read goes into `unread`.
+        Blocking."""
         rows, digests, facts = [], [], []
-        began = made_here.began(self._copy_of(ctx), root)
+        copy = self._copy_of(ctx)
+        commit = made_here.began(copy, root) or "HEAD"
         for _part, path, may_change in _line_files(root, command, cwd):
             outside = not path.is_relative_to(root.resolve())
             by_agent = (
@@ -831,7 +833,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 if outside
                 else _agents(self._factory, ctx.cid, root, path)
             )
-            if not (by_agent or measures or _git_has(root, began or "HEAD", path)):
+            if not (by_agent or measures or _git_has(root, commit, path)):
                 continue
             try:
                 shown_now, digest = _program_read(path, root)
@@ -843,7 +845,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             rows.append(risk_judge.Shown(*shown_now, by_agent, may_change))
             digests.append((path, digest))
             if measures:
-                facts += made_here.script_since(root, began, path, may_change)
+                facts += made_here.script_since(copy, root, path)
         return rows, digests, facts
 
     async def _risk_judging(

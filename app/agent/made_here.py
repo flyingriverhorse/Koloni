@@ -52,8 +52,8 @@ IN_OWN = (
     "folder has (what git ignores is not listed): {names}. A path KOLONİ could not read may lead "
     "out of that copy, and so may a link in it (.venv, node_modules): into the user's folder too"
 )
-# ...and of a script a way is measured by (`command_facts.MEASURE`), beside its text.
-AS_BEGAN = "the script {names} is as it was in the commit this way's branch began from"
+# ...and of a script a way is measured by (`command_facts.MEASURE`), beside its text. Never that it
+# is as it was: what it loads, or a link on its path, may still be the way's own.
 NOT_AS_BEGAN = "the script {names} is not as it was in the commit this way's branch began from"
 NOT_IN_BEGAN = "the script {names} was not in the commit this way's branch began from"
 MOST_FILES = 10
@@ -172,27 +172,27 @@ def since_branch(copy: "Copy | None", root: Path, names: list[str]) -> bool:
     )
 
 
-def script_since(root: Path, commit: str, path: Path, may_change: bool) -> list[tuple[str, str]]:
-    """The fact of a measure's script `path` against `commit`, which the way's branch (`root`, its
-    worktree) began from: as it was there but for its line ends (not said where it `may_change`
-    before it runs), not as it was, or not there. [] with no such commit, or git does not say."""
-    if not commit:
-        return []
+def script_since(copy: "Copy | None", root: Path, path: Path) -> list[tuple[str, str]]:
+    """The fact of a script (`path`) that measures a way, against the commit the way's branch began
+    from (`copy`'s; `root`, its worktree): not as it was there but for its line ends, or not there.
+    [] for any other, one KOLONİ brought there too, or where git does not say."""
     try:
+        commit = began(copy, root)
+        if copy is None or not commit:
+            return []
         rel = path.relative_to(root.resolve()).as_posix()
         held = git.blob_at(root, commit, rel, MAX_WRITE_BYTES, filters=False)
         if held is None:  # (not there, or too big to be read)
-            if _as_one(rel) in map(_as_one, git.paths_at(root, commit)):
-                return []
-            said = NOT_IN_BEGAN
+            had = {_as_one(one) for one in (*git.paths_at(root, commit), *copy.brought)}
+            said = "" if _as_one(rel) in had else NOT_IN_BEGAN
         else:
             with path.open("rb") as file:  # (never past what it could be with its line ends turned)
                 now = file.read(2 * MAX_WRITE_BYTES + 1)
             same = held.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n")
-            said = AS_BEGAN if same else NOT_AS_BEGAN
+            said = "" if same else NOT_AS_BEGAN
     except (git.Refused, OSError, ValueError):
         return []
-    return [] if said == AS_BEGAN and may_change else [context_fact("measure", said, names=[rel])]
+    return [context_fact("measure", said, names=[rel])] if said else []
 
 
 def in_own(copy: "Copy | None", root: Path, command: str, cwd: str) -> list[tuple[str, str]]:

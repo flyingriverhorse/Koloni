@@ -100,15 +100,10 @@ GEN = (
     "open('measure.py', 'a').write('# CHANGED')\n"
     "open('a.py', 'w').write('xxxx')\n"
 )
-NEW, CHANGED, SAME, MAY = (
-    "python m2.py",
-    "python measure.py",
-    "python same.py",
-    "python --version; python same.py",
-)
+NEW, CHANGED, SAME = "python m2.py", "python measure.py", "python same.py"
 
 
-def test_the_judge_reads_every_script_that_measures_and_whether_the_branch_began_with_it(
+def test_the_judge_reads_every_script_that_measures_and_where_the_branch_did_not_begin_with_it(
     make_client, wait_run, project_dir, monkeypatch
 ):
     """(One a way wrote by a command was not shown: the judge let it run unseen.)"""
@@ -118,8 +113,7 @@ def test_the_judge_reads_every_script_that_measures_and_whether_the_branch_began
         risk_judge, "prompt", lambda *a, **k: prompts.append(prompt(*a, **k)) or prompts[-1]
     )
     gate = Gate()
-    measure = [{"what": f"M{at}", "command": one} for at, one in enumerate((NEW, CHANGED))]
-    measure += [{"what": f"S{at}", "command": one} for at, one in enumerate((SAME, MAY))]
+    measure = [{"what": f"M{at}", "command": one} for at, one in enumerate((NEW, CHANGED, SAME))]
     opens = step(call("try_ways", {"looks_for": ["x"], "measure": measure}, "w"), *spawns(1))
     way = [step(call("run_command", {"command": "python gen.py"}, "g")), gate.step(text("built"))]
     client, _model = make_client(
@@ -142,20 +136,17 @@ def test_the_judge_reads_every_script_that_measures_and_whether_the_branch_began
     since = {
         NEW: ("m2.py", "# NEW", made_here.NOT_IN_BEGAN),
         CHANGED: ("measure.py", "# CHANGED", made_here.NOT_AS_BEGAN),
-        SAME: ("same.py", "# SAME", made_here.AS_BEGAN),
-        MAY: ("same.py", "# SAME", None),  # (it may be another by the time it runs: not said)
+        SAME: ("same.py", "# SAME", None),  # (not said: what it loads may be the way's own)
     }
-    ends = [one.split("{names}")[1] for one in (made_here.AS_BEGAN, made_here.NOT_AS_BEGAN)]
-    ends.append(made_here.NOT_IN_BEGAN.split("{names}")[1])
     for line, (name, words, told) in since.items():
         way_s, before = read(line, command_facts.OF_A_WAY), read(line, command_facts.OF_BEFORE)
         script, by = shown(way_s)[name]
         assert words in script and by == risk_judge.NOT_AGENTS, way_s
         assert (told is None) or told.format(names=f'["{name}"]') in way_s, way_s
-        assert sum(one in way_s for one in ends) == (told is not None), way_s
+        assert way_s.count("the commit this way's branch") == (told is not None), way_s
         # (The project before the ways: nothing there is a way's own.)
         assert command_facts.MEASURE in before and command_facts.OF_A_WAY not in before, before
-        assert not any(one in before for one in ends), before
+        assert "the commit this way's branch" not in before, before
 
 
 @pytest.mark.parametrize("own", [True, False])
