@@ -111,9 +111,9 @@ MENU_AGAIN = 10.0  # s till a Start menu that could not be read is asked again
 # --- the windows -----------------------------------------------------------------------------
 
 
-def _windows(elsewhere: bool = False) -> list[int]:
-    """Every window on the screen, the front one first (this process's own left out); with those
-    of the user's other desktops where `elsewhere`."""
+def _windows(unseen: bool = False) -> list[int]:
+    """Every window on the screen, the front one first (this process's own left out); with the
+    hidden ones and those of the user's other desktops where `unseen`."""
     found: list[int] = []
 
     @EACH_WINDOW
@@ -126,7 +126,7 @@ def _windows(elsewhere: bool = False) -> list[int]:
     return [
         one
         for one in found
-        if user32.IsWindowVisible(one) and (elsewhere or not _cloaked(one)) and _pid(one)[0] != own
+        if (unseen or user32.IsWindowVisible(one) and not _cloaked(one)) and _pid(one)[0] != own
     ]
 
 
@@ -1272,7 +1272,8 @@ class Windows(base.Backend):
         path = (shutil.which(program) if bare else None) or program
         also = ", ".join(others[:8])
         front, before, running = in_front(), {*_listed()}, _parents()
-        there = {*_windows(elsewhere=True)}  # (one of another desktop, come to now, is not new)
+        # (one of another desktop, or a terminal kept out of sight, that shows now is not new)
+        there = {*_windows(unseen=True)}
         since = time.monotonic()
         asked = ShellExecute(
             cbSize=ctypes.sizeof(ShellExecute),
