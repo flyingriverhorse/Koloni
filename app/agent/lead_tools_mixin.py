@@ -63,6 +63,7 @@ from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
+    AGENTS_AT_WORK_SCHEMA,
     AGREE_PROMPT,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
@@ -99,6 +100,7 @@ from app.toolbox.tools_at_work import (
     STANDING_SCOPE,
     STEP_PROPERTY,
     STEPS_SO_FAR,
+    STOP_AGENT_SCHEMA,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
@@ -122,6 +124,55 @@ BLANK_STEP = (
     '{"id": 1, "step": "what is done in it", "status": "pending"} - status pending, inProgress, '
     "completed or left_out"
 )
+
+
+def _lists_shown(session, runs: list[str]) -> list[tuple[str, str]]:
+    """What the Orchestrator's update_plan calls of those turns showed, oldest first, and the id of
+    each."""
+    rows = session.execute(
+        select(ToolCall.arguments, ToolCall.provider_call_id)
+        .join(Agent, Agent.id == ToolCall.agent_id)
+        .where(
+            ToolCall.run_id.in_(runs),
+            ToolCall.name == "update_plan",
+            ToolCall.status == "succeeded",
+            Agent.depth == 0,
+        )
+        .order_by(literal_column("tool_calls.rowid"))
+    )
+    return [(said, made) for said, made in rows]
+
+
+def _steps_of(plan: str, whole: bool = False) -> list[dict]:
+    """The steps of a plan's text (`approved_steps`) as a list of them keeps them."""
+    words = plan_document.approved_steps(plan, whole).items()
+    return plan_list.shown_steps([{"id": at, "step": one} for at, one in words])
+
+
+def _proposed_steps(session, cid: str, plan: str) -> tuple[list[dict], list[dict]]:
+    """The steps the approved `plan` had on its card, and those the Orchestrator sent with it
+    (`PLAN_MAP`), as shown last by the turn that wrote it (`of`: `_plan_goes_on`); [] of what is
+    not on record."""
+    newest = literal_column("runs.rowid").desc()
+    said = session.scalars(select(Run).where(Run.conversation_id == cid).order_by(newest))
+    known = (one for one in said if one.plan and one.plan["status"] == "approved")
+    run = next((one for one in known if one.plan["text"] == plan), None)
+    if run is None or not run.plan:
+        return [], []
+    rows = _lists_shown(session, [run.plan.get("of") or run.id])
+    sent = json.loads(rows[-1][0])["steps"] if rows else []
+    return _steps_of(run.plan.get("proposed") or plan), sent
+
+
+def _as_sent(session, ctx: Ctx) -> dict[int, dict]:
+    """In an approved plan's work, its steps as the Orchestrator had sent them with it
+    (`plan_list.as_sent`); {} in any other."""
+    message = work_message(session, ctx.run_id)
+    if message is None:
+        return {}
+    plan = approved_text(message)
+    card, sent = _proposed_steps(session, ctx.cid, plan)
+    return plan_list.as_sent(_steps_of(plan, whole=True), card, sent)
 
 
 class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, PlanningMixin):
@@ -164,10 +215,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         pr_comments hold to more where they are called."""
         if ctx.depth or ctx.answering or ctx.discussion:
             return False
-        if self._opens_agents(ctx):
-            return True
+        return self._opens_agents(ctx) or not self._plans(ctx)
+
+    def _plans(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether this is a plan turn's Orchestrator, at its plan."""
+        if ctx.depth or ctx.answering or ctx.discussion:
+            return False
         with self._factory() as session:
-            return not session.scalar(select(Run.plan_turn).where(Run.id == ctx.run_id))
+            return bool(session.scalar(select(Run.plan_turn).where(Run.id == ctx.run_id)))
 
     def _opens_agents(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this is the Orchestrator at its own work and it may open agents now: its role's
@@ -177,6 +232,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _as_offered(self: "AgentRunner", ctx: Ctx, name: str) -> None:
         """ToolError where one of the tools beside the turn's agents is not this agent's now."""
+        if name == "update_plan" and self._plans(ctx):
+            return
         if not self._at_work_open(ctx):
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
         if name in OF_AGENTS and not self._opens_agents(ctx):
@@ -184,10 +241,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             raise ToolError(f"{name} is not available without spawn_agent: {why}")
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
-        """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (not a plan
-        turn), those about agents (`OF_AGENTS`) where it may open them - each where it is this
-        one's. The same all through a turn: the tools are the prompt cache's first part."""
-        schemas.append(UPDATE_PLAN_SCHEMA)
+        """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (in a plan turn
+        update_plan alone, for the map its plan waits as), those about agents (`OF_AGENTS`) where it
+        may open them - each where it is this one's. The same all through a turn: the tools are the
+        prompt cache's first part."""
+        if not self._at_work_open(ctx):
+            schemas += [UPDATE_PLAN_SCHEMA] if self._plans(ctx) else []
+            return
+        schemas += [STOP_AGENT_SCHEMA, AGENTS_AT_WORK_SCHEMA, UPDATE_PLAN_SCHEMA]
         for one in (s["function"] for s in schemas):
             if one["name"] in ("spawn_agent", "message_agent"):
                 one["parameters"]["properties"]["step"] = STEP_PROPERTY
@@ -256,7 +317,15 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         if not given:
             raise ToolError("steps: the plan's steps, each {step, status}")
         with self._factory() as session:
-            before, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+            runs = chain_of(session, ctx.run_id)
+            before, points, approved = self._list_so_far(session, runs)
+            on_steps = select(Agent.id).where(Agent.run_id.in_(runs), Agent.step.is_not(None))
+            begun = plan_list.begun((*given, *before)) or session.scalar(on_steps.limit(1))
+            if approved:
+                given = plan_list.in_plans_words(given, _as_sent(session, ctx), approved)
+        # (Nobody goes by its numbers yet: a list sent anew has its own.)
+        if self._plans(ctx) or not (approved or begun):
+            before = []
         if plan_list.nobodys(given, before, approved):
             raise ToolError(plan_list.NO_IDS.format(steps=plan_list.told(before)))
         steps, told = plan_list.brought_up(given, before, approved)
@@ -273,7 +342,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
         told += plan_list.taken_back(steps, before)
-        shown = PLAN_SHOWN.format(k=done, m=most) + (PLAN_OPEN if done < most else "")
+        # (Of a plan nobody approved yet, none is to be ticked.)
+        waits = ctx.run_id in self._plan_waits or self._plans(ctx)
+        shown = PLAN_SHOWN.format(k=done, m=most) + (PLAN_OPEN if done < most and not waits else "")
         return shown + told + not_met
 
     def _off_the_old_steps(self: "AgentRunner", ctx: Ctx) -> list[str]:
@@ -317,20 +388,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     @staticmethod
     def _list_so_far(session, answers: list[str]) -> tuple[list[dict], list[dict], dict[int, str]]:
         """The steps those answers of a request showed last ([]: none did; none of an answer whose
-        plan is on its card), when it is done (`done_when`), and the words of those KOLONİ listed
-        from its approved plan, by their number."""
-        runs = session.scalars(select(Run).where(Run.id.in_(answers)))
-        rows = session.execute(
-            select(ToolCall.arguments, ToolCall.provider_call_id)
-            .join(Agent, Agent.id == ToolCall.agent_id)
-            .where(
-                ToolCall.run_id.in_([one.id for one in runs if not one.plan]),
-                ToolCall.name == "update_plan",
-                ToolCall.status == "succeeded",
-                Agent.depth == 0,
-            )
-            .order_by(literal_column("tool_calls.rowid"))
-        ).all()
+        plan is on its card, or on a later one's: `_plan_goes_on`), when it is done (`done_when`),
+        and the words of those KOLONİ listed from its approved plan, by their number."""
+        runs = session.scalars(select(Run).where(Run.id.in_(answers))).all()
+        chat, of = {one.conversation_id for one in runs}, Run.plan["of"].as_string()
+        moved = session.scalars(select(of).where(Run.conversation_id.in_(chat), of.in_(answers)))
+        gone = {*moved, *(one.id for one in runs if one.plan)}
+        rows = _lists_shown(session, [one.id for one in runs if one.id not in gone])
         plan = next((said for said, made in rows if made.startswith(LISTED_CALL)), None)
         approved = json.loads(plan)["steps"] if plan else []
         last = json.loads(rows[-1][0]) if rows else {"steps": []}
@@ -340,7 +404,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     def _plan_listed(self: "AgentRunner", ctx: Ctx) -> None:
         """An approved plan's work begins: KOLONİ puts its steps on the request's list itself,
         by the plan's own numbers, as the user approved them (`plan_document.approved_steps`) - the
-        Orchestrator goes on with them (`PLAN_LISTED`). Under its own kind of call (`LISTED_CALL`).
+        Orchestrator goes on with them (`PLAN_LISTED`) - and what each waits for and who does it as
+        it sent them with the plan (`plan_list.as_proposed`). Its own kind of call (`LISTED_CALL`).
         Not where the plan is no list of steps, nor for one with no update_plan to go on with it."""
         with self._factory() as session:
             message = work_message(session, ctx.run_id)
@@ -351,9 +416,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
                 or not getattr(ctx.model, "collaborates", True)
             ):
                 return
-            words = plan_document.approved_steps(approved_text(message))
-            if not words:
+            plan = approved_text(message)
+            steps = _steps_of(plan)
+            if not steps:
                 return
+            card, sent = _proposed_steps(session, ctx.cid, plan)
+            steps = plan_list.as_proposed(steps, _steps_of(plan, whole=True), card, sent)
             note = Message(
                 conversation_id=ctx.cid,
                 run_id=ctx.run_id,
@@ -365,7 +433,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             session.commit()
             message_id, payload = note.id, message_out(note)
         self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-        steps = plan_list.shown_steps([{"id": at, "step": one} for at, one in words.items()])
         request = ToolCallRequest(
             f"{LISTED_CALL}{uuid.uuid4().hex[:16]}",
             "update_plan",
@@ -382,17 +449,18 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         the Orchestrator says it works on. None said for one it opens now: the one step left that
         is meant for its role, or the one step in progress, if there is just one - seen live, three
         of a step's agents stood beside the map, and the step read "By the Orchestrator". It is
-        told which (`_step_said`)."""
+        told which (`_step_said`). It may say the number a step had before the plan was approved
+        (`plan_list.meant`)."""
         if ctx.depth:
             return
-        step = plan_list.number(args.get("step"))
+        step, role = plan_list.number(args.get("step")), title_of(agent.role)
+        with self._factory() as session:
+            steps, _points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+            sent = _as_sent(session, ctx) if step and approved else {}
+        step = plan_list.meant(steps, sent, step, role)
         if step is None and opened:
-            with self._factory() as session:
-                steps, _points, _approved = self._list_so_far(
-                    session, chain_of(session, ctx.run_id)
-                )
             left = [one for one in steps if one["status"] not in plan_list.OVER]
-            meant = [one for one in left if plan_list.is_for(one, title_of(agent.role))]
+            meant = [one for one in left if plan_list.is_for(one, role)]
             going = [one for one in left if one["status"] == "inProgress"]
             step = next((own[0].get("id") for own in (meant, going) if len(own) == 1), None)
         if step:

@@ -24,6 +24,8 @@ See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-note
 
 - **An easier start**: install with one line.
 - **[A CLI you just installed](models/setup-cli.md#the-setup-box)** is seen without a restart.
+- **[The map before you approve](use/plan-first.md#on-the-canvas)**: the steps of a plan and their order, drawn while it waits
+  for your yes.
 
 ## Planned
 

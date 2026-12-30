@@ -96,15 +96,16 @@ def is_plan(text: str) -> bool:
     return bool(approved_steps(text)) or DETAILS in map(str.rstrip, text.splitlines())
 
 
-def approved_steps(text: str) -> dict[int, str]:
+def approved_steps(text: str, whole: bool = False) -> dict[int, str]:
     """The steps of an approved plan, as its card had them as boxes (`planSteps` there, held to it
     by tests/data/plan_steps.json): the words of each by the plan's own number, none the user left
     out, their own lines numbered on after the plan's last. {} where the card had none: nothing says
-    which lines are its steps - nor where they are no list of 2 to `PLAN_STEPS`."""
-    return {n: _unmarked(words) for n, (_at, words) in _steps(text).items()}
+    which lines are its steps - nor where they are no list of 2 to `PLAN_STEPS`. `whole`: the
+    numbered ones as they stand there, those left out too, and none of the user's own lines."""
+    return {n: _unmarked(words) for n, (_at, words) in _steps(text, whole).items()}
 
 
-def _steps(text: str) -> dict[int, tuple[int, str]]:
+def _steps(text: str, whole: bool = False) -> dict[int, tuple[int, str]]:
     """`approved_steps`, with the line each is on and the marks still in its words."""
     lines, plain, out, own = _read(text)
     steps: list[tuple[int, str]] = []
@@ -123,8 +124,8 @@ def _steps(text: str) -> dict[int, tuple[int, str]]:
         steps.append((at, bold + line[found.end() - 1 :]))
     if len(steps) < 2:
         return {}
-    left = {n: one for n, one in enumerate(steps, 1) if lines[one[0]].rstrip() not in out}
-    left |= {n: (at, lines[at][2:]) for n, at in enumerate(own, len(steps) + 1)}
+    left = {n: one for n, one in enumerate(steps, 1) if whole or lines[one[0]].rstrip() not in out}
+    left |= {} if whole else {n: (at, lines[at][2:]) for n, at in enumerate(own, len(steps) + 1)}
     return left if 1 < len(left) <= PLAN_STEPS else {}
 
 

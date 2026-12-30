@@ -9,6 +9,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
+- **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](use/plan-first.md#on-the-canvas)).
 - **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](tools/skills.md#the-ready-skills)).
 
 ### Changed
@@ -41,6 +42,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: on the map of the steps, a step keeps its number and its agents when the Orchestrator writes it in other words and sends no numbers, as Claude Code does with haiku. Before, it became a new step and its agents fell off it.
+- **Canvas**: on the map of the steps, you see when the Orchestrator itself mends what an agent found: a line with how many findings goes to its box, and the agent's box says when it looks again, such as "Looks again at 3 findings". Before, nothing showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: once a newer plan has taken the place of one you did not approve, the canvas goes on to the newer plan and its work. Before, it stayed on the old one.
+- **Canvas**: on the map of the steps, up to three steps that wait for nothing between them stand side by side on a narrow canvas too. Before, they stood one under the other and read as a series ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Chat**: steps listed for a plan you have not approved are no longer shown as "0 of 6 done" before its card is there, or after it was stopped or turned down.
 - **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer nothing goes out by a push command or its git tool, as before: ask for the push in a new message.
 - **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](use/plan-first.md#the-document)).
@@ -59,6 +65,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Removed
 
+- **Memory** › Sources: **Breaking:** **This project's code** and **Scan the code** are gone. Agents hardly looked at the scan, and answered as well without it. A project you had scanned no longer shows it, and its agents are told nothing of it. Its files are still in the project's `.koloni/knowledge/code/` folder: you can delete that folder. Documents, folders, websites and repositories are learned as before, and a learned repository's code can still be looked up. To have a model learn the project itself, write `docs/`, another folder or `.` for all of it, or ask for it in the chat ([docs](knowledge.md#this-project)).
 - **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the Orchestrator, which passes it on ([docs](use/chat-and-canvas.md#the-chat)).
 - **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](reference/upgrade-notes.md#025)).
 - **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](use/decisions.md#ok-and-change)).
@@ -66,6 +73,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
 - **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
 - **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
+
+### Security
+
+- **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](tools/built-in.md#browser)).
 
 ## [0.2.4] - 2026-12-29
 

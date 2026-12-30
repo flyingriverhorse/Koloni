@@ -7,10 +7,10 @@
 3790 app/agent/__init__.py
 1931 app/agent/context_mixin.py
 5515 app/shell/commands.py
-2603 app/memory/knowledge.py
+2588 app/memory/knowledge.py
 1746 app/memory/__init__.py
 5207 app/llm/model_native.py
-3594 app/shapes/schemas.py
+3592 app/shapes/schemas.py
 2113 frontend/src/chat/MessageList.test.tsx
 1770 frontend/src/state/store.ts
 

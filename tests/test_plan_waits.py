@@ -372,6 +372,20 @@ def test_a_plan_goes_on_waiting_past_an_answer_that_is_neither_work_nor_a_plan(
         assert asked.typed == "add an export"  # (its request, not the stray words)
 
 
+def test_the_list_sent_with_a_plan_that_moved_on_is_none_of_its_first_answers(
+    make_client, wait_run, project_dir
+):
+    listed = call("update_plan", {"steps": [{"id": 1, "step": "Export", "status": "pending"}]}, "u")
+    lead = [step(listed), *plan_answer("agree_first"), text("Go on, I'm listening.")]
+    client, _model = make_client({"Lead": lead})
+    cid, first = begin(client, project_dir, content="add an export")
+    wait_run(client, cid, first)
+    wait_run(client, cid, say(client, cid, "half a thou"))
+    assert [bool(plan) for plan in plans(client, cid)] == [False, True]
+    with client.app.state.session_factory() as session:
+        assert client.app.state.runner._list_so_far(session, [first]) == ([], [], {})
+
+
 @BY
 def test_a_newer_plan_or_work_leaves_the_plan_behind(make_client, wait_run, project_dir, by):
     newer = STEPS + "\n3. Say so in the README"

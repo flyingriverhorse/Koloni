@@ -482,5 +482,10 @@ A program that runs as administrator is not used, nor is a locked screen.
   one with no viewport tag, looks right there. It takes its picture four tenths of a second after a change of width or theme: a
   slower fade can still be in it.
 - The agents' browser starts Chrome or Edge from a Mac's Applications folders. It runs in the tests on GitHub's Macs with Chrome; Edge there is not tried.
+- On a computer whose administrator set Chrome's or Edge's own list of blocked addresses (`URLBlocklist`), that list counts in the
+  agents' browser: a `mailto:` address it does not name can still open your mail program. Their list of allowed addresses
+  (`URLAllowlist`) counts in place of KOLONİ's too, also when it is the only one they set.
+- A page that puts an address for another program, such as `mailto:`, into a frame ends the agents' browser. The agent is told
+  why, and opens a new one.
 - macOS, Linux and the Docker image are tested less than Windows. See
   [Install](../getting-started/install.md#how-well-each-system-is-tested).

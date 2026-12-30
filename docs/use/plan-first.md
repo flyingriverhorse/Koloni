@@ -125,6 +125,10 @@ change. If it cannot be written, because `.koloni` is a link, say, the chat says
 A small **Plan** node beside your message says how the plan stands: "being written", "proposed", "approved" or "rejected". Click it to
 read the plan in the Inspector.
 
+While a plan of several steps waits for your yes, its steps stand there as a map instead, in dashed boxes: what goes side by side, what
+waits for what, and who is meant for each. The Orchestrator sends that map with its plan. Where it sent none, or one that
+does not fit the card's steps, you see the **Plan** node. A step you uncheck on the card stays on the map until you approve.
+
 Once you approve, the [map](chat-and-canvas.md#the-map-of-the-steps) shows what waits for what, who works on each step
 and what was left out or added. Where the Orchestrator said what would show the job was done, that stands under the last step.
 A step that a review sent back has a line to it:
