@@ -819,6 +819,14 @@ def blob_at(project: Path, commit: str, path: str, most: int, filters: bool = Tr
     return out if code == 0 and len(out) <= most else None
 
 
+@core._chained
+def paths_at(project: Path, commit: str) -> list[str]:
+    """Every path `commit` holds, as git spells it. Refused where git does not say."""
+    git, _folder = core.repository(project)
+    asks = ("ls-tree", "-r", "--full-tree", "--name-only", "-z", commit)
+    return core._listed(core._said_or_refused(project, git, None, *asks))
+
+
 def merge_branch(
     project: Path,
     tip: str,

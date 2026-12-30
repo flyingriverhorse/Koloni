@@ -835,8 +835,10 @@ def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project
     )
     snap = wait_run(client, cid, run_id)
     # (K-fullauto-sorma: the delete is judged at Full auto for deleting, not for the copy - the
-    # judge is told nothing of a dependency folder or the project, nor of KOLONİ's runtime there)
-    assert judge.facts == {"rmdir build": [], own: []}, judge.facts
+    # judge is told where it is, and nothing of a dependency folder or of KOLONİ's runtime there)
+    (where,) = judge.facts.pop("rmdir build")
+    assert where.startswith("KOLONİ looked: this line starts in the agent's own copy"), where
+    assert judge.facts == {own: []}, judge.facts
     assert snap["commands"][0]["danger"] == "Deletes files or disks."
     assert [st for _c, st in commands(snap)] == ["exited", "exited"]
 

@@ -44,6 +44,7 @@ from app.shell.commands import (
     _CHAIN,
     _ENCODED,
     _PARTS,
+    _RENAMES,
     _as_read,
     _blanked,
     _data_bodies,
@@ -56,6 +57,7 @@ from app.shell.commands import (
     only_searches,
     runs_another,
 )
+from app.shell.quoting import followed, hidden
 from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
 from app.workspace.homes import CLI_FOLDERS, HOMES_OF_A_USER
@@ -181,6 +183,11 @@ _END = r"(?![\w.-])"
 _WORD = re.compile(r"[^\s;&|()<>]+")
 # A brace's choices (`{data,x}`), as bash opens them.
 _BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
+# What an address' braces hold, one name too, and where curl writes each (`-o "#1"`); the most names
+# times places that are read: past it the file is taken for KOLONİ's own.
+_GLOB = re.compile(r"\{([^{}]*)\}")
+_GLOBBED = re.compile(r"#\d")
+MOST_GLOBBED = 2_000
 # A change of folder wherever it stands in a part (M3 of the security re-check): after `(` or `{`,
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
@@ -362,6 +369,16 @@ def _variable_held(text: str) -> bool:
     return bool(named and _HELD_WORD.search(text, named.end()))
 
 
+def _as_curl_names(line: str) -> str:
+    """A line with a curl in it, as curl names the files it writes: `-ofile` as `-o file`, each
+    `#1` as a brace of all the names in the line's braces."""
+    line = re.sub(r"(\s-[a-zA-Z]{0,9}?o)(?=[^\s=])", r"\1 ", line)
+    names = dict.fromkeys(re.sub(r"[\"']", "", ",".join(_GLOB.findall(line))).split(","))
+    many = len(names) * len(_GLOBBED.findall(line)) > MOST_GLOBBED
+    every = ".koloni/worktrees/x" if many else ",".join(names)
+    return _GLOBBED.sub(lambda _found: f"{{{every},}}", line) if any(names) else line
+
+
 def _places(
     line: str, root: Path | None, own: str, really: dict[str, str]
 ) -> Iterator[tuple[str, str, str, str | None]]:
@@ -375,7 +392,10 @@ def _places(
     is read whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read
     too - a quoted path with a space: `builtin cd "<root>"; cat data/*`. `really`: `_really`'s
     answers for this one line (links change: never kept longer); past MOST_HERES readings one is
-    yielded as (CUT, "", "", None), and the rest is read in the first MOST_HERES alone."""
+    yielded as (CUT, "", "", None), and the rest is read in the first MOST_HERES alone. The
+    files a curl writes are read as it names them (`_as_curl_names`)."""
+    if re.search(r"(?i)\bcurl\b", line):
+        line = _as_curl_names(line)
     read = as_shell_splits(line, keep=True)
     readings = (
         [read] if read != line else [line, QUOTED.sub(lambda f: f[0].translate(_MARKS), line)]
@@ -806,6 +826,98 @@ _KEEPS_TEXT = re.compile(r"\s*(?:cat|tee|gh|git\s+(?:commit|tag|notes))\s")
 _SAYS = re.compile(r"(?i)^\s*(?:echo|printf|write-output|write-host)\s[^>]*")
 
 
+# What is no path in a line of plain statements (`_plain_said`; 29 Dec 2026: a Tester's look at its
+# own server was refused for `"--- file ../people.json"`). Text a statement only prints: quoted
+# texts alone (never one with a variable), or an echo's.
+_TEXT = r"""(?:"[^"$]*"|'[^']*')"""
+_PRINTED = re.compile(
+    rf"(?i)\s*(?:(?:echo|printf|write-output|write-host)(?:\s+{_TEXT})+|{_TEXT})\s*"
+)
+# An address of this machine, a variable set to one, and a fetch.
+_ADDRESS = r"(?i:https?://(?:127\.0\.0\.1|localhost)(?::\d+)?)"
+_SET_ADDRESS = re.compile(rf"\s*(?:\$(\w+)\s*=\s*|(\w+)=)([\"']?){_ADDRESS}/?\3\s*")
+_FETCH = re.compile(
+    r"(?i)\s*(?:\$\w+\s*=\s*)?(?:curl|invoke-webrequest|iwr|invoke-restmethod|irm)(?:\.exe)?\s"
+)
+# (an address after any other option may be a file's name: `-o`, `-T`, `-OutFile`)
+_TAKES_NO_FILE = re.compile(
+    r"-[sSifLkvIgG]+|--(?:silent|show-error|include|fail|location|head|globoff|path-as-is|url)"
+    r"|-(?i:uri)"
+)
+# (nor after an option's plain value; one that may be an option itself, were the first one a value
+# too, is none: `-A -w "-o"`)
+_VALUE_GIVEN = re.compile(
+    r"\s(?:-[sSifLkvIgG]*[Xdwom]|--(?:request|data|write-out|output|max-time))\s+"
+    r"(?:\"(?![-@])(?:[^\"$`%]|%\{)*\"|'(?![-@])(?:[^'%]|%\{)*'|[\w./][\w./=:-]*)\s+$"
+)
+# A statement that sets a variable: what is left without it is what it runs.
+_SETS = re.compile(rf"^\s*(?:\$\w+\s*=|\w+=(?:{_TEXT}|[\w./:]*)\s*$)")
+# What may take back what a statement prints: a block, a call; the last word.
+_TAKEN_BACK = re.compile(r"[(){}]")
+_LAST_WORD = re.compile(r"\$[_$^]")
+# What may leave a statement out: with one in a line no variable's value is known.
+_MAY_SKIP = re.compile(r"(?i)(?<![\w-])(?:if|case|for|foreach|while|until|switch|do)(?![\w-])")
+# What a statement may go on after, over a line's end: an operator (not `&&`, `||`).
+_GOES_ON = re.compile(r"(?:[^\w\"'\s;&|]|(?<!&)&|(?<!\|)\||\s-\w+)\s*$")
+
+
+def _plain_said(line: str) -> str:
+    """A line with each text it only prints made one word (`_MARKS`) and each address of this
+    machine that a fetch asks left out, for the look for paths into a `.koloni` alone. As it is
+    where a shell's quoting is not followed, or where text may be handed on: a part that runs
+    another program (`runs_another`, each `$x =` aside) or pipes into anything but a filter, a
+    block, a rename.
+    shortcut: a line over `quoting.MOST` characters or with a `\\` in it, an address with a second
+    `&name=`, and a lone `"../x"` (sh runs that file) are read as before; read them if met."""
+    bare = QUOTED.sub("", line)
+    if not followed(line) or _TAKEN_BACK.search(bare) or _LAST_WORD.search(line):
+        return line
+    ends = [found.end() for found in re.finditer(r"&&|\|\||[;\n]", hidden(line))]
+    pieces = [line[a:b] for a, b in zip([0, *ends], [*ends, len(line)], strict=True)]
+    said = [re.sub(r"(?:&&|\|\||[;\n])$", "", piece) for piece in pieces]
+    if _RENAMES.search(line) or runs_another("; ".join(_SETS.sub("", one) for one in said)):
+        return line
+    known, done = _ADDRESS, ""
+    for piece, one in zip(pieces, said, strict=True):
+        if name := not _MAY_SKIP.search(bare) and _address_set(line, one, done):
+            known += rf"|\${name}"
+        if _PRINTED.fullmatch(one) and not _GOES_ON.search(done):
+            piece = QUOTED.sub(lambda text: text[0].translate(_MARKS), piece)
+        elif _FETCH.match(one):
+            piece = _blanked(piece, _asked(one, known))
+        done += piece
+    return done
+
+
+def _address_set(line: str, one: str, before: str) -> str:
+    """The variable that a statement `one` of a line sets to an address of this machine, "" for
+    none: where it runs whatever ran `before` it (after no `&&`, `||`, `|`), and the line names it
+    nowhere else but to read it (`read b`, `$b += x`: not so; curl's `-b` is no name)."""
+    if not (found := _SET_ADDRESS.fullmatch(one)) or before.rstrip().endswith(("&", "|")):
+        return ""
+    name = found[1] or found[2]
+    named = re.finditer(rf"(?i)(\$?)(?<![\w-]){name}(?!\w)(\s*[-+*/%?]*=)?", line)
+    return name if sum(1 for at in named if at[2] or not at[1]) == 1 else ""
+
+
+def _asked(fetch: str, known: str) -> Iterator[tuple[int, int]]:
+    """Where a fetch's own addresses (`known`) stand in it: before its first `|`, `&`, `<` or `>`,
+    and right after the fetch's name, an option that names no file (`_TAKES_NO_FILE`) or one with
+    its value (`_VALUE_GIVEN`: that is looked at itself). None with a `{` or `[`: curl may name the
+    files it writes by what they hold (`-o "#1"`)."""
+    address = re.compile(rf"[\"'](?:{known})(?=[/?\"'])[^\s|<>{{}}\[\]]*")
+    # (a `<` or `>` in quotes ends it too: no more is let off)
+    stage = fetch[: len(re.split(r"[|&<>]", hidden(fetch))[0])]
+    for found in QUOTED.finditer(stage):
+        start, end = found.span()
+        if not address.fullmatch(found[0]) or not (stage[start - 1] + stage[end:][:1]).isspace():
+            continue
+        before = stage[:start].split()[-1].strip("\"'")
+        named = _FETCH.fullmatch(stage[:start].rstrip() + " ")
+        if named or _TAKES_NO_FILE.fullmatch(before) or _VALUE_GIVEN.search(stage[:start]):
+            yield start, end
+
+
 # Where a line works where no folder is told (`reaches_shut`): a place of no project.
 _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 
@@ -828,7 +940,9 @@ def _koloni_words(
 ) -> Iterator[tuple[str, str, str]]:
     """Each word of a line that lands in a `.koloni` as the shell may open it (`_places`; sh's
     `.k\\oloni` too, and what a shell is handed in quotes, `_opened`): (its part, the word, where it
-    lands). A `cd`'s own, and what an echo only says and hands to nothing, are none."""
+    lands). A `cd`'s own, and what an echo only says and hands to nothing, are none; nor is what is
+    only printed, or an address of this machine that is asked (`_plain_said`)."""
+    line = _plain_said(line)
     root, really = root or _NOWHERE, {}
     own = _configured(runtime) or str(REPO_ROOT / "runtime")
     seen: set[tuple[str, str, str]] = set()

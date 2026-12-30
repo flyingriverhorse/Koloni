@@ -87,9 +87,9 @@ def test_its_script_without_your_leave_goes_to_the_judge_as_a_sessions(
 ):
     asked, programs, shown = judge_says(monkeypatch, "refuse"), [], risk_judge.prompt
 
-    def prompt(said, command, earlier, program, *rest):
+    def prompt(said, command, earlier, program, *rest, **more):
         programs.append(program)
-        return shown(said, command, earlier, program, *rest)
+        return shown(said, command, earlier, program, *rest, **more)
 
     monkeypatch.setattr(risk_judge, "prompt", prompt)
     client, provider, _ = native_app(USES)
