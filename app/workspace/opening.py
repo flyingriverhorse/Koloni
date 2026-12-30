@@ -69,10 +69,6 @@ def refusal(path: PurePath) -> str | None:
     return None if safe(path.parts[1:]) else CANNOT
 
 
-def safe_path(path: PurePath) -> bool:
-    return refusal(path) is None
-
-
 def located(root_path: str, rel: str) -> Path:
     """A file or folder of the project by its path in it, as it really is: refused (`Refused`)
     as the Workspace window refuses to read it, where it is not there, and where its path holds
@@ -121,8 +117,8 @@ def reveal_command(path: PurePath, platform: str) -> str | list[str]:
     """What shows `path` in the system's file manager: selected (Windows, macOS), or its folder
     (Linux: xdg-open selects nothing). On Windows one line as Explorer documents it,
     `"<explorer.exe>" /select,"<path>"`, handed to CreateProcess as it is - no shell: Explorer
-    reads its own line, not C's argument rules. Built only for a `safe_path` (no quote, `%`, `^`,
-    `&`, comma …), so nothing in it can end the quotes or mean anything else."""
+    reads its own line, not C's argument rules. Built only for a path with no `refusal` (no quote,
+    `%`, `^`, `&`, comma …), so nothing in it can end the quotes or mean anything else."""
     if platform == "win32":
         if why := refusal(path):
             raise Refused(400, why)

@@ -4,7 +4,6 @@ no copy or branch of its own (`_copy_owner`), and its commands are any agent's t
 run_command tile, asked about as the place's rules say; what one writes in another's working copy
 (its opener's worktree) stays there, as any agent's write."""
 
-import logging
 from typing import TYPE_CHECKING
 
 from app.agent import best_way_plans
@@ -15,8 +14,6 @@ from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
-
-log = logging.getLogger(__name__)
 
 REVIEWERS = ("Reviewer", "Security reviewer")
 

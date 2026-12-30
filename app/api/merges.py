@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent import as_shown, not_as_seen
 from app.api.deps import get_session, require_own_origin
-from app.db.models import Compare, Merge, Run
+from app.db.models import Merge
 from app.shapes.schemas import MergeChoices, MergeOut
 from app.shapes.schemas_git import DiscardAllIn, DiscardedAllOut
 from app.shapes.serialize import merge_out
@@ -31,22 +31,11 @@ PARTLY_AS_SEEN = (
 )
 
 
-def _to_decide(session: Session, merge_id: str, decision: str) -> Merge:
-    """The card a decision is about; 404 where there is none, 409 where it is a comparison's."""
+def _to_decide(session: Session, merge_id: str) -> Merge:
+    """The card a decision is about; 404 where there is none."""
     merge = session.get(Merge, merge_id)
     if merge is None:
         raise HTTPException(404, "merge not found")
-    compare_id = session.get_one(Run, merge.run_id).compare_id
-    compare = session.get_one(Compare, compare_id) if compare_id else None
-    if (
-        compare is not None
-        and compare.chosen_run_id != merge.run_id
-        and (compare.status == "open" or decision != "reject")
-    ):
-        # A side of a comparison is taken in, or thrown away, by the user's choice of one:
-        # afterwards the chosen side's card is decided here (what clashed), and any other
-        # only thrown away - where that broke off at the choice, its copy is not stuck.
-        raise HTTPException(409, "these changes are one side of a comparison: choose there")
     return merge
 
 
@@ -76,10 +65,9 @@ async def _decide(
 ) -> dict:
     """Pass the user's decision on a Take in card on - a kept card's, carried out here. 409 for a
     file that is not as the card showed it (nothing is taken in and it is shown again), and where
-    the card is no longer waiting for a decision. Where the card was a comparison's side, 409:
-    choose there. A card from before 0.2.0 that is still "pending" is no longer waited for: 409.
+    the card is no longer waiting for a decision.
     `unseen`: Discard all's (`_waiting_decided`)."""
-    merge = _to_decide(session, merge_id, decision)
+    merge = _to_decide(session, merge_id)
     card = {one["path"]: one for one in merge.files}
     # What the card the user said yes to showed; of a Take in that shows no files, what
     # the card was last shown with.

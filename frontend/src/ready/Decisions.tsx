@@ -4,7 +4,7 @@ import type { Decision, DecisionLog } from '../api/types'
 import { OPEN_TODO } from '../chat/TodoCards'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
-import { decisionsOf, fineLine, heardOf, markdown, newestLine, stamp, weekStart, whoOf } from './decisionLog'
+import { fineLine, heardOf, markdown, newestLine, stamp, weekStart, whoOf } from './decisionLog'
 import { Line } from './Line'
 import { DECIDED } from './ready'
 import { usePressGuard } from './usePressGuard'
@@ -129,9 +129,9 @@ function Body({ log, onOpenChat, onDone }: BodyProps) {
   for (const row of log.rows.filter(row => kept.has(row.id)).sort((a, b) => kept.get(a.id)! - kept.get(b.id)!))
     rows.splice(kept.get(row.id)!, 0, row)
   const shown = rows.filter((row, i) => all || first(row) || i < MOST)
-  // (With what a row's buttons are and do: its agent finished, Change becomes Change and redo.)
+  // (With what a row's buttons are and do.)
   const guard = usePressGuard(
-    shown.length > 0 ? JSON.stringify(shown.map(row => [row.id, row.undo, row.answer, row.options])) : '',
+    shown.length > 0 ? JSON.stringify(shown.map(row => [row.id, row.undo, row.answer])) : '',
     Number(all),
   )
   const copy = async () => {
@@ -308,8 +308,8 @@ const commandOk = async (row: Decision, id: string) =>
   here(row) ? useApp.getState().commandSeen(id) : void (await api.post(`/commands/${id}/seen`))
 
 /** Your Change of a To-do choice, the other way - only in the state its row showed (`expect`): one moved on since is
- *  refused, never an agent's change dropped or applied by it. (A question's row has no Change since k-soru-2: the
- *  Orchestrator answers for you no more - an old row has Change and redo once its agent has finished.) */
+ *  refused, never an agent's change dropped or applied by it. (A question's row has no Change: the
+ *  Orchestrator answers for you no more.) */
 async function change(row: Decision): Promise<void> {
   const s = useApp.getState()
   const added = row.answer === 'Add'
@@ -320,45 +320,7 @@ async function change(row: Decision): Promise<void> {
   await Promise.all([s.loadBacklog(), s.loadBoard()])
 }
 
-/** Change and redo: your answer in place of the Orchestrator's on a card whose agent has finished, and a new turn of its
- *  chat that goes on with it - KOLONİ's message, never yours. Refused (409) where it moved on since the row was read. */
-async function redo(row: Decision, answer: string): Promise<void> {
-  await api.post(`${decisionsOf(useApp.getState().projectId)}/${recordOf(row)}/redo`, { answer })
-}
-
-/** The other answers Change - or Change and redo - can give a row: a card's, as kept; a To-do choice's, the other way. */
-const choicesOf = (row: Decision) =>
-  row.undo === 'none' ? [] : row.kind === 'task' ? [row.answer === 'Add' ? 'Reject' : 'Add'] : (row.options ?? [])
-
 type Act = (what: () => Promise<void>, said?: string) => void
-
-/** A row's Change buttons, one an answer: to the agent while it works - or, its agent finished, Change and redo, which
- *  says what it costs (no figure: KOLONİ has no estimate of a turn's cost). */
-function Changes({ row, busy, act }: { row: Decision; busy: boolean; act: Act }) {
-  const again = row.undo === 'change_and_redo'
-  const [word, what, said] = again
-    ? (['Change and redo', redo, 'Its chat started a new answer'] as const)
-    : (['Change', change, undefined] as const)
-  // (what it costs: on the row, and on its buttons)
-  const costs = 'starts a new answer'
-  return (
-    <>
-      {choicesOf(row).map(choice => (
-        <button
-          key={choice}
-          type="button"
-          className="btn btn-small"
-          disabled={busy}
-          title={again ? costs : undefined}
-          onClick={() => act(() => what(row, choice), said)}
-        >
-          {word} → {choice}
-        </button>
-      ))}
-      {again && <span className="muted">{costs}</span>}
-    </>
-  )
-}
 
 /** How a row with no Change is undone: by the Revert of the change it made, or not at all, and why; null: nothing said. */
 function undoSaid(row: Decision): string | null {
@@ -384,10 +346,13 @@ function Rest({ row, onOpenChat, busy, act, words, onWords }: RestProps) {
     <>
       {undone && <p className="muted">{undone}</p>}
       <div className="wk-acts">
-        {row.kind !== 'noted' ? (
-          <Changes row={row} busy={busy} act={act} />
-        ) : (
-          row.undo !== 'none' && <NotedChange row={row} busy={busy} act={act} words={words} onWords={onWords} />
+        {row.kind === 'task' && row.undo !== 'none' && (
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => act(() => change(row))}>
+            Change → {row.answer === 'Add' ? 'Reject' : 'Add'}
+          </button>
+        )}
+        {row.kind === 'noted' && row.undo !== 'none' && (
+          <NotedChange row={row} busy={busy} act={act} words={words} onWords={onWords} />
         )}
         <RowLink row={row} onOpenChat={onOpenChat} />
         {row.chat && <span className="muted">in “{row.chat}”</span>}

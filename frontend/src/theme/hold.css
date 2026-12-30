@@ -1,28 +1,5 @@
-/* What Stop everything's panel lists; beside it, the Knowledge page's shape (the one the Triggers page had) and the
-   badge of a turn a trigger started before 0.1.10. Every colour is the theme's: nothing here is right in one theme
-   only. */
-
-.triggers-page {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  padding: 28px 32px;
-  overflow-y: auto;
-}
-
-.triggers-page > * {
-  width: 100%;
-  max-width: var(--page-w);
-}
-
-/* The page's one line, beside its title; the rest behind ⓘ. */
-.trigger-lede {
-  flex: 1;
-  margin: 0 14px;
-  font-size: var(--text-note);
-}
+/* What Stop everything's panel lists, and the badge of a turn a trigger started before 0.1.10. Every colour is the
+   theme's: nothing here is right in one theme only. */
 
 .hold-list {
   margin: 0;

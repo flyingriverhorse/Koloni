@@ -691,11 +691,11 @@ function mapped(state: ConvState): StepList[] {
   return [...own, ...proposed(state).filter(list => !own.some(one => one.runIds[0] === list.runIds[0]))]
 }
 
-/** Whether a list is drawn: a plan's, approved or waiting, or one of three steps and more; never one side of a comparison. One nobody
+/** Whether a list is drawn: a plan's, approved or waiting, or one of three steps and more. One nobody
  *  numbered - a chat's of before 0.2.4, a CLI's own plan - is none: no agent can say which step of it is its own. */
 export function drawn(state: ConvState, { steps, runIds, look }: StepList): boolean {
   const at = state.runs.findIndex(run => run.id === runIds[0])
-  if (at < 0 || state.runs[at].compare_id || !numbered(steps).length) return false
+  if (at < 0 || !numbered(steps).length) return false
   return look === 'proposed' || steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
 }
 
@@ -708,7 +708,7 @@ export function withPlanMaps(state: ConvState, graph: Graph): Graph {
 /** The requests with ways that were tried and no list that is drawn: each a map of no steps. */
 function unlisted(state: ConvState, lists: StepList[]): StepList[] {
   const tried = new Set(state.agents.filter(one => one.try_round).map(one => one.run_id))
-  const answers = state.runs.filter(run => tried.has(run.id) && !run.compare_id).map(run => answersOf(state, run))
+  const answers = state.runs.filter(run => tried.has(run.id)).map(run => answersOf(state, run))
   const requests = new Map(answers.map(all => [all[0].id, all.map(one => one.id)]))
   for (const { runIds } of lists) requests.delete(runIds[0])
   return [...requests.values()].map(runIds => ({

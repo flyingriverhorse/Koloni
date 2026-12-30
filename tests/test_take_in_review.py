@@ -482,4 +482,4 @@ def test_a_part_agents_root_file_goes_in_with_its_branch_and_needs_no_reason(
     assert went.startswith("MERGED "), went
     assert (root / "notes.txt").read_text() == "a root note\n"
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"] is None
+    assert merge["status"] == "applied"

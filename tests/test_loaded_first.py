@@ -88,7 +88,8 @@ def test_each_name_of_the_set_is_a_tool_koloni_has():
     lead = {
         one["function"]["name"] for one in (TAKE_IN_SCHEMA, AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA)
     }
-    assert lead | set(COLLABORATION_TOOLS) >= LOADED_FIRST
+    # (use_skill: given to one that has skills, `tools.skill_schemas`)
+    assert lead | set(COLLABORATION_TOOLS) | {"use_skill"} >= LOADED_FIRST
 
 
 @pytest.mark.parametrize(("kind", "native"), [("claude", True), ("claude", False)])

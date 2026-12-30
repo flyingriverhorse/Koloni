@@ -771,7 +771,6 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     assert told.startswith(taken() + '\n[KOLONİ: take_in has no argument "although"; '), told
     (merge,) = snap["merges"]
     assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": None}
-    assert merge["check"] is None
     with client.app.state.session_factory() as session:
         stored = session.get_one(Merge, merge["id"]).taken
     assert not {"although", "tests", "moved"} & set(stored), stored
@@ -791,7 +790,7 @@ def test_red_work_by_its_agents_report_goes_in_on_take_in(make_client, wait_run,
     assert plain(result_of(model, "t")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"] is None
+    assert merge["status"] == "applied"
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]

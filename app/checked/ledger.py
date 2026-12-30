@@ -37,13 +37,11 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
-# A test run of KOLONİ's made aside before 0.2.1 - in a throwaway copy of the code before the
-# turn, or of agents' work not taken in - is on record under its own kind of KOLONİ's call
-# (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what was
-# run on that work takes it (`on_the_work`). An old chat's rows are read so still.
-ASIDE_CALL = "koloni_proof_aside_"
 # KOLONİ's measure of a way (`_measure_in`), on record under it: no run of its (`on_the_work`).
 MEASURE_CALL = "koloni_measure_"
+# A test run KOLONİ made aside before 0.2.1, in a throwaway copy (`proof.PROOF_CALL` + "aside_"): an
+# old chat's rows say nothing of the turn's own work (`on_the_work`).
+ASIDE_CALL = "koloni_proof_aside_"
 # The tools that read one file, by the argument that names it: KOLONİ's own and Claude Code's.
 # shortcut: Codex reads with commands, Copilot's and agy's reads are not named here; add them by
 # their recorded names when they are measured.
@@ -104,26 +102,19 @@ def _sum_of(output: str) -> str:
 
 
 def calls_named(prefix: str):
-    """The ids of the calls whose own id starts with `prefix` - KOLONİ's kinds of its own calls
-    (`proof.PROOF_CALL`, `ASIDE_CALL`) - `_` in it a `_`, never LIKE's any character."""
+    """The ids of the calls whose own id starts with `prefix` - a kind of KOLONİ's own calls
+    (`MEASURE_CALL`, `ASIDE_CALL`) - `_` in it a `_`, never LIKE's any character."""
     return select(ToolCall.id).where(ToolCall.provider_call_id.startswith(prefix, autoescape=True))
 
 
 def on_the_work():
-    """A query's condition: a command not run aside (`ASIDE_CALL`) nor KOLONİ's measure of a
-    candidate (`MEASURE_CALL`) - one with no call is neither."""
+    """A query's condition: a command that is neither KOLONİ's measure of a candidate
+    (`MEASURE_CALL`) nor an old chat's test run aside (`ASIDE_CALL`) - one with no call is none."""
     return or_(
         Command.tool_call_id.is_(None),
-        Command.tool_call_id.not_in(calls_named(ASIDE_CALL))
-        & Command.tool_call_id.not_in(calls_named(MEASURE_CALL)),
+        Command.tool_call_id.not_in(calls_named(MEASURE_CALL))
+        & Command.tool_call_id.not_in(calls_named(ASIDE_CALL)),
     )
-
-
-def agents_own():
-    """A query's condition: a command none of KOLONİ's own checks ran (`proof.PROOF_CALL`, aside
-    or not; an old chat's, before 0.2.1) - what those wrote was no agent's work."""
-    koloni = calls_named(ASIDE_CALL.removesuffix("aside_"))
-    return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(koloni))
 
 
 def not_known_whose(session: Session, run_id: str) -> set[str]:
@@ -1007,23 +998,6 @@ def covered(one: Command, before: list[str], never: Collection[str] = ()) -> boo
 
 # The statuses of a command that started (asked and not run, blocked, failed to start: not).
 STARTED = ("exited", "running", "timed_out", "killed")
-
-
-def declined(session: Session, agent_id: str) -> str | None:
-    """The last command of an agent, or one it opened, that the user declined or a rule of theirs
-    refused - its keys hidden, cut; None: none was."""
-    run_id, ids = _family(session, agent_id)
-    command = session.scalar(
-        select(Command.command)
-        .where(
-            Command.run_id == run_id,
-            Command.agent_id.in_(ids),
-            Command.status.in_(("rejected", "refused")),
-        )
-        .order_by(Command.created_at.desc(), literal_column("commands.rowid").desc())
-        .limit(1)
-    )
-    return None if command is None else OutputMask(secret_values(os.environ)).hide(command)[:60]
 
 
 def failed_line(one: Command) -> str:

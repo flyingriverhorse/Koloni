@@ -271,7 +271,6 @@ const ran: RecordRow = {
   input_tokens: 1200,
   output_tokens: 36,
   changes: { taken: 2, rejected: 1 },
-  compared: { chosen: 1, not_chosen: 2 },
   rediscovery: { mean: 6.2, agents: 4 },
   taken_in: 2,
   turned_down: 1,
@@ -317,12 +316,11 @@ test('a role’s record by model: counts and middle values as measured, the same
     Sent: '1200',
     Written: '36',
     'Changes taken / rejected': '2 / 1',
-    'Chosen in comparisons': '1 of 3',
     'Taken in': '2',
     'Turned down': '1',
     Cost: '≈ 0.04 USD',
   })
-  for (const said of ['7 ran', '3 done', '4.5 steps', '2 min', 'sent 1200', 'written 36', 'chosen 1 of 3'])
+  for (const said of ['7 ran', '3 done', '4.5 steps', '2 min', 'sent 1200', 'written 36'])
     expect(recordLine(ran)).toContain(said)
   expect(read).toHaveTextContent(
     '9 ran on 2 models · 5 done · 1 failed · 1 stopped by KOLONİ · 2 stopped by you · 1 interrupted',

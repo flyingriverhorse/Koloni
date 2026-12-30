@@ -102,8 +102,8 @@ function ButtonLabel({
 type Picked = { model: string; why: string | null }
 
 /**
- * The model Copilot's auto or fusion picked for this chat's latest turn (its run's Lead, as statusLine.ts reads it: not a
- * comparison's other side), and Copilot's reason (`pickedWhy`): only where that Lead ran on the routing the chat uses now, of
+ * The model Copilot's auto or fusion picked for this chat's latest turn (its run's Lead, as statusLine.ts reads it),
+ * and Copilot's reason (`pickedWhy`): only where that Lead ran on the routing the chat uses now, of
  * that provider. (A turn that starts says nothing until Copilot says its pick.)
  */
 function usePicked(provider: string | undefined, routing: string | null): Picked | null {

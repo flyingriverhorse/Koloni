@@ -1,5 +1,5 @@
 """A project deleted from KOLONİ (its Project page): every row of it goes in one go - its
-chats with their turns, memory, knowledge, To-do, nights, usage - and another
+chats with their turns, memory, knowledge, To-do, usage - and another
 project's rows and the app's own stay. Its folder on disk, .koloni/ too, is never touched. Not
 while anything of it is at work, and only from the app's own page."""
 
@@ -121,7 +121,8 @@ def test_not_while_anything_of_it_is_at_work_or_waits(make_client, wait_run, pro
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
         lead = session.scalars(select(Agent.id).where(Agent.run_id == run_id)).first()
-        merge = Merge(run_id=run_id, agent_id=lead, files=[])  # finished work waits, nothing ready
+        kept = {"status": "interrupted", "kept_in": "x"}  # (nothing ready in it)
+        merge = Merge(run_id=run_id, agent_id=lead, files=[], **kept)
         session.add(merge)
         session.commit()
         merge_id = merge.id

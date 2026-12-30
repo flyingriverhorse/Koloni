@@ -181,9 +181,8 @@ NOTEBOOK = ("post_note", "read_notes")
 MEMORY = ("remember", "recall")
 LEAD = "Lead"
 # What a built-in role bears after its name where a role of the user's own had that name first
-# (migration 0174) - `builtin_name` reads it back.
-BUILT_IN = " (built-in)"
-_BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where that was taken too)
+# (migration 0174) - `builtin_name` reads it back: "(built-in 2)" where that was taken too.
+_BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")
 # A checking role's next look, after what it found was mended (the Orchestrator goes round).
 AGAIN = (
     "Asked to look again, try first what you found, then what the mending may have broken, and "
@@ -386,7 +385,7 @@ def on_record_as(name: str) -> str:
 
 def check_name(name: object, keep: str = "") -> str:
     """A role name with tidy spacing; raises ValueError saying what is wrong with it. A name
-    ending as a built-in's does beside another role's (`BUILT_IN`, "(built-in 2)") is KOLONİ's
+    ending as a built-in's does beside another role's ("(built-in)", "(built-in 2)") is KOLONİ's
     own - refused, but for `keep`: the name the role already has."""
     if not isinstance(name, str) or not " ".join(name.split()):
         raise ValueError("name is empty")
@@ -485,7 +484,7 @@ def list_roles(session: Session) -> list[Role]:
 
 def builtin_name(role: Role) -> str:
     """A role's name as KOLONİ's own list knows it (`BUILTIN_ROLES`).
-    A built-in's name loses the `BUILT_IN` it bears where a role of the user's own has its name."""
+    A built-in's loses the "(built-in)" it bears where a role of the user's own has its name."""
     return _BUILT_IN.sub("", role.name) if role.builtin else role.name
 
 
@@ -561,7 +560,7 @@ def seed_builtin_roles(session: Session) -> None:
     also a role of the user's own whose name reads as a built-in one's (`name_key`: a role is
     opened by its name, `find_role`): then that built-in is not added."""
     rows = session.execute(select(Role.name, Role.builtin)).all()
-    # (a built-in that bears BUILT_IN is there too: never added again beside it)
+    # (a built-in that bears "(built-in)" is there too: never added again beside it)
     builtins = {name_key(_BUILT_IN.sub("", name)) for name, builtin in rows if builtin}
     existing = builtins | {name_key(name) for name, _builtin in rows}
     for name, spec in BUILTIN_ROLES.items():

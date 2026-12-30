@@ -8,8 +8,6 @@ interface Props {
   agent: Agent
   /** Asked to show this agent (the canvas selects its node). */
   onSelect: (agentId: string) => void
-  /** What it changed in its working copy waits for the user's decision: it is not done yet. */
-  asks?: boolean
 }
 
 /**
@@ -29,8 +27,8 @@ export function jobLine({ job, task }: { job?: string | null; task?: string | nu
 }
 
 /** One sub-agent in a list: its role, what it was asked to do and how it is going. */
-export function SpawnRow({ agent, onSelect, asks = false }: Props) {
-  const [label, color] = asks ? ['changes wait for your decision', 'var(--warn)'] : AGENT_STATUS[agent.status]
+export function SpawnRow({ agent, onSelect }: Props) {
+  const [label, color] = AGENT_STATUS[agent.status]
   const firstLine = jobLine(agent)
   const on = ranOn(agent.provider_name, agent.model_id, agent.model_from, agent.effort)
   return (

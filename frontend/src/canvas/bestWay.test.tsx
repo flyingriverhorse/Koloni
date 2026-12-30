@@ -18,7 +18,7 @@ type CrewProps = NodeProps<Node<CrewData & Record<string, unknown>>>
 
 const way = (name: string, from: number, to?: number, over: Partial<Agent> = {}) =>
   worker(name, null, from, to, { try_round: 1, ...over })
-// (As the server keeps it: a card not taken is `interrupted` and `waits`, tests/test_chat_candidates.py.)
+// (As the server keeps it: a card not taken is `interrupted` and `waits`, tests/test_best_way.py.)
 const measured = (now: number | null, { before, ...more }: { before?: number; round?: number; why?: string } = {}) => {
   // (What is not known of it is null.)
   const values = [{ what: 'Load', before: before ? `${before}` : null, now: now === null ? null : `${now}` }]

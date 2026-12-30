@@ -10,6 +10,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
 - **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](use/plan-first.md#on-the-canvas)).
+- **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](tools/skills.md#the-ready-skills)).
 
 ### Changed
 
@@ -23,8 +24,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](agents/roles.md#the-roles)).
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
+- **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](use/best-way.md#compare-is-gone)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](models/setup-cli.md#the-setup-box)).
 - **Canvas**: when a job is tried several ways, each way has a box of its own, with or without a plan. The boxes of one round stand in a dashed frame, "Best way · round 1", with what was measured of your project before it, such as "Search time: 1.8 s". Each box says what way it is, what was measured of it and, in the Orchestrator's judgement, how many of the things looked for hold ("3/4"). The way that was taken has a green edge and says why, the others stay readable, and a later round is a frame of its own below. Before, they were lines inside the step's box, and without a plan nothing showed which agents were tries of one job.
+- **Tools** › Skills: agents are told to open the skills that are for their work before they start, so you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](tools/skills.md)).
 
 ### Fixed
 
@@ -65,6 +68,12 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Removed
 
 - **Project page**: **Measure command** is gone. What is measured is said with each `/best`, and the Orchestrator picks the command; name one in your message to have it used. A command you had set is no longer run.
+- **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](reference/upgrade-notes.md#025)).
+- **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](use/decisions.md#ok-and-change)).
+- **Agents**: a role's record no longer says how often it was chosen in comparisons.
+- **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
+- **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
+- **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
 
 ## [0.2.4] - 2026-12-29
 

@@ -136,7 +136,7 @@ def lines(project_dir, path="lines.txt"):
     return (project_dir / path).read_bytes().decode().split("\n")[:-1]
 
 
-def card(client, cid, status="pending"):
+def card(client, cid, status="kept"):
     snap = until(
         client, cid, lambda s: [m["status"] for m in s["merges"]] == [status], timeout=LONG
     )

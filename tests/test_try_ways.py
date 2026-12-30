@@ -268,7 +268,7 @@ def test_only_the_orchestrator_in_a_project_has_it(make_client, wait_run, projec
         ({"by_user": True, "woken": True}, True),  # (Send now: the user wrote into it)
         ({"by_user": True, "task_id": "t"}, False),
         ({"by_user": True, "plan_turn": True}, False),
-        ({"users_click": True}, False),  # (Change and redo's: no plan's work)
+        ({"users_click": True}, False),  # (no plan's work)
         ({"users_click": True, "said": PLAN_GO}, True),
         ({"by_user": True, "unattended": True}, False),
         ({"woken": True}, False),

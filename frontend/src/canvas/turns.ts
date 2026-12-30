@@ -112,7 +112,7 @@ export function answersOf(state: Pick<ConvState, 'runs'>, run: Run): Run[] {
   return state.runs.filter(one => known.get(one.id) === known.get(run.id))
 }
 
-/** The turn a run is listed and drawn as: a request's answers are one turn, its first's (0.2.3); so are a comparison's sides (slice 54). */
+/** The turn a run is listed and drawn as: a request's answers are one turn, its first's (0.2.3). */
 export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
   const run = state.runs.find(one => one.id === runId)
   return run ? turnOfRun(state, run) : runId
@@ -120,10 +120,7 @@ export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
 
 /** Use the run already in hand when iterating over a whole conversation. */
 export function turnOfRun(state: Pick<ConvState, 'runs'>, run: Run): string {
-  return (
-    (run.compare_id && state.runs.find(one => one.compare_id === run.compare_id)?.id) ||
-    headsOf(state.runs).get(run.id)!
-  )
+  return headsOf(state.runs).get(run.id)!
 }
 
 /** What these runs did that is work, not only words: the sub-agents opened, and the files changed in the project. */
@@ -169,12 +166,11 @@ export function workText({ agents, files }: { agents: number; files: number }, c
 export const endedOf = (run: Run): TurnEnded =>
   run.status === 'failed' && (run.error ?? '').startsWith('budget:') ? 'over budget' : ENDED[run.status]
 
-/** How a turn stands by its runs: at work while one is, or one side waits for the other; else as its newest answer ended -
- *  a comparison as the first side that did not end well. */
+/** How a turn stands by its runs: at work while one is; else as its newest answer ended. */
 function standing(runs: Run[]): TurnEnded {
   const each = runs.map(endedOf)
   if (each.includes('working') || (each.includes('queued') && each.some(e => e !== 'queued'))) return 'working'
-  return (runs[0].compare_id && each.find(e => e !== 'done')) || each[each.length - 1]
+  return each[each.length - 1]
 }
 
 /** The first user or trigger message starts a run. Later messages can arrive while it works. */

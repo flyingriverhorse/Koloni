@@ -13,7 +13,7 @@ from app.memory.code_map import tested
 from app.shell.commands import only_reads, only_searches
 
 # KOLONİ's own test run of a chat before 0.2.1 (run_checks', and an end check's before 0.2.0): its
-# call's id starts so - kept out of an old chat's history and its readers.
+# call's id starts so. Nothing writes one now; it is kept out of the history an old chat sends.
 PROOF_CALL = "koloni_proof_"
 # The list KOLONİ wrote from an approved plan (`LeadToolsMixin._plan_listed`), under its id: the
 # model is told of it in its instructions, never as a call of its own.

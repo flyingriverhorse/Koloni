@@ -1061,34 +1061,27 @@ test('K-degisenler, sample A: with git, the count is what git lists - as the top
   await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changed 2'))
 })
 
-test('K-degisenler, sample A: a copy that waits, or was kept, opens on what it holds, with the way to its card', async () => {
+test('K-degisenler, sample A: a kept copy opens on what it holds, with the way to its card', async () => {
   localStorage.setItem('koloni-files-list', JSON.stringify('changes'))
-  const merge = (status: string, kept_in: string | null) =>
-    ({
-      id: `g-${status}`,
-      run_id: 'r1',
-      agent_id: 'c',
-      status,
-      files: [],
-      kept_in,
-      created_at: 't',
-      decided_at: null,
-    }) as never
+  const held = {
+    id: 'g',
+    run_id: 'r1',
+    agent_id: 'c',
+    status: 'kept',
+    files: [],
+    kept_in: 'C:/kept',
+    created_at: 't',
+    decided_at: null,
+  } as never
   const coder = agent('r1', 'completed', { id: 'c', name: 'Coder', copy: { state: 'own' } })
-  for (const [held, button] of [
-    [merge('pending', null), 'Take in…'],
-    [merge('kept', 'C:/kept'), 'Look'],
-  ] as const) {
-    useApp.setState({ conv: convState({ merges: [held] }), selectedNodeId: null })
-    const { unmount } = panel({ agents: [lead, coder] })
-    await userEvent.click(
-      await within(screen.getByRole('tree', { name: 'Changed' })).findByRole('treeitem', { name: /^Coder's copy/ }),
-    )
-    expect(await screen.findByRole('region', { name: 'a.txt' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: button }))
-    expect(useApp.getState().selectedNodeId).toBe('agent:c')
-    unmount()
-  }
+  useApp.setState({ conv: convState({ merges: [held] }), selectedNodeId: null })
+  panel({ agents: [lead, coder] })
+  await userEvent.click(
+    await within(screen.getByRole('tree', { name: 'Changed' })).findByRole('treeitem', { name: /^Coder's copy/ }),
+  )
+  expect(await screen.findByRole('region', { name: 'a.txt' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Look' }))
+  expect(useApp.getState().selectedNodeId).toBe('agent:c')
 })
 
 test('a copy at work is under Working copies in Files, on a tab of its own; a tab clicked is shown; a diff side by side or in one column is remembered', async () => {

@@ -33,12 +33,9 @@ export function NotSent({ run }: { run?: Run }) {
     <>
       <div className="msg-meta">
         <span className="tag">Not sent: KOLONİ restarted</span>
-        {/* (Not one side of a comparison: alone it would compare nothing - the server refuses it.) */}
-        {!run.compare_id && (
-          <button type="button" className="btn btn-small" disabled={busy} onClick={() => void send(false)}>
-            Send
-          </button>
-        )}
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => void send(false)}>
+          Send
+        </button>
       </div>
       {error && (
         <div role="alert" className="alert">

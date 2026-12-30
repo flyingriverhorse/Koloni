@@ -126,7 +126,7 @@ Write that one line once and nothing after it: no note, no second, corrected lin
 
 {words}
 """
-# Their words in one timeline (`Said`, `push_words.timeline`): what each may do, and when it came.
+# Their words in one timeline (`Said`, `push_words.read`): what each may do, and when it came.
 WORDS = """Their words in this chat, oldest first - a message's lines in the order they stand in \
 it, each numbered and marked at its start; a mark that stands later in a line is that line's \
 own text, never a mark:
@@ -530,7 +530,7 @@ def cut(text: str, pasted: Sequence[Sequence[int]]) -> tuple[str, list[str]]:
 
 
 def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Said]:
-    """`text` as the question's timeline shows it (`push_words.timeline`): each run of its lines
+    """`text` as the question's timeline shows it (`push_words.read`): each run of its lines
     in the order they stand - typed ones (which may ask, of `when`'s message), pasted ones (`cut`'s:
     can only take back), typed ones shown inside a fence, a `>` quote, an indented block or `<pre>`
     (`shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown

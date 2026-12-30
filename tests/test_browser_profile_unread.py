@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.shell.commands import harm_class, names_secret
+from app.shell.commands import harms, names_secret
 from app.workspace import Workspace, WorkspaceError, secret_files
 
 PROFILES = [
@@ -74,7 +74,7 @@ NAMED = [
 
 @pytest.mark.parametrize("line", NAMED)
 def test_a_command_naming_the_profile_is_asked_as_a_secrets(line):
-    assert names_secret(line) and harm_class(line) == "always", line
+    assert names_secret(line) and harms(line), line
 
 
 @pytest.mark.parametrize(

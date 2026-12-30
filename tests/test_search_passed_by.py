@@ -10,7 +10,7 @@ shell does not see."""
 import pytest
 
 from app.shell.commands import (
-    harm_class,
+    harms,
     names_koloni,
     names_secret,
     names_standing,
@@ -130,7 +130,7 @@ def test_a_search_told_to_pass_koloni_by_does_not_name_it(line):
 
 @pytest.mark.parametrize("line", FILTERED_OUT)
 def test_a_filter_that_only_leaves_koloni_out_is_no_card(line):
-    assert not names_koloni(line) and names_standing(line) == "" and harm_class(line) == "", line
+    assert not names_koloni(line) and names_standing(line) == "" and harms(line) == "", line
 
 
 @pytest.mark.parametrize(
@@ -147,18 +147,14 @@ def test_a_filter_that_only_leaves_koloni_out_is_no_card(line):
     ],
 )
 def test_what_only_looks_like_that_filter_is_still_read(line):
-    assert harm_class(line) == "always", line
+    assert harms(line), line
 
 
 def asked_at_full_auto(line: str) -> bool:
     """A card at Full auto in a watched turn (as the review probed it): a harm asked at every level,
     a secret's name, a file that steers later turns."""
     judged = with_cwd(line, ".")
-    return bool(
-        harm_class(judged, False) == "always"
-        or names_secret(judged)
-        or standing_asked(judged, False)
-    )
+    return bool(harms(judged, False) or names_secret(judged) or standing_asked(judged, False))
 
 
 ASKED_AT_FULL_AUTO = [
@@ -354,12 +350,12 @@ def test_an_ordinary_short_options_value_asks_nothing(line):
 
 @pytest.mark.parametrize("line", STILL_THE_CARD)
 def test_koloni_named_otherwise_is_the_card(line):
-    assert names_koloni(line) and harm_class(line) == "always", line
+    assert names_koloni(line) and harms(line), line
 
 
 @pytest.mark.parametrize(("line", "name"), STANDING)
 def test_a_file_that_steers_named_past_a_join_the_shell_does_not_see_is_asked(line, name):
-    assert names_standing(line) == name and harm_class(line) == "always", line
+    assert names_standing(line) == name and harms(line), line
 
 
 def test_a_read_past_a_plain_join_still_reads():
@@ -410,9 +406,9 @@ ASKED_ON_PURPOSE = [
 
 @pytest.mark.parametrize("line", ORDINARY_WINDOWS)
 def test_an_ordinary_windows_line_is_not_asked_for_its_path(line):
-    assert not names_koloni(line) and names_standing(line) == "" and harm_class(line) == "", line
+    assert not names_koloni(line) and names_standing(line) == "" and harms(line) == "", line
 
 
 @pytest.mark.parametrize("line", ASKED_ON_PURPOSE)
 def test_a_join_the_shell_may_not_see_still_asks(line):
-    assert harm_class(line) == "always", line
+    assert harms(line), line
