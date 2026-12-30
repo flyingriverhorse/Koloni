@@ -221,13 +221,17 @@ def test_two_that_end_together_are_measured_one_at_a_time_and_the_start_once():
     async def ends(*agents):
         children = [SimpleNamespace(agent_id=one) for one in agents]
         ended = [asyncio.ensure_future(best_way.measured(runner, one, wish)) for one in children]
-        await asyncio.wait_for(asyncio.gather(*ended, return_exceptions=True), scaled(10))
+        await asyncio.wait(ended, timeout=scaled(10))
+        return [one.cancelled() or one.result()["evidence"] for one in ended]
 
-    asyncio.run(ends("a", "b"))
-    assert asked == ["a"] and wish.before == {"by": Value("91")}
+    async def rounds():
+        assert await ends("a", "b") == [None, None]
+        assert asked == ["a"] and wish.before == {"by": Value("91")}
+        wish.round = 2  # (one stopped as it is measured holds up no other)
+        assert await ends("d", "c") == [True, None]
+
+    asyncio.run(rounds())
     assert most == 1
-    wish.round = 2
-    asyncio.run(ends("d", "c"))  # (one stopped as it is measured holds up no other)
     assert asked == ["a"] and wish.values == dict.fromkeys("abc", {"by": Value("80")})
 
 
