@@ -1726,15 +1726,15 @@ class ContextMixin:
                 }
             )
             return
-        if row.from_agent_id is None:
+        if (sender := row.from_agent_id) is None:
             messages.append({"role": "user", "content": row.content})  # (KOLONİ's word)
             return
-        sender = row.from_agent_id
         relation = (
             "below"
             if _is_above(family, row.agent_id, sender)
             else "above"
             if _is_above(family, sender, row.agent_id)
+            or (ctx.depth and family.get(sender, ("", ""))[1] is None)  # (`_leads_word`)
             else "other"
         )
         name = family.get(sender or "", ("another agent", None))[0]
@@ -1742,7 +1742,7 @@ class ContextMixin:
             relation, name = "elsewhere", title_of(h.far[sender] or "") or name
         # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
         said = row.content
-        if sender in h.run_of and h.run_of[sender] != row.run_id:
+        if relation != "above" and h.run_of.get(sender, row.run_id) != row.run_id:
             said = web.framed(said, self._framed_as(sender, name))
         told = self._from(ctx, row.id, sender, name, relation, said, koloni=bool(row.by_koloni))
         messages.append({"role": "user", "content": told})

@@ -141,6 +141,18 @@ MESSAGE_WENT = {
     ),
 }
 
+# ...and as the chat says it where the answer that sent it is over by then.
+MESSAGE_LATE = {
+    NOT_SENT: (
+        "The Orchestrator's message ({words}) did not reach {name} while it worked: it is handed "
+        "to {name} at its next step, if it takes one."
+    ),
+    UNKNOWN: (
+        "{name} finished before it showed it took the Orchestrator's message ({words}): it may "
+        "not have read it. It is not sent again."
+    ),
+}
+
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
 TURN_ENDING = "{name} is finishing; try again once it has finished"
 
@@ -163,6 +175,10 @@ def _named(name: str) -> str:
 
 
 log = logging.getLogger(__name__)
+
+
+def _bears(one: Ctx, to: str) -> bool:
+    return one.name.casefold() == to.casefold()
 
 
 class TalkMixin:
@@ -512,17 +528,22 @@ class TalkMixin:
 
     def _works_for(self: "AgentRunner", agent_id: str, ctx: Ctx) -> bool:
         """Whether a message of `ctx` to the agent is one of the agent it works for: `ctx` opened it
-        or is above it, or is the Orchestrator of a later answer on the same topic of its chat,
-        while it works on past its own."""
+        or is above it, or is the Orchestrator of a later answer of its chat, while it works on
+        past its own."""
         if (other := self._ctxs.get(agent_id)) is None:
             return False
-        if self._is_above(ctx.agent_id, other):
-            return True
-        if ctx.depth or agent_id not in self._living_in(ctx.cid):
-            return False
+        later = not ctx.depth and agent_id in self._living_in(ctx.cid)
+        return later or self._is_above(ctx.agent_id, other)
+
+    def _leads_word(self: "AgentRunner", sender: str | None, ctx: Ctx) -> bool:
+        """Whether a message to this sub-agent is of an Orchestrator of its chat, its own answer's
+        or a later one's (`_works_for`): an instruction, never read as a report - from the record,
+        as that answer may be over by now."""
         with self._factory() as session:
-            its, mine = (session.get_one(Run, one).topic_id for one in (other.run_id, ctx.run_id))
-        return its == mine
+            one = session.get(Agent, sender or "")
+            return bool(ctx.depth and one is not None and not one.depth) and (
+                session.get_one(Run, one.run_id).conversation_id == ctx.cid
+            )
 
     def _reachable(self: "AgentRunner", ctx: Ctx) -> list[tuple[Ctx, str]]:
         """The agents this one can message now, each with how the message reaches it:
@@ -632,14 +653,11 @@ class TalkMixin:
         if given is not None:
             return "succeeded", given  # (its answer to a question it read, which waits for it)
         reachable = self._reachable(ctx)
-        match = next(
-            (
-                m
-                for m in reachable
-                if m[0].agent_id == addressed or m[0].name.casefold() == to.casefold()
-            ),
-            None,
-        )
+        named = [m for m in reachable if m[0].agent_id == addressed or _bears(m[0], to)]
+        # (a name is one answer's: this one's own agent has it, out of reach now too, before one of
+        # an earlier answer at work still - that one by its id)
+        mine = any(c.run_id == ctx.run_id and _bears(c, to) for c in self._ctxs.values())
+        match = next((m for m in named if m[0].run_id == ctx.run_id or not mine), None)
         how, told = message_modes.how_of(self, ctx, args.get("how"))
         if (lead := self._lead_later(ctx, to, match)) is not None:  # (it outlives its answer)
             return "succeeded", told + self._to_lead_later(ctx, lead, body, handed_files)
@@ -706,7 +724,7 @@ class TalkMixin:
         here = [c for c in self._ctxs.values() if c.run_id == ctx.run_id]
         # (and, for the Orchestrator, its chat's agents at work past their answer: `_reachable`)
         here += [] if ctx.depth else [self._ctxs[one] for one in self._living_in(ctx.cid)]
-        known = next((c for c in here if c.name.casefold() == to.casefold()), None)
+        known = next((c for c in here if c.agent_id == addressed or _bears(c, to)), None)
         # Found by its name, among the agents `_earlier` finds and nowhere else:
         # nothing an agent writes here names an agent of another topic.
         before = [] if known is not None else self._earlier(ctx)
@@ -848,7 +866,10 @@ class TalkMixin:
         back (`_put_back`)."""
         if outcome == NOT_SENT:
             self._put_back(target, note)
-        if (sender := self._ctxs.get(sender_id)) is None:
+        sender = self._ctxs.get(sender_id)
+        if sender is None or (not sender.depth and sender.run_id in self._door_shut):
+            if outcome != TAKEN:
+                self._late_word(sender_id, target, body, outcome)
             return
         went = (
             f"KOLONİ: {MESSAGE_WENT[outcome].format(name=target.name, words=quoted(body[:200]))}."
@@ -857,6 +878,19 @@ class TalkMixin:
             self._nudge(sender, went)
         else:  # (a note, read as it comes: it may act on it)
             self._send(sender, sender, went, delivered=False, koloni=True)
+
+    def _late_word(
+        self: "AgentRunner", sender_id: str, target: Ctx, body: str, outcome: str
+    ) -> None:
+        """`_message_went` where the answer of the agent that sent it is over: the chat says it -
+        not where that answer was stopped."""
+        with self._factory() as session:
+            sender = session.get(Agent, sender_id)
+            run = session.get(Run, sender.run_id) if sender else None
+            if run is None or run.status == "cancelled":
+                return
+        said = MESSAGE_LATE[outcome].format(name=target.name, words=quoted(body[:200]))
+        self._koloni_line(target.cid, run.id, said)
 
     @staticmethod
     def _not_taken(ctx: Ctx, why: str, door: bool) -> str:
@@ -977,9 +1011,11 @@ class TalkMixin:
             if sender in far
             else "below"
             if below is not None and self._is_above(ctx.agent_id, below)
+            else "above"
+            if self._leads_word(sender, ctx)
             else "other"
         )
-        if sender in earlier:
+        if sender in earlier and relation != "above":
             content = web.framed(content, self._framed_as(sender, name))
         return self._from(
             ctx, message_id, sender, far.get(sender) or name, relation, content, quote
@@ -1108,7 +1144,10 @@ class TalkMixin:
             heard = [
                 (f"a message from {name}", content)
                 for _id, sender, name, content in notes
-                if sender and sender not in far and not self._is_above(sender, ctx)
+                if sender
+                and sender not in far
+                and not self._is_above(sender, ctx)
+                and not self._leads_word(sender, ctx)
             ] + [
                 (f"a note from {names.get(m.from_agent_id, 'another agent')}", m.content)
                 for m in handed
