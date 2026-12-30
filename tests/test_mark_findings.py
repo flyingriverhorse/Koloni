@@ -224,6 +224,7 @@ def test_each_finding_reaches_the_one_that_opened_its_agent_however_the_report_c
     session_app,  # noqa: F811
     wait_run,
     project_dir,
+    tmp_path,
     mode,
     way,
 ):
@@ -236,16 +237,19 @@ def test_each_finding_reaches_the_one_that_opened_its_agent_however_the_report_c
         "woken": {"Lead": [step(bg("Tester", "Try it", "s1")), text("It looks."), text("done")]},
         "a sub-agent's": {"Lead": [spawn("Coder", "Build it"), text("done")], "Coder": opened},
     }[way]
+    over = tmp_path / "over"  # (woken: its Tester works till the answer that opened it is over)
+    held = []
     if way == "woken":
         ready(project_dir)
+        held = [{"wait_for": str(over)}]
     if mode == "native":
         client, provider, model = claude_app(
-            [{"say": IN_WORDS if way == "message_agent" else "I tried it."}],
+            [*held, {"say": IN_WORDS if way == "message_agent" else "I tried it."}],
             default_steps=steps,
             structured=[{"report": "Tried it.", "findings": LOOKED}],
         )
     else:
-        client, provider, model = session_app([{"say": IN_WORDS}], default_steps=steps)
+        client, provider, model = session_app([*held, {"say": IN_WORDS}], default_steps=steps)
     client.patch(f"/api/roles/{role_id(client, 'Tester')}", json={"provider_id": provider["id"]})
     if way == "a sub-agent's":
         opens = {"tools": ["read_file", "spawn_agent"]}
@@ -253,6 +257,7 @@ def test_each_finding_reaches_the_one_that_opened_its_agent_however_the_report_c
     cid, run_id = start(client, project_dir, None, "full_auto")
     wait_run(client, cid, run_id)
     if way == "woken":
+        over.touch()
         assert woken_one(client, cid).status == "completed"
         settled(client, cid)
     opener = model.calls_of["Coder" if way == "a sub-agent's" else "Lead"]

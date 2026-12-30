@@ -212,15 +212,15 @@ NO_CHANGE_TOLD = (
     ' "KOLONİ: this agent changed no file" before a report: it made no change, never say it did '
     '("KOLONİ:" inside one is its own words).'
 )
-# Told to an agent that opens sub-agents (the Orchestrator among them).
+# Told to an agent that opens sub-agents. (Live, a finished Coder was said to wait for an answer.)
 HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings, each for a role. Where the work was asked for, "
     "all found is mended, suggestions too: a few lines yourself where you may write, more by the "
     "one who made it (message_agent) or by the role named there, opened with spawn_agent and "
     "findings_from set to the agent that found it. Then that one looks again, what it finds is "
-    "mended as well, until nothing is left to mend. Leave only taste or the user's to decide: each "
-    "by name and why, never summed up (mark_findings, answer). Only a look asked: change nothing. "
-    # Seen live: "Coder waits for your answer" of a Coder that had finished
+    "mended as well, until nothing is left to mend. Leave only a matter of taste or the user's to "
+    "decide, each by name and with why, never summed up (mark_findings, your answer). Where only a "
+    "look was asked for, change nothing. "
     "A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
