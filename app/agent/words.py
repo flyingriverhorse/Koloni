@@ -256,7 +256,8 @@ class MarkedNote(str):
 
 # On such a note of KOLONİ's own, from nobody (`Message.blocks`), set where it is written alone:
 # its words are KOLONİ's, the user's in quotes and an agent's name (a role's, which the user
-# gives). Never on one that holds an agent's text or a tool's.
+# gives). Never on one that holds a tool's text, nor an agent's but quoted: a late answer's note
+# names the question the agent itself asked, quoted and cut (`asks_open._later`).
 OF_THE_USER = "of_the_user"
 
 
