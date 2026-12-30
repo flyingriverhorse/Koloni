@@ -33,6 +33,8 @@ export type LineData = {
   points?: Pt[]
   /** ...of a map of steps: no dot where it meets a box, and what it says in the middle of its longest leg. */
   map?: boolean
+  /** ...findings of which others went from the same box elsewhere: what it says stands by the end it goes to. */
+  forks?: boolean
   /** K-shared-bagli: where a line to a card runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
@@ -222,15 +224,15 @@ function mapPath(points: Pt[]): [string, number, number] {
 }
 
 /** Findings back to an earlier step, and how many: on the part no other to that step runs on, before the lane outside the
- *  boxes - or, right beside it, where it comes to that. */
-function backPath(points: Pt[]): [string, number, number] {
+ *  boxes - or, right beside it, where it comes to that. Of two that begin as one (`forks`), where each leaves that lane. */
+function backPath(points: Pt[], forks?: boolean): [string, number, number] {
   const out = points[0].y === points[1].y ? 'x' : 'y'
   // (Right of both its ends, or left of them.)
   const ends = [points[0][out], points[points.length - 1][out]]
   const past = (at: number) => Math.max(at - Math.max(...ends), Math.min(...ends) - at)
   const lane = points.map(p => p[out]).reduce((most, at) => (past(at) > past(most) ? at : most))
-  const at = points.findIndex(p => p[out] === lane)
-  if (at < 2) return [through(points), points[at].x, points[at].y]
+  const at = forks ? points.findLastIndex(p => p[out] === lane) : points.findIndex(p => p[out] === lane)
+  if (forks || at < 2) return [through(points), points[at].x, points[at].y]
   // (On its longest level part: over an upright one the words lie on the box beside it.)
   const [from, to] = points
     .slice(1, at + 1)
@@ -274,8 +276,8 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
 
 /** Findings, where the layout found their way; else straight to the box beside; or, past others of a column, round its right:
  *  on one line with those of the others, how many by the box that found them. */
-function foundPath(ends: Ends, { points, way }: LineData): [string, number, number] {
-  if (points) return backPath(points)
+function foundPath(ends: Ends, { points, way, forks }: LineData): [string, number, number] {
+  if (points) return backPath(points, forks)
   if (way) return roundPath(ends, way, true)
   const round = ends.sourcePosition === ends.targetPosition
   const [path, x, y] = getSmoothStepPath({ ...ends, borderRadius: 8, ...(round && { offset: ARC_HOOK }) })

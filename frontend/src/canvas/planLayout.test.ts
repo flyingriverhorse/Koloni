@@ -463,6 +463,31 @@ describe.each(ways)('a line back, going %s, %i in a row', (direction, columns) =
   })
 })
 
+test.each(['down', 'right'] as Direction[])(
+  'going %s, one that mends dragged beside the last box: the line back to it takes the other side, behind no box',
+  direction => {
+    const { nodes, edges, back, layout, line, along, across } = sentFrom(2, 4, direction, 5)
+    expect(line[1][across]).toBeLessThan(line[0][across])
+    // (When it is done, under the last step: right of that box, or below it.)
+    const goal: GraphNode = {
+      ...{ id: 'goal', kind: 'goal', runId: 'w', refId: 'w' },
+      data: { points: [], over: true, measured: false, found: [] },
+    }
+    const last = layout.positions['step:w:4']
+    const [long, wide] = direction === 'down' ? ['height', 'width'] : ['width', 'height']
+    const goalAt = { ...last, [along]: last[along] + 300 }
+    const auto = { ...layout, positions: { ...layout.positions, goal: goalAt } }
+    const size = mapSize(goal) as unknown as Record<string, number>
+    expect(size[long]).toBeGreaterThan(0)
+    const to = { ...goalAt, [across]: goalAt[across] + size[wide] + 60 }
+    const all = [...nodes, goal]
+    const put = withPut(all, edges, auto, { 'step:w:4': to })
+    expect(clean(all, [back], put)).toEqual([])
+    const drawn = put.trunks.back
+    expect(drawn[1][across]).toBeGreaterThan(drawn[0][across])
+  },
+)
+
 test('on the left it keeps clear of a line of the work that goes past a row there', () => {
   // (The last waits for the left one of two too: that line passes the row of the one that waits for the right one.)
   const waits = [[], [1], [1], [3], [2, 4]]

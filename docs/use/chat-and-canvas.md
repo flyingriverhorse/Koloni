@@ -199,7 +199,8 @@ rest behind **Show more**. Once the answer is over, one line stands there in pla
 
 Once the answer is over, **What was found** lists all of it in one place, a line for each finding and what became of it: what is still
 open first, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
-[map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. If nothing was found, there is no list.
+[map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. There more than four that are open, or left, are one line too,
+such as "15 left, with the reason". Press it to read them. If nothing was found, there is no list.
 
 Over the list, beside each finding and on the canvas stands one mark, with the same meaning everywhere:
 
@@ -395,7 +396,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **When a step's agents are back** and the Orchestrator has not ticked it, the step says where the work is: "Its work is in the
   project", "Back, waits to be taken in", "What it found is being mended", or "The Orchestrator reads it". Once the answer is over
   without a tick, it reads "Not said to be done": it may have been done all the same.
-- **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now.
+- **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now;
+  or, where it said nothing there, "went on with step 3".
 - **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its
   own, also where there is no plan. The frame says what was measured of your project before them, such as "Search time: 1.8 s". A way's
   box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged.
@@ -404,7 +406,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
   that mends them, or from step to step where there are several. It runs round the outside, on the side with fewer boxes in its way:
-  from the left one of two steps on the left, from the right one on the right. An agent that mended what it found itself has no line.
+  from the left one of two steps on the left, from the right one on the right. Drag one of the two steps, and it takes its side again.
+  Where two such lines leave one step, the words of each stand at the end it goes to. An agent that mended what it found itself has no line.
   A step that was tried several ways says "Taken up again" instead, since the rounds under it are those of its ways.
 - **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
   found them.

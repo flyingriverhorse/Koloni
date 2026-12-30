@@ -1179,6 +1179,9 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
   }
 }
 
+/** Your message, and what came with it. */
+const MESSAGE = ['request', 'attachment', 'files']
+
 /** A map's lines: as laid out where both ends stand there still, else from box to box. */
 function mapLines(
   nodes: GraphNode[],
@@ -1198,12 +1201,13 @@ function mapLines(
   // (Which way the work goes: from the Orchestrator's foot, or its side.)
   const first = edges.find(e => e.step && trunks[e.id])
   const down = !first || trunks[first.id][0].x === trunks[first.id][1].x
-  const message = nodes
-    .filter(n => !n.parent && ['request', 'attachment', 'files'].includes(n.kind))
-    .map(n => rect(n.id))
+  const message = nodes.filter(n => !n.parent && MESSAGE.includes(n.kind)).map(n => rect(n.id))
   const line = (e: GraphEdge) =>
     draggedLine(e, rect(e.source), rect(e.target), {
-      ...{ down, was: trunks[e.id] },
+      down,
+      others: nodes
+        .filter(n => !n.parent && ![...MESSAGE, 'shared'].includes(n.kind) && ![e.source, e.target].includes(n.id))
+        .map(n => rect(n.id)),
       message: byId.get(e.target)!.kind === 'agent' ? message : [],
     })
   return Object.fromEntries(

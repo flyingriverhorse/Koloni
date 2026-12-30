@@ -1046,7 +1046,10 @@ export function CanvasView({
       return laid.lines[e.id]
         ? { type: 'level', data: { line: laid.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    if (laid.trunks[e.id]) return roundLine(e, { ...data, findings: e.findings, map, points: laid.trunks[e.id] })
+    if (laid.trunks[e.id]) {
+      const forks = map && graph.edges.some(one => one !== e && one.findings !== undefined && one.source === e.source)
+      return roundLine(e, { ...data, findings: e.findings, map, forks, points: laid.trunks[e.id] })
+    }
     if (laid.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: laid.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.findings !== undefined) {

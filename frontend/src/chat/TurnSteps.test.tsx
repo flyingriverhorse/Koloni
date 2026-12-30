@@ -148,6 +148,10 @@ test('what was found stands in a list under the answer: open first, then left an
   ])
   expect(lines[3].closest('details')).not.toHaveAttribute('open')
   expect(within(its).getByText('1 mended')).toBeVisible()
+  // Here they are read: many left stand open too.
+  cleanup()
+  const left = Array.from({ length: 15 }, (_, i) => found(`f${i}`, 'left', 'you decide'))
+  expect(within(list(job([left]))!).queryByRole('group')).toBeNull()
 })
 
 test('three looks are one list, what an earlier one left open aside; nothing found, no list', () => {

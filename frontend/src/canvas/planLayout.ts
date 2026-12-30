@@ -1,3 +1,4 @@
+import { FEW } from '../agents/foundWords'
 import { type CrewData, placesOf } from './bestWay'
 import type { Box as Stood } from './chipPlaces'
 import type { GraphEdge, GraphNode } from './deriveGraph'
@@ -89,8 +90,9 @@ export function mapSize(node: GraphNode): Size {
   if (node.size) return node.size
   if (node.kind === 'goal') {
     const { points, found } = node.data as GoalData
-    const open = found.filter(one => one.look !== 'done').length
-    const list = found.length && 22 + open * 40 + (open < found.length ? 22 : 0)
+    const [left, done] = (['left', 'done'] as const).map(look => found.filter(one => one.look === look).length)
+    const high = (rows: number) => (rows > FEW ? 22 : rows * 40)
+    const list = found.length && 22 + high(found.length - left - done) + high(left) + (done && 22)
     return { width: GOAL_W, height: 44 + Math.ceil(points.length / 2) * 38 + list }
   }
   const { name, said, more, gone } = node.data as StepData
@@ -414,13 +416,8 @@ function isLeft(rows: Box[][], ends: Meets[]): boolean {
 
 /** Back to an earlier step, round the outside of all that stands between, on the side that is free (`isLeft`): reckoned as if
  *  that were the right. `message`: what stands left of the Orchestrator, in the first row. */
-function wayBack(
-  rows: Box[][],
-  from: Meets,
-  to: Meets,
-  message: Box[] = [],
-  left = isLeft(rows, [from, to]),
-): Corner[] {
+function wayBack(rows: Box[][], from: Meets, to: Meets, message: Box[] = []): Corner[] {
+  const left = isLeft(rows, [from, to])
   const seen = left ? turned : asIs
   // (Not where it stands over the Orchestrator.)
   const beside = left ? message.filter(box => box.main + box.long > rows[0][0].main) : []
@@ -502,15 +499,26 @@ function straightened(corners: Corner[]): Corner[] {
   })
 }
 
+/** What stands beside each end of a line back, and between the two: its rows, where boxes were dragged. */
+function rowsNow(from: Box, to: Box, others: Box[]): Box[][] {
+  const over = (one: Box) => others.concat(from, to).filter(other => other !== one && isAbreast(one, other))
+  const between = others.filter(
+    one =>
+      one.main < Math.max(from.main + from.long, to.main + to.long) &&
+      one.main + one.long > Math.min(from.main, to.main),
+  )
+  return [[to, ...over(to)], between, [from, ...over(from)]]
+}
+const isAbreast = (a: Box, b: Box) => a.main < b.main + b.long && b.main < a.main + a.long
+
 type Dragged = Point & Size & { under: number; crew: number }
 /** A line with an end the user dragged elsewhere. `under`: how far a box's cards hang under it; `crew`: how much of it is its
- *  agents'. One back stays on the side it
- *  ran on (`was`), clear of your `message`. */
+ *  agents'. One back takes its side anew, by where the `others` stand now, clear of your `message`. */
 export function draggedLine(
   edge: GraphEdge,
   from: Dragged,
   to: Dragged,
-  { down, was, message }: { down: boolean; was: Point[]; message: Dragged[] },
+  { down, others, message }: { down: boolean; others: Dragged[]; message: Dragged[] },
 ): Point[] {
   const box = (one: Dragged): Box =>
     down
@@ -541,8 +549,7 @@ export function draggedLine(
   const [a, b] = [box(from), box(to)]
   // (One over the other: your message, over the Orchestrator.)
   const over = a.cross < endOf(b) && b.cross < endOf(a) && a.main + a.long <= b.main
-  const left = down ? was[1].x < was[0].x : was[1].y < was[0].y
-  const back = () => wayBack([[b], [a]], inMiddle(a), inMiddle(b), message.map(box), left)
+  const back = () => wayBack(rowsNow(a, b, others.map(box)), inMiddle(a), inMiddle(b), message.map(box))
   const corners = edge.findings !== undefined ? back() : edge.step || over ? onDown(a, b) : across(a, b)
   return corners.map(([main, cross]) => (down ? { x: cross, y: main } : { x: main, y: cross }))
 }
