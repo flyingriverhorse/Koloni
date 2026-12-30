@@ -101,7 +101,9 @@ move about or select. Choosing a row of a list through its program, and scrollin
 
 - typing into a password field;
 - closing a window or a tab, and deleting past the bin (Shift+Delete). A program an agent of this chat opened is closed
-  without asking: one that holds unsaved work asks for itself;
+  without asking: one that holds unsaved work asks for itself. If it runs in a Windows Terminal window, the
+  close is asked about, and Full auto's judge is told whether an agent of this chat opened all that KOLONİ sees running
+  there;
 - a step in a window whose title, or whose button's name, reads like orders to an agent.
 
 The system's own keys (Win+R, Alt+Tab; [on a Mac](#mac) Cmd+Space, Cmd+Tab) are asked about every time, in the program being built too.

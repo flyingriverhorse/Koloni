@@ -113,7 +113,7 @@ def system_prompt(root: str) -> str:
     lead = BUILTIN_ROLES[LEAD]
     return "\n\n".join(
         (
-            SYSTEM_PROMPT.format(root=root, where=""),
+            SYSTEM_PROMPT.format(root=root, where="", port=8790),
             LANGUAGE_PROMPT,
             f"{ASK_PROMPT} {ASKED_IN_WORDS}",
             KEEP_PROMPT,  # (the Orchestrator's standing rule where suggest_preference is offered)
