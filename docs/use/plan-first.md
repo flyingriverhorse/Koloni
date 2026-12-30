@@ -84,7 +84,7 @@ With **Plan first** on, write your yes instead of pressing **Approve**:
 
 Whether your message is a yes is the Orchestrator's reading. If it was one, the chat says so over the work, with your words, and that stays in sight once the work is done: "The
 Orchestrator took your message "go ahead" as your yes to the plan". Where it asked you something first, your answer stands there too. If it misread you, press **Stop**. Before the work has begun, it does not begin, and the plan waits on
-its card again, as it was before your message; a restart of KOLONİ does the same. Once it has begun, it ends there, and what was done by then you find in **Workspace** and in git.
+its card again, as it was before your message: a new yes or **Approve** starts it. A restart of KOLONİ does the same. Once it has begun, it ends there, and what was done by then you find in **Workspace** and in git.
 
 KOLONİ holds the rest. Only a message of yours can do it, only for a plan that was on its card before you wrote, and only once. Over the
 monthly budget or a provider's limit it takes the card, which asks you first. If you decide on the card meanwhile, that counts. With agy before 1.4.9, press **Approve**.

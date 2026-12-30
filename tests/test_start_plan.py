@@ -4,6 +4,7 @@ double-click start out. Then go ahead." only made the plan anew, and "Go ahead."
 Approve. Whether a message is a yes is the model's to judge; the limits are held here."""
 
 import asyncio
+import json
 import threading
 from types import SimpleNamespace
 
@@ -15,6 +16,7 @@ from app.agent.planning_mixin import (
     ANSWERED,
     CHANGED,
     ENDING,
+    NEVER_BEGAN,
     NONE_WAITS,
     NOT_ASKED,
     NOT_SEEN,
@@ -23,7 +25,9 @@ from app.agent.planning_mixin import (
     STARTED_ALREADY,
     STARTED_BY,
     WORDS_MOST,
+    PlanningMixin,
 )
+from app.agent.words import PLAN_GO
 from app.db.models import Message, Run, now
 from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
@@ -35,6 +39,7 @@ from tests.test_outlive_scenarios import until_true
 from tests.test_plain_chat_scenarios import OWN, say
 from tests.test_plan_document import approve, documents, lines_of
 from tests.test_plan_list import SIX, calling
+from tests.test_plan_turned_down import reject, told
 from tests.test_plan_waits import plans
 from tests.test_session_resume import (
     EVERY,
@@ -277,6 +282,13 @@ def waits_again(client, wait_run, cid, model, work):
     assert (row["turn"]["id"], row["turn"]["plan_waits"]) == (work, True)
     at = len(model.calls)
     snap = answered(client, wait_run, cid, "ok, now go ahead")
+    # Told once, before their word, that what start_plan said there did not come to be - and in
+    # each later step in the same place, its plan gone from that work.
+    first, *later = [[one["content"] for one in sent] for sent in model.calls[at:]]
+    its = first.index(NEVER_BEGAN)
+    assert any(one.startswith("ok, now go ahead") for one in first[its:])
+    assert all(one[1 : its + 1] == first[1 : its + 1] for one in later)
+    assert [one.count(NEVER_BEGAN) for one in (first, *later)] == [1, 1, 1]
     assert offered(model, at) and said_by(snap, "start_plan")[-1] == ("succeeded", STARTED)
     assert snap["runs"][-1]["status"] == "completed" and plans(client, cid)[-2]["text"] == PLAN
 
@@ -312,6 +324,21 @@ def test_the_button_starts_the_plan_a_stop_put_back(make_client, wait_run, proje
     assert plans(client, cid)[2]["of"] == first
 
 
+def test_turned_down_after_a_stop_put_it_back_that_is_told_too(make_client, wait_run, project_dir):
+    gate = Gate()
+    then = [start(), gate.step(text("It starts.")), text("Ok.")]
+    client, model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead?")
+    gate.wait_partial()
+    client.post(f"/api/runs/{run_id}/cancel", headers=OWN)
+    wait_run(client, cid, run_id)
+    (work,) = started(client.get(f"/api/conversations/{cid}").json())
+    reject(client, work["id"])
+    wait_run(client, cid, say(client, cid, "what now?"))
+    said = [one["content"] for one in model.calls[-1]]
+    assert said.index(told()) == said.index(NEVER_BEGAN) + 1
+
+
 def test_a_restart_before_that_answer_ends_leaves_the_plan_waiting(
     make_client, wait_run, project_dir
 ):
@@ -331,13 +358,16 @@ def test_a_restart_before_that_answer_ends_leaves_the_plan_waiting(
 def test_work_that_began_and_was_stopped_keeps_its_approval(make_client, wait_run, project_dir):
     gate = Gate()
     then = [start(), text("It starts."), gate.step(text("At it."))]
-    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    client, model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
     wait_run(client, cid, say(client, cid, "go ahead"))
     gate.wait_partial()
     (work,) = started(client.get(f"/api/conversations/{cid}").json())
     client.post(f"/api/runs/{work['id']}/cancel", headers=OWN)
     wait_run(client, cid, work["id"])
     assert [(plan or {}).get("status") for plan in plans(client, cid)] == [None, "approved", None]
+    model.steps[:] = [text("Ok.")]
+    wait_run(client, cid, say(client, cid, "what now?"))
+    assert NEVER_BEGAN not in str(model.calls[-1])
 
 
 def test_the_line_shows_the_answer_to_what_it_asked_first(make_client, wait_run, project_dir):
@@ -495,3 +525,51 @@ def test_codex_native_which_plans_a_step_at_a_time_is_offered_it(
     wait_run(client, cid, first)
     snap = wait_run(client, cid, say(client, cid, "go ahead"))
     assert said_by(snap, "start_plan") == [("succeeded", STARTED)], offered(talker, 1)
+
+
+@EVERY
+@pytest.mark.parametrize("native", [True, False])
+def test_the_answer_after_work_that_never_began_is_told_so_and_can_start_it(
+    chat,  # noqa: F811
+    listed,  # noqa: F811
+    kind,
+    native,  # noqa: F811
+    wait_run,
+    monkeypatch,
+):
+    if (kind, native) == ("codex", True):
+        pytest.skip("it plans a step at a time, as an API model does: the tests above")
+    real = PlanningMixin._start_plan
+
+    async def let_go(self, ctx, args):
+        """Its work is taken out of the queue before that answer ends."""
+        said = await real(self, ctx, args)
+        with self._factory() as session:
+            work = session.query(Run).filter_by(users_click=True, status="queued").one()
+            work.status = "cancelled"
+            session.commit()
+        return said
+
+    monkeypatch.setattr(PlanningMixin, "_start_plan", let_go)
+    assert switch(chat.client, chat.cid, "plan").status_code == 200
+    chat.stand.plan([{"say": SIX}])
+    chat("do six things")
+    way = "claude-native" if (kind, native) == ("claude", True) else kind  # (its own stand-in)
+    chat.stand.plan([calling(way, "start_plan"), {"say": "It starts."}])
+    run_id = say(chat.client, chat.cid, "ok, start")
+    snap = wait_run(chat.client, chat.cid, run_id, 30.0)
+    assert said_by(snap, "start_plan") == [("succeeded", STARTED)]
+    assert plans(chat.client, chat.cid)[-1]["status"] == "proposed"
+    chat.stand.plan([calling(way, "start_plan"), {"say": "It starts."}])
+    del listed[:]
+    words = "I take the stop back, start now"
+    snap = wait_run(chat.client, chat.cid, say(chat.client, chat.cid, words), 30.0)
+    assert said_by(snap, "start_plan")[-1] == ("succeeded", STARTED)
+    # Its session goes on, sent what is new alone: that fact, then their word - and nothing of the
+    # message the work would have begun with.
+    sent = chat.stand.record()["stdin"]
+    assert chat.stand.resumed() and PLAN_GO not in sent
+    assert sent.count(NEVER_BEGAN) == 1 and sent.index(NEVER_BEGAN) < sent.index(words)
+    given = {one["name"]: one for one in json.loads(listed[0][0])["tools"]}
+    assert "start_plan" in given
+    assert ("_meta" in given["start_plan"]) is (kind == "claude")  # (loaded from the start)

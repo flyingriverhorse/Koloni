@@ -11,11 +11,11 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
-from sqlalchemy import literal_column, select
+from sqlalchemy import and_, literal_column, or_, select
 
 from app.agent import asks_open, candidates_plans, open_folder, plan_document
 from app.agent.chain import plan_work
-from app.agent.ctx import Ctx
+from app.agent.ctx import TERMINAL, Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
 from app.db.models import (
@@ -26,6 +26,7 @@ from app.db.models import (
     Provider,
     Question,
     Run,
+    ToolCall,
 )
 from app.llm.limits import ACCOUNT_LIMITS
 from app.llm.providers import mode_of, window_said
@@ -106,6 +107,12 @@ WORDS_MOST = 200  # (characters of their message, and of each other, in that lin
 NONE_WAITS = "no plan of yours waits: the user decided on it on its card, or wrote again since"
 NOT_SEEN = "the user wrote this message before your plan was on its card"
 ENDING = "this answer is over or being stopped"
+# Said after an answer whose start_plan's work never began (`chain.work_let_go`): that call's own
+# result, which stays in the history, says that it starts.
+NEVER_BEGAN = (
+    "The work of the plan you started never began: it was stopped before its start, and the plan "
+    "waits for the user's word again."
+)
 # Said to the chat's next answer, as the user's own decision (`_plans_refused`).
 TURNED_DOWN = "The user turned down the {what} you put on its card{why}"
 TURNED_DOWN_TOO = "The user turned down an earlier {what} of yours too{why}"
@@ -128,6 +135,28 @@ def _said(words: str) -> str:
     """The user's words in KOLONİ's line: quoted, on one line, and "…" where they are cut."""
     line = " ".join(words.split())
     return quoted(line if len(line) <= WORDS_MOST else f"{line[:WORDS_MOST]}…")
+
+
+def _turns_plans(session, ctx: Ctx, ends: Collection[str]) -> tuple[dict[str, tuple], Sequence]:
+    """The turns `ends` in order, and those of the topic whose approved work never began: each
+    with its plan and since when it runs. And which of `ends` started a plan's work."""
+    topic = select(Run.topic_id).where(Run.id == ctx.run_id).scalar_subquery()
+    unbegun = and_(
+        Run.conversation_id == ctx.cid,
+        Run.topic_id.is_not_distinct_from(topic),
+        Run.users_click,
+        Run.started_at.is_(None),
+        Run.status.in_(TERMINAL),
+    )
+    turns = session.execute(
+        select(Run.id, Run.plan, Run.started_at)
+        .where(or_(Run.id.in_(ends), unbegun))
+        .order_by(Run.created_at, literal_column("runs.rowid"))
+    )
+    started = select(ToolCall.run_id).where(
+        ToolCall.run_id.in_(ends), ToolCall.name == "start_plan", ToolCall.status == "succeeded"
+    )
+    return {one: (plan, since) for one, plan, since in turns}, session.scalars(started).all()
 
 
 # Why a plan turn's Orchestrator may not do what its role may (`_not_its_role`). (Seen of agy: told
@@ -510,8 +539,9 @@ class PlanningMixin:
         rows: Sequence[Message],
         nudged: dict[str | None, list[str]],
     ) -> None:
-        """Adds to what an Orchestrator's history says after its messages (`_history_nudged`) each
-        plan or design of its topic the user turned down, and why: after the last answer begun by
+        """Adds to what an Orchestrator's history says after its messages (`_history_nudged`) that
+        the work an answer started never began (`NEVER_BEGAN`: its plan is another turn's now), and
+        each plan or design of its topic they turned down, and why: after the last answer begun by
         then, so that a CLI's session, which is sent what came after its last word, is told it with
         their next message, once. The answer at work as they did is not: the next one is. One that
         had a newer beside it is told with that one, where it was turned down too, else not: said
@@ -519,10 +549,16 @@ class PlanningMixin:
         if ctx.depth:
             return
         ends = {row.run_id: row.id for row in rows}  # each turn's last message, the turns in order
-        of = select(Run.id, Run.plan, Run.started_at).where(Run.id.in_(ends))
         with self._factory() as session:
-            turns = {run_id: (plan, since) for run_id, plan, since in session.execute(of)}
-        order = list(ends)
+            turns, started = _turns_plans(session, ctx, ends)
+        for run_id in started:
+            if not turns[run_id][0]:
+                nudged.setdefault(ends[run_id], []).append(NEVER_BEGAN)
+        # (work that never began has no message here: what became of its plan is said where it was
+        # started)
+        order, at_end = list(turns), ""
+        for run_id in order:
+            at_end = ends.setdefault(run_id, at_end)
         # (none of a plan turned down before 0.2.3, which kept no time)
         refused = {
             run_id: datetime.fromisoformat(plan["decided_at"])
