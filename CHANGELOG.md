@@ -82,6 +82,7 @@ How to write an entry (every release looks the same):
 - **Permissions**: an agent can clean up its own try-out files more often. The judge is told which file names came only after the agent's branch began, or which files came in with an agent's work ([docs](docs/use/permissions-judge.md#what-it-finds-risky)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 - **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
+- **Permissions**: a long script an agent hands to a program on its command line (`python - <<'EOF'`, `@'…'@`, `python -c`) is no longer refused at Full auto for the number of words in it, and a line that is too long is refused with the way out: put the script into a file ([docs](docs/use/permissions-reference.md)).
 
 ### Removed
 

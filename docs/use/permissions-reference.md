@@ -93,8 +93,8 @@ that the line builds as it runs is not seen ([Known limits](../reference/known-l
 - what the line names, or a script of the project it runs, changed after the judge looked,
 - you wrote something while the judge was reading, and again while it was asked once more.
 
-A harmful line that names more than 256 paths, or is longer than 16,000 characters, is not run: the agent is told to
-split it.
+A harmful line with more than 4,096 words that may be paths, or longer than 16,000 characters, is not run: the agent is
+told to split it, and to put a long script into a file and run that.
 
 **Two more stops.** A command that would send out the test key KOLONİ plants (Settings) stops the answer. Where nobody
 is there to ask, a program an agent wrote is not run on a leave you gave before.

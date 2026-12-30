@@ -75,7 +75,7 @@ judge, told where the links lead. Your own test command does not go. What is not
 - a link that git does not track: one made by hand, by an unpacked archive, by a package's install script, or in a
   repository an agent cloned into the project;
 - a link pointed elsewhere at the very moment the command starts;
-- in a folder with no git, a command that walks the folder without naming the link (`pytest`), a path past the first 256,
+- in a folder with no git, a command that walks the folder without naming the link (`pytest`), a path past the first 4,096,
   and what a glob (`*/data.txt`) reaches.
 
 ??? note "More on links"
