@@ -296,6 +296,12 @@ MAKES_CHANGES = ", and to make the\nchanges the user asks for"
 # What a CLI at work with its own tools is told of instead: it has no run_command. (26 Dec 2026,
 # live: in 2 of 33 runs gpt-6-luna said it had no such tool and ran nothing.)
 KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
+# At its end, to whoever runs commands. (Codex's sandbox refused a write to %LOCALAPPDATA%: the
+# Orchestrator took it that the user could not run the program, and moved its data, 30 Dec 2026.)
+SHELL_REFUSED = (
+    " What an agent's shell is not allowed to do, such as writing outside the project, may well "
+    "work for the user: do not change the product for it, say what could not be tried."
+)
 
 
 def runs_commands(model: object, tools: Collection[str]) -> bool:
@@ -306,14 +312,15 @@ def runs_commands(model: object, tools: Collection[str]) -> bool:
 
 def true_for(said: str, model: object, tools: Collection[str]) -> str:
     """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
-    whether it changes files, whether it runs commands, and whose shell it has."""
+    whether it changes files, whether it runs commands, and whose shell it has - with what that
+    shell's refusals do not mean (`SHELL_REFUSED`)."""
     if getattr(model, "reads", False) or not WRITE_TOOLS & set(tools):
         said = said.replace(MAKES_CHANGES, "")
     if not runs_commands(model, tools):  # (its last paragraph is on commands alone)
         return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
     if getattr(model, "native", False):  # ({where} is KOLONİ's shell)
         said = said.replace(KOLONIS_SHELL, OWN_SHELL).replace("{where} ", "")
-    return said
+    return said + SHELL_REFUSED
 
 
 # Whoever changes something looks at it, by its kind (the owner, 28 Dec 2026: "a website in full

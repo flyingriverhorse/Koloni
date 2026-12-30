@@ -158,7 +158,7 @@ def plain(value, root: str):
         # K-devir-1: what the project's last agents left, carried to a new conversation's lead -
         # here the Reviewer of the run before, on the same project: a line each, with a time in it.
         value = re.sub(r'(?:\\n|\n)- Earlier on this — (?:\\[^n]|[^"\\\n])*', "", value)
-        return re.sub(r" Port \d+ is KOLON[^.]*\.", "", value.replace(shell_note(), "<where>"))
+        return re.sub(r" Port \d+ (?:[^.]*\.){2}", "", value.replace(shell_note(), "<where>"))
     if isinstance(value, list):
         return [plain(item, root) for item in value]
     if isinstance(value, dict):
