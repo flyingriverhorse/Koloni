@@ -22,6 +22,32 @@ def kinds(line: str) -> list[str]:
     return [kind for kind, _sentence in line_facts(line)]
 
 
+AS_KOLONI = "git -c user.name=KOLONİ -c user.email=koloni@localhost commit"
+
+
+@pytest.mark.parametrize(
+    ("line", "plain"),
+    [
+        (f'{AS_KOLONI} -m "Add the app"', True),
+        (f'git add -A && {AS_KOLONI} -m "Add the app"', True),
+        ("git -c user.name='Ann Lee' -c \"user.email=a@b.co\" commit -m x", True),
+        ("git -c user.name=x -c core.editor=y commit", False),
+        ("git -c core.hooksPath=h -c user.name=x commit -m x", False),
+        ("git -c user.name=x push commit", False),
+        ("git -c user.name=x status", False),
+        ("git -c user.name=$(whoami) commit -m x", False),
+        (f"{AS_KOLONI} -m x && git -c alias.x=!rm x", False),
+    ],
+)
+def test_a_commit_told_its_name_for_itself_is_a_plain_commit(line, plain):
+    """`git_words.GIT_NAMELESS`: the judge was told that git is told what to run, RISKY by rule."""
+    assert (("steering", command_facts.GIT_TOLD) in line_facts(line)) is not plain
+    if plain:
+        assert line_facts(line) == [] and limit(line) == harms(line) == ""
+    # (alone it is ordinary work, as `git commit` is: the judge is not asked)
+    assert risk_judge.ordinary(line) is (plain and "&&" not in line)
+
+
 # The five lines live looks found the old card reasons misreading (21 Dec 2026): a word inside the
 # code an interpreter is handed is that code's, which the judge reads whole.
 LIVE = [

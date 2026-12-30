@@ -339,6 +339,22 @@ _GIT_TOLD = re.compile(
 )
 
 
+# The name and e-mail a commit is told for itself alone, as `git_words.GIT_NAMELESS` has it: right
+# before `commit`, no other key among them, a space only in quotes, no mark a shell reads.
+_COMMITS_AS = re.compile(
+    r"""(?ix) (\bgit(?:\.exe)?) (?:\s{1,4}-c\s{1,4} (?:
+        (['"]) user\.(?: name=\w[\w .-]{0,63} | email=[\w.+-]{1,64}@[\w.-]{1,253} ) \2
+      | user\.name= (?: (['"]) \w[\w .-]{0,63} \3 | \w[\w.-]{0,63} )
+      | user\.email= (['"]?) [\w.+-]{1,64}@[\w.-]{1,253} \4
+    )){1,2} (?=\s+commit(?:\s|$))"""
+)
+
+
+def commits_as(line: str) -> str:
+    """A line with those taken out: such a commit is looked at as a plain `git commit`."""
+    return _COMMITS_AS.sub(r"\1", line)
+
+
 def _steering(plain: str) -> list[tuple[str, str]]:
     """The steering facts of a line (`line_facts`)."""
     named = standing_names(plain) - {".koloni"}
@@ -351,7 +367,8 @@ def _steering(plain: str) -> list[tuple[str, str]]:
     if PATCH in named:
         facts.append(("steering", PATCHES))
     # (git's own `-c` before its subcommand, or `--config-env`: `git switch -c x` makes a branch)
-    if _sweep(plain) == "config" and _GIT_TOLD.search(plain):
+    told = commits_as(plain)
+    if _sweep(told) == "config" and _GIT_TOLD.search(told):
         facts.append(("steering", GIT_TOLD))
     return facts
 

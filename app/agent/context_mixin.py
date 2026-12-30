@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx
+from app.agent.git_words import git_prompt
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
     _ById,
@@ -354,63 +355,6 @@ MCP_PROMPT = (
     "in the project folder and are not held to it: a path relative to it means nothing to "
     "them, so give them full paths. The folder you work in has the full path {root}"
 )
-# Said to a CLI in a project that is a git repository, as git was when the turn
-# began: the branch is the repository's, and quoted. Only what is so for where it works: until
-# 0.2.1 every CLI was told "Don't ... commit or merge - KOLONİ does that. If you must, ask first
-# with ask_user" - untrue for the Orchestrator, which commits its own work (no commit is made for
-# it), and G98 (live): one asked the user for leave to commit its own edit.
-# Claude Code tells its model of the empty folder a Session starts it in: "Is a git repository:
-# false" (haiku then said it of the project in 4 of 16 plans, 27 Dec 2026).
-GIT_PROMPT = (
-    "Git: the project is a git repository, on {branch}. Where your environment notes say "
-    '"Is a git repository: false", that is an empty folder KOLONİ started you in, never the '
-    "project: do not say or plan as if the project had no git. {where}{report}"
-)
-GIT_IN_PROJECT = (
-    "You work in the project itself. Where git has no name to commit with, ask the user which name "
-    "and e-mail to use: never take an account's."
-)
-# ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
-# another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
-GIT_TAKE_IN = (
-    " Commit your own work with git where the work calls for it - that needs no leave from the "
-    "user. Another agent's work comes in with take_in, not with a merge of your own."
-)
-# ...to one in its branch's worktree: KOLONİ commits there at its end (`_commit_line`), from that
-# branch alone (`git.commit_branch` refuses a worktree switched to another).
-GIT_ON_BRANCH = (
-    "You work in a worktree of it on its branch {own}: KOLONİ commits what you changed there when "
-    "your work ends, and your own commits there go with it. Stay on that branch - KOLONİ commits "
-    "from it - and merge nothing: your work is taken in from its card."
-)
-GIT_IN_COPY = (
-    "You work in a copy of it, which is not a git repository: when your work is over, your changes "
-    "are taken into the project from its card."
-)
-GIT_REPORT = (
-    " If you switch a branch, open a worktree, commit or merge with your own git, call report_git "
-    "right after."
-)
-
-
-def git_prompt(
-    branch: str, in_copy: bool, reports: bool, own: str = "", takes_in: bool = False
-) -> str:
-    """The git section of a CLI's instructions: `own`, the branch of the worktree it works in;
-    `takes_in`, offered take_in."""
-    if own:
-        where = GIT_ON_BRANCH.format(own=quoted(own))
-    elif in_copy:
-        where = GIT_IN_COPY
-    else:
-        where = GIT_IN_PROJECT + (GIT_TAKE_IN if takes_in else "")
-    return GIT_PROMPT.format(
-        branch=f"branch {quoted(branch)}" if branch else "no branch (a detached HEAD)",
-        where=where,
-        report=GIT_REPORT if reports else "",
-    )
-
-
 ANSWERING_PROMPT = (
     "You have finished your work and are answering one message from another agent: reply from "
     "what you know; you may read files and keep a note with remember - nothing else changes and "
@@ -1308,7 +1252,8 @@ class ContextMixin:
         if (seen := self._git_of(ctx)) is not None:
             own = (copy.branch or "") if copy is not None else ""
             reports, takes_in = self._reports_git(ctx), "take_in" in has
-            told = git_prompt(seen["branch"], copy is not None, reports, own, takes_in)
+            nameless = seen.get("nameless", False)
+            told = git_prompt(seen["branch"], copy is not None, reports, own, takes_in, nameless)
             system += "\n\n" + told
             # A CLI told of git: one of the turn's, named for what git shows at its end.
             self._git_clis.setdefault(ctx.run_id, {})[ctx.agent_id] = ctx.provider or "A CLI"

@@ -69,6 +69,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Codex**, run Native: agents no longer use the connectors of your ChatGPT account, such as GitHub or its online workspace. A deck you asked for could be made there instead of in your project. Claude Code's have always been off ([docs](models/setup-cli.md#your-own-claude-code-setup)).
 - **Browser**: an agent that presses a button by its words presses the button itself. Where the button stood in a paragraph as wide as the page, the press went to the paragraph's middle and missed it, and a Tester could report a fault the page did not have.
 - **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
+- **Source Control**: where git knows no name and the project has no remote, the Orchestrator commits as KOLONİ and tells you where to set your own name. Before, it could stop its work to ask you for a name and an e-mail ([docs](use/source-control.md#commit)).
+- **Agents**: the Orchestrator commits a project it built from nothing when it is done, and says so where finished work is left uncommitted. Before, a finished app could be missing from git without a word.
 
 ### Removed
 

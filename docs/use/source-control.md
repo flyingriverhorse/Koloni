@@ -113,8 +113,9 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
       sentence says so.
 - Where git does not know who you are, KOLONİ asks for a name and an e-mail, and saves them for this repository alone. As whom
   it commits is under **Say who commits here** in **All commands**. Until it knows, an agent commits on its own branch as
-  KOLONİ. In your folder KOLONİ's git tool makes no commit, and a CLI agent is told to ask you, never to take a name from your
-  accounts.
+  KOLONİ. In your folder the Orchestrator commits as KOLONİ too while the repository has no remote, and says that you can set
+  your own name. With a remote, KOLONİ's git tool makes no commit, and a CLI agent is told to ask you which name to use, never
+  to take one from your accounts.
 - Your message stays while you stay in the project. Another project drops it.
 
 ## Fetch, pull and push
