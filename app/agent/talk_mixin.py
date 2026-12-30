@@ -1170,7 +1170,7 @@ class TalkMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "message.created", payload)
         for where, content in heard:
             self._orders(ctx, "agent", where, content)
-        read = []
+        read: list[str] = []
         for one in notes:
             lead = marks and one[1] in leads
             said = self._note_read(ctx, one, earlier, far, leads, quote=lead)
