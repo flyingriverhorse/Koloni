@@ -1,11 +1,24 @@
 import { expect, test } from 'vitest'
-import { agent, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { View } from '../api/types'
+import { stepLists } from '../chat/stepList'
 import type { ConvState } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
 import { type GoalData, waitsOf, withPlanMaps } from './planMap'
-import { at, mapOf, planWork, row, sentBack, shows, taken, worker } from './planMap.fixtures'
+import {
+  at,
+  finding,
+  mapOf,
+  mendsItself,
+  planWaits,
+  planWork,
+  row,
+  sentBack,
+  shows,
+  taken,
+  worker,
+} from './planMap.fixtures'
 
 const jobOf = (state: ReturnType<typeof planWork>) =>
   (mapOf(state).nodes.find(node => node.kind === 'agent')!.data as AgentData).job
@@ -24,6 +37,115 @@ test('an approved plan is its steps by what they wait for, under one Orchestrato
   expect(boxes.map(box => box.row)).toEqual([0, 1, 1, 2])
   expect(lines).toEqual(['W..1', '1..2', '1..3', '2..4', '3..4'])
   expect(jobOf(state)).toBe('4 steps, none started')
+})
+
+const sentWith = [
+  row(1, 'pending', { after: [], who: 'the Coder' }),
+  row(2, 'inProgress', { after: [1], who: 'Orchestrator' }),
+  row(3, 'pending', { after: [1] }),
+]
+const kindsOf = (state: ConvState) => mapOf(state).nodes.map(node => node.kind)
+
+test('a plan that waits is drawn by the steps sent with it, in its card’s words, and stands nowhere else', () => {
+  const state = planWaits(sentWith)
+  const { boxes, lines, edges } = mapOf(state)
+  expect(kindsOf(state)).toEqual(['request', 'agent', 'step', 'step', 'step'])
+  expect(boxes.map(({ name, look, said, row, team }) => [name, look, said, row, team.length])).toEqual([
+    ['Keep it', 'wait', 'For the Coder', 0, 0],
+    ['Show it', 'wait', 'For the Orchestrator, after 1', 1, 0],
+    ['Test it', 'wait', 'After 1', 1, 0],
+  ])
+  expect(lines).toEqual(['W..1', '1..2', '1..3'])
+  expect(edges.some(edge => edge.plan)).toBe(false)
+  expect(jobOf(state)).toBe('Waits for your yes')
+  // The chat has the card: no list of steps, nor a row of the call.
+  expect([stepLists(state).lists.size, stepLists(state).calls]).toEqual([0, []])
+})
+
+test('with no steps sent, or others than the card’s, a plan that waits is its small box', () => {
+  const small = ['request', 'plan', 'agent']
+  const lost = row(3, 'pending', { after: [9] })
+  // (The card's own words, at other places than the card has them.)
+  const crossed = [row(1), row(3, 'pending', { step: 'test it.' }), row(2, 'pending', { step: 'Show it' })]
+  const others = [
+    [],
+    sentWith.slice(0, 2),
+    [...sentWith, row(4)],
+    [row(1), row(2), row(2)],
+    [row(1), row(2), lost],
+    crossed,
+  ]
+  for (const sent of others) expect(kindsOf(planWaits(sent))).toEqual(small)
+  const bare = sentWith.map(({ id: _id, ...step }) => step)
+  expect(kindsOf(planWaits(bare))).toEqual(small)
+})
+
+test('a step put between others before the approval stands in its place, whatever number it was sent with', () => {
+  const plan = {
+    text: ['Menu', 'Hours', 'Proofread', 'Link them', 'Try it'].map((one, i) => `${i + 1}. ${one}`).join('\n'),
+    status: 'proposed' as const,
+    model_id: 'big',
+    strongest: false,
+  }
+  const after = new Map([
+    [1, []],
+    [2, []],
+    [5, [1, 2]],
+    [3, [5]],
+    [4, [3]],
+  ])
+  const { boxes, lines } = mapOf(
+    planWaits(
+      [...after].map(([id, on]) => row(id, 'pending', { after: on })),
+      { plan },
+    ),
+  )
+  expect(boxes.map(({ n, name, said }) => [n, name, said])).toEqual([
+    [1, 'Menu', 'Not begun'],
+    [2, 'Hours', 'Not begun'],
+    [3, 'Proofread', 'After 1 and 2'],
+    [4, 'Link them', 'After 3'],
+    [5, 'Try it', 'After 4'],
+  ])
+  expect(lines).toEqual(['W..1', 'W..2', '1..3', '2..3', '3..4', '4..5'])
+})
+
+test('who is meant for a step is said as it was written, a role with its article', () => {
+  const said = (who: string) => mapOf(planWaits([row(1, 'pending', { who }), row(2), row(3)])).box(1).said
+  expect(
+    ['Coder', 'UI designer', 'the Coder', 'Orchestrator', 'two Coders', 'Coders', 'you', 'Coder + Tester'].map(said),
+  ).toEqual(
+    ['a Coder', 'a UI designer', 'the Coder', 'the Orchestrator', 'two Coders', 'Coders', 'you', 'Coder + Tester'].map(
+      who => `For ${who}`,
+    ),
+  )
+})
+
+test('turned down, or left behind by a later answer, it is its small box; while that is written it waits', () => {
+  const plan = planWaits(sentWith).runs[0].plan!
+  expect(kindsOf(planWaits(sentWith, { plan: { ...plan, status: 'rejected' } }))).toEqual(['request', 'plan', 'agent'])
+  const later = (status: 'running' | 'completed') =>
+    planWaits(sentWith, {}, { runs: [run('w', 'completed', { plan }), run('x', status)] })
+  expect(kindsOf(later('completed'))).toContain('plan')
+  expect(kindsOf(later('running'))).toContain('step')
+})
+
+test('a plan that went on to a later answer’s card is drawn there; one being written shows no list', () => {
+  const plan = { ...planWaits(sentWith).runs[0].plan!, of: 'p' }
+  const went = planWaits(
+    [],
+    {},
+    {
+      runs: [run('p', 'completed'), run('w', 'completed', { plan })],
+      agents: [agent('p', 'completed'), agent('w', 'completed')],
+      toolCalls: [{ ...shows(sentWith, undefined, 'p'), agent_id: 'p' }],
+    },
+  )
+  expect(kindsOf(went)).toEqual(['request', 'agent', 'step', 'step', 'step'])
+  expect(stepLists(went).lists.size).toBe(0)
+  const writing = planWaits(sentWith, { plan: null, plan_turn: true, status: 'running' })
+  expect(kindsOf(writing)).toEqual(['request', 'plan', 'agent'])
+  expect(stepLists(writing).lists.size).toBe(0)
 })
 
 test('a line another one leads to already is not drawn; a circle and a number no step has are dropped, the rest drawn', () => {
@@ -77,7 +199,9 @@ test('a step added on the way that says no wait stands under all before it; thos
 
 test('a list of three steps is drawn without a plan; one of two, none and one of an old chat are not', () => {
   const plain = (steps: number, old = false) => {
-    const list = Array.from({ length: steps }, (_, i) => row(i + 1, 'pending', old ? { id: undefined } : {}))
+    const list = Array.from({ length: steps }, (_, i) =>
+      row(i + 1, i ? 'pending' : 'inProgress', old ? { id: undefined } : {}),
+    )
     const state = convState({
       runs: [run('w', 'running')],
       agents: [agent('w')],
@@ -432,6 +556,44 @@ test('sent back by a message inside one step: its box has the lines, and there i
   const over = sentBack({ toolCalls: [shows([row(1, 'completed'), row(2)])] })
   const agents = over.agents.map(one => (one.id === 'Coder' ? { ...one, status: 'completed' as const } : one))
   expect(back({ ...over, agents })).toEqual([])
+})
+
+test('mended by the Orchestrator itself: the line goes to its box, and the finder’s says that it looks again', () => {
+  const back = (state: ConvState) =>
+    mapOf(state)
+      .edges.filter(e => e.findings !== undefined)
+      .map(e => [e.source, e.target, e.findings, e.active])
+  const says = (state: ConvState) => mapOf(state).box(2).team[0].line
+  expect(back(mendsItself())).toEqual([['step:w:2', 'agent:w', 3, true]])
+  expect(says(mendsItself())).toBe('3 findings, 1 suggestion')
+  const looks = { reviewer: { status: 'running' as const, ended_at: null } }
+  const again = mendsItself([['w', 'Reviewer', 'message', 'Look again']], looks)
+  expect(back(again)).toEqual([['step:w:2', 'agent:w', 3, false]])
+  expect(says(again)).toBe('Looks again at 3 findings')
+  // (Its step says it once.)
+  expect(mapOf(again).box(2).said).toBe('')
+  // Nothing on record that was mended: no line.
+  const asked = mendsItself([['w', 'Reviewer', 'message', 'Look again']], { ...looks, fileChanges: [] })
+  expect([back(asked), says(asked)]).toEqual([[], 'Looks again at 3 findings'])
+  // What it waits for goes first.
+  const held = (over: object) => says(mendsItself([], { reviewer: { ...looks.reviewer, ...over } }))
+  expect(held({ status: 'queued' })).toBe('Waiting for a slot')
+  expect(held({ status: 'blocked' })).toContain('waits for a file')
+  const waits = { agent_id: 'Reviewer', status: 'proposed' as const }
+  expect(says({ ...again, commands: [command('c', 'w', waits)] })).not.toContain('again')
+  const secret = toolCall('s', 'w', 'ask_secret', 'pending', '{}', { agent_id: 'Reviewer', started_at: at(42) })
+  expect(says({ ...again, toolCalls: [...again.toolCalls, secret] })).toContain('secret')
+  // It found nothing that must change, or its step is ticked: neither.
+  const ideas = mendsItself([], { reviewer: { ...looks.reviewer, findings: [finding('Coder', false)] } })
+  expect(says(ideas)).not.toContain('again')
+  expect(back(mendsItself([], { toolCalls: [shows([row(1, 'completed'), row(2, 'completed')])] }))).toEqual([])
+  // Found by one of no step: till every step is over.
+  const loose = (two: 'inProgress' | 'left_out') =>
+    mendsItself([], { reviewer: { step: null }, toolCalls: [shows([row(1, 'completed'), row(2, two)])] })
+  expect(back(loose('inProgress'))).toEqual([['agent:Reviewer', 'agent:w', 3, true]])
+  expect(back(loose('left_out'))).toEqual([])
+  // Without a map of steps there is no such line: nothing would say when it is over.
+  expect(deriveGraph(mendsItself()).edges.filter(e => e.findings !== undefined)).toEqual([])
 })
 
 test('sent back by a message from other steps, or by one of no step: one line for each two boxes, theirs counted together', () => {

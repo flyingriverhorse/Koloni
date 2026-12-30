@@ -310,7 +310,7 @@ test.each([
   ['Mend `src/**/*.ts` and **only** `__main__.py`', 'Mend src/**/*.ts and only __main__.py', ''],
   ['Move **`a.py`** — to b.py', 'Move a.py', 'to b.py'],
 ])('%s: shown whole, no mark but those that are part of a name', (words, title, detail) => {
-  expect(planSteps(`1. ${words}\n2. Test it`)?.[0]).toEqual({ line: `1. ${words}`, title, detail })
+  expect(planSteps(`1. ${words}\n2. Test it`)?.[0]).toMatchObject({ line: `1. ${words}`, title, detail })
 })
 
 test('what a heading says beside the boxes stands open; step headings, which stand in the text, are folded (Work)', () => {
