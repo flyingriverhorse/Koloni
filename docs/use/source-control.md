@@ -388,7 +388,8 @@ More: [Waiting for GitHub's checks](../tools/built-in.md#waiting-for-githubs-che
 ### Your own unfinished work in a file { #your-own-unfinished-work }
 
 The Orchestrator can commit its own changes in a file and leave yours uncommitted. Its `stage` with `own` stages only the lines
-KOLONİ's record says it wrote in this chat. The file in your folder is not touched, and `git diff` shows what stays.
+KOLONİ's record says it wrote in this chat, or that KOLONİ [put in uncommitted](workspace.md#put-in-uncommitted) from this chat's
+agents. The file in your folder is not touched, and `git diff` shows what stays.
 
 - **A line whose text only you wrote is never staged.**
 - **Where lines repeat beside its edits**, which ones are its own is KOLONİ's reading, and its answer says so. It looks at the

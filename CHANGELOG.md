@@ -79,6 +79,7 @@ How to write an entry (every release looks the same):
 - **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
 - **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.
 - **Install guide**: what to do when Windows refuses `npm` or the update script ([docs](docs/getting-started/install.md)).
+- **Chat**: an agent's work that KOLONİ put into your folder with no commit counts as that chat's own when the Orchestrator commits it. Before, the answer said that the commit held changes that may be yours, and how to take it back. What you wrote in those files yourself is still told as yours ([docs](docs/use/workspace.md#put-in-uncommitted)).
 - **Chat** › Plan first: once you had answered a waiting plan with a message, the chat's next answers were no longer told what still waits in it. Now they are.
 - **Chat**: once an agent goes on with work it had left unfinished, the earlier answer says so. It kept saying that the work waited on its card, and asked for "go on" again ([docs](docs/use/workspace.md#when-an-agent-stops)).
 - **Models**: after you allowed a model for agents in the middle of a chat, agents still did not open there: KOLONİ kept to the chat's own model, which was not allowed. It now takes an allowed model of the same provider ([docs](docs/agents/roles.md#which-model)).
