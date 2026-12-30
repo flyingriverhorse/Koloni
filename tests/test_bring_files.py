@@ -929,6 +929,25 @@ def test_a_worktree_with_nothing_but_what_git_ignores_is_kept(make_client, wait_
     assert (root / made).exists() and [one["status"] for one in held] == ["kept"], told
     folder = made.partition("/")[0] + "/"
     assert ONLY_IGNORED.format(files=folder, folder=root) in said, said
+    # (Its discard is the Orchestrator's still, as any card's.)
+    drop = does("take_in", {"agent": "Coder", "way": "discard"}, "d")
+    model_of(client).by_agent["Lead"] += [drop, text("gone")]
+    again(client, cid, "not needed", wait_run)
+    gone = result_of(model_of(client), "d")
+    assert gone.startswith("DISCARDED") and not root.exists(), gone
+
+
+def test_an_agent_that_only_looks_leaves_no_card_for_what_git_ignores(make_client, wait_run, shop):
+    """A Tester's build or test run leaves such files: its report is its work."""
+    rules(shop, "dist/")
+    client, cid, _run_id = ran(make_client, wait_run, shop, [], lead=[text("hello")])
+    by = model_of(client).by_agent
+    by["Tester"] = [makes(["dist/app.whl"]), text("They pass.")]
+    by["Lead"] += [opens(role="Tester"), text("done")]
+    again(client, cid, "test it", wait_run)
+    root, _record = tree(client, "Tester")
+    assert "They pass." in result_of(model_of(client), "s")
+    assert not client.get(f"/api/conversations/{cid}").json()["merges"] and not root.exists()
 
 
 def test_a_file_its_agent_took_out_of_git_alone_stays_in_the_project(make_client, wait_run, shop):

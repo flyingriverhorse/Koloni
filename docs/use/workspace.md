@@ -83,7 +83,8 @@ as it opens the agent:
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
   when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. If the agent made
-  nothing else, its worktree stays with a card that says where it is, until you discard it.
+  nothing else, its worktree stays with a card that says where it is, until it is discarded. An agent that only checks, such
+  as a Tester, leaves no such card: its report is its work, and what its build or test run left goes with its worktree.
 - **A file of yours the agent took out of git** (`git rm --cached`) stays in your folder, and in git until you take it out
   yourself.
 - **Secrets KOLONİ knows** show as `***` to agents using its tools, in the chat and in the record. The app the agent starts

@@ -86,7 +86,7 @@ from app.agent.words import AGENT_TERMINAL, STOPPED_BY
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.git import pr_words
 from app.shapes.serialize import merge_out
-from app.teams.roles import can_change_things, title_of
+from app.teams.roles import WRITE, can_change_things, find_role, title_of
 from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_branch, secret_in_push
@@ -430,6 +430,7 @@ class TakeInMixin(TakeInWaysMixin):
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             project_id = conversation.project_id
+            role = find_role(session, owner.role)
         if copy.start is None:
             return None
         first = self._first_line(owner, copy)
@@ -455,12 +456,14 @@ class TakeInMixin(TakeInWaysMixin):
         }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:
-        # nothing is removed that was not looked at, nor what git ignores (`ignored_said`). KOLONİ's
-        # own links in it are no work.)
+        # nothing is removed that was not looked at, nor what git ignores (`ignored_said`), but
+        # of a Check role that writes no files, a Tester: its report is its work. KOLONİ's own links
+        # in it are no work.)
+        looks = role is not None and role.kind == "check" and not {*WRITE} & {*role.tools}
         holds = look["note"] or (
             None
             if look["files"]
-            else await asyncio.to_thread(waiting.unsaved_work, copy) or ignored
+            else await asyncio.to_thread(waiting.unsaved_work, copy) or (not looks and ignored)
         )
         if not look["files"] and not holds:
             return " ".join([NOTHING_TO_MERGE, *waiting.left_said({"stays": stays})])
