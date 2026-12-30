@@ -79,21 +79,25 @@ each run.
 
 - **KOLONİ runs the command, not the agents:** on your project as it was before the ways, then on each way's branch, one after the
   other, so that they do not slow each other.
-- **The value is the last line the command printed**, as it is: "1.8 s". KOLONİ does not reckon with it and ranks nothing by it.
+- **The value is the last line the command printed**, as it is and in quotes: "1.8 s". KOLONİ does not reckon with it and ranks
+  nothing by it.
 - **To measure something else**, say so in your message or while they work: "measure it with `npm run bench`".
 - **Most jobs have nothing to measure**, such as a text or a page's looks. Then the list alone decides.
-- **The command is the Orchestrator's**, so it is held to the chat's permission level as any command of an agent's is. If it is refused,
-  fails or takes too long, the chat says "not measured" and why. A way that ended before you changed what is measured says that too.
+- **The command is the Orchestrator's**, so it is held to the chat's permission level as any command of an agent's is. It runs a way's
+  own code on your computer, outside the CLI's sandbox in Native too, so [the judge](permissions.md#full-autos-judge), where it is on,
+  looks at every run first. If it is refused, fails or takes too long, the chat says "not measured" and why. A way that ended before
+  you changed what is measured says that too.
 
 ## What happens
 
 1. **The Orchestrator opens them all at once.** Nothing of theirs is in your folder yet. They are not kept apart: like any agents of a
    chat, one can read another's notes.
-2. **KOLONİ looks at each one as it ends**, on its branch. The chat says: "KOLONİ looked at Coder 2's work on its branch: Search time
-   0.2 s; 2 files, +18 −3."
-3. **KOLONİ puts them side by side** when the last one has reported: "Best way: round 1, two ways tried. Search time: 1.8 s before;
-   Coder 0.9 s, Coder 2 0.2 s." Then it says what each one changed, as they were opened. It puts none before another. A way is out
-   only where it did not finish or changed nothing.
+2. **KOLONİ looks at each one as it ends**, on its branch. The chat says:
+   `KOLONİ looked at Coder 2's work on its branch: Search time "0.2 s"; 2 files, +18 −3.`
+3. **KOLONİ puts them side by side** when the last one has reported:
+   `Best way: round 1, two ways tried. Search time: "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".`
+   Then it says what each one changed, as they were opened. It puts none before another. A way is out only where it did not finish or
+   changed nothing.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).

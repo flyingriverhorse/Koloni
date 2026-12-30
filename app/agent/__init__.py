@@ -271,6 +271,7 @@ from app.shell.command_facts import (
     BRANCH,
     IN_COPY,
     KOLONI_WRITE,
+    MEASURE,
     SEARCHED,
     context_fact,
 )
@@ -354,7 +355,8 @@ NEW_CONVERSATION = "New conversation"
 CANARY_WATCHED = frozenset(
     ("run_command", "run_skill_script", "learn_source", *WEB_SCHEMAS, *BROWSER_TOOLS, *COMPUTER)
 )
-CANARY_COMMANDS = frozenset(("run_command", "run_skill_script"))
+# ... and those whose arguments are, or hold, a command (try_ways: what it has measured).
+CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "try_ways"))
 # An agent's question while a message of the user's waits behind its turn.
 USER_WROTE = (
     "The user has written to you; read their message first - their own word: {words} "
@@ -2518,9 +2520,10 @@ class AgentRunner(
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id` (a way's measure): held to
-        KOLONİ's code limits and put to Full auto's judge as an agent's own `run_command` is, with
-        what KOLONİ knows of it beside its line - what may empty the project's linked dependency
-        folders, name the project, move its branch (`_command_context`). Refused: `_GateRefused`,
+        KOLONİ's code limits and always put to Full auto's judge (`command_facts.MEASURE`: in
+        Native too it runs outside the CLI's own sandbox), with what KOLONİ knows of it beside its
+        line - what may empty the project's linked dependency folders, name the project, move its
+        branch (`_command_context`). Refused: `_GateRefused`,
         saying why (0.2.1: no card); the caller says it. It runs from the root. What it changes
         is changed, a file that steers agents as any other.
         Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
@@ -2528,7 +2531,8 @@ class AgentRunner(
         reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
         owner = ctx.agent_id if in_copy else None
-        context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
+        context = [("measure", MEASURE)]
+        context += self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
         context += await self._searched(command, ws.root, ".")
         judged = await self._limited(ctx, command, ".", root=ws.root) or await self._risk_judged(
             ctx, command, ".", ws.root, context, exempt=False

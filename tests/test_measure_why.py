@@ -13,7 +13,7 @@ from app.agent.best_way_mixin import why_none
 from app.executors.base import StartError
 from app.executors.host import HostExecutor
 from app.judge import risk_judge
-from app.shell import foreground
+from app.shell import command_facts, foreground
 from app.shell.command_runner import CommandRunner
 from app.teams.way_values import Value
 from tests.conftest import Gate
@@ -57,6 +57,19 @@ def test_the_judges_refusal_is_named(make_client, wait_run, project_dir, monkeyp
     assert asked.count(MEASURE) == 2, asked
     assert "Length not measured (KOLONİ's judge refused its command as risky);" in line, line
     assert "/secret" not in line  # (the judge read the candidate's files: its words are not said)
+
+
+def test_the_judge_is_asked_of_every_measure_and_told_whose_it_is(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """In Native too it runs outside the CLI's own sandbox: so a line that only reads is put to it
+    as well (an agent's own would run unasked)."""
+    asked = judge_says(monkeypatch, "fine")
+    reads = "git rev-parse --abbrev-ref HEAD"
+    line = line_of(make_client, wait_run, project_dir, reads)
+    assert "not measured" not in line, line
+    assert asked.count(reads) == 2, asked  # (the project before, the way's branch)
+    assert ("measure", command_facts.MEASURE) in asked.facts[reads], asked.facts
 
 
 def test_the_time_limit_is_named(make_client, wait_run, project_dir, monkeypatch):

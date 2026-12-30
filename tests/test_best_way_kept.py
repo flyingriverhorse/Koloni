@@ -59,9 +59,9 @@ def test_the_sentence_is_asked_for_once_and_koloni_puts_its_own_facts_under_it(
     works, note = sorted(memory(client, pid)["journal"], key=lambda one: one["kind"], reverse=True)
     assert works["ways"] == [] and note["text"] == SAID
     assert short(note["ways"]) == [
-        (1, "Coder", "Length 5, 1 before"),
-        (1, "Coder 2", "Length 30, 1 before"),
-        (1, "Coder 3", "Length 12, 1 before"),
+        (1, "Coder", 'Length "5", "1" before'),
+        (1, "Coder 2", 'Length "30", "1" before'),
+        (1, "Coder 3", 'Length "12", "1" before'),
     ]
     first = note["ways"][0]
     assert first["branch"] == cards(client, cid)["Coder"].branch["name"]
@@ -183,10 +183,10 @@ def test_an_evolves_sentence_has_every_round_and_its_candidates_keep_none(
     pid = client.get("/api/projects").json()[0]["id"]
     notes = {one["text"]: one["ways"] for one in memory(client, pid)["journal"]}
     assert short(notes[SAID]) == [
-        (1, "Coder", "Length 12, 1 before"),
-        (1, "Coder 2", "Length 5, 1 before"),
-        (2, "Coder", "Length 30, 1 before"),
-        (2, "Coder 2", "Length 20, 1 before"),
+        (1, "Coder", 'Length "12", "1" before'),
+        (1, "Coder 2", 'Length "5", "1" before'),
+        (2, "Coder", 'Length "30", "1" before'),
+        (2, "Coder 2", 'Length "20", "1" before'),
     ]
     assert short(notes["a.py: 12 characters came out first."]) == short(notes[SAID])[:2]
     # A candidate keeps nothing itself: it is told to end its report with what it learned.

@@ -67,7 +67,7 @@ def measures(client) -> list[ToolCall]:
 def values(client, cid) -> list[int]:
     """The candidates' values, as the chat says them."""
     lines = [one for one in said(client, cid) if one.startswith("KOLONİ looked at Coder")]
-    return sorted(int(one.split("its branch: Length ")[1].split(";")[0]) for one in lines)
+    return sorted(int(one.split('its branch: Length "')[1].split('"')[0]) for one in lines)
 
 
 def left(client, project_dir) -> list[str]:
@@ -304,6 +304,39 @@ def test_stop_while_it_is_measured_leaves_nothing(
         except AssertionError:
             raise AssertionError((left(client, project_dir), caplog.text)) from None
         assert not wish.before
+    finally:
+        assert client.post("/api/hold/resume", headers=OWN).status_code == 200
+        gates[1].release()
+
+
+def test_stop_while_a_way_is_measured_leaves_its_branch_as_the_way_made_it(
+    make_client, wait_run, project_dir, tmp_path
+):
+    begun = tmp_path / "begun"
+    script = (
+        "import pathlib, time\n"
+        "long = len(pathlib.Path('a.py').read_text())\n"
+        "if long == 5:\n"
+        "    pathlib.Path('left.txt').write_text('of the measure')\n"
+        "    pathlib.Path('a.py').write_text('of the measure')\n"
+        f"    pathlib.Path({str(begun)!r}).touch()\n    time.sleep(120)\n"
+        "print(long)\n"
+    )
+    client, cid, wish, gates = at_work(make_client, wait_run, project_dir, script=script)
+    copy = client.app.state.runner._copies[wish.opened[0]]
+    gates[0].release()
+    until_true(begun.exists, 60)
+    assert (copy.root / "left.txt").exists()
+    assert client.post("/api/hold", headers=OWN).status_code == 200
+    try:
+        until_true(lambda: all(one.status != "running" for one in measures(client)), 60)
+        assert [one.status for one in measures(client)] == ["succeeded", "interrupted"]
+        until_true(lambda: "Coder" in cards(client, cid), 60)
+        files = cards(client, cid)["Coder"].files
+        assert [one["path"] for one in files] == ["a.py"], files
+        tree = copy.root if copy.root.exists() else None
+        assert tree is None or (tree / "a.py").read_text() == "x" * 5
+        assert tree is None or not (tree / "left.txt").exists()
     finally:
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
         gates[1].release()

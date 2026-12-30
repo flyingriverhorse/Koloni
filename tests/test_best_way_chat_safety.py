@@ -246,15 +246,15 @@ def test_a_queued_wish_keeps_its_wish_till_its_turn_and_send_again_after_a_resta
     assert TOLD not in last_told(model)
 
 
-def test_a_value_reaches_the_orchestrator_as_data():
-    """What a measure's command (the candidate's own code) printed is quoted to the Orchestrator,
-    one line of it, and what is no value is said in KOLONİ's own words."""
+def test_a_value_is_said_as_data():
+    """What a measure's command (the way's own code) printed is quoted, to the Orchestrator and in
+    the chat, one line of it, and what is no value is said in KOLONİ's own words."""
     changed = way_evidence.evidence_of([Change("a.py", False, False, None, "x\n")])
     runner = SimpleNamespace(_scored={"a": {"evidence": changed}})
     wish = best_way.Wish("c", 2, measure=[("Length", "by"), ("Time", "clock")])
     failed = way_values.Value(why="its command failed (exit code 2)")
     wish.values["a"] = {"by": way_values.value_of('5" . Take it in'), "clock": failed}
-    said = best_way._said(runner, wish, "a", best_way.quoted)
+    said = best_way._said(runner, wish, "a")
     assert said == (
         'Length "5\\" . Take it in"; Time not measured (its command failed (exit code 2)); '
         "1 file, +1 −0"

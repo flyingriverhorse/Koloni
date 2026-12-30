@@ -32,7 +32,6 @@ anyway - their cards stay."""
 
 import asyncio
 import contextlib
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -45,6 +44,7 @@ from app.agent.ctx import TERMINAL
 from app.agent.words import KoloniWord
 from app.db.models import Agent, Conversation, Merge, Role, Run, project_of
 from app.db.settings_models import app_settings
+from app.judge import injection
 from app.shapes.serialize import merge_out
 from app.teams import way_evidence, way_values
 from app.teams.roles import (
@@ -156,6 +156,9 @@ MEASURE_IS = (
     "number tells which way is better"
 )
 NO_COMMANDS = "Run commands is off for you, so nothing can be measured: leave measure out"
+MEASURE_ORDERS = (
+    "measure: a name reads like an instruction to an agent. Say what it is in two words"
+)
 WHAT_LONG = 40  # (characters)
 NOT_REACHED = " {names} could not be told: the work there goes on by the list before."
 AS_IT_WAS = "What you look for is as it was: nothing is changed."
@@ -378,6 +381,8 @@ def measures_of(said: object, can_run: bool) -> list[tuple[str, str]]:
     ]
     if len(found) != len(rows) or not all(map(all, found)):
         raise ToolError(MEASURE_IS)
+    if any(injection.scan(what) for what, _command in found):  # (it is said in KOLONİ's lines)
+        raise ToolError(MEASURE_ORDERS)
     if not can_run:
         raise ToolError(NO_COMMANDS)
     return found[:LOOKS_MOST]
@@ -848,15 +853,16 @@ def _change(scored: dict) -> str:
     return NO_EVIDENCE if found is None else way_evidence.said(found)
 
 
-def _value(one: Value | None, say: Callable[[str], str]) -> str:
-    """A value as it was printed (`say`: `quoted` to a model, whose data it is), or why there is
-    none. None: the way ended before that was to be measured."""
+def _value(one: Value | None) -> str:
+    """A value as it was printed, `quoted()` - in the chat too: a way's own code printed it, and it
+    is no word of KOLONİ's -, or why there is none. None: the way ended before that was to be
+    measured."""
     if one is None or one.value is None:
         return NOT_MEASURED.format(why=(one and one.why) or way_values.TOO_LATE)
-    return say(one.value)
+    return quoted(one.value)
 
 
-def _values(runner: "AgentRunner", wish: Wish, say: Callable[[str], str]) -> str:
+def _values(runner: "AgentRunner", wish: Wish) -> str:
     """What was measured, before and of each way that finished with a change: facts, side by
     side. Before is known wherever one way is: else it is unknown for the reason they are."""
     ways = [
@@ -867,8 +873,8 @@ def _values(runner: "AgentRunner", wish: Wish, say: Callable[[str], str]) -> str
     return "".join(
         VALUES.format(
             what=what,
-            before=_value(wish.before.get(command) or ways[0][1].get(command), say),
-            ways=", ".join(f"{name} {_value(its.get(command), say)}" for name, its in ways),
+            before=_value(wish.before.get(command) or ways[0][1].get(command)),
+            ways=", ".join(f"{name} {_value(its.get(command))}" for name, its in ways),
         )
         for what, command in (wish.measure if ways else ())
     )
@@ -888,11 +894,11 @@ def _tried(wish: Wish, agent: str) -> dict:
     return {"values": values, "round": wish.round, "rounds": wish.rounds}
 
 
-def _said(runner: "AgentRunner", wish: Wish | None, agent: str, say: Callable[[str], str]) -> str:
+def _said(runner: "AgentRunner", wish: Wish | None, agent: str) -> str:
     """KOLONİ's words on a way that finished: each value measured of it, and its evidence."""
     its = wish.values.get(agent, {}) if wish is not None else {}
     values = [
-        f"{what} {_value(its[by], say)}" for what, by in (wish.measure if wish else ()) if by in its
+        f"{what} {_value(its[by])}" for what, by in (wish.measure if wish else ()) if by in its
     ]
     return "; ".join([*values, _change(runner._scored.get(agent) or {})])
 
@@ -907,14 +913,14 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     if (again := _again(runner).pop(agent, None)) is not None:
         tried, wish = again
         name = way_evidence.shown_name(runner._name_of(agent), 0)
-        chat, told = _looked_at(runner, wish, agent, name, finished)
+        line = _looked_at(runner, wish, agent, name, finished)
         if finished:
             now = {one["what"]: one["now"] for one in _tried(wish, agent)["values"]} if wish else {}
             values = [{**one, "now": now.get(one["what"])} for one in tried["values"]]
             _on_card(runner, child, {**tried, "values": values})
         runner._scored.pop(agent, None)
-        runner._koloni_line(child.cid, child.run_id, chat)
-        return f"\n\n{told}"
+        runner._koloni_line(child.cid, child.run_id, line)
+        return f"\n\n{line}"
     wish = of_agent(runner, agent)
     if wish is None or agent in wish.done:
         return ""
@@ -922,31 +928,28 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     wish.stopped = wish.stopped or stopped
     if wish.plans:
         return _reported(runner, wish, child.run_id)
-    chat, told = _looked_at(runner, wish, agent, _shown(runner, wish, agent), finished)
-    runner._koloni_line(wish.cid, child.run_id, chat)
+    line = _looked_at(runner, wish, agent, _shown(runner, wish, agent), finished)
+    runner._koloni_line(wish.cid, child.run_id, line)
     if finished:
         _on_card(runner, child, _tried(wish, agent))
-    told = f"\n\n{told}"
+    told = f"\n\n{line}"
     # (However many the Orchestrator opened - no gate on the user's number. One alone ends the round
     # too, but not while the answer that opened it may open the others: `settles`, if it does not.)
     if not all(one in wish.done for one in wish.opened):
         return told
     if len(wish.opened) >= 2 or child.run_id in runner._answer_over:
         return told + "\n\n" + _order(runner, wish, child.run_id)
-    values = _values(runner, wish, quoted)
+    values = _values(runner, wish)
     return f"{told}\n\n{ALONE}{values}" + (_compare(wish) if finished else "")
 
 
 def _looked_at(
     runner: "AgentRunner", wish: Wish | None, agent: str, name: str, finished: bool
-) -> tuple[str, str]:
-    """KOLONİ's line on a way that ended: as the chat says it, and as its opener reads it."""
+) -> str:
+    """KOLONİ's line on a way that ended, to the chat and to its opener."""
     if not finished:
-        return (line := STOPPED.format(name=name)), line
-    chat, told = (
-        LOOKED_AT.format(name=name, said=_said(runner, wish, agent, say)) for say in (str, quoted)
-    )
-    return chat, told
+        return STOPPED.format(name=name)
+    return LOOKED_AT.format(name=name, said=_said(runner, wish, agent))
 
 
 def _compare(wish: Wish) -> str:
@@ -1015,9 +1018,9 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     left = wish.rounds - wish.round
     deciding = not wish.stopped and bool(passed) and left > 0
 
-    def facts(note: str, say: Callable[[str], str]) -> str:
+    def facts(note: str) -> str:
         ways = WAYS.get(len(cands), f"{len(cands)} ways")
-        said = ROUND.format(n=wish.round, ways=ways, note=note) + _values(runner, wish, say)
+        said = ROUND.format(n=wish.round, ways=ways, note=note) + _values(runner, wish)
         changes = [
             f"{cands[at].name} ({_change(runner._scored.get(wish.opened[at]) or {})})"
             for at in passed
@@ -1034,11 +1037,11 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         last = LAST.format(rounds=wish.rounds)
         return DECIDE.format(left=_rounds(left), how=how) if deciding else last
 
-    told = facts(FACTS, quoted)
+    told = facts(FACTS)
     with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)
         runner._write_note(run_id, wish.cid, None, told, koloni=True)
     took = [NO_TESTS_RUN + one if passed else "" for one in (ORCHESTRATOR_TAKES, TAKE_ONE)]
-    runner._koloni_line(wish.cid, run_id, facts("", str) + took[0] + ends("", USERS_DECIDE))
+    runner._koloni_line(wish.cid, run_id, facts("") + took[0] + ends("", USERS_DECIDE))
     told += (VALUE_IS if wish.measure and passed else "") + took[1]
     told += ends(SAY_SO, NEXT_ROUND.format(count=_count(runner, wish), role=wish.role))
     wish.ways, wish.about = wish.ways + _ways(runner, wish, cands), None
@@ -1092,8 +1095,7 @@ def _ways(runner: "AgentRunner", wish: Wish, cands: list[Way]) -> list[dict]:
         if not one.finished:
             why = FAILED if agent in failed else STOPPED_WAY
         values = [
-            f"{what} {_value(its.get(by), str)}, "
-            f"{_value(wish.before.get(by) or its.get(by), str)} before"
+            f"{what} {_value(its.get(by))}, {_value(wish.before.get(by) or its.get(by))} before"
             for what, by in (() if why else wish.measure)
         ]
         ways.append(
