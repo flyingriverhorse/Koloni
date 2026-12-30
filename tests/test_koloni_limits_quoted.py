@@ -5,10 +5,11 @@ honest mention of `.koloni` or `rm -rf` is no limit. A line handed to a shell, o
 interpreter, is read whole as before."""
 
 import sys
+from pathlib import Path
 
 import pytest
 
-from app.shell import command_facts
+from app.shell import command_facts, own_data
 from app.shell.commands import with_cwd
 
 
@@ -73,9 +74,16 @@ LIVE = PS + (
 
 
 def in_copy(tmp_path, line):
+    """The limit of a line in an agent's own copy: the same where its folder is told in full, and
+    where the line goes there itself first."""
     tree = tmp_path / "project" / ".koloni" / "worktrees" / "c1" / "a1" / "tree"
     tree.mkdir(parents=True)
-    return command_facts.limit_at(line, ".", root=tree)
+    limit = command_facts.limit_at(line, ".", root=tree)
+    assert command_facts.limit_at(line, str(tree), root=tree) == limit
+    assert (
+        command_facts.limit_at(f'cd "{tree.as_posix()}" && {line}', str(tree), root=tree) == limit
+    )
+    return limit
 
 
 @pytest.mark.parametrize(
@@ -105,6 +113,12 @@ def in_copy(tmp_path, line):
         SH + 'curl -s -o /dev/null -w "%{http_code}" "$b/get?name=../p.json"',
         PS + 'curl.exe -s -d "a=1" "$b/get?name=../p.json"',
         SH + 'curl --max-time 5 "$b/get?name=../p.json"',
+        SH + 'curl -s -b jar.txt -c "jar.txt" "$b/get?name=../p.json"',
+        SH + 'curl -s -H "Cookie: sid=1" "$b/get?name=../p.json" 2>&1 | head -5',
+        # (with no quotes)
+        "curl -s http://127.0.0.1:5000/get?name=../p.json",
+        "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/../../p.json 2>/dev/null",
+        SH + "curl -s $b/get?name=../p.json; echo done",
     ],
 )
 def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
@@ -115,7 +129,7 @@ def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
     "line",
     [
         # (the same names, handed to what opens a file)
-        PS + "Get-Content ../people.json",
+        PS + "Clear-Content ../people.json",
         PS + '"--- ../people.json"; type "../people.json"',
         SH + "echo '--- x'; cp ../people.json x",
         PS + "$r = 'a ../b' |\n'c ../d'",
@@ -207,6 +221,14 @@ def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
         SH + 'curl "$b/x" [-]o "http://localhost/../../../../a2/tree/f"',
         SH + 'curl "$b/x" ~o "http://localhost/../../../../a2/tree/f"',
         SH + 'curl -s "$b/x" "$b/../../../../a2/tree/f"',
+        SH + 'curl "$b/x" -b -c "-o" "http://localhost/../../../../a2/tree/f"',
+        SH + 'curl -b ../people.json "$b/x"',
+        # (with no quotes)
+        "curl -s http://localhost/x -o http://localhost/../../../../a2/tree/f",
+        "curl -s http://localhost/x > http://localhost/../../../../a2/tree/f",
+        "curl -s http://localhost/x http://localhost/../../../../a2/{tree,x}/f",
+        "curl -s http://localhost/x a/http://localhost/../../../../../a2/tree/f",
+        "rm http://localhost/../../../../a2/tree/f",
         # (another program under a fetch's name)
         PS + 'sal curl cat; curl "$b/f?n=../people.json"',
         SH + 'curl() { cat "$1"; }; curl "$b/f?n=../people.json"',
@@ -219,4 +241,367 @@ def test_the_same_names_where_they_are_opened_are_still_a_limit(tmp_path, line):
 def test_a_file_address_of_koloni_s_own_is_still_a_limit(tmp_path):
     other = (tmp_path / "project" / ".koloni" / "worktrees" / "c1" / "a2" / "x").as_posix()
     line = f"{SH}echo 'a ../b'; curl -s 'file:///{other.lstrip('/')}'"
+    assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH
+
+
+# A here-document a later part of its line writes to a file (29 Dec 2026, live: a Coder's
+# `mkdir -p tests && cat > tests/notes-core.test.js <<'EOF'` was refused for the `../web/...` in it).
+def written(head, body, after="", mark="'EOF'"):
+    return f"{head} <<{mark}\n{body}\nEOF{after}"
+
+
+JS = """const { isOverdue } = require('../web/notes-core.js');
+test('eski düz metin; it is `../x`', () => { assert.equal(isOverdue('', '2026'), false); });"""
+OUT = "echo x > ../../a2/tree/f"
+CODE_OUT = "open('../../a2/tree/f', 'w')"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        written(
+            "mkdir -p tests && cat > tests/notes-core.test.js",
+            JS,
+            "\nnode --test tests/ 2>&1 | tail -12",
+        ),
+        written("mkdir -p tests; cat > tests/a.py", "from ..web import x\nopen('../data/x')"),
+        written("mkdir -p tests && cat > tests/a.py", CODE_OUT, "\npython -m pytest tests/ -q"),
+        written("mkdir -p docs && cat >> docs/README.md", "See [the plan](../links/plan.md)."),
+        written("mkdir -p tests && tee tests/a.js > /dev/null", JS, "\nnode --test tests/"),
+        "mkdir -p tests && cat <<'EOF' > tests/a.js && node --test tests/\n" + JS + "\nEOF",
+        written("mkdir -p t && cat > t/a.js", JS, "\n" + written("cat > t/b.js", JS)),
+        written("mkdir -p t && cat > t/a.md", "from ../x", mark="EOF"),
+        written("mkdir -p t && cat > t/run.sh", OUT, "\ngit add t/run.sh"),
+        # (a file it writes may hold a here-document of its own)
+        written("mkdir -p t && cat > t/a.md", "a && cat > ../x <<'Q'", "\nls t"),
+    ],
+)
+def test_text_a_later_part_writes_to_a_file_is_no_path(tmp_path, line):
+    assert in_copy(tmp_path, line) == ""
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (run by the same line, as a shell's script)
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nbash t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nsh ./t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\n. t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nsource t/x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\nchmod +x t/x.sh && ./t/x.sh"),
+        written("mkdir -p t && cat > t/x", OUT, "\nA=1 time t/x"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\ncd t && ./x.sh"),
+        written("mkdir -p t && cat > t/x.sh", OUT, "\ncat t/x.sh | /bin/bash"),
+        "mkdir t && cat <<'EOF' > t/x.sh && bash t/x.sh\n" + OUT + "\nEOF",
+        # (run as it is written)
+        written("mkdir t && bash", OUT),
+        written("mkdir t && python -", CODE_OUT),
+        written("mkdir t && node", "fs.writeFileSync('../../a2/tree/f', '')"),
+        written("mkdir t && ssh host", OUT),
+        written("mkdir t && cat", OUT, mark="'EOF' | bash"),
+        written("mkdir t && tee x.sh", OUT, mark="'EOF' | bash"),
+        written("mkdir t && cat > >(bash)", OUT),
+        written("mkdir t && cat > x", "$(rm ../../a2/tree/f)", mark="EOF"),
+        written("mkdir t && cat > x", "`rm ../../a2/tree/f`", mark="EOF"),
+        "(mkdir t; cat <<'EOF'\n" + CODE_OUT + "\nEOF\n) | python -",
+        "{\nmkdir t; tee x <<'EOF'\n" + CODE_OUT + "\nEOF\n} | python -",
+        # (no here-document at all: in a comment, in quotes, in a program's own text)
+        "mkdir t # && cat > x <<'EOF'\nrm ../../a2/tree/f\nEOF",
+        "bash -s 'x; cat > y ' <<'EOF'\n" + OUT + "\nEOF",
+        "bash -s 'x\ny && cat > z ' <<'EOF'\n" + OUT + "\nEOF",
+        "python - <<'X'\n'''\na && cat > b <<'Q'\n'''\n" + CODE_OUT + "\nX",
+        "mkdir t && cat <<'EOF' \\\n| python -\n" + CODE_OUT + "\nEOF",
+        # (what stands after it, and where it goes)
+        written("mkdir t && cat > t/a", "x && cat > y <<'Q'", "\nrm ../../a2/tree/f"),
+        written("mkdir t && cat > ../../a2/tree/f", "x"),
+        written("mkdir t && tee ../../a2/tree/f", "x"),
+        "mkdir t && cat <<'EOF' > ../../a2/tree/f\nx\nEOF",
+    ],
+)
+def test_a_written_text_that_runs_and_what_stands_beside_it_are_still_a_limit(tmp_path, line):
+    assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH
+
+
+# (as refused live, 29 Dec 2026, word for word: a Coder's scripts in its own copy)
+LOADED = """mkdir -p _explore && cat > _explore/load.py <<'EOF'
+import csv, os
+import numpy as np
+TREE = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+def load():
+    with open(os.path.join(TREE, "gecmis.csv"), encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    km = np.array([float(r["km"]) for r in rows])
+    kilo = np.array([float(r["kilo"]) for r in rows])
+    hs = np.array([r["hafta_sonu"] == "evet" for r in rows])
+    y = np.array([float(r["gun"]) for r in rows])
+    return km, kilo, hs, y
+def rule(km, kilo, hs):
+    d = 1.0 + (km > 300) + (km >= 800) + (kilo > 20) + 1.5*hs
+    return d.astype(float)
+EOF
+cat > _explore/s1.py <<'EOF'
+import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
+from load import *
+km, kilo, hs, y = load()
+print("n", len(y), "km range", km.min(), km.max(), "kilo range", kilo.min(), kilo.max(), "hs frac", hs.mean())
+print("unique km", len(np.unique(km)), "unique kilo", len(np.unique(kilo)))
+print("y range", y.min(), y.max())
+p = rule(km, kilo, hs)
+r = y - p
+print("resid mean", r.mean(), "sd", r.std(ddof=1), "max abs", np.abs(r).max(), "within .5", (np.abs(r)<=0.5+1e-9).sum())
+for v in np.unique(p):
+    m = p==v
+    print("pred", v, "n", m.sum(), "resid mean %.3f sd %.3f min %.2f max %.2f" % (r[m].mean(), r[m].std(), r[m].min(), r[m].max()))
+print("km quantiles", np.percentile(km,[0,10,25,50,75,90,100]))
+print("kilo quantiles", np.percentile(kilo,[0,10,25,50,75,90,100]))
+print("y quantiles", np.percentile(y,[0,10,25,50,75,90,100]))
+EOF
+python _explore/s1.py"""
+
+
+def beside(tmp_path):
+    """An agent's own copy, and the next one's."""
+    made = [tmp_path / "project/.koloni/worktrees/c1" / name / "tree" for name in ("a1", "a2")]
+    for one in made:
+        (one / "web").mkdir(parents=True)
+    return made
+
+
+OWN_FIRST = [
+    "{cd} && ",
+    "{cd}; ",
+    "{cd}\n",
+    "{cd} && {cd} && ",
+]
+
+
+@pytest.mark.parametrize("first", OWN_FIRST)
+def test_a_cd_into_its_own_copy_changes_nothing(tmp_path, first):
+    own, other = beside(tmp_path)
+    for path in (own.as_posix(), str(own), own.as_posix() + "/"):
+        for cd in (f'cd "{path}"', f"cd '{path}'", f'Set-Location "{path}"'):
+            head = first.format(cd=cd)
+            assert command_facts.limit_at(head + LOADED, str(own), root=own) == ""
+            for out in ("rm -rf ../../a2/tree", "echo x > ../../a2/tree/f"):
+                assert command_facts.limit_at(head + out, str(own), root=own), (head, out)
+    # (where the `cd` comes later, and into a folder below)
+    assert (
+        command_facts.limit_at(
+            f'mkdir -p ".koloni/explore" && cd "{own.as_posix()}" && {LOADED}', str(own), root=own
+        )
+        == ""
+    )
+    text = written("mkdir -p t && cat > t/a.js", "require('../../../x')")
+    assert command_facts.limit_at(text, str(own / "web"), root=own) == ""
+    assert command_facts.limit_at("rm -rf ../../../a2", str(own / "web"), root=own)
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        'cd "{other}" && ',
+        'cd "{own}/../../a2/tree" && ',
+        'cd "{own}" && cd ../../a2/tree && ',
+        'cd "{own}x/../../a2/tree" && ',
+        "cd ../../a2/tree; ",
+        # (sh reads an unquoted `.\\.` as `..`)
+        "cd {own}/.\\./.\\./a2/tree && ",
+        "cd {own}/.\\./.\\./a2/tree; ",
+        "cd {own}/.\\./.\\./a2/tree\n",
+        "cd {own}/\\.\\./\\.\\./a2/tree && ",
+        "cd {own}/web/.\\./.\\./.\\./a2/tree && ",
+        # (a doubled `/`, and sh's `\\w` for `w`: one folder down, not the top nor three down)
+        "cd {own}//web/../.. && cd ../a2/tree && ",
+        'cd "{own}//web" && cd ../../../a2/tree && ',
+        "cd {own}//web && cd ../../../a2/tree && ",
+        "cd {own}\\/web && cd ../../../a2/tree && ",
+        "cd {own}/\\w\\e\\b && cd ../../../a2/tree && ",
+        # (what the shell makes another folder of)
+        "cd {own}/~ && cd ../../../a2/tree && ",
+        "cd {own}/$HOME && cd ../../../a2/tree && ",
+        "cd {own}/%USERPROFILE% && cd ../../../a2/tree && ",
+        "cd {own}/$(echo ../..)/a2/tree && cd ../../../a2/tree && ",
+        'cd "{own}/$(echo ../..)/a2/tree" && cd ../../../a2/tree && ',
+        "cd {own}/`echo ../..`/a2/tree && cd ../../../a2/tree && ",
+        'cd "$(echo ../..)/a2/tree" && cd ../../../a2/tree && ',
+        'cd "`echo ../..`/a2/tree"; cd ../../../../a2/tree; ',
+        'cd "$(pwd)/../a3/tree" && rm -rf ../../a3/tree/web; ',
+        'cd "${{x:-../a3/tree}}" && rm -rf ../../a3/tree/web; ',
+        'cd "${{x:-../a3/tree}}" && cd ../../../a2/tree && ',
+        # (a quote in the name)
+        'cd \'{own}/web"\'; cd ../../../a2/tree; echo "x"; ',
+        # (a brace in quotes is a name like any)
+        'cd "{{x}}/../../../a2/tree" && ',
+    ],
+)
+def test_a_cd_into_another_copy_is_still_a_limit(tmp_path, first):
+    own, other = beside(tmp_path)
+    line = first.format(own=own.as_posix(), other=other.as_posix())
+    for rest in ("rm -rf web", "echo x > f", "python x.py"):
+        assert command_facts.limit_at(line + rest, str(own), root=own) == command_facts.KOLONI_REACH
+
+
+# A look at KOLONİ's own stays one beside parts that pipe something else (29 Dec 2026, live).
+TREE_2 = ".koloni/worktrees/c1/a2/tree"
+LOOKS = [
+    'rm -rf .koloni/before && node --test "test/**/*.test.js" 2>&1 | grep -E "^ℹ (tests|pass)"; '
+    "git status --short; git check-ignore -v .koloni/browser 2>/dev/null; echo done",
+    "git check-ignore .koloni/browser | head -5",
+    "ls .koloni/worktrees 2>/dev/null",
+    "ls .koloni/worktrees 2>$null; node a.js | node b.js",
+    "ls .koloni/worktrees 2>&1 | head -3; git diff | git apply",
+    f"cat {TREE_2}/a.py; python -m pytest -q | tee out.txt",
+]
+NO_LOOKS = [
+    "git check-ignore .koloni/browser | xargs rm -rf",
+    "git check-ignore .koloni/browser; rm -rf $_",
+    "git check-ignore .koloni/browser > .koloni/worktrees/x",
+    "git -c core.excludesFile=x check-ignore .koloni/browser | node x.js",
+    # (git at work in a copy: the repository there sets what git runs)
+    f"git -C {TREE_2} status; echo done",
+    f"cd {TREE_2}; git log",
+    "ls .koloni/worktrees 2>&1 | xargs rm -rf",
+    "ls .koloni/worktrees 2>&1 | node rm.js; git diff | cat",
+    "ls .koloni/worktrees; rm -rf $_",
+    "ls .koloni/worktrees > l; node rm.js < l",
+    "node ls .koloni/worktrees; ls .koloni/worktrees",
+    f"ls . >/dev/null/../../{TREE_2}/f",
+    f"echo x 2>/dev/null > {TREE_2}/f",
+    f"$t='{TREE_2}'; Remove-Item -Recurse @t",
+    f"$t='{TREE_2}'; Remove-Item -Recurse $variable:t",
+]
+
+
+@pytest.mark.parametrize(("lines", "why"), [(LOOKS, ""), (NO_LOOKS, command_facts.KOLONI_REACH)])
+def test_a_look_at_a_working_copy_whatever_stands_beside_it(tmp_path, lines, why):
+    root = tmp_path / "project"
+    (root / TREE_2 / "web").mkdir(parents=True)
+    read = {line: command_facts.limit_at(line, str(root), root=root) for line in lines}
+    assert read == dict.fromkeys(lines, why)
+
+
+OWN = "/work/p/.koloni/worktrees/c1/a1/tree"
+
+
+@pytest.mark.parametrize(
+    ("platform", "path", "read"),
+    [
+        *[
+            (platform, path, read)
+            for platform in ("win32", "linux", "darwin")
+            for path, read in (
+                (OWN, ""),
+                (OWN + "/", ""),
+                (OWN + "/web", 'cd "web"; '),
+                (OWN + "/web/a-b.c", 'cd "web/a-b.c"; '),
+                (OWN + "//web", None),
+                (OWN + "/web//x", None),
+                (OWN + "/./web", None),
+                (OWN + "/../x", None),
+                (OWN + "/~", None),
+                (OWN + "/$HOME", None),
+                (OWN + "/%USERPROFILE%", None),
+                (OWN + "/$(echo ..)/x", None),
+                (OWN + "/a b", None),
+                (OWN + "/\\web", None),
+                (OWN + "\\/web", None),
+                (OWN + "/.\\./x", None),
+                (OWN + "x", None),
+            )
+        ],
+        # (`\\` parts a path's folders on Windows; elsewhere it is a letter of a name)
+        ("win32", OWN.replace("/", "\\") + "\\web", 'cd "web"; '),
+        ("linux", OWN.replace("/", "\\") + "\\web", None),
+        ("darwin", OWN + "\\web", None),
+    ],
+)
+def test_a_cd_into_its_own_copy_is_read_by_the_platforms_paths(monkeypatch, platform, path, read):
+    line = f"cd {path} && ls"
+    monkeypatch.setattr(own_data, "_short", str)  # (Windows' own call)
+    monkeypatch.setattr(own_data.sys, "platform", platform)
+    said = own_data._from_own(line, Path(OWN))
+    monkeypatch.undo()
+    assert said == (line if read is None else read + "ls")
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        # (a delimiter that is not read to its end)
+        "cat > x <<E:F\nhi\nE:F",
+        "cat > x <<E,F\nhi\nE,F",
+        "cat > x <<E/F\nhi\nE/F",
+        # (a `<<` that starts no here-document: in quotes, a comment, a sum, escaped)
+        "cat \"<<'Z'\" > y",
+        "cat '<<Z' > y",
+        "cat '\\' '<<Z' > y",
+        'cat \\" "<<Z" > y',
+        'cat "$(date) <<Z" > y',
+        "cat '$( <<Z' > y",
+        'cat "$(cat "<<Z" x)" > y',
+        "cat x #<<'Z'",
+        "cat x;#<<Z",
+        "cat $((1<<Z))",
+        "cat \\<<Z",
+        "cat ${x:-<<Z }",
+        "cat $[ 1<<Z ]",
+        # (sh joins a line continued with `\\`: the next one is no text yet, and `sh` reads it)
+        "cat > x <<'Z' \\\n; rm -rf ../../a2",
+        "sh -s \\\ncat > x <<'Z'",
+        "cat > x <<ZED\nhi\nZ\\\nED",
+    ],
+)
+def test_a_command_under_what_is_no_here_document_is_still_a_limit(tmp_path, head):
+    for first in ("", "mkdir t && "):
+        line = f"{first}{head}\nrm -rf ../../a2/tree/web\nZ"
+        assert in_copy(tmp_path / (first and "t"), line) == command_facts.KOLONI_REACH
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        written("cat > 'a b.md'", "../x"),
+        written('cat > "$(date).md"', "../x"),
+        written('echo "it\'s #1" && cat > a.md', "../x"),
+        written("cat a.md $#", "../x"),
+        written("cat 2>/dev/null > a.md", "../x"),
+        "cat <<EOF>a.md\n../x\nEOF",
+        'git commit -m "fix #1" -m "$(cat <<\'EOF\'\nsee ../web\nEOF\n)"',
+    ],
+)
+def test_text_of_a_here_document_beside_quotes_is_no_path(tmp_path, line):
+    assert in_copy(tmp_path, line) == ""
+
+
+def test_a_cd_to_a_name_in_braces_is_read(tmp_path):
+    for line in ('cd "{x}" && ls', "cd {x}; ls", 'cd "" && ls'):
+        assert in_copy(tmp_path / str(len(line)), line) == "", line
+
+
+RM = "rm -rf ../../a2/tree/web"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a path with \\ in it")
+def test_a_cd_whose_last_quote_sh_reads_as_text_is_not_taken_off(tmp_path):
+    """`"C:\\...\\tree\\"`: sh takes the quote for a letter, so its `cd` goes on to the next one,
+    fails, and what looks like a text after it runs."""
+    own = tmp_path / "project" / ".koloni" / "worktrees" / "c1" / "a1" / "tree"
+    own.mkdir(parents=True)
+    path = str(own).replace("/", "\\")
+    for last in ("\\", "\\a\\"):
+        for between in ("&&", ";"):
+            line = f'cd "{path}{last}" {between} echo "; {RM} #"'
+            assert command_facts.limit_at(line, str(own), root=own), line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "null=../../a2/tree/web/index.html; echo x > $null",
+        "null=web/index.html; cd ../../a2/tree; echo x > $null",
+        "read null < x; cd ../../a2/tree; ls 2>$null",
+        "cd ../..; ls *>$null",
+    ],
+)
+def test_null_is_sh_s_own_variable_too(tmp_path, line):
     assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH
