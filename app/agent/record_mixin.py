@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, true
 
 from app import git
-from app.agent import asks_open, secret_cards, waiting
+from app.agent import asks_open, open_folder, secret_cards, waiting
 from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
@@ -600,6 +600,9 @@ class RecordMixin:
         self.bus.emit(cid, run_id, "run.finished", payload)
         if work_payload:
             self.bus.emit(cid, work_payload["id"], "run.finished", work_payload)
+        if status == "cancelled":
+            with contextlib.suppress(Exception):  # (never the answer's end)
+                open_folder.dropped(self, run_id)
         # The user's own message queued behind the turn goes next (`start_next`). None raises.
         self.start_next(cid)
         try:  # (a report that came while it worked wakes an answer now: `_wake`)
