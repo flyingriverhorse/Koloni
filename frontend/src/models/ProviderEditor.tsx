@@ -537,8 +537,27 @@ export function ProviderEditor({
     />
   )
 
-  // How it is reached and run, and what agents are told of it.
-  const settings = () => (
+  // Anthropic needs its key and a model: its address and workspace are for the few who have another.
+  const folded = () => !provider && anthropic
+  const service = (part?: 'key' | 'rest') => (
+    <ServiceFields
+      kind={kind}
+      provider={provider}
+      address={address}
+      setAddress={setAddress}
+      setAsked={setAsked}
+      suggested={suggested}
+      listId={listId}
+      apiKey={key}
+      setKey={setKey}
+      anthropic={anthropic}
+      workspace={workspace}
+      setWorkspace={setWorkspace}
+      part={part}
+    />
+  )
+  // How it is reached.
+  const reached = () => (
     <>
       {cli ? (
         <CliFields
@@ -577,20 +596,7 @@ export function ProviderEditor({
           setOffline={setOffline}
         />
       ) : (
-        <ServiceFields
-          kind={kind}
-          provider={provider}
-          address={address}
-          setAddress={setAddress}
-          setAsked={setAsked}
-          suggested={suggested}
-          listId={listId}
-          apiKey={key}
-          setKey={setKey}
-          anthropic={anthropic}
-          workspace={workspace}
-          setWorkspace={setWorkspace}
-        />
+        service(folded() ? 'key' : undefined)
       )}
       <DefaultModelField
         kind={kind}
@@ -605,6 +611,11 @@ export function ProviderEditor({
         onModels={onModels}
         onFacts={onFacts}
       />
+    </>
+  )
+  // How much it runs at once, and what agents are told of it.
+  const rest = () => (
+    <>
       <AtOnceField
         kind={kind}
         atOnce={atOnce}
@@ -628,6 +639,42 @@ export function ProviderEditor({
     </>
   )
 
+  const kindField = (
+    <div className="field">
+      <label htmlFor="provider-kind">Kind</label>
+      <select
+        id="provider-kind"
+        className="input"
+        value={kind}
+        disabled={provider !== null}
+        onChange={e => setKind(e.target.value as ProviderKind)}
+      >
+        <Choices options={KINDS} apart={isExperimental} />
+      </select>
+    </div>
+  )
+
+  const fields = () =>
+    provider ? (
+      <>
+        {reached()}
+        {rest()}
+      </>
+    ) : (
+      // A CLI needs nothing more: its command and your sign-in are looked at once it is added. A service, its address,
+      // key and model.
+      <>
+        {cli ? <NextSetup /> : reached()}
+        <details className="mp-more">
+          <summary>More settings (optional)</summary>
+          {kindField}
+          {cli && reached()}
+          {folded() && service('rest')}
+          {rest()}
+        </details>
+      </>
+    )
+
   // The provider itself: how it is reached and run, what agents are told of it, and what is done to it.
   const connection = () => (
     <form className="role-editor" onSubmit={submit}>
@@ -635,36 +682,14 @@ export function ProviderEditor({
         <label htmlFor="provider-name">Name</label>
         <input id="provider-name" className="input" value={name} onChange={e => setName(e.target.value)} />
       </div>
-      <div className="field">
-        <label htmlFor="provider-kind">Kind</label>
-        <select
-          id="provider-kind"
-          className="input"
-          value={kind}
-          disabled={provider !== null}
-          onChange={e => setKind(e.target.value as ProviderKind)}
-        >
-          <Choices options={KINDS} apart={isExperimental} />
-        </select>
-      </div>
+      {provider && kindField}
       {agy && !provider && (
         // Said before it is added; its frame says it after.
         <p className="composer-warning provider-note">
           Google’s terms forbid using Antigravity through another app; your Google account may be suspended.
         </p>
       )}
-      {cli && !provider ? (
-        // A CLI needs nothing more: its command and your sign-in are looked at once it is added.
-        <>
-          <NextSetup />
-          <details className="mp-more">
-            <summary>More settings (optional)</summary>
-            {settings()}
-          </details>
-        </>
-      ) : (
-        settings()
-      )}
+      {fields()}
       {error && (
         <div role="alert" className="alert">
           {error}

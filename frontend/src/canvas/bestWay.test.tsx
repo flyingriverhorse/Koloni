@@ -9,7 +9,7 @@ import { type CrewData, crewsOf, placesOf } from './bestWay'
 import { CrewNode } from './CrewNode'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph } from './layout'
-import { at, finding, handed, mapOf, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
+import { at, finding, handed, mapOf, mended, planWaits, planWork, row, shows, taken, worker } from './planMap.fixtures'
 import { mapSize } from './planLayout'
 import { GoalNode, StepAgent } from './PlanNodes'
 import { NodeActions } from './toggleGroup'
@@ -547,19 +547,22 @@ describe.each<[Direction, number]>([
     const outside = plan !== 'a Tester of its own step'
     expect(inner.map(box => box.id)).toEqual(['Coder', 'Coder 2', 'Helper', ...(outside ? ['Tester'] : [])])
     const tester = [...crews.flatMap(node => (node.data as CrewData).team), ...map.boxes.flatMap(box => box.team)]
-    expect(tester.find(one => one.id === 'Tester')!.line).toBe(
-      stands === 'done' ? 'Looked 2 times: 2 findings, then 1' : '2 findings',
+    expect(tester.find(one => one.id === 'Tester')).toMatchObject(
+      stands === 'done'
+        ? { line: '1 finding, open · looked 2 times', looks: 'Looked 2 times: 2 findings, then 1', found: 'open' }
+        : { line: '2 findings', found: 'mending' },
     )
     const found = edges.filter(one => one.findings !== undefined)
     expect(found.map(one => [one.past ?? one.findings, one.active, one.target, one.ends?.[1]])).toEqual([
-      [stands === 'done' ? '2 findings, then 1' : 2, stands !== 'done', 'crew:w:0', 'agent:Coder'],
+      [stands === 'done' ? '1 open' : 2, stands !== 'done', 'crew:w:0', 'agent:Coder'],
     ])
     const line = layout.trunks[found[0].id]
     const boxOf = (id: string) => inner.find(box => box.id === id)!
+    // (The way that stands first: on the side it stands on, outside the frame.)
     const sideOf = (box: ReturnType<typeof boxOf>) =>
-      direction === 'down'
-        ? { x: box.x + box.width, y: box.y + box.height / 2 }
-        : { x: box.x + box.width / 2, y: box.y + box.height }
+      direction === 'down' ? { x: box.x, y: box.y + box.height / 2 } : { x: box.x + box.width / 2, y: box.y }
+    const across = direction === 'down' ? 'x' : 'y'
+    expect(Math.min(...line.map(p => p[across]))).toBeLessThanOrEqual(layout.positions['crew:w:0'][across] - 42)
     expect(line.at(-1)).toEqual(sideOf(boxOf('Coder')))
     if (outside) expect(line[0]).toEqual(sideOf(boxOf('Tester')))
     // ...past the other ways, through none of them.
@@ -567,6 +570,54 @@ describe.each<[Direction, number]>([
       expect(crosses({ x1: line[i].x, y1: line[i].y, x2: to.x, y2: to.y }, inner)).toBe(false)
     })
   })
+})
+
+test('what was found after a round has its mark in the box of who found it', () => {
+  const found = [mended(finding(), 'Coder'), finding()]
+  const map = mapOf(
+    inPlan(
+      [
+        way('Coder', 1, undefined, { step: 1 }),
+        way('Coder 2', 1, 6, { step: 1 }),
+        worker('Tester', 1, 8, 9, { role_name: 'Tester', findings: found }),
+      ],
+      {
+        merges: [takenIn('Coder', 7)],
+        channelMessages: handed(
+          ['w', 'Tester', 'task'],
+          ['Tester', 'w', 'report', 'x', found],
+          ['w', 'Coder', 'message'],
+        ),
+      },
+    ),
+  )
+  render(
+    <ReactFlowProvider>
+      {crewsIn(map).map(({ id, data }) => (
+        <CrewNode key={id} {...({ data, sourcePosition: Position.Bottom } as unknown as CrewProps)} />
+      ))}
+    </ReactFlowProvider>,
+  )
+  expect(
+    screen.getByRole('button', { name: /Tester.*Being mended.*2 findings: 1 mended, 1 being mended/ }),
+  ).toBeVisible()
+  expect(screen.getAllByRole('img', { name: 'Being mended' })).toHaveLength(1)
+})
+
+test('a step whose ways are back says that the work is in the project once one is taken, and not once that was undone', () => {
+  const back = (merges: Merge[]) =>
+    mapOf(
+      inPlan([way('Coder', 1, 5, { step: 1 }), way('Coder 2', 1, 6, { step: 1 })], {
+        merges,
+        fileChanges: [
+          fileChange('a', 'w', { agent_id: 'Coder', status: 'merged' }),
+          fileChange('b', 'w', { agent_id: 'Coder 2', status: 'in_copy' }),
+        ],
+      }),
+    ).box(1).line
+  const other = taken('Coder 2', 'interrupted', measured(null))
+  expect(back([takenIn('Coder', 7), other])).toMatch(/Its work is in the project$/)
+  expect(back([other, { ...takenIn('Coder', 7), commit: committed(true) }])).not.toMatch(/in the project/)
 })
 
 test('with no plan, what the Orchestrator mended itself leads to its box, and is quiet once the answer is over', () => {
@@ -585,7 +636,7 @@ test('with no plan, what the Orchestrator mended itself leads to its box, and is
       .edges.filter(one => one.findings !== undefined)
       .map(one => [one.source, one.target, one.past ?? one.findings])
   expect(went(state())).toEqual([['crew:w:1', 'agent:w', 2]])
-  expect(went(state({ runs: [run('w', 'completed')] }))).toEqual([['crew:w:1', 'agent:w', '2 findings']])
+  expect(went(state({ runs: [run('w', 'completed')] }))).toEqual([['crew:w:1', 'agent:w', '2 open']])
 })
 
 test('what a way made is not drawn round its frame, with a plan or without; what one after them made is, as ever', () => {

@@ -14,6 +14,8 @@ import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { AGENT_STATUS } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
 import { liveFactList } from '../agents/liveLine'
+import { FoundMark } from '../agents/FoundMark'
+import { outcomes } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
 import { SignChip } from '../agents/signs'
 import { ranOn } from '../shell/modelName'
@@ -308,11 +310,14 @@ function StateLine({ data, said }: { data: AgentData; said: string }) {
   const sign = data.sign && <SignChip sign={data.sign} />
   if (data.status === 'running') return <WorkingLine data={data} said={said} sign={sign} />
   const did = data.job && data.finished ? didOf(data) : []
+  const line = data.findings?.line ?? ''
+  const short = said.replace(line, outcomes(line))
   return (
     <div className={`node-line mono${did.length ? ' node-did' : ''}`} title={data.asks || [said, ...did].join(' · ')}>
       {sign}
+      {data.findings && <FoundMark look={data.findings.look} />}
       <StatusLabel color={AGENT_STATUS[data.left ? 'running' : data.status][1]}>
-        {did.length ? <span className="node-live-what">{said}</span> : said}
+        {did.length ? <span className="node-live-what">{short}</span> : short}
         <Facts pieces={did} />
       </StatusLabel>
     </div>

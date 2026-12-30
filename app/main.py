@@ -64,6 +64,7 @@ from app.api import (
     discussions,
     events,
     file_changes,
+    first_run,
     folders,
     health,
     hold,
@@ -477,7 +478,12 @@ def create_app(
     # What a session reads the user's copy of the catalogue from (`app.api.usage`'s prices),
     # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
     factory.configure(
-        info={"runtime_root": settings.runtime_root, "looked_down": {}, "looked_at": {}}
+        info={
+            "runtime_root": settings.runtime_root,
+            "looked_down": {},
+            "looked_at": {},
+            "signed_in": {},
+        }
     )
     asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
     lead_questions.closed_on_restart(factory)  # (no asker waits for its note now)
@@ -569,6 +575,7 @@ def create_app(
     app.state.voice = Voice(settings.runtime_root)
     for module in (
         health,
+        first_run,
         projects,
         providers,
         roles,

@@ -11,7 +11,8 @@ you. Read [Subscription rules](subscription-rules.md) first.
 3. Press **Add provider**. The rest is under **More settings (optional)**: KOLONİ finds the CLI by itself, and **How it
    runs** stands at the choice marked "(recommended)".
 4. It goes on at the **Setup** box. It says what is still missing and gives the command to install it or
-   sign in. Run that command in your own terminal.
+   sign in. Run that command in your own terminal. (The [first steps](../getting-started/quick-start.md#2-add-a-model) can
+   open one for Claude Code and Codex, with it typed in.)
 5. Press **Check again** until the box says **✓ Ready**. For agy it never does, as KOLONİ cannot tell its sign-in: go on
    once **Installed** has its **✓**.
 6. Press **Test**, then **Try a real run**. **Test** looks for the command and does not run it. **Try a real run** asks

@@ -435,6 +435,8 @@ function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
 }
 
 interface ServiceProps {
+  /** The key alone, or what only some need beside it; none given: all of it. */
+  part?: 'key' | 'rest'
   kind: ProviderKind
   provider: Provider | null
   address: string
@@ -449,89 +451,90 @@ interface ServiceProps {
   setWorkspace: Setter<string>
 }
 
+function AddressField({ kind, address, setAddress, setAsked, suggested, listId }: ServiceProps) {
+  return (
+    <div className="field">
+      <label htmlFor="provider-address">Address</label>
+      <input
+        id="provider-address"
+        className="input mono"
+        value={address}
+        placeholder={kind === 'anthropic' ? 'https://api.anthropic.com' : 'http://127.0.0.1:8080/v1'}
+        list={suggested?.addresses.length ? `${listId}-addresses` : undefined}
+        onChange={e => setAddress(e.target.value)}
+        onBlur={() => setAsked(address.trim())}
+      />
+      {!!suggested?.addresses.length && (
+        <datalist id={`${listId}-addresses`}>
+          {suggested.addresses.map(known => (
+            <option key={known.api} value={known.api} label={known.name} />
+          ))}
+        </datalist>
+      )}
+    </div>
+  )
+}
+
+function KeyField({ provider, address, suggested, apiKey: key, setKey }: ServiceProps) {
+  return (
+    <div className="field">
+      <label htmlFor="provider-key">API key</label>
+      <input
+        id="provider-key"
+        className="input mono"
+        type="password"
+        autoComplete="off"
+        value={key}
+        placeholder={
+          provider?.has_key
+            ? 'Type a new key to replace the saved one'
+            : suggested?.env?.[0]
+              ? `Your ${suggested.env[0]}`
+              : 'None'
+        }
+        onChange={e => setKey(e.target.value)}
+      />
+      <span className="muted provider-note">
+        {provider?.has_key && 'A key is saved and is never shown again. '}
+        {!provider && suggested?.service && suggested.env?.length
+          ? `${suggested.service} calls its key ${suggested.env.join(' or ')}. `
+          : null}
+        Keys are kept in plain text in KOLONİ's local database on this machine.
+      </span>
+      {keyMisfit(key, address) && (
+        <p role="note" className="composer-warning provider-note">
+          {keyMisfit(key, address)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+const WorkspaceField = ({ workspace, setWorkspace }: ServiceProps) => (
+  <div className="field">
+    <label htmlFor="provider-workspace">Workspace ID</label>
+    <input
+      id="provider-workspace"
+      className="input mono"
+      autoComplete="off"
+      value={workspace}
+      maxLength={100}
+      placeholder="Optional, e.g. wrkspc_…"
+      onChange={e => setWorkspace(e.target.value)}
+    />
+    <span className="muted provider-note">
+      Only needed for a key that is not scoped to a workspace. Copy it from the Anthropic console.
+    </span>
+  </div>
+)
+
 /** An API's connection: its address, key and, for Anthropic, workspace. */
-export function ServiceFields({
-  kind,
-  provider,
-  address,
-  setAddress,
-  setAsked,
-  suggested,
-  listId,
-  apiKey: key,
-  setKey,
-  anthropic,
-  workspace,
-  setWorkspace,
-}: ServiceProps) {
+export function ServiceFields(p: ServiceProps) {
   return (
     <>
-      <div className="field">
-        <label htmlFor="provider-address">Address</label>
-        <input
-          id="provider-address"
-          className="input mono"
-          value={address}
-          placeholder={kind === 'anthropic' ? 'https://api.anthropic.com' : 'http://127.0.0.1:8080/v1'}
-          list={suggested?.addresses.length ? `${listId}-addresses` : undefined}
-          onChange={e => setAddress(e.target.value)}
-          onBlur={() => setAsked(address.trim())}
-        />
-        {!!suggested?.addresses.length && (
-          <datalist id={`${listId}-addresses`}>
-            {suggested.addresses.map(known => (
-              <option key={known.api} value={known.api} label={known.name} />
-            ))}
-          </datalist>
-        )}
-      </div>
-      <div className="field">
-        <label htmlFor="provider-key">API key</label>
-        <input
-          id="provider-key"
-          className="input mono"
-          type="password"
-          autoComplete="off"
-          value={key}
-          placeholder={
-            provider?.has_key
-              ? 'Type a new key to replace the saved one'
-              : suggested?.env?.[0]
-                ? `Your ${suggested.env[0]}`
-                : 'None'
-          }
-          onChange={e => setKey(e.target.value)}
-        />
-        <span className="muted provider-note">
-          {provider?.has_key && 'A key is saved and is never shown again. '}
-          {!provider && suggested?.service && suggested.env?.length
-            ? `${suggested.service} calls its key ${suggested.env.join(' or ')}. `
-            : null}
-          Keys are kept in plain text in KOLONİ's local database on this machine.
-        </span>
-        {keyMisfit(key, address) && (
-          <p role="note" className="composer-warning provider-note">
-            {keyMisfit(key, address)}
-          </p>
-        )}
-      </div>
-      {anthropic && (
-        <div className="field">
-          <label htmlFor="provider-workspace">Workspace ID</label>
-          <input
-            id="provider-workspace"
-            className="input mono"
-            autoComplete="off"
-            value={workspace}
-            maxLength={100}
-            placeholder="Optional, e.g. wrkspc_…"
-            onChange={e => setWorkspace(e.target.value)}
-          />
-          <span className="muted provider-note">
-            Only needed for a key that is not scoped to a workspace. Copy it from the Anthropic console.
-          </span>
-        </div>
-      )}
+      {p.part !== 'key' && <AddressField {...p} />}
+      {p.part !== 'rest' && <KeyField {...p} />}
+      {p.anthropic && p.part !== 'key' && <WorkspaceField {...p} />}
     </>
   )
 }

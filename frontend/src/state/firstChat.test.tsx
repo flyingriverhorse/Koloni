@@ -81,7 +81,7 @@ async function answer(url: string, init?: RequestInit) {
     chats.set(chat.id, chat)
     return json(chat, 201)
   }
-  if (path === '/api/conversations') return json([...chats.values()].map(c => ({ ...c, kept: false, wrote: false })))
+  if (path === '/api/conversations') return json([...chats.values()].map(c => ({ ...c, kept: false, answered: false })))
   const [, id, messages] = /^\/api\/conversations\/([^/]+)(\/messages)?$/.exec(path) ?? []
   const chat = id ? chats.get(id) : undefined
   // (a turn's decision: refused where that chat is above the level carried)

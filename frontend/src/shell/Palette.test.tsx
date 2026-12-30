@@ -32,6 +32,7 @@ const health = {
   model_base_url: 'http://127.0.0.1:8080/v1',
   model_id: 'qwen',
   model_reachable: true,
+  state: 'ready',
   not_listed: false,
   provider_name: 'Local',
   tools_supported: true,
@@ -117,6 +118,7 @@ beforeEach(() => {
     '/api/projects': [project],
     '/api/settings': appSettings,
     '/api/health': health,
+    '/api/first-steps': { providers: [], only_seeded: false, make_in: '' },
     '/api/roles': [role('r1', 'Reviewer'), role('r2', 'Documenter')],
     '/api/conversations': [listed('c1', 'Fix the login'), listed('c2', 'Tidy the docs')],
     '/api/conversations/c1': snapshot('c1', [said]),
@@ -497,7 +499,13 @@ test('the first steps are one path - a provider, a folder, a message: the first 
     ...health,
     provider_id: 'pv',
     model_reachable: false,
+    state: 'down',
     error: 'model server unreachable: refused',
+  }
+  answers['/api/first-steps'] = {
+    providers: [{ id: 'pv', name: 'Local', kind: 'openai_compat', state: 'down', sign_in: null }],
+    only_seeded: true,
+    make_in: '/home/me',
   }
   // (What the add-a-provider form asks as it opens: nothing known.)
   answers['/api/providers/suggest'] = { models: [], service: null, api: null, env: [], addresses: [] }
@@ -515,48 +523,55 @@ test('the first steps are one path - a provider, a folder, a message: the first 
   const steps = await screen.findByRole('region', { name: 'First steps' })
   const items = () => within(screen.getByRole('region', { name: 'First steps' })).getAllByRole('listitem')
   const current = () => items().findIndex(item => item.getAttribute('aria-current') === 'step')
-  // (Only the current one has a button: it goes where the step is done.)
-  expect(items().map(item => item.textContent)).toEqual([
-    "To do: A provider: the model your agents run on.Add a providerLocal isn't answering - add another provider, or start its model server.",
-    'To do: A folder: the project your agents work in.',
-    'To do: Your first message: what you want done.',
-  ])
+  // (Only the current one is open.)
+  await waitFor(() => expect(items()[0]).toHaveTextContent(/^To do: What do you already have\?/))
+  expect(
+    items()
+      .map(item => item.textContent)
+      .slice(1),
+  ).toEqual(['To do: A folder to work in', 'To do: Your first job'])
   expect(current()).toBe(0)
-  await userEvent.click(within(steps).getByRole('button', { name: 'Add a provider' }))
-  expect(await screen.findByRole('complementary', { name: 'Add a provider' })).toBeInTheDocument()
+  await userEvent.click(within(steps).getByRole('button', { name: /^A subscription/ }))
+  const adding = await screen.findByRole('complementary', { name: 'Add a provider' })
+  // Said already what is there: its part alone.
+  expect(within(adding).getByText('A plan you already pay for')).toBeInTheDocument()
+  expect(within(adding).queryByText('An API key, paid per token')).toBeNull()
   // a provider that answers: the folder is the next
   answers['/api/health'] = { ...health, provider_id: 'pv' }
   await act(() => import('../state/store').then(({ useApp }) => useApp.getState().loadHealth()))
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Canvas' }),
   )
-  expect(items()[0]).toHaveTextContent('Done: A provider is set up.')
+  expect(items()[0]).toHaveTextContent('Done: Local is ready.')
   expect(current()).toBe(1)
+  answers['/api/folders/browse'] = {
+    path: '/home/me',
+    parts: [],
+    shortcuts: [],
+    entries: [],
+    more: false,
+    blocked: 'home',
+  }
   await userEvent.click(
     within(screen.getByRole('region', { name: 'First steps' })).getByRole('button', { name: 'Choose a folder' }),
   )
-  expect(await screen.findByRole('dialog', { name: 'This project' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
-  // a folder: the message is the next, and its button takes the focus to the message box
+  // a folder: the message is the next
   answers['/api/projects'] = [project]
   await act(() => import('../state/store').then(({ useApp }) => useApp.getState().loadProjects()))
   expect(items()[1]).toHaveTextContent('Done: A project folder is added.')
   expect(current()).toBe(2)
-  await userEvent.click(
-    within(screen.getByRole('region', { name: 'First steps' })).getByRole('button', {
-      name: 'Write your first message',
-    }),
-  )
-  expect(screen.getByLabelText('Message')).toHaveFocus()
-  // a message written in any chat: gone - in a new, empty chat too, with the model down since, and nothing kept to say so
+  // a message answered in any chat: gone - in a new, empty chat too, with the model down since, and nothing kept to say so
   answers['/api/health'] = {
     ...health,
     provider_id: 'pv',
     model_reachable: false,
+    state: 'down',
     error: 'model server unreachable: refused',
   }
   await act(() => import('../state/store').then(({ useApp }) => useApp.getState().loadHealth()))
-  answers['/api/conversations'] = [{ ...listed('c1', 'Fix the login'), wrote: true }]
+  answers['/api/conversations'] = [{ ...listed('c1', 'Fix the login'), answered: true }]
   await act(() => import('../state/store').then(({ useApp }) => useApp.getState().loadProjects()))
   await act(() => import('../state/store').then(({ useApp }) => useApp.getState().newConversation()))
   await waitFor(() => expect(asked).toContain('/api/conversations/c3?turns=40'))
@@ -565,14 +580,19 @@ test('the first steps are one path - a provider, a folder, a message: the first 
 })
 
 test('a conversation with a turn has no first steps over it, even with the model down: the banner says that', async () => {
-  answers['/api/health'] = { ...health, model_reachable: false, error: 'model server unreachable: refused' }
+  answers['/api/health'] = {
+    ...health,
+    model_reachable: false,
+    state: 'down',
+    error: 'model server unreachable: refused',
+  }
   // (its Reviewer would run on it: it is in use)
   answers['/api/providers'] = [{ id: 'pv', name: 'Local', kind: 'openai_compat', default_model: 'qwen', models: [] }]
   answers['/api/roles/models'] = [{ role: 'Reviewer', provider_name: 'Local', asks_how_hard: null }]
   render(<App />)
   await waitFor(() => expect(asked).toContain('/api/conversations/c1?turns=40'))
   expect(await screen.findByLabelText('Message')).toBeInTheDocument()
-  await screen.findByText(/Local isn't answering/)
+  await screen.findByText(/Local isn't answering at/)
   expect(screen.queryByRole('region', { name: 'First steps' })).not.toBeInTheDocument()
   expect(localStorage.getItem('koloni-first-steps')).toBeNull()
 })

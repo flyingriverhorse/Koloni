@@ -166,9 +166,10 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
 # Above and under the findings a new agent is handed (`findings_from`), under its task.
 FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
 FINDINGS_ANSWERED = (
-    "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
-    "<why it is not to be fixed>`. Leave none out, a line marked suggestion neither: only a matter "
-    "of taste, what goes beyond what was asked for, or the user's to decide is left as it is."
+    "Mend each by the smallest change and answer it in your report, suggestions too, a line each: "
+    "`- <what> | fixed: <how>` or `- <what> | disputed: <why not>`. Leave only a matter of taste, "
+    "what adds to what was asked for or costs more than the harm (a security problem never does), "
+    "or the user's to decide."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
@@ -318,6 +319,7 @@ def _past_limit(
         conversation,
         tools=tools,
         tier=its if its in tier_range(role) and not role.models else None,
+        sub=True,
     )
     if would.source not in ("tier", "role") or would.refused or over_limit(session, would.provider):
         return None
@@ -666,6 +668,7 @@ class SpawnMixin(OpenHereMixin):
                 conversation,
                 tools=effective_tools(role.tools, self._caps(ctx)) if role else None,
                 tier=None if shut or named_model else tier,
+                sub=True,
             )
             provider, model_name = would.provider, would.model_id
             if named_model and role is not None:
@@ -1466,7 +1469,7 @@ class SpawnMixin(OpenHereMixin):
         if first is None and role.provider_id and tier is None:
             first = session.get(Provider, role.provider_id)  # (its own model: a pick off it)
         if first is None:  # (also a list whose first provider is gone: the ladder's first)
-            would = would_run(session, role, conversation, tools=tools, tier=tier)
+            would = would_run(session, role, conversation, tools=tools, tier=tier, sub=True)
             found = would.tried(would.tier, blocked_too=True) if would.tier else []
             first = session.get(Provider, found[0][0].provider_id) if found else would.provider
         return self._paid_switch(role, first, provider)

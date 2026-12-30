@@ -37,8 +37,9 @@ KIND = re.compile(r"\|\s*kind\s*:\s*[*`]*(\w+)", re.IGNORECASE)
 BULLET = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
 
 
-# A finding that says a test or command fails is blocking, whatever it is marked - so is
-# one of kind security (the coordinator's word).
+# A finding of kind test that says one fails is blocking, whatever it is marked - so is one of kind
+# security. Of any other kind its mark holds: every remark on the wording of an "error message"
+# was made blocking by that word. (A failed run is held besides: `_failing_held`.)
 # shortcut: by its words ("fails", "error", "exit code 1", "hata"), not a command's exit code
 # on record: which command is "the tests" is not known, and a grep with no match exits 1 (as
 # a recipe step's check once said); "could fail on x" is blocking too - the safe way round.
@@ -209,11 +210,16 @@ def _sections(state: str) -> dict[str, list[str]]:
     return found
 
 
+def _always(kind: str, what: str) -> bool:
+    """Whether a finding is blocking whatever it is marked (`FAILS`)."""
+    return kind == "security" or kind == "test" and bool(FAILS.search(what))
+
+
 def _handed_findings(
     given: dict, roles: list[str], agents: dict[str, str] | None = None
 ) -> tuple[list[dict], list[str]]:
     """What a report handed back in REPORT_SCHEMA says, read from its fields, not its words:
-    its findings (as `_findings` gives them: one of kind security, or one that says a failure,
+    its findings (as `_findings` gives them: one of kind security, or a test's that says a failure,
     is blocking whatever it is marked), and what was failing before. Findings it wrote in its
     words all the same, with none in `findings`, are read from there as from any report: fail
     closed."""
@@ -222,7 +228,7 @@ def _handed_findings(
             "what": " ".join(f["what"].split())[:MAX_WHAT],
             "kind": f["kind"],
             "role": _role_named(f["role"], roles, agents or {}),
-            "blocking": f["blocking"] or f["kind"] == "security" or bool(FAILS.search(f["what"])),
+            "blocking": f["blocking"] or _always(f["kind"], f["what"]),
         }
         for f in given["findings"]
         if f["what"].strip()
@@ -346,9 +352,8 @@ def _findings_read(
                     # (Unmarked is blocking. A suggestion
                     # is said in the last field only; `blocking` anywhere in the line wins.)
                     "blocking": line.rsplit("|", 1)[-1].strip(" *`.").casefold() != "suggestion"
-                    or kind == "security"
                     or bool(re.search(r"\bblocking\b", line, re.IGNORECASE))
-                    or bool(FAILS.search(what)),
+                    or _always(kind, what),
                 }
             )
         if len(found) == MAX_FINDINGS:
