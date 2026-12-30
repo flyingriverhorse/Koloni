@@ -91,6 +91,7 @@ How to write an entry (every release looks the same):
 ### Removed
 
 - **Project page**: **Measure command** is gone. What is measured is said with each `/best`, and the Orchestrator picks the command; name one in your message to have it used. A command you had set is no longer run.
+- **Memory** › Sources: **Breaking:** **This project's code** and **Scan the code** are gone. Agents hardly looked at the scan, and answered as well without it. A project you had scanned no longer shows it, and its agents are told nothing of it. Its files are still in the project's `.koloni/knowledge/code/` folder: you can delete that folder. Documents, folders, websites and repositories are learned as before, and a learned repository's code can still be looked up. To have a model learn the project itself, write `docs/`, another folder or `.` for all of it, or ask for it in the chat ([docs](docs/knowledge.md#this-project)).
 - **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the Orchestrator, which passes it on ([docs](docs/use/chat-and-canvas.md#the-chat)).
 - **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](docs/reference/upgrade-notes.md#025)).
 - **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](docs/use/decisions.md#ok-and-change)).
@@ -98,6 +99,10 @@ How to write an entry (every release looks the same):
 - **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
 - **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
 - **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
+
+### Security
+
+- **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](docs/tools/built-in.md#browser)).
 
 ## [0.2.4] - 2026-12-29
 

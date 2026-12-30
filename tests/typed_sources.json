@@ -1,5 +1,6 @@
 [
   ["docs.stripe.com/api", "site"],
+  [".", "file"],
   ["https://mlflow.org/docs/latest/", "site"],
   ["örnek.com", "site"],
   ["пример.рф/docs", "site"],
@@ -34,7 +35,6 @@
   ["  kargo kuralları 2.0 ", "topic"],
   ["CI/CD for small teams", "topic"],
   ["量子计算", "topic"],
-  ["Code:", "code"],
   ["Notes:", null],
   ["koloni-guide:", "guide"]
 ]

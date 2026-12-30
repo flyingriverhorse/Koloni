@@ -3,7 +3,7 @@ import { errorText } from '../api/client'
 import type { KnowledgeState } from '../api/types'
 import { Markdown } from '../chat/Markdown'
 
-/** Who answers, said before it is asked (B-372); a scan of the code answers with no model. */
+/** Who answers, said before it is asked (B-372). */
 function whoAnswers({ answers_refused, answers_on, per_token }: KnowledgeState, question: string): string | null {
   if (answers_refused) return `No model can answer it: ${answers_refused}`
   if (!question.trim() || !answers_on) return null

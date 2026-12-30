@@ -110,8 +110,7 @@ Removing never deletes a record: it stays in **History**. There is no button tha
    Each is told how many more there are.
 2. **Found when asked.** With **Recall** an agent opens what was tried behind a sentence and which others it is connected
    to, and finds older ones, earlier messages and the memory of linked projects. When the Orchestrator does, the chat says **From memory: …**, and
-   **See** shows what it read. Recall also searches the pages of everything under **Sources**. Once the project's code is
-   scanned there, it says where a name written in backticks is defined and who calls it.
+   **See** shows what it read. Recall also searches the pages of everything under **Sources**.
 3. **Sources.** Every agent is told which documents and repositories the project has learned, and where their guides are
    ([Knowledge](knowledge.md)).
 

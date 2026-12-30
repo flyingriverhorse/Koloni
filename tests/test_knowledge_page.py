@@ -640,3 +640,25 @@ def test_a_pages_title_is_its_first_words_and_a_long_run_of_marks_is_read_at_onc
     begun = time.perf_counter()
     assert (title("a" + "#" * 16_384 + "!") or "").startswith("a#")
     assert time.perf_counter() - begun < 0.2  # (0.5 s and four times that at twice the length)
+
+
+def test_a_learning_that_ends_as_the_page_reads_it_is_never_over_with_nothing_learned(
+    monkeypatch, project_dir
+):
+    """Windows CI: the page's poll read learned.json before the learning wrote it, then found it
+    over - `learned` None, `failed` None. The page says it is still learning, and looks again."""
+    from app.api import knowledge_page
+    from app.memory import knowledge
+
+    root, known = str(project_dir), {"topic": "Docs", "sources": ["docs"]}
+    read = knowledge.learned
+
+    def ends_meanwhile(*args):
+        found = read(*args)
+        knowledge.end(root, known)
+        return found
+
+    monkeypatch.setattr(knowledge, "learned", ends_meanwhile)
+    knowledge.begin(root, known)
+    first = knowledge_page.state(root, known)
+    assert first.learning and first.learned is None, first
