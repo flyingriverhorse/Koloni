@@ -312,13 +312,14 @@ def _shorter(
     facts: Sequence[tuple[str, str]],
     files: Sequence[risk_judge.Shown],
 ) -> tuple[str, Sequence[tuple[str, str]]]:
-    """`_asked` of a line longer than SHORT_CHARS cut there, and the facts as they then are; "" for
-    a line no longer."""
+    """`_asked` of a line longer than SHORT_CHARS cut there, and the facts as they then are (what
+    KOLONİ did not read of it is not shown either: `CUT` alone says so); "" for a line no longer."""
     most = risk_judge.SHORT_CHARS
     if len(command) <= most:
         return "", facts
     cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
-    less = [cut, *(one for one in facts if one[0] != "cut")]
+    told = command_facts.too_long(command)
+    less = [cut, *(one for one in facts if one[0] != "cut" and tuple(one) not in told)]
     return _asked(said, command, most, cwd, by, seen, less, files), less
 
 

@@ -877,18 +877,17 @@ def _address_set(line: str, one: str, before: str) -> str:
 
 
 def _asked(fetch: str, known: str) -> Iterator[tuple[int, int]]:
-    """Where a fetch's own addresses (`known`) stand in it: before its first `|` or `&`, and never
-    the value of an option that may name a file (`_TAKES_NO_FILE`), or of a variable that may hold
-    one."""
+    """Where a fetch's own addresses (`known`) stand in it: before its first `|`, `&`, `<` or `>`,
+    and right after the fetch's name or an option that names no file (`_TAKES_NO_FILE`)."""
     address = re.compile(rf"[\"'](?:{known})(?=[/?\"'])[^\s|<>]*")
-    stage = re.split(r"[|&]", hidden(fetch))[0]
-    stage = fetch[: len(stage)]
+    # (a `<` or `>` in quotes ends it too: no more is let off)
+    stage = fetch[: len(re.split(r"[|&<>]", hidden(fetch))[0])]
     for found in QUOTED.finditer(stage):
         start, end = found.span()
         if not address.fullmatch(found[0]) or not (stage[start - 1] + stage[end:][:1]).isspace():
             continue
         before = stage[:start].split()[-1].strip("\"'")
-        if not before.startswith(("-", "$")) or _TAKES_NO_FILE.fullmatch(before):
+        if _FETCH.fullmatch(stage[:start].rstrip() + " ") or _TAKES_NO_FILE.fullmatch(before):
             yield start, end
 
 

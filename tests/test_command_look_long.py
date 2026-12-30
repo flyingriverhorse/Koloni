@@ -77,4 +77,6 @@ def test_a_judge_that_gives_no_verdict_on_the_long_one_is_asked_of_a_cut_one(
     cut = risk_judge.CUT.format(length=len(line), most=4000)
     assert "THE END" in whole and cut not in whole
     assert "THE END" not in short and f"- {cut}" in short and risk_judge.GUIDANCE["cut"] in short
+    # (what the shorter one does not show is not said to be shown)
+    assert "as it is shown" in whole and "as it is shown" not in short
     assert row["status"] == "refused" and cut in row["judged"]["facts"] and not executor.started
