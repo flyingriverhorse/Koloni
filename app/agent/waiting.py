@@ -260,9 +260,18 @@ def tell_shut(files: list[dict]) -> list[str]:
     return [TELL_SHUT.format(files=paths_said(shut))] if shut else []
 
 
+def lost_with(tree: Path) -> str | None:
+    """What a merged, or sent, branch's worktree holds that would go with it: `git.unsaved`, or a
+    repository inside with files in it, of whose own edits git says nothing (`_unsaved_names`).
+    None: nothing but commits and what git ignores - or no worktree at all (C18's). Blocking."""
+    if not tree.exists():
+        return None
+    return git.unsaved(tree) or ", ".join(_unsaved_names(tree)) or None
+
+
 def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:
     """A merged, or sent, card's note of its worktree, kept for what git did not commit (`holds`:
-    `git.unsaved`), with those files by name - one that holds a secret by none; [] where nothing
+    `lost_with`), with those files by name - one that holds a secret by none; [] where nothing
     keeps it. Of `files`, one that waited to be opened (`copies.SHUT`) says that it stayed out:
     nothing looks at it again. Blocking."""
     for one in files.values():

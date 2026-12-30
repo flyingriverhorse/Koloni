@@ -181,6 +181,36 @@ def test_a_rebuilt_tracked_folder_goes_in_whole(make_client, wait_run, shop):
     assert "worktree is kept" in said and all((root / one).exists() for one in stay), said
 
 
+def test_what_git_ignores_keeps_no_worktree(make_client, wait_run, shop):
+    rules(shop, "target/", "__pycache__/", ".pytest_cache/")
+    coder = [makes(["target/a.exe", "__pycache__/x.pyc", ".pytest_cache/v"])]
+    _client, card, said, root = merged(make_client, wait_run, shop, coder)
+    assert not root.exists() and card["commit"]["notes"] is None and "is kept" not in said, said
+
+
+def test_edits_in_a_repository_inside_outlive_the_merge(make_client, wait_run, shop):
+    """A submodule set up in the worktree is one entry to git, and what is edited in it is in no
+    commit: KOLONİ's own fails on it, and the user puts in what the agent committed."""
+    head = git(shop, "rev-parse", "HEAD").strip()
+    git(shop, "update-index", "--add", "--cacheinfo", f"160000,{head},sub")
+    git(shop, "commit", "-qm", "sub")
+    write = "import pathlib as p; p.Path('sub/lines.txt').write_text('edited')"
+    coder = [step(edit("two", "TWO-agent")), runs("git commit -qam mine", "m")]
+    coder += [runs("git clone -q . sub", "c"), runs(f"git -C sub checkout -q {head}", "h")]
+    coder += [runs(f'python -c "{write}"', "w"), text("Done.")]
+    client, cid, _run = ran(make_client, wait_run, shop, coder, lead=[opens(), text("done")])
+    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    root = tree(client)[0]
+    assert waiting._unsaved_names(root) == ["sub"] and app_git.unsaved(root) is None
+    done = client.post(f"/api/merges/{card['id']}/approve")
+    assert done.status_code == 200, done.text
+    assert "TWO-agent" in git(shop, "show", "HEAD:lines.txt")
+    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert (root / "sub" / "lines.txt").read_text(encoding="utf-8") == "edited"
+    note = f"kept in {root}: it holds what the merge did not take (sub)"
+    assert card["status"] == "applied" and note in card["commit"]["notes"][-1], card["commit"]
+
+
 @pytest.mark.parametrize("own", ["ignored", "committed"])
 def test_an_ignored_file_the_project_has_too_holds_nothing(make_client, wait_run, shop, own):
     """K325: a project built once, and its agent's own build of it: git ignores both, so nothing is

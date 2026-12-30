@@ -295,7 +295,8 @@ The Orchestrator can do it too, on its own judgement: its `take_in` is told of t
       stays in the worktree.
     - **You deleted the worktree by hand**: the card stays while git has the branch, and **Put it in** merges the branch. If you
       deleted the branch too, the card closes and says so.
-    - **The merge did not take everything**: the worktree stays, and the card says where.
+    - **The merge did not take everything**: the worktree stays, and the card says where. So it does where a git repository
+      inside it, such as a submodule, has files in it: git does not say what was edited there.
     - **Throw it away finds files the card does not show**: it says so, and your next press deletes what it shows.
     - **The Orchestrator sent the same agent on while its card waited**: a second card comes for the same work. Deciding one
       closes the other.
