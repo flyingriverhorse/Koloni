@@ -1,6 +1,6 @@
 """What an agent's git has in a folder no copy holds (`dist`, `build`: `copies.BUILT`) goes in with
-its work (K315): `git add -f` said that it is work. And a merged branch's worktree kept for what the
-merge did not take goes at a start, once the project has that.
+its work (K315): `git add -f` said that it is work. What git ignores of it holds nothing back
+(K325), and a repository inside its worktree runs nothing (K323).
 
 Whole turns on the scripted model, on real git."""
 
@@ -8,10 +8,9 @@ import pytest
 from sqlalchemy import select
 
 from app import git as app_git
-from app.agent import recover_copies
-from app.agent.merge import _over_since
+from app.agent import recover_copies, waiting
 from app.agent.words import SECRET_IN_COPY
-from app.db.models import Merge
+from app.db.models import Conversation, now
 from app.workspace import copies
 from tests.judged_helpers import judge_first  # noqa: F401  (a fixture)
 from tests.test_bring_files import (
@@ -116,7 +115,6 @@ def test_a_look_at_built_files_runs_no_program_of_the_agents(tmp_path, shop):
     (copy.root / "dist" / "b.js").write_text("y\n", encoding="utf-8")
     assert copy.start
     assert app_git.built_since(copy.root, copy.start[1]) == ["dist/b.js", "dist/inner"]
-    assert not _over_since(shop, copy.root)
     assert not (tmp_path / "MARKER").exists()
     git(copy.root, "diff", "--name-only")  # (what a plain look would have run)
     assert (tmp_path / "MARKER").exists()
@@ -133,22 +131,103 @@ def test_a_secret_in_a_built_file_is_held_back(make_client, wait_run, shop, judg
     assert git(shop, "ls-files", "dist") == "" and (root / "dist/a.js").exists()
 
 
-def test_a_kept_worktree_goes_once_the_project_has_its_files(make_client, wait_run, shop):
+@pytest.mark.parametrize("deleted", ["project", "chat"])
+def test_a_kept_worktree_outlives_its_project_and_its_chat(make_client, wait_run, shop, deleted):
     client, _card, said, root = merged(make_client, wait_run, shop, [makes(["dist/a.js"])])
-    assert "it holds what the merge did not take (dist/a.js)" in said, said
-    held, app = root.parent, client.app.state
+    assert f"kept in {root}: it holds what the merge did not take (dist/a.js)" in said, said
+    if deleted == "project":
+        (one,) = client.get("/api/projects").json()
+        assert client.delete(f"/api/projects/{one['id']}").status_code < 300
+    else:
+        with client.app.state.session_factory() as session:
+            chat = session.scalars(select(Conversation)).one()
+            chat.archived_at, cid = now(), chat.id
+            session.commit()
+        gone = client.post("/api/conversations/delete", json={"ids": [cid]})
+        assert gone.status_code < 300, gone.text
+        recover_copies(client.app.state.session_factory, client.app.state.settings.runtime_root)
+    assert (root / "dist" / "a.js").read_text(encoding="utf-8") == "x"
 
-    def starts():
-        recover_copies(app.session_factory, app.settings.runtime_root)
-        with app.session_factory() as session:
-            assert session.scalars(select(Merge.status)).all() == ["applied"]  # (no card again)
-        return root.exists()
 
-    # (its note stays with it: what it holds is known)
-    assert starts() and (held / copies.BASE_FILE).exists()
-    (shop / "dist").mkdir()
-    (shop / "dist" / "a.js").write_text("the user's", encoding="utf-8")
-    assert starts() and (root / "dist" / "a.js").exists()
-    (shop / "dist" / "a.js").write_text("x", encoding="utf-8")
-    assert not starts() and not held.exists()
-    assert "koloni/" not in git(shop, "branch", "--list")
+def test_a_rebuilt_tracked_folder_goes_in_whole(make_client, wait_run, shop):
+    """Its new names too, which nobody added: without them its page is broken. Not in a build
+    folder git has nothing of, nor one git ignores, a dependency's or a cache."""
+    (shop / "web" / "dist").mkdir(parents=True)
+    (shop / "web" / "dist" / "index.html").write_text("app.111.js", encoding="utf-8")
+    (shop / "web" / "dist" / "app.111.js").write_text("old", encoding="utf-8")
+    (shop / ".gitignore").write_text(".env\n*.map\n", encoding="utf-8")
+    git(shop, "add", "-A")
+    git(shop, "commit", "-qm", "dist")
+    build = "import pathlib as p; d = p.Path('web/dist'); (d / 'app.111.js').unlink(); "
+    build += "(d / 'index.html').write_text('app.222.js')"
+    new = ["web/dist/app.222.js", "web/dist/app.222.js.map", "web/dist/node_modules/x/y.js"]
+    coder = [runs(f'python -c "{build}"', "b"), makes([*new, "build/other.js"])]
+    _client, _card, said, _root = merged(make_client, wait_run, shop, coder)
+    assert git(shop, "ls-files", "web").split() == ["web/dist/app.222.js", "web/dist/index.html"]
+    assert (shop / "web/dist/index.html").read_text(encoding="utf-8") == "app.222.js"
+    assert (shop / "web/dist/app.222.js").exists() and not (shop / "build").exists(), said
+
+
+@pytest.mark.parametrize("own", ["ignored", "committed"])
+def test_an_ignored_file_the_project_has_too_holds_nothing(make_client, wait_run, shop, own):
+    """K325: a project built once, and its agent's own build of it: git ignores both, so nothing is
+    written over. One its agent committed by force would be: held, as before."""
+    (shop / ".gitignore").write_text(".env\ntarget/\n", encoding="utf-8")
+    git(shop, "commit", "-qam", "rules")
+    exe = "target/debug/link-shortener.exe"
+    (shop / exe).parent.mkdir(parents=True)
+    (shop / exe).write_text("the user's", encoding="utf-8")
+    coder = [makes([exe])]
+    if own == "committed":
+        coder += [runs(f"git add -f {exe}", "g"), runs("git commit -qm built", "c")]
+    status = "applied" if own == "ignored" else "kept"
+    _client, card, said, _root = merged(make_client, wait_run, shop, coder, status=status)
+    if own == "committed":
+        assert "the project's own file there" in said and exe in said, said
+    else:
+        assert [one["path"] for one in card["files"]] == ["lines.txt"], said
+        assert "TWO-agent" in (shop / "lines.txt").read_text()
+        assert said.startswith("MERGED ") and "worktree is kept" not in said, said
+    assert (shop / exe).read_text(encoding="utf-8") == "the user's"
+
+
+LOOKS = {
+    "unsaved": lambda copy, _hooks: waiting._unsaved_names(copy.root),
+    "merge_in": lambda copy, hooks: app_git.merge_in(copy.root, copy.branch, "main", hooks),
+    "commit": lambda copy, hooks: app_git.commit_branch(
+        copy.root, copy.branch, ["lines.txt", "sub"], "m", hooks
+    ),
+}
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_repository_inside_runs_nothing_and_counts_as_unsaved(tmp_path, shop, look):
+    """K323: git's status of a repository inside runs the filter its own config names."""
+    copy = copies.make_branch(shop, tmp_path / "runtime", "a1", "x")
+    inner, mark = copy.root / "sub", tmp_path / "MARKER"
+    inner.mkdir()
+    who = ("-c", "user.name=a", "-c", "user.email=a@example.invalid")
+    (inner / ".gitattributes").write_text("*.js filter=in\n", encoding="utf-8")
+    (inner / "a.js").write_text("x\n", encoding="utf-8")
+    git(inner, "init", "-q")
+    git(inner, "add", "-A")
+    git(inner, *who, "commit", "-qm", "x")
+    git(copy.root, "add", "sub")
+    git(copy.root, *who, "commit", "-qm", "sub")
+    git(inner, "config", "filter.in.clean", f"echo x > {mark.as_posix()}")
+    (inner / "a.js").write_text("y\n", encoding="utf-8")  # (of the same size)
+    (copy.root / "lines.txt").write_text("mine\n", encoding="utf-8") if look == "commit" else None
+    LOOKS[look](copy, tmp_path / "no-hooks")
+    assert not mark.exists()
+    # (its edit is in no commit: a discard keeps the folder)
+    assert waiting._unsaved_names(copy.root) == ["sub"] and not mark.exists()
+    git(copy.root, "status")  # (what a plain look would have run)
+    assert mark.exists()
+
+
+def test_a_submodule_nobody_set_up_is_nothing_unsaved(tmp_path, shop):
+    head = git(shop, "rev-parse", "HEAD")
+    git(shop, "update-index", "--add", "--cacheinfo", f"160000,{head},sub")
+    git(shop, "commit", "-qm", "sub")
+    copy = copies.make_branch(shop, tmp_path / "runtime", "a1", "x")
+    assert waiting._unsaved_names(copy.root) == []
