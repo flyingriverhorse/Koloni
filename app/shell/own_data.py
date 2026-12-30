@@ -820,9 +820,15 @@ _BUILT_SHUT = [
     )
 ]
 _CODE_SHUT = re.compile(rf"(?i)[\"'\\/]{_SHUT_NAMES}")
+# What only writes to a file the text it is handed by a pipe.
+_KEEPERS = r"(?:set-content|add-content|out-file|sc|ac)(?![\w-])"
 # A PowerShell literal here-string written to a file: text, whatever it speaks of.
-_WRITTEN = re.compile(
-    r"(?is)@'\r?\n.*?\n'@(?=\s*\|\s*(?:set-content|add-content|out-file|sc|ac)\b)"
+_WRITTEN = re.compile(rf"(?is)@'\r?\n.*?\n'@(?=\s*\|\s*{_KEEPERS})")
+# For the looks for a stop, a here-string or a quoted text piped into one of them, or into a `tee`
+# (what stands after that is read on): `without_written`.
+_PIPED_TO_FILE = re.compile(
+    r"(?i)(?:(?P<here>\n['\"]@)|(?P<lead>^|[;\n])[ \t]*(?P<text>\"[^\"\n]*\"|'[^'\n]*'))"
+    rf"[ \t]*\|[ \t]*(?:{_KEEPERS}|tee(?:-object)?(?![\w-]))"
 )
 # What keeps a here-document as text: a file, a message. Not `git apply`: it writes.
 _KEEPS_TEXT = re.compile(r"\s*(?:cat|tee|gh|git\s+(?:commit|tag|notes))\s")
@@ -951,7 +957,16 @@ def without_written(line: str, root: Path | None) -> str:
     read, as in `node -e`); a body a shell runs, or may later in the line, or that is not read
     surely stays (`_written_later`).
     shortcut: a file handed on by its name to what is no shell there (`make -f x`, `find -exec`,
-    `fish x`) is the judge's; a here-string (`Set-Content x.mjs @'...'@`) is read as before."""
+    `fish x`) is the judge's. A here-string piped into what writes it is read as one sent there by
+    `>`, a quoted text as one an `echo` sends there (K345: no line that may run it later)."""
+    runs = _TAKES_UP.search(bare := QUOTED.sub("", line)) or _RUNS_TEXT.search(bare)
+
+    def sent(found: re.Match[str]) -> str:
+        if found["here"]:
+            return f"{found['here']} > "
+        return found[0] if runs else f"{found['lead']}echo {found['text']} > "
+
+    line = _PIPED_TO_FILE.sub(sent, line)
     own = _from_own(line, root) if root else line
     text = own  # (each such call a variable of its length: the quotes' readings follow none)
     while (less := _PLACE_CALL.sub(lambda one: "$" + "_" * (len(one[0]) - 1), text)) != text:
@@ -1119,7 +1134,6 @@ def _looks(part: str) -> bool:
 # A PowerShell literal here-string (`@'...'@`), what takes one as a file's text right before it (or
 # before the variable it was set to) or by a pipe, and what may run a text or the file it is in.
 _HERE_TEXT = re.compile(r"(?s)@'\r?\n.*?\n'@")
-_KEEPERS = r"(?:set-content|add-content|out-file|sc|ac)(?![\w-])"
 _KEPT_BY = re.compile(
     r"(?i)(?:\[(?:system\.)?io\.file\]::(?:write|append)alltext\([^;\n]{0,400},"
     rf"|(?<![\w.-]){_KEEPERS}[^;|\n]{{0,400}})\s*\"?$"

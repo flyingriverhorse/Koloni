@@ -110,3 +110,76 @@ def test_a_long_text_is_read_as_one(cwd):
         f"cat > run.sh <<'E'\npkill python\nE\n{big}\nsh run.sh",
     ):
         assert command_facts.limit_at(run, cwd) == command_facts.STOPS_KOLONI
+
+
+# --- a text piped into what only writes it (K345) ----------------------------------------------
+
+KILLS = "const p = spawn('node', ['s.js']);\np.kill();"
+WRITERS = [
+    "{} | Set-Content x.mjs",
+    "{} | Set-Content -Path x.mjs -Encoding UTF8; node x.mjs",
+    "{} | Out-File x.mjs",
+    "{} | Add-Content x.mjs",
+    "{} | Tee-Object -FilePath x.mjs",
+    "{} | tee x.mjs",
+    "git status; {} |sc x.mjs",
+    "{} | ac x.mjs",
+]
+
+
+@pytest.mark.parametrize("line", WRITERS)
+@pytest.mark.parametrize(
+    "text", [f"@'\n{KILLS}\n'@", f'@"\n{KILLS}\n"@', "'p.kill()'", '"p.kill()"']
+)
+def test_a_text_piped_into_what_writes_it_is_no_stop(line, text):
+    assert command_facts.limit_at(line.replace("{}", text), ".") == ""
+
+
+@pytest.mark.parametrize("text", [f"@'\n{KILLS}\n'@", "'p.kill()'"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "{} | node -",
+        "{} | python -",
+        "{} | iex",
+        "{} | pwsh -",
+        "{} | Tee-Object x.mjs | iex",
+        "{} | Tee-Object x.mjs | node -",
+        "{} | Set-Content x -PassThru | iex",
+        "{} | tee >(bash)",
+        "{} | Set-Content x.mjs; Stop-Process -Name python",
+        "{} | Set-Content x.ps1; powershell -File x.ps1",
+        "{} | Set-Content x; iex (gc x -raw)",
+        "Stop-Process -Name python; {} | Set-Content x",
+        "pkill python {} | tee x",
+    ],
+)
+def test_one_that_goes_on_to_what_runs_it_is_read_as_before(line, text):
+    assert command_facts.limit_at(line.replace("{}", text), ".") == command_facts.STOPS_KOLONI
+
+
+HERE_TEXTS = [
+    *(f"@'\n{one}\n'@" for one in (*STOPS.values(), KILLS)),
+    *(f'@"\n{one}\n"@' for one in (KILLS, "$(Stop-Process -Name python)", "`$x; pkill python")),
+]
+
+
+# (told by number: one holds this process's own id)
+@pytest.mark.parametrize("text", HERE_TEXTS, ids=range(len(HERE_TEXTS)))
+@pytest.mark.parametrize(
+    "then", ["", "; .\\x.ps1", "; bash x.ps1", "; & $p", "; $c = gc x.ps1; iex $c"]
+)
+def test_a_here_string_is_held_by_a_pipe_as_by_a_redirection(text, then):
+    piped, sent = (f"{text} {by} x.ps1{then}" for by in ("| Set-Content", ">"))
+    assert command_facts.limit_at(piped, ".") == command_facts.limit_at(sent, ".")
+
+
+def test_what_a_quoted_text_runs_is_still_read():
+    for line in (
+        '"$(Stop-Process -Name python)" | Set-Content x',
+        "Stop-Process -Name 'python' | Set-Content x",
+        "'a' | Set-Content x; pkill python",
+        "'p.kill()' | Set-Content x.ps1; ./x.ps1",
+        "'p.kill()' | sc x; bash x",
+    ):
+        assert command_facts.limit_at(line, ".") == command_facts.STOPS_KOLONI, line
