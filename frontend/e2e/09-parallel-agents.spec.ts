@@ -35,6 +35,6 @@ test('with one agent at a time the second waits for a free slot', async ({ page 
   await expect(chat.getByRole('button', { name: /Reviewer 2.*Review check\.py slowly/ })).toContainText(
     'waiting for its turn',
   )
-  await expect(page.getByText('Waiting for a slot', { exact: true })).toBeVisible()
+  await expect(page.getByText('Waiting for its turn', { exact: true })).toBeVisible()
   await expect(chat.getByText('Both reviewers are done.')).toBeVisible({ timeout: 20_000 })
 })
