@@ -976,7 +976,7 @@ def test_but_with_anything_beside_it_or_no_file_found_it_is_told(
 
 @needs_git
 @pytest.mark.parametrize(
-    "body", [b"echo 1\n" * 1000, b"echo 1\0\n", None], ids=["cut", "binary", "not shown"]
+    "body", [b"echo 1\n" * 3000, b"echo 1\0\n", None], ids=["cut", "binary", "not shown"]
 )
 def test_nor_where_the_judge_does_not_see_all_of_it(judging, wait_run, own_git, body):  # noqa: F811
     (own_git / "x.sh").write_bytes(body or b"echo 1\n")

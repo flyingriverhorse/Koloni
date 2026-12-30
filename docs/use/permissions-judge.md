@@ -31,7 +31,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - the same agent's last 8 steps in this answer, each cut to 300 characters, and for a command up to 4 older ones with the
   name of a file or folder in them that it names by a path (`tmp/serve.py`), and how many more there are. A step that only read is left out where another names it. They show what
   the agent did, such as making the file or downloading it, and give no permission. A step that failed says so,
-- the first 4 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
+- the first 16 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, one git has in the project, or that of your
   [measure](candidates.md). One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just
   that text in this answer. Any other, such as one that was downloaded, is not shown. On a line of several commands
@@ -40,9 +40,9 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   could not read. One that another part may change, or run otherwise, is marked
   so, and the judge weighs it: `tsc; node x.js`, `git switch dev; node x.js`, `CI=1 ./x.sh`. After a `cd` KOLONİ cannot
   tell which file runs, and shows none. It shows none either where two files may be the one (`.\y` with `y.cmd` and
-  `y.bat`), or by a name a shell may read otherwise (``ev`il.py``, `x*.py`). Where only the first 4 KB are shown, the
-  judge is told that the rest is not known. A line that only hands a shell such a file (`cmd /c .\x.bat`,
-  `bash -c ./x.sh`), all of it shown, is not called unreadable. A script an agent opens on your computer is shown the
+  `y.bat`), or by a name a shell may read otherwise (``ev`il.py``, `x*.py`). Where a script is longer, the judge is
+  told that the rest is not known. A judge that gives no answer is asked again with the first 4 KB of each script. A
+  line that only hands a shell such a file (`cmd /c .\x.bat`, `bash -c ./x.sh`), all of it shown, is not called unreadable. A script an agent opens on your computer is shown the
   same way; a picture or a document it opens is not.
 
 Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
@@ -153,7 +153,7 @@ Stopping only an agent that works on after its answer leaves your message's word
   `npm run <script>` is ordinary work and not judged, unless an agent wrote its `package.json`.
 - **A key written in a script reaches the judge's provider** with the script's text, where KOLONİ does not know the
   value as a secret.
-- **A script is read only in part**: its first 4 KB, not what it imports, not a tool an agent changed but did not write,
+- **A script is read only in part**: its first 16 KB, not what it imports, not a tool an agent changed but did not write,
   not a new file an agent made by copying (`cp x.txt x.py`). Of a script git has that an agent changed by a command the
   judge sees the text, but not that an agent changed it. An ordinary `pytest -q` runs an agent's test and settings code
   with no judge.

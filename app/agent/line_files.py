@@ -18,8 +18,9 @@ from app import git
 from app.agent.ctx import Ctx
 from app.checked import ledger, proof
 from app.db.models import Conversation, FileChange, Run, ToolCall
-from app.judge import risk_judge
+from app.judge import LONE, risk_judge
 from app.judge.outside_read import TEMP_NAMES
+from app.llm import raw
 from app.shell import command_facts, commands, planted
 from app.shell.commands import (
     _INTERPRETER,
@@ -421,7 +422,7 @@ def _not_as_shown(file: risk_judge.Shown, shell: str) -> bool:
     Windows' own `powershell` (`pwsh` reads UTF-8): it goes byte by byte, where half of an `Ó` is a
     curly quote that ends a string."""
     unsaid = not (file.text.isascii() or file.text.startswith("\ufeff"))
-    odd = "\0" in file.text or "\ufffd" in file.text
+    odd = "\0" in file.text or "\ufffd" in file.text or bool(LONE.search(file.text))
     odd = odd or unsaid and shell == "powershell" and file.path.lower().endswith(".ps1")
     return bool(file.left or file.may_change or odd)
 
@@ -586,11 +587,14 @@ def _digest(path: Path) -> str:
 
 
 def _program_read(path: Path, root: Path) -> tuple[tuple[str, str, int], str]:
-    """A program a line runs: its path from `root`, the text of its first PROGRAM_BYTES and the
-    bytes left - and the digest of all of it, which the line's key holds (a change past what is
-    shown is a change too, and so is one no write on record made).
+    """A program a line runs: its path from `root`, the text of its first PROGRAM_BYTES (a byte that
+    is no UTF-8 a lone surrogate, so that it can be cut again by its bytes) and the bytes left - and
+    the digest of all of it, which the line's key holds (a change past what is shown is a change
+    too, and so is one no write on record made).
     shortcut: the whole file hashed at each judged command; cap it if a big one slows a turn."""
+    most = risk_judge.PROGRAM_BYTES
     with path.open("rb") as file:
-        head = file.read(risk_judge.PROGRAM_BYTES)
-    left = max(0, path.stat().st_size - len(head))
-    return (_said(root, path), head.decode("utf-8", "replace"), left), _digest(path)
+        read = file.read(2 * most)  # (past the cut: a secret across it is found whole)
+    left = max(0, path.stat().st_size - min(len(read), most))
+    text = raw.first_bytes(read, most).decode("utf-8", "surrogateescape")
+    return (_said(root, path), text, left), _digest(path)

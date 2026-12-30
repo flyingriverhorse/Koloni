@@ -316,7 +316,7 @@ def test_the_judge_reads_the_agents_program_cut_and_its_actions_not_its_words_no
     # (0.1.10, as Claude Code's auto mode: the user's words and the agent's actions - its tool
     # calls by name and arguments -, never what a tool gave back: a file it read, a command's output)
     (project_dir / "notes.md").write_text("FILE-TEXT-7731\n", encoding="utf-8")
-    program = "print(1)\n" + "#" * 5000 + "\nTAIL-7731\n"
+    program = "print(1)\n" + "#" * risk_judge.PROGRAM_BYTES + "\nTAIL-7731\n"
     client, _lead, judge, _executor = judging(
         [
             step(call("read_file", {"path": "notes.md"}, "r1")),

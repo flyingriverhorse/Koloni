@@ -143,6 +143,19 @@ def hidden(text: str, also: Iterable[str] = ()) -> str:
     return hide(text, [*also, *_known()])
 
 
+def first_bytes(data: bytes, most: int) -> bytes:
+    """The first `most` bytes of a text (UTF-8), nothing left in sight of a secret KOLONİ knows that
+    lies across the cut: `hidden` would not know its half."""
+    secrets, at = [one.encode("utf-8", "surrogatepass") for one in _known()], most
+    while across := [
+        found
+        for one in secrets
+        if (found := data.find(one, max(0, at - len(one) + 1), at + len(one) - 1)) >= 0
+    ]:
+        at = min(across)  # (another may lie across this one's start)
+    return data[:at] + (HIDDEN.encode() if at < most else b"")
+
+
 @contextlib.contextmanager
 def of(agent_id: str | None) -> Generator[None]:
     """While this lasts, what a CLI writes in this task, and in the tasks started from it, is that

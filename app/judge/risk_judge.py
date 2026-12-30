@@ -52,8 +52,11 @@ MOST_COMMAND_CHARS = 16_000
 # ...and shown cut here to a judge that gave no verdict on the longer text (`_judge_twice`): one of
 # a small window fails on it, and the line would run unseen.
 SHORT_CHARS = 4000
-# Of the program a command runs that an agent wrote, what the judge reads, from its start.
-PROGRAM_BYTES = 4096
+# Of each script a command runs, what the judge reads, from its start (4 KB until 31 Dec 2026: an
+# Orchestrator's own 7 KB script was refused for the part not shown), and what one asked a second,
+# shorter time does.
+PROGRAM_BYTES = 16_384
+SHORT_PROGRAM_BYTES = 4096
 # As Claude Code's auto mode's classifier does: what the same agent did before it in the turn,
 # the judge reads - its tool calls that ended and were not refused, by name and arguments, never
 # what they gave back -, the last EARLIER, oldest first, each cut to EARLIER_CHARS; of each, the
@@ -593,15 +596,16 @@ def prompt(
     program: tuple[str, str, int] | None,
     variant: str = GATE_PROMPT,
     files: Sequence[Shown] = (),
+    first: int = PROGRAM_BYTES,
 ) -> str:
     """The judge's one message: the user's words (`said`, as `judge.said` reads them), then what an
     agent did - its earlier actions (`action`), the program the command runs (`program`: its path,
-    the text of its first PROGRAM_BYTES and the bytes not shown) and the command ({"command",
+    the text of its first bytes and the bytes not shown) and the command ({"command",
     "where", "by"}, "links" where git tracks links in its folder that lead away, "leads" where a
     path it names lands elsewhere through a link: then `LEADS_RISKY` is said too) - each as JSON, so
     that no line of theirs reads as the prompt's. Never what a tool gave back. `variant`: one of
     `PROMPTS` (by default `GATE_PROMPT`). `files`: in `program`'s place, each file of the project's
-    the line's parts run, and whether an agent wrote it."""
+    the line's parts run, and whether an agent wrote it. `first`: how much is shown of one cut."""
     shown = "(none)"
     earlier = [
         _flat(one if len(one) <= EARLIER_CHARS else f"{one[:EARLIER_CHARS]} …cut")
@@ -622,7 +626,7 @@ def prompt(
                     "by": BY_AGENT if one.by_agent else NOT_AGENTS,
                     **({"may_change_before_it_runs": True} if one.may_change else {}),
                     **(
-                        {"not_all": NOT_SHOWN.format(shown=PROGRAM_BYTES, left=one.left)}
+                        {"not_all": NOT_SHOWN.format(shown=first, left=one.left)}
                         if one.left
                         else {}
                     ),

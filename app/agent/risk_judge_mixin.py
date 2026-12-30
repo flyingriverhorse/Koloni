@@ -307,6 +307,7 @@ class _Seen(NamedTuple):
     links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
     made: dict[str, str] = {}  # (the files it deletes that an agent wrote: `made_here.on_record`)
     files: Sequence[tuple[Path, str]] = ()  # (each it is shown of, `_line_files`, and its digest)
+    handed: Sequence[tuple[str, str]] = ()  # (facts left out as all of its file is shown)
 
 
 def _asked(
@@ -318,9 +319,10 @@ def _asked(
     seen: _Seen,
     facts: Sequence[tuple[str, str]],
     files: Sequence[risk_judge.Shown],
+    first: int = risk_judge.PROGRAM_BYTES,
 ) -> str:
-    """The judge's one message of a line (`_risk_asked`), its first `most` characters shown, what
-    it reads masked (`raw.hidden`)."""
+    """The judge's one message of a line (`_risk_asked`), its first `most` characters shown and the
+    `first` bytes of each script (cut so before), what it reads masked (`raw.hidden`)."""
     program, few = seen.program, risk_judge.SHORT_CHARS
     return risk_judge.prompt(
         said,
@@ -335,7 +337,18 @@ def _asked(
         seen.earlier,
         (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
         files=[one._replace(path=raw.hidden(one.path), text=raw.hidden(one.text)) for one in files],
+        first=first,
     )
+
+
+def _cut_again(text: str, left: int) -> tuple[str, int]:
+    """A script's text as the judge is shown it and the bytes left (`_program_read`), cut at
+    SHORT_PROGRAM_BYTES."""
+    data, most = text.encode("utf-8", "surrogateescape"), risk_judge.SHORT_PROGRAM_BYTES
+    size = risk_judge.PROGRAM_BYTES + left if left else len(data)
+    if size <= most:
+        return text, left
+    return raw.first_bytes(data, most).decode("utf-8", "surrogateescape"), size - most
 
 
 def _shorter(
@@ -347,16 +360,28 @@ def _shorter(
     facts: Sequence[tuple[str, str]],
     files: Sequence[risk_judge.Shown],
 ) -> tuple[Callable[[], str] | None, Sequence[tuple[str, str]]]:
-    """What makes `_asked` of a line longer than SHORT_CHARS cut there, and the facts as they then
-    are (what KOLONİ did not read of it is not shown either: `CUT` alone says so); None for a line
-    no longer."""
-    most = risk_judge.SHORT_CHARS
-    if len(command) <= most or any(kind == "text" for kind, _said in facts):
-        return None, facts  # (one a limit holds is read whole, or not run: `_limit_read`)
-    cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
-    told = command_facts.too_long(command)
-    less = [cut, *(one for one in facts if one[0] != "cut" and tuple(one) not in told)]
-    return partial(_asked, said, command, most, cwd, by, seen, less, files), less
+    """What makes `_asked` of a line longer than SHORT_CHARS, or of a script longer than
+    SHORT_PROGRAM_BYTES, cut there, and the facts as they then are (what KOLONİ did not read of the
+    line is not shown either: `CUT` alone says so); None where neither is."""
+    most, less = risk_judge.MOST_COMMAND_CHARS, list(facts)
+    # (a line a limit holds is read whole, or not run: `_limit_read`)
+    if len(command) > risk_judge.SHORT_CHARS and not any(kind == "text" for kind, _said in facts):
+        most = risk_judge.SHORT_CHARS
+        cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
+        told = command_facts.too_long(command)
+        less = [cut, *(one for one in facts if one[0] != "cut" and tuple(one) not in told)]
+    program = (seen.program[0], *_cut_again(*seen.program[1:])) if seen.program else None
+    again = [
+        risk_judge.Shown(one.path, *_cut_again(one.text, one.left), one.by_agent, one.may_change)
+        for one in files
+    ]
+    scripts = program != seen.program or again != list(files)
+    if scripts:
+        less = [*seen.handed, *less]
+    elif most == risk_judge.MOST_COMMAND_CHARS:
+        return None, facts
+    seen, first = seen._replace(program=program), risk_judge.SHORT_PROGRAM_BYTES
+    return partial(_asked, said, command, most, cwd, by, seen, less, again, first), less
 
 
 def _pinned(digest: str, links: str) -> str:
@@ -1032,12 +1057,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return None
         files: list[risk_judge.Shown] = []
         digests: list[tuple[Path, str]] = []
+        handed: list[tuple[str, str]] = []
         if known and not tool and given is None:
             look = partial(self._shown_files, ctx, read, cwd or ".", root, measure, unread)
             files, digests, said = await asyncio.to_thread(
                 _looked, "program", unread, ([], [], []), look
             )
-            facts = without_handed(command, files, [*facts, *said])
+            told = [*facts, *said]
+            facts = without_handed(command, files, told)
+            handed = [one for one in told if one not in facts]
         # (one file, an agent's: shown as it was measured - `risk_judge.prompt`)
         if program and program not in [one[:3] for one in files]:
             files = (
@@ -1096,7 +1124,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return settled
         where = (cwd or ".") if known else None
         seen = _Seen(
-            root, where, path, program, digest, earlier, led, links, made=made, files=digests
+            *(root, where, path, program, digest, earlier, led, links),
+            made=made,
+            files=digests,
+            handed=handed,
         )
         return await self._risk_asked(
             ctx, command, cwd, seen, key, record, facts, listed=listed, harm=harm, files=files
@@ -1295,7 +1326,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are -, what it reads masked (`raw.hidden`), what KOLONİ found in its block
         (`facts`), a line longer than MOST_COMMAND_CHARS shown cut (its `cut` fact says so), and
-        one longer than SHORT_CHARS where it is asked a second time. Where no model can be asked
+        one longer than SHORT_CHARS, or a script than SHORT_PROGRAM_BYTES, where it is asked a
+        second time (`_shorter`). Where no model can be asked
         (`NO_MODEL`) or the turn is past its token limit, it could not look - said once a turn in
         the chat: the line runs, "unasked" (`_unlooked`). Else the judges are asked one by one
         (`_judge_chain`): where every one was refused by its provider for want of room, the line

@@ -325,7 +325,7 @@ role, a project, a setting.
   agent did, never what came back from a file or a page, so text planted there does not reach it that way. The one
   exception is a script git has in your project, or your measure's, that a command runs: its text is shown, marked as
   data.
-- **It reads only part of a program.** It sees the first 4 KB of a script, not what the script imports, not a file made by
+- **It reads only part of a program.** It sees the first 16 KB of a script, not what the script imports, not a file made by
   copying. Test runners and build tools run an agent's `conftest.py`, test files or `build.rs` on an ordinary line that
   nobody is asked about.
 - **After 3 refusals in a row, or 20 in one answer**, the rest of that answer's steps that need the judge are refused
