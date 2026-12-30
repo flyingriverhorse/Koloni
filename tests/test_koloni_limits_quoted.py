@@ -5,10 +5,11 @@ honest mention of `.koloni` or `rm -rf` is no limit. A line handed to a shell, o
 interpreter, is read whole as before."""
 
 import sys
+from pathlib import Path
 
 import pytest
 
-from app.shell import command_facts
+from app.shell import command_facts, own_data
 from app.shell.commands import with_cwd
 
 
@@ -409,6 +410,14 @@ def test_a_cd_into_its_own_copy_changes_nothing(tmp_path, first):
         "cd {own}/.\\./.\\./a2/tree\n",
         "cd {own}/\\.\\./\\.\\./a2/tree && ",
         "cd {own}/web/.\\./.\\./.\\./a2/tree && ",
+        # (a doubled `/`, and sh's `\\w` for `w`: one folder down, not the top nor three down)
+        "cd {own}//web/../.. && cd ../a2/tree && ",
+        'cd "{own}//web" && cd ../../../a2/tree && ',
+        "cd {own}//web && cd ../../../a2/tree && ",
+        "cd {own}\\/web && cd ../../../a2/tree && ",
+        "cd {own}/\\w\\e\\b && cd ../../../a2/tree && ",
+        # (a quote in the name)
+        'cd \'{own}/web"\'; cd ../../../a2/tree; echo "x"; ',
         # (a brace in quotes is a name like any)
         'cd "{{x}}/../../../a2/tree" && ',
     ],
@@ -457,6 +466,41 @@ def test_a_look_at_a_working_copy_whatever_stands_beside_it(tmp_path, lines, why
     (root / TREE_2 / "web").mkdir(parents=True)
     read = {line: command_facts.limit_at(line, str(root), root=root) for line in lines}
     assert read == dict.fromkeys(lines, why)
+
+
+OWN = "/work/p/.koloni/worktrees/c1/a1/tree"
+
+
+@pytest.mark.parametrize(
+    ("platform", "path", "read"),
+    [
+        *[
+            (platform, path, read)
+            for platform in ("win32", "linux", "darwin")
+            for path, read in (
+                (OWN, ""),
+                (OWN + "/", ""),
+                (OWN + "/web", 'cd "web"; '),
+                (OWN + "//web", 'cd "web"; '),
+                (OWN + "/\\web", None),
+                (OWN + "\\/web", None),
+                (OWN + "/.\\./x", None),
+                (OWN + "x", None),
+            )
+        ],
+        # (`\\` parts a path's folders on Windows; elsewhere it is a letter of a name)
+        ("win32", OWN.replace("/", "\\") + "\\web", 'cd "web"; '),
+        ("linux", OWN.replace("/", "\\") + "\\web", None),
+        ("darwin", OWN + "\\web", None),
+    ],
+)
+def test_a_cd_into_its_own_copy_is_read_by_the_platforms_paths(monkeypatch, platform, path, read):
+    line = f"cd {path} && ls"
+    monkeypatch.setattr(own_data, "_short", str)  # (Windows' own call)
+    monkeypatch.setattr(own_data.sys, "platform", platform)
+    said = own_data._from_own(line, Path(OWN))
+    monkeypatch.undo()
+    assert said == (line if read is None else read + "ls")
 
 
 @pytest.mark.parametrize(

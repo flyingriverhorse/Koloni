@@ -996,9 +996,11 @@ def _from_own(line: str, root: Path) -> str:
         path = raw.strip().replace("\\", "/").rstrip("/")
         folded = path.casefold()
         top = next((one for one in _tops(root) if f"{folded}/".startswith(f"{one}/")), None)
-        if top is None or ".." in raw.replace("\\", ""):  # (sh's unquoted `.\\.` is `..` too)
+        # (a `\\` is sh's escape in a path with `/` - `.\\.` is `..` -, and a letter off Windows)
+        escaped = "\\" in raw and ("/" in raw or sys.platform != "win32")
+        if top is None or escaped or '"' in raw or ".." in path.split("/"):
             break
-        below = "/".join(path.split("/")[top.count("/") + 1 :])
+        below = "/".join(path.split("/")[top.count("/") + 1 :]).lstrip("/")
         at, line = f'cd "{below}"; ' if below else "", line[found.end() :]
     return at + line
 
