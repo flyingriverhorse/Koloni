@@ -310,8 +310,8 @@ class MemoryMixin:
                 # (KOLONİ's own facts of the candidates it speaks of, by code: `around.Around.ways`)
                 ways = chat_candidates.tried(self, session, ctx, asked.kind, asked.about_key)
                 told += chat_candidates.KEPT_TOLD if ways else ""
-                # (a Windows path as it is written: not each `\\` twice)
-                line = "Learned: " + quoted(note.text).replace("\\\\", "\\")
+                # (its words as they are written: one line already, `kept.check_text`)
+                line = f'Learned: "{note.text}"'
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None

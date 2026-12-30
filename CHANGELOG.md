@@ -114,6 +114,10 @@ How to write an entry (every release looks the same):
 - **Agents**: agents are told which port KOLONİ itself uses, so that a server they start or write for you does not take it.
 - **Chat**: when KOLONİ was closed while agents worked, or you stopped an answer, a line meant for the Orchestrator ("WAITS: Coder #163462's work is not in the project …") no longer shows in the chat. After a close, the line under the answer says it plainly: who was at work, that it may be half done, and that "go on" has it finished. The card of work that was cut short says so and why, and **Look at it** stands out there, not **Put it in** ([docs](docs/use/workspace.md#when-an-agent-stops)).
 - **CLIs**: where a Codex with a sign-in for KOLONİ alone finds no sandbox on Windows, you are no longer told to set up its older one for that folder: doing so could stop your own Codex's sandbox from working ([docs](docs/models/setup-cli.md#codex)).
+- **Chat**: a test run that was only cut off by its time limit no longer counts as a failed test under an agent's report. A later run of the same tool that passes settles it; without one, the report says "no verdict (it timed out)".
+- **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
+- **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
+- **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
 
 ### Removed
 
