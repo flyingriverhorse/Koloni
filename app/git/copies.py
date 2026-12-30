@@ -65,11 +65,12 @@ def ignored(
     return {asked[name] for name in said if name in asked}
 
 
-def listed(project: Path) -> list[str] | None:
+def listed(project: Path, *which: str) -> list[str] | None:
     """What a working copy of a project too big to copy whole holds (`copies.make`), in git.
     That is the files git tracks and those it does not ignore (`ls-files`, started in the project:
     relative to it, and only below it) in a repository (`_above`); a submodule, or a repository
-    inside, by its folder. None where it shows no git or git does not answer: no copy is made then.
+    inside, by its folder. `which`: `ls-files`' own words, where others than these are asked for.
+    None where it shows no git or git does not answer: no copy is made then.
     A look as `look` takes one: read only, no hook, filter or fetch of the repository's."""
     try:
         git = core._above(project, core.SHORT_SECONDS)
@@ -79,8 +80,7 @@ def listed(project: Path) -> list[str] | None:
             *core.UNASKED,
             "ls-files",
             "-z",
-            "--cached",
-            "--others",
+            *(which or ("--cached", "--others")),
             "--exclude-standard",
             seconds=core.SHORT_SECONDS,
             **core.UNASKED_ENV,

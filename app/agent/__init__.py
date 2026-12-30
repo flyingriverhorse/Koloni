@@ -208,7 +208,7 @@ from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
-from app.agent.take_in_texts import BRANCH_THEIRS, GIT_IGNORES, OWN_ENV
+from app.agent.take_in_texts import BRANCH_THEIRS, OWN_ENV
 from app.agent.take_in_ways import origin_here
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -2264,12 +2264,12 @@ class AgentRunner(
         holding a secret KOLONİ knows, a new file where the project has its own that git does not
         track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
         the clash is git's to say, as of any file. An agent's own .env to run the app with, which
-        git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold. So is
-        any other new file git ignores (its own new .gitignore too), with `GIT_IGNORES`; that its
-        agent took one out of git is committed. A file named as a secret (.env, id_rsa) is committed
-        as any other: take_in's first call names it to the Orchestrator, whose judgement it then is
-        (the owner, 21 Dec 2026: `NAMED_TOLD`), and its card before the user's Merge (`NAMED_CARD`).
-        `git.Refused` as `git.commit_branch`."""
+        git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold. Nor is
+        what else git ignores there (`waiting.ignored_said`), or a file of the project's its agent
+        took out of git alone (a merge would delete it). A file named as a secret goes in as any:
+        take_in's first call names it to the Orchestrator, whose judgement it is (the owner, 21 Dec
+        2026: `NAMED_TOLD`), its card to the user (`NAMED_CARD`). Refused as `git.commit_branch`."""
+        copy.ignores.clear()  # (its agent may have made a rule since, or taken one out)
         found = await asyncio.to_thread(copy.changes)
         # (Since the snapshot it began from: the user's own uncommitted work is not theirs.)
         own: list[str] = []
@@ -2284,9 +2284,8 @@ class AgentRunner(
                 if not copies.under(path.split("/"), copies.LINKED | copies.NOT_COPIED)
             }
         )
-        unsaid = {path for path, *how in found if how == ["new", "left_out"]} - {*own}
         theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
-        to_run, left, tracked = set[str](), set[str](), set[str]()
+        to_run, tracked = set[str](), set[str]()
         with contextlib.suppress(git.Refused):  # (git does not say: held)
             # (Of what is there: one gone, by its agent's `git rm` too, goes in as any deletion.)
             root, wait = copy.root, git.SHORT_SECONDS
@@ -2294,8 +2293,9 @@ class AgentRunner(
             ignored = await asyncio.to_thread(git.ignored, root, here, seconds=wait)
             to_run = {path for path in theirs if path in ignored and is_env(path)} - {*own}
             theirs = [path for path in theirs if path not in to_run]
-            left = ignored - to_run - {*theirs, *own}
-            changed = [path for path in changed if path not in to_run | left]
+            # (One that its agent's own commits made goes out of the branch again.)
+            new = {*theirs} | {path for path, kind, _ in found if kind == "new" and path in own}
+            changed = [path for path in changed if path in new or path not in ignored]
             # (Tracked there by force, though ignored: `git add` would refuse it on the branch.)
             tracked = set(await asyncio.to_thread(git.tracked, copy.project, theirs)) - ignored
         # (The secret last, so that it is what a file of both is held for: `_held_before` keeps it.)
@@ -2305,12 +2305,12 @@ class AgentRunner(
             if _secret_in(copy, path, True) or held_name(path, copy.secret_held)
         }
         held |= {path: HELD_BROUGHT for path in own if copy.is_brought(path)}
-        held |= dict.fromkeys(to_run, OWN_ENV) | dict.fromkeys(left | unsaid, GIT_IGNORES)
+        held |= dict.fromkeys(to_run, OWN_ENV)
         await asyncio.to_thread(
             git.commit_branch,
             copy.root,
             copy.branch or "",
-            [*(path for path in changed if path not in held), *sorted(left)],
+            [path for path in changed if path not in held],
             self._commit_message(ctx, copy, first),
             self.settings.runtime_root / "no-hooks",
         )

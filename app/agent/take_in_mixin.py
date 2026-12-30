@@ -40,7 +40,6 @@ from app.agent.take_in_texts import (
     CONFLICTED,
     DISCARD_HOLDS,
     FROM_HEAD_FACT,
-    GIT_IGNORES,
     HELD_BACK,
     HELD_CARD,
     HELD_NAMED,
@@ -441,9 +440,9 @@ class TakeInMixin(TakeInWaysMixin):
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
         stays = sorted(path for path, why in held.items() if why == OWN_ENV)
-        ignored = sorted(path for path, why in held.items() if why == GIT_IGNORES)
-        held = {path: why for path, why in held.items() if why not in (OWN_ENV, GIT_IGNORES)}
         look = await self._branch_look(copy)
+        ignored = await asyncio.to_thread(waiting.ignored_said, copy, set(held), look["files"])
+        held = {path: why for path, why in held.items() if why != OWN_ENV}
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
         # (Named as a secret in its agent's own commits: the card says so - not held back, which
@@ -456,13 +455,15 @@ class TakeInMixin(TakeInWaysMixin):
         }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:
-        # nothing is removed that was not looked at. KOLONİ's own links in it are no work.)
+        # nothing is removed that was not looked at, nor what git ignores (`ignored_said`). KOLONİ's
+        # own links in it are no work.)
         holds = look["note"] or (
-            None if look["files"] else await asyncio.to_thread(waiting.unsaved_work, copy)
+            None
+            if look["files"]
+            else await asyncio.to_thread(waiting.unsaved_work, copy) or ignored
         )
         if not look["files"] and not holds:
-            left = waiting.left_said({"stays": stays, "ignored": ignored})
-            return " ".join([NOTHING_TO_MERGE, *left])
+            return " ".join([NOTHING_TO_MERGE, *waiting.left_said({"stays": stays})])
         files = await asyncio.to_thread(_branch_files, copy, look, held)
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
@@ -588,6 +589,8 @@ class TakeInMixin(TakeInWaysMixin):
                 if busy or ctx.agent_id in self._copies
                 else back or await self._marked(copy, look)  # (git's marks: never merged)
             )
+            # (Nothing to merge, and its worktree would go with what git ignores there.)
+            why = why or (None if look["files"] else (state.get("ignored") or "").rstrip("."))
             why = why or self._gone_said(state, unasked)
             before = state.get("named_told")
             if pr is None and unasked and not why:  # (names told once, with its edits)

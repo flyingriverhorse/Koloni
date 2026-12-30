@@ -12,6 +12,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Collection
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
 from sqlalchemy import func, literal_column, or_, select
@@ -50,6 +51,7 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
+    ONLY_IGNORED,
     OWN_ENV,
     STEERS_FACT,
     STORED_WORD,
@@ -857,9 +859,32 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
 
 def left_said(state: dict) -> list[str]:
     """What an agent wrote that git leaves out of its branch, as said: a .env to run the app with
-    (`OWN_ENV`), any other file (`GIT_IGNORES`)."""
-    left = ((OWN_ENV, state.get("stays")), (GIT_IGNORES, state.get("ignored")))
-    return [said.format(files=paths_said(files)) for said, files in left if files]
+    (`OWN_ENV`), anything else (`ignored_said`)."""
+    stays = state.get("stays")
+    env = OWN_ENV.format(files=paths_said(stays)) if stays else ""
+    return [said for said in (env, state.get("ignored")) if said]
+
+
+def ignored_said(copy: copies.Copy, but: Collection[str], merges: object) -> str:
+    """What an agent made in its branch's worktree that git ignores there, as said: a whole folder
+    by its name (`GIT_IGNORES`; `ONLY_IGNORED` where nothing `merges`). "" for none: not `but`,
+    what was brought in for it, nor installed packages and caches, which every run makes. Where
+    git does not say, "?": it counts as there. For a thread."""
+    passed = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
+
+    def made(path: str) -> bool:
+        if path in but or PurePosixPath(path).name.casefold() in passed:
+            return False
+        at = copy.root / path
+        files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
+        return any(not copy.is_brought(one.relative_to(copy.root).as_posix()) for one in files)
+
+    found = git.listed(copy.root, "--others", "--ignored", "--directory")
+    # (A folder that holds only such ones is listed too, right before them.)
+    pairs = pairwise([*(["?"] if found is None else found), ""])
+    files = paths_said([path for path, after in pairs if not after.startswith(path) and made(path)])
+    said = GIT_IGNORES if merges else ONLY_IGNORED
+    return said.format(files=files, folder=masking.masked(str(copy.root))) if files else ""
 
 
 def is_env(path: str) -> bool:
