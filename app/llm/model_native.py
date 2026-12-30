@@ -1559,7 +1559,7 @@ class CodexNativeClient(CliStepClient):
         started = False  # its turn is under way
         turn_id: object = None  # its turn's, while it runs: what a steer is sent into
         deliveries = Deliveries()  # (what is steered into it, till each is settled)
-        numbers = itertools.count(4)  # (1 to 3: its start and its turn's)
+        numbers = itertools.count(5)  # (1 to 4: its start and its turn's)
         window: object = None  # the window its thread says it is held to
         marks = {"outran": False}
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
@@ -1756,7 +1756,7 @@ class CodexNativeClient(CliStepClient):
             return thread, no or codex_own.not_as_asked(thread, root, also, asks, temp, local)
 
         async def talk() -> None:
-            nonlocal unasked, started, failure, thread_id, turn_id, not_resumed, local
+            nonlocal unasked, started, failure, thread_id, turn_id, not_resumed
             reading = asyncio.ensure_future(read())
             thread: dict = {}
             try:
@@ -1765,9 +1765,8 @@ class CodexNativeClient(CliStepClient):
                 )
                 if no is None:
                     await send({"method": "initialized"})
-                    if local:
-                        listed = ask(next(numbers), "experimentalFeature/list", {"limit": 1000})
-                        local = codex_own.proxied((await listed)[0])
+                    if local and (not_resumed := codex_own.no_proxy(await ask(4, *codex_own.LIST))):
+                        return
                     given = {
                         "cwd": str(root),
                         "approvalPolicy": asks.policy,
@@ -1887,7 +1886,7 @@ class CodexNativeClient(CliStepClient):
                 with contextlib.suppress(Exception):
                     complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
                 stderr.cancel()
-            if not started and codex_own.PROXY[1] in argv:  # (its proxy may be why: again without)
+            if local and not started:  # (its proxy may be why: again without)
                 not_resumed = not_resumed or unasked or "it ended before its thread started"
             if not_resumed is not None and broke is None and not server.ended:
                 raise NotResumed(not_resumed)

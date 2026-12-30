@@ -17,6 +17,7 @@ from tests.turn_helpers import only_temp
 SAYS = {"handshake": "", "profile": "permission profile", "sandbox": "its sandbox would be"}
 RUNS = ("read_only", "write")  # (withheld of a Reviewer: its Run commands is on)
 PROXY = "features.network_proxy=true"
+MXC = "features.prefer_mxc=true"
 
 
 @pytest.fixture(autouse=True)
@@ -199,6 +200,21 @@ def test_on_windows_own_sandbox_it_reaches_this_computers_servers(codex, tmp_pat
     assert PROXY in seen["argv"] and only_temp(seen)
 
 
+@pytest.mark.parametrize("home", ["koloni", "user"])
+def test_on_any_sign_in_it_runs_in_windows_own_sandbox(codex, tmp_path, windows, home):  # noqa: F811
+    # (the user's own, set up the older way, let the internet by and refused localhost: measured)
+    def cli(**answer):
+        return codex(**answer, **({} if home == "koloni" else {"home": None}))
+
+    run(cli(), tmp_path, FIRST, withheld=RUNS)
+    seen = codex.record()
+    assert seen["argv"].count(MXC) == 1 and PROXY in seen["argv"] and only_temp(seen)
+    # Where it does not go so, it is started as it was before: in the user's own, on theirs.
+    run(cli(proxy="dies"), tmp_path, FIRST, withheld=RUNS)
+    seen = codex.record()
+    assert seen["argv"].count(MXC) == (home == "koloni") and only_temp(seen)
+
+
 def test_localhost_is_never_open_without_the_page_keys_folder_shut(codex, tmp_path, windows):  # noqa: F811
     cli = codex()
     cli.key_folder = None
@@ -212,13 +228,12 @@ def test_localhost_is_never_open_without_the_page_keys_folder_shut(codex, tmp_pa
         assert ("network" in rights) == ("deny" in rights["filesystem"].values()) == bool(shut)
 
 
-@pytest.mark.parametrize("way", ["elsewhere", "their sign-in", "writes", "full", "no shell"])
+@pytest.mark.parametrize("way", ["elsewhere", "writes", "full", "no shell"])
 def test_any_other_codex_is_asked_for_no_network(codex, tmp_path, monkeypatch, way):  # noqa: F811
     monkeypatch.setattr(codex_own, "WINDOWS", way != "elsewhere")
     withheld = {"writes": (), "full": (), "no shell": (*RUNS, "run")}.get(way, RUNS)
-    cli = codex(home=None) if way == "their sign-in" else codex()
     run(
-        cli,
+        codex(),
         tmp_path,
         FIRST,
         withheld=withheld,
@@ -245,8 +260,8 @@ def test_with_its_proxy_not_on_no_network_is_asked_for(codex, tmp_path, windows,
     seen = codex.record()
     assert "network" not in json.dumps(seen["thread"]) and "turn" in seen
     assert seen["thread"]["config"]["default_permissions"].startswith("koloni_reads_")
-    assert codex.starts() == 1 and (kept["temp"], kept["local"]) == (True, False)
-    assert "network proxy is on" in caplog.text
+    assert codex.starts() == 2 and (kept["temp"], kept["local"]) == (True, False)
+    assert PROXY not in seen["argv"] and "network proxy is on" in caplog.text
 
 
 @pytest.mark.parametrize(

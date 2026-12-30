@@ -223,10 +223,7 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
 def test_a_codex_reviewer_that_reaches_localhost_has_the_pages_key_shut_to_it(
     clis, wait_run, project_dir, monkeypatch
 ):
-    # (its line as in a home of KOLONİ's on Windows: this computer's servers open to it, K322)
-    from app.llm.model_native import CodexNativeClient
-
-    monkeypatch.setattr(CodexNativeClient, "_server_settings", lambda _self: codex_own.MXC)
+    monkeypatch.setattr(codex_own, "WINDOWS", True)  # (this computer's servers open to it: K322)
     client, providers = clis(
         [spawn("Reviewer", "try it", "r0"), text("done")], codex=[{"say": "tried"}]
     )

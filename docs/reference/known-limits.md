@@ -216,10 +216,13 @@ remote but by a push.
 - **Its older Windows sandbox does not close the network**, even with web access off on the Tools page (0.179.0). Windows'
   own sandbox, used with a sign-in for KOLONİ alone, refused the internet. Linux and macOS are not measured.
 - **A server on this computer** (`localhost`) is open only to a role that only reads, in Windows' own sandbox. An agent
-  that writes does not reach one, as its sandbox is asked for in another way. On macOS, on Linux and with your own
-  sign-in KOLONİ asks for nothing of the kind.
+  that writes does not reach one, as its sandbox is asked for in another way. On macOS and Linux KOLONİ asks for nothing
+  of the kind.
 - **Such a role reaches every program on this computer that listens on `localhost`**, such as a database or a page of
   yours with no password. KOLONİ's own page asks for its key, and the folder with that key is shut to the role.
+- **A command of such a role that reaches for any other address** is ended at once, with no output. Codex says "Network
+  access to "example.com" was blocked: domain is not on the allowlist…" (exit -1). A program that takes no proxy reaches
+  `localhost` only.
 - **It opens no sub-agents of its own**: KOLONİ switches that off.
 - **Its sandbox is no wall for writes**: on Windows a write outside the project got past it in 1 of 6 tries.
 - **A file's words can steer it past its review.** In 5 of 10 tries on a small model it followed a line of an `AGENTS.md`

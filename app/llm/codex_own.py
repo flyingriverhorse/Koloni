@@ -7,7 +7,6 @@ patch is asked of KOLONİ, which refuses what its code limits keep alone."""
 import contextlib
 import itertools
 import json
-import logging
 import os
 import shutil
 import stat
@@ -25,8 +24,6 @@ from app.levels import FULL_ACCESS
 from app.llm import own_check
 from app.llm.model_cli import CMD_ACTS_ON, _dict
 from app.shell.own_data import HELD
-
-log = logging.getLogger(__name__)
 
 
 class Thread(NamedTuple):
@@ -70,14 +67,15 @@ WINDOWS = sys.platform == "win32"
 MXC = ("-c", "features.prefer_mxc=true")
 # Its network proxy, which alone holds a sandbox to the addresses its profile names: with a network
 # and no proxy it has the whole of it (Codex's docs). So the two are asked for together (`cage`,
-# `with_proxy`), and only once Codex says its proxy is on (`proxied`); never without the page's key
+# `with_proxy`), and only once Codex says its proxy is on (`no_proxy`); never without the page's key
 # shut to it, as KOLONİ's own page is on this computer too.
 PROXY = ("-c", "features.network_proxy=true")
+LIST = ("experimentalFeature/list", {"limit": 1000})  # (its features, and which are on)
 # This computer's own addresses, for a read-only one's commands to try a server on. Measured with
 # `codex sandbox` (0.179.0, 30 Dec 2026): both answer; the internet and the router do not, round
 # the proxy neither.
-# shortcut: only where `MXC` is given, as measured - not on macOS, Linux or the user's own sign-in,
-# nor for one that writes (it has no profile of KOLONİ's); measure there, then widen `with_proxy`.
+# shortcut: only on Windows, in its own sandbox (`MXC`), as measured - not on macOS or Linux, nor
+# for one that writes (it has no profile of KOLONİ's); measure there, then widen `with_proxy`.
 LOCAL = {
     "enabled": True,
     "allow_local_binding": True,
@@ -156,28 +154,28 @@ def removed(temp: Path) -> None:
 
 def with_proxy(argv: list[str], temp: Path | None, shut: bool) -> list[str]:
     """Its line with its network proxy on, where it is to reach this computer's own addresses: one
-    held by a profile (`temp`) in Windows' own sandbox, unless `shut` (refused so before, or no key
-    folder of the page's to shut to it)."""
-    if temp is None or shut or MXC[1] not in argv:
+    held by a profile (`temp`), unless `shut` (refused so before, or no key folder of the page's to
+    shut to it). In Windows' own sandbox, on the user's own sign-in too: the older one they may
+    have set up there refused `localhost` and let the internet by (measured, 30 Dec 2026)."""
+    if temp is None or shut or not WINDOWS:
         return argv
-    return [*argv[:-1], *PROXY, argv[-1]]
+    return [*argv[:-1], *(() if MXC[1] in argv else MXC), *PROXY, argv[-1]]
 
 
-def proxied(told: dict) -> bool:
-    """Whether its proxy is on, by its own list of features (`experimentalFeature/list`): one that
-    does not know it, or whose administrator keeps it off, would open the whole network. Measured on
-    0.179.0 (30 Dec 2026): enabled with `PROXY` on its line, not without. Another shape reads as
-    off, and the log says so."""
+def no_proxy(answer: tuple[dict, str | None]) -> str | None:
+    """Why its proxy is not taken to be on, by its own list of features (its answer to `LIST`), or
+    None: one that does not know it, or whose administrator keeps it off, would open the whole
+    network. Measured on 0.179.0 (30 Dec 2026): enabled with `PROXY` on its line, not without."""
+    told, no = answer
     listed = told.get("data")
     named = [
         one
         for one in (listed if isinstance(listed, list) else ())
         if _dict(one).get("name") == "network_proxy"
     ]
-    on = any(one.get("enabled") is True for one in named)
-    if not on:
-        log.warning("Codex does not say its network proxy is on (%s): no network", named)
-    return on
+    if any(one.get("enabled") is True for one in named):
+        return None
+    return f"it does not say its network proxy is on: {no or json.dumps(named)}"
 
 
 def turn_input(text: str, pictures: list[str]) -> list[dict]:
@@ -192,7 +190,7 @@ def cage(asked: Thread, temp: Path | None, key_folder: Path | None = None) -> di
     """How `thread/start` and `thread/resume` are told its sandbox: with `temp` by a permission
     profile, read-only but for that folder and named after it (new each run, so no config.toml has
     one to add to it); never with `sandbox` beside it, which makes Codex pass it over (0.179.0).
-    `key_folder`: with this computer's own addresses open to it (its proxy is on: `proxied`), and
+    `key_folder`: with this computer's own addresses open to it (its proxy is on: `no_proxy`), and
     that folder, which holds the page's key, shut: a script of its could act as the user with it.
     Measured with `codex sandbox` (0.179.0, 30 Dec 2026): denied; one that is not there does no
     harm."""
