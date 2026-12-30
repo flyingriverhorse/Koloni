@@ -20,6 +20,7 @@ How to write an entry (every release looks the same):
 -->
 
 ## [Unreleased]
+- **Permissions**: an agent in its own copy may write or run a trial script whose text holds a name such as `"../../x.txt"`, to see that an app does not let a file out of its folder. That was refused as a reach of KOLONİ's own folders. A path in a script that leads to something there, such as another agent's copy, still is ([docs](docs/use/permissions-reference.md#the-folders-koloni)).
 
 ### Added
 

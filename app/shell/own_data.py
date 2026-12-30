@@ -38,6 +38,7 @@ import re
 import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from app.config import REPO_ROOT
 from app.shell import taken
@@ -1074,6 +1075,10 @@ def _done(line: str, root: Path | None) -> str:
     return _blanked(line, [*bodies, *(found.span() for found in _WRITTEN.finditer(line))])
 
 
+# sh's escape of a name's letter (`.k\\oloni`).
+_UNESCAPED = re.compile(r"\\(?=[\w.])")
+
+
 def _koloni_words(
     line: str, root: Path | None, runtime: Path | None
 ) -> Iterator[tuple[str, str, str]]:
@@ -1085,7 +1090,7 @@ def _koloni_words(
     root, really = root or _NOWHERE, {}
     own = _configured(runtime) or str(REPO_ROOT / "runtime")
     seen: set[tuple[str, str, str]] = set()
-    for read in dict.fromkeys((line, re.sub(r"\\(?=[\w.])", "", line), _opened(line))):
+    for read in dict.fromkeys((line, _UNESCAPED.sub("", line), _opened(line))):
         says = not _piped_on(read)
         for part, word, spelt, landed in _places(read, root, own, really):
             if not spelt or landed is None or (part, word, landed) in seen or _CD.match(part):
@@ -1111,13 +1116,127 @@ def _looks(part: str) -> bool:
     return _looks_only(part) or bool(_CHECKS.fullmatch(part))
 
 
+# A PowerShell literal here-string (`@'...'@`), what takes one as a file's text right before it (or
+# before the variable it was set to) or by a pipe, and what may run a text or the file it is in.
+_HERE_TEXT = re.compile(r"(?s)@'\r?\n.*?\n'@")
+_KEEPERS = r"(?:set-content|add-content|out-file|sc|ac)(?![\w-])"
+_KEPT_BY = re.compile(
+    r"(?i)(?:\[(?:system\.)?io\.file\]::(?:write|append)alltext\([^;\n]{0,400},"
+    rf"|(?<![\w.-]){_KEEPERS}[^;|\n]{{0,400}})\s*\"?$"
+)
+_KEPT_AFTER = re.compile(rf"(?i)\"?\s*\|\s*{_KEEPERS}")
+_NAMES_TEXT = re.compile(r"(?:^|[;\n])\s*\$(\w+)\s*=\s*$")
+_RUNS_TEXT = re.compile(
+    r"(?i)(?<![\w.-])(?:iex|icm|ii|saps|start|invoke-(?:expression|command|item)|start-process)"
+    r"(?![\w-])|scriptblock|\.(?:ps1|psm1|sh|bash|zsh|cmd|bat|vbs)(?!\w)"
+)
+
+
+class _Texts(NamedTuple):
+    """What of a line is a script's text (`_scripts`): what it only writes to a file, the code it
+    hands an interpreter, the rest - each also with sh's escapes out (`_koloni_words`)."""
+
+    written: str
+    fed: str
+    rest: str
+
+
+def _scripts(line: str) -> _Texts:
+    """The scripts' texts a line writes to a file (a here-string: `Set-Content x.py -Value @'...'@`;
+    `$c = @'...'@; [IO.File]::WriteAllText(x, $c)`; none where a shell may run one), and the code it
+    hands an interpreter - for `_led_nowhere` alone: any other look reads them as the line's."""
+    bare = _HERE_TEXT.sub(lambda text: " " * len(text[0]), line)
+    kept: list[tuple[int, int]] = []
+    fed = [found.span(1) for found in CODE.finditer(line)]
+    fed += [(one.start, one.end) for one in heredocs(line) if _FED.search(one.head)]
+    for text in _HERE_TEXT.finditer(line):
+        before, after = bare[: text.start()], bare[text.end() :]
+        if re.search(r"[\"'`#]", QUOTED.sub("", before)):  # (it may stand in a quote, a comment)
+            continue
+        if _PIPED.match(after.lstrip()):
+            fed.append(text.span())
+        elif _KEPT_BY.search(before[-500:]) or (
+            (name := _NAMES_TEXT.search(before[-500:])) and _only_kept(before, after, name[1])
+        ):
+            kept.append(text.span())
+    if kept and (_TAKES_UP.search(bare) or _RUNS_TEXT.search(bare)):
+        kept = []
+    said = ("\n".join(line[a:b] for a, b in spans) for spans in (kept, fed))
+    rest = _blanked(line, [*kept, *fed]) if kept or fed else line
+    return _Texts(*(f"{one}\n{_UNESCAPED.sub('', one)}" for one in (*said, rest)))
+
+
+def _only_kept(before: str, after: str, name: str) -> bool:
+    """Whether a line hands a variable, set between `before` and `after`, whole to what writes a
+    file, and names it nowhere else (`before` ends as it is set)."""
+    named = re.compile(rf"(?i)\$\{{?(?:\w+:)?{name}(?!\w)\}}?")
+    uses = list(named.finditer(after))
+    return (
+        len(named.findall(before)) == 1
+        and bool(uses)
+        and all(
+            after[one.end() : one.end() + 1] not in tuple(".[")
+            and (
+                _KEPT_BY.search(after[max(0, one.start() - 500) : one.start()])
+                or _KEPT_AFTER.match(after, one.end())
+            )
+            for one in uses
+        )
+    )
+
+
+def _led_nowhere(word: str, landed: str, root: Path, texts: _Texts) -> bool:
+    """Whether a word that lands in KOLONİ's own of a `.koloni` is only a script's quoted text that
+    reaches nothing (`"../../x.txt"`, the name of a file it uploads to try an app): a path up by
+    `..`, whose first plain name off the way to `root` is not there. A folder on that way itself
+    (`".."`, the start of any path a script builds) only where the script is written, not run by
+    this line. One that names `.koloni`, or what is there (another copy, KOLONİ's own notes beside
+    this one, the browser's profile), is no such word. Blocking."""
+    said = word.translate(_UNMARKS)
+    script = f"{texts.written}\n{texts.fed}"
+    if ".." not in said or said not in script or re.search(f"(?i){_KOLONI}", said):
+        return False
+    # (a text a shell is handed is read without its quotes: `_opened`)
+    bare = re.search(r"[\"']", said) is None
+    if said in texts.rest or bare and re.search(rf"(?<![\"']){re.escape(said)}", script):
+        return False
+    # (a script's quotes seldom pair as a shell's: one word may hold a whole piece of it)
+    pieces = [one for one in _PIECE.findall(said) if ".." in one]
+    places = [landed]
+    if pieces != [said.strip("\"',")]:
+        if any(map(_CD.match, _PARTS.split(texts.rest))):  # (from where, is not known here)
+            return False
+        places = [os.path.join(root, one) for one in pieces]
+    fed = said in texts.fed
+    return all(_nothing_there(place, root, fed) for place in places)
+
+
+# A piece of code between its marks: what one quoted path is.
+_PIECE = re.compile(r"[^\s\"'(),;]+")
+
+
+def _nothing_there(place: str, root: Path, fed: bool) -> bool:
+    """`_led_nowhere` of one path, `fed`: in code that the line itself runs."""
+    try:
+        tops = [str(root), os.path.realpath(root)]
+        ways = [(top, Path(os.path.relpath(place, top)).parts) for top in tops]
+    except ValueError:  # (another drive)
+        return False
+    top, way = min(ways, key=lambda one: len(one[1]))
+    off = next((at for at, part in enumerate(way) if part != ".."), None)
+    if off is None:
+        return not fed
+    plain = not re.search(r"[*?\[\]{}$%:]", way[off])
+    return plain and not os.path.lexists(os.path.join(top, *way[: off + 1]))
+
+
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s) does more than look at KOLONİ's own in a `.koloni` (`shut`): a
     part with a word that lands there is no look (`commands._looks_only`: a git at work in a working
     copy neither), or the line hands on what it read; or, where it names
     `.koloni` and does more than look, one of those there by a path it builds (`_BUILT_SHUT`: a
     quoted text of words is none, a commit's message). A look that goes no further is no part of
-    it (`_listed_alone`)."""
+    it (`_listed_alone`), nor a script's text that leads nowhere (`_led_nowhere`). Blocking."""
     line = _done(line, root)
     line = "".join(
         " " if _looks(one.split("|")[0]) and not _CD.match(one) and _alone(line, one) else one
@@ -1135,10 +1254,13 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
         and not _looks_only(line)
     ):
         return True
+    here = root or _NOWHERE
+    found = [one for one in _koloni_words(line, root, runtime) if shut(one[2], here)]
+    texts = _scripts(line) if found else None
     parts = {
         part
-        for part, _w, landed in _koloni_words(line, root, runtime)
-        if shut(landed, root or _NOWHERE)
+        for part, word, landed in found
+        if not (texts and _led_nowhere(word, landed, here, texts))
     }
     return any(not _looks(part) for part in parts) or bool(parts) and _hands_on(line)
 
