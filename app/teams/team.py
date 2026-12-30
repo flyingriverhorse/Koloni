@@ -696,6 +696,22 @@ def would_run(
     return replace(would, refused=refused, cannot_open=cannot)
 
 
+def plans_itself(session: Session, would: Would, tier: str) -> bool:
+    """Whether the model the chat runs on (`would`) writes its plan itself: the user gave it this
+    `tier`, and it can be had now. As their pick for the chat, also where agents may not use it, or
+    past the share of its plan from which picks step down; not held back, refused, past a limit or
+    down."""
+    one, model = would.provider, would.model_id
+    if tier_of(one, model) != tier or would.refused or would.cannot_open:
+        return False
+    return not (
+        over_limit(session, one)
+        or used_up(one.name, plan_known(session, one), model)
+        or one.id in down_now(session)
+        or any(entry.provider_id == one.id for entry in would.spent)
+    )
+
+
 def on_list(provider: Provider, model: str | None) -> bool:
     """Whether an agent may be started on this model of this provider (`app.agent.model_gate`):
     the provider lists no models, or this one is a row of its list that agents may use and that
@@ -872,6 +888,12 @@ _LINE_ENDS = {ord(one): f"\\u{ord(one):04x}" for one in "\x85\u2028\u2029"}
 def quoted(text: str) -> str:
     """The user's words as data: in quotes and on one line, so they cannot pass for KOLONİ's own."""
     return json.dumps(text, ensure_ascii=False).translate(_LINE_ENDS)
+
+
+def quoted_in_chat(text: str) -> str:
+    """`quoted()` for a line of KOLONİ's in the chat, which is plain text: no backslash of JSON's
+    is added - a quote mark of the text is `'`, so that it still cannot end KOLONİ's own."""
+    return quoted(text.replace('"', "'")).replace("\\\\", "\\")
 
 
 # Of what `models.md` says of a model: beside the user's notes, never in their place.

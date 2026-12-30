@@ -323,7 +323,7 @@ role, a project, a setting.
 - **The judge is a model.** Its "fine" can be wrong, and then the command runs: a delete outside the project, a read of
   `.env` whose text reaches the model's provider. Text written to steer it can sway it. It reads your words and what the
   agent did, never what came back from a file or a page, so text planted there does not reach it that way. The one
-  exception is a script git has in your project, or your measure's, that a command runs: its text is shown, marked as
+  exception is a script git has in your project, that a command runs: its text is shown, marked as
   data.
 - **It reads only part of a program.** It sees the first 4 KB of a script, not what the script imports, not a file made by
   copying. Test runners and build tools run an agent's `conftest.py`, test files or `build.rs` on an ordinary line that

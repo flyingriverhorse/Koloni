@@ -1,5 +1,6 @@
+import { type CrewData, placesOf } from './bestWay'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
-import { LEAST_ROW, STEP_W, TWO_STEPS, backRoom, draggedLine, isMap, mapSize, planLayout } from './planLayout'
+import { LEAST_ROW, STEP_W, TWO_STEPS, backRoom, draggedLine, inRow, isMap, mapSize, planLayout } from './planLayout'
 import type { SharedData } from './sharedColumn'
 
 /** How the lines that are not plain are dashed: on the canvas, and in its legend. */
@@ -413,7 +414,10 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
 
   // (One turn's at a time, as the canvas draws it.)
   if (isMap(nodes)) {
-    const size = (node: GraphNode) => (node.kind === 'agent' ? box(node) : sizeOf(node, box))
+    const size = (node: GraphNode) => {
+      if (node.kind === 'crew') sizes[node.id] = placesOf(node.data as CrewData, axis.down).size
+      return sizes[node.id] ?? (node.kind === 'agent' ? box(node) : sizeOf(node, box))
+    }
     return planLayout(nodes, edges, direction, columns, { sizeOf: size, positions, sizes })
   }
 
@@ -536,11 +540,11 @@ export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, 
  *  parts; and 1 where the message has none beside the Orchestrator, or two steps none beside each other: it stands over it. */
 function mapColumns(nodes: GraphNode[], edges: GraphEdge[]) {
   const lead = nodes.find(node => node.kind === 'agent')
-  const steps = nodes.filter(node => node.kind === 'step')
+  const steps = nodes.filter(inRow)
   const reach = (own: GraphNode[], columns: number) => reachOf(own, layoutGraph(own, edges, 'down', columns)).width
-  const map = nodes.filter(node => node === lead || node.kind === 'step' || node.kind === 'goal')
+  const map = nodes.filter(node => node === lead || inRow(node) || node.kind === 'goal')
   const rows = [5, 4, LEAST_ROW].map(columns => [columns, reach(map, columns)])
-  const head = nodes.filter(node => node === steps[0] || !['step', 'goal'].includes(node.kind))
+  const head = nodes.filter(node => node === steps[0] || !(inRow(node) || node.kind === 'goal'))
   const least = Math.max(reach(head, LEAST_ROW), TWO_STEPS)
   return (width: number): number => {
     const room = (width - 2 * EDGE) / LEAST_ZOOM

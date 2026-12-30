@@ -80,6 +80,10 @@ as it opens the agent:
   merging, the agent must remove it from every commit.
 - **A `.env` the agent wrote itself** to try the app stays in its worktree too, where git ignores it. Your own is not touched, and
   the rest of the work goes in without it.
+- **A file in `dist` or `build`** goes in with the work once git has it: your git tracks it already, or the agent added it on
+  purpose (`git add -f`). Where the work changed or deleted a file your git tracks there, new files right beside it go in
+  too, unless git ignores them. Any other file the agent did not add stays out. Installed packages (`node_modules`,
+  `.venv`) and caches never go in.
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
   when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. The card says it too:
@@ -240,7 +244,7 @@ the branch is and what the buttons do with it, is behind its ⓘ.
 |---|---|
 | "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
 | "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Put it in**. |
-| "the project has its own file there, which git leaves out" | The agent made a file of that name too, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
+| "the project has its own file there, which git leaves out" | The agent made a file of that name too and added it to git, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
 | The project is on another branch now | Switch back to the branch named under the card's **Details**, then **Put it in**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Put it in**. |
 | The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
@@ -291,7 +295,8 @@ The Orchestrator can do it too, on its own judgement: its `take_in` is told of t
       stays in the worktree.
     - **You deleted the worktree by hand**: the card stays while git has the branch, and **Put it in** merges the branch. If you
       deleted the branch too, the card closes and says so.
-    - **The merge did not take everything**: the worktree stays, and the card says where.
+    - **The merge did not take everything**: the worktree stays, and the card says where. So it does where a git repository
+      inside it, such as a submodule, has files in it: git does not say what was edited there.
     - **Throw it away finds files the card does not show**: it says so, and your next press deletes what it shows.
     - **The Orchestrator sent the same agent on while its card waited**: a second card comes for the same work. Deciding one
       closes the other.

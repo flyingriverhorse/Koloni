@@ -160,7 +160,7 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
 - **A role with Run commands** can reach the web by a command, on every model. Switch the web off on the [Tools
   page](../tools/built-in.md#the-switches) to have such a command refused.
 - **While the Orchestrator plans** it has no web tools, on a CLI run Native either. Only where you asked for [several
-  plans](../use/candidates.md#with-plan-first-on-the-candidates-write-plans) does a CLI run Native keep its own.
+  plans](../use/best-way.md#with-plan-first-on-the-ways-are-plans) does a CLI run Native keep its own.
 - **Codex** leaves its connected apps off too where the role has not both, the search and a tile that opens pages. That it leaves
   its search and its apps off is not measured for Native.
 - **An agy provider saved to only read** does not ask KOLONİ about its own tools: there the web tiles take nothing from it.

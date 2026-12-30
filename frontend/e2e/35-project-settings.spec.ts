@@ -19,7 +19,7 @@ const SECTIONS = ['How agents work', 'When you’re asked', 'Limits and money', 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
 async function putBack({ request }: { request: APIRequestContext }) {
   const [project] = await (await request.get('/api/projects')).json()
-  if (project) await request.patch(`/api/projects/${project.id}`, { headers: OWN, data: { measure_command: '' } })
+  if (project) await request.patch(`/api/projects/${project.id}`, { headers: OWN, data: { pass_env: '' } })
   // (the app's: every project's since 0.1.11)
   await request.patch('/api/settings', {
     headers: OWN,
@@ -345,9 +345,9 @@ for (const theme of ['light', 'dark'] as const)
     await expect(region.getByRole('region', { name: 'Delete project' })).toBeVisible()
     // One Save, of what changed alone.
     const sent = page.waitForRequest(r => r.method() === 'PATCH' && /\/api\/projects\/[^/]+$/.test(r.url()))
-    await form.getByLabel('Measure command').fill('python measure.py')
+    await form.getByLabel('Secret variables commands may see').fill('NPM_TOKEN')
     await form.getByRole('button', { name: 'Save' }).click()
-    expect((await sent).postDataJSON()).toEqual({ measure_command: 'python measure.py' })
+    expect((await sent).postDataJSON()).toEqual({ pass_env: 'NPM_TOKEN' })
     await expect(form.getByRole('status').last()).toHaveText('Saved')
     await shot(page, `35-project-page-${theme}`)
     if (theme === 'dark') expect((await region.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
@@ -371,7 +371,7 @@ for (const theme of ['light', 'dark'] as const)
     expect(await chats.evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(true)
     await page.setViewportSize({ width: 1440, height: 900 })
     await heading.click()
-    await expect(form.getByLabel('Measure command')).toHaveValue('python measure.py')
+    await expect(form.getByLabel('Secret variables commands may see')).toHaveValue('NPM_TOKEN')
     // (Over Chats, which stays as it is behind it.)
     await expect(chats).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)

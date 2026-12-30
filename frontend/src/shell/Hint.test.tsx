@@ -66,7 +66,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  measure_command: null,
   test_commands: {},
   memory_links: [],
   also_in: [],

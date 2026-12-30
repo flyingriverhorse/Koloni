@@ -50,7 +50,7 @@ def test_opening_a_folder_and_saving_a_projects_settings_write_nothing_in_it(cli
     saved = client.patch(
         f"/api/projects/{pid}",
         headers=OWN,
-        json={"pass_env": "NPM_TOKEN", "measure_command": "python measure.py"},
+        json={"pass_env": "NPM_TOKEN"},
     )
     assert saved.status_code == 200 and saved.json()["koloni"] == NOTHING
     assert not (project_dir / ".koloni").exists()
@@ -59,10 +59,10 @@ def test_opening_a_folder_and_saving_a_projects_settings_write_nothing_in_it(cli
 def test_a_request_that_is_not_the_pages_own_changes_no_project(client, project_dir):
     pid = opened(client, project_dir)["id"]
     patched = client.patch(
-        f"/api/projects/{pid}", json={"measure_command": "python x.py"}, headers=NO_ORIGIN
+        f"/api/projects/{pid}", json={"pass_env": "NPM_TOKEN"}, headers=NO_ORIGIN
     )
     assert patched.status_code == 403
-    assert client.get(f"/api/projects/{pid}").json()["measure_command"] is None
+    assert client.get(f"/api/projects/{pid}").json()["pass_env"] is None
     assert not (project_dir / ".koloni").exists()
 
 

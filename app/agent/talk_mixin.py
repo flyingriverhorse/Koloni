@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, update
 
 from app import git
-from app.agent import asks_open, candidates_plans, lead_questions, message_modes
+from app.agent import asks_open, best_way_plans, lead_questions, message_modes
 from app.agent.cards import _cannot_write
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _ById, _lines_written_out
@@ -404,8 +404,8 @@ class TalkMixin:
             # are the cache's first part.
             schemas = [*schemas, RECALL_OUTPUT_SCHEMA]
         schemas += serving
-        # (A turn of plans' candidates: its allow-list alone - `candidates_plans.allowed`.)
-        offered = candidates_plans.offered(
+        # (A turn of plans' agents: its allow-list alone - `best_way_plans.allowed`.)
+        offered = best_way_plans.offered(
             self,
             ctx,
             schemas
@@ -667,8 +667,8 @@ class TalkMixin:
             return status, told + earlier + result
         target, kind = match
         # (one at work past its earlier answer: the plan turn's allow-list does not hold it)
-        if target.run_id != ctx.run_id and candidates_plans.of(self, ctx.run_id):
-            raise ToolError(candidates_plans.EARLIER_AGENT.format(name=target.name))
+        if target.run_id != ctx.run_id and best_way_plans.of(self, ctx.run_id):
+            raise ToolError(best_way_plans.EARLIER_AGENT.format(name=target.name))
         self._on_step(ctx, target, args)
         if how != "reply":
             return await message_modes.left(
@@ -730,8 +730,8 @@ class TalkMixin:
             (e for e in before if e.agent_id == addressed or e.name.casefold() == to.casefold()),
             None,
         )
-        if earlier is not None and candidates_plans.of(self, ctx.run_id):  # (it opens one again)
-            raise ToolError(candidates_plans.EARLIER_AGENT.format(name=earlier.name))
+        if earlier is not None and best_way_plans.of(self, ctx.run_id):  # (it opens one again)
+            raise ToolError(best_way_plans.EARLIER_AGENT.format(name=earlier.name))
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)
             return self._reply_read(
                 ctx, call_id, *await self._go_on(ctx, call_id, earlier, body, args)

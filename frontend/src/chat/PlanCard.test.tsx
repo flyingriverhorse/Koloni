@@ -49,6 +49,24 @@ test('Edit opens the plan in a box; what is approved is the edited text', async 
   expect(onDecide).toHaveBeenCalledWith('approve', '1. read\n2. write\n3. test')
 })
 
+test('a plan the user’s own words changed stands open on its card: nobody saw it before', () => {
+  const approved = (changed: boolean) =>
+    run('p', 'completed', {
+      plan_turn: true,
+      plan: { ...proposed().plan!, text: '1. read only\n\n## Details\n\nin a.py', status: 'approved', changed },
+    })
+  // (a newer plan after it takes nothing of that away)
+  const { rerender } = render(<PlanCard run={approved(true)} replaced onDecide={vi.fn()} />)
+  expect(screen.getByText('read only').closest('details')).toBeNull()
+  // (its details too: they may have changed with it)
+  expect(screen.getByText('in a.py').closest('details')).toHaveAttribute('open')
+  expect(screen.getByRole('note')).toHaveTextContent('Plan approved as the Orchestrator changed it')
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  rerender(<PlanCard run={approved(false)} onDecide={vi.fn()} />)
+  expect(screen.queryByText('read only')).not.toBeInTheDocument()
+  expect(screen.getByRole('note')).toHaveTextContent('Plan approved: its work starts as a new answer.')
+})
+
 test('over the budget the work waits for the user’s word: Cancel goes back to Approve, Go on keeps the edited plan', async () => {
   const onDecide = vi
     .fn()

@@ -87,8 +87,8 @@ if __name__ == "__main__":
         print(f"order {n}: {order['paid']:.2f} paid", flush=True)
         time.sleep(0.5)
 `,
-  // (what /candidates' measure reads: how often a search reads a product's name - the fewer, the higher)
-  'measure.py': `"""How little a search reads, from 0 to 100."""
+  // (what /best's measure reads: how often a search reads a product's name)
+  'measure.py': `"""How many names four searches read."""
 from search import find
 
 
@@ -103,7 +103,7 @@ class Product(dict):
 products = [Product(name=f"Tea no. {n}") for n in range(50)]
 for word in ("tea", "no. 7", "no. 12", "tea"):
     find(products, word)
-print(round(100 * 50 / (Product.reads + 10)))
+print(Product.reads)
 `,
   'search.py': SEARCH,
   'settings.txt': '# settings\nThe service listens on port 8123.\n',
@@ -273,16 +273,26 @@ Missing: an empty cart is charged 4.90\u00a0€ for delivery, and no test covers
   ],
 }
 
-const CANDIDATES = '/candidates 3 make the search faster'
-/** `/candidates`' round: three Coders at once, then - with KOLONİ's order - the best one taken in. */
+const BEST = '/best 3 make the search faster'
+/** `/best`'s round: three Coders at once, then - with KOLONİ's order - the best one taken in. */
 function round(messages) {
   const texts = messages.map(m => String(m.content))
-  const ordered = texts.findLastIndex(text => text.includes("KOLONİ's order of the 3 candidates"))
+  const ordered = texts.findLastIndex(text => text.includes('Best way: round 1, three ways tried'))
   if (ordered >= 0)
     return messages.slice(ordered).some(m => m.tool_calls?.length)
       ? 'I took in Coder 2’s: it reads each name once, and its change is small. The other two wait on their cards.'
       : [['take_in', { agent: 'Coder 2' }]]
-  if (!messages.some(m => m.tool_calls?.length)) return [1, 2, 3].map(() => coder(FASTER, { background: true }))
+  if (!messages.some(m => m.tool_calls?.length))
+    return [
+      [
+        'try_ways',
+        {
+          looks_for: ['a search reads fewer names', 'every search finds what it found before'],
+          measure: [{ what: 'Names read', command: 'python measure.py' }],
+        },
+      ],
+      ...[1, 2, 3].map(() => coder(FASTER, { background: true })),
+    ]
   // (woken by a report, before the last one's)
   if (messages.at(-1).role === 'user') return 'Not all of them are done: I wait for the rest.'
   return 'Three Coders try it, each on a branch of its own.'
@@ -291,7 +301,7 @@ function round(messages) {
 /** The next step in one of the guide's pictures - its calls `[name, arguments]`, or what is said -; null: none of them. */
 export function guide(messages) {
   const asked = messages.map(m => (m.role === 'user' ? String(m.content) : ''))
-  if (asked.some(text => text.startsWith(CANDIDATES))) return round(messages)
+  if (asked.some(text => text.startsWith(BEST))) return round(messages)
   if (asked.some(text => text.startsWith(FASTER))) {
     const name = /Your name here is (Coder(?: \d)?)\./.exec(String(messages[0].content))?.[1]
     const [text, said] = FASTER_BY[name] ?? FASTER_BY.Coder

@@ -39,7 +39,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 | 🔍 **Follow the work** | [The canvas](docs/use/chat-and-canvas.md#the-map-of-the-steps) maps the steps, who works on each and what a review sent back |
 | 📂 **Read the changes** | [Open files beside the chat](docs/use/workspace.md#the-workspace), compare changes and ask about the lines you pick |
 | 📐 **Agree on it first** | [A plan you approve step by step](docs/use/plan-first.md), or a design, before the work starts |
-| 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
+| 🏁 **The best of several ways** | [`/best`](docs/use/best-way.md) has agents do one task side by side, each its own way, and keeps the best |
 | 🧠 **It remembers** | [Project memory](docs/memory.md) keeps your rules and preferences, what agents learned, and [the sites and repositories](docs/knowledge.md) you had it read: the next chat starts with it |
 | 📊 **Know what it costs** | [Usage](docs/money/usage.md) shows tokens, plan limits and your budget |
 

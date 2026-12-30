@@ -15,6 +15,8 @@ interface CardProps {
   reject?: string
   /** Asked once more before the no, where it cannot be taken back: what is lost. */
   sure?: string
+  /** The no is what is to be expected here: it is the button that stands out. */
+  leansNo?: boolean
   /** Neither answer can be given right now: the card itself says what it waits for. */
   off?: boolean
   /** What the card says it waits for now: why an answer failed is shown only until this changes. */
@@ -29,12 +31,16 @@ interface CardProps {
   others?: { label: string; title?: string; onDecide: () => Promise<void> }[]
 }
 
+/** One of them stands out. */
+const button = (first?: boolean) => `btn btn-small${first ? ' btn-primary' : ''}`
+
 /** A question with two answers; locked while the answer travels, and says why it failed. */
 export function DecisionCard({
   kicker,
   approve,
   reject = 'Reject',
   sure,
+  leansNo = false,
   off = false,
   waits,
   onDecide,
@@ -65,19 +71,14 @@ export function DecisionCard({
       {children}
       <div className="change-actions">
         {look && (
-          <button
-            type="button"
-            className={`btn btn-small${look.first ? ' btn-primary' : ''}`}
-            aria-expanded={look.open}
-            onClick={look.toggle}
-          >
+          <button type="button" className={button(look.first)} aria-expanded={look.open} onClick={look.toggle}>
             Look at it
           </button>
         )}
         {approve && (
           <button
             type="button"
-            className={`btn btn-small${look?.first ? '' : ' btn-primary'}`}
+            className={button(!look?.first && !leansNo)}
             disabled={busy || off || confirm.asking}
             onClick={() => decide('approve')}
           >
@@ -99,7 +100,7 @@ export function DecisionCard({
         ))}
         <button
           type="button"
-          className="btn btn-small"
+          className={button(leansNo)}
           disabled={busy || off}
           onClick={() =>
             sure

@@ -40,7 +40,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | harms, and names a path that leads elsewhere through a link | by where it lands |
 | names a file named like a secret (`.env`, a key), or sends the whole folder | risky if it opens, prints, copies or sends the file, unless your words ask for that file. Adding it to git or committing it where you asked for a commit is not opening it |
 | cannot be read by KOLONİ (see below) | by what the judge can read; risky where it cannot tell what the line does |
-| runs the command you set as the project's [measure](candidates.md) | by what its script does. It is told that you set the command, and where the script is not as git had it when the answer began, also after an agent's own commit. In a sub-agent's own branch it is told too where the script is as the branch began, unless an earlier part of the line may change it |
+| is run by KOLONİ to [measure a way](best-way.md#what-is-measured) of a Best way | by what its script does, which is shown whoever wrote it. It is told that KOLONİ runs it, and on what: your project as it was before the ways, or a way, whose own the script may be. For a way it is also told where the script is not as it was in the commit that way's branch began from, or was not in it |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook), sets git's config, tells git what to run, or applies a patch | risky, unless your words ask for it |
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
@@ -273,10 +273,11 @@ Whether you said to wait is the Orchestrator's reading. Measured on 11-12 Decemb
 haiku took nothing in against a stated wish in two runs of 80 cases; Codex's gpt-6-luna sometimes did. Today's text is
 not measured.
 
-**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `mark_findings`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
+**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `mark_findings`, `agree_first`, `start_plan`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
-([the git tool](source-control.md#the-orchestrators-git-tool)). No tool makes a role: you do, on **Agents**.
+([the git tool](source-control.md#the-orchestrators-git-tool)). `open_folder` asks you for a folder that holds
+anything, or lies in a project, in a repository or among programs' own files, at every level ([A folder by asking](chat-and-canvas.md#a-folder-by-asking)). No tool makes a role: you do, on **Agents**.
 
 ### What limits sub-agents { #what-limits-sub-agents }
 

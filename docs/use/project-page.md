@@ -38,7 +38,6 @@ here. How long a command may take is in
 | Setting | What it does |
 |---|---|
 | **Project map** | The parts of your project, each with its test command |
-| **Measure command** | A command whose last line is a score from 0 to 100, such as `python measure.py`. [Candidates](candidates.md) are measured with it. Empty: an Evolve runs one round |
 
 **Your test commands.** The Orchestrator is told to run the project's tests with them. It runs them when the work is together
 and it judges them worth running, and says how they ended. KOLONİ runs no tests of its own.

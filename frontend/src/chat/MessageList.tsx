@@ -120,8 +120,9 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has no record of the Orchestrator
 // making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
 // sent after (`push_ask.NOT_PUSHED`), a force push that dropped commits of the remote's branch (`push_ask.DROPPED_LINE`,
-// `DROPPED_REACHED`) - and the Orchestrator's word on an /evolve: another round, or its end
-// (`chat_candidates.ROUND_OPENED`, `EVOLVE_ENDED`, `EVOLVE_CUT`). (An old chat's "…recipe was not used…" line is
+// `DROPPED_REACHED`) - and every line of a Best way (`best_way`: started, a round's
+// facts, another round or its end, or that it did not begin) and what it is compared by, which the user may change
+// while they work (`LOOKS`, `LOOKS_NOW`). (An old chat's "…recipe was not used…" line is
 // folded as any other.)
 const UNFOLDED = [
   /^Not pushed: /,
@@ -132,10 +133,14 @@ const UNFOLDED = [
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
-  /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
-  /^Evolve ended after round \d+ of \d+/,
+  /^Best way\b/,
+  /^(The Orchestrator looks for|What it looks for now): /,
+  /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
+// Your message read as your yes to a plan (`planning_mixin.STARTED_BY`): if it was none you must see it at once, so it
+// stands under "Approved the plan", before the turn's steps and never folded with them, while the work runs and after it.
+const TAKEN_AS_YES = /^The Orchestrator took your message .+ as your yes to the (plan|design), so its work starts/s
 const staysInSight = ({ learning, content }: Message) => !!learning || UNFOLDED.some(line => line.test(content))
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
@@ -644,6 +649,10 @@ function turnsOf(
   return out
 }
 
+/** Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent. */
+const saidBefore = (state: ConvState, message: Message, run: Run | undefined) =>
+  state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || !!run.started_at)
+
 export function MessageList({
   held,
   state,
@@ -1027,7 +1036,7 @@ export function MessageList({
   const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
     switch (message.role) {
       case 'user':
-        return { folds: false, node: userBody(message, run) }
+        return saidBefore(state, message, run) ? null : { folds: false, node: userBody(message, run) }
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
       case 'trigger':
@@ -1047,10 +1056,11 @@ export function MessageList({
           ),
         }
     }
-    if (message.role === 'landed' && saidInFull(state, message.run_id)) return null
-    if (KOLONI_LINES.has(message.role))
+    if (KOLONI_LINES.has(message.role)) {
+      const leads = TAKEN_AS_YES.test(message.content)
       return {
-        folds: !staysInSight(message),
+        folds: !leads && !staysInSight(message),
+        leads,
         node: (
           <KoloniLine
             {...{ message, onShowGit, onModels, onSource, onRevert }}
@@ -1060,6 +1070,7 @@ export function MessageList({
           />
         ),
       }
+    }
     if (!message.content) return null
     return {
       folds: true,
@@ -1075,7 +1086,8 @@ export function MessageList({
   /** Where the topic changes, its line; then what the message says. */
   const bodyOf = (message: Message, run: Run | undefined, count: number): Piece[] => {
     const divider = dividers.get(message.id)
-    const body = messageBody(message, run, count)
+    const inFull = message.role === 'landed' && saidInFull(state, message.run_id)
+    const body = inFull ? null : messageBody(message, run, count)
     const line = (
       <div role="separator" className="topic-divider">
         <span>{divider}</span>

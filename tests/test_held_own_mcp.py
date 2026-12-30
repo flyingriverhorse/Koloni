@@ -9,7 +9,7 @@ No test runs a real CLI or model (`fake_claude_native_cli.py`, a scripted Lead).
 
 import pytest
 
-from tests.test_candidates_chat import chat, sent
+from tests.test_best_way_chat import chat, sent
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, role_id, spawn, step
@@ -77,10 +77,8 @@ def test_a_plan_candidate_on_claude_code_is_refused_the_users_own_mcp_tool(
         own_setup=True,
     )
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
-    cid = chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
-    run_id = sent(
-        client, cid, "/candidates 2 fix the login form", {"kind": "candidates", "most": 2}
-    )
+    cid = chat(client, project_dir, mode="full_auto", plan_first=True)
+    run_id = sent(client, cid, "/best 2 fix the login form", {"most": 2})
     snap = wait_run(client, cid, run_id, 60)
     run = next(one for one in snap["runs"] if one["id"] == run_id)
     assert run["status"] == "completed", run["error"]

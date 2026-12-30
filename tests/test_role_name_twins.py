@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.agent.summary import _of_name
 from app.db.models import Agent, Role
 from app.teams.roles import find_role, name_key
-from tests.test_candidates_chat import chat, sent, spawns
+from tests.test_best_way_chat import chat, sent, spawns
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step

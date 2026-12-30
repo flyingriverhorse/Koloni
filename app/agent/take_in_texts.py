@@ -50,6 +50,38 @@ TAKE_IN_SCHEMA = _fn(
             "(first line) and body (the rest). The user's where they gave one, else one line that "
             "says what the work does. " + PR_WORDS,
         },
+        "why": {
+            "type": "string",
+            "description": "Optional, where you chose between several ways: why this one, in one "
+            "plain sentence in the user's language.",
+        },
+        "judged": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "agent": {"type": "string", "description": "A way, by its agent's name."},
+                    "misses": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "number": {"type": "integer"},
+                                "why": {
+                                    "type": "string",
+                                    "description": "In a few words, in the user's language.",
+                                },
+                            },
+                            "required": ["number", "why"],
+                        },
+                    },
+                },
+                "required": ["agent", "misses"],
+            },
+            "description": "Optional, where you chose between several ways: each of them, not only "
+            "this one, and by its number each thing you look for that does not hold in it, as you "
+            "judge it; [] where all hold.",
+        },
     },
     ["agent"],
 )

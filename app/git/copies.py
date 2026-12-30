@@ -551,13 +551,19 @@ def _cut(said: str) -> str:
 
 
 def add_worktree(
-    project: Path, tree: Path, name: str, no_hooks: Path, most: tuple[int, int]
+    project: Path,
+    tree: Path,
+    name: str,
+    no_hooks: Path,
+    most: tuple[int, int],
+    at: str | None = None,
 ) -> tuple[str, str, str, str | None, str | None, list[str]]:
     """Open a worktree at `tree` (a folder that is not there yet) on a new branch
     `koloni/<name>` - `-2`, `-3` where that is taken - from the user's folder as it is
-    (`_snapshot`, `most` its caps), or from where the project's branch is: no hook, no filter of
-    the repository's runs. Returns the branch, the project's branch it was made from and that
-    one's commit (what `branch_look` holds a merge to), the snapshot it starts from (None: from
+    (`_snapshot`, `most` its caps), or from where the project's branch is - or, `at`, from that
+    commit alone, no snapshot made: no hook, no filter of the repository's runs. Returns the
+    branch, the project's branch it was made from and that one's commit (what `branch_look` holds a
+    merge to), the snapshot it starts from (None: from
     that commit) and why not from the folder (None where it is as that commit has it) - a
     snapshot git could not make, too (`NOT_TAKEN`) - and what of the user's own the snapshot left
     out (a secret by its name, a link). Refused, with why, as `_on_a_branch`, and where git will
@@ -584,10 +590,14 @@ def add_worktree(
     while branch in taken:
         count += 1
         branch = f"{core.BRANCH_PREFIX}{name}-{count}"
-    code, out, _said = core._in(project, git, "rev-parse", "--verify", "HEAD")
+    code, out, _said = core._in(project, git, "rev-parse", "--verify", at or "HEAD")
     sha = out.decode("ascii", "replace").strip()
     try:
-        snapshot, why, left = core._snapshot(project, git, folder, sha, no_hooks, most, branch)
+        snapshot, why, left = (
+            (None, None, [])
+            if at
+            else core._snapshot(project, git, folder, sha, no_hooks, most, branch)
+        )
     except (core.Refused, OSError) as exc:  # (no branch lost for it: from HEAD, and said)
         snapshot, why, left = None, core.NOT_TAKEN.format(why=core._cut(str(exc))), []
     core.vouch(tree, project)  # (every git in it held to this project's: `_pinned`)
@@ -857,6 +867,10 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     branch now (an agent's `git switch`): never onto one of the user's - nor where its `.git`
     is not as KOLONİ made it (`_own_tree`)."""
     git = core._on(tree, branch)
+    # (Not a repository inside, in the index already: `git add` of it would look into it.)
+    if (inside := core.gitlinks(tree)) is None:
+        raise core.Refused("git ls-files failed: it did not say what is in the index")
+    paths = [path for path in paths if path not in inside]
     if not paths:
         return False
     under_way = core._under_way(core.repository(tree)[1])
@@ -941,6 +955,61 @@ def paths_since(project: Path, start: str, tip: str) -> list[str]:
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""
+    return core._named_since(tree, start, "HEAD")
+
+
+@core._chained
+def built_since(tree: Path, start: str) -> list[str]:
+    """The files in a branch's worktree in a folder that no copy holds (`copies.BUILT`: `dist`,
+    `build`) which its git has - tracked, committed or staged with `git add -f` - and which are not
+    as at `start`, by path; not one in a folder never taken (`node_modules/x/dist/`). And those new
+    beside one of `start`'s that is changed or gone, but for what git ignores: a build tracked goes
+    in whole, and one file tracked there brings nothing else. Read only, no filter run. Empty where
+    git does not say: they stay in the worktree, as `unsaved` tells."""
+    from app.workspace import copies  # (here: it is made of what this imports)
+
+    try:
+        off = core._no_filters(tree, core.repository(tree)[0], core.SHORT_SECONDS)
+    except core.Refused:
+        return []
+
+    def built(path: str) -> bool:
+        parts = path.split("/")
+        if copies.under(parts, copies.NEVER_TAKEN):
+            return False
+        if "/".join(parts[:2]).casefold() in copies._LEFT_OUT:  # (KOLONİ's own)
+            return False
+        return copies.under(parts, copies.BUILT) is not None
+
+    # (a repository inside is not looked into: git would run what its own config names)
+    since = ("--ignore-submodules=dirty", start)
+    found = [path for path in core._named_since(tree, *since, **off) if built(path)]
+    # (a repository inside is listed by its folder: "/" at its end)
+    new = [path for path in core.listed(tree, "--others") or () if built(path) and path[-1] != "/"]
+    if found and new:
+        # (but for the added: only one git had says that a build of it was made)
+        had = core._named_since(tree, "--diff-filter=a", *since, **off)
+        beside = {path.rpartition("/")[0] for path in had}
+        found += [path for path in new if path.rpartition("/")[0] in beside]
+    return found
+
+
+def gitlinks(tree: Path) -> list[str] | None:
+    """The repositories inside that a worktree's index has as one entry each (a submodule, an
+    agent's own), by path; None where git does not say. git's own look at what is changed in one
+    runs the filters its config names: none of KOLONİ's goes in (`--ignore-submodules=dirty`)."""
+    if (git := core.find()) is None:
+        return None
+    asks = (*core.UNASKED, "ls-files", "-z", "--stage")
+    code, out, _said = core._in(tree, git, *asks, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV)
+    # (any bytes in a name: one that is no UTF-8 hides no other)
+    has = [one for one in out.split(b"\0") if one.startswith(b"160000 ")]
+    names = [one.split(b"\t", 1)[1].decode("utf-8", "surrogateescape") for one in has]
+    return names if code == 0 else None
+
+
+def _named_since(tree: Path, *between: str, **more) -> list[str]:
+    """`git diff --name-only` of a worktree: `committed_since`, `built_since`."""
     git = core.find()
     if git is None:
         return []
@@ -953,10 +1022,11 @@ def committed_since(tree: Path, start: str) -> list[str]:
         "-z",
         "--no-renames",
         "--no-ext-diff",
-        start,
-        "HEAD",
+        *between,
+        "--",
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **more,
     )
     listed = out.split(b"\0")
     return [one.decode("utf-8", "replace") for one in listed if one] if code == 0 else []

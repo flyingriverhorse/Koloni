@@ -31,6 +31,7 @@ from app.shapes.schemas_notes import (
     FindingOut,
     LearningOut,
     QuestionNoteOut,
+    TriedOut,
 )
 from app.shell.commands import held_back
 from app.workspace import copies
@@ -83,8 +84,6 @@ class ProjectOut(Out):
     name: str
     root_path: str
     created_at: datetime
-    # The command whose last line of output scores a candidate (0-100); None: none.
-    measure_command: str | None
     # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
     git_start: str | None = None
     # Other projects whose memory and earlier turns `recall` also looks in (ids), read only.
@@ -130,8 +129,6 @@ class ProjectPatch(BaseModel):
     def refused_here(cls, data):
         return _refused(data, "project")
 
-    # Left out: kept as it is. Empty: none.
-    measure_command: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
     # Left out: kept as it is. The whole list, as it is to be.
@@ -390,6 +387,7 @@ class PlanOut(BaseModel):
     why: str | None = None  # Why the user turned it down, in their words, if they said.
     design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
     of: str | None = None  # The turn that wrote it, where it went on waiting on a later answer.
+    changed: bool | None = None  # Approved in words that changed it: `text` was on no card before.
 
 
 class RunOut(Out):
@@ -416,8 +414,7 @@ class RunOut(Out):
     task_id: str | None = None
     # A plan turn: it only reads, and its answer is a plan put before the user.
     plan_turn: bool
-    # What it planned; None until a plan turn has written one.
-    plan: PlanOut | None
+    plan: PlanOut | None  # What it planned; None until a plan turn has written one.
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
@@ -533,8 +530,8 @@ class MessageOut(Out):
     content: str
     # What the lead said to be read aloud, taken off the end of its written answer.
     spoken: str | None = None
-    # The user said it aloud: a speech model wrote it down.
-    by_voice: bool = False
+    by_voice: bool = False  # (the user said it aloud: a speech model wrote it down)
+    again: str | None = None  # (said again in the folder its chat moved to: the message it is)
     # KOLONİ's record of what a sub-agent did (`ledger.did`'s line), at the end of this report.
     record: str | None = None
     # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set
@@ -1121,15 +1118,6 @@ class MergeChoices(BaseModel):
     way: FinishWay | None = None
 
 
-class TriedOut(BaseModel):
-    """One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-    command printed (None: none), and its round of how many there may be."""
-
-    score: float | None = None
-    round: int = 1
-    rounds: int = 1
-
-
 class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
@@ -1137,7 +1125,7 @@ class MergeTakenOut(BaseModel):
     No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
     not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
     request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
-    does not. `tried`: the work of a candidate. `run`: the answer that decided it."""
+    does not. `tried`: the work of a way. `run`: the answer that decided it."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
@@ -1239,7 +1227,7 @@ class AgentOut(Out):
     task: str | None
     job: str | None = None  # the short name its opener gave the job
     step: int | None = None  # the number of the step it works on, as the Orchestrator said it
-    try_round: int | None = None  # the round of candidates it was opened in; null: it is none
+    try_round: int | None = None  # the round of ways it was opened in; null: it is none
     depth: int
     status: AgentStatus
     report: str | None
@@ -1719,7 +1707,7 @@ class BoardPostOut(Out):
     content: str
     seq: int
     created_at: datetime
-    # KOLONİ's own: a round's result (`/evolve`), or where the work stood as the turn ended.
+    # KOLONİ's own: a round's result (`/best`), or where the work stood as the turn ended.
     koloni: bool
 
 
