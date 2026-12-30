@@ -45,8 +45,10 @@ export function looksSaid(looks: Look[]): ReturnType<typeof foundState> {
   const newest = looks.at(-1)!
   if (looks.length < 2) return foundState(newest.findings, newest)
   const before = looks.slice(0, -1).flatMap(one => one.findings)
-  // (All that something was said of. The rest of an earlier look stands at the newest.)
-  const all = [...before.filter(one => one.became), ...newest.findings]
+  // (All that something was said of; the rest of an earlier look stands at the newest. While there is still work on that, it
+  // alone.)
+  const isTotal = newest.over || [...before, ...newest.findings].every(one => one.became)
+  const all = [...(isTotal ? before.filter(one => one.became) : []), ...newest.findings]
   const state = foundState(all, newest)
   const isAll = all.length > 1 && all.length === before.length + newest.findings.length
   const words = state.look === 'done' && all.length ? `${isAll ? 'All ' : ''}${foundShort(all)}` : state.words

@@ -661,13 +661,37 @@ test('seen again at the next look and mended then, it is not said to be open: no
     const state = planWork([shows([row(1, 'completed'), row(2, 'completed')])], [worker('Coder', 1, 1, 5), tester], {
       channelMessages: handed(...rows),
     })
-    const { edges, box } = mapOf(state)
+    const runs = state.runs.map(one => ({ ...one, status: 'completed' as const }))
+    const { edges, box } = mapOf({ ...state, runs })
     const { past, look } = edges.find(e => e.findings !== undefined)!
     return [look, past, box(2).team[0].line]
   }
   expect(looks([mended()])).toEqual(['done', '2 mended', '2 mended · looked 2 times'])
   expect(looks([])).toEqual(['done', '1 mended', '1 mended · looked 2 times'])
   expect(looks([finding()])).toEqual(['open', '1 mended, 1 open', '2 findings: 1 mended, 1 open · looked 2 times'])
+})
+
+test('while what the newest look found is being mended, the box says that look alone; once all is over, all of them', () => {
+  const state = (over: boolean) => {
+    const then = [mended(), finding()]
+    const tester = worker('Tester', 2, 40, 43, { role_name: 'Tester', findings: then })
+    const all = planWork([shows([row(1, 'completed'), row(2, 'inProgress')])], [worker('Coder', 1, 1, 5), tester], {
+      fileChanges: [fileChange('own', 'w', { created_at: at(44) })],
+      channelMessages: handed(
+        ['w', 'Tester', 'task'],
+        ['Tester', 'w', 'report', 'x', [mended()]],
+        ['w', 'Tester', 'message'],
+        ['Tester', 'w', 'reply', 'x', then],
+      ),
+    })
+    return over ? { ...all, runs: all.runs.map(one => ({ ...one, status: 'completed' as const })) } : all
+  }
+  const says = (of: ConvState) => mapOf(of).box(2).team[0]
+  expect(says(state(false))).toMatchObject({
+    line: '2 findings: 1 mended, 1 being mended · looked 2 times',
+    found: 'mending',
+  })
+  expect(says(state(true))).toMatchObject({ line: '3 findings: 2 mended, 1 open · looked 2 times', found: 'open' })
 })
 
 test('a round that is over stays on the finished map: a quiet line, how it stands, and the finder’s box says its looks', () => {
