@@ -121,6 +121,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
 - **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
 - **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
+- **Tools**: an agent told which tools you switched off is told that no other is. With only **Use this computer** off, a small model had said that the browser was off too.
 
 ### Removed
 
