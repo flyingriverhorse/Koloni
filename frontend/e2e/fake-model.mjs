@@ -665,7 +665,7 @@ function nextStep(all, tools = [], model = '') {
     if (messages.some(m => /^Message from Coder/.test(String(m.content)))) return say('One is back.')
     if (messages.some(m => m.tool_calls?.length)) return say('Two Coders try it.')
     const timed = messages.some(m => m.role === 'user' && /try it timed, c1e/.test(String(m.content)))
-    const measure = [{ what: 'Time', command: 'echo 0.2 s' }]
+    const measure = [{ what: 'Time', command: 'echo "0.2 s"' }] // (PowerShell prints words that stand alone on two lines)
     return toolCalls([
       ...(timed ? [['cc1e0', 'try_ways', { looks_for: ['it is fast'], measure }]] : []),
       ['cc1e1', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],

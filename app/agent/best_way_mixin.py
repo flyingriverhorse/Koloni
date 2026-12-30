@@ -35,6 +35,8 @@ log = logging.getLogger(__name__)
 
 # Before what the start's run said, on its record under the way: it is no run of its work.
 OF_THE_START = "(KOLONİ ran this on the project as it was before the ways.)\n"
+# The folder of the start's worktree: this and the id of the way it was made for, beside that one's.
+START_IN = "before-"
 GONE_TRIES = 20  # (half a second apart: `_start_gone`)
 # A changed file's text is read for its lines up to so many bytes, so many files.
 # shortcut: a file past these is counted, its lines not (`Change.known`); diff in a stream if met.
@@ -80,7 +82,7 @@ class BestWayMixin:
             return Value(why=way_values.NOT_STARTED)
         root = self.settings.runtime_root
         # (not begun with an agent's id: a start would take it for that agent's copy)
-        name = copies.free(root, f"before-{child.agent_id}")
+        name = copies.free(root, START_IN + child.agent_id)
         making = asyncio.ensure_future(
             asyncio.to_thread(copies.make_branch, copy.project, root, name, name[:15], at=commit)
         )

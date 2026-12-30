@@ -3,11 +3,13 @@
 whatever comes."""
 
 import asyncio
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from app import git as core
 from app.agent import best_way
 from app.agent.best_way_mixin import OF_THE_START
 from app.checked.ledger import MEASURE_CALL
@@ -292,10 +294,18 @@ def test_stop_while_it_is_measured_leaves_nothing(
         f"if long == 1:\n    pathlib.Path({str(begun)!r}).touch()\n    time.sleep(120)\n"
         "print(long)\n"
     )
-    client, _cid, wish, gates = at_work(make_client, wait_run, project_dir, script=script)
+    client, cid, wish, gates = at_work(make_client, wait_run, project_dir, script=script)
     gates[0].release()
     until_true(begun.exists, 60)
     assert left(client, project_dir)
+    # An answer that ends meanwhile does not say its worktree as one "not reported": it is KOLONİ's.
+    (run, *_) = client.get(f"/api/conversations/{cid}").json()["runs"]
+    trees, merged = client.app.state.runner._koloni_git(run["id"])
+    seen = core.where(project_dir)
+    began = {**seen, "worktrees": seen["worktrees"][:1]}
+    assert len(seen["worktrees"]) == 4, seen
+    koloni = ([*trees, *map(os.path.realpath, trees)], merged)
+    assert core.turn_note(project_dir, began, seen, None, [], (), koloni) is None
     held = client.post("/api/hold", headers=OWN)
     assert held.status_code == 200, held.text
     try:
