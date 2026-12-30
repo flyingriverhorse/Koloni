@@ -66,11 +66,10 @@ WINDOWS = sys.platform == "win32"
 # Windows' own sandbox (MXC), which Codex does not turn on by itself: no set up, no administrator,
 # nothing two sign-in folders share. Where Windows has none, Codex goes on with its older one, and
 # in a folder that was never set up for that answers "readOnly" (0.179.0, 22 Dec 2026).
-# Named too, so that no config.toml - a project's own, or that of a home once set up for the older
-# one - chooses that for it (`ELEVATED`; the name taken, and the profile held: 30 Dec 2026).
-# shortcut: not measured on an older Codex, which may not start at all with a name it does not know,
-# nor on a Windows without it, nor with two accounts at work at once; look at each if seen to fail.
-MXC = ("-c", "features.prefer_mxc=true", "-c", "windows.sandbox='mxc'")
+# A home whose config.toml says `sandbox = "elevated"` gets this one all the same (30 Dec 2026).
+# shortcut: not measured on a Windows without it, nor with two accounts at work at once; look at
+# each if seen to fail.
+MXC = ("-c", "features.prefer_mxc=true")
 # Its network proxy, which alone holds a sandbox to the addresses its profile names: with a network
 # and no proxy it has the whole of it (measured, 30 Dec 2026: a profile without `MXC` had). Both are
 # asked for on its line (`line`) and proven before its turn (`unproven`): `MXC` is a preference.
@@ -266,9 +265,8 @@ async def unproven(
     """Why its commands are not known to run behind its proxy in Windows' own sandbox with KOLONİ's
     own data shut, or None: by one of KOLONİ's own, run as its own would be. A Codex that knows none
     of this, or runs them in another sandbox than asked, would open the whole network. Asked anew
-    each run: 0.4 s, the first time 0.7 (0.179.0, 30 Dec 2026).
-    shortcut: a project's own .codex/config.toml that turns its proxy off and sets the sign for its
-    commands changed nothing, but in a home that had not trusted it: try a trusted one."""
+    each run: 0.4 s, the first time 0.7 (0.179.0, 30 Dec 2026); a trusted project's own
+    .codex/config.toml that turns the proxy off and sets the sign itself changed nothing."""
     shut = profile.shut if profile else ()
     # Asked for what is in it: `dir` of the shut folder itself says 0 and prints its name.
     # (It says 1 of a missing one too: one that is there, by a path that cmd reads as it stands.)

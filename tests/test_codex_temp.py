@@ -536,7 +536,7 @@ def test_no_home_koloni_made_is_ever_asked_for_the_older_sandbox(
     level = "full_access" if way == "full" else "full_auto"
     run(cli, tmp_path, FIRST, withheld=RUNS if way == "reads" else (), level=level)
     assert lines and not [one for line in lines for one in line if "elevated" in one], lines
-    assert all(line.count("windows.sandbox='mxc'") == 1 for line in lines), lines
+    assert all(line.count(MXC) == 1 for line in lines), lines
 
 
 async def answering():
