@@ -85,22 +85,22 @@ export function SharedRows({ data, onMemory, onMore }: RowsProps) {
 export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<string, unknown>>>) {
   const { light, openMemory } = useContext(NodeActions)
   const toggle = useContext(ToggleGroup)
+  const head = data.count ? `${data.who} · ${data.count}` : data.who
   return (
     <section
       className="shared-block"
       style={{ '--k': data.colour } as CSSProperties}
-      aria-label={
-        data.rows[0]?.kind === 'output' ? `${data.who}: what it made` : `${data.who}: shared, noted, remembered`
-      }
+      aria-label={data.rows[0]?.kind === 'output' ? `${head}: what it made` : `${head}: shared, noted, remembered`}
     >
       {data.who && (
         <button
           type="button"
           className="shared-who nodrag"
-          aria-label={`Show ${data.who}’s line`}
+          aria-label={`Show ${head}’s line`}
           onClick={() => light?.(id)}
         >
-          {data.who}
+          <span className="shared-whose">{data.who}</span>
+          {data.count && <span className="shared-count">· {data.count}</span>}
         </button>
       )}
       <SharedRows data={data} onMemory={openMemory} onMore={() => toggle(id)} />

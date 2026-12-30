@@ -69,7 +69,10 @@ Sign in to a CLI in your own terminal; KOLONİ never signs in for you. What it u
 ## 3. Choose a folder { #3-choose-a-folder }
 
 Press **+** over the canvas, then **Choose a folder on this computer**, and pick a project your agents may work in. For a first
-try, take a small one. (**Chat without a folder** only talks: no files, no commands.)
+try, take a small one.
+
+No folder yet? Press **Chat without a folder** and say what you want and where: "make a folder called shop on my desktop and
+build a small page in it". The Orchestrator [makes the folder and goes on in it](../use/chat-and-canvas.md#a-folder-by-asking).
 
 ??? note "If the folder is not a git repository yet"
 

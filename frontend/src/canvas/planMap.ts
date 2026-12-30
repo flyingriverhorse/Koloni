@@ -17,7 +17,7 @@ import {
   statusOf,
   wantsSecret,
 } from './deriveGraph'
-import { type FoundRow, type Look, foundFor, looksOf, looksSaid } from '../agents/foundLooks'
+import { type FoundRow, type Look, countedIn, foundFor, looksOf, looksSaid } from '../agents/foundLooks'
 import {
   type Finding,
   type FoundLook,
@@ -441,14 +441,18 @@ function lookSaid(findings: Finding[], must = findings.filter(mustChange).length
   return foundShort(findings)
 }
 
+/** Each look of an agent, those before it was gone on with too. */
+const allLooks = (state: ConvState, agent: Agent): Look[] =>
+  lineOf({ state }, agent)
+    .reverse()
+    .flatMap(one => looksOf(state, one))
+
 /** How what an agent found stands; `looks`: look by look, where there was more than one. Null: it said nothing of findings. */
 function foundBox(
   state: ConvState,
   agent: Agent,
 ): { look: FoundLook; line: string; looks?: string; whys?: string } | null {
-  const all: Look[] = lineOf({ state }, agent)
-    .reverse()
-    .flatMap(one => looksOf(state, one))
+  const all = allLooks(state, agent)
   if (!all.length) return null
   const { look, words: line, whys } = looksSaid(all)
   if (all.length < 2 || !all.some(one => one.findings.length)) return { look, line, whys }
@@ -456,13 +460,13 @@ function foundBox(
   return { look, line, looks, whys }
 }
 
-/** How what these found last stands, as one; null: none said anything of findings. */
+/** How what these found stands, as one, counted as in the box of each; null: none said anything of findings. */
 function foundByAll(state: ConvState, agents: Agent[]): string | null {
-  const looks = agents.flatMap(agent => looksOf(state, agent).slice(-1))
-  if (!looks.length) return null
-  const on = new Set(looks.flatMap(one => [...(one.on ?? [])]))
-  const all = looks.flatMap(one => one.findings)
-  return foundState(all, { over: looks[0].over, on }).words
+  const each = agents.map(agent => allLooks(state, agent)).filter(looks => looks.length)
+  if (!each.length) return null
+  const newest = each.map(looks => looks.at(-1)!)
+  const on = new Set(newest.flatMap(one => [...(one.on ?? [])]))
+  return foundState(each.flatMap(countedIn), { over: newest[0].over, on }).words
 }
 
 /** What an agent's work came to: what it found, else its files, else what it says it did not find, else its report's first

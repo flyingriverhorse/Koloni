@@ -80,17 +80,6 @@ def test_a_sentence_is_kept_by_itself_said_in_the_chat_and_given_to_the_next(
     assert snap["agents"][0]["facts_given"] == [note["id"]]
 
 
-def test_the_chats_line_says_a_quoted_word_and_a_path_with_no_backslash_added(
-    make_client, wait_run, project_dir
-):
-    said = 'The search for "mavi köprü" needs C:\\index built.'
-    _client, _model, snap, _pid = chat(
-        make_client, wait_run, project_dir, step(remember(said=said))
-    )
-    (line,) = lines(snap, "Learned: ")
-    assert line["content"] == """Learned: "The search for 'mavi köprü' needs C:\\index built.\""""
-
-
 def test_the_same_text_is_given_all_through_one_answer(make_client, wait_run, project_dir):
     _client, model, _snap, _pid = chat(
         make_client,
@@ -337,13 +326,15 @@ def test_what_the_user_removed_is_said_before_it_is_kept_again(make_client, wait
     assert kept_now == {"Commits are signed off.", reworded}
 
 
-def test_a_path_stands_in_the_chats_line_as_it_is_written(make_client, wait_run, project_dir):
+def test_a_path_and_a_quote_stand_in_the_chats_line_as_they_are_written(
+    make_client, wait_run, project_dir
+):
     said = r'Run "x" with .venv\Scripts\python.exe here; python alone is not found.'
     _client, _model, snap, _pid = chat(
         make_client, wait_run, project_dir, step(remember(said=said))
     )
     (line,) = lines(snap, "Learned: ")
-    assert r"with .venv\Scripts\python.exe here" in line["content"], line["content"]
+    assert line["content"] == f'Learned: "{said}"'
 
 
 def test_a_native_cli_is_told_when_to_write_keeps_a_sentence_and_the_next_answers_are_given_it(

@@ -1,6 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { type Node, type NodeProps, ReactFlow, ReactFlowProvider } from '@xyflow/react'
 import { expect, test, vi } from 'vitest'
+import { FoundList } from '../agents/FoundList'
+import type { FoundRow } from '../agents/foundLooks'
 import { GoalNode, StepNode } from './PlanNodes'
 import type { GoalData, StepData } from './planMap'
 import { NodeActions } from './toggleGroup'
@@ -155,6 +158,70 @@ test('what an agent found has its mark on its box, and on the step it went on fr
   )
   expect(screen.getByRole('img', { name: 'Being mended' }).querySelector('svg')).toHaveClass('spin')
   expect(screen.getByRole('button', { name: /Reviewer.*Dealt with.*1 finding, mended/ })).toHaveClass('plan-step')
+})
+
+test('one that said nothing before it was sent on is not said to be at another step now', () => {
+  shown({ look: 'done', gone: [{ id: 'C', name: 'Coder', to: 1, line: '' }] })
+  const row = screen.getByText('went on with step 1')
+  expect(row.closest('button')).not.toHaveTextContent(/\bnow\b/)
+})
+
+const found = (looks: FoundRow['look'][]): FoundRow[] =>
+  looks.map((look, i) => ({
+    ...{ id: `f${i}`, by: 'Tester', look, became: look },
+    one: { what: `${look} ${i}`, kind: 'code', role: null, blocking: true },
+  }))
+const many = (look: FoundRow['look'], n: number) => Array.from({ length: n }, () => look)
+
+test('at the foot of a map many left are one line that opens, few a line each', async () => {
+  const goal = (rows: FoundRow[]) => {
+    const data: GoalData = { points: [], over: true, measured: false, found: rows }
+    return (
+      <ReactFlowProvider>
+        <GoalNode {...({ data } as unknown as NodeProps<Node<GoalData & Record<string, unknown>>>)} />
+      </ReactFlowProvider>
+    )
+  }
+  const { rerender } = render(goal(found([...many('open', 2), ...many('left', 15), ...many('done', 3)])))
+  // (jsdom draws what a closed fold holds, too: which are in one says it.)
+  const folds = () =>
+    screen
+      .getAllByRole('group')
+      .map(one => [one.querySelector('summary')!.textContent, one.querySelectorAll('li').length])
+  expect(folds()).toEqual([
+    ['15 left, with the reason', 15],
+    ['3 mended', 3],
+  ])
+  const fold = screen.getByText('15 left, with the reason').closest('details')!
+  expect(fold).not.toHaveAttribute('open')
+  await userEvent.click(screen.getByText('15 left, with the reason'))
+  expect(fold).toHaveAttribute('open')
+  expect(screen.getByText('open 0').closest('details')).toBeNull()
+  // Few, and the many nobody said a word about.
+  rerender(goal(found([...many('open', 5), ...many('left', 4)])))
+  expect(folds()).toEqual([['5 open', 5]])
+  expect(screen.getByText('left 8')).toBeVisible()
+})
+
+test('the Space key opens a fold of it too: the canvas, which it moves, leaves it alone there', () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  render(
+    <ReactFlow>
+      <FoundList rows={found(many('left', 5))} most={4} />
+      <p>On the canvas</p>
+    </ReactFlow>,
+  )
+  const press = (on: Element) => fireEvent.keyDown(on, { key: ' ', code: 'Space' }) // (false: its default was prevented)
+  expect(press(screen.getByText('On the canvas'))).toBe(false)
+  expect(press(document.querySelector('summary')!)).toBe(true)
+  cleanup() // (React Flow's late effects still reach for the stub)
 })
 
 test('what went wrong under a tick is not green', () => {

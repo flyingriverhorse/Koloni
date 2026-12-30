@@ -6,6 +6,7 @@ an earlier turn, and what the opener is told of how it ended (ways: `best_way_mi
 
 import asyncio
 import contextlib
+import os
 import re
 import tempfile
 from collections.abc import Callable, Coroutine
@@ -403,6 +404,21 @@ CHECK_BESIDE = (
     "read its files under .koloni/worktrees/ - or in the project once taken in."
 )
 
+# Seen live (30 Dec 2026): two Codex luna Coders took the empty folder for a fault, and one ended
+# with nothing done. The fact, in the task of one that may write.
+NO_FILES = "KOLONİ: The project has no files yet: you make the first ones."
+
+
+def _no_files(root: Path) -> bool:
+    """Whether a folder holds no file, git's and KOLONİ's own aside; False where it is not known (a
+    part of it that cannot be read)."""
+    unread: list[OSError] = []
+    for _folder, folders, files in os.walk(root, onerror=unread.append):
+        if set(files) - {".git"}:  # (a worktree's is a file)
+            return False
+        folders[:] = [name for name in folders if name not in (".git", ".koloni")]
+    return not unread
+
 
 def _looked_after(session, runs: list[str], agent: Agent) -> str:
     """What is said of the last agent of these turns opened after `agent` by the same one, in its
@@ -739,6 +755,10 @@ class SpawnMixin(OpenHereMixin):
         task = self._task_paths(ctx, task)
         if early:
             task += "\n\n" + CHECK_BESIDE.format(names=" and ".join(early))
+        writes = ctx.root and WRITE_TOOLS & set(effective_tools(role.tools, self._caps(ctx)))
+        # (no thread: agents opened in one reply are to open in its order; the first file ends it)
+        if writes and _no_files(self._ws(ctx).root):
+            task += f"\n\n{NO_FILES}"
         # Opened without folder for a task that names a part (once: a whole copy's root
         # install): said with its report - the opener chooses the part, not KOLONİ.
         skipped = project_map.named(self._map_now(ctx), task, part) if folder is None else None

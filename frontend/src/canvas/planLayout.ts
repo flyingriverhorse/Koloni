@@ -1,3 +1,4 @@
+import { FEW } from '../agents/foundWords'
 import { type CrewData, placesOf } from './bestWay'
 import type { Box as Stood } from './chipPlaces'
 import type { GraphEdge, GraphNode } from './deriveGraph'
@@ -34,8 +35,14 @@ const OUT = 42
 export const CREW = 58
 export const BACK = 24
 export const BACK_NEXT = 10
-/** Where the middle of an agent's box is in its `CREW`. */
+/** Where the middle of an agent's box is in its `CREW`; how far in it stands under its step, and each one under another; and
+ *  how much lower a line back meets it on the left, clear of the one it hangs on there (canvas.css `.step-agent`). */
 const ROW_MIDDLE = 33
+const CREW_IN = 28
+const UNDER_IN = 26
+const LOWER = 12
+/** How far over the Orchestrator a line back comes in at its top. */
+const OVER = 18
 
 interface Point {
   x: number
@@ -60,7 +67,17 @@ interface Box {
   /** What the lines back from one of its agents to another take beside it, across the work or along it. */
   back: number
   past: number
+  /** What its frame takes before it, across the work. */
+  fore?: number
 }
+/** Where a line back meets a box, so far along the work; on the left so much lower, and so far in (an agent's box there). */
+interface Meets {
+  box: Box
+  at: number
+  lower: number
+  inset: number
+}
+const inMiddle = (box: Box): Meets => ({ box, at: box.own / 2, lower: 0, inset: 0 })
 /** A corner of a line: along the work, and across it. */
 type Corner = [main: number, cross: number]
 
@@ -73,8 +90,9 @@ export function mapSize(node: GraphNode): Size {
   if (node.size) return node.size
   if (node.kind === 'goal') {
     const { points, found } = node.data as GoalData
-    const open = found.filter(one => one.look !== 'done').length
-    const list = found.length && 22 + open * 40 + (open < found.length ? 22 : 0)
+    const [left, done] = (['left', 'done'] as const).map(look => found.filter(one => one.look === look).length)
+    const high = (rows: number) => (rows > FEW ? 22 : rows * 40)
+    const list = found.length && 22 + high(found.length - left - done) + high(left) + (done && 22)
     return { width: GOAL_W, height: 44 + Math.ceil(points.length / 2) * 38 + list }
   }
   const { name, said, more, gone } = node.data as StepData
@@ -87,7 +105,7 @@ export function mapSize(node: GraphNode): Size {
 }
 
 /** How high the boxes of a step's agents hang under its own (canvas.css, `.step-crew`). */
-const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepData).team.length * CREW : 0)
+export const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepData).team.length * CREW : 0)
 /** How wide the lines back beside them are. */
 export function backRoom(node: GraphNode): number {
   const to = new Set(node.kind === 'step' ? (node.data as StepData).back.map(one => one.to) : [])
@@ -164,20 +182,24 @@ export function planLayout(
   const at = new Map(all.map(box => [box.id, box]))
   const within = new Map(nodes.map(node => [node.id, boxesIn(node, at.get(node.id), down)]))
   const each = around.map(row => row.flatMap(box => within.get(box.id) ?? [box]))
-  const endAt = (box: Box, agent?: string) => {
-    const boxes = within.get(box.id) ?? [box]
-    return boxes.find(one => `agent:${one.id}` === agent) ?? boxes[0]
-  }
   const start = Math.min(...all.map(box => box.cross))
   const point = ([along, across]: Corner): Point =>
     down ? { x: across - start, y: along + head } : { x: along, y: across - start }
-  /** How far down a step's box a line back meets it: at its agent's own row, where that is shown; else (undefined) in the
-   *  middle of the box it leads to, the step's or that of one of those side by side.
+  /** Where a line back meets a step's box: at its agent's own row, where that is shown; else in the middle of the box it
+   *  leads to, the step's or that of one of those side by side (`end`).
    *  shortcut: one gone on with since is drawn as who goes on, under another id: the step's. */
-  const meetsAt = (id: string, agent?: string) => {
-    const node = nodes.find(one => one.id === id)!
-    const row = down && node.kind === 'step' ? (node.data as StepData).team.findIndex(one => one.id === agent) : -1
-    return row < 0 ? undefined : at.get(id)!.own + row * CREW + ROW_MIDDLE
+  const meets = (id: string, agent?: string, end?: string): Meets => {
+    const [node, place] = [nodes.find(one => one.id === id)!, at.get(id)!]
+    const { team = [] } = node.data as Partial<StepData | CrewData>
+    const row = down && node.kind === 'step' ? team.findIndex(one => one.id === agent) : -1
+    if (row >= 0) {
+      const inset = CREW_IN + Math.min(team[row].under, 3) * UNDER_IN
+      return { box: place, at: place.own + row * CREW + ROW_MIDDLE, lower: LOWER, inset }
+    }
+    const boxes = within.get(id) ?? [place]
+    const box = boxes.find(one => `agent:${one.id}` === end) ?? boxes[0]
+    const isUnder = down && team.some(one => one.id === box.id && one.under)
+    return { ...inMiddle(box), lower: isUnder ? LOWER : 0 }
   }
   const trunks: Layout['trunks'] = {}
   for (const edge of edges) {
@@ -187,10 +209,9 @@ export function planLayout(
       edge.findings !== undefined
         ? wayBack(
             each,
-            endAt(from, edge.ends?.[0]),
-            endAt(to, edge.ends?.[1]),
-            meetsAt(edge.source, edge.agents?.from),
-            meetsAt(edge.target, edge.agents?.to),
+            meets(edge.source, edge.agents?.from, edge.ends?.[0]),
+            meets(edge.target, edge.agents?.to, edge.ends?.[1]),
+            before,
           )
         : edge.step
           ? wayOn(rows, inGap, railOf(edges, edge), from, to)
@@ -219,13 +240,15 @@ export function planLayout(
 function boxesIn(node: GraphNode, place: Box | undefined, down: boolean): Box[] | undefined {
   if (node.kind !== 'crew' || !place) return undefined
   const { boxes } = placesOf(node.data as CrewData, down)
-  const last = Math.max(...boxes.map(box => (down ? box.x : box.y)))
+  const places = boxes.map(box => (down ? box.x : box.y))
+  const [first, last] = [Math.min(...places), Math.max(...places)]
   return boxes.map(({ id, x, y, width, height }) => {
     const [main, cross, long, wide] = down ? [y, x, height, width] : [x, y, width, height]
-    // (To the edge of their frame, for the last of them.)
+    // (To the edge of their frame, for the first and the last of them.)
     const back = cross === last ? place.wide - cross - wide : 0
+    const fore = cross === first ? cross : 0
     const at = { main: place.main + main, cross: place.cross + cross }
-    return { id, ...at, long, wide, own: long, foot: 0, aside: 0, back, past: 0 }
+    return { id, ...at, long, wide, own: long, foot: 0, aside: 0, back, past: 0, fore }
   })
 }
 
@@ -371,27 +394,62 @@ function laneBy(past: Box[], out: number, into: number): number {
   return beside.reduce((best, one) => (far(one) < far(best) ? one : best))
 }
 
-/** Back to an earlier step, round the outside of all that stands between. */
-function wayBack(rows: Box[][], from: Box, to: Box, out = from.own / 2, into = to.own / 2): Corner[] {
-  const [a, b] = [rowWith(rows, from), rowWith(rows, to)]
-  const between = rows.slice(Math.min(a, b), Math.max(a, b) + 1).flat()
-  const lane = Math.max(...between.map(endOf)) + OUT
+/** A box as it stands seen from the other side: what is left of it is right of it. */
+const turned = (box: Box): Box => ({
+  ...box,
+  cross: -endOf(box),
+  wide: box.wide + box.aside + box.back,
+  aside: 0,
+  back: box.fore ?? 0,
+})
+const asIs = (box: Box) => box
+/** Whether another box of its row stands between it and the outside. */
+const isShut = (row: Box[], box: Box) => row.some(other => other.cross >= box.cross + box.wide)
+
+/** Which side a line back runs on: the left where fewer of its two ends have another box in the way there, else the right.
+ *  (Your message, left of the Orchestrator, is none: a line comes in over it.) */
+function isLeft(rows: Box[][], ends: Meets[]): boolean {
+  const shut = (seen: typeof turned) =>
+    ends.filter(({ box }) => isShut(rows[rowWith(rows, box)].map(seen), seen(box))).length
+  return shut(turned) < shut(asIs)
+}
+
+/** Back to an earlier step, round the outside of all that stands between, on the side that is free (`isLeft`): reckoned as if
+ *  that were the right. `message`: what stands left of the Orchestrator, in the first row. */
+function wayBack(rows: Box[][], from: Meets, to: Meets, message: Box[] = []): Corner[] {
+  const left = isLeft(rows, [from, to])
+  const seen = left ? turned : asIs
+  // (Not where it stands over the Orchestrator.)
+  const beside = left ? message.filter(box => box.main + box.long > rows[0][0].main) : []
+  const all = rows.map((row, i) => (i ? row : [...row, ...beside]).map(seen))
+  const [a, b] = [rowWith(rows, from.box), rowWith(rows, to.box)]
+  const lane = Math.max(...all.slice(Math.min(a, b), Math.max(a, b) + 1).flatMap(row => row.map(endOf))) + OUT
   /** Out of a box's side to the lane: over the row it stands in where another stands beside it there. */
-  const side = (box: Box, row: number, down: number): Corner[] => {
-    const [end, at] = [endOf(box), box.main + down]
-    if (!rows[row].some(other => other.cross > box.cross))
+  const side = (meets: Meets, row: number): Corner[] => {
+    const box = seen(meets.box)
+    const [end, at] = [endOf(box), box.main + meets.at + (left ? meets.lower : 0)]
+    const edge = end - box.back - (left ? meets.inset : 0)
+    if (!isShut(all[row], box))
       return [
-        [at, end - box.back],
+        [at, edge],
         [at, lane],
       ]
+    // (In at the Orchestrator's top: beside it your message's own line comes in.)
+    if (left && !row)
+      return [
+        [box.main, -middle(meets.box)],
+        [box.main - OVER, -middle(meets.box)],
+        [box.main - OVER, lane],
+      ]
     return [
-      [at, end - box.back],
+      [at, edge],
       [at, end + BESIDE / 2],
       [box.main - 8, end + BESIDE / 2],
       [box.main - 8, lane],
     ]
   }
-  return straightened([...side(from, a, out), ...side(to, b, into).reverse()])
+  const corners = straightened([...side(from, a), ...side(to, b).reverse()])
+  return left ? corners.map(([main, cross]) => [main, -cross]) : corners
 }
 
 /** From the one's foot, cards and all, to the other's top, turning half way. */
@@ -441,9 +499,27 @@ function straightened(corners: Corner[]): Corner[] {
   })
 }
 
-type Dragged = Point & Size & { under: number }
-/** A line with an end the user dragged elsewhere. `under`: how far a box's cards hang under it. */
-export function draggedLine(edge: GraphEdge, from: Dragged, to: Dragged, down: boolean): Point[] {
+/** What stands beside each end of a line back, and between the two: its rows, where boxes were dragged. */
+function rowsNow(from: Box, to: Box, others: Box[]): Box[][] {
+  const over = (one: Box) => others.concat(from, to).filter(other => other !== one && isAbreast(one, other))
+  const between = others.filter(
+    one =>
+      one.main < Math.max(from.main + from.long, to.main + to.long) &&
+      one.main + one.long > Math.min(from.main, to.main),
+  )
+  return [[to, ...over(to)], between, [from, ...over(from)]]
+}
+const isAbreast = (a: Box, b: Box) => a.main < b.main + b.long && b.main < a.main + a.long
+
+type Dragged = Point & Size & { under: number; crew: number }
+/** A line with an end the user dragged elsewhere. `under`: how far a box's cards hang under it; `crew`: how much of it is its
+ *  agents'. One back takes its side anew, by where the `others` stand now, clear of your `message`. */
+export function draggedLine(
+  edge: GraphEdge,
+  from: Dragged,
+  to: Dragged,
+  { down, others, message }: { down: boolean; others: Dragged[]; message: Dragged[] },
+): Point[] {
   const box = (one: Dragged): Box =>
     down
       ? {
@@ -452,7 +528,7 @@ export function draggedLine(edge: GraphEdge, from: Dragged, to: Dragged, down: b
           cross: one.x,
           long: one.height,
           wide: one.width,
-          own: one.height,
+          own: one.height - one.crew,
           foot: one.under,
           aside: 0,
           back: 0,
@@ -473,7 +549,7 @@ export function draggedLine(edge: GraphEdge, from: Dragged, to: Dragged, down: b
   const [a, b] = [box(from), box(to)]
   // (One over the other: your message, over the Orchestrator.)
   const over = a.cross < endOf(b) && b.cross < endOf(a) && a.main + a.long <= b.main
-  const corners =
-    edge.findings !== undefined ? wayBack([[a], [b]], a, b) : edge.step || over ? onDown(a, b) : across(a, b)
+  const back = () => wayBack(rowsNow(a, b, others.map(box)), inMiddle(a), inMiddle(b), message.map(box))
+  const corners = edge.findings !== undefined ? back() : edge.step || over ? onDown(a, b) : across(a, b)
   return corners.map(([main, cross]) => (down ? { x: cross, y: main } : { x: main, y: cross }))
 }

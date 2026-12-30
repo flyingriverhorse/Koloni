@@ -1,11 +1,12 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import type { View } from '../api/types'
 import type { PlanRow } from '../state/applyEvent'
 import { agent, note, run } from '../test-fixtures'
 import type { GraphEdge, GraphNode } from './deriveGraph'
-import { type Direction, bestColumns, crosses, layoutGraph, withPut } from './layout'
+import { type Direction, bestColumns, crosses, layoutGraph, nearest, withPut } from './layout'
 import { at, finding, handed, mapOf, planWaits, planWork, row, shows, worker } from './planMap.fixtures'
 import { CREW, STEP_W, mapSize } from './planLayout'
+import type { StepData } from './planMap'
 
 const FOUND = {
   id: 'f',
@@ -47,6 +48,16 @@ const boxesOf = (nodes: GraphNode[], { positions, sizes }: ReturnType<typeof lay
     return { id: node.id, ...positions[node.id], ...size }
   })
 
+/** A step's own box and its agents' under it, further in: there a line back from one of them runs, or to one. */
+const partsOf = (node: GraphNode, box: ReturnType<typeof boxesOf>[number], down: boolean) => {
+  const crew = down && node.kind === 'step' ? (node.data as StepData).team.length * CREW : 0
+  const [own, inset] = [box.height - crew, crew && 28]
+  return [
+    { ...box, height: own },
+    { ...box, x: box.x + inset, width: box.width - inset, y: box.y + own, height: crew },
+  ]
+}
+
 /** No box on another, and no line through a box but at its two ends. */
 function clean(nodes: GraphNode[], edges: GraphEdge[], layout: ReturnType<typeof layoutGraph>) {
   const boxes = boxesOf(nodes, layout)
@@ -60,7 +71,11 @@ function clean(nodes: GraphNode[], edges: GraphEdge[], layout: ReturnType<typeof
     if (!line) continue
     line.slice(1).forEach((to, i) => {
       const leg = { x1: line[i].x, y1: line[i].y, x2: to.x, y2: to.y }
-      for (const box of boxes) if (crosses(leg, [box])) hits.push(`${edge.id} through ${box.id}`)
+      for (const box of boxes) {
+        const back = edge.findings !== undefined && [edge.source, edge.target].includes(box.id)
+        const node = nodes.find(one => one.id === box.id)!
+        if (crosses(leg, back ? partsOf(node, box, true) : [box])) hits.push(`${edge.id} through ${box.id}`)
+      }
     })
   }
   return hits
@@ -371,4 +386,133 @@ test('a line back runs from the box of the one that found it to that of the one 
   rows.forEach((y, i) => expect(y).toBeGreaterThan(own[i]))
   // Several found it, or its box is not shown: at the step's own.
   ends({ ...back, agents: { from: undefined, to: 'gone' } }).forEach((y, i) => expect(y).toBe(own[i] / 2))
+})
+
+/** One step, two that wait for it side by side, and one that waits for both; what the one found, back to the other: 0 is the
+ *  Orchestrator. */
+const sentFrom = (from: number, to: number, direction: Direction, columns: number, waits = [[], [1], [1], [2, 3]]) => {
+  const { nodes, edges } = mapOf(
+    planWork(
+      [shows(waits.map((of, i) => row(i + 1, i + 1 < waits.length ? 'completed' : 'pending', after(...of))))],
+      waits.map((_, i) => worker(`A${i + 1}`, i + 1, 1, 2)),
+    ),
+  )
+  const idOf = (n: number) => (n ? `step:w:${n}` : 'agent:w')
+  const agents = { from: `A${from}`, to: to ? `A${to}` : undefined }
+  const back = { id: 'back', source: idOf(from), target: idOf(to), findings: 1, agents } as GraphEdge
+  const all = [...edges, back]
+  const layout = layoutGraph(nodes, all, direction, columns)
+  const [along, across] = direction === 'down' ? (['y', 'x'] as const) : (['x', 'y'] as const)
+  return { nodes, edges: all, back, layout, line: layout.trunks.back, along, across }
+}
+/** Whether a leg of the one runs beside one of the other, nearer than a line is wide. */
+const runsOn = (one: { x: number; y: number }[], other: { x: number; y: number }[]) =>
+  one.slice(1).some((to, i) =>
+    other.slice(1).some((end, j) =>
+      (['x', 'y'] as const).some(k => {
+        const o = k === 'x' ? 'y' : 'x'
+        const [a, b] = [
+          [one[i], to],
+          [other[j], end],
+        ]
+        const isFlat = a[0][k] === a[1][k] && b[0][k] === b[1][k] && Math.abs(a[0][k] - b[0][k]) < 5
+        const shared =
+          Math.min(Math.max(a[0][o], a[1][o]), Math.max(b[0][o], b[1][o])) -
+          Math.max(Math.min(a[0][o], a[1][o]), Math.min(b[0][o], b[1][o]))
+        return isFlat && shared > 0
+      }),
+    ),
+  )
+
+describe.each(ways)('a line back, going %s, %i in a row', (direction, columns) => {
+  test.each([
+    ['from the left one of two to one alone', 2, 1, 'left'],
+    ['from the left one, on to one alone', 2, 4, 'left'],
+    ['from one alone to the left one', 4, 2, 'left'],
+    ['from the left one to the Orchestrator, past your message', 2, 0, 'left'],
+    ['from the right one of two to one alone', 3, 1, 'right'],
+    ['from the right one, on to one alone', 3, 4, 'right'],
+    ['from the right one to the Orchestrator', 3, 0, 'right'],
+    ['from one alone to one alone', 4, 1, 'right'],
+    ['from one alone to the Orchestrator', 4, 0, 'right'],
+    ['from the left one to the one right of it', 2, 3, 'right'],
+  ])('%s: on the side with fewer boxes in its way, through none, on no other line', (_, from, to, side) => {
+    const { nodes, edges, back, layout, line, across } = sentFrom(from, to, direction, columns)
+    expect(clean(nodes, edges, layout)).toEqual([])
+    const ends = [line[0][across], line.at(-1)![across]]
+    const at = line.map(p => p[across])
+    const isLeft = Math.min(...at) < Math.min(...ends)
+    expect(isLeft ? 'left' : 'right').toBe(side)
+    expect(isLeft && Math.max(...at) > Math.max(...ends)).toBe(false)
+    for (const edge of edges.filter(one => one !== back && layout.trunks[one.id]))
+      expect(runsOn(line, layout.trunks[edge.id]), edge.id).toBe(false)
+    // What it says stands in the middle of it, 74 px wide: the canvas reckons with it.
+    if (direction === 'down') expect(nearest(nodes, layout).x).toBeLessThanOrEqual(Math.min(...at) - 36)
+    expect(nearest(nodes, layout).y).toBeLessThanOrEqual(Math.min(...line.map(p => p.y)))
+  })
+
+  test('one of its ends dragged: it stays on its side, clear of your message', () => {
+    for (const to of [0, 4]) {
+      const { nodes, edges, back, layout, across } = sentFrom(2, to, direction, columns)
+      const at = layout.positions['step:w:2']
+      const put = withPut(nodes, edges, layout, { 'step:w:2': { x: at.x + 14, y: at.y + 6 } })
+      const line = put.trunks.back
+      expect(line[1][across]).toBeLessThan(line[0][across])
+      expect(clean(nodes, [back], put)).toEqual([])
+    }
+  })
+})
+
+test.each(['down', 'right'] as Direction[])(
+  'going %s, one that mends dragged beside the last box: the line back to it takes the other side, behind no box',
+  direction => {
+    const { nodes, edges, back, layout, line, along, across } = sentFrom(2, 4, direction, 5)
+    expect(line[1][across]).toBeLessThan(line[0][across])
+    // (When it is done, under the last step: right of that box, or below it.)
+    const goal: GraphNode = {
+      ...{ id: 'goal', kind: 'goal', runId: 'w', refId: 'w' },
+      data: { points: [], over: true, measured: false, found: [] },
+    }
+    const last = layout.positions['step:w:4']
+    const [long, wide] = direction === 'down' ? ['height', 'width'] : ['width', 'height']
+    const goalAt = { ...last, [along]: last[along] + 300 }
+    const auto = { ...layout, positions: { ...layout.positions, goal: goalAt } }
+    const size = mapSize(goal) as unknown as Record<string, number>
+    expect(size[long]).toBeGreaterThan(0)
+    const to = { ...goalAt, [across]: goalAt[across] + size[wide] + 60 }
+    const all = [...nodes, goal]
+    const put = withPut(all, edges, auto, { 'step:w:4': to })
+    expect(clean(all, [back], put)).toEqual([])
+    const drawn = put.trunks.back
+    expect(drawn[1][across]).toBeGreaterThan(drawn[0][across])
+  },
+)
+
+test('on the left it keeps clear of a line of the work that goes past a row there', () => {
+  // (The last waits for the left one of two too: that line passes the row of the one that waits for the right one.)
+  const waits = [[], [1], [1], [3], [2, 4]]
+  for (const [direction, columns] of ways)
+    for (const to of [0, 1, 5]) {
+      const { nodes, edges, layout, line } = sentFrom(2, to, direction, columns, waits)
+      const past = layout.trunks['step:w:2>step:w:5']
+      expect(past.length).toBeGreaterThan(2)
+      expect(runsOn(line, past)).toBe(false)
+      expect(clean(nodes, edges, layout)).toEqual([])
+    }
+})
+
+test('on the left a line back meets an agent’s box under the one that box hangs on; the Orchestrator at its top', () => {
+  const { layout, line } = sentFrom(2, 0, 'down', 5)
+  const right = sentFrom(3, 0, 'down', 5)
+  const [p, own] = [
+    layout.positions['step:w:2'],
+    mapSize(sentFrom(2, 0, 'down', 5).nodes.find(n => n.id === 'step:w:2')!),
+  ]
+  const crew = p.y + own.height - CREW + 8
+  // (The one it hangs on ends 24 px down that box, which is 50 high.)
+  expect(line[0]).toEqual({ x: p.x + 28, y: crew + 37 })
+  expect(right.line[0].y).toBe(right.layout.positions['step:w:3'].y + own.height - CREW + 8 + 25)
+  const lead = layout.positions['agent:w']
+  expect(line.at(-1)).toEqual({ x: lead.x + 110, y: lead.y })
+  expect(Math.min(...line.map(at => at.x))).toBeLessThan(layout.positions['request:w'].x)
 })

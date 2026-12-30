@@ -221,7 +221,7 @@ def test_a_plain_chats_lead_is_offered_only_what_needs_no_folder(make_client, wa
     # every agent's at its own work: K-gecmis-zengin; the Orchestrator's turn tools need no folder:
     # 0.1.11's D3/D4, suggest_preference and note_model)
     at_work = {"stop_agent", "agents_at_work", "update_plan", "note_decision", "ask_advisor"}
-    at_work |= {"suggest_preference", "note_model", "mark_findings"}
+    at_work |= {"suggest_preference", "note_model", "open_folder", "mark_findings"}
     assert set(names(model.tool_args[0])) == PLAIN - {"message_agent"} | {"recall_output"} | at_work
     lead = snap["agents"][0]
     assert set(lead["tools"]) == PLAIN and lead["mcp"] == []

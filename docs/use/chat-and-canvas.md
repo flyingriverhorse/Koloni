@@ -199,7 +199,8 @@ rest behind **Show more**. Once the answer is over, one line stands there in pla
 
 Once the answer is over, **What was found** lists all of it in one place, a line for each finding and what became of it: what is still
 open first, then what was left on purpose and why, then one line such as "6 mended" that opens. It stands under the answer. If the
-[map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. If nothing was found, there is no list.
+[map of the steps](#the-map-of-the-steps) says when the job is done, the list is at the foot of that box instead. There more than four that are open, or left, are one line too,
+such as "15 left, with the reason". Press it to read them. If nothing was found, there is no list.
 
 Over the list, beside each finding and on the canvas stands one mark, with the same meaning everywhere:
 
@@ -313,6 +314,26 @@ one here.
 **Project page** opens the project's [own settings](project-page.md). In a chat with no folder, **Runs without asking in this
 chat** stands in its place.
 
+### A folder by asking { #a-folder-by-asking }
+
+A chat with no folder talks and looks things up, but changes no files and runs no commands. Ask there for something that
+needs files, such as "make a folder on my desktop and build a price list in it", and the Orchestrator opens a folder itself. If
+you did not say where, it asks you once.
+
+- **A new folder, or an empty one**, is opened at once. KOLONİ makes only the last folder of the path: the one it goes in
+  must be there. "My desktop" is found where it really is, also where OneDrive moved it or Linux names it otherwise.
+- **A folder that holds anything** waits for your **Open it** on a card with its full path, at every permission level. Any
+  other answer leaves it closed. So does a new or empty one inside a project you opened or a git repository, or where
+  programs read or run files by themselves (a folder that starts with a dot, `AppData`, `Library`, PowerShell's). The card says
+  why it asks.
+- Then the chat moves into the folder and your message goes on there in a new answer, with nothing more to type. The chat
+  says "KOLONİ made … and moved this chat there". A folder that is no git repository becomes one, as when you add it yourself.
+- Your home folder, a whole drive, a network folder and KOLONİ's own folders are never opened. If something fails, the chat
+  stays where it was and a folder KOLONİ just made is removed again. Over your [budget](../money/usage.md) none is opened either.
+- **Stop** in that first answer keeps the folder, and nothing goes on in it until you write.
+
+A chat that is in a project stays in it.
+
 ## The canvas
 
 Every agent is a small box: its name and model, its state, and its job's short name, where it was given one, with
@@ -375,7 +396,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **When a step's agents are back** and the Orchestrator has not ticked it, the step says where the work is: "Its work is in the
   project", "Back, waits to be taken in", "What it found is being mended", or "The Orchestrator reads it". Once the answer is over
   without a tick, it reads "Not said to be done": it may have been done all the same.
-- **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now.
+- **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now;
+  or, where it said nothing there, "went on with step 3".
 - **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its
   own, also where there is no plan. The frame says what was measured of your project before them, such as "Search time: 1.8 s". A way's
   box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged.
@@ -383,7 +405,9 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   The way that was taken has a green edge and says why. A later round has a frame of its own below.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
-  that mends them, or from step to step where there are several. An agent that mended what it found itself has no line.
+  that mends them, or from step to step where there are several. It runs round the outside, on the side with fewer boxes in its way:
+  from the left one of two steps on the left, from the right one on the right. Drag one of the two steps, and it takes its side again.
+  Where two such lines leave one step, the words of each stand at the end it goes to. An agent that mended what it found itself has no line.
   A step that was tried several ways says "Taken up again" instead, since the rounds under it are those of its ways.
 - **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
   found them.

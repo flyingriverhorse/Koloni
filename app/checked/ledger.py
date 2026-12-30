@@ -80,7 +80,10 @@ def _listed(items: list[str]) -> str:
 
 def _exit(command: Command) -> str:
     # (Claude Code reports an exit code only of a command that failed: none is not known.)
-    """A command's exit in words: "exit N", or "no exit code reported" where the record has none."""
+    """A command's exit in words: "exit N", "timed out", or "no exit code reported" where the record
+    has none."""
+    if command.status == "timed_out":
+        return "timed out"
     return "no exit code reported" if command.exit_code is None else f"exit {command.exit_code}"
 
 
@@ -788,8 +791,11 @@ def _folder(one: Command, test: _Test) -> str | None:
 def _clears(passed: tuple[Command, _Test], failed: tuple[Command, _Test]) -> bool:
     """Whether a later pass clears a failed test run: the same line however it is spaced, in the
     same folder; or, in the same known folder, a run of the same tool that picks none of its tests
-    or picks them by paths alone that hold every test the failed run names failing (`_covers`)."""
+    or picks them by paths alone that hold every test the failed run names failing (`_covers`). One
+    that only timed out (`cut_off`) gave no verdict: any pass of the same tool clears it."""
     (one, test), (other, its) = passed, failed
+    if cut_off(other) and test.tool == its.tool:
+        return True
     if one.command.split() == other.command.split():
         return _place(one.cwd) == _place(other.cwd)
     here = _folder(one, test)
@@ -797,6 +803,15 @@ def _clears(passed: tuple[Command, _Test], failed: tuple[Command, _Test]) -> boo
         return False
     picked = _picked(test)
     return picked == [] or bool(picked) and _covers(picked, one, other)
+
+
+def cut_off(one: Command) -> bool:
+    """Whether a test run only timed out: no failure counted, named or marked (cargo's `test x ...
+    FAILED`, go's `--- FAIL`) before its time was up."""
+    said = tail(one.output)
+    return one.status == "timed_out" and not (
+        FAILED.search(said) or failing_named(said) or re.search(r"\bFAIL(?:ED)?\b", said)
+    )
 
 
 def _covers(paths: list[str], one: Command, other: Command) -> bool:
@@ -887,7 +902,8 @@ def failed_tests(session: Session, agent_id: str, since: int = -1) -> Command | 
     tool however it is spelled that picks none of its tests (`pytest -q` failing, then `python -m
     pytest -q` passing: none). A narrower pass (`pytest tests/test_ok.py`, `-k ok`), another
     tool's (a passing `npm test` hides no failing `pytest`), one in another folder, and a run that
-    ran none (`-h`, `--collect-only`) clear none. None where none failed or none gave a verdict
+    ran none (`-h`, `--collect-only`) clear none; but one that only timed out is cleared by any
+    later pass of its tool (`cut_off`). None where none failed or none gave a verdict
     (killed: no result). `since`: only those of the turn's tool calls after that number."""
     passes: list[tuple[Command, _Test]] = []
     for one, test, failed in _test_runs(session, agent_id, since):
@@ -1000,11 +1016,14 @@ def covered(one: Command, before: list[str], never: Collection[str] = ()) -> boo
 STARTED = ("exited", "running", "timed_out", "killed")
 
 
+CUT_OFF = "last test run: no verdict (it timed out)"
+
+
 def failed_line(one: Command) -> str:
     """A failed test run as a finding: its command with its keys hidden, then cut."""
-    how = "timed out" if one.status == "timed_out" else _exit(one)
+    how = CUT_OFF if cut_off(one) else f"last test run failed ({_exit(one)})"
     command = OutputMask(secret_values(os.environ)).hide(one.command)
-    return f"last test run failed ({how}): {command[:60]}"
+    return f"{how}: {command[:60]}"
 
 
 def did(session: Session, agent_id: str, seen: bool = True, by_command: bool = False) -> str | None:
@@ -1140,7 +1159,7 @@ def did_parts(
     tests = [
         one
         for one in commands
-        if one.status == "exited"
+        if one.status in ("exited", "timed_out")
         and (TESTS.search(one.command) or read_test(one.command))
         and not _ran_no_test(one)
     ]

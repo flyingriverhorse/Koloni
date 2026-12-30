@@ -3,7 +3,7 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { FoundList } from '../agents/FoundList'
 import { FoundMark } from '../agents/FoundMark'
-import { outcomes, tight } from '../agents/foundWords'
+import { FEW, outcomes, tight } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
 import { type Holds, saidOf, told } from './bestWay'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
@@ -168,7 +168,7 @@ const GoneRow = ({ one }: { one: Gone }) => (
     <span className="step-gone-name">{one.name}</span>
     <span className="step-gone">
       {one.found && <FoundMark look={one.found} />}
-      {one.short || one.line || `on step ${one.to} now`}
+      {one.short || one.line || `went on with step ${one.to}`}
     </span>
   </span>
 )
@@ -246,7 +246,7 @@ export function GoalNode({
           </li>
         ))}
       </ul>
-      <FoundList rows={found} />
+      <FoundList rows={found} most={FEW} />
       <small>In the Orchestrator’s words{measured ? '' : ': KOLONİ did not measure it'}.</small>
     </div>
   )

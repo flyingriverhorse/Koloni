@@ -17,6 +17,9 @@ export interface Stand {
   aside?: string
 }
 
+/** The most findings of one kind that a box lists line by line; more are one line that opens (FoundList.tsx). */
+export const FEW = 4
+
 export const isMended = (one: Finding) => one.became === 'mended'
 export const mustChange = (one: Finding) => one.blocking !== false
 

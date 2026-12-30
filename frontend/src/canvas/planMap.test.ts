@@ -773,6 +773,29 @@ test('what must change is red till the Orchestrator says that it is done: then h
   )
 })
 
+test('where several looked again and found nothing more, their step counts what was mended as their boxes do', () => {
+  const who = ['Tester', 'Reviewer', 'Security reviewer']
+  const { box } = mapOf(
+    planWork(
+      [shows([row(1, 'completed'), row(2, 'completed', { after: [1] })])],
+      [worker('Coder', 1, 1, 5), ...who.map(id => worker(id, 2, 40, 41, { role_name: id, findings: [] }))],
+      {
+        channelMessages: handed(
+          ...who.map((id): Parameters<typeof handed>[0] => ['w', id, 'task']),
+          ...who.map((id, i): Parameters<typeof handed>[0] => [id, 'w', 'report', 'x', i ? [mended()] : []]),
+          ...who.map((id): Parameters<typeof handed>[0] => ['w', id, 'message']),
+          ...who.map((id): Parameters<typeof handed>[0] => [id, 'w', 'reply', 'x', []]),
+        ),
+      },
+    ),
+  )
+  expect(box(2).team.map(one => one.line)).toEqual([
+    'No findings · looked 2 times',
+    ...['1 mended · looked 2 times', '1 mended · looked 2 times'],
+  ])
+  expect(box(2).line).toBe('2 findings, all mended')
+})
+
 test('a Coder sent back and looked at again: its line is quiet too, red again only while the next round is on its way', () => {
   const state = (rows: Parameters<typeof handed>, two: PlanRow['status'], left: ReturnType<typeof finding>[]) =>
     planWork(

@@ -13,6 +13,7 @@ import pytest
 from app.agent.take_in_texts import (
     ALREADY_IN,
     CONFLICTED,
+    GIT_IGNORES,
     HELD_NAMED,
     HELD_THEIRS,
     NOTHING_WAITS,
@@ -225,13 +226,15 @@ def test_two_agents_add_one_new_file_and_both_go_in(make_client, wait_run, proje
 
 
 @pytest.mark.parametrize("name", ["NOTES.md", "notes.md"])
-@pytest.mark.parametrize("git_has", ["tracked", "ignored", "tracked, ignored"])
+@pytest.mark.parametrize("git_has", ["tracked", "neither", "ignored", "tracked, ignored"])
 def test_only_a_file_git_does_not_track_there_is_held_back(
     make_client, wait_run, project_dir, name, git_has
 ):
     """K139: the project got its NOTES.md while an agent made one. One git tracks is a clash as any;
-    the user's own, which git ignores, is never the branch's to write over - nor is one whose name
-    differs in case alone, where the disk takes the two for one. Held once is not held for good."""
+    the user's own, which it does not, is never the branch's to write over - nor is one whose name
+    differs in case alone, where the disk takes the two for one. Held once is not held for good.
+    One git ignores is on no branch, so it holds nothing: the rest goes in, and its agent's report
+    said already that it would not (K325)."""
     tracks, ignores = "tracked" in git_has, project_dir.parent / "ignores"
     held, theirs = Gate(), project_dir / "NOTES.md"
 
@@ -262,10 +265,13 @@ def test_only_a_file_git_does_not_track_there_is_held_back(
     if git_has == "tracked" and name == "NOTES.md":
         assert said == WAITS.format(why=clash)
         return
+    if "ignored" in git_has:
+        assert said.startswith("MERGED "), said
+        assert GIT_IGNORES.format(files=name) in result_of(model, "s"), result_of(model, "s")
+        return
     why = HELD_THEIRS.format(n=1, files=HELD_NAMED.format(files=name))
     assert said == WAITS.format(why=why), said
-    if git_has == "ignored" and name == "NOTES.md":  # the user has git track it; its agent goes on
-        ignores.write_text("")
+    if git_has == "neither" and name == "NOTES.md":  # the user has git track it; its agent goes on
         git(project_dir, "add", "NOTES.md")
         git(project_dir, "commit", "-q", "-m", "the user's notes")
         up = {"to": "Coder", "message": "bring your branch up to date"}
