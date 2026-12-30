@@ -116,7 +116,8 @@ same line also runs a shell, KOLONİ may read that text as commands.
 
 A path in quotes in a script's text (`"../../x.txt"` in `python - <<'EOF'`, or in a `@'…'@` written to a file) counts only
 where something is there: another agent's copy, or KOLONİ's own files beside this one. A bare `".."` in a script that
-is only written is the judge's to weigh, as a script may build any path from it.
+is only written is the judge's to weigh, as a script may build any path from it. A pattern in quotes that
+`-replace`, `-match`, `-split`, `sed` or a search looks for is no path, unless it names `.koloni`.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.

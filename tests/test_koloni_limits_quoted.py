@@ -11,6 +11,7 @@ import pytest
 
 from app.shell import command_facts, own_data
 from app.shell.commands import with_cwd
+from tests.test_koloni_own_copy import places  # noqa: F401  (a fixture)
 
 
 def limit(line):
@@ -605,3 +606,58 @@ def test_a_cd_whose_last_quote_sh_reads_as_text_is_not_taken_off(tmp_path):
 )
 def test_null_is_sh_s_own_variable_too(tmp_path, line):
     assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH
+
+
+# --- a pattern a line looks for by is no path (K348) --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (as it was met)
+        r"""(Get-Content a.js -Raw) -replace ".*\r?\n", "" | Set-Content a.js""",
+        r"""$t -creplace '.*\r?\n','' | Set-Content a.js""",
+        r"""$t -replace "a", "b" -replace ".*\w+?", "" | Set-Content a.js""",
+        r"""if ($t -match ".*\r?\n") { Set-Content a.js x }""",
+        r"""$t -split ".*\r?\n" | Set-Content a.js""",
+        r"""Get-Content a | Where-Object { $_ -notmatch ".*\w+?" } | Set-Content b""",
+        r"""Select-String -Pattern ".*\r?\n" a.js | Set-Content b.js""",
+        r"""Get-Content a.js | Select-String ".*\w?" | Set-Content b.js""",
+        r"""grep -E ".*\w?" a.js > b.js""",
+        r"""rg ".*\w+" src > b.txt""",
+        r"""sed -i 's/.*\r?\n//' a.js""",
+        r"""sed 's/.*\/w*//g' a.js > b.js""",
+    ],
+)
+def test_a_pattern_is_no_path(places, line):  # noqa: F811
+    tree, _koloni, runtime = places
+    assert command_facts.limit_at(line, ".", root=tree, runtime=runtime) == ""
+    top = tree.parents[4]  # (the project's own folder)
+    assert command_facts.limit_at(line, ".", root=top, runtime=runtime) == ""
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        r"Get-ChildItem .*/w* | Remove-Item",
+        "rm -rf .*/w*",
+        "Remove-Item '.*/w*'",
+        "rm -r $x -match '.*/w*'",
+        "Remove-Item $x -match '.*/w*'",
+        "Remove-Item .*/w*; $t -replace '.*/w*',''",
+        # (what is put in may be a path; so is a search's second word, `-Path`, a glob)
+        "Remove-Item ('x' -replace 'x','.*/w*')",
+        "Select-String x '.*/w*' | Remove-Item",
+        "Select-String -Path '.*/w*' -Pattern x | Remove-Item",
+        "rg -g '.*/w*' x > b",
+        # (one that names it is read as before, and what runs in a quote is)
+        "$t -replace '.koloni/worktrees','' | Set-Content x",
+        '$t -match "$(rm .*/w*)" | Set-Content x',
+        "bash -c 'rm -r .*/w*'",
+    ],
+)
+def test_a_wildcard_for_koloni_that_is_a_path_is_a_reach(places, line):  # noqa: F811
+    tree, _koloni, runtime = places
+    top = tree.parents[4]
+    why = command_facts.limit_at(line, ".", root=top, runtime=runtime)
+    assert why == command_facts.KOLONI_REACH

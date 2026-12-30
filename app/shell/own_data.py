@@ -46,6 +46,7 @@ from app.shell.commands import (
     _CHAIN,
     _ENCODED,
     _PARTS,
+    _QUOTED_VALUE,
     _RENAMES,
     _as_read,
     _blanked,
@@ -61,6 +62,7 @@ from app.shell.commands import (
 )
 from app.shell.heredocs import heredocs
 from app.shell.quoting import followed, hidden
+from app.shell.read_edges import pattern_seen
 from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
 from app.workspace.homes import CLI_FOLDERS, HOMES_OF_A_USER
@@ -1093,6 +1095,45 @@ def _done(line: str, root: Path | None) -> str:
 _UNESCAPED = re.compile(r"\\(?=[\w.])")
 
 
+# What PowerShell's `-replace`, `-match` or `-split` looks for, and sed's `s/a/b/` (with no flag
+# that runs or writes); what stands before such an operator: a value, or `Where-Object`'s name.
+_OPERAND = re.compile(
+    r"(?i)(?<=[\s)\]'\"])-[ci]?(?:replace|(?:not)?match|split)\s+('[^'\n]*'|\"[^\"\n]*\")"
+)
+_VALUE_FIRST = re.compile(r"(?i)\s*(?:return\s+)?[$_\[]|\s*(?:where(?:-object)?|\?)\s")
+_SED_SCRIPT = re.compile(
+    r"(?<![\w./-])sed(?:\s+-[nErsize]+)*\s+"
+    r"((['\"])s([/|#,@])(?:(?:(?!\2|\3)[^\n\\]|\\[^\n'\"])*\3){2}[gpI\d]*\2)"
+)
+
+
+def _unpatterned(line: str) -> str:
+    """A line with the quoted patterns it looks for by made one word each: a regular expression is
+    no path (K348: `$t -replace ".*\\r?\\n", ""` was read as a wildcard for `.koloni`). A search's
+    (`read_edges.pattern_seen`'s sure ones), an operator's, sed's; never one that names `.koloni` or
+    runs something, nor what a `-replace` puts in, which may be a path."""
+
+    def word(found: re.Match[str], at: int = 1) -> str:
+        said = found[at]
+        if _RUNS_IN.search(said) or re.search(f"(?i){_KOLONI}", said):
+            return found[0]
+        return found[0][: found.start(at) - found.start()] + f"{said[0]}p{said[-1]}"
+
+    def operand(found: re.Match[str]) -> str:
+        before = QUOTED.sub("_", found.string[: found.start()])
+        while (less := re.sub(r"\([^()]*\)", "_", before)) != before:
+            before = less
+        said = re.split(r"&&|[;|\n(){}=]", before)[-1]
+        return (
+            word(found) if _VALUE_FIRST.match(said) and not re.search(r"[\"']", said) else found[0]
+        )
+
+    line = _QUOTED_VALUE.sub(
+        lambda found: word(found, 2) if pattern_seen(found)[1:-1] == "p" else found[0], line
+    )
+    return _OPERAND.sub(operand, _SED_SCRIPT.sub(word, line))
+
+
 def _koloni_words(
     line: str, root: Path | None, runtime: Path | None
 ) -> Iterator[tuple[str, str, str]]:
@@ -1100,7 +1141,7 @@ def _koloni_words(
     `.k\\oloni` too, and what a shell is handed in quotes, `_opened`): (its part, the word, where it
     lands). A `cd`'s own, and what an echo only says and hands to nothing, are none; nor is what is
     only printed, or an address of this machine that is asked (`_plain_said`)."""
-    line = _plain_said(line)
+    line = _plain_said(_unpatterned(line))
     root, really = root or _NOWHERE, {}
     own = _configured(runtime) or str(REPO_ROOT / "runtime")
     seen: set[tuple[str, str, str]] = set()

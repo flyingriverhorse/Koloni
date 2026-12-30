@@ -11,6 +11,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
 - **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](use/permissions-judge.md#what-the-judge-is-shown)).
 - **Permissions**: a script whose text stops the program it starts (`p.kill()`) can also be written with `@'…'@ | Set-Content x.mjs` or `| Out-File x.mjs`. That was refused as a stop of KOLONİ, while the same text written with `>` was not ([docs](use/permissions-reference.md)).
+- **Permissions**: a line that searches or replaces by a pattern such as `".*\r?\n"` (`-replace`, `-match`, `-split`, `Select-String`, `grep`, `rg`, `sed`) and writes a file is no longer refused as a reach of KOLONİ's own folders ([docs](use/permissions-reference.md#the-folders-koloni)).
 
 ### Added
 
