@@ -131,3 +131,9 @@ def test_a_name_that_is_there_after_all_is_a_reach(places):  # noqa: F811
     assert why(line, places) == ""
     (places[0].parent.parent / "kacti.txt").write_text("out")
     assert why(line, places) == command_facts.KOLONI_REACH
+
+
+@pytest.mark.parametrize("line", [DOTNET, FEEDS[0]])
+def test_a_name_of_a_copys_own_shape_is_a_reach_there_or_not(places, line):  # noqa: F811
+    text = "open('../../another/tree/a.txt', 'w')"
+    assert why(line.replace("{}", text), places) == command_facts.KOLONI_REACH

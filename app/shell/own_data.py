@@ -1226,7 +1226,9 @@ def _nothing_there(place: str, root: Path, fed: bool) -> bool:
     off = next((at for at, part in enumerate(way) if part != ".."), None)
     if off is None:
         return not fed
-    plain = not re.search(r"[*?\[\]{}$%:]", way[off])
+    # (`../../x/tree/a.txt` names a copy by its shape, there or not)
+    copy = "tree" in map(str.casefold, way[off:])
+    plain = not copy and not re.search(r"[*?\[\]{}$%:]", way[off])
     return plain and not os.path.lexists(os.path.join(top, *way[: off + 1]))
 
 
