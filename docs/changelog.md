@@ -10,7 +10,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
 - **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](use/plan-first.md#on-the-canvas)).
-- **Tools** › Skills: `brainstorming` and `writing-plans` are ready to add, changed for KOLONİ. The first asks how things go today before it designs anything; the second writes plans whose parts can go side by side. You still approve on the card. Both are after superpowers by Jesse Vincent, MIT ([docs](tools/skills.md#the-ready-skills)).
+- **Tools** › Skills: `brainstorming` and `writing-plans` are ready to add, changed for KOLONİ. The first asks how things go today before it designs anything, and draws a page two or three ways for you to choose from; the second writes plans whose parts can go side by side. You still approve on the card. Both are after superpowers by Jesse Vincent, MIT ([docs](tools/skills.md#the-ready-skills)).
 - **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](tools/skills.md#the-ready-skills)).
 
 ### Changed

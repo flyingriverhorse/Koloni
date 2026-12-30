@@ -40,7 +40,13 @@ what you decided. When an answer rules out a way you had in mind, drop it.
 
 Where there are really different ways, show two or three in one question and let them choose: for each what a normal day with
 it is like and what it asks of them, then which you would take and why. If one is left, say in a line why the others fell
-away. What they will look at, sketch in a few lines of text.
+away.
+
+**Show what they will look at.** A page, a screen, a label or an invitation is chosen by eye, not from a description. Draw
+two or three ways into one file, `.koloni/drafts/<name>.html`, side by side and named A, B and C, with their own words and
+prices in them, each different in what comes first and not only in colour. It opens beside the chat (`show`, if it does not).
+Then ask which, or what to take from each. A draft is no work on the project: it is the one thing you may write before their
+yes, and it is not what gets built.
 
 Several jobs that do not need each other: say so, agree which comes first, and design that one.
 

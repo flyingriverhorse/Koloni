@@ -118,7 +118,9 @@ They are public skills from four places. KOLONİ reads them as they are on GitHu
 
 - With `brainstorming` on the shelf, the Orchestrator turns [Spec and plan](../use/plan-first.md#spec-and-plan) on when you
   bring something that is not settled yet. Its first question is how it goes today, not which solution you want. Write "just
-  do it" to go without. The chat keeps Spec and plan until you turn it off in the level's menu.
+  do it" to go without. The chat keeps Spec and plan until you turn it off in the level's menu. For something you choose by
+  eye, such as a page, it draws two or three drafts and shows them beside the chat. They stay in `.koloni/drafts/`; delete
+  them when you like.
 - With `writing-plans`, the part under **Details** settles the names, values and expected results that the agents share, so
   more of them can work side by side. It gets longer; you need not open it.
 
