@@ -375,6 +375,39 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     return [(words, path, may) for path, (words, may) in found.items()]
 
 
+# A whole line that hands a shell one file's name and nothing else: cmd's `/c x.bat`, PowerShell's
+# `-c "& .\x.ps1"` or `-File x.ps1`, a POSIX shell's `-c ./x.sh` or `x.sh`. Only a name the shell
+# reads as it stands, and as that file: cmd takes a `/` for an option, sh takes a `\` out, and both
+# sh and PowerShell look for a bare name on PATH. The shell by its bare name: `./cmd` is another.
+# shortcut: a name with a space, `-ExecutionPolicy Bypass` and `& cmd /c x.bat` keep the fact; add
+# them if a judge refuses one for it.
+_ONE_FILE = re.compile(
+    r"""(?ix)[ ]*(?P<shell>["']?)(?:
+      cmd(?:\.exe)?(?P=shell) (?:[ ]+/[adqsu])* [ ]+/[ck] [ ]+(?P<a>["']?)[\w.:\\-]+(?P=a)
+    | (?:powershell|pwsh)(?:\.exe)?(?P=shell)
+      (?:[ ]+-(?:nop|noprofile|noni|noninteractive|nologo))* [ ]+(?:
+        -c(?:ommand)? [ ]+(?P<b>["']?)(?:&[ ]+)?[\w.:-]*[\\/][\w.:\\/-]+(?P=b)
+      | -f(?:ile)? [ ]+(?P<c>["']?)[\w.:\\/-]+(?P=c))
+    | (?:ba|z)?sh(?:\.exe)?(?P=shell) (?:[ ]+-[eilux]+)* [ ]+(?:
+        -[eilux]*c [ ]+(?P<d>["']?)[\w.:-]*/[\w.:/-]+(?P=d)
+      | (?P<e>["']?)[\w.:/][\w.:/-]*(?P=e))
+    )[ ]*"""
+)
+
+
+def without_handed(
+    command: str, files: Sequence[risk_judge.Shown], facts: Sequence[tuple[str, str]]
+) -> list[tuple[str, str]]:
+    """`facts` without "KOLONİ could not read what this runs: a part hands a line to a shell", where
+    that is not so: all the shell is handed is one file's name (`_ONE_FILE`), and the judge is shown
+    that file, all of it, as text."""
+    read = len(files) == 1 and not (files[0].left or files[0].may_change or "\0" in files[0].text)
+    if not (read and _ONE_FILE.fullmatch(command)):
+        return list(facts)
+    part = command_facts.HANDED_PART.partition("{")[0]  # (as it is said of a line in a subfolder)
+    return [one for one in facts if one[1] != command_facts.HANDED and not one[1].startswith(part)]
+
+
 def _as_git_has(root: Path, commit: str, path: Path) -> bool | None:
     """Whether a file of `root` (a repository's top) holds what `commit` has of it, but for its line
     ends; None where git does not say, or has no such file."""

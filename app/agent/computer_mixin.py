@@ -1267,9 +1267,11 @@ class ComputerMixin:
         line: str,
         facts: Sequence[Shown] = (),
         judge: bool = True,
+        known: bool = False,
     ) -> dict:
         """A line a computer tool would run, by the way of a command: the role's leave to run
-        one, code's limits, then Full auto's judge (`judge`; `facts`: what it is told besides).
+        one, code's limits, then Full auto's judge (`judge`; `facts`: what it is told besides;
+        `known`: it runs in the project's folder - a terminal's own is no fact).
         Gives its record, {} for none. Raises where it does not go."""
         if "run_command" not in set(ctx.tools) - self._off():
             raise ToolError(NEEDS_COMMANDS)
@@ -1281,7 +1283,7 @@ class ComputerMixin:
         record = await self._limited(ctx, line, None, root=ws.root)
         if record is None and judge:
             record = await self._risk_judged(
-                ctx, line, None, ws.root, facts, exempt=False, known=False
+                ctx, line, "." if known else None, ws.root, facts, exempt=False, known=known
             )
         if record is None:
             return {}
@@ -1321,7 +1323,7 @@ class ComputerMixin:
                 more = (MENU_FIRST if len(ids) > 1 else MENU).format(where=where)
                 facts.append(context_fact("opens", more, names=ids))
             self._words_heard(ctx)
-        let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
+        let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts, known=True)
         async with self._at_computer(ctx):
             held_to = ""
             if args.get("front") is not None and not self._ways():

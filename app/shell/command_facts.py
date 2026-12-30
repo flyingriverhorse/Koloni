@@ -602,11 +602,25 @@ def limit(
     code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
     off) for a line that reaches the internet; more than a look at KOLONİ's own in `.koloni`
     (`own_data.reaches_shut`: its agents' working copies, their browser's profile); a stop
-    that may stop KOLONİ itself (`_stops_koloni`, of the line past the code an interpreter is
-    handed - `child.kill()` there is the judge's to read); a reach of KOLONİ's own data folder, a
+    that may stop KOLONİ itself (`_stops`, of the line past the text it only writes:
+    `own_data.without_written`); a reach of KOLONİ's own data folder, a
     read too, inline code too (`own_data.reaches`: `root`, where the line works; `runtime`, this
     app's runtime root) - a change of KOLONİ's own code (`own_data.reaches_own`) and a reach of its
     own `port` (`own_port`)."""
+    return _reaches(line, off, urls, root, runtime, port) or _stops(
+        own_data.without_written(line, root)
+    )
+
+
+def _reaches(
+    line: str,
+    off: frozenset[str] | set[str],
+    urls: Sequence[str],
+    root: Path | None,
+    runtime: Path | None,
+    port: int | None,
+) -> str:
+    """`limit`, but for the stops."""
     if own_data.reaches(line, root, runtime):
         return KOLONI_DATA
     if own_data.reaches_own(line, root, runtime):
@@ -617,10 +631,13 @@ def limit(
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
     if tool and (what := reaches_network(" ".join([line, *urls]))):
         return WEB_OFF.format(tool=tool, what=what)
-    shell = as_shell_splits(line)
-    if own_data.reaches_shut(line, root, runtime):
-        return KOLONI_REACH
-    plain = without_code(shell)
+    return KOLONI_REACH if own_data.reaches_shut(line, root, runtime) else ""
+
+
+def _stops(line: str) -> str:
+    """Which stop no word lifts a line holds, past the code an interpreter is handed (`child.kill()`
+    there is the judge's to read): of the machine or session, of KOLONİ; "" for none."""
+    plain = without_code(as_shell_splits(line))
     if _SHUTS_DOWN.search(plain):
         return SHUTS_DOWN
     if _stops_own_pid(plain):
@@ -720,7 +737,11 @@ def limit_at(
     if long and own_port.reaches_port(command, port):
         return KOLONI_PORT.format(port=port)
     for window in _windows(command):
-        if why := limit(with_cwd(window, cwd), off, urls, root, runtime, port):
+        if why := _reaches(with_cwd(window, cwd), off, urls, root, runtime, port):
+            return why
+    # (the texts a line writes are found in all of it, never in a window: what runs one may be far)
+    for window in _windows(own_data.without_written(command, root)):
+        if why := _stops(with_cwd(window, cwd)):
             return why
     if root is None:
         return ""

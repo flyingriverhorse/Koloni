@@ -3,6 +3,7 @@ opening settles, what a step brings back, several steps in one call -, on a stan
 (`tests.computer_fake`)."""
 
 import json
+import sys
 import threading
 import time
 
@@ -12,6 +13,7 @@ from app.agent.computer_mixin import IN_A_WINDOW, ROW_CHARS, _briefly, _in_short
 from app.computer import base
 from app.computer.worker import QUIET, Worker
 from app.judge import risk_judge
+from app.judge.outside_read import TEMP_NAMES
 from tests.computer_fake import NOTES, computer  # noqa: F401  (a fixture)
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -115,6 +117,33 @@ def test_what_an_opening_does_not_settle_is_asked_about(
         judging, project_dir, wait_run, [opens(), press(7, 1)], [answer, said("fine")]
     )
     assert [one[1] for one in calls(snap)] == ["succeeded"] * 2 and len(prompts(held)) == 2
+
+
+def test_the_judge_reads_the_file_an_opening_hands_a_shell(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """Refused live (30 Dec 2026): an agent opened a copy of its own app in the temporary folder."""
+    windows = sys.platform == "win32"
+    name, shell, option = ("x.bat", "cmd.exe", "/c") if windows else ("x.sh", "bash", "-c")
+    body = "echo off\ncd kitap\npython kutuphane.py\n"
+    copy = tmp_path.resolve() / "temp" / "kitap-kopya-1716530451" / name
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(body.encode())
+    for one in TEMP_NAMES:
+        monkeypatch.setenv(one, str(copy.parent.parent))
+    computer.set(windows=[{**CALCULATOR, "opened": True}], came=[7], started=[70, 5])
+    hands = {"program": shell, "arguments": f'{option} "{copy}"'}
+    steps = [call("write_file", {"path": name, "content": body}, "w"), call("computer_open", hands)]
+    _c, snap, held = run(judging, project_dir, wait_run, steps, [lets("fine")])
+    assert [one[1] for one in calls(snap)] == ["succeeded"]
+    (opened,) = prompts(held)
+    assert json.dumps(body) in opened and "a line to a shell or a wrapper" not in opened
+    assert "it names a path outside the project" in opened
 
 
 # --- a step brings back what it led to ---------------------------------------------------------

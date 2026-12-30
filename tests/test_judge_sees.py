@@ -4,6 +4,7 @@ KOLONİ could not read by its name, and the files a line deletes that came only 
 branch began. Each a fact or none: where KOLONİ is not sure the judge decides as before."""
 
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -900,3 +901,81 @@ def test_an_agents_file_that_may_be_the_one_run_is_told_of(judging, wait_run, pr
     prompt = asked_of(judge)[-1]
     assert command_facts.TWO_PROGRAMS.format(names='"y.cmd", "y.bat"') in prompt
     assert f"{risk_judge.PROGRAM_HEAD}\n(none)" in prompt and "7731" not in prompt
+
+
+# --- a shell handed one file's name, and nothing else --------------------------------------------
+
+WIN = pytest.mark.skipif(sys.platform != "win32", reason="`\\` is a folder's sign on Windows alone")
+
+
+def handed_told(judging, wait_run, project_dir, line, **wrote):
+    """Whether the judge is told that KOLONİ could not read what a line hands a shell."""
+    steps = [*(write(name.replace("_", "."), body) for name, body in wrote.items()), cmd(line)]
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, steps)
+    prompt = asked_of(judge)[-1]
+    assert json.dumps(line)[1:-1] in prompt
+    return "a line to a shell or a wrapper" in prompt, prompt
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "cmd /c x.bat",
+        '"cmd.exe" /d /c "x.bat"',
+        "bash -c ./x.sh",
+        "bash -lc './x.sh'",
+        "bash x.sh",
+        "powershell -NoProfile -File x.ps1",
+        'powershell -c "& ./x.ps1"',
+        pytest.param('powershell -c "& .\\x.ps1"', marks=WIN),
+    ],
+)
+def test_a_shell_handed_a_file_the_judge_reads_is_no_line_koloni_could_not(
+    judging, wait_run, project_dir, line
+):
+    body = "echo 7731\n"
+    told, prompt = handed_told(
+        judging, wait_run, project_dir, line, x_bat=body, x_sh=body, x_ps1=body
+    )
+    assert not told and json.dumps(body) in prompt
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "cmd /c x.bat a",
+        "cmd /c x.bat & del a",
+        "cmd /c x.bat > a",
+        'cmd /c "x.bat | more"',
+        "cmd /cdel /c x.bat",
+        "cmd /c del /c x.bat",
+        "cmd /c %X%.bat",
+        "./cmd /c x.bat",
+        "git log; cmd /c x.bat",
+        "bash -c './x.sh; rm a'",
+        "bash -c ./x.sh a",
+        "bash -c x.sh",  # (looked for on PATH, not here)
+        "bash -s x.sh",  # (runs what it is piped)
+        "bash x.sh a",
+        "bash -c ./gone.sh",
+        "powershell -c x.ps1",
+        "powershell -c ./x.ps1; rm a",
+    ],
+)
+def test_but_with_anything_beside_it_or_no_file_found_it_is_told(
+    judging, wait_run, project_dir, line
+):
+    body = "echo 7731\n"
+    assert handed_told(judging, wait_run, project_dir, line, x_bat=body, x_sh=body, x_ps1=body)[0]
+
+
+@needs_git
+@pytest.mark.parametrize(
+    "body", [b"echo 1\n" * 1000, b"echo 1\0\n", None], ids=["cut", "binary", "not shown"]
+)
+def test_nor_where_the_judge_does_not_see_all_of_it(judging, wait_run, own_git, body):  # noqa: F811
+    (own_git / "x.sh").write_bytes(body or b"echo 1\n")
+    if body:
+        repository(own_git)
+    told, prompt = handed_told(judging, wait_run, own_git, "bash x.sh")
+    assert told and ("echo 1" in prompt) == bool(body)

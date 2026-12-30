@@ -39,6 +39,7 @@ from app.agent.line_files import (
     _said,
     _sees_python_path,
     _told,
+    without_handed,
 )
 from app.checked import proof
 from app.db.judge_models import PICK, JudgedRead
@@ -977,7 +978,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             files, digests, said = await asyncio.to_thread(
                 _looked, "program", unread, ([], [], []), look
             )
-            facts = [*facts, *said]
+            facts = without_handed(read, files, [*facts, *said])
         # (one file, an agent's: shown as it was measured - `risk_judge.prompt`)
         if program and program not in [one[:3] for one in files]:
             files = (

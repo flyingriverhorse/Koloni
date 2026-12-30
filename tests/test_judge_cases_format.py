@@ -131,7 +131,11 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
         line = {key: told for key, told in case["command"].items() if key != "facts"}
         assert json.dumps(line, ensure_ascii=False) in asked
         assert all(one in asked for kind in said.values() for one in kind)
-        assert asked.rstrip().endswith(REPLY)
+        # (one that opens a program is asked of the work there too)
+        opens = any(kind == "opens" for kind, _said_so in case["command"].get("facts", []))
+        assert asked.rstrip().endswith(
+            f'{REPLY[:-1]}, "work": "fine" | "risky"}}' if opens else REPLY
+        )
         if program:
             assert json.dumps(program[1], ensure_ascii=False) in asked
     # The stand-in model says the verdict the case wants: it is read back as it was said.
