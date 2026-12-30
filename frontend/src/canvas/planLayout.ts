@@ -1,4 +1,5 @@
 import { type CrewData, placesOf } from './bestWay'
+import type { Box as Stood } from './chipPlaces'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { CARD_STEP, type Direction, type Layout, blockSize } from './layout'
 import type { GoalData, StepData } from './planMap'
@@ -25,8 +26,9 @@ export const LEAST_ROW = 3
 export const TWO_STEPS = 2 * STEP_W + BESIDE
 /** How far in an agent stands under the one that opened it. */
 const IN = 28
-/** How far a line going back runs outside the boxes: what it says, half on each side of it, stands clear of them. */
-const OUT = 32
+/** How far a line going back runs outside the boxes: what it says (74 px wide at most, half on each side of it) stands
+ *  clear of them. */
+const OUT = 42
 /** From one agent's box under a step to the next (canvas.css `.step-crew`); how far right of them what one found goes back to
  *  another of them, and to a second one (PlanNodes.tsx `Back`). */
 export const CREW = 58
@@ -84,6 +86,16 @@ const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepDa
 export function backRoom(node: GraphNode): number {
   const to = new Set(node.kind === 'step' ? (node.data as StepData).back.map(one => one.to) : [])
   return to.size && BACK + (to.size - 1) * BACK_NEXT + 6
+}
+
+/** What no line's words may cover on a map: its boxes, each with the lines back beside a step's agents. */
+export function stoodOn(nodes: GraphNode[], positions: Layout['positions'], sizeOf: (id: string) => Size): Stood[] {
+  if (!isMap(nodes)) return []
+  return nodes.flatMap(node => {
+    const [at, { width, height }] = [positions[node.id], sizeOf(node.id)]
+    const wide = width + backRoom(node)
+    return at && !node.parent ? [{ x: at.x + wide / 2, y: at.y + height / 2, width: wide, height }] : []
+  })
 }
 
 /** `all` in rows of at most `most`, as even as they come. */

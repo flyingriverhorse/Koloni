@@ -69,7 +69,7 @@ code, [have a model learn them](../knowledge.md#this-project).
 
 - The two sides of an old comparison are two ordinary answers. Which one you chose is no longer kept, so in such a
   chat the model now reads both. A side that never started has **Send**. Work of a side you had not decided stays where it was,
-  and waits on that side's own card for your **Take in** or **Discard**.
+  and waits on that side's own card for your **Put it in** or **Throw it away**.
 - What was said in a room only, and the records of old nights, are deleted from the database. What had reached the chat stays.
   The Orchestrator no longer knows what a room came to: if you go on in such a chat, tell it.
 - A command a night had parked is shown as rejected, and a question it had parked as not answered. Neither ran.
@@ -96,7 +96,8 @@ Now both are empty, and the Orchestrator decides how many a job needs.
 | 0267 | Deletes the tables of comparisons, rooms and nights, and what pointed at them. Parked commands become rejected, parked questions not answered, and a night's closing line a line of KOLONİ's. Going back makes the tables again, empty. |
 | 0269 | Takes off **Sub-agents per request** where it is 6 and **Agents at the same time** where it is 2. Going back gives 6 and 2 where there is no limit. |
 | 0270 | Takes **This project's code** out of each project's sources. Going back does not bring it back: scan again there. |
-| 0272 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Deletes each project's **Measure command**. Going back drops the first, and brings the second back empty. |
+| 0271 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Going back drops it. |
+| 0272 | Deletes each project's **Measure command**. Going back brings it back empty. |
 
 ### 0.2.4
 

@@ -22,6 +22,7 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
+from app.shapes.schemas_git import MergeBranchOut
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
 from app.shapes.schemas_notes import (
@@ -1072,9 +1073,9 @@ class MergeCommitOut(BaseModel):
     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-    would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
-    into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`)."""
+    would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
+    "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
+    card offers Undo (`POST /api/merges/{id}/undo`). `undone`: so was a commit, by its revert."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1093,46 +1094,11 @@ class MergeCommitOut(BaseModel):
     pushed: str | None = Field(None, exclude_if=lambda value: value is None)
     body: str | None = Field(None, exclude_if=lambda value: value is None)
     pushed_title: str | None = Field(None, exclude_if=lambda value: value is None)
-    # (Not "summary", the working tree's stat an older row has - it counted the
-    # user's own edits too.)
+    # (Not an older row's "summary", the working tree's stat: it counted the user's own edits too.)
     holds: str | None = None
     asks: list[Literal["hooks", "config"]] | None = None
     notes: list[str] | None = None
-
-
-class MergeBranchOut(BaseModel):
-    """A line's work on its own git branch, on its way into the project's: the branch, the one it
-    merges into (None where git did not say), the files both changed that git does not put
-    together, the user's files in the way (uncommitted where the branch changes them, or any
-    staged), and why git did not say or merge. Merge waits while any. `pr_offered`: the project's
-    origin is on GitHub (git's config): the card offers Open pull request beside Merge - a card
-    stored before 0.2.0 with `ask_way` or `way` "pull_request" reads so (`way_is_gone`).
-    `taken_in`: whose Take in, in the folder and not committed, is among what is in
-    the way; `started`: that the branch began from the user's last commit, not their folder as it
-    was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
-    said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
-    changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
-    `taken_out`: that they were in so, and Undo took them out."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def way_is_gone(cls, data):
-        if isinstance(data, dict) and (data.get("ask_way") or data.get("way") == "pull_request"):
-            return {**data, "pr_offered": True}
-        return data
-
-    name: str
-    into: str | None = None
-    conflicts: list[str] = Field(default_factory=list)
-    dirty: list[str] = Field(default_factory=list)
-    note: str | None = None
-    # The project's origin is on GitHub: the card offers Open pull request.
-    pr_offered: bool | None = Field(None, exclude_if=lambda value: not value)
-    taken_in: str | None = Field(None, exclude_if=lambda value: value is None)
-    started: str | None = Field(None, exclude_if=lambda value: value is None)
-    not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
-    on_top: str | None = Field(None, exclude_if=lambda value: value is None)
-    taken_out: str | None = Field(None, exclude_if=lambda value: value is None)
+    undone: bool | None = Field(None, exclude_if=lambda value: not value)
 
 
 class MergeChoices(BaseModel):
@@ -1156,15 +1122,15 @@ class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-    No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-    development build's stored `tests` / `although` / `moved` are not read. Which way it went is
-    the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-    of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-    of a way."""
+    No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
+    not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
+    request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
+    does not. `tried`: the work of a way. `run`: the answer that decided it."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
+    run: str | None = Field(None, exclude_if=lambda value: value is None)
     left: str | None = Field(None, exclude_if=lambda value: value is None)
     tried: TriedOut | None = Field(None, exclude_if=lambda value: value is None)
 
@@ -1245,8 +1211,7 @@ class AgentOut(Out):
     model_from: str | None
     # How its provider ran when it was opened (a CLI's mode); None: an API's, or not on record.
     provider_mode: str | None
-    # Its CLI keeps what it is sent itself (`Agent.compacts_itself`): no Compact now for it.
-    compacts_itself: bool
+    compacts_itself: bool  # its CLI keeps what it is sent itself: no Compact now for it
     # Its opener picked its model (team guide); why, in its own words (shown as its words; on a
     # lead before 0.2.0 a guess "hard: ..."); KOLONİ's own fact where it runs on one paid per token.
     chosen: bool

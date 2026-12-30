@@ -16,15 +16,15 @@ export const KEPT_WARN_MB = 1024
 
 const copies = (count: number) => (count === 1 ? '1 copy' : `${count} copies`)
 
-/** How Discard all went: how many are gone, how many stay, and each reason once. */
+/** How Throw all away went: how many are gone, how many stay, and each reason once. */
 function wentHow({ discarded, left }: DiscardedAll) {
-  const gone = `${copies(discarded)} discarded.`
+  const gone = `${copies(discarded)} deleted.`
   if (!left.length) return gone
   return `${gone} ${left.length} left: ${[...new Set(left.map(one => one.why))].join('; ')}.`
 }
 
 /**
- * Discard all: those in the list as it is pressed, each as its own Discard does it; asked once. That it is at work is
+ * Throw all away: those in the list as it is pressed, each as its own does it; asked once. That it is at work is
  * said: a folder is deleted for each, which takes a while for many.
  */
 function DiscardAll({
@@ -42,7 +42,7 @@ function DiscardAll({
   async function discard() {
     button.current?.focus()
     setBusy(true)
-    onStart(`Discarding ${copies(ids.length)}. This can take a while.`)
+    onStart(`Deleting ${copies(ids.length)}. This can take a while.`)
     await api.post<DiscardedAll>('/merges/discard-all', { merge_ids: ids }).then(
       went => onDone(wentHow(went)),
       (err: unknown) => onDone(errorText(err), true),
@@ -67,7 +67,7 @@ function DiscardAll({
           aria-disabled={busy}
           onClick={() => !busy && !confirm.asking && ask()}
         >
-          {busy ? 'Discarding…' : 'Discard all'}
+          {busy ? 'Deleting…' : 'Throw all away'}
         </button>
       </div>
       {confirm.asking && <div className="st-full">{confirm.shown()}</div>}
@@ -77,7 +77,7 @@ function DiscardAll({
 
 /**
  * Settings › Your data: the working copies kept for your word - how many, what they take, and each one's
- * Discard (its card's own: the copy's folder is deleted), or all of theirs at once. KOLONİ deletes none unasked.
+ * Throw it away (its card's own: the copy's folder is deleted), or all of theirs at once. KOLONİ deletes none unasked.
  */
 export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged: () => Promise<Storage | null> }) {
   const confirm = useConfirm()
@@ -89,7 +89,7 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
   const discard = (mergeId: string, title: string, agent: string) =>
     confirm.ask(
       `Delete ${agent}'s copy kept from “${title}”? What it holds is not in the project, and goes with it.`,
-      'Discard',
+      'Throw it away',
       () => {
         setError(null)
         say(null)
@@ -113,8 +113,8 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
       {kept.length > 0 && (
         <div className="st-row">
           <p>
-            {copies(kept.length)} ({size === null ? 'size not counted' : `${size} MB`}), not in the project yet. Take
-            one in on its card in its chat, or discard it here.
+            {copies(kept.length)} ({size === null ? 'size not counted' : `${size} MB`}), not in the project yet. Put one
+            in on its card in its chat, or throw it away here.
           </p>
           {kept.length > 1 && (
             <DiscardAll
@@ -131,7 +131,7 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
       {shown}
       {size !== null && size > KEPT_WARN_MB && (
         <p role="alert" className="alert">
-          Kept copies take over {KEPT_WARN_MB / 1024} GB: discard the ones you no longer need.
+          Kept copies take over {KEPT_WARN_MB / 1024} GB: throw away the ones you no longer need.
         </p>
       )}
       <ul>
@@ -155,10 +155,10 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
               <button
                 type="button"
                 className="btn btn-small"
-                aria-label={`Discard ${one.title}`}
+                aria-label={`Throw away ${one.title}`}
                 onClick={() => discard(one.merge_id, one.title, one.agent)}
               >
-                Discard
+                Throw it away
               </button>
             </div>
           </li>

@@ -18,7 +18,8 @@ import {
   statusOf,
   wantsSecret,
 } from './deriveGraph'
-import { type HandOn, handOns, mustChange } from './handOns'
+import { type Finding, foundWords, isMended } from '../agents/foundWords'
+import { type HandOn, countOf, handOns, mustChange } from './handOns'
 import type { SharedData } from './sharedColumn'
 import { lastEnd, took } from './timeline'
 import { answersOf, atWorkIn, endedOf, workedOn } from './turns'
@@ -34,7 +35,9 @@ import { answersOf, atWorkIn, endedOf, workedOn } from './turns'
 export type StepLook = 'wait' | 'begun' | 'run' | 'asks' | 'done' | 'out'
 
 /** What went back from one box to another; `past`: all of it is done with, and how many it was, round by round. */
-export type Back = Pick<HandOn, 'from' | 'to' | 'found' | 'active'> & { past?: string }
+export type Back = Pick<HandOn, 'from' | 'to' | 'found' | 'active'> & Words
+/** What is said of it in place of how many: `said` while some of it is still to be mended. */
+type Words = { past?: string; said?: string }
 
 /** An agent of a step: a box of its own, hanging under the step's. */
 export interface Worker {
@@ -227,7 +230,7 @@ function reading(state: ConvState, list: StepList): Reading {
 /** The findings that went back to a step not done again since, nor begun anew by another of that role - and to one at work on
  *  them, whatever is ticked. Those the Orchestrator mends itself: till the step they were found in is ticked - or, found in
  *  none, every step -, its finder back. The rest is `over`; what the Orchestrator changed once that was ticked was for
- *  something else. */
+ *  something else, unless it says that it mended one. */
 function backTo(state: ConvState, list: StepList, steps: Step[], on: Map<number, Agent[]>): HandOn[] {
   const over = new Set(steps.filter(step => ['completed', 'left_out'].includes(step.status)).map(step => step.n))
   if (!steps.length && TERMINAL.has(state.runs.findLast(run => list.runIds.includes(run.id))!.status)) over.add(0)
@@ -253,31 +256,33 @@ function backTo(state: ConvState, list: StepList, steps: Step[], on: Map<number,
   }
   return handOns(state).flatMap(one => {
     if (one.over || isLive(one)) return one
-    return one.own && tickedBefore(one) ? [] : { ...one, active: false, over: true }
+    return one.own && !one.which.some(isMended) && tickedBefore(one) ? [] : { ...one, active: false, over: true }
   })
 }
 
 /** What went from one box to another, as one: what is on its way now, or else each round of it. */
-function together({ state }: Reading, all: HandOn[]): Pick<Back, 'found' | 'active' | 'past'> {
+function together({ state }: Reading, all: HandOn[]): Pick<Back, 'found' | 'active'> & Words {
   const now = all.filter(one => !one.over)
-  if (now.length) return { found: now.reduce((sum, one) => sum + one.found, 0), active: now.some(one => one.active) }
-  const rounds: number[] = []
+  if (now.length) return { ...countOf(now), active: now.some(one => one.active) }
+  const rounds: HandOn[][] = []
   // (A round is a look: of an agent, or of the next one of its role.)
   const looks = new Map<string, number[]>()
-  for (const { from, look, found } of [...all].sort((a, b) => a.look - b.look)) {
-    const role = state.agents.find(one => one.id === from)!.role_name
+  for (const one of [...all].sort((a, b) => a.look - b.look)) {
+    const { from, look } = one
+    const role = state.agents.find(({ id }) => id === from)!.role_name
     const its = looks.get(role) ?? []
     if (!its.includes(look)) looks.set(role, [...its, look])
     const round = looks.get(role)!.indexOf(look)
-    rounds[round] = (rounds[round] ?? 0) + found
+    rounds[round] = [...(rounds[round] ?? []), one]
   }
-  return { found: rounds[0], active: false, past: roundsSaid(rounds) }
+  const counts = rounds.map(countOf)
+  return { found: counts[0].found, active: false, past: roundsSaid(counts.map(({ said, found }) => said ?? found)) }
 }
 
-/** "2 findings, then 1, then none"; of many, the first and the last. */
-function roundsSaid(found: number[]): string {
-  const first = found.findIndex(n => n > 0)
-  const words = found.map((n, i) => (!n ? 'none' : i === first ? plural(n, 'finding') : String(n)))
+/** "2 findings, then 1, then none", or in the words of a round; of many, the first and the last. */
+function roundsSaid(found: (number | string)[]): string {
+  const first = found.findIndex(n => typeof n === 'number' && n > 0)
+  const words = found.map((n, i) => (!n ? 'none' : i === first ? plural(Number(n), 'finding') : String(n)))
   return words.length > 3 ? `${words[0]}, …, then ${words.at(-1)}` : words.join(', then ')
 }
 
@@ -367,11 +372,17 @@ export const takenUp = (back: number) => (back > 1 ? `Taken up again, ${back} ti
 const againOf = ({ crews }: Reading, { n }: Step, back: number) =>
   crews.some(crew => crew.round !== null && crew.steps.includes(n)) ? takenUp(back) : roundName(back)
 
+/** What a look found: how many must change - or, of suggestions alone or once some are mended, in words. */
+function lookSaid(findings: Finding[]): number | string {
+  const must = findings.filter(mustChange).length
+  return must && !findings.some(isMended) ? must : foundWords(findings)
+}
+
 /** What it found, look by look, where there was more than one; null: it looked once, or never found anything. */
 function looksOf(of: Reading, agent: Agent): string | null {
   const ids = lineOf(of, agent).map(one => one.id)
   const found = of.state.channelMessages.flatMap(({ from_agent_id, findings }) =>
-    findings && ids.includes(from_agent_id) ? findings.filter(mustChange).length : [],
+    findings && ids.includes(from_agent_id) ? lookSaid(findings) : [],
   )
   return found.length > 1 && found.some(Boolean) ? `Looked ${found.length} times: ${roundsSaid(found)}` : null
 }
@@ -399,9 +410,12 @@ function cameTo(of: Reading, agents: Agent[]): string | null {
   return found[0].toUpperCase() + found.slice(1)
 }
 
-// (Not a line that only opens a list: a Tester's box said "ran:".)
-const reported = (agents: Agent[]) =>
-  firstLine((agents.at(-1)?.report ?? '').replace(/^([^\n]*:\s*\n)+/, '')).replace(/^[#*\-\s]+|\.$/g, '') || null
+// (Not a line that only opens a list, nor a heading where words follow: boxes said "ran:" and "Done".)
+function reported(agents: Agent[]): string | null {
+  const report = agents.at(-1)?.report ?? ''
+  const words = report.split('\n').filter(line => !/^\s*(#{1,6}\s.*|.*:\s*)?$/.test(line))
+  return firstLine(words[0] ?? report).replace(/^[#*\-\s]+|\.$/g, '') || null
+}
 
 const foundBy = (agents: Agent[]) => agents.flatMap(agent => agent.findings ?? []).filter(mustChange).length
 

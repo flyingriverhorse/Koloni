@@ -285,7 +285,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
           /every chat|from now on|asks again|delete|discard|runs?|sen[dt]s?|spen[dt]|pay|always/i,
         )
     },
-    [/Discard deletes that folder\./],
+    [/Throw it away deletes that folder\./],
   ],
 ]
 

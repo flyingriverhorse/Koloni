@@ -88,7 +88,9 @@ def test_a_report_s_findings_are_read_each_with_its_kind_and_an_existing_role(
         [spawn("Reviewer", "Review hello.py"), text("done")],
         Reviewer=[text(REPORT)],
     )
-    assert agent(snap, "Reviewer")["findings"] == [
+    found = agent(snap, "Reviewer")["findings"]
+    unsaid = {"became": None, "by": None, "why": None}  # (tests/test_mark_findings.py)
+    assert [{k: v for k, v in one.items() if k not in unsaid} for one in found] == [
         {"what": 'greet() prints "Helo"', "kind": "code", "role": "Coder", "blocking": True},
         {
             "what": "the button text is too light to read",
@@ -215,7 +217,7 @@ def test_findings_from_an_agent_that_left_suggestions_only_are_handed_on(
     )
     first = model.calls_of["Coder"][0][1]["content"]
     assert "- name it greeting | kind: code | role: Coder | suggestion" in first, first
-    assert "A line marked suggestion is an idea, not a finding: do it only where" in first
+    assert "Leave none out, a line marked suggestion neither" in first
 
 
 def test_findings_for_no_agent_of_its_role_are_all_given(make_client, wait_run, project_dir):

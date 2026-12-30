@@ -939,15 +939,15 @@ test.each([true, false])('a merge or copy moves above the box only after work en
   render(<ChatPanel />)
   const talk = within(screen.getByRole('tabpanel'))
   expect(document.getElementById('ask-card')).toBeNull()
-  expect(talk.getByRole('button', { name: 'Discard' })).toBeVisible()
+  expect(talk.getByRole('button', { name: 'Throw it away' })).toBeVisible()
   act(() =>
     useApp.setState({
       conv: { ...conv, runs: [run('r', 'completed')], agents: [agent('r', 'completed'), conv.agents[1]] },
     }),
   )
-  expect(talk.queryByRole('button', { name: 'Discard' })).toBeNull()
+  expect(talk.queryByRole('button', { name: 'Throw it away' })).toBeNull()
   const card = document.getElementById('ask-card')!
-  expect(card).toContainElement(screen.getByRole('button', { name: 'Discard' }))
-  await userEvent.click(talk.getByRole('button', { name: branch ? /Merge koloni/ : /Take in this work/ }))
+  expect(card).toContainElement(screen.getByRole('button', { name: 'Throw it away' }))
+  await userEvent.click(talk.getByRole('button', { name: /^Put a\.txt into your folder\?/ }))
   expect(card).toContainElement(document.activeElement as HTMLElement)
 })

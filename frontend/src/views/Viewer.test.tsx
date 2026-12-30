@@ -78,6 +78,12 @@ test('a shown text file opens on its whole text even when it has changes', async
   expect(document.querySelector('.line-whole')).toBeInTheDocument()
 })
 
+test('a file that is not there any more says so', async () => {
+  vi.stubGlobal('fetch', async () => new Response('{"detail":"no such file"}', { status: 404 }))
+  viewer({ inGit: undefined })
+  expect(await screen.findByText('This file is not there any more: it was deleted, moved or renamed.')).toBeVisible()
+})
+
 test('it opens on what changed alone, the rest folded; its name says what became of it', async () => {
   viewer()
   expect(await screen.findByText('changed, 2 added, 3 removed, by Coder')).toBeInTheDocument()

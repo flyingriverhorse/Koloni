@@ -2136,10 +2136,57 @@ fieldset.choice > label .choice-note {
   color: var(--muted);
 }
 
-.agent-findings {
+.found ul {
   margin: 0;
   padding-left: 18px;
   overflow-wrap: anywhere;
+}
+
+.found-head {
+  font-size: var(--text-meta);
+}
+
+.found-mended {
+  color: var(--ok);
+}
+
+/* Under an agent's row in the chat: a finding, three lines of it at most, and what became of it - that goes under it where the
+   two do not fit, and is never cut. */
+.found-short {
+  padding: 0 9px 5px 30px;
+  font-size: var(--text-note);
+}
+
+.found-short section + section {
+  margin-top: 6px;
+}
+
+.found-short ul {
+  padding: 0;
+  list-style: none;
+}
+
+.found-short li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  padding: 1px 0;
+}
+
+.found-short .found-what {
+  flex: 1 1 55%;
+  min-width: 0;
+}
+
+.found-short ul:not(.found-open) .found-what {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.found-more {
+  font-size: var(--text-note);
 }
 
 .agent-meter {

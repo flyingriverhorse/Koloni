@@ -85,22 +85,23 @@ class TriedOut(BaseModel):
     misses: list[MissOut] | None = Field(None, exclude_if=lambda value: value is None)
 
 
-class FindingOut(BaseModel):
-    """One line of a report's Findings section, for the role that should take it."""
-
-    what: str
-    kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
-    # An existing role's name, as the role spells it; None where none was named or known.
-    role: str | None
-    # False for a suggestion, which sends no work back (one kept before this was said is blocking).
-    blocking: bool = True
-
-
 class AddedOut(BaseModel):
     """What KOLONİ wrote for the reader before and after an agent's words in a message's text."""
 
     before: str
     after: str
+
+
+class FindingOut(BaseModel):
+    """One line of a report's Findings section, for the role that should take it."""
+
+    what: str
+    kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
+    role: str | None  # an existing role's name, as it spells it; None: none was named or known
+    blocking: bool = True  # False: a suggestion, which sends no work back
+    became: Literal["mended", "left"] | None = None  # the Orchestrator's word (mark_findings)
+    by: str | None = None  # who mended it, by name
+    why: str | None = None  # why it is left
 
 
 class ChannelMessageOut(BaseModel):
@@ -116,6 +117,5 @@ class ChannelMessageOut(BaseModel):
     record: str | None = None
     # What of `content` is KOLONİ's, not the agent's; None: not on record.
     koloni_added: AddedOut | None = None
-    # What the look it reports on found; None: it said nothing of findings.
-    findings: list[FindingOut] | None = None
+    findings: list[FindingOut] | None = None  # what this look found; null: it said nothing of it
     created_at: datetime

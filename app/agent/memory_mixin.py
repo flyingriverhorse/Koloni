@@ -494,7 +494,8 @@ class MemoryMixin:
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
         # (A way sent on: KOLONİ's new measure of it, and the round's order it held up.)
         looked = best_way.after(self, target, done_well)
-        return status, result + became + _hand_on(found) + looked
+        on = _hand_on(found) + self._numbered(ctx, target.agent_id, found)
+        return status, result + became + on + looked
 
     def _way_cut(self: "AgentRunner", ctx: Ctx, target: Ctx) -> None:
         """A way whose work was cut (`best_way.after`). By the turn's Stop, or by Stop

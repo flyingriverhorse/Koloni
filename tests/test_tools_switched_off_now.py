@@ -44,7 +44,7 @@ from tests.test_usage_scenarios import began
 
 BASIC = ("write_file", "edit_file", "run_command")
 # The Orchestrator's own tools that open agents or take their work in: gone with spawn_agent.
-OF_AGENTS = {"take_in", "try_ways"}
+OF_AGENTS = {"take_in", "try_ways", "mark_findings"}
 KEPT = {
     *("git", "update_plan", "agree_first", "note_decision", "suggest_preference", "note_model"),
     *("ask_advisor", "stop_agent", "agents_at_work"),

@@ -162,7 +162,12 @@ def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied"
-    assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": "ok, take it"}
+    assert merge["taken"] == {
+        "waits": False,
+        "by": "orchestrator",
+        "said": "ok, take it",
+        "run": snap["runs"][-1]["id"],
+    }
 
 
 def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_lists_it(
@@ -770,7 +775,12 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     told = plain(result_of(model_of(client), "t"))
     assert told.startswith(taken() + '\n[KOLONİ: take_in has no argument "although"; '), told
     (merge,) = snap["merges"]
-    assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": None}
+    assert merge["taken"] == {
+        "waits": False,
+        "by": "orchestrator",
+        "said": None,
+        "run": snap["runs"][-1]["id"],
+    }
     with client.app.state.session_factory() as session:
         stored = session.get_one(Merge, merge["id"]).taken
     assert not {"although", "tests", "moved"} & set(stored), stored

@@ -17,8 +17,8 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 2. **Read what the Orchestrator will look for**, a short list in the chat. To add or change one, write it in the chat
    ([below](#what-it-looks-for)).
 3. **Go on with your work.** The ways are worked on in the background, each with its own card and its own **Stop**.
-4. **Read the answer.** The Orchestrator takes in the one it judges best, or none, and says why. The others wait on their cards: take
-   one in or **Discard** it.
+4. **Read the answer.** The Orchestrator takes in the one it judges best, or none, and says why. The others wait on their cards: put
+   one in or press **Throw it away**.
 5. **Say whether to go on**, where it asks. It asks before [another round](#another-round), unless you said how far to go.
 
 ![One round in the chat: what the Orchestrator looks for and what KOLONİ measures, the two ways, and KOLONİ's facts on them with the value before and of each](../images/best-way-chat.png)
@@ -110,7 +110,7 @@ record of each run.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
 5. **The others wait on their cards.** Once one is in, the cards of the others, also those of an earlier round, say first that another way was taken in, and that
-   you can discard them. Their branches are deleted only by **Discard**.
+   you can throw them away. Their branches are deleted only by **Throw it away**.
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
    the next chats are given it. KOLONİ puts what was measured, what each one changed and the branches under it. The chat says
    **Learned: …**, with **Undo**. Where there is nothing worth keeping, it keeps nothing. The agents write nothing into Memory
@@ -184,7 +184,7 @@ change the test it should pass. So KOLONİ says beside the value what it changed
 | *KOLONİ has no evidence of its change* | KOLONİ could not read what it changed |
 
 **KOLONİ judges none of it.** A fact puts no way out or behind another. A changed test can be right, or can be a trick. Read the
-change on its card before you take it in.
+change on its card, with **Look at it**, before you put it in.
 
 ??? note "What counts as a test file, and how names are said"
 
@@ -253,4 +253,4 @@ how far to go in your message. There is no score from 0 to 100 any more: you see
 ## Compare is gone { #compare-is-gone }
 
 **Compare…** and `/compare` are gone. Comparisons you made before still show in their chats, as two ordinary answers. Work of a side
-you had not decided waits on that side's own card: take it in or discard it there. For a second model's answer to a question, choose that model in the chat's model picker and ask again.
+you had not decided waits on that side's own card: put it in or throw it away there. For a second model's answer to a question, choose that model in the chat's model picker and ask again.

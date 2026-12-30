@@ -63,7 +63,6 @@ from app.teams.roles import (
 )
 from app.teams.team import guide, quoted
 from app.todo import backlog, topics
-from app.toolbox import web
 from app.toolbox.arguments import arguments_of
 from app.toolbox.attached import (
     ATTACHMENTS_PROPERTY,
@@ -1014,7 +1013,7 @@ class TalkMixin:
             else "other"
         )
         if sender in earlier and relation != "above":
-            content = web.framed(content, self._framed_as(sender, name))
+            content = self._framed(content, sender, name)
         return self._from(
             ctx, message_id, sender, far.get(sender) or name, relation, content, quote
         )

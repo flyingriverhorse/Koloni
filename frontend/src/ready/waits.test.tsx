@@ -307,7 +307,7 @@ const WAYS: Record<string, Way> = {
   },
   'work taken in': {
     conv: () => convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')], merges: [taking] }),
-    press: user => user.click(inCard('button', 'Take in')),
+    press: user => user.click(inCard('button', 'Put it in')),
     sent: ['k'],
     typed: '',
     left: '',
@@ -537,8 +537,8 @@ test('every kind of card that waited on the page before waits here, by turns, wi
     [/^Question: Allow this/, ['Allow', 'Reject']],
     [/^Secret/, ['Reject']],
     [/^Plan/, ['Approve', 'Edit', 'Reject']],
-    [/^Ready to take in/, ['Merge', 'Open pull request', 'Discard']],
-    [/^Ready to take in/, ['Take in', 'Discard'], 1],
+    [/^Ready to put in/, ['Look at it', 'Put it in', 'Open pull request', 'Throw it away']],
+    [/^Ready to put in/, ['Look at it', 'Put it in', 'Throw it away'], 1],
     [/^Question: .*MCP server/, ['Start it', 'Leave it']],
   ]
   for (const [name, buttons, at = 0] of has) {
