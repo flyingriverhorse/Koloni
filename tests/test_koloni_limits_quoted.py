@@ -71,9 +71,16 @@ LIVE = PS + (
 
 
 def in_copy(tmp_path, line):
+    """The limit of a line in an agent's own copy: the same where its folder is told in full, and
+    where the line goes there itself first."""
     tree = tmp_path / "project" / ".koloni" / "worktrees" / "c1" / "a1" / "tree"
     tree.mkdir(parents=True)
-    return command_facts.limit_at(line, ".", root=tree)
+    limit = command_facts.limit_at(line, ".", root=tree)
+    assert command_facts.limit_at(line, str(tree), root=tree) == limit
+    assert (
+        command_facts.limit_at(f'cd "{tree.as_posix()}" && {line}', str(tree), root=tree) == limit
+    )
+    return limit
 
 
 @pytest.mark.parametrize(
@@ -103,6 +110,12 @@ def in_copy(tmp_path, line):
         SH + 'curl -s -o /dev/null -w "%{http_code}" "$b/get?name=../p.json"',
         PS + 'curl.exe -s -d "a=1" "$b/get?name=../p.json"',
         SH + 'curl --max-time 5 "$b/get?name=../p.json"',
+        SH + 'curl -s -b jar.txt -c "jar.txt" "$b/get?name=../p.json"',
+        SH + 'curl -s -H "Cookie: sid=1" "$b/get?name=../p.json" 2>&1 | head -5',
+        # (with no quotes)
+        "curl -s http://127.0.0.1:5000/get?name=../p.json",
+        "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/../../p.json 2>/dev/null",
+        SH + "curl -s $b/get?name=../p.json; echo done",
     ],
 )
 def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
@@ -113,11 +126,11 @@ def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
     "line",
     [
         # (the same names, handed to what opens a file)
-        PS + "Get-Content ../people.json",
+        PS + "Clear-Content ../people.json",
         PS + '"--- ../people.json"; type "../people.json"',
         SH + "echo '--- x'; cp ../people.json x",
         PS + "$r = 'a ../b' |\n'c ../d'",
-        SH + "git -C ../other status",
+        SH + "git -C ../other clean -fd",
         SH + "python ../other/x.py",
         PS + 'cat "$b/get?name=../people.json"',
         # (sh runs the file a lone quoted path names)
@@ -202,6 +215,14 @@ def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
         SH + 'curl "$b/x" [-]o "http://localhost/../../../../a2/tree/f"',
         SH + 'curl "$b/x" ~o "http://localhost/../../../../a2/tree/f"',
         SH + 'curl -s "$b/x" "$b/../../../../a2/tree/f"',
+        SH + 'curl "$b/x" -b -c "-o" "http://localhost/../../../../a2/tree/f"',
+        SH + 'curl -b ../people.json "$b/x"',
+        # (with no quotes)
+        "curl -s http://localhost/x -o http://localhost/../../../../a2/tree/f",
+        "curl -s http://localhost/x > http://localhost/../../../../a2/tree/f",
+        "curl -s http://localhost/x http://localhost/../../../../a2/{tree,x}/f",
+        "curl -s http://localhost/x a/http://localhost/../../../../../a2/tree/f",
+        "rm http://localhost/../../../../a2/tree/f",
         # (another program under a fetch's name)
         PS + 'sal curl cat; curl "$b/f?n=../people.json"',
         SH + 'curl() { cat "$1"; }; curl "$b/f?n=../people.json"',
@@ -293,3 +314,148 @@ def test_text_a_later_part_writes_to_a_file_is_no_path(tmp_path, line):
 )
 def test_a_written_text_that_runs_and_what_stands_beside_it_are_still_a_limit(tmp_path, line):
     assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH
+
+
+# (as refused live, 29 Dec 2026, word for word: a Coder's scripts in its own copy)
+LOADED = """mkdir -p _explore && cat > _explore/load.py <<'EOF'
+import csv, os
+import numpy as np
+TREE = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+def load():
+    with open(os.path.join(TREE, "gecmis.csv"), encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    km = np.array([float(r["km"]) for r in rows])
+    kilo = np.array([float(r["kilo"]) for r in rows])
+    hs = np.array([r["hafta_sonu"] == "evet" for r in rows])
+    y = np.array([float(r["gun"]) for r in rows])
+    return km, kilo, hs, y
+def rule(km, kilo, hs):
+    d = 1.0 + (km > 300) + (km >= 800) + (kilo > 20) + 1.5*hs
+    return d.astype(float)
+EOF
+cat > _explore/s1.py <<'EOF'
+import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
+from load import *
+km, kilo, hs, y = load()
+print("n", len(y), "km range", km.min(), km.max(), "kilo range", kilo.min(), kilo.max(), "hs frac", hs.mean())
+print("unique km", len(np.unique(km)), "unique kilo", len(np.unique(kilo)))
+print("y range", y.min(), y.max())
+p = rule(km, kilo, hs)
+r = y - p
+print("resid mean", r.mean(), "sd", r.std(ddof=1), "max abs", np.abs(r).max(), "within .5", (np.abs(r)<=0.5+1e-9).sum())
+for v in np.unique(p):
+    m = p==v
+    print("pred", v, "n", m.sum(), "resid mean %.3f sd %.3f min %.2f max %.2f" % (r[m].mean(), r[m].std(), r[m].min(), r[m].max()))
+print("km quantiles", np.percentile(km,[0,10,25,50,75,90,100]))
+print("kilo quantiles", np.percentile(kilo,[0,10,25,50,75,90,100]))
+print("y quantiles", np.percentile(y,[0,10,25,50,75,90,100]))
+EOF
+python _explore/s1.py"""
+
+
+def beside(tmp_path):
+    """An agent's own copy, and the next one's."""
+    made = [tmp_path / "project/.koloni/worktrees/c1" / name / "tree" for name in ("a1", "a2")]
+    for one in made:
+        (one / "web").mkdir(parents=True)
+    return made
+
+
+OWN_FIRST = [
+    "{cd} && ",
+    "{cd}; ",
+    "{cd}\n",
+    "{cd} && {cd} && ",
+]
+
+
+@pytest.mark.parametrize("first", OWN_FIRST)
+def test_a_cd_into_its_own_copy_changes_nothing(tmp_path, first):
+    own, other = beside(tmp_path)
+    for path in (own.as_posix(), str(own), own.as_posix() + "/"):
+        for cd in (f'cd "{path}"', f"cd '{path}'", f'Set-Location "{path}"'):
+            head = first.format(cd=cd)
+            assert command_facts.limit_at(head + LOADED, str(own), root=own) == ""
+            for out in ("rm -rf ../../a2/tree", "echo x > ../../a2/tree/f"):
+                assert command_facts.limit_at(head + out, str(own), root=own), (head, out)
+    # (where the `cd` comes later, and into a folder below)
+    assert (
+        command_facts.limit_at(
+            f'mkdir -p ".koloni/explore" && cd "{own.as_posix()}" && {LOADED}', str(own), root=own
+        )
+        == ""
+    )
+    text = written("mkdir -p t && cat > t/a.js", "require('../../../x')")
+    assert command_facts.limit_at(text, str(own / "web"), root=own) == ""
+    assert command_facts.limit_at("rm -rf ../../../a2", str(own / "web"), root=own)
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        'cd "{other}" && ',
+        'cd "{own}/../../a2/tree" && ',
+        'cd "{own}" && cd ../../a2/tree && ',
+        'cd "{own}x/../../a2/tree" && ',
+        "cd ../../a2/tree; ",
+    ],
+)
+def test_a_cd_into_another_copy_is_still_a_limit(tmp_path, first):
+    own, other = beside(tmp_path)
+    line = first.format(own=own.as_posix(), other=other.as_posix())
+    for rest in ("rm -rf web", "echo x > f", "python x.py"):
+        assert command_facts.limit_at(line + rest, str(own), root=own) == command_facts.KOLONI_REACH
+
+
+# A look at KOLONİ's own stays one beside parts that pipe something else (29 Dec 2026, live).
+TREE_2 = ".koloni/worktrees/c1/a2/tree"
+LOOKS = [
+    'rm -rf .koloni/before && node --test "test/**/*.test.js" 2>&1 | grep -E "^ℹ (tests|pass)"; '
+    "git status --short; git check-ignore -v .koloni/browser 2>/dev/null; echo done",
+    "git status --short; '--- Coder 2 copy'; $t='.koloni/worktrees/c1/a2/tree'; "
+    'git -C $t status --short --ignored; Get-ChildItem "$t/web" -Force | Select-Object Name,Length; '
+    '(Get-Content "$t/server.py").Count',
+    f"git -C {TREE_2} status",
+    f'git -C "{TREE_2}" status --porcelain=v1 | head -5',
+    "ls .koloni/worktrees 2>/dev/null",
+    "ls .koloni/worktrees 2>$null; node a.js | node b.js",
+    "ls .koloni/worktrees 2>&1 | head -3; git diff | git apply",
+    f"cat {TREE_2}/a.py; python -m pytest -q | tee out.txt",
+]
+NO_LOOKS = [
+    "git check-ignore .koloni/browser | xargs rm -rf",
+    "git check-ignore .koloni/browser; rm -rf $_",
+    "git check-ignore .koloni/browser > .koloni/worktrees/x",
+    f"git -C {TREE_2} status | node x.js",
+    f"git -C {TREE_2} -c core.fsmonitor=./x.sh status",
+    f"git -c core.fsmonitor=./x.sh -C {TREE_2} status",
+    f"git -C {TREE_2} status; git -C {TREE_2} clean -fdx",
+    f"git -C {TREE_2} checkout .",
+    f"git -C {TREE_2} commit -m status",
+    "ls .koloni/worktrees 2>&1 | xargs rm -rf",
+    "ls .koloni/worktrees 2>&1 | node rm.js; git diff | cat",
+    "ls .koloni/worktrees; rm -rf $_",
+    "ls .koloni/worktrees > l; node rm.js < l",
+    "node ls .koloni/worktrees; ls .koloni/worktrees",
+    f"ls . >/dev/null/../../{TREE_2}/f",
+    f"echo x 2>/dev/null > {TREE_2}/f",
+    f"$t='{TREE_2}'; Remove-Item -Recurse $t",
+    f"$t='{TREE_2}'; git -C $t clean -fdx",
+    f"$t='{TREE_2}'; Remove-Item -Recurse $T/web",
+    f"$t='{TREE_2}'; Set-Content \"$t/a.py\" x",
+    f"$t='{TREE_2}'; $u=$t; Remove-Item $u",
+    f"$t='{TREE_2}'; $t | Remove-Item",
+    f"$t='{TREE_2}'; $t='x'; Remove-Item $t",
+    f"$t='{TREE_2}'; Remove-Item (Get-Variable t).Value",
+    f"$t='{TREE_2}'; & {{ Remove-Item $t }}",
+    f"$t='{TREE_2}'; python \"$t/x.py\"",
+    f"(Remove-Item {TREE_2}).Count",
+]
+
+
+@pytest.mark.parametrize(("lines", "why"), [(LOOKS, ""), (NO_LOOKS, command_facts.KOLONI_REACH)])
+def test_a_look_at_a_working_copy_whatever_stands_beside_it(tmp_path, lines, why):
+    root = tmp_path / "project"
+    (root / TREE_2 / "web").mkdir(parents=True)
+    read = {line: command_facts.limit_at(line, str(root), root=root) for line in lines}
+    assert read == dict.fromkeys(lines, why)
