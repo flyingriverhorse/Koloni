@@ -281,18 +281,25 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Me
   expect(screen.queryByRole('note', { name: 'Not merged yet' })).not.toBeInTheDocument()
 })
 
-test('the card of a way that was not chosen says so first, and that it can be discarded; another round’s, its own, or one sent on later says nothing', () => {
+test('the card of a way that was not chosen says so first, and that it can be discarded; an earlier round’s, another job’s, its own, or one sent on later says nothing', () => {
   const branch = { name: 'koloni/coder', into: 'main', conflicts: ['page.html'], dirty: [], note: null }
   const way = (round: number) => ({ waits: true, by: null, said: null, tried: { values: [], round, rounds: 4 } })
   const waiting = merge({ files: [file('page.html')], branch, taken: way(1) })
   const other = merge({ id: 'g2', agent_id: 'coder2', status: 'applied', branch, taken: way(1) })
-  const show = (merges: Merge[]) => {
+  const at = (minute: number) => `2026-10-13T10:${minute}:00Z`
+  const show = (merges: Merge[], ...others: ReturnType<typeof agent>[]) => {
     cleanup()
     const agents = ['Coder', 'Coder 2'].map((name, i) =>
-      agent('r', 'completed', { id: i ? 'coder2' : 'coder', name, parent_agent_id: 'lead' }),
+      agent('r', 'completed', {
+        id: i ? 'coder2' : 'coder',
+        name,
+        parent_agent_id: 'lead',
+        created_at: at(i ? 40 : 10),
+      }),
     )
+    agents.push(...others)
     useApp.setState({ conv: convState({ agents, merges }) })
-    render(<MergeCard merge={waiting} name="Coder" onDecide={vi.fn()} />)
+    render(<MergeCard merge={merges[0]} name="Coder" onDecide={vi.fn()} />)
   }
   const standsOut = () => Array.from(document.querySelectorAll('.btn-primary'), button => button.textContent)
   show([waiting, other])
@@ -307,9 +314,16 @@ test('the card of a way that was not chosen says so first, and that it can be di
   const sent = { ...other, commit: { state: 'pull_request' } } as Merge
   show([waiting, sent])
   expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent('Another way was sent as a pull request')
+  // A later round's, taken in: none of round 1 was, and this one waits no longer (its opener is a later answer's).
+  const second = { ...other, taken: way(2) }
+  show([waiting, second] as Merge[])
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent('Another way was taken in')
+  // (...of the same job: here another best way began in between.)
+  show([waiting, second] as Merge[], agent('r2', 'completed', { id: 'next', try_round: 1, created_at: at(30) }))
+  expect(screen.queryByRole('note', { name: 'Not chosen' })).toBeNull()
   for (const merges of [
     [waiting],
-    [waiting, { ...other, taken: way(2) }],
+    [{ ...waiting, taken: way(3) }, second],
     [waiting, { ...other, status: 'pending' }],
     [waiting, { ...other, agent_id: 'coder' }], // (its own, taken in before it went on)
     [waiting, { ...other, decided_at: '2026-10-13T09:00:00Z' }], // (it was sent on after that)

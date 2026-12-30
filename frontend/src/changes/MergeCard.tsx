@@ -127,20 +127,25 @@ const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string
     .filter(Boolean)
     .join(' ')
 
-/** Of a way of the user's /best: that another of its round is in, and whose; null: none is, or this
+/** Of a way of the user's /best: that another of its round, or of a later one, is in, and whose; null: none is, or this
  * card was made after it: its agent was sent on, so it is wanted too.
  * shortcut: a round is known by its number and who opened it; of two in one answer, one way taken in is said on both.
  * Put the round's own id on record if that is met. */
 function chosenOver(conv: ConvState | null, { agent_id, created_at, taken }: Merge) {
   const agent = (of: string) => conv?.agents.find(a => a.id === of)
   const opener = agent(agent_id)?.parent_agent_id
+  const mine = taken?.tried?.round ?? 0
+  /** (Rounds count up: with a first one begun in between, the later one is of another job.) */
+  const later = (way: string, round = 0) =>
+    round > mine &&
+    !conv!.agents.some(a => a.try_round === 1 && a.created_at > created_at && a.created_at < agent(way)!.created_at)
   const other = conv?.merges.find(
     one =>
       one.agent_id !== agent_id &&
       one.status === 'applied' &&
       !(one.decided_at && one.decided_at < created_at) &&
-      one.taken?.tried?.round === taken?.tried?.round &&
-      agent(one.agent_id)?.parent_agent_id === opener,
+      ((one.taken?.tried?.round === mine && agent(one.agent_id)?.parent_agent_id === opener) ||
+        later(one.agent_id, one.taken?.tried?.round)),
   )
   if (!taken?.tried || !opener || !other) return null
   const how = other.commit?.state === 'pull_request' ? 'sent as a pull request' : 'taken in'
