@@ -323,7 +323,7 @@ def test_a_round_over_while_a_plan_waits_goes_on_in_the_answer_that_reads_it(
     until_true(lambda: not best_way._wishes(client.app.state.runner), 60)
     settled(client, cid, 60)
     # The answer that reads the round has round_why, and what is asked of it, from its first step on.
-    at = next(at for at, sent in enumerate(model.calls) if "Yours to decide" in str(sent))
+    at = next(at for at, sent in enumerate(model.calls) if "Decide on another round" in str(sent))
     (spawn,) = [t for t in model.tool_args[at] if t["function"]["name"] == "spawn_agent"]
     assert "round_why" in spawn["function"]["parameters"]["properties"]
     assert str(model.calls[at]).count("(/best) waits for your word after round 1 of 3") == 1

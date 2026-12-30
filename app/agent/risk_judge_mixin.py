@@ -738,7 +738,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         the answer's one line of such commands, each reason once (`_unasked_said`; R1 of the s3a
         fix round - a late, unreadable or failed answer, KOLONİ's own look failing, as no room;
         `say` False: said already as `NOT_ASKED_LINE`)."""
-        if say:
+        if say and not self._held_unlooked(ctx, record):
             self._unasked_said(ctx.cid, ctx.run_id, why)
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}

@@ -138,6 +138,7 @@ function chosenOver(conv: ConvState | null, { agent_id, created_at, taken }: Mer
   /** (Rounds count up: with a first one begun in between, the later one is of another job.) */
   const later = (way: string, round = 0) =>
     round > mine &&
+    !!agent(way) &&
     !conv!.agents.some(a => a.try_round === 1 && a.created_at > created_at && a.created_at < agent(way)!.created_at)
   const other = conv?.merges.find(
     one =>

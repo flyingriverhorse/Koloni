@@ -28,8 +28,10 @@ pytestmark = needs_git
 MEASURE = f"{sys.executable} measure.py"
 
 
-def line_of(make_client, wait_run, project_dir, measure=MEASURE, script=None):
-    """KOLONİ's line on the one candidate of a /best 2 (the Orchestrator opened one)."""
+def line_of(make_client, wait_run, project_dir, measure=MEASURE, script=None, lines=None):
+    """KOLONİ's line on the one candidate of a /best 2 (the Orchestrator opened one). `lines`: all
+    of KOLONİ's in the chat go in it."""
+    every = [] if lines is None else lines
     gate = Gate()
     client, _model = make_client(
         {
@@ -44,9 +46,9 @@ def line_of(make_client, wait_run, project_dir, measure=MEASURE, script=None):
     wait_run(client, cid, send(client, cid, most=2), 30)
     gate.wait_partial()
     back(client, cid, gate, 1)
-    lines = [one for one in said(client, cid) if one.startswith("KOLONİ looked at Coder's work")]
-    assert len(lines) == 1, said(client, cid)
-    return lines[0]
+    every += said(client, cid)
+    (line,) = [one for one in every if one.startswith("KOLONİ looked at Coder's work")]
+    return line
 
 
 def test_the_judges_refusal_is_named(make_client, wait_run, project_dir, monkeypatch):
@@ -80,7 +82,10 @@ def test_where_the_judge_could_not_look_a_cli_on_its_own_check_has_it_not_run(
     agent may have written the script. Any other's runs, as each of its commands does then."""
     judge_says(monkeypatch, "unasked")
     monkeypatch.setattr(Ctx, "own_check", property(lambda _self: own))
-    line = line_of(make_client, wait_run, project_dir)
+    lines = []
+    line = line_of(make_client, wait_run, project_dir, lines=lines)
+    # (The chat's line of commands that ran though the judge could not look: none of these did.)
+    assert any("ran on the agent's own reading" in one for one in lines) != own, lines
     if own:
         assert '"Length": not measured (KOLONİ\'s judge could not look at its command);' in line, (
             line
