@@ -770,6 +770,9 @@ class TakeInMixin(TakeInWaysMixin):
         )
         if left := await asyncio.to_thread(waiting.left_out, copy.root, files, holds):
             done["notes"] = [*(done["notes"] or []), *left]
+        held = copies.place(runtime, copy.name)
+        if holds:  # (no card at the next start, which looks whether it is over: `_left_there`)
+            done["left"] = str(held / copies.TREE)
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             # (merged: what its note said before it went in holds no more - G108's own edits)
@@ -780,11 +783,9 @@ class TakeInMixin(TakeInWaysMixin):
             # (a command's file too)
             sides = (done.get("since") or f"{made}^", str(made))
             await branch_rows.written(self, ctx, copy.project, sides, look["files"])
-        held = copies.place(runtime, copy.name)
-        # (In the one way in, as 0.1.13's merge dropped it: no reopen of the branch between.)
-        async with self._way_in(copy.project):
-            copies.forget(runtime, copy.name)  # (a folder kept is no card at the next start)
-            if not holds:
+        async with self._way_in(copy.project):  # (no reopen of the branch between)
+            if not holds:  # (one kept keeps its note)
+                copies.forget(runtime, copy.name)
                 with contextlib.suppress(OSError, ValueError):
                     copies.remove(runtime, copy.name)
             # (Deleted only at the tip merged, in one step - `drop_branch`'s `at` - and only with

@@ -626,7 +626,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     that is not the project's is shown against that alone, as a conflict
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
-    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
+    its ref). A candidate's copy no pick took in, and a merged branch's kept for what the merge did
+    not take, stay, no card (`_left_there`).
     A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays. A branch
     whose worktree goes here goes too, still at the commit it began from, as where an agent ends
     with nothing written, or at the one its merge took in (`_drop_empty`). (What a close or a
@@ -643,8 +644,6 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             if not line:
                 return False
             agent = session.get_one(Agent, line[0])
-            if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_leave_copy`)
-                return True  # (its work is nowhere else: the user's to copy or discard)
             run = session.get_one(Run, agent.run_id)
             project = session.get_one(
                 Project, session.get_one(Conversation, run.conversation_id).project_id
@@ -652,6 +651,9 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             tree, recorded, part = _kept_as(session, line[0], held)
             copy = fresh = None
             record = _kept_branch(session, line[0], held)
+            left = (project.root_path, held / copies.TREE, record)
+            if (stays := _left_there(session, agent, left, empty)) is not None:
+                return stays
             try:
                 copy = _as_branch(
                     copies.kept(
@@ -734,6 +736,48 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             # git says so: GONE_WHOLE)
             _closed_there(merge, Path(root) if root else None)
         session.commit()
+
+
+def _left_there(
+    session, agent: Agent, left: tuple[str, Path, dict | None], empty: list
+) -> bool | None:
+    """Whether a folder left on purpose, with no card, stays (`left`: as `empty` holds one). Yes
+    where its agent's record says so (`_left_waiting`, a candidate's: its work is nowhere else, the
+    user's to copy or discard); where a merged, or sent, card does (`_branch_in`: "left" on its
+    commit step), until the project has what it was kept for - it goes on `empty` then. None: not
+    such a one."""
+    project, tree, _record = left
+    if (agent.copy or {}).get("left") == str(tree):
+        return True
+    kept = Merge.commit["left"].as_string() == str(tree)
+    if not session.scalar(select(Merge.id).where(Merge.status == "applied", kept).limit(1)):
+        return None
+    if over := _over_since(Path(project), tree):
+        empty.append(left)
+    return not over
+
+
+def _over_since(project: Path, tree: Path) -> bool:
+    """Whether the project has by now, byte for byte, every file a merged branch's worktree was
+    kept for (`waiting._unsaved_names`), and one deleted there it has not: the folder may go. Not
+    where git does not say, a file cannot be read, one is a link or a folder (a repository in it),
+    or HEAD is on no branch (`copy_git.may_hold_work`: its own commits would lose their name).
+    What git ignores there goes with it, as the card said it would (`GIT_IGNORES`)."""
+    from app.agent.waiting import _unsaved_names  # (here: it imports this)
+
+    if not project.is_dir() or git._project_of(tree) is None:  # (its drive is away, say)
+        return False
+    if not (git.where(tree) or {}).get("branch"):
+        return False
+
+    def same(path: str) -> bool:
+        mine, theirs = tree / path, project / path
+        if not os.path.lexists(mine):
+            return not os.path.lexists(theirs)
+        held = copies.digest(mine)
+        return held not in (None, "unreadable") and held == copies.digest(theirs)
+
+    return all(path != "?" and same(path) for path in _unsaved_names(tree))
 
 
 def _drop_empty(session, empty: list[tuple[str, Path, dict | None]], runtime_root: Path) -> None:

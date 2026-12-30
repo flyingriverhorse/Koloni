@@ -941,6 +941,32 @@ def paths_since(project: Path, start: str, tip: str) -> list[str]:
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""
+    return _named_since(tree, start, "HEAD")
+
+
+@core._chained
+def built_since(tree: Path, start: str) -> list[str]:
+    """The files in a branch's worktree in a folder that no copy holds (`copies.BUILT`: `dist`,
+    `build`) which its git has - tracked, committed or staged with `git add -f` - and which are not
+    as at `start`, by path; not one in a folder never taken (`node_modules/x/dist/`). Read only, no
+    filter run. Empty where git does not say: they stay in the worktree, as `unsaved` tells."""
+    from app.workspace import copies  # (here: it is made of what this imports)
+
+    try:
+        off = core._no_filters(tree, core.repository(tree)[0], core.SHORT_SECONDS)
+    except core.Refused:
+        return []
+    return [
+        path
+        for path in _named_since(tree, start, **off)
+        if copies.under(parts := path.split("/"), copies.BUILT)
+        and not copies.under(parts, copies.NEVER_TAKEN)
+        and "/".join(parts[:2]).casefold() not in copies._LEFT_OUT  # (KOLONİ's own)
+    ]
+
+
+def _named_since(tree: Path, *between: str, **more) -> list[str]:
+    """`git diff --name-only` of a worktree: `committed_since`, `built_since`."""
     git = core.find()
     if git is None:
         return []
@@ -953,10 +979,11 @@ def committed_since(tree: Path, start: str) -> list[str]:
         "-z",
         "--no-renames",
         "--no-ext-diff",
-        start,
-        "HEAD",
+        *between,
+        "--",
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **more,
     )
     listed = out.split(b"\0")
     return [one.decode("utf-8", "replace") for one in listed if one] if code == 0 else []

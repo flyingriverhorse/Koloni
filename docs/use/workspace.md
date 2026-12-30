@@ -80,6 +80,9 @@ as it opens the agent:
   merging, the agent must remove it from every commit.
 - **A `.env` the agent wrote itself** to try the app stays in its worktree too, where git ignores it. Your own is not touched, and
   the rest of the work goes in without it.
+- **A file in `dist` or `build`** goes in with the work once git has it: your git tracks it already, or the agent added it on
+  purpose (`git add -f`). One the agent did not add is what a build leaves behind, and stays out. Installed packages
+  (`node_modules`, `.venv`) and caches never go in.
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
   when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. The card says it too:
@@ -291,7 +294,8 @@ The Orchestrator can do it too, on its own judgement: its `take_in` is told of t
       stays in the worktree.
     - **You deleted the worktree by hand**: the card stays while git has the branch, and **Put it in** merges the branch. If you
       deleted the branch too, the card closes and says so.
-    - **The merge did not take everything**: the worktree stays, and the card says where.
+    - **The merge did not take everything**: the worktree stays, and the card says where. When KOLONİ starts and your folder
+      has the same files by then, the worktree is deleted. What git ignores in it goes too.
     - **Throw it away finds files the card does not show**: it says so, and your next press deletes what it shows.
     - **The Orchestrator sent the same agent on while its card waited**: a second card comes for the same work. Deciding one
       closes the other.

@@ -704,6 +704,7 @@ from app.git.copies import (  # noqa: E402, F401
     _worktree_add,
     add_worktree,
     branch_name,
+    built_since,
     commit_branch,
     committed_already,
     committed_since,

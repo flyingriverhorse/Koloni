@@ -101,6 +101,8 @@ How to write an entry (every release looks the same):
 - **Browser**: an agent that presses a button by its words presses the button itself. Where the button stood in a paragraph as wide as the page, the press went to the paragraph's middle and missed it, and a Tester could report a fault the page did not have.
 - **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
 - **Chat**: when KOLONİ was closed while agents worked, or you stopped an answer, a line meant for the Orchestrator ("WAITS: Coder #163462's work is not in the project …") no longer shows in the chat. After a close, the line under the answer says it plainly: who was at work, that it may be half done, and that "go on" has it finished. The card of work that was cut short says so and why, and **Look at it** stands out there, not **Put it in** ([docs](docs/use/workspace.md#when-an-agent-stops)).
+- **Agents**: a file an agent added to git on purpose in a `dist` or `build` folder now goes in with its work, as does a change to a file there that your git tracks. Before, it stayed behind in the agent's worktree ([docs](docs/use/workspace.md#run-the-app)).
+- **Workspace**: a worktree kept after its work went in, because it still held files, is deleted at the next start once your folder has the same files. Before, it stayed for good ([docs](docs/use/workspace.md#put-in-uncommitted)).
 
 ### Removed
 

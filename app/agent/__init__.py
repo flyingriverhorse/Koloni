@@ -2203,11 +2203,11 @@ class AgentRunner(
 
     async def _commit_line(self, ctx: Ctx, copy: copies.Copy, first: str) -> dict[str, str]:
         """Commit on a branch copy's branch, as KOLONİ, the files its agents changed (not one the
-        copy leaves out or refuses) or committed since it began (not under `copies.LINKED` or
-        `NOT_COPIED`), as the worktree has them now: its tip is what they left, which the squash
-        brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
-        holding a secret KOLONİ knows, a new file where the project has its own that git does not
-        track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
+        copy leaves out or refuses) or committed since it began (not under one of
+        `copies.NEVER_TAKEN`), as the worktree has them now: its tip is what they left, which the
+        squash brings in (`git.merge_branch`). Of those, left out and returned by path with why: a
+        file holding a secret KOLONİ knows, a new file where the project has its own that git does
+        not track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, goes in:
         the clash is git's to say, as of any file. An agent's own .env to run the app with, which
         git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold. Nor is
         what else git ignores there (`waiting.ignored_said`), or a file of the project's its agent
@@ -2223,11 +2223,7 @@ class AgentRunner(
             own = await asyncio.to_thread(git.committed_since, copy.root, began)
         changed = sorted(
             {path for path, _kind, state in found if state not in ("left_out", "refused")}
-            | {
-                path
-                for path in own
-                if not copies.under(path.split("/"), copies.LINKED | copies.NOT_COPIED)
-            }
+            | {path for path in own if not copies.under(path.split("/"), copies.NEVER_TAKEN)}
         )
         theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
         to_run, tracked = set[str](), set[str]()

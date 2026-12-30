@@ -869,10 +869,9 @@ def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
     """What an agent made in its branch's worktree that git ignores there: a whole folder by its
     name. Not `but`, what was brought in for it, nor installed packages and caches, which every
     run makes. Where git does not say, "?": it counts as there. For a thread."""
-    passed = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
 
     def made(path: str) -> bool:
-        if path in but or PurePosixPath(path).name.casefold() in passed:
+        if path in but or PurePosixPath(path).name.casefold() in copies.NEVER_TAKEN:
             return False
         at = copy.root / path
         files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
