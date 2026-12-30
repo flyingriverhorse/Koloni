@@ -278,13 +278,17 @@ def test_the_lines_that_run_none_of_the_folders_code(project, line, none):
         ("cmd /c .\\y", ["y.cmd", "y.bat"]),
         ("python -m m", ["m.py", "m/__main__.py"]),
         ("python -m m", ["m.py", "m/__init__.py"]),
+        ("python -m m", ["m.py", "m.pyd"]),
+        ("python -m m", ["m.py", "m.cp312-win_amd64.pyd"]),
+        ("python -m m", ["m.py", "m.abi3.so"]),
+        ("python -m m", ["m.pyd"]),
         ("node y", ["y.js", "y.mjs"]),
         ("node y", ["y/index.js", "y/package.json"]),
         # (sh takes the `\` out of a name, PowerShell reads a folder)
         ("bash ev\\il.sh", ["ev/il.sh", "evil.sh"]),
     ],
 )
-def test_no_file_where_two_may_be_the_one_that_runs(project, line, names):
+def test_no_file_where_another_may_be_the_one_that_runs(project, line, names):
     _factory, root, _wrote = project
     for name in names:
         (root / name).parent.mkdir(exist_ok=True)
