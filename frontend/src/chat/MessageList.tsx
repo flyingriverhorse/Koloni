@@ -645,6 +645,10 @@ function turnsOf(
   return out
 }
 
+/** Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent. */
+const saidBefore = (state: ConvState, message: Message, run: Run | undefined) =>
+  state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || !!run.started_at)
+
 export function MessageList({
   held,
   state,
@@ -1028,10 +1032,7 @@ export function MessageList({
   const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
     switch (message.role) {
       case 'user':
-        // (Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent.)
-        if (state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || run.started_at))
-          return null
-        return { folds: false, node: userBody(message, run) }
+        return saidBefore(state, message, run) ? null : { folds: false, node: userBody(message, run) }
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
       case 'trigger':
