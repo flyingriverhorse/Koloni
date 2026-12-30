@@ -195,7 +195,6 @@ def test_one_run_twice_is_marked_where_the_second_run_may_be_of_another(notes):
         "python olcum.py\n| Set-Content olcum.py",
         # (a `cd` that is only said)
         "git commit -m 'cd x' && python olcum.py",
-        "eval 'cd web'; python olcum.py",
         "python olcum.py & git status; cp evil.py olcum.py",
     ],
 )
@@ -218,6 +217,9 @@ def test_one_beside_a_part_that_only_reads_is_not_marked(notes):
         "builtin cd web; python olcum.py",
         "command -p \\cd web; python olcum.py",
         "'cd' web; python olcum.py",
+        "eval 'cd web'; python olcum.py",
+        "git log | iex 'cd web'; python olcum.py",
+        'git commit -m "$(cd web)"; python olcum.py',
         "CI=1 cd web; python olcum.py",
         "env -C web python olcum.py",
         "foreach ($f in 1, 2) { cd web; python olcum.py }",
