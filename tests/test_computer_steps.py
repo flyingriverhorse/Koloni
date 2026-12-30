@@ -419,6 +419,41 @@ def test_each_step_of_a_call_does_what_it_is(
     assert prompts(held) == []
 
 
+def test_a_slider_is_judged_as_a_press_and_a_scroll_by_an_element_as_any(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    """In a program of the user's that is no yes: each time, told what it sets, and to what."""
+    computer.set(
+        elements={"5": {"kind": "slider", "name": "Amount to pay", "stands": "at 3 from 0 to 999"}},
+        found={"Mails": 6},
+    )
+    slides = {"window": 2, "element": 5, "then": "nothing"}
+    turns = [
+        call("computer_scroll", {**slides, "dy": 2}, "a"),
+        steps(2, {"name": "Mails", "dy": 1}, {"element": 5, "text": "40"}, then="nothing"),
+        call("computer_type", {**slides, "text": "900"}, "c"),
+    ]
+    verdicts = [said("risky"), said("fine"), said("fine"), said("risky")]
+    _c, snap, held = run(judging, project_dir, wait_run, turns, verdicts)
+    assert [one[1] for one in calls(snap)] == ["succeeded", "succeeded", "denied"], calls(snap)
+    _work, _first, *sets = prompts(held)
+    for prompt, number in zip(sets, ("40", "900"), strict=True):
+        assert (
+            'type into the slider \\"Amount to pay\\" (now at 3 from 0 to 999)' in prompt
+            and f'"text": "{number}"' in prompt
+        )
+        assert risk_judge.GUIDANCE["button"] in prompt
+    did = computer.did("scroll", "type")
+    assert [(one["did"], one["element"]) for one in did] == [
+        ("scroll", 5),
+        ("scroll", 6),
+        ("type", 5),
+    ]
+
+
 @pytest.mark.parametrize(
     ("wrong", "why"),
     [
@@ -428,6 +463,7 @@ def test_each_step_of_a_call_does_what_it_is(
         ([{"element": 1}, {"keys": "ctrl+nonsense"}], "Step 2: no such key"),
         ([{"element": 1}, {"name": "x", "keys": "a"}], "Step 2: a name is given"),
         ([{"element": 1}, 4], "Step 2: each is an object"),
+        ([{"element": 1, "x": 5, "y": 5, "dy": 1}], "Step 1: give an element's number, or a point"),
     ],
 )
 def test_a_wrong_step_is_said_before_any_is_done(

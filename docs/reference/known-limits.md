@@ -368,8 +368,8 @@ offered these tools.
 
 **What you may notice:**
 
-- **A window comes to the front for a moment**, once you pause, for a right or double click, a drag, the wheel, keys, and
-  text a program does not take otherwise. Some programs come to the front by themselves; your window is put back.
+- **A window comes to the front for a moment**, once you pause, for a right or double click, a drag, keys, and for the
+  wheel and text where a program does not take them otherwise. Some programs come to the front by themselves; your window is put back.
 - **You wait for your keyboard** while text is typed letter by letter: up to 19 seconds for 400 characters.
 - **Your clipboard** is replaced by an agent's Ctrl+C.
 - **A press of yours** that falls between two looks (a fifth of a second) can reach the agent's window.
