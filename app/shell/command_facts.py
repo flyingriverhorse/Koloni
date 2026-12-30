@@ -9,7 +9,7 @@ import glob
 import itertools
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path, PureWindowsPath
 
 from app.judge import as_json
@@ -69,8 +69,8 @@ PATCHES = "it applies a patch, which may write any file - one that steers later 
 GIT_CONFIG = "it sets this project's git config (.git/config): git runs what some settings name"
 GIT_IDENTITY = "it sets this project's git name / e-mail (.git/config)"
 GIT_TOLD = "git is told what to run for this line (-c, --config-env)"
-# A line a limit holds for what stands in a text or a pattern of it (`own_data.past_texts`): the
-# judge's to read, told so.
+# A line one of `IN_TEXTS` holds for what stands in a text or a pattern of it
+# (`own_data.past_texts`): the judge's to read, told so.
 IN_TEXT = (
     "{why}, as KOLONİ's look at its words read what stands in a text or a pattern of the line. "
     "The line runs in {shell}"
@@ -171,6 +171,7 @@ KOLONI_WRITE = f"it changes {_SHUT} -, which no agent changes; the rest of .kolo
 # ...where KOLONİ cannot tell a line only looks there (fails closed: `own_data.reaches_shut`).
 KOLONI_REACH = f"it reaches {_SHUT} - in a way KOLONİ cannot read as only a look"
 STOPS_KOLONI = "it may stop KOLONİ itself"
+IN_TEXTS = (KOLONI_REACH, STOPS_KOLONI)  # (the limits `IN_TEXT` is said of)
 # The way out of those two, told to the agent alone (`way_out`): its row keeps the limit's words.
 # (haiku, refused `taskkill /IM python.exe` with no way told, left its API untried, 28 Dec 2026)
 PID_WAY = (
@@ -731,11 +732,13 @@ def limit_at(
     root: Path | None = None,
     runtime: Path | None = None,
     port: int | None = None,
+    past: Collection[str] = (),
 ) -> str:
     """`limit` of `command` run in `cwd` of `root` - as far as the limits read it (`_windows`: what
     they do not read is no limit of its length - such a line is longer than MOST_READ, told so and
     asked, `too_long`) - and, where none, a path it names that lands through a
-    link in KOLONİ's own of a `.koloni` (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
+    link in KOLONİ's own of a `.koloni` (`lands_in_koloni`: `KOLONI_REACH`). `past`: the limits
+    not asked for here - is there another beside them? Blocking."""
     long = len(command) > MOST_READ
     if long and own_data.reaches(with_cwd(_cut(command), cwd), root, runtime):
         return KOLONI_DATA  # (the data folder's look is no parser's: the line as far as it goes)
@@ -744,11 +747,13 @@ def limit_at(
     if long and own_port.reaches_port(command, port):
         return KOLONI_PORT.format(port=port)
     for window in _windows(command):
-        if why := _reaches(with_cwd(window, cwd), off, urls, root, runtime, port):
+        why = _reaches(with_cwd(window, cwd), off, urls, root, runtime, port)
+        if why and why not in past:
             return why
     # (the texts a line writes are found in all of it, never in a window: what runs one may be far)
     for window in _windows(own_data.without_written(command, root)):
-        if why := _stops(with_cwd(window, cwd)):
+        why = _stops(with_cwd(window, cwd))
+        if why and why not in past:
             return why
     if root is None:
         return ""
@@ -756,7 +761,8 @@ def limit_at(
         return KOLONI_DATA
     if _lands_in_data(command, cwd, root, runtime, code=True):
         return KOLONI_OWN
-    return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
+    asked = KOLONI_REACH not in past
+    return KOLONI_REACH if asked and lands_in_koloni(command, cwd, root) else ""
 
 
 # The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s, one

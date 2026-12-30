@@ -490,6 +490,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                     runtime,
                 )
             facts = list(dict.fromkeys([*found, *unread, *context]))
+            facts.sort(key=lambda one: one[0] != "text")  # (first: the block is cut at its end)
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
             judged = await self._risk_judging(
                 ctx, command, cwd, root, known, facts, bool(facts), program, tool
@@ -518,7 +519,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         KOLONİ's own). The limit stands where no judge read all of the line."""
         line, cwd, root = place
         if (
-            held["why"] not in (command_facts.KOLONI_REACH, command_facts.STOPS_KOLONI)
+            held["why"] not in command_facts.IN_TEXTS
             or len(line) > risk_judge.MOST_COMMAND_CHARS
             or push_judge.pushes(line)
             or self._not_judged(ctx)
@@ -527,6 +528,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         shell = shell or shell_name()
         past = await asyncio.to_thread(own_data.past_texts, line, "PowerShell" in shell)
         if past == line or await self._limited(ctx, past, cwd, root=root) is not None:
+            return held
+        # (another limit may stand in a text too, behind the one that was found first)
+        off, own = set(self._off()), (self.settings.runtime_root, self.settings.port)
+        reads = partial(command_facts.limit_at, past=command_facts.IN_TEXTS)
+        if await asyncio.to_thread(reads, line, cwd, off, (), root, *own):
             return held
         saw = command_facts.IN_TEXT.format(why=held["why"], shell=shell)
         judged = await ask([("text", saw), *context])

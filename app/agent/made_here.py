@@ -53,9 +53,9 @@ SINCE_BRANCH = (
 # on the same line went with it). By KOLONİ's own list of then: an agent can set a file's times.
 SINCE_BEGAN = (
     "KOLONİ looked: no file of these names was in the project as this answer began to work, so "
-    "they are new since. Who made them it did not see (what an agent ran, or the user meanwhile), "
-    "nor whether an older file was copied to such a name, or moved there from a folder KOLONİ does "
-    "not list: {names}"
+    "the names are new since. Who made them it did not see (what an agent ran, or the user "
+    "meanwhile), nor whether an older file was copied to such a name, renamed to it and then "
+    "rewritten, or moved there from a folder KOLONİ does not list: {names}"
 )
 # ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
 # Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
