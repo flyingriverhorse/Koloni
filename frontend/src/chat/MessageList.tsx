@@ -137,8 +137,12 @@ const UNFOLDED = [
   /^Merged .+'s work over changes in /,
   /^Best way\b/,
   /^(The Orchestrator looks for|What it looks for now): /,
+  /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
+// Your message read as your yes to a plan (`planning_mixin.STARTED_BY`): if it was none you must see it at once, so it
+// stands under "Approved the plan", before the turn's steps and never folded with them, while the work runs and after it.
+const TAKEN_AS_YES = /^The Orchestrator took your message .+ as your yes to the (plan|design), so its work starts/s
 const staysInSight = ({ learning, content }: Message) => !!learning || UNFOLDED.some(line => line.test(content))
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
@@ -647,6 +651,10 @@ function turnsOf(
   return out
 }
 
+/** Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent. */
+const saidBefore = (state: ConvState, message: Message, run: Run | undefined) =>
+  state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || !!run.started_at)
+
 export function MessageList({
   held,
   state,
@@ -1030,7 +1038,7 @@ export function MessageList({
   const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
     switch (message.role) {
       case 'user':
-        return { folds: false, node: userBody(message, run) }
+        return saidBefore(state, message, run) ? null : { folds: false, node: userBody(message, run) }
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
       case 'trigger':
@@ -1050,10 +1058,11 @@ export function MessageList({
           ),
         }
     }
-    if (message.role === 'landed' && saidInFull(state, message.run_id)) return null
-    if (KOLONI_LINES.has(message.role))
+    if (KOLONI_LINES.has(message.role)) {
+      const leads = TAKEN_AS_YES.test(message.content)
       return {
-        folds: !staysInSight(message),
+        folds: !leads && !staysInSight(message),
+        leads,
         node: (
           <KoloniLine
             {...{ message, onShowGit, onModels, onSource, onRevert }}
@@ -1063,6 +1072,7 @@ export function MessageList({
           />
         ),
       }
+    }
     if (!message.content) return null
     return {
       folds: true,
@@ -1078,7 +1088,8 @@ export function MessageList({
   /** Where the topic changes, its line; then what the message says. */
   const bodyOf = (message: Message, run: Run | undefined, count: number): Piece[] => {
     const divider = dividers.get(message.id)
-    const body = messageBody(message, run, count)
+    const inFull = message.role === 'landed' && saidInFull(state, message.run_id)
+    const body = inFull ? null : messageBody(message, run, count)
     const line = (
       <div role="separator" className="topic-divider">
         <span>{divider}</span>

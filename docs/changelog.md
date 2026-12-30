@@ -8,6 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
+- **Chat**: in a chat with no folder you can say "make a folder on my desktop and build a page in it". The Orchestrator makes the folder, the chat moves there and your message goes on by itself; one that already holds something, or lies in a project or a repository, is opened only after your yes ([docs](use/chat-and-canvas.md#a-folder-by-asking)).
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
 - **Chat**: under an agent that looked at the work you see what it found, and what became of each: mended and by whom, left on purpose and why, or that it is still open. The canvas counts it too, on the agent's box, such as "3 findings: 1 mended, 2 left on purpose", and shorter on its line, "1 mended, 2 left". The Orchestrator is now told to go on until everything found is mended, suggestions too, and to leave only a matter of taste, what goes beyond what you asked for, or what is yours to decide. An agent that looks again in a later answer is given what it found before, by number, and what became of it ([docs](use/chat-and-canvas.md#what-an-agent-found)).
 - **Chat**: when an agent's work has come into your folder, the answer that brought it in ends with one plain line: "README.md went into your folder. Coder wrote it: 1 new file, 7 lines." **Open** shows the file. **Undo** takes the work out of your folder again, by a commit that reverts it: a new file goes, a changed one is as it was before. Where your own uncommitted changes or later ones are in the way, nothing is changed and the line says why. The commit is under **Details** ([docs](use/workspace.md#once-it-is-in)).
@@ -30,6 +31,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat** and **Canvas**: once the answer is over, **What was found** lists every finding and what became of it: what is still open first, then what was left on purpose and why, then the mended ones in one line that opens. It stands under the answer, or at the foot of the box on the map that says how the job is known to be done ([docs](use/chat-and-canvas.md#what-an-agent-found)).
 - **Canvas**: a step whose agents are back says where the work is, such as "Its work is in the project" or "Back, waits to be taken in", no longer "Not ticked". An agent sent on with another step leaves what it found in the one it was on ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas**: a line for findings runs from the agent that found them to the one that mended them, no longer from step to step where each is one agent. It runs on the side that has fewer boxes in its way: from the left one of two steps on the left, no longer between the two and over the right one. It no longer leads to an agent that was opened later under the same name ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Chat** › Plan first: a yes in your own words starts the work of a plan that waits, as **Approve** does, also with a change in it: "Yes, but leave the last step out, then go ahead". The chat says which message was taken as your yes. If it was none, **Stop** before the work begins puts the plan back on its card ([docs](use/plan-first.md#approve-in-words)).
+- **Chat** › Plan first: where the chat's own model is of your **Strongest** tier, it writes the plan itself, also where agents may not use it. Before, the first model of that tier did, also when you had picked another of them for the chat ([docs](use/plan-first.md#plan-first)).
 - **Agents**: sub-agents have no limit unless you set one. The Orchestrator decides how many a job needs, and whoever wants a limit sets it in Settings › Limits and money. The update takes off a limit of exactly the old default (6 per request, 2 at the same time); any other number stays. Where agents wait for a provider with no free place, an Orchestrator goes before the sub-agents ([upgrade notes](reference/upgrade-notes.md#025)).
 - **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](agents/roles.md#the-page)).
 - **Agents**: the Orchestrator is told to give a Tester or a Reviewer a strong model, no weaker than the one that did the work, but for a check with an obvious result. Your own choice for the role, or a model you name in the chat, still comes first ([docs](models/tiers.md)).
@@ -50,6 +53,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Chat** › Plan first: once you had answered a waiting plan with a message, the chat's next answers were no longer told what still waits in it. Now they are.
 - **Chat**: once an agent goes on with work it had left unfinished, the earlier answer says so. It kept saying that the work waited on its card, and asked for "go on" again ([docs](use/workspace.md#when-an-agent-stops)).
 - **Models**: after you allowed a model for agents in the middle of a chat, agents still did not open there: KOLONİ kept to the chat's own model, which was not allowed. It now takes an allowed model of the same provider ([docs](agents/roles.md#which-model)).
 - **Agents**: work an agent was sent back to at the very moment it had finished is no longer lost. KOLONİ had put its worktree away while it worked.
@@ -64,7 +68,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](agents/roles.md#the-roles)).
 - **Questions**: with **Spec and plan** on, a question you did not answer in its minutes is no longer taken as a yes. The Orchestrator had taken its own pick and changed the project with no card. Now it is told to put the design on its card, where it waits for you.
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
-- **Chat**: KOLONİ's lines "Learned: …" and "From memory: …" show a quoted word of the sentence in single quotes. Before, a backslash stood before each quote mark.
+- **Chat**: KOLONİ's line "From memory: …" shows a quoted word of the sentence in single quotes. Before, a backslash stood before each quote mark.
 - **Chat**: a step a CLI took with its own tool says what it did, such as "read example.com/news" or "searched the web for …", not only the tool's name.
 - **Browser**: where a page is too long to be read at once, the agent is told how much of it it has and how to read the rest. Before, a model could say it had read a whole article of which it had seen the beginning.
 - **Web requests** say that KOLONİ asks. GitHub's API refused them with 403, so agents gave up or added a header, which could bring a card ([docs](tools/built-in.md)).
@@ -112,6 +116,15 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Tools** › Use this computer: when an agent is about to close a Windows Terminal window, Full auto's judge is told whether an agent of this chat opened all that KOLONİ sees running in it. Before, it was told only that the window was yours, and could refuse the close of a program the agent had opened itself ([docs](tools/computer.md)).
 - **Agents**: agents are told which port KOLONİ itself uses, so that a server they start or write for you does not take it.
 - **Chat**: when KOLONİ was closed while agents worked, or you stopped an answer, a line meant for the Orchestrator ("WAITS: Coder #163462's work is not in the project …") no longer shows in the chat. After a close, the line under the answer says it plainly: who was at work, that it may be half done, and that "go on" has it finished. The card of work that was cut short says so and why, and **Look at it** stands out there, not **Put it in** ([docs](use/workspace.md#when-an-agent-stops)).
+- **Agents**: a file an agent added to git on purpose in a `dist` or `build` folder now goes in with its work. Where your git tracks a build, a new build of it goes in whole, with the files it made beside those it changed or deleted. Before, it stayed behind in the agent's worktree, and KOLONİ's line said such a folder stays out of the project ([docs](use/workspace.md#run-the-app)).
+- **Agents**: an agent's worktree is no longer deleted after the merge while a git repository inside it, such as a submodule, has files in it: git does not say what was edited there. The card says where the worktree is ([docs](use/workspace.md#run-the-app)).
+- **Agents**: an agent's work is no longer held on your card because it built something your folder has too, such as `target/app.exe`, where git ignores both. The work goes in, and your own file stays as it is ([docs](use/workspace.md#run-the-app)).
+- **Permissions**: when Full auto's judge refuses a command, what KOLONİ saw and the judge's reason are also kept with the call in the chat's record, as for any other refused step. The command's row shows them as before ([docs](use/permissions-judge.md)).
+- **CLIs**: when a Claude Code run Native, in a role that may not write or run commands, tries to open a skill KOLONİ did not give it, the refusal says why and which skills it can open ([docs](tools/skills.md#giving-a-skill-to-roles)).
+- **Chat**: a test run that was only cut off by its time limit no longer counts as a failed test under an agent's report. A later run of the same tool that passes settles it; without one, the report says "no verdict (it timed out)".
+- **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
+- **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
+- **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
 
 ### Removed
 
@@ -128,6 +141,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Security
 
 - **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](tools/built-in.md#browser)).
+- **Agents**: when an agent keeps another git repository inside its worktree, KOLONİ's own look at the worktree no longer runs a program that repository's settings name. **Throw it away** names such a repository before anything is deleted.
 
 ## [0.2.4] - 2026-12-29
 
