@@ -113,10 +113,6 @@ def test_with_nothing_measured_they_are_said_as_opened_with_no_places():
         "2 rounds left. The Orchestrator decides whether to run another."
     ), line
     assert notes == [f"{HEAD} {listed}"]
-    assert [(one["name"], one["values"], one["change"]) for one in wish.ways] == [
-        ("Worker", [], "1 file, +3 −0"),
-        ("Worker 2", [], "1 file, +1 −0"),
-    ]
     assert (wish.round, wish.deciding) == (1, True)  # (the round waits for its word)
 
 
@@ -133,10 +129,6 @@ def test_the_values_are_said_as_printed_before_and_of_each():
         f"{listed}{RAN} The Orchestrator takes in"
     ), line
     assert "as data" not in line and "as data" not in notes[0]
-    assert [one["values"] for one in wish.ways] == [
-        ['Search time "0.9 s", "1.8 s" before'],
-        ['Search time "0.2 s", "1.8 s" before'],
-    ]
     assert best_way._tried(wish, "Coder 2") == {
         "values": [{"what": "Search time", "before": "1.8 s", "now": "0.2 s"}],
         "round": 1,
@@ -169,13 +161,12 @@ LATE = "not measured (the work was done before this was measured)"
 def test_a_way_done_before_the_measure_was_named_says_just_that():
     """(What is measured changed midway: "it has no copy of its own" was said of one that had.)"""
     ways = {"Coder": PLAIN, "Coder 2": PLAIN}
-    said, line, _notes, wish = round_of(ways, 3, Value("1.8 s"), [None, Value("0.2 s")])
+    said, line, _notes, _wish = round_of(ways, 3, Value("1.8 s"), [None, Value("0.2 s")])
     assert f'"Search time": "1.8 s" before; Coder {LATE}, Coder 2 "0.2 s".' in line, line
-    assert wish.ways[0]["values"] == [f'Search time {LATE}, "1.8 s" before'], wish.ways
     # All of them were: nothing was left to measure before them either.
-    said, line, _notes, wish = round_of(ways, 3, (), [None, None])
+    said, line, _notes, _wish = round_of(ways, 3, (), [None, None])
     assert f'"Search time": {LATE} before; Coder {LATE}, Coder 2 {LATE}.' in line, line
-    assert "no copy" not in said + str(wish.ways), said
+    assert "no copy" not in said, said
     none = Value(why="it has no copy of its own")
     _said, line, _notes, _wish = round_of(ways, 3, (), [none, none])
     assert "work was done" not in line and line.count("it has no copy of its own") == 3, line
@@ -214,11 +205,10 @@ def test_facts_of_a_change_stand_beside_it_and_move_none():
 
 def test_one_that_changed_no_file_is_no_way_out_and_has_no_value():
     ways = {"Coder": [], "Coder 2": PLAIN}
-    _said, line, _notes, wish = round_of(ways, 3, Value("3"), [Value(), Value("9")])
+    _said, line, _notes, _wish = round_of(ways, 3, Value("3"), [Value(), Value("9")])
     assert '"Search time": "3" before; Coder 2 "9". As they were' in line, line
     assert "As they were opened: Coder (changed no file); Coder 2 (1 file, " in line, line
     assert "is out" not in line, line
-    assert wish.ways[0]["why"] == "it changed nothing"  # (under a kept sentence, as before)
 
 
 def test_ways_whose_result_is_an_answer_are_gone_through_and_none_is_taken_in():

@@ -8816,11 +8816,6 @@ export interface components {
             tier: "note" | "fact" | "preference";
             /** Unattended */
             unattended: boolean;
-            /**
-             * Ways
-             * @default []
-             */
-            ways: components["schemas"]["MemoryWay"][];
         };
         /** MemoryPatch */
         MemoryPatch: {
@@ -8865,28 +8860,6 @@ export interface components {
             path: string;
             /** Start */
             start: number | null;
-        };
-        /**
-         * MemoryWay
-         * @description One way a job was tried, as KOLONİ saw it (`best_way._ways`): under the
-         *     sentence the Orchestrator kept of them, and none of it in the model's words.
-         */
-        MemoryWay: {
-            /** Branch */
-            branch: string | null;
-            /** Change */
-            change: string | null;
-            /** Name */
-            name: string;
-            /** Round */
-            round: number;
-            /**
-             * Values
-             * @default []
-             */
-            values: string[];
-            /** Why */
-            why: string | null;
         };
         /**
          * MergeBranchOut

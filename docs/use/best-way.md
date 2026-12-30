@@ -111,8 +111,8 @@ record of each run.
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
 5. **It discards the others** once one is in, also those of an earlier round, and says which
    ([what stays, and how to get one back](#the-others)).
-6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
-   the next chats are given it. KOLONİ puts what was measured, what each one changed and the branches under it. The chat says
+6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, with
+   what was measured, and the next chats are given it. The chat says
    **Learned: …**, with **Undo**. Where there is nothing worth keeping, it keeps nothing. The agents write nothing into Memory
    themselves, so the same thing is not kept twice: each ends its report with what it learned, and the Orchestrator keeps what the next
    agent needs.

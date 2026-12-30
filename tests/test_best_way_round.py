@@ -839,9 +839,6 @@ def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
     if goes == "well":
         gates[2].wait_partial()
         assert values() == {None}
-        ways = best_way._ordered(client.app.state.runner)[cid].ways
-        kept = {one["name"]: one["values"] for one in ways}
-        assert kept == {"Coder": [], "Coder 2": ['Length "30", "1" before']}
         gates[2].release()
     line = 'looked at Coder\'s work on its branch: "Length": "40";'
     if goes == "wrong":
