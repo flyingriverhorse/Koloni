@@ -107,6 +107,12 @@ ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
 )
+# ...a skill KOLONİ did not give it (`model_native.only_given` lets its own by): its `!` line runs
+# as it loads, before any hook (`skills.RUNS_AS_IT_LOADS`).
+ONLY_ITS_SKILLS = (
+    "the {role} role has no {lacks}, so it loads only the skills KOLONİ gives it (koloni:<name>): "
+    "any other skill can run a command as it loads, before KOLONİ sees it"
+)
 # ...a web read or a sub-agent of its own, by the tile the role has not; `web-fetch`
 # (`agents_line`) of one that opens no other, to work in a worktree or the cloud, or in a run that
 # was not given KOLONİ's.
@@ -993,8 +999,12 @@ class ApprovalsMixin:
             # write or run anything. A role that may not do both gets none of them.
             lack = " nor ".join(lacks)
             why = f"the {title_of(ctx.role)} role has no {lack}"
+            told = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack)
+            if tool == "Skill":
+                why = ONLY_ITS_SKILLS.format(role=title_of(ctx.role), lacks=lack)
+                told = f"{why}. {CARRY_ON}"
             self._note(ctx, transcript, its, given, "denied", why, parent=under)
-            return deny(ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack))
+            return deny(told)
         named: list[str] = []
         globbed: list[str] = []
         if tool in CLAUDE_READS:

@@ -175,6 +175,14 @@ def _push_held_to(judgement: dict | None, line: str) -> dict | None:
     return judgement
 
 
+def _why_refused(asked: ToolCall, judgement: dict | None) -> str | None:
+    """What a `run_command` its judge refused has on its row (`risk_judge.refused_row`); None for
+    any other - a skill's script too: `recallable` reads its row as a file step's."""
+    if not (judgement and _refuses(judgement) and asked.name == "run_command"):
+        return None
+    return risk_judge.refused_row(judgement) or None
+
+
 def _refuses(judgement: dict | None) -> bool:
     """Whether what was decided of a command refuses it."""
     return judgement is not None and judgement["verdict"] == "refuse"
@@ -718,8 +726,8 @@ class CommandRunner:
                 else None
             )
             refused = bool(planted)
-            if planted and asked is not None and not asked.why_asked:
-                asked.why_asked = planted
+            if asked is not None and not asked.why_asked:
+                asked.why_asked = planted or _why_refused(asked, judgement)
             # ("approved" from the first: while its start is waited for it is not shown as
             # waiting for anyone, and a turn that ends before it starts does not leave it open)
             command = Command(

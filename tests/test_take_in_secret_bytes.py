@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import json
 import pathlib
+import subprocess
 import types
 from pathlib import Path
 
@@ -211,6 +212,8 @@ def test_a_file_of_both_is_held_for_its_secret(tmp_path):
     made = copies.make_branch(project, runtime, "probe", "x")
     made.secrets = lambda: (SECRET,)
     (made.root / "local.cfg").write_text(f"K={SECRET}\n", encoding="utf-8")
+    # (Given to git by force: one git ignores is no part of the work, and holds nothing.)
+    subprocess.run(["git", "add", "-f", "local.cfg"], cwd=made.root, check=True)
     runner = types.SimpleNamespace(
         _commit_message=lambda *_said: "m", settings=types.SimpleNamespace(runtime_root=runtime)
     )

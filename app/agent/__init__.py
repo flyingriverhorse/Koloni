@@ -302,7 +302,7 @@ from app.teams.roles import (
     title_of,
     tools_off,
 )
-from app.teams.team import Entry, only_in_project, quoted, would_run
+from app.teams.team import only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.arguments import unknown_arguments
@@ -640,7 +640,7 @@ class _LeadTurn:
     planning: bool = field(init=False)
     todo_turn: bool = field(init=False)
     provider: Provider = field(init=False)
-    strongest: tuple[Entry, str] | None = field(init=False)
+    strongest: bool = field(init=False)  # (a plan turn on a model of that tier)
     model: ModelClient = field(init=False)
     # The sub-agents CLI openers did not wait for, stopped before its copies go (`_saved`).
     later: list[tuple] = field(default_factory=list)
@@ -1337,7 +1337,7 @@ class AgentRunner(
         if status == "completed":
             self._take_say(run_id, ctx)  # (first: what is found of it later is the written answer)
             if t.planning:
-                self._take_plan(run_id, ctx, bool(t.strongest))
+                self._take_plan(run_id, ctx, t.strongest)
         self._plan_goes_on(run_id)
         return status, error
 
@@ -2202,11 +2202,11 @@ class AgentRunner(
 
     async def _commit_line(self, ctx: Ctx, copy: copies.Copy, first: str) -> dict[str, str]:
         """Commit on a branch copy's branch, as KOLONİ, the files its agents changed (not one the
-        copy leaves out or refuses) or committed since it began (not under `copies.LINKED` or
-        `NOT_COPIED`), as the worktree has them now: its tip is what they left, which the squash
-        brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
-        holding a secret KOLONİ knows, a new file where the project has its own that git does not
-        track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
+        copy leaves out or refuses) or committed since it began (not under one of
+        `copies.NEVER_TAKEN`), as the worktree has them now: its tip is what they left, which the
+        squash brings in (`git.merge_branch`). Of those, left out and returned by path with why: a
+        file holding a secret KOLONİ knows, a new file where the project has its own that git does
+        not track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, goes in:
         the clash is git's to say, as of any file. An agent's own .env to run the app with, which
         git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold. Nor is
         what else git ignores there (`waiting.ignored_said`), or a file of the project's its agent
@@ -2222,11 +2222,7 @@ class AgentRunner(
             own = await asyncio.to_thread(git.committed_since, copy.root, began)
         changed = sorted(
             {path for path, _kind, state in found if state not in ("left_out", "refused")}
-            | {
-                path
-                for path in own
-                if not copies.under(path.split("/"), copies.LINKED | copies.NOT_COPIED)
-            }
+            | {path for path in own if not copies.under(path.split("/"), copies.NEVER_TAKEN)}
         )
         theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
         to_run, tracked = set[str](), set[str]()
@@ -2236,7 +2232,8 @@ class AgentRunner(
             here = [path for path in changed if os.path.lexists(root / path)]
             ignored = await asyncio.to_thread(git.ignored, root, here, seconds=wait)
             to_run = {path for path in theirs if path in ignored and is_env(path)} - {*own}
-            theirs = [path for path in theirs if path not in to_run]
+            # (One git ignores, never given to it, reaches no branch: nothing is written over.)
+            theirs = [path for path in theirs if path in own or path not in ignored]
             # (One that its agent's own commits made goes out of the branch again.)
             new = {*theirs} | {path for path, kind, _ in found if kind == "new" and path in own}
             changed = [path for path in changed if path in new or path not in ignored]

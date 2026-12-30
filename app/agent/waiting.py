@@ -261,9 +261,18 @@ def tell_shut(files: list[dict]) -> list[str]:
     return [TELL_SHUT.format(files=paths_said(shut))] if shut else []
 
 
+def lost_with(tree: Path) -> str | None:
+    """What a merged, or sent, branch's worktree holds that would go with it: `git.unsaved`, or a
+    repository inside with files in it, of whose own edits git says nothing (`_unsaved_names`).
+    None: nothing but commits and what git ignores - or no worktree at all (C18's). Blocking."""
+    if not tree.exists():
+        return None
+    return git.unsaved(tree) or ", ".join(_unsaved_names(tree)) or None
+
+
 def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:
     """A merged, or sent, card's note of its worktree, kept for what git did not commit (`holds`:
-    `git.unsaved`), with those files by name - one that holds a secret by none; [] where nothing
+    `lost_with`), with those files by name - one that holds a secret by none; [] where nothing
     keeps it. Of `files`, one that waited to be opened (`copies.SHUT`) says that it stayed out:
     nothing looks at it again. Blocking."""
     for one in files.values():
@@ -926,10 +935,9 @@ def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
     """What an agent made in its branch's worktree that git ignores there: a whole folder by its
     name. Not `but`, what was brought in for it, nor installed packages and caches, which every
     run makes. Where git does not say, "?": it counts as there. For a thread."""
-    passed = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
 
     def made(path: str) -> bool:
-        if path in but or PurePosixPath(path).name.casefold() in passed:
+        if path in but or PurePosixPath(path).name.casefold() in copies.NEVER_TAKEN:
             return False
         at = copy.root / path
         files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
@@ -1028,7 +1036,8 @@ def said_kept(said: str | None) -> str | None:
 
 def _unsaved_names(tree: Path) -> list[str]:
     """What a worktree holds that is not committed, by name (`git status`, no filter run): a
-    file changed, or new. ["?"] where git does not say: it counts as holding."""
+    file changed, or new - and each repository inside with files in it (`git.gitlinks`), whose own
+    changes git is not asked for. ["?"] where git does not say: it counts as holding."""
     try:
         exe, _folder = git.repository(tree)
         code, out, _said = git._in(
@@ -1039,17 +1048,21 @@ def _unsaved_names(tree: Path) -> list[str]:
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
+            "--ignore-submodules=dirty",
             "--no-renames",
             seconds=git.SHORT_SECONDS,
             **git.UNASKED_ENV,
             **git._no_filters(tree, exe, git.SHORT_SECONDS),
         )
+        inside = git.gitlinks(tree) if code == 0 else None
+        if inside is None:
+            return ["?"]
+        # (an empty folder: a submodule nobody set up here)
+        kept = {path for path in inside if os.path.isdir(tree / path) and os.listdir(tree / path)}
     except (git.Refused, OSError):
         return ["?"]
-    if code != 0:
-        return ["?"]
     found = out.decode("utf-8", "surrogateescape").split("\0")
-    return sorted(entry[3:] for entry in found if len(entry) > 3)
+    return sorted({entry[3:] for entry in found if len(entry) > 3} | kept)
 
 
 def clashes_now(copy: copies.Copy, card: dict) -> bool:

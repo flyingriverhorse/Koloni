@@ -696,6 +696,22 @@ def would_run(
     return replace(would, refused=refused, cannot_open=cannot)
 
 
+def plans_itself(session: Session, would: Would, tier: str) -> bool:
+    """Whether the model the chat runs on (`would`) writes its plan itself: the user gave it this
+    `tier`, and it can be had now. As their pick for the chat, also where agents may not use it, or
+    past the share of its plan from which picks step down; not held back, refused, past a limit or
+    down."""
+    one, model = would.provider, would.model_id
+    if tier_of(one, model) != tier or would.refused or would.cannot_open:
+        return False
+    return not (
+        over_limit(session, one)
+        or used_up(one.name, plan_known(session, one), model)
+        or one.id in down_now(session)
+        or any(entry.provider_id == one.id for entry in would.spent)
+    )
+
+
 def on_list(provider: Provider, model: str | None) -> bool:
     """Whether an agent may be started on this model of this provider (`app.agent.model_gate`):
     the provider lists no models, or this one is a row of its list that agents may use and that
