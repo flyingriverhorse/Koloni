@@ -489,7 +489,7 @@ describe('a commit', () => {
     shown(state(), 'back')
     const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
     await userEvent.click(await screen.findByRole('button', { name: 'Undo this commit' }))
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit/undo', undefined)
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit/undo', { sha: SHOWN.head })
   })
 
   it('waits for who commits, where git does not know', async () => {

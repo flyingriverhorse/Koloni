@@ -1069,9 +1069,9 @@ class MergeCommitOut(BaseModel):
     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-    would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
-    into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`)."""
+    would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
+    "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
+    card offers Undo (`POST /api/merges/{id}/undo`). `undone`: the user took that commit back."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1090,11 +1090,11 @@ class MergeCommitOut(BaseModel):
     pushed: str | None = Field(None, exclude_if=lambda value: value is None)
     body: str | None = Field(None, exclude_if=lambda value: value is None)
     pushed_title: str | None = Field(None, exclude_if=lambda value: value is None)
-    # (Not "summary", the working tree's stat an older row has - it counted the
-    # user's own edits too.)
+    # (Not an older row's "summary", the working tree's stat: it counted the user's own edits too.)
     holds: str | None = None
     asks: list[Literal["hooks", "config"]] | None = None
     notes: list[str] | None = None
+    undone: bool | None = Field(None, exclude_if=lambda value: not value)
 
 
 class MergeBranchOut(BaseModel):
@@ -1162,15 +1162,15 @@ class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-    No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-    development build's stored `tests` / `although` / `moved` are not read. Which way it went is
-    the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-    of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-    of a candidate."""
+    No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
+    not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
+    request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
+    does not. `tried`: the work of a candidate. `run`: the answer that decided it."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
+    run: str | None = Field(None, exclude_if=lambda value: value is None)
     left: str | None = Field(None, exclude_if=lambda value: value is None)
     tried: TriedOut | None = Field(None, exclude_if=lambda value: value is None)
 

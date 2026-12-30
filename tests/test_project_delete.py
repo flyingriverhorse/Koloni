@@ -126,13 +126,13 @@ def test_not_while_anything_of_it_is_at_work_or_waits(make_client, wait_run, pro
         session.add(merge)
         session.commit()
         merge_id = merge.id
-    assert "copy what you want from it, or Discard it" in refused_for(client, pid)
+    assert "copy what you want from it, or Throw it away" in refused_for(client, pid)
     with factory() as session:  # ...and with a file ready, Take in is there too
         session.get_one(Merge, merge_id).files = [
             {"path": "a.txt", "kind": "new", "state": "ready", "note": None}
         ]
         session.commit()
-    assert "Take in or Discard" in refused_for(client, pid)
+    assert "Put it in or Throw it away" in refused_for(client, pid)
     with factory() as session:
         session.get_one(Merge, merge_id).status = "applied"
         session.commit()

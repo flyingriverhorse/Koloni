@@ -95,7 +95,7 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 # Why a waiting piece's copy is kept (`_keep_live`'s `why`).
-WAITS_KEPT = "it waits for the Orchestrator's take_in or your Take in"
+WAITS_KEPT = "it waits for the Orchestrator's take_in or for you"
 HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")

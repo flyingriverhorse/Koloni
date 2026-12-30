@@ -365,7 +365,7 @@ USER_WROTE = (
 # Why a sub-agent's copy is kept when it did not finish - or, finished, where it waits on no
 # branch card (`_into_project`: none in a turn that takes work in).
 STOPPED_KEPT = "its agent stopped before it finished"
-NOT_WAITING = "its work waits for your Take in"
+NOT_WAITING = "its work waits on its card for you"
 # What an agent told to go on is told where its earlier work is on a card of the user's - a kept
 # card: it goes on on a branch of its own (`_give_back`, `_goes_on_branch`).
 KEPT_APART = (
@@ -518,7 +518,7 @@ KEPT = (
 # A line's work on a git branch of its own (`_commit_line`, `_merge_asks`).
 BRANCH_SECRET = (
     "{files} on the branch holds a secret KOLONİ knows: not merged - take it off "
-    "the branch first, or Discard, which deletes the branch"
+    "the branch first, or Throw it away, which deletes the branch"
 )
 BRANCH_SPECIAL = (
     "{files}: the branch changes how git reads the project (.gitattributes, "
@@ -537,12 +537,12 @@ BRANCH_ON_YOURS = (
 # (`waiting.lead_look`, `MERGED_OVER`).
 BRANCH_OVER_YOURS = (
     "{files}: the agent changed what you had not committed when it began - look "
-    "at what Merge brings into them before you merge"
+    "at what it brings into them before you put it in"
 )
 # What stands in a branch's way is another agent's Take in, in the folder, not committed.
 TAKEN_IN_FIRST = (
-    "{files}: {name}'s Take in is in your folder, not committed - commit it with git first, then "
-    "Merge"
+    "{files}: {name}'s work is in your folder, not committed - commit it with git first, then "
+    "Put it in"
 )
 # How many of a project's latest Take in cards are looked at for that (`_taken_in`).
 # shortcut: an older one is not named, only its files under "in the way"; look further if missed.

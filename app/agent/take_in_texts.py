@@ -62,7 +62,8 @@ TAKE_IN_SCHEMA = _fn(
 # the agent's report above says what it ran.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; clashes: {clashes}{stopped}. "
-    "{may}"
+    # (K264, live: a cheap model told the user to open a picture's branch in git)
+    "{may} The user can open its files, a picture or a page too, with one click in the Workspace."
 )
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
@@ -154,7 +155,8 @@ CLICK_ONLY = "taken only by the user's click on its card - no word in a message 
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
 WAITING_HEAD = (
     "Work of earlier turns still waits, not in the project. take_in merges a piece, sends it as a "
-    "pull request or discards it; the user may also use its card:"
+    "pull request or discards it; the user may also use its card, and open its files, a picture or "
+    "a page too, with one click in the Workspace:"
 )
 WAITING_LINE = "- {name} ({task}): {files} {place}; clashes: {clashes}{stopped}. {may}"
 
@@ -239,8 +241,8 @@ USERS_CARD = (
 USERS_WHY = "{card} - {why}"
 # ...and of an agent whose earlier piece did go in this turn (its newer one is what is told of).
 WENT_BEFORE = " Its earlier work of this turn is in the project; this newer work is not."
-USERS_TAKES = "takes it in, with Take in on the card, or discards it"
-USERS_DISCARDS = "discards it, with Discard on the card: nothing on it can be taken in now"
+USERS_TAKES = "takes it in, with Put it in on the card, or throws it away"
+USERS_DISCARDS = "discards it, with Throw it away on the card: nothing on it can be taken in now"
 # ...and what a branch that moved since its card holds that the card did not show (after MOVED).
 MOVED_HOLDS = ": + {files} ({commits})"
 NO_FILE = "no file changed"
@@ -409,7 +411,7 @@ MERGED_OVER = (
 # (review: KOLONİ knows only that it has no record of them - a command of the Orchestrator's own, a
 # formatter or a lockfile, writes no record - so "the user's" is not said as a fact)
 # (how both end: `waiting.and_lead` tells no next call of take_in beside it)
-USERS_MERGE = "this waits for the user on its card (Merge) - say so in your answer"
+USERS_MERGE = "this waits for the user on its card (Put it in) - say so in your answer"
 BRANCH_USERS_LEAD = (
     "the agent changed {files} where there were changes not committed when the agent began that "
     "KOLONİ has no record of you making - the user's, or a command's of yours: " + USERS_MERGE
@@ -423,11 +425,11 @@ MARKED = "{files} still holds git's conflict marks: its agent takes them out fir
 # project's own file there) that is on the branch since - never merged or pushed from that card.
 HELD_BACK = (
     "{files} was held back from this card when it was made and is on the branch now: "
-    "never merged or sent from this card - take it off the branch, or Discard"
+    "never merged or sent from this card - take it off the branch, or Throw it away"
 )
 # ...on Discard of a waiting branch whose worktree holds what its card does not show.
 DISCARD_HOLDS = (
-    "its worktree {folder} holds what this card does not show - Discard again deletes it"
+    "its worktree {folder} holds what this card does not show - Throw it away again deletes it"
 )
 # ...a card that held anything back (a secret given in its turn, the project's own file there) is
 # the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
@@ -472,8 +474,8 @@ NAMED_TOLD = (
     "only where it is meant to be there (an example file, a test fixture)" + NAMED_AGAIN
 )
 NAMED_CARD = (
-    "This branch's commits hold {files}, named as a secret: Merge brings them into your branch's "
-    "history."
+    "This branch's commits hold {files}, named as a secret: Put it in brings them into your "
+    "branch's history."
 )
 # ...beside its facts, where the branch began from the last commit, not the user's folder (the
 # card's `FROM_HEAD`, said to the Orchestrator: what take_in would bring is without their changes).

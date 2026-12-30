@@ -3244,7 +3244,8 @@ export interface paths {
         put?: never;
         /**
          * Git Commit Undo
-         * @description The last commit taken back, its changes staged again: the commit HEAD is at now.
+         * @description The last commit taken back, its changes staged again: the commit HEAD is at now. Where it
+         *     brought an agent's work in, that work's card says so.
          */
         post: operations["git_commit_undo_api_projects__project_id__git_commit_undo_post"];
         delete?: never;
@@ -7728,6 +7729,15 @@ export interface components {
             /** To */
             to?: string | null;
         };
+        /**
+         * GitUndoIn
+         * @description Take the last commit back. `sha`: the one the user was shown; refused where another one is
+         *     the last by now.
+         */
+        GitUndoIn: {
+            /** Sha */
+            sha: string;
+        };
         /** GitWorktreeOut */
         GitWorktreeOut: {
             /** Branch */
@@ -8969,9 +8979,9 @@ export interface components {
          *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
-         *     into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`).
+         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
+         *     "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
+         *     card offers Undo (`POST /api/merges/{id}/undo`). `undone`: the user took that commit back.
          */
         MergeCommitOut: {
             /** Asks */
@@ -8995,6 +9005,8 @@ export interface components {
              * @enum {string}
              */
             state: "offered" | "committed" | "not_offered" | "pull_request" | "put_in";
+            /** Undone */
+            undone?: boolean | null;
             /** Url */
             url?: string | null;
         };
@@ -9071,17 +9083,18 @@ export interface components {
          * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
          *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
          *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-         *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-         *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
-         *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-         *     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-         *     of a candidate.
+         *     No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
+         *     not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
+         *     request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
+         *     does not. `tried`: the work of a candidate. `run`: the answer that decided it.
          */
         MergeTakenOut: {
             /** By */
             by?: "orchestrator" | null;
             /** Left */
             left?: string | null;
+            /** Run */
+            run?: string | null;
             /** Said */
             said?: string | null;
             tried?: components["schemas"]["TriedOut"] | null;
@@ -17359,7 +17372,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GitUndoIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -344,7 +344,7 @@ def test_the_block_puts_what_waits_now_in_place_of_what_waited_then():
         content=f"Waits for you: Lead asked, not answered: {quoted('Hangi ton?')}\nThis turn was stopped.",
     )
     assert pushed([stale], {}, []) == "\n".join([PUSHED, '- KOLONİ: "This turn was stopped."'])
-    kept = "Coder's work, kept for Take in or Discard (1 file)"
+    kept = "Coder's work, kept on its card for the user (1 file)"
     assert pushed([stale], {}, [kept]) == "\n".join(
         [PUSHED, "- KOLONİ: " + json.dumps(f"Waits for you: {kept}\nThis turn was stopped.")]
     )

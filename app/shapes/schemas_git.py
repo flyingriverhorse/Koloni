@@ -147,6 +147,13 @@ class GitCommitIn(BaseModel):
     anyway: bool = False
 
 
+class GitUndoIn(BaseModel):
+    """Take the last commit back. `sha`: the one the user was shown; refused where another one is
+    the last by now."""
+
+    sha: str = Field(pattern=r"^[0-9a-f]{4,64}$")
+
+
 class GitCommitOut(BaseModel):
     """The commit made - or none and `busy`: an agent is at work in the project, whose
     half-done files a commit now may take; ask, and send again with `anyway`."""

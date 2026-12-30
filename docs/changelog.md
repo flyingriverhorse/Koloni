@@ -9,6 +9,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
+- **Chat**: when an agent's work has come into your folder, the answer that brought it in ends with one plain line: "README.md is in your folder. Coder wrote it: 1 new file, 7 lines." **Open** shows the file. **Undo** takes the commit back, as in Source Control: the files stay in your folder, under Changes, and the line says so. The commit is under **Details** ([docs](use/workspace.md#once-it-is-in)).
+- **Chat**: while the first agent of a chat works in a copy of its own, the chat says so in one sentence, and that the Orchestrator puts the work into your folder when it is ready.
 - **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](tools/skills.md#the-ready-skills)).
 
 ### Changed
@@ -19,12 +21,16 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
 - **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](use/candidates.md#compare-is-gone)).
+- **Chat**: the card that asks about an agent's work asks in plain words: "Put README.md into your folder?" Its buttons are **Look at it**, **Put it in** and **Throw it away**, before **Merge** or **Take in**, and **Discard**. The branch, by its git name, and **Keep this branch** are under **Details**. A picture or another file that is no text opens from the card ([docs](use/workspace.md#a-finished-branch-waits-on-its-card)).
+- **Chat**: fewer inner words. An agent "waits for its turn", not "for a slot". The top bar leaves out tokens and context while nothing is known of them, and a step that opened an agent says "Open an agent", not the tool's name.
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](models/setup-cli.md#the-setup-box)).
 - **Tools** › Skills: agents are told to open the skills that are for their work before they start, so you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](tools/skills.md)).
 
 ### Fixed
 
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
+- **Agents**: the Orchestrator is told that you can open a waiting agent's files, a picture or a page too, with one click in the Workspace. A small model had sent the user to git for it.
+- **Changes**: a file an agent wrote on its branch no longer says that "the project changed this file too" once it is taken in. It says that it went in with the rest of its agent's work.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](agents/roles.md#the-roles)).
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
 - **Chat**: a step a CLI took with its own tool says what it did, such as "read example.com/news" or "searched the web for …", not only the tool's name.

@@ -48,7 +48,7 @@ export function CopyChanges({ agentId, stamp, group }: { agentId: string; stamp:
           <button
             type="button"
             className="btn btn-small"
-            title="Its card, in the agent's window: Take in or Discard there"
+            title="Its card, in the agent's window: Put it in or Throw it away there"
             onClick={() => useApp.getState().select(`agent:${agentId}`)}
           >
             Look

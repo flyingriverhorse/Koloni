@@ -41,7 +41,7 @@ test('the timeline says who waits for you while it waits and how long afterwards
 
   // The Coder's change, committed on a branch of its own, waits for you to merge it: open the strip while it waits.
   // (0.2.1: no card asks before the Coder opens.)
-  await expect(chat.getByRole('button', { name: 'Merge', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByRole('button', { name: 'Put it in', exact: true })).toBeVisible({ timeout: 20_000 })
   const button = page.getByRole('button', { name: 'Timeline', exact: true })
   await expect(button).toHaveAttribute('aria-expanded', 'false')
   await button.click()
@@ -54,7 +54,7 @@ test('the timeline says who waits for you while it waits and how long afterwards
 
   // (A wait over within a second was none: it is left a second, as a person would.)
   await expect(rowOf(strip, 'Coder')).toContainText(/waits for you \d+s · changes to take in/, { timeout: 20_000 })
-  await chat.getByRole('button', { name: 'Merge', exact: true }).click()
+  await chat.getByRole('button', { name: 'Put it in', exact: true }).click()
   await expect(chat.getByText('The coder added a farewell.')).toBeVisible({ timeout: 20_000 })
 
   // Over: the Coder under the Lead, done, and what it waited for you said with how long.
@@ -102,12 +102,12 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByLabel('Message', { exact: true }).fill('make farewell')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     // While the Coder's change waits for you, and after: its wait said in the table and on its bar.
-    await expect(chat.getByRole('button', { name: 'Merge', exact: true })).toBeVisible({ timeout: 20_000 })
+    await expect(chat.getByRole('button', { name: 'Put it in', exact: true })).toBeVisible({ timeout: 20_000 })
     await expect(rowOf(strip, 'Coder')).toContainText('waits for you')
     await check(strip, 12)
     // (A wait over within a second was none: it is left a second, as a person would.)
     await expect(rowOf(strip, 'Coder')).toContainText(/waits for you \d+s · changes to take in/, { timeout: 20_000 })
-    await chat.getByRole('button', { name: 'Merge', exact: true }).click()
+    await chat.getByRole('button', { name: 'Put it in', exact: true }).click()
     await expect(chat.getByText('The coder added a farewell.')).toBeVisible({ timeout: 20_000 })
     // (Its wait for the change, by what it waited for: its wait to start is drawn too where the checks above took a
     // second or more - on a busy machine they do.)

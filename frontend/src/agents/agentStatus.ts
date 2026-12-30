@@ -22,7 +22,7 @@ export const SUMMARISING = 'Summarising its earlier work…'
 export const AGENT_STATUS: Record<Agent['status'] | 'waiting_approval', [label: string, color: string]> = {
   proposed: [WAITS, 'var(--warn)'],
   waiting_approval: [WAITS, 'var(--warn)'],
-  queued: ['waiting for a slot', 'var(--muted)'],
+  queued: ['waiting for its turn', 'var(--muted)'],
   running: ['working', 'var(--accent)'],
   waiting: ['waiting', 'var(--accent)'],
   // For a file another agent holds: it asks nothing of the user.

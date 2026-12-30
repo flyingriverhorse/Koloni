@@ -12,7 +12,7 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
    your folder as it is, your uncommitted work too. Its window says "It works on branch koloni/coder-3f2a91".
 2. **Its work waits on a card.** KOLONİ commits what the agent changed on that branch. The card asks **Merge
    koloni/coder-3f2a91 into main?** and shows each file's diff.
-3. **The work goes in.** The Orchestrator takes it in when it judges it ready, or you press **Merge**. It arrives as one
+3. **The work goes in.** The Orchestrator takes it in when it judges it ready, or you press **Put it in**. It arrives as one
    commit on the branch your project is on. The Orchestrator runs your project's
    tests after that, where it judges them worth running.
 4. **It goes to GitHub when you say so.** Write "push this branch and open a pull request into main", or push yourself in
@@ -30,11 +30,11 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
 | You want to | Do this |
 |---|---|
 | Look before anything goes in | Name an agent and say so: "Have a Coder do it. I want to look first." Then open the card and read each file's diff. A small job the Orchestrator does itself has no card: it lies in your folder, not committed. |
-| Take the work in | **Merge** on the card, or tell the Orchestrator. |
+| Take the work in | **Put it in** on the card, or tell the Orchestrator. |
 | Send it as a pull request | **Open pull request** on the card, or ask the Orchestrator. |
 | Decide later | Nothing. The card waits, also after a restart. |
 | Take in one file only | Ask the Orchestrator. A branch's card is merged whole. |
-| Throw the work away | **Discard** on the card. It deletes the branch. |
+| Throw the work away | **Throw it away** on the card. It deletes the branch. |
 | Take merged work back out | Say "take that back". The Orchestrator reverts its commit ([Taking work back](chat-and-canvas.md#taking-work-back)). |
 
 KOLONİ takes nothing in by itself. It runs no test before the card either: the agent's report says which tests it ran.
@@ -199,17 +199,18 @@ folder: two KOLONİs on one project never clear away each other's.
 The card waits after the answer, after a Stop and after a restart. It holds nothing open: you can go on writing, and switch
 the project's branch. In an answer that writes a plan nothing is changed, so there is no card.
 
-![A branch's card: Merge koloni/coder-… into main? with its two files, the test's diff open, Keep this branch after merging, and Merge and Discard](../images/branch-card.png)
+![A branch's card: Put 2 files into your folder? with the two files, the test's diff open, and Look at it, Put it in and Throw it away](../images/branch-card.png)
 
 *A branch's card, with one file's diff open.*
 
 | Button | What it does |
 |---|---|
-| **Merge** | Brings what the branch holds now into the branch the card names, as one commit by KOLONİ. Then the branch is deleted, unless you keep it. |
+| **Look at it** | Shows the files, each with its diff. A picture or another file that is no text has **Open it**, which shows it in the [Workspace](#the-workspace). |
+| **Put it in** | Brings the work into your folder: what the branch holds now goes into the branch named under **Details**, as one commit by KOLONİ. Then the agent's branch is deleted, unless you keep it. |
 | **Open pull request** | Pushes the branch to GitHub as one commit and opens a pull request. Nothing is merged here, and KOLONİ never merges it. Shown where the project's `origin` is on GitHub. |
 | **Put in uncommitted** | Writes its changes into your folder with no commit. Shown where those hold up a merge ([how](#put-in-uncommitted)). |
-| **Keep this branch after merging** | Keeps the branch after **Merge** or **Open pull request**. |
-| **Discard** | Deletes the worktree and the branch. It asks once more first while they hold work that is not in your project. |
+| **Throw it away** | Deletes the worktree and the branch. It asks once more first while they hold work that is not in your project. |
+| **Details** | The agent's branch and the one it goes into, by their git names, and **Keep this branch after merging**. |
 
 Each button acts only on what the card showed. Where the branch moved since, nothing is done on that click: the card is
 shown again as it is now, and your next click decides.
@@ -229,10 +230,10 @@ the branch is and what the buttons do with it, is behind its ⓘ.
 | The card says | What to do |
 |---|---|
 | "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
-| "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Merge**. |
+| "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Put it in**. |
 | "the project has its own file there, which git leaves out" | The agent made a file of that name too, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
-| The project is on another branch now | Switch back to the branch the card names, then **Merge**. |
-| The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Merge**. |
+| The project is on another branch now | Switch back to the branch named under the card's **Details**, then **Put it in**. |
+| The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Put it in**. |
 | The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
 | Your project is on no branch, or in the middle of a rebase | Finish that with git. |
 
@@ -272,17 +273,17 @@ The Orchestrator can do it too, on its own judgement: its `take_in` is told of t
     as its. Where KOLONİ has no record of the Orchestrator making the changes, the work waits for you.
 
     Where what is in the way is another agent's work that is in your folder and not committed, the card names it: commit it with git,
-    then **Merge**.
+    then **Put it in**.
 
 ??? note "When a commit fails, or a worktree is gone"
 
     - **KOLONİ could not commit** (your hook said no, or the worktree no longer leads to your repository): the card stays,
-      with why on it, and only you can decide it. **Merge** takes what is committed on the branch. A file not committed
+      with why on it, and only you can decide it. **Put it in** takes what is committed on the branch. A file not committed
       stays in the worktree.
-    - **You deleted the worktree by hand**: the card stays while git has the branch, and **Merge** merges the branch. If you
+    - **You deleted the worktree by hand**: the card stays while git has the branch, and **Put it in** merges the branch. If you
       deleted the branch too, the card closes and says so.
     - **The merge did not take everything**: the worktree stays, and the card says where.
-    - **Discard finds files the card does not show**: it says so, and your next **Discard** deletes what it shows.
+    - **Throw it away finds files the card does not show**: it says so, and your next press deletes what it shows.
     - **The Orchestrator sent the same agent on while its card waited**: a second card comes for the same work. Deciding one
       closes the other.
 
@@ -367,12 +368,12 @@ A pull request that conflicts with `main` is settled in the project, by the Orch
 
 | What is on the branch | What happens |
 |---|---|
-| A secret you gave on a card, in a file or its name | Never merged, pushed or kept, at any level, even on your click. Take it off the branch, or press **Discard**. |
+| A secret you gave on a card, in a file or its name | Never merged, pushed or kept, at any level, even on your click. Take it off the branch, or press **Throw it away**. |
 | Another secret KOLONİ knows (a saved provider key, an MCP server's, one of the environment's) | KOLONİ's own commit leaves the file out, and the card says so. If the agent committed it, the branch is neither merged nor pushed. |
-| A file only *named* as a secret (`.env`, `id_rsa`, `token.json`) | It goes on the branch as any file. The card says so before your **Merge**; **Open pull request** needs a second click. |
+| A file only *named* as a secret (`.env`, `id_rsa`, `token.json`) | It goes on the branch as any file. The card says so before you put it in; **Open pull request** needs a second click. |
 
 - **Some cards are yours alone**: the agent was given a secret, or the card held a file back (it holds a secret, or it is a
-  new file where your project has its own). The Orchestrator cannot take such a card in. Your **Merge** or **Open pull request** says so once first: after that work is over, KOLONİ no longer looks for that secret on the branch.
+  new file where your project has its own). The Orchestrator cannot take such a card in. Your **Put it in** or **Open pull request** says so once first: after that work is over, KOLONİ no longer looks for that secret on the branch.
 - **For a file named as a secret, the Orchestrator decides too.** `take_in`'s first call tells it the names and takes nothing in; its
   next call takes the work in as it is. Nothing rewrites the agent's commits.
 - **A held-back file** stays in the worktree. The card says it "holds a secret KOLONİ knows, or could not be read to look for
@@ -402,14 +403,14 @@ decide the card.
 
     - the branch was merged or sent as a pull request already (it and the Orchestrator are told);
     - git refuses the branch: deleted, its name taken, or checked out elsewhere (they are told);
-    - you pressed **Discard**, or the branch is from an older KOLONİ that did not record where it started (no message).
+    - you pressed **Throw it away**, or the branch is from an older KOLONİ that did not record where it started (no message).
 
     Its earlier work is not on the new branch. Where git can make no branch, it works in the project itself.
 
     If the project is on another branch when the agent goes on, its merge waits for you, at Full auto too.
 
     After a close or a crash, some work stays on a [kept card](#taking-work-in) instead: a worktree KOLONİ cannot read, one
-    that holds only files git ignores, and, after a crash, the work of an agent you gave a secret. If you press **Take in**
+    that holds only files git ignores, and, after a crash, the work of an agent you gave a secret. If you press **Put it in**
     while KOLONİ is still putting such work on its branch, nothing is taken: "the card changed, look at it again".
 
 ### Git inside an agent's worktree
@@ -423,15 +424,30 @@ worktree, nor for an MCP server's it starts there, and its commits are not signe
 test that needs your hooks or signed commits does not get them. A command that would bring them back (`unset GIT_…`,
 `env -i`) goes to the judge.
 
+### Once it is in { #once-it-is-in }
+
+The answer that brought the work in ends with one line, whoever put it in: "README.md is in your folder. Coder wrote it: 1
+new file, 7 lines." The agent's window has the line too.
+
+| On the line | What it does |
+|---|---|
+| **Open** | Opens the file in the Workspace. Of several files it lists them first. |
+| **Undo** | Takes the commit back, as **Undo this commit** does in [Source Control](source-control.md). **The files stay in your folder**, under Changes: throw them away there if you do not want them. The line then says so. Of work that was [put in uncommitted](#put-in-uncommitted) it gives every file back as it was. |
+| **Details** | Who put it in, and the commit. |
+
+**Undo** is there while that commit is the last one. It is refused while an agent works in the project, and for a commit
+that is already on GitHub. In both cases, and to have the file itself gone in one step, say "take that back": the
+Orchestrator reverts the commit.
+
 ## Kept cards: work with no branch { #taking-work-in }
 
-A **kept card** holds work kept on disk as files: "…'s changes did not reach the project — take in what it had changed?" It
+A **kept card** holds work kept on disk as files, not on a branch. It asks the same, "Put … into your folder?", and
 comes from before 0.2.0, or from a worktree KOLONİ could not read. Only your click takes it in.
 
-- **Take in** writes every file your project did not change since. It never writes over a change of yours. The rest stands
+- **Put it in** writes every file your project did not change since. It never writes over a change of yours. The rest stands
   under **Copy by hand**, with the card's folder: copy what you want from there. You choose no side and pick no files.
-- **Discard** deletes the card's folder, and its branch if it had one. It asks once more first. What Take in took before stays in your project.
-- **Commit it yourself.** What Take in wrote is in your folder, not committed.
+- **Throw it away** deletes the card's folder, and its branch if it had one. It asks once more first. What went in before stays in your project.
+- **Commit it yourself.** What **Put it in** wrote is in your folder, not committed.
 
 Where a file moved since you looked, the card is shown again and your next click decides. A file that cannot be written
 says why, and the rest go in. While the card waits, the files it changed stay its own. Every kept copy, in any chat, is
@@ -439,8 +455,8 @@ listed in Settings › [Your data](../settings.md#your-data) with **Discard**. K
 
 ## Committing
 
-There is no commit step after **Merge** or `take_in`: the card says which commit it made ("Committed 2 files of Coder's as
-0123456789: …"), or which pull request. You commit only what a kept card's **Take in** wrote, and your own work: with git,
+There is no commit step after **Put it in** or `take_in`: the line that says the work is in has the commit under
+**Details** ("Committed 2 files of Coder's as 0123456789: …"). You commit only what a kept card's **Put it in** wrote, and your own work: with git,
 [Source Control](source-control.md) or the Orchestrator.
 
 Work goes into your folder one way at a time: a Take in waits while a branch is merged, and the other way round. A file

@@ -1,5 +1,5 @@
 import { ArrowDown, ChatsCircle, Clock, Copy, DotsThree, Graph } from '@phosphor-icons/react'
-import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
+import { AT_WORK, SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { goesOnFrom, wokeBy } from './woken'
 import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
@@ -35,6 +35,7 @@ import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
 import { linksIn } from './attachments'
 import { ChangeActions } from '../changes/ChangeActions'
+import { broughtBy, cameIn, saidInFull } from '../changes/cameIn'
 import { hasCard } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
@@ -317,9 +318,9 @@ export function SubtreeRequests({
               </Fragment>
             ),
         )}
-      {/* What a sub-agent changed in its working copy: asked about once, for all of it. */}
+      {/* What a sub-agent changed in its working copy: asked about once, for all of it (in the project: `cameWith`). */}
       {state.merges
-        .filter(m => hasCard(m) && inside.has(m.agent_id))
+        .filter(m => hasCard(m) && !cameIn(m) && inside.has(m.agent_id))
         .map(
           m =>
             heldLine(held, m.id) ?? (
@@ -703,6 +704,7 @@ export function MessageList({
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   // The chat is the conversation with the lead agent; what sub-agents say among
   // themselves is on the canvas and in Talk.
+  const firstAgent = state.agents.find(a => a.depth > 0)
   const subAgents = new Set(state.agents.filter(a => a.depth > 0).map(a => a.id))
   // What the lead said in a discussion is in the shared place, not in the chat; a note it
   // was handed from the notebook is in the Notes tab. KOLONİ's frame of a report is its model's (K-r152).
@@ -747,6 +749,11 @@ export function MessageList({
     return (
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} />
+        {child === firstAgent && child.copy?.state === 'own' && AT_WORK.has(child.status) && (
+          <p className="msg-from muted">
+            An agent works on a copy of its own. The Orchestrator puts the work into your folder when it is ready.
+          </p>
+        )}
         {question}
         <SubtreeRequests held={held} root={child} state={state} on={on} />
       </Fragment>
@@ -934,7 +941,18 @@ export function MessageList({
         />
       ) : null
     const queued = <QueuedNote key={`queued:${runId}`} state={state} asks={q => q.run_id === runId} />
-    if (inside.length === 0 || !lead) return [...inside.map(drawGroup), queued, summary]
+    // The work this answer brought into the project, under its words.
+    const cameWith = state.merges
+      .filter(m => cameIn(m) && broughtBy(state, m) === runId)
+      .map(m => (
+        <MergeCard
+          key={`in:${m.id}`}
+          merge={m}
+          name={nameOf(m.agent_id)}
+          onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
+        />
+      ))
+    if (inside.length === 0 || !lead) return [...inside.map(drawGroup), ...cameWith, queued, summary]
     return [
       // (It waits while the server says the turn does - for a question, a card, a role: as the canvas has it.)
       <TurnCard
@@ -948,9 +966,10 @@ export function MessageList({
         latest={runId === latestRun}
         canAsk={runId === lastAnswer?.id}
         goesOn={goesOn.has(runId) ? wokeLine(runId, run.status === 'waiting_approval') : null}
-        wordsEnd={endsInWords(inside, answer)}
+        wordsEnd={!cameWith.length && endsInWords(inside, answer)}
       >
         {turnBody(run, parts, inside)}
+        {cameWith}
         {queued}
       </TurnCard>,
     ]
@@ -1026,6 +1045,7 @@ export function MessageList({
           ),
         }
     }
+    if (message.role === 'landed' && saidInFull(state, message.run_id)) return null
     if (KOLONI_LINES.has(message.role))
       return {
         folds: !staysInSight(message),

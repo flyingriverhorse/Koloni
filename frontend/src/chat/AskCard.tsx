@@ -16,6 +16,7 @@ import { WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
+import { askedOf, putAsk } from '../changes/cameIn'
 import { useCurrent } from '../ready/useCurrent'
 import type { ConvState } from '../state/applyEvent'
 import type { ChatTab } from '../state/store'
@@ -50,7 +51,7 @@ function title(row: Waiting) {
       return typeof name === 'string' ? `Give a secret (${name})?` : 'Give a secret to its commands?'
     }
     case 'merge':
-      return row.item.branch ? `Merge ${row.item.branch.name}?` : 'Take in this work?'
+      return askedOf(row.item).length > 0 ? putAsk(askedOf(row.item)) : 'Look at this work?'
   }
 }
 

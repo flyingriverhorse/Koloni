@@ -811,7 +811,7 @@ def _last_in(session, tree: Path) -> str | None:
 # where that work could not be put on its branch (`AgentRunner.settle_cut_off`).
 CLOSED_KEPT = (
     "KOLONİ closed while {name} was at work: its changes so far are kept on a card ({folder}): "
-    "Take in or Discard it there."
+    "Put it in or Throw it away there."
 )
 
 
@@ -1308,7 +1308,6 @@ def landed(session, run_id: str) -> str | None:
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
     went = _with_branches(session, went, changes, merges)
     unknown = request_kept.as_on_disk(session, run_id, _went_in(beside))
-    buttons: set[str] = set()  # (on the cards of what waits: a kept branch's too is Take in)
     recorded = {change.path for change in changes if change.status == "applied"}
     went |= {path: None for path in drawn if path not in recorded}
     for merge in merges:
@@ -1316,7 +1315,6 @@ def landed(session, run_id: str) -> str | None:
             url = merge.commit.get("url")
             sent.append(f"Sent as a pull request{': ' + url if url else ''}.")
         waits = merge.status == "interrupted" and merge.kept_in
-        branch = merge.branch and (merge.taken or {}).get("waits")
         for one in merge.files:
             # (what went in, as its merge counts it - unless the turn's own records name it too:
             # `_with_branches`, and a copy's Take in, whose records give its net change)
@@ -1329,7 +1327,6 @@ def landed(session, run_id: str) -> str | None:
                 and (one["path"] not in waiting)
             ):
                 waiting.append(one["path"])
-                buttons.add("Merge" if branch else "Take in")
     # (a file outside the project is on record by its full path: F708 G129)
     outside = {path: how for path, how in went.items() if Path(path).is_absolute()}
     inside = {path: how for path, how in went.items() if path not in outside}
@@ -1338,13 +1335,9 @@ def landed(session, run_id: str) -> str | None:
     unknown = {path: how for path, how in unknown.items() if path not in went}  # (said once)
     said += [_in_the_project(unknown, BESIDE_LANDED)] if unknown else []
     said += sent
-    if waiting:  # (by the button their cards show - F636: a branch's said Take in)
-        one, it, branch = len(waiting) == 1, "them" if waiting[1:] else "it", buttons == {"Merge"}
-        card = ("on its card " if one else "on their card ") if branch else ""
-        said.append(
-            f"Not in the project yet: {_named(waiting)} wait{'s' if one else ''} {card}on "
-            f"Work - {f'Merge puts {it} in' if branch else f'Take in to apply {it}'}."
-        )
+    if waiting:
+        waits = "waits on its" if len(waiting) == 1 else "wait on their"
+        said.append(f"Not in the project yet: {_named(waiting)} {waits} card on Work.")
     if said:
         return " ".join(said)
     was_in = {change.path for change in changes if change.status == "reverted"} | recorded

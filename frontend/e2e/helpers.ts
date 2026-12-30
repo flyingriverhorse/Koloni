@@ -639,12 +639,12 @@ export async function answerAsk(scope: Locator, choice = 'Leave it') {
   await card.getByRole('button', { name: 'Submit' }).click()
 }
 
-/** A card's Discard, and its yes: work that is nowhere else is asked about once more. */
+/** A card's Throw it away, and its yes: work that is nowhere else is asked about once more. */
 export async function discard(card: Locator) {
   // (An answer that ends in between draws the card anew, and its question is gone: asked again.)
   await expect(async () => {
-    await card.getByRole('button', { name: 'Discard', exact: true }).click()
-    await card.getByRole('button', { name: 'Discard it' }).click({ timeout: 2_000 })
+    await card.getByRole('button', { name: 'Throw it away', exact: true }).click()
+    await card.getByRole('button', { name: 'Throw it away for good' }).click({ timeout: 2_000 })
   }).toPass()
 }
 

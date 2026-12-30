@@ -1,11 +1,13 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type CardDecision } from '../agents/DecisionCard'
-import { api, errorText } from '../api/client'
+import { api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
+import { askedOf, cameIn, putAsk, whose } from './cameIn'
 import { Committed } from './Committed'
 import { decidedBy, isKept } from './copies'
 import { DiffView } from './DiffView'
+import { ResultLine } from './ResultLine'
 import { Hint } from '../shell/Hint'
 import { type BranchSaid, useApp } from '../state/store'
 import { worthALook } from './worthALook'
@@ -17,60 +19,71 @@ const IGNORED_BY_GIT = 'not offered: ignored by git - it is not kept'
 const NO_DIFF = 'there is no diff to show of it, and the project holds another file there'
 
 const KIND: Record<MergeFile['kind'], string> = { new: 'new', changed: 'edit', deleted: 'deleted' }
-const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
 /** A few of the paths, and how many more. */
 const few = (paths: string[]) => paths.slice(0, 3).join(', ') + (paths.length > 3 ? ` +${paths.length - 3} more` : '')
 
-/** What the card shows of each file it asks about, by path: Take in takes nothing where one moved since. */
+/** What the card shows of each file it asks about, by path: Put it in takes nothing where one moved since. */
 export type Shown = Record<string, NonNullable<MergeFile['shown']>>
 
-function FileRow({ file }: { file: MergeFile }) {
+/** Asked about again: why it is not in the project yet. */
+const FileNote = ({ file }: { file: MergeFile }) =>
+  file.note && (
+    <div className="muted cmd-approval-note merge-note">
+      <span className="mono">{file.path}</span> — {file.note}
+    </div>
+  )
+
+function FileRow({ file, agentId, open = false }: { file: MergeFile; agentId: string; open?: boolean }) {
   return (
-    <>
-      {/* Asked about again: why it is not in the project yet. */}
-      {file.note && (
-        <div className="muted cmd-approval-note merge-note">
-          <span className="mono">{file.path}</span> — {file.note}
-        </div>
-      )}
-      <details className="merge-file">
-        <summary>
-          <span className="mono merge-file-path">{file.path}</span>
-          <span className="tag">{KIND[file.kind]}</span>
-          {file.additions != null && file.deletions != null && (
-            <span className="mono">
-              <span style={{ color: 'var(--ok)' }}>+{file.additions}</span>{' '}
-              <span style={{ color: 'var(--del)' }}>−{file.deletions}</span>
-            </span>
-          )}
-        </summary>
-        {file.diff != null ? (
-          <div className="merge-file-diff">
-            <DiffView diff={file.diff} />
-          </div>
-        ) : (
-          <p className="muted cmd-approval-note">Not text, or too large to show: there is no diff.</p>
+    <details className="merge-file" open={open}>
+      <summary>
+        <span className="mono merge-file-path">{file.path}</span>
+        <span className="tag">{KIND[file.kind]}</span>
+        {file.additions != null && file.deletions != null && (
+          <span className="mono">
+            <span style={{ color: 'var(--ok)' }}>+{file.additions}</span>{' '}
+            <span style={{ color: 'var(--del)' }}>−{file.deletions}</span>
+          </span>
         )}
-      </details>
-    </>
+      </summary>
+      {file.diff != null ? (
+        <div className="merge-file-diff">
+          <DiffView diff={file.diff} />
+        </div>
+      ) : (
+        <p className="muted cmd-approval-note">
+          Not text, or too large to show here.{' '}
+          {file.kind !== 'deleted' && (
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Open ${file.path}`}
+              onClick={() => useApp.getState().openFiles(`copy:${agentId}/${file.path}`)}
+            >
+              Open it
+            </button>
+          )}
+        </p>
+      )}
+    </details>
   )
 }
 
-/** Where a kept copy is and that Discard deletes it: in sight. (A branch's: behind its ⓘ.) */
+/** Where a kept copy is and that Throw it away deletes it: in sight. (A branch's: under Details.) */
 const copyNote = (merge: Merge) => (
   <div className="muted cmd-approval-note">
-    Its working copy is kept in <span className="mono cmd-approval-path">{merge.kept_in}</span>. Discard deletes that
-    folder.
+    Its working copy is kept in <span className="mono cmd-approval-path">{merge.kept_in}</span>. Throw it away deletes
+    that folder.
   </div>
 )
 
 type Branch = NonNullable<Merge['branch']>
 
-/** The card's files by how each stands, and how many are open: what Take in takes. */
+/** The card's files by how each stands, and how many are open: what Put it in takes. */
 function filesOf(files: MergeFile[]) {
   const ready = files.filter(f => f.state === 'ready')
   // A file your project changed since too (or, of a copy that does not say what it started from, one that differs; or
-  // one a card older than 0.2.0 put together line by line): never written by Take in - copied by hand, if wanted.
+  // one a card older than 0.2.0 put together line by line): never written by Put it in - copied by hand, if wanted.
   const byHand = files.filter(f => f.state === 'conflict' || f.state === 'merged')
   const applied = files.filter(f => f.state === 'applied')
   const refused = files.filter(f => f.state === 'refused')
@@ -89,21 +102,17 @@ function branchOf(merge: Merge) {
   return { branch, inTheWay }
 }
 
-/** The card's heading: what Take in or Merge would do, and of how many files. */
-function kickerOf(name: string, branch: Branch | null, { open, applied, byHand }: ReturnType<typeof filesOf>) {
-  // The copy was kept on disk: no agent is at work and no file is held. Why it was kept is not
+/** The card's heading: what is asked, of which files. */
+function kickerOf(name: string, asked: MergeFile[], { applied }: ReturnType<typeof filesOf>) {
+  if (asked.length > 0) return putAsk(asked)
+  // Nothing of it can be put in. The copy was kept on disk: no agent is at work and no file is held. Why it was kept is not
   // on record - its turn broke off, or it holds files that were not taken - so the heading says
   // only what the files say: whether some of it is in the project.
   const before =
     applied.length > 0
       ? `Some of ${name}'s changes are in the project, the rest is kept in its copy`
       : `${name}'s changes did not reach the project`
-  // (G55: a branch's files are what it changes - whether they merge is git's to say, at Merge)
-  return branch
-    ? `Merge ${branch.name} into ${branch.into ?? "the project's branch"}? · ${files(open + byHand.length)}`
-    : open > 0
-      ? `${before} — take in what it had changed? · ${files(open)}`
-      : `${before} — nothing ${applied.length > 0 ? 'more ' : ''}of it can be taken in from here`
+  return `${before} — nothing ${applied.length > 0 ? 'more ' : ''}of it can be put in from here`
 }
 
 const ON_TOP =
@@ -117,8 +126,8 @@ const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string
     conflicts.length > 0 &&
       `KOLONİ brings ${into ?? 'your branch'} into its branch and ${name} puts the files together.`,
     dirty.length > 0
-      ? 'Merge looks again first, and never writes over your changes: commit, stash or unstage them.'
-      : 'Merge looks again first: nothing is merged while this stands.',
+      ? 'Put it in looks again first, and never writes over your changes: commit, stash or unstage them.'
+      : 'Put it in looks again first: nothing goes in while this stands.',
     note && ON_YOURS.test(note) && `${name}${note.match(ON_YOURS)![1]}.`,
     on_top === '' && `Put in uncommitted: ${ON_TOP}`,
     on_top && `Nor can it be put in uncommitted: ${on_top}.`,
@@ -126,7 +135,7 @@ const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string
     .filter(Boolean)
     .join(' ')
 
-/** What a branch's merge waits for - conflicts, your changes in the way, git's note - and what to do about it: a line
+/** What a branch's work waits for - conflicts, your changes in the way, git's note - and what to do about it: a line
  * each, the rest behind ⓘ. While it is on the screen it is looked at again, there and as the window gets the focus
  * back: nothing tells KOLONİ of a commit made by hand (K60). */
 function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: string }) {
@@ -152,7 +161,7 @@ function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: 
   const note = branch.note?.replace(ON_YOURS, '')
   const more = <Hint>{waitsFor(branch, name)}</Hint>
   return (
-    <div ref={box} className="muted cmd-approval-note merge-note" role="note" aria-label="Not merged yet">
+    <div ref={box} className="muted cmd-approval-note merge-note" role="note" aria-label="It cannot go in yet">
       {conflicts.length > 0 && (
         <>
           <div>
@@ -160,7 +169,7 @@ function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: 
             two together.
           </div>
           <div>
-            Ask the Orchestrator to send {name} on: its next card merges. {dirty.length === 0 && more}
+            Ask the Orchestrator to send {name} on: its next card goes in. {dirty.length === 0 && more}
           </div>
         </>
       )}
@@ -170,7 +179,7 @@ function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: 
             Your folder has changes that are not committed: <span className="mono">{dirty.join(', ')}</span>
           </div>
           <div>
-            Commit them, then Merge{branch.on_top === '' && ', or press Put in uncommitted'}. {more}
+            Commit them, then press Put it in{branch.on_top === '' && ', or press Put in uncommitted'}. {more}
           </div>
         </>
       )}
@@ -180,8 +189,8 @@ function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: 
   )
 }
 
-/** The files Take in leaves: each differs from your project's file as it is now - copy by hand what you want. */
-function byHandFiles(byHand: MergeFile[], keptIn: string | null | undefined) {
+/** The files Put it in leaves: each differs from your project's file as it is now - copy by hand what you want. */
+function byHandFiles(byHand: MergeFile[], { kept_in: keptIn, agent_id: agentId }: Merge) {
   // (A copy that does not say what it started from, or a file with no diff to show: which side changed it cannot be told
   // - "changed in your project" only where that is so of every file.)
   const why = byHand.every(f => !f.two_way && f.note !== NO_DIFF)
@@ -191,11 +200,14 @@ function byHandFiles(byHand: MergeFile[], keptIn: string | null | undefined) {
     <div className="merge-files" role="group" aria-label="Copy by hand">
       <div className="kicker">Copy by hand</div>
       {byHand.map(file => (
-        <FileRow key={file.path} file={file} />
+        <Fragment key={file.path}>
+          <FileNote file={file} />
+          <FileRow file={file} agentId={agentId} />
+        </Fragment>
       ))}
       <div className="muted cmd-approval-note">
-        {why} - Take in leaves {byHand.length === 1 ? 'it' : 'these'}: copy what you want by hand from{' '}
-        {keptIn ? <span className="mono cmd-approval-path">{keptIn}</span> : 'its copy'}, before you Discard.
+        {why} - Put it in leaves {byHand.length === 1 ? 'it' : 'these'}: copy what you want by hand from{' '}
+        {keptIn ? <span className="mono cmd-approval-path">{keptIn}</span> : 'its copy'}, before you throw it away.
       </div>
     </div>
   )
@@ -237,7 +249,7 @@ function notOffered({ leftOut, ignored, applied, refused }: ReturnType<typeof fi
 const prSaid = (branch: Branch) =>
   `Open pull request pushes what the branch holds now to GitHub as one commit by KOLONİ - not the agents' own steps - and opens a pull request into ${branch.into ?? 'your branch'}; nothing is merged here, and KOLONİ never merges it.`
 
-/** Whether Discard loses work: a file not in the project yet, or a copy whose files could not be read. */
+/** Whether Throw it away loses work: a file not in the project yet, or a copy whose files could not be read. */
 const nowhereElse = ({ files }: Merge) => files.length === 0 || files.some(file => file.state !== 'applied')
 
 interface Props {
@@ -246,20 +258,15 @@ interface Props {
   name: string
   /** It did not finish its work: what it had changed so far is what is asked about. */
   unfinished?: boolean
-  /** Take in (with what the card shows) or Discard. */
+  /** Put it in (with what the card shows) or Throw it away. */
   /** `said`: of a branch's card, keep the branch, and Open pull request's `way` (0.2.0: the click's, nothing saved). */
   onDecide: (decision: CardDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
 }
 
-/** The card's own button: Merge on a branch, always (git decides, a refusal says why); none on a copy with nothing
- * left to take; else Take in. */
-const approveOf = (open: number, branch: Branch | null) => (branch ? 'Merge' : open === 0 ? undefined : 'Take in')
-
 /**
- * One card for everything an agent changed: on a branch, Merge or Open pull request; in a kept copy, the files, each
- * with its diff against the project as it is now - Take in takes those your project did not change since, and the
- * rest are said, to copy by hand. Discard throws the branch or the copy away. Once it is in, the card says the commit
- * or the pull request it went in as.
+ * One card for everything an agent changed: Put it in, Throw it away, and Look at it for the files, each with its diff
+ * against the project as it is now. On a branch, Open pull request too; of a kept copy, Put it in takes the files your
+ * project did not change since, and the rest are said, to copy by hand. Once it is in, `ResultLine`.
  */
 /** 0.2.0: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
  * never checked as theirs (KOLONİ masked them; shown as text, never markup), in an element of its own, its label
@@ -297,57 +304,60 @@ function TakenBy({ merge, taken, step }: { merge: Merge; taken: NonNullable<Merg
   )
 }
 
-/** Takes work put in uncommitted back out - refused, with the file named, where one is no longer as it was put in. */
-function UndoPutIn({ id, name }: { id: string; name: string }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const undo = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      await api.post(`/merges/${id}/undo`) // (what comes of it arrives as events)
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <>
-      <div className="change-actions">
-        <button
-          type="button"
-          className="btn btn-small"
-          title={`Every file as it was before ${name}'s changes went in; the work waits on this card again.`}
-          disabled={busy}
-          onClick={undo}
-        >
-          Undo
-        </button>
-      </div>
-      {error && (
-        <div role="alert" className="alert merge-note">
-          {error}
-        </div>
-      )}
-    </>
+/** What stays of a decided card: what came of it, by whom it was decided, and its commit or pull request. */
+function decided(merge: Merge, name: string) {
+  const step = merge.commit ? <Committed merge={merge} name={name} /> : null
+  const said = merge.taken?.by === 'orchestrator' ? <TakenBy merge={merge} taken={merge.taken} step={step} /> : step
+  return cameIn(merge) ? (
+    <ResultLine merge={merge} name={name}>
+      {said}
+    </ResultLine>
+  ) : (
+    said
   )
 }
 
-/** What stays of a decided card: its commit step, and by whom it was taken in. */
-function decided(merge: Merge, name: string) {
-  const step = merge.commit ? (
+/** A branch's other ways in, beside Put it in. */
+const otherWays = (branch: Branch | null, take: (way: 'uncommitted' | 'pull_request') => Promise<void>) =>
+  [
+    // K48: uncommitted changes are in a merge's way, and every file it changed is as its agent began from.
+    branch?.on_top === '' && {
+      label: 'Put in uncommitted',
+      title: ON_TOP,
+      onDecide: () => take('uncommitted'),
+    },
+    branch?.pr_offered && {
+      label: 'Open pull request',
+      title: prSaid(branch),
+      onDecide: () => take('pull_request'),
+    },
+  ].filter(one => !!one)
+
+/** Under Details: the branch its work was made on, what the buttons do with it, and Keep this branch. */
+function BranchDetails(props: { branch: Branch; name: string; keep: boolean; onKeep: (keep: boolean) => void }) {
+  const { branch, name, keep, onKeep } = props
+  return (
     <>
-      <Committed merge={merge} name={name} />
-      {merge.commit.state === 'put_in' && <UndoPutIn id={merge.id} name={name} />}
+      <div>
+        {name} made these on branch <span className="mono">{branch.name}</span>, in a worktree of its own, where KOLONİ
+        committed them. Put it in merges what the branch holds now into{' '}
+        <span className="mono">{branch.into ?? 'your branch'}</span> as one commit by KOLONİ - not the agents&apos; own
+        steps - then deletes the branch, unless you keep it; Throw it away deletes it.
+        {branch.pr_offered && ` ${prSaid(branch)}`}
+      </div>
+      <label>
+        <input type="checkbox" checked={keep} onChange={event => onKeep(event.target.checked)} /> Keep this branch after{' '}
+        {branch.pr_offered ? 'merging or the pull request' : 'merging'}
+      </label>
     </>
-  ) : null
-  return merge.taken?.by === 'orchestrator' ? <TakenBy merge={merge} taken={merge.taken} step={step} /> : step
+  )
 }
 
 export function MergeCard({ merge, name: given, unfinished = false, onDecide }: Props) {
   // K-dal-takim D2: "Keep this branch after merging".
   const [keep, setKeep] = useState(false)
+  // Look at it: the files, each with its diff.
+  const [looking, setLooking] = useState(false)
   // K-dallar: the branch its copy was made on, where the project is now on another (switched outside KOLONİ, or
   // by an agent): what it takes in goes onto that other branch.
   const madeOn = useApp(s => s.conv?.agents.find(a => a.id === merge.agent_id)?.copy?.branch ?? null)
@@ -361,7 +371,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   const look = worthALook(merge.files)
   const { branch, inTheWay } = branchOf(merge)
 
-  /** Over the files: that it did not finish, the branch it was made on, what else Take in takes, what a merge waits for, what is worth a look. */
+  /** Over the files: that it did not finish, the branch it was made on, what else Put it in takes, what a merge waits for, what is worth a look. */
   const heads = () => (
     <>
       {unfinished && (
@@ -402,63 +412,40 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
     </>
   )
 
-  /** The files to take in, and those to copy by hand - of a kept copy alone: a branch's are all what Merge brings. */
-  const toTake = branch ? [...ready, ...byHand] : ready
+  const asked = askedOf(merge)
   const groups = () => (
     <>
-      {toTake.length > 0 && (
-        <div className="merge-files" role="group" aria-label="Files to take in">
-          {toTake.map(file => (
-            <FileRow key={file.path} file={file} />
+      {asked.map(file => (
+        <FileNote key={file.path} file={file} />
+      ))}
+      {looking && (
+        <div className="merge-files" role="group" aria-label="Its files">
+          {asked.map(file => (
+            <FileRow key={file.path} file={file} agentId={merge.agent_id} open={asked.length === 1} />
           ))}
         </div>
       )}
-      {!branch && byHand.length > 0 && byHandFiles(byHand, merge.kept_in)}
+      {!branch && byHand.length > 0 && byHandFiles(byHand, merge)}
     </>
   )
 
-  /** Keep this branch; behind ⓘ, where its work was made and what the buttons do with it. */
-  const branchParts = (branch: Branch) => (
-    <div className="muted cmd-approval-note">
-      <label>
-        <input type="checkbox" checked={keep} onChange={event => setKeep(event.target.checked)} /> Keep this branch
-        after {branch.pr_offered ? 'merging or the pull request' : 'merging'}
-      </label>{' '}
-      <Hint>
-        {name} made these on branch <span className="mono">{branch.name}</span>, in a worktree of its own, where KOLONİ
-        committed them. Merge brings what the branch holds now into{' '}
-        <span className="mono">{branch.into ?? 'your branch'}</span> as one commit by KOLONİ - not the agents&apos; own
-        steps - then deletes the branch, unless you keep it; Discard deletes it.
-        {branch.pr_offered && ` ${prSaid(branch)}`}
-      </Hint>
-    </div>
+  // (None of a copy with nothing left to take. On a branch git decides, a refusal says why.)
+  const approve = branch || open > 0 ? 'Put it in' : undefined
+  const others = otherWays(branch, way =>
+    onDecide('approve', shown, way === 'uncommitted' ? { way } : { keep_branch: keep, way }),
   )
-
-  // 0.2.0: on a branch whose origin is on GitHub, Open pull request beside Merge - the click's own word, never saved.
-  const approve = approveOf(open, branch)
-  // K48: uncommitted changes are in a merge's way, and every file it changed is as its agent began from.
-  const others = [
-    branch?.on_top === '' && {
-      label: 'Put in uncommitted',
-      title: ON_TOP,
-      onDecide: () => onDecide('approve', shown, { way: 'uncommitted' as const }),
-    },
-    branch?.pr_offered && {
-      label: 'Open pull request',
-      title: prSaid(branch),
-      onDecide: () => onDecide('approve', shown, { keep_branch: keep, way: 'pull_request' as const }),
-    },
-  ].filter(one => !!one)
 
   return (
     <DecisionCard
-      kicker={kickerOf(name, branch, got)}
-      // (A branch's Merge and Open pull request are their own acts: what reaches git, not a copy taken in.)
+      kicker={kickerOf(name, asked, got)}
+      look={asked.length > 0 ? { open: looking, toggle: () => setLooking(!looking) } : undefined}
       approve={approve}
       others={approve ? others : []}
       waits={branch ? JSON.stringify([branch.conflicts, branch.dirty, branch.note]) : undefined}
-      reject="Discard"
-      sure={nowhereElse(merge) ? `Discard ${name}'s work? It is nowhere else, and cannot be brought back.` : undefined}
+      reject="Throw it away"
+      sure={
+        nowhereElse(merge) ? `Throw ${name}'s work away? It is nowhere else, and cannot be brought back.` : undefined
+      }
       onDecide={decision =>
         decision !== 'approve'
           ? onDecide(decision)
@@ -466,11 +453,12 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
             ? onDecide(decision, shown, { keep_branch: keep })
             : onDecide(decision, shown)
       }
+      more={branch && <BranchDetails branch={branch} name={name} keep={keep} onKeep={setKeep} />}
     >
+      {asked.length > 0 && <div className="muted cmd-approval-note">{whose(asked, name)}</div>}
       {heads()}
       {groups()}
       {notOffered(got)}
-      {branch && branchParts(branch)}
       {!branch && copyNote(merge)}
     </DecisionCard>
   )

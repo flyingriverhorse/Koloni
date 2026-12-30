@@ -882,17 +882,23 @@ def commit_own(
     return out.decode("ascii", "replace").strip()
 
 
-def undo_commit(project: Path) -> str:
+def undo_commit(project: Path, sha: str | None = None) -> str:
     """Take the last commit back and keep its changes staged (`git reset --soft HEAD~1`): the
     commit HEAD is at afterwards. Only a commit that is on no remote, is no merge and has one
-    before it - and not while a merge, a rebase or the like is under way."""
+    before it - and not while a merge, a rebase or the like is under way. `sha`: the commit the
+    user was shown, whole or its start - Refused where another is the last by now."""
     git, folder = core.repository(project)
     if under_way := core._under_way(folder):
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
     code, out, _said = core._in(project, git, "rev-list", "--parents", "-n", "1", "HEAD")
     if code != 0:
         raise core.Refused(core.NO_COMMIT)
-    parents = out.decode("ascii", "replace").split()[1:]
+    last, *parents = out.decode("ascii", "replace").split()
+    if sha and not last.startswith(sha):
+        _code, out, said = core._in(
+            project, git, "log", "-1", "--no-show-signature", "--format=%s", "HEAD"
+        )
+        raise core.Refused(core.A_NEWER_ONE.format(subject=core._text(out, said)[:200]))
     if not parents:
         raise core.Refused(core.FIRST_COMMIT)
     if len(parents) > 1:

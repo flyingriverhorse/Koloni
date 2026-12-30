@@ -52,7 +52,7 @@ took back is left out.
 
 - The two sides of an old comparison are two ordinary answers. Which one you chose is no longer kept, so in such a
   chat the model now reads both. A side that never started has **Send**. Work of a side you had not decided stays where it was,
-  and waits on that side's own card for your **Take in** or **Discard**.
+  and waits on that side's own card for your **Put it in** or **Throw it away**.
 - What was said in a room only, and the records of old nights, are deleted from the database. What had reached the chat stays.
   The Orchestrator no longer knows what a room came to: if you go on in such a chat, tell it.
 - A command a night had parked is shown as rejected, and a question it had parked as not answered. Neither ran.
