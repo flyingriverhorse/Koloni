@@ -51,7 +51,8 @@ each agent's work on a branch of its own: no step for that.
 
 ## Then
 
-Go on as your instructions say; do not ask how to carry it out. In each agent's task: the path of the plan, the number of its
+Go on as your instructions say; do not ask how to carry it out. Open no other skill for that, such as `executing-plans` or
+`subagent-driven-development`: they keep branches and notes of their own beside KOLONİ's. In each agent's task: the path of the plan, the number of its
 part, and only what the plan does not say.
 
 ---

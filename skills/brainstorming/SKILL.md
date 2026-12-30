@@ -34,7 +34,8 @@ If they told you already, say it back in a sentence and go on.
 ## 3. Then only what changes the result
 
 One question a message, built on their last answer, with what you recommend and why. What they leave to you, decide, and say
-what you decided. When an answer rules out a way you had in mind, drop it.
+what you decided. When an answer rules out a way you had in mind, drop it. A question of theirs you answer in the chat, not
+only in the card's details.
 
 ## 4. The ways, before the card
 

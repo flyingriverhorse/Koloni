@@ -124,8 +124,9 @@ They are public skills from four places. KOLONİ reads them as they are on GitHu
 - With `writing-plans`, the part under **Details** settles the names, values and expected results that the agents share, so
   more of them can work side by side. It gets longer; you need not open it.
 
-Do not add superpowers' own two beside them: they ask in the chat and write to other folders. Leave `using-superpowers` off
-too. Skills written for Claude Code's own worktrees and sub-agents fit KOLONİ poorly.
+Do not add superpowers' own two beside them: they ask in the chat and write to other folders. Leave `using-superpowers`,
+`executing-plans` and `subagent-driven-development` off too: the last one kept a branch and notes of its own beside KOLONİ's
+in a trial. Skills written for Claude Code's own worktrees and sub-agents fit KOLONİ poorly.
 
 ## How a skill did
 
