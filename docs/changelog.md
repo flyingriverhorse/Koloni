@@ -123,6 +123,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
 - **Tools**: an agent told which tools you switched off is told that no other is. With only **Use this computer** off, a small model had said that the browser was off too.
 - **Agents**: when an agent's own shell may not do something, such as write outside the project, the agent is told that it may well work for you: it should say what it could not try, not change the program for it. The Orchestrator had moved a program's data for such a refusal.
+- **Memory**: agents are told not to keep what KOLONİ or their own tools refused them as something learned about your project. A Tester had kept one refused command as a rule for all.
 
 ### Removed
 
