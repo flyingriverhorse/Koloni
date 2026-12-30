@@ -58,6 +58,8 @@ test.each([
     'last test run: no verdict (its exit was masked)',
     { verdict: 'none', how: 'its exit was masked', command: null, note: null },
   ],
+  ['last test run failed (timed out)', { verdict: 'failed', how: 'timed out', command: null, note: null }],
+  ['last test run: no verdict (it timed out)', { verdict: 'none', how: 'it timed out', command: null, note: null }],
   [
     'last test run: no exit code reported',
     { verdict: 'none', how: 'no exit code reported', command: null, note: null },
