@@ -82,9 +82,10 @@ STARTED = (
     "now, in one short sentence: change nothing."
 )
 STARTED_BY = (
-    "The Orchestrator took your message {words} as your yes to the {what}, so its work starts. If "
-    "you did not mean that, press Stop."
+    "The Orchestrator took your message {words} as your yes to the {what}, so its work starts"
+    "{changed}. If you did not mean that, press Stop."
 )
+CHANGED = " from the text it changed, which stands with this work"
 STARTED_ALREADY = (
     "refused: the work of this plan starts once this answer ends. End your answer now."
 )
@@ -212,6 +213,8 @@ class PlanningMixin:
             if (run := self._users_plan_turn(session, ctx)) is None:
                 raise ToolError(NOT_ASKED.format(tool="start_plan"))
 
+            left: list[Run] = []  # (the turn the plan waited on)
+
             def put() -> None:
                 if run.plan:
                     raise ToolError(STARTED_ALREADY)
@@ -225,9 +228,12 @@ class PlanningMixin:
                     .order_by(Message.created_at, literal_column("messages.rowid"))
                     .limit(1)
                 ).one()
+                # shortcut: two times of one clock tick (Windows: ~15 ms) pass as after it; nobody
+                # reads a plan that fast.
                 if not wrote or not wrote.ended_at or said.created_at < wrote.ended_at:
                     raise ToolError(NOT_STARTED.format(why=NOT_SEEN))
                 self._plan_moved(before, run, by_message=said.id)
+                left.append(before)
 
             if over := over_budget(session, session.get_one(Conversation, ctx.cid)):
                 raise ToolError(NOT_STARTED.format(why=OVER.format(over=over)))
@@ -236,8 +242,12 @@ class PlanningMixin:
             except HTTPException as no:
                 raise ToolError(NOT_STARTED.format(why=no.detail)) from None
             words = quoted(" ".join(typed_of(session, run.id).split())[:WORDS_MOST])
-            what = "design" if (run.plan or {}).get("design") else "plan"
-        self._koloni_line(ctx.cid, work, STARTED_BY.format(words=words, what=what))
+            kept = run.plan or {}
+            what = "design" if kept.get("design") else "plan"
+            changed = CHANGED if kept.get("text") != kept.get("proposed") else ""
+            self.bus.emit(ctx.cid, left[-1].id, "run.updated", run_out(left[-1]))
+        said = STARTED_BY.format(words=words, what=what, changed=changed)
+        self._koloni_line(ctx.cid, work, said)
         return STARTED
 
     def _by_words(self: "AgentRunner", session, ctx: Ctx) -> bool:

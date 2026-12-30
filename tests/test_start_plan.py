@@ -10,6 +10,7 @@ import pytest
 
 from app.agent import plan_document
 from app.agent.planning_mixin import (
+    CHANGED,
     NONE_WAITS,
     NOT_ASKED,
     NOT_SEEN,
@@ -18,13 +19,14 @@ from app.agent.planning_mixin import (
     STARTED_ALREADY,
     STARTED_BY,
 )
-from app.db.models import Message, Run
+from app.db.models import Message, Run, now
 from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.test_agree_first import said_by
 from tests.test_budget import over
 from tests.test_chat_flow import text
 from tests.test_loaded_first import listed  # noqa: F401  (a fixture)
+from tests.test_outlive_scenarios import until_true
 from tests.test_plain_chat_scenarios import OWN, say
 from tests.test_plan_document import approve, documents, lines_of
 from tests.test_plan_list import SIX, calling
@@ -95,7 +97,7 @@ def test_a_yes_in_words_does_what_the_button_does(make_client, wait_run, project
     ((name, document),) = documents(project_dir).items()
     assert name.startswith("plans/") and "1. Add the export" in document
     assert ("double click" in document) is not bool(args)
-    line = STARTED_BY.format(words=f'"{YES}"', what="plan")
+    line = STARTED_BY.format(words=f'"{YES}"', what="plan", changed=CHANGED if args else "")
     assert line in lines_of(snap)
     # Offered only to that answer, all through it: not to the first, which had no plan yet.
     assert [offered(model, at) for at in range(5)] == [False, True, True, False, False]
@@ -130,6 +132,8 @@ def test_a_yes_written_before_the_plan_was_on_its_card_starts_nothing(
     cid, first = begin(client, project_dir, content="add an export", plan_first="plan")
     gate.wait_partial()
     early = say(client, cid, "go ahead")
+    sent = now()
+    until_true(lambda: now() > sent, 5)  # (the plan's end is another tick of the clock)
     gate.release()
     wait_run(client, cid, first)
     snap = wait_run(client, cid, early)
@@ -202,16 +206,28 @@ def test_a_click_as_the_document_is_written_wins_and_none_stays(
     assert started(snap) == [] and documents(project_dir) == {}
 
 
-def test_after_the_word_the_card_has_nothing_to_decide(make_client, wait_run, project_dir):
-    gate = Gate()
+def test_after_the_word_the_card_has_nothing_to_decide(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    gate, sent = Gate(), []
     then = [start(), gate.step(text("It starts.")), text("Exported.")]
     client, _model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
+    bus = client.app.state.bus
+    real = bus.emit
+
+    def emit(cid, run_id, kind, payload):
+        sent.append((run_id, kind, payload.get("plan")))
+        return real(cid, run_id, kind, payload)
+
+    monkeypatch.setattr(bus, "emit", emit)
     run_id = say(client, cid, "go ahead")
     gate.wait_partial()
     for one in (first, run_id):
         for decided in ("approve", "reject"):
             late = client.post(f"/api/runs/{one}/plan/{decided}", json={}, headers=OWN)
             assert late.status_code == 409, (one == first, decided)
+    # (An open page is told of both: else the old card stays on it, "not decided".)
+    assert (first, "run.updated", None) in sent
     gate.release()
     wait_run(client, cid, run_id)
     assert len(client.get(f"/api/conversations/{cid}").json()["runs"]) == 3

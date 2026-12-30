@@ -30,7 +30,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
-- **Chat** › Plan first: a yes in your own words starts the work of a plan that waits, as **Approve** does. "Yes, but leave the last step out, then go ahead" starts the changed plan. The chat says which message was taken as your yes ([docs](docs/use/plan-first.md#approve-in-words)).
+- **Chat** › Plan first: a yes in your own words starts the work of a plan that waits, as **Approve** does, also with a change in it: "Yes, but leave the last step out, then go ahead". The chat says which message was taken as your yes ([docs](docs/use/plan-first.md#approve-in-words)).
 - **Agents**: sub-agents have no limit unless you set one. The Orchestrator decides how many a job needs, and whoever wants a limit sets it in Settings › Limits and money. The update takes off a limit of exactly the old default (6 per request, 2 at the same time); any other number stays. Where agents wait for a provider with no free place, an Orchestrator goes before the sub-agents ([upgrade notes](docs/reference/upgrade-notes.md#025)).
 - **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](docs/agents/roles.md#the-page)).
 - **Agents**: the Orchestrator is told to give a Tester or a Reviewer a strong model, no weaker than the one that did the work, but for a check with an obvious result. Your own choice for the role, or a model you name in the chat, still comes first ([docs](docs/models/tiers.md)).
