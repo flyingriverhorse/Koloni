@@ -375,22 +375,15 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     return [(words, path, may) for path, (words, may) in found.items()]
 
 
-def _as_git_has(root: Path, commit: str, path: Path) -> bool | None:
-    """Whether a file of `root` (a repository's top) holds what `commit` has of it, but for its line
-    ends; None where git does not say, or has no such file."""
+def _git_has(root: Path, commit: str, path: Path) -> bool:
+    """Whether `commit` has a file of `root` (a repository's top); not where git does not say."""
     if not (root / ".git").exists():
-        return None
+        return False
     try:
         rel = path.relative_to(root.resolve()).as_posix()
-        held = git.blob_at(root, commit, rel, MAX_WRITE_BYTES, filters=False)
-        if held is None:
-            return None
-        if path.stat().st_size > 2 * MAX_WRITE_BYTES:
-            return False  # (over all it could be with its line ends turned)
-        now = path.read_bytes()
+        return git.blob_at(root, commit, rel, MAX_WRITE_BYTES, filters=False) is not None
     except (git.Refused, OSError, ValueError):
-        return None
-    return held.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n")
+        return False
 
 
 def _no_local_code(root: Path, command: str, cwd: str) -> bool:

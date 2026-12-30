@@ -1683,7 +1683,7 @@ test('an old chat’s KOLONİ line that a recipe was not used folds as an ordina
   expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 
-test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, and of the Orchestrator’s word on an /evolve stay in sight beside the fold', () => {
+test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, stay in sight beside the fold', () => {
   const said = (id: string, content: string): Message => ({
     ...assistantMessage(id, 'r', content),
     role: 'koloni',
@@ -1692,8 +1692,7 @@ test('KOLONİ’s lines of a question nobody answered, or told to ask in its rep
   const state = twoSteps('completed')
   const unanswered = `Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one.`
   const inReply = 'Coder asked, and was told to ask in its reply: "Strict or lenient?"'
-  const [again, ended] = ['Evolve: round 2 of 3 opened by the Orchestrator - why.', 'Evolve ended after round 1 of 3.']
-  const kept = [unanswered, inReply, again, ended]
+  const kept = [unanswered, inReply]
   const lines = ['Tester was not opened.', ...kept].map((one, at) => said(`k${at}`, one))
   const { container } = render(
     <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,

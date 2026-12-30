@@ -1,4 +1,4 @@
-"""Plan first with /candidates (0.2.0): the message's turn is a plan turn whose Orchestrator opens
+"""Plan first with /best (0.2.0): the message's turn is a plan turn whose Orchestrator opens
 the candidates as ordinary agents that only read - no branch, no copy, nothing written - and waits
 for them in the same answer; KOLONİ says who reported, ranks and picks nothing. The Orchestrator's
 own answer is the ONE plan, proposed as any Plan-first turn's, and approved as any plan. No
@@ -6,11 +6,11 @@ repository is needed: they change nothing. (An older chat's row of the 0.1.12 pi
 `runs.teams` in 0.2.1.) The texts asserted are written out, not imported, so a change of them is
 seen."""
 
-from app.agent import PLAN_TOOLS, candidates_plans
+from app.agent import PLAN_TOOLS, best_way_plans
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Message
 from tests.test_background_spawn import tool_result
-from tests.test_candidates_chat import chat, send, sent
+from tests.test_best_way_chat import chat, send, sent
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
@@ -18,11 +18,11 @@ from tests.test_spawn import call, names, step
 from tests.test_take_in_scenarios import needs_git
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-WISH = {"kind": "candidates", "most": 2}
+WISH = {"most": 2}
 PLAN = "I take Coder 2's plan, the fuller one:\n1. Validate the form.\n2. Show the error."
-REPORTED = "2 of 2 plan candidates reported: Coder, Coder 2."
+REPORTED = "2 of 2 plans reported: Coder, Coder 2."
 APPROVED = "Go ahead: carry out the approved plan below."
-# A plan candidate's own reads beside the plan turn's tools (`candidates_plans.OWN_READS`), and
+# A plan candidate's own reads beside the plan turn's tools (`best_way_plans.OWN_READS`), and
 # the web's that only read (`WEB_READS`).
 READS = {*PLAN_TOOLS, "show", "recall_output", "read_attachment", "web_search", "read_page"}
 
@@ -35,11 +35,11 @@ def opens_two():
 
 
 def planning(client, project_dir):
-    return chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
+    return chat(client, project_dir, mode="full_auto", plan_first=True)
 
 
 def asked(client, cid):
-    return sent(client, cid, "/candidates 2 fix the login form", WISH)
+    return sent(client, cid, "/best 2 fix the login form", WISH)
 
 
 def files(project_dir):
@@ -128,8 +128,8 @@ def test_plan_candidates_need_no_repository(make_client, wait_run, project_dir):
         {"Lead": [opens_two(), text(PLAN)], "Coder": [text("A")], "Coder 2": [text("B")]}
     )
     assert not (project_dir / ".git").exists()
-    cid = chat(client, project_dir, mode="full_auto", measure=None)
-    refused = send(client, cid, "/candidates 2 fix it", WISH)
+    cid = chat(client, project_dir, mode="full_auto")
+    refused = send(client, cid, "/best 2 fix it", WISH)
     assert refused.status_code == 422 and "git repository" in refused.text, refused.text
     patched = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
     assert patched.status_code == 200, patched.text
@@ -185,7 +185,7 @@ def test_candidates_opened_one_reply_at_a_time_are_all_candidates(
     run_id = asked(client, cid)
     snap = wait_run(client, cid, run_id, 60)
     lines = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert "1 of 1 plan candidates reported: Coder." in lines, lines
+    assert "1 of 1 plans reported: Coder." in lines, lines
     assert REPORTED in lines, lines
     assert not client.app.state.runner.__dict__.get("_chat_wishes")  # (let go at its end)
 
@@ -229,7 +229,7 @@ def registry():
     found |= set(ALL_TOOLS) | set(tools_at_work.AT_WORK_TOOLS)
     # (Dispatched through constants, not by a literal name: `_tool_call_4`'s.)
     found |= set(tools.SERVING_TOOLS) | set(BROWSER_TOOLS)
-    for source in Path(candidates_plans.__file__).parent.glob("*.py"):
+    for source in Path(best_way_plans.__file__).parent.glob("*.py"):
         code = source.read_text(encoding="utf-8")
         found |= set(re.findall(r'request\.name == "(\w+)"', code))
         for listed in re.findall(r"request\.name in \(([^)]*)\)", code):
@@ -255,13 +255,21 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "recall",
     )
     own_reads = ("show", "recall_output", "read_attachment", "use_skill")  # (no script of one)
-    opens = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent", "update_plan")
+    # (try_ways: to say what it looks for in the plans - the round is open, it starts none)
+    opens = (
+        "spawn_agent",
+        "stop_agent",
+        "agents_at_work",
+        "message_agent",
+        "update_plan",
+        "try_ways",
+    )
     web = ("web_search", "read_page")  # (never http_request: it can POST)
     assert (plan_tools, own_reads, opens, web) == (
         PLAN_TOOLS,
-        candidates_plans.OWN_READS,
-        candidates_plans.OPENS,
-        candidates_plans.WEB_READS,
+        best_way_plans.OWN_READS,
+        best_way_plans.OPENS,
+        best_way_plans.WEB_READS,
     )
     reads = {*plan_tools, *own_reads}
     walked = registry()
@@ -271,13 +279,13 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
     # it, a tool added need not raise it.)
     assert len(walked) >= 56 and {"git", "take_in", "write_file", "run_command"} <= walked
     for ctx, allowed in ((lead, reads | set(opens)), (candidate, reads | set(web))):
-        assert set(candidates_plans.allowed(runner, ctx)) == allowed, ctx.role
+        assert set(best_way_plans.allowed(runner, ctx)) == allowed, ctx.role
         for tool in walked - allowed:
-            assert candidates_plans.refuses(runner, ctx, tool), (ctx.role, tool)
+            assert best_way_plans.refuses(runner, ctx, tool), (ctx.role, tool)
         for tool in allowed:
-            assert candidates_plans.refuses(runner, ctx, tool) is None, (ctx.role, tool)
+            assert best_way_plans.refuses(runner, ctx, tool) is None, (ctx.role, tool)
     # (Any other turn - a plain plan turn too: nothing is refused here.)
-    assert candidates_plans.refuses(runner, Ctx("r2", "c", ".", "l", "Lead", (), 0), "git") is None
+    assert best_way_plans.refuses(runner, Ctx("r2", "c", ".", "l", "Lead", (), 0), "git") is None
 
 
 def git_now(repo):
@@ -332,7 +340,6 @@ def test_a_cli_koloni_cannot_hold_to_reading_is_no_plan_candidate(
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert len(said) == 2 and all("cannot be held to reading" in one for one in said), said
     lines = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert (
-        "None of the 2 plan candidates reported. Coder, Coder 2 ended before its plan was done."
-        in (lines)
+    assert "None of the 2 plans reported. Coder, Coder 2 ended before its plan was done." in (
+        lines
     ), lines

@@ -64,7 +64,7 @@ At the root of `app/`:
 | `git/` | Running git: branches, worktrees, merges, your own commits and pushes | `copies.py`, `merge.py`, `remote.py` |
 | `workspace/` | The project's files; access is confined to the folders you open | `__init__.py`, `copies.py` |
 | `memory/` | Project memory, Knowledge, the map of the code | `__init__.py`, `knowledge.py` |
-| `teams/` | Roles, and the work between agents: hand-offs, discussions, candidates | `roles.py`, `handoff.py` |
+| `teams/` | Roles, and the work between agents: hand-offs, discussions, the ways of a Best way | `roles.py`, `handoff.py` |
 | `todo/` | To-do: stories and tasks | `backlog.py`, `stories.py` |
 | `nights/` | Decided for you | `decisions.py` |
 | `extensions/` | Your MCP servers and skills | `mcp_client.py`, `skills.py` |

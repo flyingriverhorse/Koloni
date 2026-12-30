@@ -25,7 +25,9 @@ import '@xyflow/react/dist/style.css'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ConvState } from '../state/applyEvent'
+import type { CrewData } from './bestWay'
 import { ChipBoard } from './chipPlaces'
+import { CrewNode } from './CrewNode'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
@@ -53,6 +55,7 @@ import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, Request
 import { useOutputs } from './outputs'
 import { stoodOn } from './planLayout'
 import { type StepData, withPlanMaps } from './planMap'
+import { isMap } from './planLayout'
 import { GoalNode, StepNode } from './PlanNodes'
 import { StepPanel } from './StepPanel'
 import { SharedNode } from './SharedNode'
@@ -93,6 +96,7 @@ const edgeTypes = { lane: LaneEdge, round: LaneEdge, level: LevelEdge }
 
 const nodeTypes = {
   step: StepNode,
+  crew: CrewNode,
   goal: GoalNode,
   request: RequestNode,
   agent: AgentNode,
@@ -256,7 +260,7 @@ const planLine = (e: GraphEdge): Edge => ({
 const standing = (n: GraphNode) =>
   n.kind === 'shared'
     ? { draggable: false, selectable: false, focusable: false }
-    : isStep(n) && { selectable: false, focusable: false }
+    : (isStep(n) || n.kind === 'crew') && { selectable: false, focusable: false }
 const isStep = (n: GraphNode | undefined) => n?.kind === 'step' || n?.kind === 'goal'
 
 /** The graph with its steps as big as they were measured to be. */
@@ -459,7 +463,7 @@ export function CanvasView({
   const [sizes, setSizes] = useState<Sizes>({})
   const graph = useMemo(() => measured(folded, sizes), [folded, sizes])
   // The request's steps are drawn as a map (planMap.ts).
-  const map = graph.nodes.some(isStep)
+  const map = isMap(graph.nodes)
   const { direction, down, turn } = useDirection()
   // Going down, how many agents stand side by side: what the canvas's width has room for (`recount`).
   const [columns, setColumns] = useState(5)
@@ -562,7 +566,7 @@ export function CanvasView({
   const running = useCallback((): Rect | null => {
     const nodes = (flow.current?.getNodes() ?? []).filter(node => atWork(node.data) && node.measured?.width)
     if (!nodes.length) return null
-    const steps = nodes.filter(node => node.type === 'step')
+    const steps = nodes.filter(node => node.type === 'step' || node.type === 'crew')
     const all = flow.current!.getNodesBounds(steps.length ? steps : nodes)
     const stage = stageSize()
     const apart = steps.length > 1 && stage && all.width * READ_ZOOM > roomIn(stage).width - 2 * EDGE
@@ -1114,6 +1118,7 @@ export function CanvasView({
     [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
   const foundTo = (e: GraphEdge) => {
     const to = byId.get(e.target)
+    if (to?.kind === 'crew' && e.ends) return nameOf(e.ends[1].replace(/^agent:/, ''))
     return to?.kind === 'step' ? `step ${(to.data as StepData).n}` : whoOf(e.target)
   }
   // (On a trunk many run on each other: those at work, and lit, over the rest.)
@@ -1304,7 +1309,7 @@ export function CanvasView({
                 const source = graph.nodes.find(n => n.id === node.id)
                 // (A card lights the two: K-shared-bagli.)
                 if (source?.kind === 'shared') return setLight({ id: node.id, under: selectedNow.current })
-                if (source?.kind === 'goal') return
+                if (source?.kind === 'goal' || source?.kind === 'crew') return
                 setTalk(null)
                 setLight(null)
                 if (source?.kind === 'step') {
@@ -1429,7 +1434,9 @@ export function CanvasView({
       <StepPanel
         key={selectedId}
         state={state}
-        node={graph.nodes.find(node => node.id === selectedId)}
+        node={graph.nodes
+          .flatMap(node => [node, ...(node.kind === 'crew' ? (node.data as CrewData).hidden : [])])
+          .find(node => node.id === selectedId)}
         onSelect={onSelect}
         onMemory={() => onOpenNode?.('memory', '')}
       />

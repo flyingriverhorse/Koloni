@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING
 from fastapi import HTTPException
 from sqlalchemy import and_, literal_column, or_, select
 
-from app.agent import asks_open, candidates_plans, open_folder, plan_document
+from app.agent import asks_open, best_way_plans, open_folder, plan_document
+from app.agent.best_way import ROUND_WHY
 from app.agent.chain import plan_work
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
@@ -72,8 +73,8 @@ HELD = (
 # -, each with its own cards and rules as ever, and the plan's own two. A list of what it may use:
 # a tool added later is not in it unasked.
 PLAN_READS = asks_open.WHILE_ASKED | {
-    *candidates_plans.OWN_READS,
-    *candidates_plans.WEB_READS,
+    *best_way_plans.OWN_READS,
+    *best_way_plans.WEB_READS,
     *("command_output", "view_image", "browser_read", "browser_console", "browser_screenshot"),
     *("agree_first", "update_plan"),
 }
@@ -229,11 +230,11 @@ class PlanningMixin:
     def _users_plan_turn(self: "AgentRunner", session, ctx: Ctx) -> Run | None:
         """The turn, where it is a plan turn that answers the user's own message, for the
         Orchestrator alone: never one that a report, a click, a task or a trigger started, nor one
-        whose candidates write plans."""
+        whose ways are plans."""
         run = session.get_one(Run, ctx.run_id)
         others = run.woken or run.users_click or run.task_id or run.unattended
         own = self._plans(ctx) and run.by_user and not others
-        return run if own and not candidates_plans.of(self, run.id) else None
+        return run if own and not best_way_plans.of(self, run.id) else None
 
     def _start_open(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether start_plan is offered: a plan waits for the user's word in their own plan turn
@@ -326,7 +327,15 @@ class PlanningMixin:
         with self._factory() as session:
             if self._by_words(session, ctx):
                 schemas.append(AGREE_FIRST_SCHEMA)
-                schemas += [TRY_WAYS_SCHEMA] if self._opens_agents(ctx) else []
+                if self._opens_agents(ctx):
+                    schemas.append(TRY_WAYS_SCHEMA)
+                    # (in every such answer, for a round begun or read later in it: a CLI's tools
+                    # stay as they were at its start)
+                    for one in (s["function"] for s in schemas):
+                        if one["name"] == "spawn_agent":
+                            one["parameters"]["properties"]["round_why"] = ROUND_WHY
+        if best_way_plans.of(self, ctx.run_id):  # (to say what it looks for in the plans)
+            schemas.append(TRY_WAYS_SCHEMA)
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The agree_first tool: `way` "plan" puts `plan` on the approval card (`_plan_on_card`),

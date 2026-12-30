@@ -183,7 +183,7 @@ Some switches do more than take their own tool:
 | **Read pages** | A CLI's own page reads go too |
 | **Run commands** | **Open a program** goes with it. No tests, builds or git by command, and no new server. In the answer at work, a command that already runs can still be read and stopped |
 | **Write files** and **Edit files**, both | No agent has a tool that changes a file. It is told not to do it with a command either, but no code stops one: switch **Run commands** off too for that |
-| **Open sub-agents** | The Orchestrator works alone. It opens no agent, for a discussion neither, and sends none that has finished back to work. It takes no agent's work in (the buttons on a card still do) and tries nothing several ways: **Candidates** and **Evolve** cannot start. An agent already at work goes on: the Orchestrator can still see it, write to it and stop it. Of [its own tools](#the-orchestrators-own-tools) it keeps all but those marked *. The same holds where only the Orchestrator's tile is unticked, but then **Discussions** still opens the agents it names |
+| **Open sub-agents** | The Orchestrator works alone. It opens no agent, for a discussion neither, and sends none that has finished back to work. It takes no agent's work in (the buttons on a card still do) and tries nothing several ways: [Best way](../use/best-way.md) cannot start. An agent already at work goes on: the Orchestrator can still see it, write to it and stop it. Of [its own tools](#the-orchestrators-own-tools) it keeps all but those marked *. The same holds where only the Orchestrator's tile is unticked, but then **Discussions** still opens the agents it names |
 | **Message agents** | A sub-agent's question to the Orchestrator is not answered while it works: it is told to ask in its reply |
 | **Ask questions** | The Orchestrator decides by itself and says in its answer what it decided |
 | **Use this computer** (Windows, Mac) | Every tool of the group **Computer** goes |
@@ -279,7 +279,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **mark_findings** * | Says what became of what an agent found: mended, or left and why. You see it [beside each finding](../use/chat-and-canvas.md#what-an-agent-found) |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **start_plan** | Starts the work of a plan that waits, where [your message approves it](../use/plan-first.md#approve-in-words). Only there with Plan first on |
-| **try_ways** * | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
+| **try_ways** * | Starts a [Best way](../use/best-way.md#in-words), where you asked for it in words, and says in the chat [what the ways are judged by](../use/best-way.md#what-it-looks-for) |
 | **open_folder** | In a chat with no folder, in answer to your own message: makes or opens a folder and [goes on there](../use/chat-and-canvas.md#a-folder-by-asking) |
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |

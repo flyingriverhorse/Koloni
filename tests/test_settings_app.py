@@ -172,7 +172,7 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"candidates_most": "3"},
         {"candidates_most": 3.5},
         {"candidates_most": None},
-        {"evolve_rounds": 1},
+        {"evolve_rounds": 0},
         {"evolve_rounds": 7},
         {"evolve_rounds": "4"},
         {"evolve_rounds": True},
@@ -279,15 +279,17 @@ def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
             sent = client.request("PATCH", url, json={name: value, "title": "t"}, headers=headers)
             assert sent.status_code == 422 and name in sent.text, (url, sent.text)
     refused = client.request(
-        "PATCH", f"/api/projects/{pid}", json={name: value, "measure_command": "x"}, headers=OWN
+        "PATCH", f"/api/projects/{pid}", json={name: value, "pass_env": "X"}, headers=OWN
     )
     assert refused.status_code == 422
-    assert client.get(f"/api/projects/{pid}").json()["measure_command"] is None
+    assert client.get(f"/api/projects/{pid}").json()["pass_env"] is None
     assert client.get(f"/api/conversations/{plain}").json()["conversation"]["title"] != "t"
     assert client.get("/api/settings").json() == before
 
 
-@pytest.mark.parametrize("body", [{"candidates_most": 2}, {"evolve_rounds": 6}])
+@pytest.mark.parametrize(
+    "body", [{"candidates_most": 2}, {"evolve_rounds": 1}, {"evolve_rounds": 6}]
+)
 def test_the_other_end_of_each_range_is_taken(client, body):
     """`ONE_EACH` saves 5 Candidates and 2 rounds: the other end of each range is a value too."""
     saved = client.patch("/api/settings", json=body, headers=OWN)

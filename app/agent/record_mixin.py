@@ -17,6 +17,7 @@ from sqlalchemy import func, literal_column, or_, select, true
 
 from app import git
 from app.agent import asks_open, open_folder, secret_cards, waiting
+from app.agent.best_way_mixin import START_IN
 from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
@@ -493,15 +494,16 @@ class RecordMixin:
     def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
         """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
         of its agents (`Agent.copy`'s tree) and of any other chat's agent of the project at work
-        since it began, and the branches it merged - a card of the conversation applied during the
-        turn, by take_in or a click - each with its commit."""
+        since it began, with the one the start of `/best` is measured in (beside a way's), and the
+        branches it merged - a card of the conversation applied during the turn, by take_in or a
+        click - each with its commit."""
         try:
             with self._factory() as session:
                 run = session.get_one(Run, run_id)
                 trees = [
-                    str(copy["tree"])
-                    for copy in session.scalars(
-                        select(Agent.copy)
+                    str(tree)
+                    for one, copy in session.execute(
+                        select(Agent.id, Agent.copy)
                         .join(Run, Run.id == Agent.run_id)
                         .join(Conversation, Conversation.id == Run.conversation_id)
                         .where(
@@ -515,6 +517,8 @@ class RecordMixin:
                         )
                     )
                     if isinstance(copy, dict) and copy.get("tree")
+                    for own in [Path(copy["tree"])]
+                    for tree in (own, own.parents[1] / (START_IN + one) / own.name)
                 ]
                 cards = session.scalars(
                     select(Merge)

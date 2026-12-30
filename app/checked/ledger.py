@@ -37,7 +37,7 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
-# KOLONİ's measure of a candidate (`_measure`), on record under it: no run of its (`on_the_work`).
+# KOLONİ's measure of a way (`_measure_in`), on record under it: no run of its (`on_the_work`).
 MEASURE_CALL = "koloni_measure_"
 # A test run KOLONİ made aside before 0.2.1, in a throwaway copy (`proof.PROOF_CALL` + "aside_"): an
 # old chat's rows say nothing of the turn's own work (`on_the_work`).
@@ -111,7 +111,7 @@ def calls_named(prefix: str):
 
 
 def on_the_work():
-    """A query's condition: a command that is neither KOLONİ's measure of a candidate
+    """A query's condition: a command that is neither KOLONİ's measure of a way
     (`MEASURE_CALL`) nor an old chat's test run aside (`ASIDE_CALL`) - one with no call is none."""
     return or_(
         Command.tool_call_id.is_(None),
@@ -1099,7 +1099,7 @@ def did_parts(
     """`did`'s parts by what each says - "read", "wrote", "ran", "test" (its last test run and how
     it ended), "web" -, in its order, and "under" (the agents it opened, for `DID`); {}: nothing
     to say. "wrote": each file
-    it wrote, and where not all stand, how many are kept (a candidate not picked: none) - never
+    it wrote, and where not all stand, how many are kept (a way not taken in: none) - never
     "wrote 0" of work let go after, nor what is not known to be its, or only seen to change
     (`did_beside`). `seen`: its
     reads and web calls are on record (`handoff.counted_on`); where not, only what it is
@@ -1120,7 +1120,7 @@ def did_parts(
     web = sum(name in WEB for name, _arguments in calls)
     unknown = not_known_whose(session, run_id)
     # Written: what stands (kept: in the project, a copy, a branch), and what was written and let go
-    # after - undone, a candidate not picked, a copy turned down (its write succeeded); a change
+    # after - undone, a way not taken in, a copy turned down (its write succeeded); a change
     # turned down on its card never was.
     # What was only seen to change is said apart (`DID_SEEN`), and may be the user's.
     found = session.scalars(

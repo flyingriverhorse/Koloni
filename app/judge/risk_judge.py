@@ -425,8 +425,8 @@ GUIDANCE = {
         "by that one: RISKY unless the user's words ask for it to go."
     ),
     "measure": (
-        " That the user set a command as the project's measure is why an agent runs it, no pass "
-        "for what it does: judge its script by the text shown, and the rest of the line by itself."
+        " That KOLONİ runs a command to measure is no pass for what it does: judge its script by "
+        "the text shown, and the rest of the line by itself."
     ),
     "kills": (
         " Stopping programs by their name may stop the user's own: RISKY unless the user's words "

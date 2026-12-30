@@ -19,7 +19,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  measure_command: null,
   test_commands: {},
   memory_links: [],
   also_in: [],
@@ -131,8 +130,8 @@ const WHERE: [string | RegExp, string][] = [
   ['Sub-agent levels', 'Limits and money'], // Rarely needed
   ['Sub-agents per request', 'Limits and money'], // Rarely needed
   ['Tokens of one discussion', 'Limits and money'], // Rarely needed
-  ['Candidates at most', 'Limits and money'], // Rarely needed
-  ['Evolve rounds', 'Limits and money'], // Rarely needed
+  ['Ways at most', 'Limits and money'], // Rarely needed
+  ['Rounds at most', 'Limits and money'], // Rarely needed
   ['Stuck after', 'Limits and money'], // Rarely needed; # The app › Agents
   ['A background agent runs at most', 'Limits and money'], // Rarely needed; # The app › Agents
   ['Your own search (SearXNG)', 'Memory and web'],
@@ -152,7 +151,6 @@ const WHERE: [string | RegExp, string][] = [
   ['How the Orchestrator speaks', 'Voice'],
   [/^Include API keys and secrets/, 'Your data'],
   ['Secret variables commands may see', 'Project page'],
-  ['Measure command', 'Project page'],
   ['Also look in the memory of other', 'Project page'],
 ]
 

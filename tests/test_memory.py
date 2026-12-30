@@ -195,8 +195,8 @@ def without_memory(tools):
     kept = json.loads(json.dumps([t for t in tools if t["function"]["name"] not in later]))
     for tool in kept:
         # (A command that keeps running came later, slice 42b; a background one's silence, 0.1.11:
-        # one more input each, no other word.)
-        for later_input in ("background", "keep_running", "quiet_minutes"):
+        # one more input each, no other word; so is another round's why, 0.2.5.)
+        for later_input in ("background", "keep_running", "quiet_minutes", "round_why"):
             tool["function"].get("parameters", {}).get("properties", {}).pop(later_input, None)
         # Later sentences: sub-agents opened together work beside each other (K-koordinasyon);
         # when a message to an agent is for (step 4's S3).

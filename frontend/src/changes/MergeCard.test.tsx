@@ -6,6 +6,7 @@ import { ApiError, api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { useApp } from '../state/store'
 import { cardMerges, hasCard } from './copies'
 import { MergeCard } from './MergeCard'
 
@@ -277,6 +278,67 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Pu
     />,
   )
   expect(screen.queryByRole('note', { name: 'It cannot go in yet' })).not.toBeInTheDocument()
+})
+
+test('the card of a way that was not chosen says so first, and that it can be thrown away; an earlier round’s, another job’s, its own, or one sent on later says nothing', () => {
+  const branch = { name: 'koloni/coder', into: 'main', conflicts: ['page.html'], dirty: [], note: null }
+  const way = (round: number) => ({ waits: true, by: null, said: null, tried: { values: [], round, rounds: 4 } })
+  const waiting = merge({ files: [file('page.html')], branch, taken: way(1) })
+  const other = merge({ id: 'g2', agent_id: 'coder2', status: 'applied', branch, taken: way(1) })
+  const at = (minute: number) => `2026-10-13T10:${minute}:00Z`
+  const show = (merges: Merge[], ...others: ReturnType<typeof agent>[]) => {
+    cleanup()
+    const agents = ['Coder', 'Coder 2'].map((name, i) =>
+      agent('r', 'completed', {
+        id: i ? 'coder2' : 'coder',
+        name,
+        parent_agent_id: 'lead',
+        created_at: at(i ? 40 : 10),
+      }),
+    )
+    agents.push(...others)
+    useApp.setState({ conv: convState({ agents, merges }) })
+    render(<MergeCard merge={merges[0]} name="Coder" onDecide={vi.fn()} />)
+  }
+  const standsOut = () => Array.from(document.querySelectorAll('.btn-primary'), button => button.textContent)
+  show([waiting, other])
+  expect(standsOut()).toEqual(['Throw it away'])
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent(
+    "Another way was taken in: Coder 2's. This one was not chosen, so you can throw it away.",
+  )
+  expect(screen.getByRole('note', { name: 'It cannot go in yet' })).toHaveTextContent(
+    'If you want it too, ask the Orchestrator to send Coder on: its next card goes in.',
+  )
+  expect(pressed()).toEqual(['Look at it', 'Put it in', 'Throw it away'])
+  // (Cut short too: only one button stands out.)
+  show([{ ...waiting, branch: { ...branch, cut_short: 'by_user' } }, other])
+  expect(standsOut()).toEqual(['Throw it away'])
+  const sent = { ...other, commit: { state: 'pull_request' } } as Merge
+  show([waiting, sent])
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent('Another way was sent as a pull request')
+  // A later round's, taken in: none of round 1 was, and this one waits no longer (its opener is a later answer's).
+  const second = { ...other, taken: way(2) }
+  show([waiting, second] as Merge[])
+  expect(screen.getByRole('note', { name: 'Not chosen' })).toHaveTextContent('Another way was taken in')
+  // (...of the same job: here another best way began in between.)
+  show([waiting, second] as Merge[], agent('r2', 'completed', { id: 'next', try_round: 1, created_at: at(30) }))
+  expect(screen.queryByRole('note', { name: 'Not chosen' })).toBeNull()
+  for (const merges of [
+    [waiting],
+    [{ ...waiting, taken: way(3) }, second],
+    [waiting, { ...other, status: 'pending' }],
+    [waiting, { ...other, agent_id: 'coder' }], // (its own, taken in before it went on)
+    [waiting, { ...other, decided_at: '2026-10-13T09:00:00Z' }], // (it was sent on after that)
+    [waiting, { ...other, commit: { state: 'committed', undone: true } }], // (taken out again: this one may be wanted)
+  ]) {
+    show(merges as Merge[])
+    expect(screen.queryByRole('note', { name: 'Not chosen' })).toBeNull()
+    expect(standsOut()).toEqual(['Put it in'])
+    expect(screen.getByRole('note', { name: 'It cannot go in yet' })).toHaveTextContent(
+      'Ask the Orchestrator to send Coder on',
+    )
+  }
+  useApp.setState({ conv: null })
 })
 
 test('k-al-dal: a finished branch waiting on a kept card is merged from there - Put it in, Keep this branch and Throw it away', async () => {

@@ -829,9 +829,8 @@ class Copy:
         copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
         other, with its cards - a conflict where the copy did not hold it (`git`). On a branch, a
         new file that cannot be opened is "refused" (`shut_files`), unless its git has it.
-        shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the
-        event loop too, for a file not seen before; a .gitignore changed meanwhile is not seen
-        for it."""
+        shortcut: git is asked once a new file (`ignores`), on whatever thread looks, the event
+        loop's too; a .gitignore changed meanwhile is not seen for it."""
         base = self.base if base is None else base
         names = self.names if names is None else names
         from app import git  # (here: git's executors import commands, which imports this)
@@ -1104,15 +1103,16 @@ def make_branch(
     start: Sequence[str] | None = None,
     tip: str | None = None,
     snapshot: str | None = None,
+    at: str | None = None,
 ) -> Copy:
     """A copy whose tree is a git worktree on a new branch `koloni/<short>`.
     It is made in `<copies folder>/<name>` as a copy is, from the user's folder as it is or, over
     a copy's caps in new files or with an older git, from where the project's branch is, and why
-    (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`). It holds what git tracks
-    (`Copy.git`): what the project's git ignores is read in the project. The dependency folders
-    are linked in as a copy's. `git.Refused` where git will not (no repository, HEAD on no
-    branch); TooBig over a copy's caps - nothing left behind. With `short` a branch of KOLONİ's
-    own (`koloni/x`), that branch is used as it is, opened again for an agent that goes on
+    (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`); `at`: from that commit
+    alone. It holds what git tracks (`Copy.git`): what the project's git ignores is read in the
+    project. The dependency folders are linked in as a copy's. `git.Refused` where git will not (no
+    repository, HEAD on no branch); TooBig over a copy's caps - nothing left behind. With `short` a
+    branch of KOLONİ's own, that branch is used as it is, opened again for an agent that goes on
     (`git.reopen_worktree`, held to the `start` and `tip` on its record; `snapshot`, the one it
     began from, as its record has it) - and never deleted here, which would take its work. The
     worktree is in the project's `.koloni/worktrees/` (a link there: where copies are made), told
@@ -1146,7 +1146,7 @@ def make_branch(
             )
         else:
             branch, into, sha, snapshot, why, left = git.add_worktree(
-                project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES)
+                project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES), at
             )
             made = snapshot or sha  # (the commit the new branch is at)
         files, _links, _size = _scan(root, stop=True)

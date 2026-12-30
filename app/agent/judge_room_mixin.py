@@ -17,6 +17,7 @@ from app.agent.ctx import Ctx
 from app.db.models import Command, Message
 from app.judge import no_room
 from app.shapes.serialize import message_out
+from app.shell import command_facts
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -104,10 +105,16 @@ class JudgeRoomMixin:
         said anew (`_unasked_said`). Its agent is told nothing of it."""
         names = list(dict.fromkeys(refused))
         unjudged = no_room.NO_ROOM_WHY.format(names=", ".join(names))
-        self._unasked_said(ctx.cid, ctx.run_id, unjudged)
+        if not self._held_unlooked(ctx, record):
+            self._unasked_said(ctx.cid, ctx.run_id, unjudged)
         why = UNASKED.format(names=", ".join(names))
         record = {**record, "verdict": "unasked", "why": why, "unjudged": unjudged}
         return {**record, "names": names, "looked": False}
+
+    def _held_unlooked(self: "AgentRunner", ctx: Ctx, record: dict) -> bool:
+        """Whether a line the judge could not look at is not run after all, so is not said as one
+        that ran: KOLONİ's measure on a way on its CLI's own check (`_run_in_copy`)."""
+        return ctx.own_check and command_facts.MEASURE in record.get("facts", ())
 
     def _unasked_said(
         self: "AgentRunner", cid: str, run_id: str, why: str, coming: bool = True

@@ -17,7 +17,6 @@ const step = (over: Partial<StepData>) => {
     line: 'Not begun',
     said: over.line ?? 'Not begun',
     lost: false,
-    tries: [],
     more: 0,
     running: false,
     ...over,
@@ -127,10 +126,7 @@ test('what one of a step’s agents found and to whom it went back is said at it
   expect(container.querySelectorAll('.step-back-run')).toHaveLength(1)
 })
 
-test('a score is said in two places at most, and what went wrong under a tick is not green', () => {
-  const way = { name: 'Coder', atWork: false, taken: true }
-  shown({ look: 'done', tries: [{ ...way, score: 0.8333333333333334 }], line: 'Coder taken, 0.83' })
-  expect(screen.getByText('0.83')).toBeVisible()
+test('what went wrong under a tick is not green', () => {
   shown({ look: 'done', lost: true, line: 'Failed: boom' })
   expect(screen.getByText('Failed: boom').parentElement).toHaveClass('plan-step-lost')
 })

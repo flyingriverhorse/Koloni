@@ -15,7 +15,7 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app import levels
-from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
+from app.agent import NEW_CONVERSATION, TERMINAL, best_way, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived, roots_of
 from app.agent.living_mixin import reports_waiting
 from app.agent.words import AGENT_TERMINAL, ByVoice
@@ -1160,18 +1160,12 @@ def _users_turn(
         content,
         spoken=body.spoken.model_dump() if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
-        # approved plan never plan first - nor a plain chat, with no project to plan in, nor
-        # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
-        # its candidates each writing a plan (`chat_candidates`).
-        plan_turn=(conversation.plan_first == "plan" or first == "plan")
-        and project is not None
-        and (body.candidates is None or _plans(conversation, body)),
+        # approved plan never plan first - nor a plain chat, with no project to plan in; `/best`
+        # with Plan first on plans too, each of its ways (`best_way`).
+        plan_turn=(conversation.plan_first == "plan" or first == "plan") and project is not None,
     )
-    if body.candidates is not None:  # (ordinary agents: the wish is the runner's, in memory)
-        wish = body.candidates
-        chat_candidates.asked(
-            request.app.state.runner, run.id, conversation.id, wish.kind, wish.most
-        )
+    if body.best is not None:  # (ordinary agents: the wish is the runner's, in memory)
+        best_way.asked(request.app.state.runner, run.id, conversation.id, body.best.most)
     return run, message, None, why
 
 
@@ -1195,7 +1189,7 @@ async def _as_answer(
     content = body.content.strip()
     if not body.now or not content or len(content) > ANSWER_MOST:
         return None
-    if body.attachments or body.candidates or body.new_topic or body.over_budget:
+    if body.attachments or body.best or body.new_topic or body.over_budget:
         return None
     if _asked_first(content):  # (a job of its own)
         return None
@@ -1224,32 +1218,20 @@ async def _as_answer(
 def _wish_refused(
     request: Request, session: Session, conversation: Conversation, body: MessageIn
 ) -> None:
-    """A message that asks for candidates fans out agent runs: taken only from the app's own page
-    (never read from its text: `body.candidates`), in a chat with a folder, as a turn of its own,
-    with no more than Settings' Candidates at most, for an Orchestrator that opens agents. 403 or
+    """A message that asks for ways fans out agent runs: taken only from the app's own page
+    (never read from its text: `body.best`), in a chat with a folder, as a turn of its own,
+    with no more than Settings' Ways at most, for an Orchestrator that opens agents. 403 or
     422, before anything is written."""
-    wish = body.candidates
+    wish = body.best
     if wish is None:
         return
     require_own_origin(request)
-    plans = _plans(conversation, body)
+    plans = conversation.plan_first == "plan"  # (its turn plans: `best_way_plans`)
     why = (
-        chat_candidates.NOT_NOW
-        if body.now
-        else chat_candidates.refused(session, conversation, wish.most, plans)
+        best_way.NOT_NOW if body.now else best_way.refused(session, conversation, wish.most, plans)
     )
     if why:
         raise HTTPException(422, why)
-
-
-def _plans(conversation: Conversation, body: MessageIn) -> bool:
-    """Whether the wish's candidates write plans (Plan first on, `/candidates`): its turn plans
-    (`candidates_plans`)."""
-    return bool(
-        body.candidates
-        and conversation.plan_first == "plan"
-        and body.candidates.kind == "candidates"
-    )
 
 
 @router.post(

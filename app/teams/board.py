@@ -192,7 +192,7 @@ def of_its_end(post) -> bool:
     """Whether a note is KOLONİ's of where the work stood as its turn ended, by the words
     `continuation` begins with: for the next answer alone, never sent to the page. An agent still at
     work there took "This turn is done" for itself and stopped (seen live). Any other note of
-    KOLONİ's (a round's result of `/evolve`, an old chat's) is handed over and shown."""
+    KOLONİ's (a round's result of `/best`, an old chat's) is handed over and shown."""
     return post.koloni and post.content.startswith((WAITS, NOT_DONE, TURN))
 
 

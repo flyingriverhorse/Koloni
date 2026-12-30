@@ -551,13 +551,19 @@ def _cut(said: str) -> str:
 
 
 def add_worktree(
-    project: Path, tree: Path, name: str, no_hooks: Path, most: tuple[int, int]
+    project: Path,
+    tree: Path,
+    name: str,
+    no_hooks: Path,
+    most: tuple[int, int],
+    at: str | None = None,
 ) -> tuple[str, str, str, str | None, str | None, list[str]]:
     """Open a worktree at `tree` (a folder that is not there yet) on a new branch
     `koloni/<name>` - `-2`, `-3` where that is taken - from the user's folder as it is
-    (`_snapshot`, `most` its caps), or from where the project's branch is: no hook, no filter of
-    the repository's runs. Returns the branch, the project's branch it was made from and that
-    one's commit (what `branch_look` holds a merge to), the snapshot it starts from (None: from
+    (`_snapshot`, `most` its caps), or from where the project's branch is - or, `at`, from that
+    commit alone, no snapshot made: no hook, no filter of the repository's runs. Returns the
+    branch, the project's branch it was made from and that one's commit (what `branch_look` holds a
+    merge to), the snapshot it starts from (None: from
     that commit) and why not from the folder (None where it is as that commit has it) - a
     snapshot git could not make, too (`NOT_TAKEN`) - and what of the user's own the snapshot left
     out (a secret by its name, a link). Refused, with why, as `_on_a_branch`, and where git will
@@ -584,10 +590,14 @@ def add_worktree(
     while branch in taken:
         count += 1
         branch = f"{core.BRANCH_PREFIX}{name}-{count}"
-    code, out, _said = core._in(project, git, "rev-parse", "--verify", "HEAD")
+    code, out, _said = core._in(project, git, "rev-parse", "--verify", at or "HEAD")
     sha = out.decode("ascii", "replace").strip()
     try:
-        snapshot, why, left = core._snapshot(project, git, folder, sha, no_hooks, most, branch)
+        snapshot, why, left = (
+            (None, None, [])
+            if at
+            else core._snapshot(project, git, folder, sha, no_hooks, most, branch)
+        )
     except (core.Refused, OSError) as exc:  # (no branch lost for it: from HEAD, and said)
         snapshot, why, left = None, core.NOT_TAKEN.format(why=core._cut(str(exc))), []
     core.vouch(tree, project)  # (every git in it held to this project's: `_pinned`)

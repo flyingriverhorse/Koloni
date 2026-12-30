@@ -675,9 +675,9 @@ test('a project setting is sent as it is: what is left out is kept', async () =>
     }),
   )
   useApp.setState({ projectId: 'p', projects: [] })
-  await useApp.getState().saveProjectSettings({ measure_command: 'score' })
+  await useApp.getState().saveProjectSettings({ memory_links: [] })
   await useApp.getState().saveProjectSettings({ pass_env: '' })
-  expect(bodies).toEqual([{ measure_command: 'score' }, { pass_env: '' }])
+  expect(bodies).toEqual([{ memory_links: [] }, { pass_env: '' }])
 })
 
 test('no agent’s window opens by itself, on any provider - a Lead or a sub-agent; the user opens it', async () => {

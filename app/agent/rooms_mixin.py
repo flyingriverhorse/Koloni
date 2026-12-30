@@ -198,7 +198,7 @@ class RoomsMixin:
         """What the agent last wrote in the turn's chat (`_answers`); None: nothing. `between`: its
         messages said between its steps (`_commentary`), taken only where it wrote nothing else.
         shortcut: a plan and the `Say:` line are read so, in the turn itself. What reads the record
-        later (recall, what a candidate ended on, the page) takes the last message as
+        later (recall, what a way ended on, the page) takes the last message as
         it is: commentary where Codex ends on that, not seen live; mark the row (a migration) then.
         """
         texts = session.scalars(_answers(run_id, agent_id)).all()
