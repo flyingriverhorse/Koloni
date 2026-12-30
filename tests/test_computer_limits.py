@@ -286,6 +286,7 @@ ALL = "every console KOLONİ sees in that window was started by what an agent of
 SOME = "also holds a console no agent of this chat opened"
 
 
+@pytest.mark.parametrize("front", [False, True])
 @pytest.mark.parametrize("beside", [False, True])
 def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_closed(
     judging,  # noqa: F811
@@ -293,6 +294,7 @@ def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_clos
     wait_run,
     computer,  # noqa: F811
     beside,
+    front,
 ):
     """Windows hands a .bat's console to Windows Terminal, a program the agent did not start: the
     close was refused as one of the user's (live, 30 Dec 2026). Asked about still; the judge knows."""
@@ -306,15 +308,16 @@ def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_clos
         wait_run,
         [
             call("computer_open", {"program": "app.bat"}, "a"),
-            call("computer_window", {"window": 3, "action": "front"}, "b"),
+            *([call("computer_window", {"window": 3, "action": "front"}, "b")] if front else []),
             call("computer_window", {"window": 3, "action": "close"}, "c"),
         ],
         [said("fine")] * 3,
     )
-    assert [one[1] for one in calls(snap)] == ["succeeded"] * 3
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * (2 + front)
     *before, close = prompts(held)
     assert (SOME in close) is beside and (f'{ALL}: ["app.bat"]' in close) is not beside
-    assert ("the user's own" in close) is beside
+    # (with all in it the agent's, "the user's own" beside it misled the judge; once let in: not said)
+    assert ("the user's own - its name" in close) is (beside and not front)
     assert not any(ALL in one for one in before)
 
 
