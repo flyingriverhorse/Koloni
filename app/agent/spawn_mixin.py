@@ -691,10 +691,6 @@ class SpawnMixin(OpenHereMixin):
             if tier is not None and would.source != "tier":
                 # Said with the result: the opener is not left to think it was heeded.
                 unmoved += "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
-            elif not named_model and _tier_had_none(session, would):
-                where = f"the {'default provider' if would.source == 'default' else 'chat'}'s model"
-                unmoved += "\n\n" + NO_TIER_MODEL.format(tier=would.tier, where=where)
-                fell = None if would.moved else f"no {would.tier} model to pick: {where}"
             if not_to_be_had is None:
                 # The role's own model (as the table of who uses what says it) or the
                 # agent's pick: no sub-agent is opened, and nobody is asked, for a model
@@ -704,6 +700,13 @@ class SpawnMixin(OpenHereMixin):
                     would, role, provider, model_name, tier, refused
                 )
                 not_to_be_had = refused.to_agent if refused else None
+                if tier is None and not named_model and _tier_had_none(session, would):
+                    # (Its own is closed to agents: another of its provider's, by its name.)
+                    its = "default provider" if would.source == "default" else "chat"
+                    open_one = model_name if would.model_id is None else None
+                    where = f"{open_one}, open to agents" if open_one else f"the {its}'s model"
+                    unmoved += "\n\n" + NO_TIER_MODEL.format(tier=would.tier, where=where)
+                    fell = None if would.moved else f"no {would.tier} model to pick: {where}"
                 if isinstance(refused, ClosedToAgents) and role is not None:
                     self._closed_said.setdefault(ctx.run_id, {})[role.name] = str(refused)
             # Whatever it came from - the role's own model, the agent's pick, or the
