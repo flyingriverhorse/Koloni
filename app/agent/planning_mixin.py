@@ -311,9 +311,11 @@ class PlanningMixin:
         # shortcut: the Lead's own move onto a provider paid per token is only shown on the
         # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
         moved = would.moved
-        # A plan is written by the team guide's strongest model where there is one (one a
-        # pick could open with the plan's tools), else the conversation's own.
-        t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
+        # A plan is written by the conversation's own model where that is of the strongest tier
+        # (K321), else by the team guide's strongest where there is one (one a pick could open
+        # with the plan's tools), else by the conversation's own.
+        own = would.own("strongest") if t.planning else None
+        t.strongest, stepped = (own, None) if own or not t.planning else would.pick("strongest")
         if t.strongest:
             t.provider = session.get_one(Provider, t.strongest[0].provider_id)
             wanted, moved = t.strongest[1], stepped

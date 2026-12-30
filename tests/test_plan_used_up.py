@@ -116,6 +116,50 @@ def test_refused_for_the_limit_it_goes_to_another_kind_never_to_another_account(
     )
 
 
+@pytest.mark.parametrize(
+    ("tier", "stands", "writer"),
+    [
+        ("strongest", "", "Fast"),
+        ("balanced", "", "Local"),
+        ("strongest", "limit", "Local"),
+        ("strongest", "share", "Local"),
+    ],
+)
+def test_the_chats_own_model_writes_it_where_it_is_of_the_strongest(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+    tier,
+    stands,
+    writer,
+):
+    """K321: a chat on the second strongest had its plan from the first, a weaker one."""
+    client, _default, _fast = team([text("PLAN of Local")], [text("PLAN of Fast")])
+    _local, fast = both_strongest(team, client)  # (Local big-model first, then Fast deep)
+    body = {"models": [{"name": "deep", "tier": tier}], "step_down_at": 80}
+    assert client.patch(f"/api/providers/{fast}", json=body).status_code == 200
+    if stands == "limit":
+        full(client, fast)
+    if stands == "share":
+        reading(client, fast, 84)
+    cid, run_id = begin(client, project_dir, provider_id=fast, model_id="deep", plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    run, lead = snap["runs"][0], snap["agents"][0]
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == (f"PLAN of {writer}", True)
+    assert (lead["provider_name"], lead["chosen_why"]) == (writer, None)
+
+
+def test_the_chats_own_strongest_refused_the_next_writes_it(team, wait_run, project_dir):  # noqa: F811
+    refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
+    client, _default, _fast = team([text("PLAN of Local")], [refused])
+    _local, fast = both_strongest(team, client)
+    cid, run_id = begin(client, project_dir, provider_id=fast, model_id="deep", plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    run, lead = snap["runs"][0], snap["agents"][0]
+    assert (run["plan"]["text"], lead["provider_name"]) == ("PLAN of Local", "Local")
+    assert "the next strongest model" in lead["chosen_why"]
+
+
 def test_a_plan_cut_short_by_the_limit_is_written_by_the_next(team, wait_run, project_dir):  # noqa: F811
     look = step(call("list_files", {}, "l"))
     refused = ModelUnavailable(f"model server returned 429: {LIMIT}")

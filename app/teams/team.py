@@ -474,6 +474,21 @@ class Would:
             return None, "; ".join(passed) or None
         return found, f"{'; '.join(passed)}: the next {tier} model" if passed else None
 
+    def own(self, tier: str) -> tuple[Entry, str] | None:
+        """The model it would run on, where the user gave it this tier and nothing stands in its
+        way now: held back, past its limit or its step-down share, spent or down. Else None."""
+        mine, off = (self.provider.id, self.model_id), {**self.plan_used, **self.down}
+        return next(
+            (
+                one
+                for one in self.tried(tier)
+                if (one[0].provider_id, one[1]) == mine
+                and one[0].name not in off
+                and self.with_room([one])[0]
+            ),
+            None,
+        )
+
     def first(self, tier: str) -> tuple[Entry, str] | None:
         """The tier's first model that `Would.pick` gives, or None."""
         return self.pick(tier)[0]

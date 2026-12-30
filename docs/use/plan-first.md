@@ -43,7 +43,7 @@ your decision and the text on record.
 1. **Send your message.** The Orchestrator writes a plan for you to decide on, not for a programmer: one sentence on what you
    will have, then a few short steps, and a question only where your choice changes the result. At any permission level it can
    only list, read and search files, look at pictures, read notes, memory and the project's To-do, and ask you questions.
-   Your **Strongest** model writes the plan ([Tiers](../models/tiers.md)). If your account does not have it, or
+   Your **Strongest** model writes the plan ([Tiers](../models/tiers.md)). Where the chat's own model has that tier, it writes the plan itself, wherever it stands in the tier's order. If your account does not have it, or
    [its plan is used up](../models/limits.md#a-plan-that-is-used-up), the next strongest does, and the chat's own model
    last. The card says who planned, and the Orchestrator's **Details** why it was not the first.
 2. **Read the plan** on the card **Approve this plan?** What the one who does the work needs (files, roles, checks, risks) is folded
