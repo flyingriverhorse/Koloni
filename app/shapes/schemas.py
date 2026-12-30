@@ -1072,7 +1072,7 @@ class MergeCommitOut(BaseModel):
     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
     "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
-    card offers Undo (`POST /api/merges/{id}/undo`). `undone`: the user took that commit back."""
+    card offers Undo (`POST /api/merges/{id}/undo`). `undone`: so was a commit, by its revert."""
 
     @model_validator(mode="before")
     @classmethod

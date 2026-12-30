@@ -237,8 +237,7 @@ export function useActions(projectId: string, git: GitState | null | undefined, 
       // (git says the whole folder's state here: what it comes to is enough)
       send('stashes/apply', { sha, pop }, () => setNote(pop ? 'Brought back.' : 'Brought back, and kept here.')),
     stashDrop: (sha: string) => send('stashes/drop', { sha }),
-    /** (`sha`: the commit shown - another one, made since, is not taken back in its place.) */
-    undoCommit: () => send('commit/undo', git?.head ? { sha: git.head } : undefined),
+    undoCommit: () => send('commit/undo'),
   }
 }
 

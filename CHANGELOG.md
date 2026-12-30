@@ -24,7 +24,7 @@ How to write an entry (every release looks the same):
 ### Added
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](docs/use/project-page.md#onboarding)).
-- **Chat**: when an agent's work has come into your folder, the answer that brought it in ends with one plain line: "README.md is in your folder. Coder wrote it: 1 new file, 7 lines." **Open** shows the file. **Undo** takes the commit back, as in Source Control: the files stay in your folder, under Changes, and the line says so. The commit is under **Details** ([docs](docs/use/workspace.md#once-it-is-in)).
+- **Chat**: when an agent's work has come into your folder, the answer that brought it in ends with one plain line: "README.md went into your folder. Coder wrote it: 1 new file, 7 lines." **Open** shows the file. **Undo** takes the work out of your folder again, by a commit that reverts it: a new file goes, a changed one is as it was before. Where your own uncommitted changes or later ones are in the way, nothing is changed and the line says why. The commit is under **Details** ([docs](docs/use/workspace.md#once-it-is-in)).
 - **Chat**: while the first agent of a chat works in a copy of its own, the chat says so in one sentence, and that the Orchestrator puts the work into your folder when it is ready.
 - **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](docs/tools/skills.md#the-ready-skills)).
 

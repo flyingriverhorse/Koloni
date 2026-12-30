@@ -360,7 +360,7 @@ remote, or push to a remote with more than one address.
 
     A `revert` is refused, saying why, for a merge commit or one that is not in the branch's history; while something is staged; while a merge, a rebase or a revert is
     under way; where you have uncommitted changes in a file the commit touches; and where something git does not track stands
-    where the revert would write. A commit that does not revert cleanly is taken back at once: "does not revert cleanly: form.py".
+    where the revert would write. A commit that does not revert cleanly is taken back at once: "it does not revert cleanly: later changes are in the same place of form.py".
     Should that fail, it says the revert is still under way, for you to end with `git revert --abort`.
 
     A `stash` waits while another agent works in the project or a finished copy waits for your **Put it in**. A `drop` does not wait.

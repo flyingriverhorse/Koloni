@@ -23,7 +23,7 @@ from app import git
 from app.agent import branch_held
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.git_models import GitDiscard
-from app.db.models import Conversation, Merge, Project, Run
+from app.db.models import Project
 from app.shapes.schemas_git import (
     GitCommitIn,
     GitCommitOut,
@@ -41,9 +41,7 @@ from app.shapes.schemas_git import (
     GitStashPickIn,
     GitStateOut,
     GitSyncOut,
-    GitUndoIn,
 )
-from app.shapes.serialize import merge_out
 from app.teams import handoff
 
 router = APIRouter(prefix="/api/projects/{project_id}/git", tags=["git"])
@@ -269,39 +267,14 @@ async def git_commit(
 
 @router.post("/commit/undo", dependencies=[Depends(require_own_origin)])
 async def git_commit_undo(
-    project_id: str,
-    request: Request,
-    body: GitUndoIn | None = None,
-    session: Session = Depends(get_session),
+    project_id: str, request: Request, session: Session = Depends(get_session)
 ) -> dict:
-    """The last commit taken back, its changes staged again: the commit HEAD is at now. Where it
-    brought an agent's work in, that work's card says so."""
+    """The last commit taken back, its changes staged again: the commit HEAD is at now."""
     project = _project(session, project_id)
     async with request.app.state.runner.switching(project.root_path):
         if why := _busy(session, project):
             raise HTTPException(409, why)
-        sha = body.sha if body else None
-        head = await _done(git.undo_commit, Path(project.root_path), sha)
-        if sha:
-            _undone_said(request, session, project, sha)
-        return {"head": head}
-
-
-def _undone_said(request: Request, session: Session, project: Project, sha: str) -> None:
-    """The card of the work a commit brought in says it was taken back, in its chat."""
-    found = session.execute(
-        select(Merge, Run)
-        .join(Run, Run.id == Merge.run_id)
-        .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(
-            Conversation.project_id == project.id,
-            Merge.commit["sha"].as_string().startswith(sha),
-        )
-    ).tuples()
-    for merge, run in found.all():
-        merge.commit = {**(merge.commit or {}), "undone": True}
-        session.commit()
-        request.app.state.bus.emit(run.conversation_id, run.id, "merge.updated", merge_out(merge))
+        return {"head": await _done(git.undo_commit, Path(project.root_path))}
 
 
 @router.put("/identity", response_model=GitIdentity, dependencies=[Depends(require_own_origin)])

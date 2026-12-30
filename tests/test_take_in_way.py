@@ -38,7 +38,7 @@ from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import branches, finished, line, worktrees
-from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
+from tests.test_take_in_scenarios import edit, git, lines, needs_git
 from tests.test_take_in_tool import LONG, model_of, result_of
 
 pytestmark = needs_git
@@ -1069,32 +1069,3 @@ def test_a_card_the_user_discarded_while_the_asks_waited_is_told_as_decided(
     answer = result_of(model_of(client), "t")
     assert answer == DECIDED.format(name="Coder", how="discarded"), answer
     assert git(bare, "branch", "--list") == "main"
-
-
-def test_the_commit_that_brought_work_in_is_undone_and_its_card_says_so(
-    make_client, wait_run, project_dir
-):
-    """The chat's Undo is Source control's own: the commit alone, and only while it is the last."""
-    from app import git as project_git
-
-    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
-    model_of(client).by_agent["Lead"] += [take("merge"), text("in")]
-    run_id = said_later(client, cid, "take it in")
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert card(snap)["taken"]["run"] == run_id
-    sha = card(snap)["commit"]["sha"]
-    client.headers["Origin"] = ORIGIN
-    undo = f"/api/projects/{snap['conversation']['project_id']}/git/commit/undo"
-
-    git(project_dir, "commit", "-q", "--allow-empty", "-m", "a later one")
-    said = client.post(undo, json={"sha": sha})
-    assert said.status_code == 422, said.text
-    assert said.json()["detail"] == project_git.A_NEWER_ONE.format(subject="a later one")
-    git(project_dir, "reset", "-q", "--soft", "HEAD~1")
-
-    before = (project_dir / "lines.txt").read_text(encoding="utf-8")
-    assert client.post(undo, json={"sha": sha}).status_code == 200
-    assert git(project_dir, "rev-parse", "HEAD") != sha
-    assert (project_dir / "lines.txt").read_text(encoding="utf-8") == before
-    merge = card(client.get(f"/api/conversations/{cid}").json())
-    assert merge["commit"]["undone"] is True and merge["commit"]["sha"] == sha

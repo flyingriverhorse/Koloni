@@ -2,12 +2,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
-import type { GitStatus, Merge, MergeFile } from '../api/types'
+import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
-import { useScm } from '../git/scm'
 import { useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
-import { putAsk, whereNow, whose } from './cameIn'
+import { outAgain, putAsk, wentIn, whose } from './cameIn'
 
 /** Work that came into the project: one plain line under the answer that brought it in, with Open and Undo. */
 
@@ -73,23 +72,14 @@ const show = (conv: ReturnType<typeof chat>) => {
   return (runId: string) => within(container.querySelector<HTMLElement>(`article[data-run="${runId}"]`)!)
 }
 const line = () => screen.getByRole('group', { name: 'What Coder made' })
-const lastCommit = (sha: string, last_at = '2026-12-29T10:30:00Z') =>
-  useScm.setState({
-    gitOf: useApp.getState().conv!.conversation.project_id,
-    git: { current: { sha, last_at }, branches: [] } as unknown as GitStatus,
-  })
-
-beforeEach(() => {
-  vi.restoreAllMocks()
-  useScm.setState({ git: null, gitOf: null })
-})
+beforeEach(() => void vi.restoreAllMocks())
 
 test('the answer that took the work in ends with where it is and whose - said there alone, once', async () => {
   const openFiles = vi.fn()
   useApp.setState({ openFiles })
   const turn = show(chat([merge()]))
   expect(turn('r2').getByRole('group', { name: 'What Coder made' })).toHaveTextContent(
-    'README.md is in your folder. Coder wrote it: 1 new file, 7 lines.',
+    'README.md went into your folder. Coder wrote it: 1 new file, 7 lines.',
   )
   expect(turn('r1').queryByRole('group', { name: 'What Coder made' })).toBeNull()
   expect(screen.queryByText(/In the project: README\.md/)).toBeNull()
@@ -117,41 +107,22 @@ test("the user's own click: the line is under the request's newest answer when t
   expect(turn('r1').getByRole('group', { name: 'What Coder made' })).toBeInTheDocument()
 })
 
-test('Undo is Source control’s: that commit alone is taken back, a refusal is said, and once undone the line says what is left', async () => {
-  const post = vi.spyOn(api, 'post').mockRejectedValueOnce(new ApiError(409, 'an agent is at work'))
-  const conv = chat([merge()])
-  show(conv)
+test('Undo is of that work alone; refused, the line says why, with Show Changes', async () => {
+  const why = 'Not undone: changes in README.md are not committed yet: commit them or set them aside first'
+  const post = vi.spyOn(api, 'post').mockRejectedValueOnce(new ApiError(409, why))
+  show(chat([merge()]))
   await userEvent.click(within(line()).getByRole('button', { name: 'Undo' }))
-  expect(post).toHaveBeenCalledWith(`/projects/${conv.conversation.project_id}/git/commit/undo`, { sha: SHA })
-  expect(await screen.findByRole('alert')).toHaveTextContent('an agent is at work')
-})
-
-test('undone: the file is still there, and the line says so', () => {
-  show(chat([merge({ commit: { ...merge().commit!, undone: true } })]))
-  expect(line()).toHaveTextContent(
-    "Undone: taken out of the project's history. README.md itself is still in your folder: throw it away under Changes if you do not want it.",
-  )
-  expect(line()).not.toHaveTextContent('README.md is in your folder')
-  expect(within(line()).queryByRole('button', { name: /Undo|Open/ })).toBeNull()
+  expect(post).toHaveBeenCalledWith('/merges/g1/undo')
+  expect(await screen.findByRole('alert')).toHaveTextContent(why)
+  expect(line()).toHaveTextContent('README.md went into your folder')
   expect(within(line()).getByRole('button', { name: 'Show Changes' })).toBeInTheDocument()
 })
 
-test('no Undo once another commit came after it; the last one, by its short id, has it', () => {
-  const conv = chat([merge()])
-  useApp.setState({ conv })
-  lastCommit('fedcba9')
-  const { unmount } = render(<MessageList {...handlers} state={conv} />)
-  expect(within(line()).queryByRole('button', { name: 'Undo' })).toBeNull()
-  expect(line()).toHaveTextContent('ask the Orchestrator to take it back')
-  unmount()
-  // (read before the work came in: the commit under it, not one after it)
-  lastCommit('fedcba9', '2026-12-29T09:00:00Z')
-  const early = render(<MessageList {...handlers} state={conv} />)
-  expect(within(line()).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
-  early.unmount()
-  lastCommit(SHA.slice(0, 7))
-  render(<MessageList {...handlers} state={conv} />)
-  expect(within(line()).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+test('undone: the line says what became of the files, and has no button', () => {
+  show(chat([merge({ commit: { ...merge().commit!, undone: true } })]))
+  expect(line()).toHaveTextContent('Undone: README.md was taken out of your folder again.')
+  expect(line()).not.toHaveTextContent('README.md went into your folder')
+  expect(within(line()).queryByRole('button')).toBeNull()
 })
 
 test('taken back by the Orchestrator since: the line does not say it is there', () => {
@@ -159,7 +130,7 @@ test('taken back by the Orchestrator since: the line does not say it is there', 
   const conv = chat([merge()])
   conv.toolCalls.push(toolCall('g', 'r2', 'git', 'succeeded', '{"action":"revert"}', { result, agent_id: 'lead2' }))
   show(conv)
-  expect(line()).toHaveTextContent('Taken back out since')
+  expect(line()).toHaveTextContent('Undone: README.md was taken out of your folder again.')
   expect(within(line()).queryByRole('button', { name: /Undo|Open/ })).toBeNull()
 })
 
@@ -169,7 +140,7 @@ test('several files: Open lists them, a deleted one is not among them', async ()
   const gone = file('old.md', { kind: 'deleted', additions: 0, deletions: 3 })
   show(chat([merge({ files: [file('a.md'), file('b.md'), gone] })]))
   expect(line()).toHaveTextContent(
-    'The changes to 3 files are in your folder. Coder changed them: 2 new files, 1 deleted file, 14 lines added, 3 lines removed.',
+    'The changes to 3 files went into your folder. Coder changed them: 2 new files, 1 deleted file, 14 lines added, 3 lines removed.',
   )
   await userEvent.click(within(line()).getByRole('button', { name: 'Open' }))
   expect(within(line()).getAllByRole('listitem')).toHaveLength(2)
@@ -181,7 +152,7 @@ test('a pull request, or a merge that brought nothing, is never said to be in th
   const pr = { state: 'pull_request' as const, message: 'm', sha: SHA, url: 'https://x/pull/7' }
   const empty = { state: 'committed' as const, message: 'm', sha: null }
   show(chat([merge({ commit: pr }), merge({ id: 'g2', commit: empty })]))
-  expect(screen.queryByText(/is in your folder/)).toBeNull()
+  expect(screen.queryByText(/went into your folder/)).toBeNull()
 })
 
 test('the words: what is asked, where it is, whose it is - lines not known are left out', () => {
@@ -191,7 +162,10 @@ test('the words: what is asked, where it is, whose it is - lines not known are l
   expect(putAsk([changed, file('b.py')])).toBe('Put 2 files into your folder?')
   expect(putAsk([changed, gone])).toBe('Put the changes to 2 files into your folder?')
   expect(putAsk([gone])).toBe('Delete old.py from your folder?')
-  expect(whereNow([gone])).toBe('old.py is gone from your folder.')
+  expect(outAgain([changed])).toBe('Undone: a.py was put back as it was before.')
+  expect(outAgain([file('a.md'), file('b.md')])).toBe('Undone: 2 files were taken out of your folder again.')
+  expect(outAgain([changed, gone])).toBe('Undone: 2 files were put back as they were before.')
+  expect(wentIn([gone])).toBe('old.py was deleted from your folder.')
   expect(whose([changed], 'Coder')).toBe('Coder changed it: 1 changed file, 3 lines added, 1 line removed.')
   expect(whose([file('x.png', { additions: null, deletions: null })], 'Artist')).toBe('Artist wrote it: 1 new file.')
 })

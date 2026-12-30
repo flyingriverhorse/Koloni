@@ -429,18 +429,22 @@ test that needs your hooks or signed commits does not get them. A command that w
 
 ### Once it is in { #once-it-is-in }
 
-The answer that brought the work in ends with one line, whoever put it in: "README.md is in your folder. Coder wrote it: 1
+The answer that brought the work in ends with one line, whoever put it in: "README.md went into your folder. Coder wrote it: 1
 new file, 7 lines." The agent's window has the line too.
 
 | On the line | What it does |
 |---|---|
-| **Open** | Opens the file in the Workspace. Of several files it lists them first. |
-| **Undo** | Takes the commit back, as **Undo this commit** does in [Source Control](source-control.md). **The files stay in your folder**, under Changes: throw them away there if you do not want them. The line then says so. Of work that was [put in uncommitted](#put-in-uncommitted) it gives every file back as it was. |
+| **Open** | Opens the file in the Workspace, as it is now. Of several files it lists them first. |
+| **Undo** | Takes that work out again: a new file goes from your folder, a changed one is as it was before. The line then says so: "Undone: README.md was taken out of your folder again." |
 | **Details** | Who put it in, and the commit. |
 
-**Undo** is there while that commit is the last one. It is refused while an agent works in the project, and for a commit
-that is already on GitHub. In both cases, and to have the file itself gone in one step, say "take that back": the
-Orchestrator reverts the commit.
+**Undo** makes a commit of its own that reverts that one, so your history keeps both and nothing is lost. It works after
+later commits too, and your other files that are not committed stay as they are. Work that was
+[put in uncommitted](#put-in-uncommitted) is in no commit: there every file is given back as it was, and the card waits again.
+
+Nothing at all is changed, and the line says why, with **Show Changes**, where you have changes in one of those files that are
+not committed yet, where a file is ticked for a commit, or where the same place was changed again since. Commit your changes
+first, or ask the Orchestrator to take the work back by hand.
 
 ## Kept cards: work with no branch { #taking-work-in }
 

@@ -112,8 +112,8 @@ When the Coder is done, a card comes in the chat: **Put README.md into your fold
 - **Throw it away** deletes it.
 - Or write what should be different, and the Orchestrator sends the Coder on.
 
-Your first piece of work is done. The answer ends with where it is: "README.md is in your folder. Coder wrote it: 1 new
-file, 7 lines.", with **Open**. Changed your mind? Say "take that back", and the Orchestrator takes it out of your folder.
+Your first piece of work is done. The answer ends with what came of it: "README.md went into your folder. Coder wrote it: 1
+new file, 7 lines.", with **Open**. Changed your mind? **Undo** takes it out of your folder again.
 
 ??? note "If no such card comes"
 

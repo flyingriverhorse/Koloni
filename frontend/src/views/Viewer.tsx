@@ -81,7 +81,7 @@ function useText(props: ViewerProps, mode: Mode) {
     if (mode === 'changes') return { lines: diff.lines, unsure: false }
     // (not on disk yet: only the change itself has its text)
     if (ahead(change)) return { lines: diff.entire ? asWritten(diff.lines, edited) : null, unsure: false }
-    if (file === null || file === 'failed' || file.text === null) return { lines: null, unsure: false }
+    if (file === null || typeof file === 'string' || file.text === null) return { lines: null, unsure: false }
     return wholeFile(file.text, stands ? diff.lines : null)
   }, [mode, change, edited, stands, diff.lines, diff.entire, file])
   const { lines, unsure } = seen
@@ -296,6 +296,7 @@ function NoText({ viewer, read, failed }: { viewer: ViewerProps; read: Text['fil
   if (ahead(viewer.change)) return failed ? <Said>Too large to show whole: see its changes.</Said> : null
   if (read === null) return null
   // (a file outside the project is not read here: only a change to it is shown)
+  if (read === 'gone') return <Said>This file is not there any more: it was deleted, moved or renamed.</Said>
   if (read === 'failed') return <Said>It could not be read.</Said>
   // (a .pptx, a picture)
   if (read.binary) return <Instead viewer={viewer}>Not text: there is no code to show.</Instead>

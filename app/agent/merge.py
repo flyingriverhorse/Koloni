@@ -1336,6 +1336,14 @@ def landed(session, run_id: str) -> str | None:
         return None
     # (what was found there beside an agent in its own copy is said apart: `told_changes.BESIDE`)
     changes, beside = apart(changes)
+    back = {
+        one["path"]
+        for merge in merges
+        if (merge.commit or {}).get("undone")
+        for one in merge.files
+        if one["state"] == "applied"
+    }
+    merges = [merge for merge in merges if not (merge.commit or {}).get("undone")]
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
     went = _with_branches(session, went, changes, merges)
     unknown = request_kept.as_on_disk(session, run_id, _went_in(beside))
@@ -1372,9 +1380,9 @@ def landed(session, run_id: str) -> str | None:
     said += _cut_off_said(session, run_id, merges)
     if said:
         return " ".join(said)
-    was_in = {change.path for change in changes if change.status == "reverted"} | recorded
-    if back := sorted(was_in - set(went)):  # (taken in, then changed back: none of it stands)
-        return f"Nothing of this answer is in the project now: {_named(back)} changed back."
+    was_in = {change.path for change in changes if change.status == "reverted"} | recorded | back
+    if gone := sorted(was_in - set(went)):  # (taken in, then changed back: none of it stands)
+        return f"Nothing of this answer is in the project now: {_named(gone)} changed back."
     if _ran_in_project(session, run_id):
         return "No file change on record reached the project, but commands ran in it."
     return "Nothing reached the project."

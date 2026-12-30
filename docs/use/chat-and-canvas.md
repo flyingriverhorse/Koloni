@@ -149,8 +149,8 @@ on screen. Desktop notices are switched on in Settings › When you're asked.
 - **A finished agent's work** waits on its card: "Put README.md into your folder?" **Look at it** shows its files,
   each with its diff; **Put it in** brings them into your folder; **Throw it away** deletes them
   ([A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card)).
-- **Work that came in** is said at the end of the answer that brought it, by the Orchestrator or by you: "README.md is in
-  your folder. Coder wrote it: 1 new file, 7 lines.", with **Open** and **Undo**
+- **Work that came in** is said at the end of the answer that brought it, by the Orchestrator or by you: "README.md went
+  into your folder. Coder wrote it: 1 new file, 7 lines.", with **Open** and **Undo**
   ([what Undo does](workspace.md#once-it-is-in)).
 - **While agents work**, one line over the chat says so: "3 agents at work · 1 waits for you · ≈ 0.40 USD"
   ([The line over the chat](talk-while-agents-work.md#the-line-over-the-chat)).
@@ -208,10 +208,10 @@ sentence under the report names it.
 
 ### Taking work back
 
-KOLONİ has no Undo button for an answer. Taking work back is git's:
+There is no Undo for a whole answer. Taking work back is git's:
 
-- **Work an agent did** is one commit once it is merged. Say "take that back": the Orchestrator reverts that commit with
-  its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
+- **Work an agent did** is one commit once it is in. Press **Undo** on [its line](workspace.md#once-it-is-in), or say "take
+  that back": the Orchestrator reverts that commit with its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
 - **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Open the file in
   the [Workspace](workspace.md#a-file): **Put it back as it was**, under **More** (without git, over its lines), does so unless it was
   edited since.

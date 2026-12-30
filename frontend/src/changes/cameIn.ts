@@ -50,14 +50,19 @@ export function putAsk(files: Files): string {
   return `Put ${files.some(file => file.kind === 'deleted') ? `the changes to ${what}` : what} into your folder?`
 }
 
-/** Where it is now: "README.md is in your folder." */
-export function whereNow(files: Files): string {
+/** What came of it, in words that stay true whatever becomes of the file later: "README.md went into your folder." */
+export function wentIn(files: Files): string {
   const what = files.length === 1 ? files[0].path : count(files.length, 'file')
-  const is = files.length === 1 ? 'is' : 'are'
-  if (gone(files)) return `${what} ${is} gone from your folder.`
-  return files.some(file => file.kind === 'deleted')
-    ? `The changes to ${what} are in your folder.`
-    : `${what} ${is} in your folder.`
+  if (gone(files)) return `${what} ${files.length === 1 ? 'was' : 'were'} deleted from your folder.`
+  return `${files.some(file => file.kind === 'deleted') ? `The changes to ${what}` : what} went into your folder.`
+}
+
+/** Once undone: "Undone: README.md was taken out of your folder again." */
+export function outAgain(files: Files): string {
+  const what = files.length === 1 ? files[0].path : count(files.length, 'file')
+  const [was, it] = files.length === 1 ? ['was', 'it was'] : ['were', 'they were']
+  const made = files.every(file => file.kind === 'new')
+  return `Undone: ${what} ${was} ${made ? 'taken out of your folder again' : `put back as ${it} before`}.`
 }
 
 /** "7 lines", "3 lines added, 1 removed"; null where a file's are not known. */

@@ -1,7 +1,7 @@
 """A waiting branch's work put into the user's folder on top of what they have not committed, with
 no commit (K48), and its Undo - `OnTopMixin`, of `AgentRunner`. The files are `git.put_on_top`'s;
 the card is any branch card's, decided by the same step (`_merge_waiting`): its button, or take_in
-with way uncommitted."""
+with way uncommitted. And the Undo of work that was committed: git's revert of that commit."""
 
 import asyncio
 import logging
@@ -38,7 +38,19 @@ REPLACED = (
     "was there before is kept for Undo"
 )
 NOT_PUT_IN = "this work is not in your folder uncommitted: there is nothing to undo"
+NOTHING_IN = "this work is not in your folder by a commit: there is nothing to undo"
 BRANCH_GONE = "its branch {branch} is gone, so Undo would lose this work: nothing was taken back"
+
+
+def _whose(session, merge: Merge) -> tuple[Ctx, str]:
+    """The agent a card is of, in its project's folder; and that project."""
+    run = session.get_one(Run, merge.run_id)
+    conversation = session.get_one(Conversation, run.conversation_id)
+    project = session.get_one(Project, conversation.project_id)
+    agent = session.get_one(Agent, merge.agent_id)
+    root = str(Path(project.root_path))
+    ctx = Ctx(run.id, conversation.id, root, agent.id, agent.role_name, (), agent.depth)
+    return ctx, project.id
 
 
 def folder_of(runtime: Path, merge_id: str) -> Path:
@@ -299,17 +311,44 @@ class OnTopMixin:
         if as_it_was and merge_id not in self._deciding and fresh != state:
             self._shown_again(ctx, merge_id, None, fresh)
 
-    async def undo_put_in(self: "AgentRunner", merge_id: str) -> None:
-        """The user's Undo of a card's work put in with no commit: each file as it was before, only
+    async def undo_work(self: "AgentRunner", merge_id: str) -> None:
+        """The user's Undo of a card's work. Put in with no commit: each file as it was before, only
         where every one is still as it was put in (`git.take_off`), and the card waits again - its
-        branch still holds the work. `git.Refused` with why, nothing changed."""
+        branch still holds the work. Committed: one commit that reverts that one (`_reverted`).
+        `git.Refused` with why, nothing changed."""
         if merge_id in self._deciding:
             raise git.Refused("this card is being decided right now")
         self._deciding.add(merge_id)
         try:
-            await to_its_end(self._undone(merge_id))
+            with self._factory() as session:
+                made = (session.get_one(Merge, merge_id).commit or {}).get("state") == "committed"
+            await to_its_end(self._reverted(merge_id) if made else self._undone(merge_id))
         finally:
             self._deciding.discard(merge_id)
+
+    async def _reverted(self: "AgentRunner", merge_id: str) -> None:
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            step = dict(merge.commit or {})
+            if not step.get("sha") or step.get("undone"):
+                raise git.Refused(NOTHING_IN)
+            ctx, _project_id = _whose(session, merge)
+            paths = {one["path"] for one in merge.files if one["state"] == "applied"}
+        root, no_hooks = Path(ctx.folder), self.settings.runtime_root / "no-hooks"
+        # (the lock of the git actions, then the way in)
+        async with self.switching(ctx.folder), self._way_in(root):
+            async with self._looks_held(root):
+                try:
+                    await asyncio.to_thread(git.revert, root, step["sha"], no_hooks, merges=True)
+                except git.Refused as exc:
+                    raise git.Refused(f"Not undone: {exc}") from None
+            await self._seen_by_watchers(ctx, paths)
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            merge.commit = {**step, "undone": True}
+            session.commit()
+            payload = merge_out(merge)
+        self._kept_said(ctx, [("merge.updated", payload)])
 
     async def _undone(self: "AgentRunner", merge_id: str) -> None:
         with self._factory() as session:
@@ -317,14 +356,8 @@ class OnTopMixin:
             step, state = dict(merge.commit or {}), dict(merge.branch or {})
             if merge.status != "applied" or step.get("state") != PUT_IN:
                 raise git.Refused(NOT_PUT_IN)
-            run = session.get_one(Run, merge.run_id)
-            conversation = session.get_one(Conversation, run.conversation_id)
-            project_id = conversation.project_id
-            root = Path(session.get_one(Project, project_id).root_path)
-            agent = session.get_one(Agent, merge.agent_id)
-            ctx = Ctx(
-                run.id, conversation.id, str(root), agent.id, agent.role_name, (), agent.depth
-            )
+            ctx, project_id = _whose(session, merge)
+        root = Path(ctx.folder)
         branch, tip = str(state.get("name")), str(state.get("tip"))
         async with self._way_in(root):
             if (await asyncio.to_thread(git.branch_tip, root, branch))[0] is None:

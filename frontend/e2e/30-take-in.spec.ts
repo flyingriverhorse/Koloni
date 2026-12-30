@@ -61,11 +61,11 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
     .toBe(text(NUMBERS.map(line => ({ two: 'TWO-agent', six: 'SIX-user' })[line] ?? line)))
   expect(readFileSync(path.join(root, 'test_lines.py'), 'utf8')).toContain("assert 'TWO-agent' in said")
 
-  // The answer ends with where the work is. Undo takes its commit back, and the line says that the files stay.
+  // The answer ends with where the work is. Undo makes a commit that reverts it: the files are as they were before.
   const line = chat.getByRole('group', { name: 'What Coder made' })
-  await expect(line).toContainText('2 files are in your folder. Coder changed them: 1 new file, 1 changed file')
+  await expect(line).toContainText('2 files went into your folder. Coder changed them: 1 new file, 1 changed file')
   await line.getByRole('button', { name: 'Undo' }).click()
-  await expect(line).toContainText("Undone: taken out of the project's history.", { timeout: 15_000 })
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: root, encoding: 'utf8' }).trim()).toBe('mine')
-  expect(readFileSync(path.join(root, 'test_lines.py'), 'utf8')).toContain('TWO-agent')
+  await expect(line).toContainText('Undone: 2 files were put back as they were before.', { timeout: 15_000 })
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: root, encoding: 'utf8' }).trim()).toMatch(/^Revert "/)
+  expect(readFileSync(path.join(root, 'lines.txt'), 'utf8')).not.toContain('TWO-agent')
 })

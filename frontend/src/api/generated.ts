@@ -2271,8 +2271,9 @@ export interface paths {
         put?: never;
         /**
          * Undo
-         * @description Take work put in with no commit back out: every file as it was before, only where each is
-         *     still as it was put in; else 409, naming the one that is not.
+         * @description Take work back out of the folder. Put in with no commit: every file as it was before, only
+         *     where each is still as it was put in. Committed: by a commit that reverts that one. Else 409,
+         *     saying why, nothing changed.
          */
         post: operations["undo_api_merges__merge_id__undo_post"];
         delete?: never;
@@ -3244,8 +3245,7 @@ export interface paths {
         put?: never;
         /**
          * Git Commit Undo
-         * @description The last commit taken back, its changes staged again: the commit HEAD is at now. Where it
-         *     brought an agent's work in, that work's card says so.
+         * @description The last commit taken back, its changes staged again: the commit HEAD is at now.
          */
         post: operations["git_commit_undo_api_projects__project_id__git_commit_undo_post"];
         delete?: never;
@@ -7711,15 +7711,6 @@ export interface components {
             /** To */
             to?: string | null;
         };
-        /**
-         * GitUndoIn
-         * @description Take the last commit back. `sha`: the one the user was shown; refused where another one is
-         *     the last by now.
-         */
-        GitUndoIn: {
-            /** Sha */
-            sha: string;
-        };
         /** GitWorktreeOut */
         GitWorktreeOut: {
             /** Branch */
@@ -8967,7 +8958,7 @@ export interface components {
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
          *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
          *     "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
-         *     card offers Undo (`POST /api/merges/{id}/undo`). `undone`: the user took that commit back.
+         *     card offers Undo (`POST /api/merges/{id}/undo`). `undone`: so was a commit, by its revert.
          */
         MergeCommitOut: {
             /** Asks */
@@ -17358,11 +17349,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["GitUndoIn"] | null;
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
