@@ -197,11 +197,9 @@ test('N11: the Orchestrator’s kept copy says “Orchestrator” on its card as
   render(<Shown />)
   // (Not among what finished, as an older server or a plain chat has it: its card is drawn here.)
   await screen.findByText('No agent finished in the last 7 days.')
-  await userEvent.click(screen.getByRole('button', { name: 'Ready to take in: Finished work' }))
-  const row = screen.getByRole('group', { name: 'Ready to take in: Finished work · by Orchestrator · “Fix the login”' })
-  expect(
-    within(row).getByText("Orchestrator's changes did not reach the project — take in what it had changed? · 1 file"),
-  ).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ready to put in: Finished work' }))
+  const row = screen.getByRole('group', { name: 'Ready to put in: Finished work · by Orchestrator · “Fix the login”' })
+  expect(within(row).getByText('Put a.txt into your folder?')).toBeInTheDocument()
   expect(row).not.toHaveTextContent(/Lead/)
 })
 
@@ -231,19 +229,19 @@ test('work on its branch that waits: one card, above, with its task and its repo
   )
   const list = await screen.findByRole('region', { name: 'Finished' })
   expect(screen.getByRole('button', { name: 'Work' })).toHaveAccessibleDescription('1 waiting')
-  const card = screen.getByRole('group', { name: 'Ready to take in: Finished work · by Coder 2 · “Fix the login”' })
+  const card = screen.getByRole('group', { name: 'Ready to put in: Finished work · by Coder 2 · “Fix the login”' })
   expect(within(card).getByRole('heading', { name: 'Task coder' })).toBeInTheDocument()
   expect((await within(card).findByText('Done')).tagName).toBe('STRONG')
   expect(within(card).getByText('The Orchestrator may take it in too.')).toBeInTheDocument()
   expect(within(list).queryByRole('listitem', { name: 'Coder 2: Task coder' })).toBeNull()
-  expect(screen.getAllByRole('button', { name: 'Merge' })).toHaveLength(1)
-  await userEvent.click(within(card).getByRole('button', { name: 'Merge' }))
+  expect(screen.getAllByRole('button', { name: 'Put it in' })).toHaveLength(1)
+  await userEvent.click(within(card).getByRole('button', { name: 'Put it in' }))
   expect(decideMerge).toHaveBeenCalledWith('g', 'approve', {})
   // Taken in: where it is, from its record, and its row under Finished, closed, with nothing to merge.
   expect(await screen.findByText('Task coder: in the project now.')).toBeInTheDocument()
   const row = within(list).getByRole('listitem', { name: 'Coder 2: Task coder' })
   await userEvent.click(within(row).getByRole('button', { name: /in the project$/, expanded: false }))
-  expect(within(row).queryByRole('button', { name: /Merge|Discard/ })).toBeNull()
+  expect(within(row).queryByRole('button', { name: /Put it in|Throw it away/ })).toBeNull()
 })
 
 test('a finished row opens to its report, how it went in and its files; five, then Show all', async () => {
@@ -465,18 +463,18 @@ test('while its chat is at work, work on its branch does not stop you: only unde
   expect(screen.getByText('Nothing waits for you')).toBeInTheDocument()
   expect(screen.getByText('And 2 more on their branches, in their chats.')).toBeInTheDocument()
   await userEvent.click(within(row).getByRole('button', { name: /on its branch$/, expanded: false }))
-  expect(within(row).getByRole('button', { name: 'Merge' })).toBeInTheDocument()
+  expect(within(row).getByRole('button', { name: 'Put it in' })).toBeInTheDocument()
   // Its files moved between the press and the release: nothing goes in, and it is said.
   const decideMerge = vi.fn(async () => {})
   const moved = merge({ files: [{ ...merge().files[0], additions: 40 }] })
   useApp.setState({ decideMerge })
-  fireEvent.pointerDown(within(row).getByRole('button', { name: 'Merge' }))
+  fireEvent.pointerDown(within(row).getByRole('button', { name: 'Put it in' }))
   act(() =>
     useApp.setState({
       readyChats: { x: { ...chat, merges: [moved], runs: [run('rx', 'running', { conversation_id: 'x' })] } },
     }),
   )
-  fireEvent.click(within(row).getByRole('button', { name: 'Merge' }))
+  fireEvent.click(within(row).getByRole('button', { name: 'Put it in' }))
   expect(decideMerge).not.toHaveBeenCalled()
   expect(screen.getByRole('alert')).toHaveTextContent('The card changed while you were pressing: nothing was done.')
   // Its answer over and no agent at work: it waits for you.
@@ -486,9 +484,9 @@ test('while its chat is at work, work on its branch does not stop you: only unde
     }),
   )
   expect(
-    screen.getByRole('group', { name: 'Ready to take in: Finished work · by Coder 2 · “Fix the login”' }),
+    screen.getByRole('group', { name: 'Ready to put in: Finished work · by Coder 2 · “Fix the login”' }),
   ).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: 'Merge' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Put it in' })).toHaveLength(1)
 })
 
 test('an Orchestrator’s own work: its answer’s last words, and its chat - it has no window', async () => {

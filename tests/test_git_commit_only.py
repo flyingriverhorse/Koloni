@@ -81,6 +81,73 @@ def test_a_file_an_agent_staged_itself_is_not_in_kolonis_commit_and_stays_staged
     )
 
 
+def test_what_git_ignores_there_is_left_out_and_the_rest_committed(copy, no_hooks):
+    """Seen live (29 Dec 2026): a branch's own new rule for its server's key refused the whole."""
+    (copy.root / ".gitignore").write_text("gizli/\n*.key\na.txt\n")
+    (copy.root / "gizli").mkdir()
+    (copy.root / "gizli/anahtar.bin").write_bytes(b"\0key")
+    (copy.root / "server.key").write_text("key\n")
+    (copy.root / "a.txt").write_text("one\nTWO\n")  # (tracked: the rule is not for it)
+    (copy.root / "gone.txt").unlink()
+    paths = [".gitignore", "a.txt", "gizli/anahtar.bin", "gone.txt", "server.key"]
+    assert git.commit_branch(copy.root, copy.branch, paths, "m", no_hooks)
+    assert in_head(copy) == {".gitignore", "a.txt", "gone.txt"}
+    assert (copy.root / "gizli/anahtar.bin").read_bytes() == b"\0key"
+    assert staged(copy) == set()
+    # Only such files changed: nothing to commit, as where nothing did
+    (copy.root / "server.key").write_text("another\n")
+    assert not git.commit_branch(copy.root, copy.branch, paths, "m", no_hooks)
+
+
+def test_a_file_its_agent_untracked_and_ignores_is_not_added_again(copy, no_hooks):
+    (copy.root / ".gitignore").write_text("a.txt\n")
+    run(copy.root, "rm", "-q", "--cached", "a.txt")
+    (copy.root / "a.txt").write_text("a key now\n")
+    assert git.commit_branch(copy.root, copy.branch, [".gitignore", "a.txt"], "m", no_hooks)
+    # (that git stops tracking it is committed, never what it holds)
+    assert in_head(copy) == {".gitignore", "a.txt"} and staged(copy) == set()
+    assert "a.txt" not in names(copy, "ls-tree", "-r", "--name-only", "HEAD")
+    assert (copy.root / "a.txt").read_text() == "a key now\n"
+    assert "a key now" not in said(copy, "log", "-p")
+
+
+def test_an_untracked_file_is_not_added_again_beside_what_else_is_staged(copy, no_hooks):
+    (copy.root / ".gitignore").write_text("a.txt\n")
+    run(copy.root, "rm", "-q", "--cached", "a.txt")
+    (copy.root / "a.txt").write_text("a key now\n")
+    agent_stages_a_stranger(copy)
+    assert git.commit_branch(copy.root, copy.branch, [".gitignore", "a.txt"], "m", no_hooks)
+    assert in_head(copy) == {".gitignore"} and staged(copy) == {"a.txt", "stranger.txt"}
+    # Nothing else of the job's: no commit, and no error
+    assert not git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
+    assert "a key now" not in said(copy, "log", "-p")
+
+
+def test_a_tracked_file_under_a_folder_the_branch_ignores_now_is_committed(copy, no_hooks):
+    """`git add -A` refuses such a file, changed or gone, and everything given with it."""
+    (copy.root / "conf").mkdir()
+    for name in ("changed", "gone", "same"):
+        (copy.root / f"conf/{name}.json").write_text("1\n")
+    run(copy.root, "add", "conf")
+    run(copy.root, "commit", "-qm", "conf")
+    (copy.root / ".gitignore").write_text("conf/\n")
+    (copy.root / "conf/changed.json").write_text("2\n")
+    (copy.root / "conf/gone.json").unlink()
+    (copy.root / "conf/new.key").write_text("a key\n")
+    paths = [".gitignore", "conf/changed.json", "conf/gone.json", "conf/new.key"]
+    assert git.commit_branch(copy.root, copy.branch, paths, "m", no_hooks)
+    assert in_head(copy) == {".gitignore", "conf/changed.json", "conf/gone.json"}
+    assert names(copy, "ls-files", "conf") == {"conf/changed.json", "conf/same.json"}
+    assert staged(copy) == set() and (copy.root / "conf/new.key").exists()
+
+
+@pytest.mark.parametrize("name", ['say "x".key', "a\tb.key", "a\nb.key", ":x.key", "ü.key"])
+def test_an_odd_name_git_ignores_is_known_for_ignored(copy, name):
+    """Asked by name alone, on disk or not: Windows has none of the first four."""
+    (copy.root / ".gitignore").write_text("*.key\n")
+    assert git.ignored(copy.root, ["a.txt", name, "b.key"]) == {name, "b.key"}
+
+
 def test_nothing_of_its_files_changed_is_no_commit_whatever_else_is_staged(copy, no_hooks):
     before = run(copy.root, "rev-parse", "HEAD")
     agent_stages_a_stranger(copy)

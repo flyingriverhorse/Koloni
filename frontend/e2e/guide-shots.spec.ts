@@ -1045,7 +1045,7 @@ const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat', exact: t
 const mergeCards = (page: Page) =>
   chatOf(page)
     .locator('.cmd-approval')
-    .filter({ hasText: /Merge koloni\// })
+    .filter({ hasText: /into your folder\?/ })
 
 test('the permission level’s menu', async ({ page }) => {
   await openChat(page)
@@ -1098,7 +1098,7 @@ test('a first piece of work: the README’s card, its diff open', async ({ page 
       'It waits on its card for you to look at.',
     )
     const card = mergeCards(page)
-    await card.locator('summary', { hasText: 'README.md' }).click()
+    await card.getByRole('button', { name: 'Look at it' }).click()
     await expect(card.getByText('python shop.py')).toBeVisible()
     await page.getByRole('tab', { name: 'Canvas', exact: true }).click()
     await card.evaluate(el => el.scrollIntoView({ block: 'end' }))
@@ -1149,6 +1149,7 @@ test('a branch’s card', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1300 })
     await say(page, 'Add discount codes to the cart, with a test. I want to look first.', 'The work waits on its card.')
     const card = mergeCards(page)
+    await card.getByRole('button', { name: 'Look at it' }).click()
     await card.locator('summary', { hasText: 'test_cart.py' }).click()
     await expect(card.getByText('test_a_discount_code')).toBeVisible()
     await picture(card, 'branch-card')

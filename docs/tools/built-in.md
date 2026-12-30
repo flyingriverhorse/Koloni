@@ -263,7 +263,7 @@ A search a CLI answered names that CLI. Copilot does not search here.
 
 ## The Orchestrator's own tools { #the-orchestrators-own-tools }
 
-The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * open agents or take their work in: they go
+The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * are about agents it opens: they go
 where it may open none ([Open sub-agents](#the-switches)).
 
 | Tool | What it does |
@@ -276,6 +276,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows the steps of a job and tells the Orchestrator how many are done and which went back to waiting |
+| **mark_findings** * | Says what became of what an agent found: mended, or left and why. You see it [beside each finding](../use/chat-and-canvas.md#what-an-agent-found) |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **try_ways** * | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
 | **open_folder** | In a chat with no folder, in answer to your own message: makes or opens a folder and [goes on there](../use/chat-and-canvas.md#a-folder-by-asking) |

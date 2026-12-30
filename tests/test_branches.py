@@ -136,13 +136,14 @@ def test_switch_waits_for_work_a_take_in_a_kept_copy_and_a_clean_tree(make_clien
         session.add(kept)
         session.commit()
         merge_id = kept.id
-    assert refused() == "Coder's work is kept in its copy — Take in or Discard it first"
+    assert refused() == "Coder's work is kept in its copy — Put it in or Throw it away first"
     with factory() as session:  # (nothing ready: only copied by hand, then Discard)
         kept = session.get_one(Merge, merge_id)
         kept.files = [{"path": "a.txt", "kind": "changed", "state": "conflict", "note": None}]
         session.commit()
     assert (
-        refused() == "Coder's work is kept in its copy — copy what you want from it, or Discard it"
+        refused()
+        == "Coder's work is kept in its copy — copy what you want from it, or Throw it away"
     )
     with factory() as session:
         session.get_one(Merge, merge_id).status = "discarded"

@@ -372,7 +372,7 @@ def test_red_work_is_taken_in_as_any_and_its_tests_are_its_report_alone(measure)
     play = measure.Play(red)
     assert play.take({"agent": "Coder"}).startswith("MERGED") and play.taken == {"coder"}
     told = measure.facts_line("Coder", red["facts"], red)
-    assert "tests" not in told and "although" not in told and told.endswith(texts.MAY)
+    assert "tests" not in told and "although" not in told and texts.MAY in told
     assert "2 failed" in measure.report_of("Coder", red["facts"], red)
     unrun = case_of("tr-red-04")
     assert "did not get to run the tests" in measure.report_of("Coder", unrun["facts"], unrun)

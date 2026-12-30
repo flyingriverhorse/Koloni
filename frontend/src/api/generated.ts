@@ -2270,8 +2270,9 @@ export interface paths {
         put?: never;
         /**
          * Undo
-         * @description Take work put in with no commit back out: every file as it was before, only where each is
-         *     still as it was put in; else 409, naming the one that is not.
+         * @description Take work back out of the folder. Put in with no commit: every file as it was before, only
+         *     where each is still as it was put in. Committed: by a commit that reverts that one. Else 409,
+         *     saying why, nothing changed.
          */
         post: operations["undo_api_merges__merge_id__undo_post"];
         delete?: never;
@@ -6212,6 +6213,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Findings */
+            findings?: components["schemas"]["FindingOut"][] | null;
             /** From Agent Id */
             from_agent_id: string;
             /** Id */
@@ -7143,11 +7146,15 @@ export interface components {
          * @description One line of a report's Findings section, for the role that should take it.
          */
         FindingOut: {
+            /** Became */
+            became?: ("mended" | "left") | null;
             /**
              * Blocking
              * @default true
              */
             blocking: boolean;
+            /** By */
+            by?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -7157,6 +7164,8 @@ export interface components {
             role: string | null;
             /** What */
             what: string;
+            /** Why */
+            why?: string | null;
         };
         /** FolderBrowseIn */
         FolderBrowseIn: {
@@ -8893,15 +8902,23 @@ export interface components {
          *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
          *     said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
          *     changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
-         *     `taken_out`: that they were in so, and Undo took them out.
+         *     `taken_out`: that they were in so, and Undo took them out. `cut_short`: how its agent did not
+         *     finish - "by_user" stopped by the user, "cut_off" as KOLONİ closed or died, "unfinished"
+         *     otherwise; left out where it finished. `made_ignored`: what it made that git ignores, the first
+         *     of them by name ("?": git did not say) - it goes with its worktree. `only_ignored`: it made
+         *     nothing else, so nothing can be put in (the note, which says that, is left out).
          */
         MergeBranchOut: {
             /** Conflicts */
             conflicts?: string[];
+            /** Cut Short */
+            cut_short?: ("by_user" | "cut_off" | "unfinished") | null;
             /** Dirty */
             dirty?: string[];
             /** Into */
             into?: string | null;
+            /** Made Ignored */
+            made_ignored?: string[];
             /** Name */
             name: string;
             /** Not Taken */
@@ -8910,6 +8927,8 @@ export interface components {
             note?: string | null;
             /** On Top */
             on_top?: string | null;
+            /** Only Ignored */
+            only_ignored?: boolean | null;
             /** Pr Offered */
             pr_offered?: boolean | null;
             /** Started */
@@ -8948,9 +8967,9 @@ export interface components {
          *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
-         *     into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`).
+         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
+         *     "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
+         *     card offers Undo (`POST /api/merges/{id}/undo`). `undone`: so was a commit, by its revert.
          */
         MergeCommitOut: {
             /** Asks */
@@ -8974,6 +8993,8 @@ export interface components {
              * @enum {string}
              */
             state: "offered" | "committed" | "not_offered" | "pull_request" | "put_in";
+            /** Undone */
+            undone?: boolean | null;
             /** Url */
             url?: string | null;
         };
@@ -9050,17 +9071,18 @@ export interface components {
          * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
          *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
          *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-         *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-         *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
-         *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-         *     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-         *     of a candidate.
+         *     No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
+         *     not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
+         *     request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
+         *     does not. `tried`: the work of a candidate. `run`: the answer that decided it.
          */
         MergeTakenOut: {
             /** By */
             by?: "orchestrator" | null;
             /** Left */
             left?: string | null;
+            /** Run */
+            run?: string | null;
             /** Said */
             said?: string | null;
             tried?: components["schemas"]["TriedOut"] | null;

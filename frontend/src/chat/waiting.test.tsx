@@ -201,7 +201,7 @@ test('each is answered at its own card; a question no longer asked cannot be ans
   expect(within(card('clash').getByRole('group', { name: 'Copy by hand' })).getByText('config/app.yaml')).toBeVisible()
   await userEvent.click(card('ready').getByRole('button', { name: 'Take in' }))
   expect(on.onAnswer).toHaveBeenCalledWith('ready', 'Take in')
-  expect(card('kept').getByRole('button', { name: 'Take in' })).toBeInTheDocument()
+  expect(card('kept').getByRole('button', { name: 'Put it in' })).toBeInTheDocument()
   expect(card('kept').getByText(/kept in/)).toBeInTheDocument()
 })
 

@@ -1,5 +1,5 @@
 // Settings › Your data, 27 Dec 2026: Delete old backups, on the real server and real files of this run's own runtime
-// folder (its start made one backup, which stays); and Discard all's question, the kept copies told by the test.
+// folder (its start made one backup, which stays); and Throw all away's question, the kept copies told by the test.
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
@@ -20,7 +20,7 @@ const kept = Array.from({ length: 4 }, (_, i) => ({
 }))
 
 for (const theme of ['light', 'dark'] as const)
-  test(`in the ${theme} theme: the old backups go after one question, the newest and what is not KOLONİ's stay; Discard all asks`, async ({
+  test(`in the ${theme} theme: the old backups go after one question, the newest and what is not KOLONİ's stay; Throw all away asks`, async ({
     page,
   }) => {
     rmSync(path.join(BACKUPS, SINCE), { force: true }) // (of a run before this one that failed)
@@ -65,7 +65,7 @@ for (const theme of ['light', 'dark'] as const)
     expect(existsSync(path.join(BACKUPS, THEIRS))).toBe(true)
 
     const copies = page.getByRole('region', { name: 'Kept copies' })
-    await copies.getByRole('button', { name: 'Discard all' }).click()
+    await copies.getByRole('button', { name: 'Throw all away' }).click()
     await expect(copies.getByRole('alertdialog')).toContainText('Delete all 4 copies for good?')
     await expect(copies.getByRole('button', { name: 'Keep them' })).toBeFocused()
     expect((await copies.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
@@ -76,5 +76,5 @@ for (const theme of ['light', 'dark'] as const)
     if (process.env.KOLONI_SHOTS) await shot(page, `copies-ask-390-${theme}`)
     // (Cards that are none any more on the server: nothing is deleted, nothing failed.)
     await copies.getByRole('button', { name: 'Delete them' }).click()
-    await expect(copies.getByRole('status')).toContainText('0 copies discarded.')
+    await expect(copies.getByRole('status')).toContainText('0 copies deleted.')
   })

@@ -58,6 +58,18 @@ class AddedOut(BaseModel):
     after: str
 
 
+class FindingOut(BaseModel):
+    """One line of a report's Findings section, for the role that should take it."""
+
+    what: str
+    kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
+    role: str | None  # an existing role's name, as it spells it; None: none was named or known
+    blocking: bool = True  # False: a suggestion, which sends no work back
+    became: Literal["mended", "left"] | None = None  # the Orchestrator's word (mark_findings)
+    by: str | None = None  # who mended it, by name
+    why: str | None = None  # why it is left
+
+
 class ChannelMessageOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -71,4 +83,5 @@ class ChannelMessageOut(BaseModel):
     record: str | None = None
     # What of `content` is KOLONİ's, not the agent's; None: not on record.
     koloni_added: AddedOut | None = None
+    findings: list[FindingOut] | None = None  # what this look found; null: it said nothing of it
     created_at: datetime

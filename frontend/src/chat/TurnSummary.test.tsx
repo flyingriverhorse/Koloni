@@ -74,7 +74,7 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
   // The plain answer before it has nothing under it: it opened nobody, changed nothing.
   const line = screen.getByRole('region', { name: WORK })
   expect(screen.getAllByRole('region', { name: WORK })).toHaveLength(1)
-  expect(within(line).getByText('1 agent · 2 files changed · changes to take in or discard')).toBeInTheDocument()
+  expect(within(line).getByText('1 agent · 2 files changed · changes to put in or throw away')).toBeInTheDocument()
   expect(line.querySelector('table')).toBeNull()
   // Nothing is read for a cost until it is asked for: no request per message of the chat.
   expect(onUsage).not.toHaveBeenCalled()
@@ -87,7 +87,7 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
   // (of the same as the cost: KOLONİ's own requests of the answer with its agents' 2,000)
   expect(within(line).getByText('2k')).toHaveAttribute('title', 'in 2,100 · out 55')
   expect(line).toHaveTextContent('Cost at your prices.')
-  expect(within(line).getByRole('row', { name: 'Left open changes to take in or discard' })).toBeInTheDocument()
+  expect(within(line).getByRole('row', { name: 'Left open changes to put in or throw away' })).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'View changes' }))
   expect(onOpenChange).toHaveBeenCalledWith('f1')
 })

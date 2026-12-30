@@ -20,7 +20,7 @@ async function twoCoders(page: Page) {
   await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder 2')} into main? · 1 file`)).toBeVisible({
+  await expect(chat.getByText('Put beta.txt into your folder?').last()).toBeVisible({
     timeout: 15_000,
   })
   await expect(
@@ -35,11 +35,11 @@ async function inTheWay(page: Page) {
   // (Each Merge on its own card: under load both cards can stand at once - Coder 2's merge not over yet.)
   const merge = async (agent: string) =>
     chat
-      .locator('.cmd-approval', { hasText: `Merge ${await branchOf(page, cid, agent)} into main?` })
-      .getByRole('button', { name: 'Merge', exact: true })
+      .locator('.cmd-approval', { hasText: await branchOf(page, cid, agent) })
+      .getByRole('button', { name: 'Put it in', exact: true })
       .click()
   await merge('Coder 2') // (nothing in its way)
-  const card = chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)
+  const card = chat.getByText('Put alpha.txt into your folder?').last()
   await expect(card).toBeVisible({ timeout: 20_000 })
   // While the card waits, the same file appears in the project by the user's own hand.
   writeFileSync(path.join(root, 'alpha.txt'), 'mine\n')
@@ -58,7 +58,7 @@ async function inTheWay(page: Page) {
  */
 async function discarded(chat: Locator) {
   await discard(chat)
-  await expect(chat.getByRole('button', { name: 'Discard' })).toHaveCount(0, { timeout: 15_000 })
+  await expect(chat.getByRole('button', { name: 'Throw it away' })).toHaveCount(0, { timeout: 15_000 })
 }
 
 test('a file of yours where the branch makes one is not written over: Merge says so, and Discard leaves yours', async ({
@@ -86,12 +86,12 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    const cid = await openFreshConversation(page, { root })
+    await openFreshConversation(page, { root })
     const chat = page.getByRole('region', { name: 'Chat' })
     await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
     await page.getByLabel('Message', { exact: true }).fill('a coder on the large file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
+    await expect(chat.getByText('Put big.txt into your folder?').last()).toBeVisible({
       timeout: 15_000,
     })
     const look = chat.getByRole('note', { name: 'Worth a look' })
@@ -106,17 +106,16 @@ for (const theme of ['light', 'dark'] as const) {
 test('Stop keeps the work: what each Coder changed is committed on its branch and waits on its card', async ({
   page,
 }) => {
-  const { chat, cid } = await twoCoders(page)
+  const { chat } = await twoCoders(page)
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
-  const branch = await branchOf(page, cid, 'Coder')
   const held = chat.locator('#ask-card')
   await expect(held.getByText('1 of 2')).toBeVisible({ timeout: 15_000 })
   await chat
     .getByRole('tabpanel')
-    .getByRole('button', { name: `Merge ${branch}? · waits for you` })
+    .getByRole('button', { name: 'Put alpha.txt into your folder? · waits for you' })
     .click()
-  await expect(held.getByText(`Merge ${branch} into main? · 1 file`)).toBeVisible({
+  await expect(held.getByText('Put alpha.txt into your folder?').last()).toBeVisible({
     timeout: 15_000,
   })
   await chat.getByRole('button', { name: /^Coder Write alpha\.txt/ }).click()
@@ -141,22 +140,22 @@ for (const theme of ['light', 'dark'] as const)
     // Your own file, not committed: the Coder's branch begins with it in, and a merge waits for it.
     writeFileSync(path.join(root, 'big.txt'), 'mine\n')
     const head = git('rev-parse', 'HEAD')
-    const cid = await openFreshConversation(page, { root })
+    await openFreshConversation(page, { root })
     const chat = page.getByRole('region', { name: 'Chat' })
     await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
     await page.getByLabel('Message', { exact: true }).fill('a coder on the large file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
+    await expect(chat.getByText('Put big.txt into your folder?').last()).toBeVisible({
       timeout: 15_000,
     })
     await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 15_000 })
-    const why = chat.getByRole('note', { name: 'Not merged yet' })
+    const why = chat.getByRole('note', { name: 'It cannot go in yet' })
     await expect(why).toContainText('or press Put in uncommitted')
     expect((await why.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `k48-offered-${theme}`)
     await chat.getByRole('button', { name: 'Put in uncommitted' }).click()
 
-    const put = chat.getByRole('group', { name: "Coder's changes, put in uncommitted" })
+    const put = chat.getByRole('group', { name: 'What Coder made' })
     await expect(put).toBeVisible({ timeout: 15_000 })
     expect(big()).toBe('line\n'.repeat(301))
     expect(git('rev-parse', 'HEAD')).toBe(head)
@@ -180,9 +179,9 @@ for (const theme of ['light', 'dark'] as const)
     expect(big()).toBe('mine\n')
     await shot(page, `k48-undone-${theme}`)
     // K38: Discard asks once more, on the card; "Keep it" keeps it.
-    await chat.getByRole('button', { name: 'Discard', exact: true }).click()
+    await chat.getByRole('button', { name: 'Throw it away', exact: true }).click()
     const sure = chat.getByRole('alertdialog')
-    await expect(sure).toContainText("Discard Coder's work? It is nowhere else, and cannot be brought back.")
+    await expect(sure).toContainText("Throw Coder's work away? It is nowhere else, and cannot be brought back.")
     expect((await sure.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `k38-discard-asks-${theme}`)
     await sure.getByRole('button', { name: 'Keep it' }).click()

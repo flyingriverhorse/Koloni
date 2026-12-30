@@ -140,7 +140,12 @@ UPDATE_PLAN_SCHEMA = _fn(
                         "items": {"type": "integer"},
                         "description": "The ids of the steps it waits for.",
                     },
-                    "who": {"type": "string", "description": "The role for it, or Orchestrator."},
+                    "who": {
+                        "type": "string",
+                        "description": "The role for it, or Orchestrator. A Tester or Reviewer "
+                        "only looks: what it finds goes back to the one that made it, or the "
+                        "Orchestrator mends it.",
+                    },
                     "why": {
                         "type": "string",
                         "description": "Why it is left out, new or taken up again.",
@@ -206,7 +211,8 @@ PLAN_SHAPE = (
     "file names, code or technical words they did not use themselves. First one sentence: what "
     "they will have when it is done. Then the steps as one numbered list, as few as the job has, "
     "each one short sentence on one thing that will be done: what two agents do side by side is a "
-    "step for each, and testing it is a step too. A small job needs no list: the one sentence is "
+    "step for each, and testing it is a step too, which only looks: what it finds goes back to "
+    "whoever made it. A small job needs no list: the one sentence is "
     "the whole plan. Only where their choice changes the result: one line with that "
     "question, and what you do if they do not answer. Write all of it, headings and details too, "
     "in the language of the user's latest message, or in the one your instructions name."
@@ -743,6 +749,39 @@ LEARN_SOURCE_SCHEMA = _fn(
     ["source"],
 )
 
+# What became of what an agent found, in the Orchestrator's word (`app.agent.findings_marked`).
+MARK_FINDINGS_SCHEMA = _fn(
+    "mark_findings",
+    "Say what became of what an agent found: the user sees it beside each finding. It changes "
+    "nothing else, and your latest word on a finding stands.",
+    {
+        "name": {"type": "string", "description": "The agent that found them, by its name."},
+        "findings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "number": {
+                        "type": "integer",
+                        "description": "Its number, as its report came to you.",
+                    },
+                    "became": {"type": "string", "enum": ["mended", "left"]},
+                    "by": {
+                        "type": "string",
+                        "description": "Mended: the agent that did it; not said: you.",
+                    },
+                    "why": {
+                        "type": "string",
+                        "description": "Left: why, in a few words, in the user's language.",
+                    },
+                },
+                "required": ["number", "became"],
+            },
+        },
+    },
+    ["name", "findings"],
+)
+
 # The Orchestrator's own tools beside its agents (`LeadToolsMixin._lead_tool`).
 LEAD_TOOLS = frozenset(
     {
@@ -758,11 +797,12 @@ LEAD_TOOLS = frozenset(
         "watch_ci",
         "learn_source",
         "open_folder",
+        "mark_findings",
     }
 )
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).
 AT_WORK_TOOLS = frozenset({"stop_agent", "agents_at_work", "take_in"}) | LEAD_TOOLS
-# Those of them that open agents or take their work in: gone where the Orchestrator may open none.
-OF_AGENTS = frozenset({"take_in", "try_ways", "close_role"})
+# Those of them that are about agents it opens: gone where the Orchestrator may open none.
+OF_AGENTS = frozenset({"take_in", "try_ways", "close_role", "mark_findings"})
 # Why one of the tools above is refused where they are not offered (`LeadToolsMixin._at_work_open`).
 NOT_OPEN = "only the Orchestrator's, at its own work - not in a plan turn"

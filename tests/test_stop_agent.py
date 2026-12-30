@@ -293,6 +293,7 @@ def test_the_orchestrators_stop_agent_stops_its_own(
     (kept,) = snap["merges"]
     assert kept["status"] == "kept" and kept["branch"]["name"].startswith("koloni/coder")
     assert [f["path"] for f in kept["files"]] == ["a.txt"]
+    assert kept["branch"]["cut_short"] == "unfinished"  # (the page says so of its card)
     # Not the user's: neither the chat's line nor KOLONİ's word to it.
     assert YOU_STOPPED.format(name="Coder") not in lines(snap)
     assert not any(USER_STOPPED.format(name="Coder") in m["content"] for m in snap["messages"])

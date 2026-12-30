@@ -12,16 +12,22 @@ import { PAGES, letMapOn } from './plan-map.mjs'
 test.use({ viewport: { width: 1440, height: 900 } })
 test.afterAll(async ({ request }) => putAppBack(request))
 
-/** What lies on what: two boxes, or a line and a box that is at neither of its ends. */
+/** What lies on what: two boxes, or what a findings line says and a box or another's words, or a line and a box that is at
+ *  neither of its ends. */
 const tangles = (page: Page) =>
   page.locator('.canvas-flow').evaluate(flow => {
     const boxes = [...flow.querySelectorAll('.react-flow__node')].map(el => ({
       id: el.getAttribute('data-id')!,
       at: el.getBoundingClientRect(),
     }))
+    const words = [...flow.querySelectorAll('.edge-arc')].map(el => ({
+      id: `"${el.textContent}"`,
+      at: el.getBoundingClientRect(),
+    }))
     const found: string[] = []
-    for (const [i, a] of boxes.entries())
-      for (const b of boxes.slice(i + 1))
+    const all = [...boxes, ...words]
+    for (const [i, a] of all.entries())
+      for (const b of all.slice(i + 1))
         if (a.at.left < b.at.right && b.at.left < a.at.right && a.at.top < b.at.bottom && b.at.top < a.at.bottom)
           found.push(`${a.id} on ${b.id}`)
     for (const edge of flow.querySelectorAll('.react-flow__edge')) {
@@ -176,8 +182,10 @@ for (const theme of ['light', 'dark'] as const)
     letMapOn(6)
     await expect(lead).toContainText(/All 6 done, in /, { timeout: 30_000 })
     await expect(step(4)).toContainText('Second round')
-    await expect(step(6)).toContainText('No findings')
-    await expect(canvas.locator('.react-flow__edge.edge-findings')).toHaveCount(0)
+    await expect(step(6)).toContainText('Looked 2 times: 2 findings, then none')
+    // What went back stays, quiet; and the one that looked says both its looks.
+    await expect(canvas.locator('.react-flow__edge.edge-past')).toHaveCount(1)
+    await expect(canvas.locator('.edge-arc')).toHaveText('2 findings')
     await expect(goal).toContainText('Up to five are kept')
     await expect(goal.locator('.plan-met .plan-shown').first()).toHaveText('5 tests')
     await expect(goal.locator('.plan-unmet')).toContainText('It fits a phone')
