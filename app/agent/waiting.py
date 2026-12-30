@@ -970,7 +970,8 @@ def said_kept(said: str | None) -> str | None:
 
 def _unsaved_names(tree: Path) -> list[str]:
     """What a worktree holds that is not committed, by name (`git status`, no filter run): a
-    file changed, or new. ["?"] where git does not say: it counts as holding."""
+    file changed, or new - and each repository inside with files in it (`git.gitlinks`), whose own
+    changes git is not asked for. ["?"] where git does not say: it counts as holding."""
     try:
         exe, _folder = git.repository(tree)
         code, out, _said = git._in(
@@ -981,17 +982,21 @@ def _unsaved_names(tree: Path) -> list[str]:
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
+            "--ignore-submodules=dirty",
             "--no-renames",
             seconds=git.SHORT_SECONDS,
             **git.UNASKED_ENV,
             **git._no_filters(tree, exe, git.SHORT_SECONDS),
         )
+        inside = git.gitlinks(tree) if code == 0 else None
+        if inside is None:
+            return ["?"]
+        # (an empty folder: a submodule nobody set up here)
+        kept = {path for path in inside if os.path.isdir(tree / path) and os.listdir(tree / path)}
     except (git.Refused, OSError):
         return ["?"]
-    if code != 0:
-        return ["?"]
     found = out.decode("utf-8", "surrogateescape").split("\0")
-    return sorted(entry[3:] for entry in found if len(entry) > 3)
+    return sorted({entry[3:] for entry in found if len(entry) > 3} | kept)
 
 
 def clashes_now(copy: copies.Copy, card: dict) -> bool:

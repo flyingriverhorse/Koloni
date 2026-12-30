@@ -857,6 +857,10 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     branch now (an agent's `git switch`): never onto one of the user's - nor where its `.git`
     is not as KOLONİ made it (`_own_tree`)."""
     git = core._on(tree, branch)
+    # (Not a repository inside, in the index already: `git add` of it would look into it.)
+    if (inside := core.gitlinks(tree)) is None:
+        raise core.Refused("git ls-files failed: it did not say what is in the index")
+    paths = [path for path in paths if path not in inside]
     if not paths:
         return False
     under_way = core._under_way(core.repository(tree)[1])
@@ -948,22 +952,59 @@ def committed_since(tree: Path, start: str) -> list[str]:
 def built_since(tree: Path, start: str) -> list[str]:
     """The files in a branch's worktree in a folder that no copy holds (`copies.BUILT`: `dist`,
     `build`) which its git has - tracked, committed or staged with `git add -f` - and which are not
-    as at `start`, by path; not one in a folder never taken (`node_modules/x/dist/`). Read only, no
-    filter run. Empty where git does not say: they stay in the worktree, as `unsaved` tells."""
+    as at `start`, by path; not one in a folder never taken (`node_modules/x/dist/`). And, in such a
+    folder git had files of at `start`, those new there that git does not ignore: a build tracked
+    goes in whole. Read only, no filter run. Empty where git does not say: they stay in the
+    worktree, as `unsaved` tells."""
     from app.workspace import copies  # (here: it is made of what this imports)
 
     try:
         off = core._no_filters(tree, core.repository(tree)[0], core.SHORT_SECONDS)
     except core.Refused:
         return []
-    return [
-        path
-        # (a repository inside is not looked into: git would run what its own config names)
-        for path in core._named_since(tree, "--ignore-submodules=dirty", start, **off)
-        if copies.under(parts := path.split("/"), copies.BUILT)
-        and not copies.under(parts, copies.NEVER_TAKEN)
-        and "/".join(parts[:2]).casefold() not in copies._LEFT_OUT  # (KOLONİ's own)
-    ]
+
+    def built(path: str) -> str | None:
+        """The build folder a path is in, by its path; None for one no branch takes."""
+        parts = path.split("/")
+        if copies.under(parts, copies.NEVER_TAKEN):
+            return None
+        if "/".join(parts[:2]).casefold() in copies._LEFT_OUT:  # (KOLONİ's own)
+            return None
+        depth = (n for n in range(1, len(parts)) if copies.under(parts[: n + 1], copies.BUILT))
+        return "/".join(parts[: next(depth, 0)]) or None
+
+    # (a repository inside is not looked into: git would run what its own config names)
+    found = core._named_since(tree, "--ignore-submodules=dirty", start, **off)
+    new = {path: at for path in core.listed(tree, "--others") or () if (at := built(path))}
+    if new:
+        # (None listed: git did not say, or had none there)
+        had = {built(path) for path in core._in_tree(tree, start, sorted({*new.values()}))}
+        # (a repository inside is listed by its folder: "/" at its end)
+        found += [path for path, at in new.items() if at in had and path[-1:] != "/"]
+    return [path for path in found if built(path)]
+
+
+def _in_tree(tree: Path, start: str, folders: list[str]) -> list[str]:
+    """The files the commit `start` has in `folders`; [] where git does not say."""
+    if (git := core.find()) is None:
+        return []
+    asks = (*core.UNASKED, "ls-tree", "-r", "-z", "--name-only", start, "--", *folders)
+    code, out, _said = core._in(tree, git, *asks, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV)
+    return core._listed(out) if code == 0 else []
+
+
+def gitlinks(tree: Path) -> list[str] | None:
+    """The repositories inside that a worktree's index has as one entry each (a submodule, an
+    agent's own), by path; None where git does not say. git's own look at what is changed in one
+    runs the filters its config names: none of KOLONİ's goes in (`--ignore-submodules=dirty`)."""
+    if (git := core.find()) is None:
+        return None
+    asks = (*core.UNASKED, "ls-files", "-z", "--stage")
+    code, out, _said = core._in(tree, git, *asks, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV)
+    # (any bytes in a name: one that is no UTF-8 hides no other)
+    has = [one for one in out.split(b"\0") if one.startswith(b"160000 ")]
+    names = [one.split(b"\t", 1)[1].decode("utf-8", "surrogateescape") for one in has]
+    return names if code == 0 else None
 
 
 def _named_since(tree: Path, *between: str, **more) -> list[str]:
