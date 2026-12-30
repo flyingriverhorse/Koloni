@@ -2209,20 +2209,18 @@ class AgentRunner(
         holding a secret KOLONİ knows, a new file where the project has its own that git does not
         track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
         the clash is git's to say, as of any file. An agent's own .env to run the app with, which
-        git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold.
-        A file named as a secret (.env, id_rsa) is committed as any other: take_in's first call
-        names it to the Orchestrator, whose judgement it then is (the owner, 21 Dec 2026:
-        `NAMED_TOLD`), and its card names it before the user's Merge (`NAMED_CARD`).
-        `git.Refused` as `git.commit_branch`."""
+        git ignores on its branch, is returned with `OWN_ENV`: not committed, and no hold. Nor is
+        what else git ignores there (`waiting.ignored_said`), or a file of the project's its agent
+        took out of git alone (a merge would delete it). A file named as a secret goes in as any:
+        take_in's first call names it to the Orchestrator, whose judgement it is (the owner, 21 Dec
+        2026: `NAMED_TOLD`), its card to the user (`NAMED_CARD`). Refused as `git.commit_branch`."""
+        copy.ignores.clear()  # (its agent may have made a rule since, or taken one out)
         found = await asyncio.to_thread(copy.changes)
         # (Since the snapshot it began from: the user's own uncommitted work is not theirs.)
-        own = (
-            await asyncio.to_thread(
-                git.committed_since, copy.root, copy.snapshot_sha or copy.start[1]
-            )
-            if (copy.start)
-            else []
-        )
+        own: list[str] = []
+        if copy.start:
+            began = copy.snapshot_sha or copy.start[1]
+            own = await asyncio.to_thread(git.committed_since, copy.root, began)
         changed = sorted(
             {path for path, _kind, state in found if state not in ("left_out", "refused")}
             | {
@@ -2231,18 +2229,20 @@ class AgentRunner(
                 if not copies.under(path.split("/"), copies.LINKED | copies.NOT_COPIED)
             }
         )
-        # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file.
         theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
-        to_run: set[str] = set()
-        try:
-            ignored = await asyncio.to_thread(git.ignored, copy.root, theirs)
-            to_run = {path for path in ignored if is_env(path) and path not in own}
+        to_run, tracked = set[str](), set[str]()
+        with contextlib.suppress(git.Refused):  # (git does not say: held)
+            # (Of what is there: one gone, by its agent's `git rm` too, goes in as any deletion.)
+            root, wait = copy.root, git.SHORT_SECONDS
+            here = [path for path in changed if os.path.lexists(root / path)]
+            ignored = await asyncio.to_thread(git.ignored, root, here, seconds=wait)
+            to_run = {path for path in theirs if path in ignored and is_env(path)} - {*own}
             theirs = [path for path in theirs if path not in to_run]
-            changed = [path for path in changed if path not in to_run]
+            # (One that its agent's own commits made goes out of the branch again.)
+            new = {*theirs} | {path for path, kind, _ in found if kind == "new" and path in own}
+            changed = [path for path in changed if path in new or path not in ignored]
             # (Tracked there by force, though ignored: `git add` would refuse it on the branch.)
             tracked = set(await asyncio.to_thread(git.tracked, copy.project, theirs)) - ignored
-        except git.Refused:  # (git does not say: held)
-            tracked = set()
         # (The secret last, so that it is what a file of both is held for: `_held_before` keeps it.)
         held = {path: BRANCH_THEIRS for path in theirs if path not in tracked} | {
             path: SECRET_IN_COPY

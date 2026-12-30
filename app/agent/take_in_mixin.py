@@ -86,7 +86,7 @@ from app.agent.words import AGENT_TERMINAL, STOPPED_BY
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.git import pr_words
 from app.shapes.serialize import merge_out
-from app.teams.roles import can_change_things, title_of
+from app.teams.roles import WRITE, can_change_things, find_role, title_of
 from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_branch, secret_in_push
@@ -428,6 +428,7 @@ class TakeInMixin(TakeInWaysMixin):
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             project_id = conversation.project_id
+            role = find_role(session, owner.role)
         if copy.start is None:
             return None
         first = self._first_line(owner, copy)
@@ -438,8 +439,9 @@ class TakeInMixin(TakeInWaysMixin):
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
         stays = sorted(path for path, why in held.items() if why == OWN_ENV)
-        held = {path: why for path, why in held.items() if why != OWN_ENV}
         look = await self._branch_look(copy)
+        ignored = await asyncio.to_thread(waiting.ignored_said, copy, set(held), look["files"])
+        held = {path: why for path, why in held.items() if why != OWN_ENV}
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
         # (Named as a secret in its agent's own commits: the card says so - not held back, which
@@ -452,13 +454,17 @@ class TakeInMixin(TakeInWaysMixin):
         }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:
-        # nothing is removed that was not looked at. KOLONİ's own links in it are no work.)
+        # nothing is removed that was not looked at, nor what git ignores (`ignored_said`), but
+        # of a Check role that writes no files, a Tester: its report is its work. KOLONİ's own links
+        # in it are no work.)
+        looks = role is not None and role.kind == "check" and not {*WRITE} & {*role.tools}
         holds = look["note"] or (
-            None if look["files"] else await asyncio.to_thread(waiting.unsaved_work, copy)
+            None
+            if look["files"]
+            else await asyncio.to_thread(waiting.unsaved_work, copy) or (not looks and ignored)
         )
         if not look["files"] and not holds:
-            env = OWN_ENV.format(files=waiting.paths_said(stays)) if stays else ""
-            return f"{NOTHING_TO_MERGE} {env}".strip()
+            return " ".join([NOTHING_TO_MERGE, *waiting.left_said({"stays": stays})])
         files = await asyncio.to_thread(_branch_files, copy, look, held)
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
@@ -481,6 +487,7 @@ class TakeInMixin(TakeInWaysMixin):
             "secrets": secrets,
             "named": named,
             "stays": stays,
+            "ignored": ignored,
             **said_too,
         }
         state["on_top"] = None if holds or marks or blocked else await self._top_look(copy, look)
@@ -583,6 +590,8 @@ class TakeInMixin(TakeInWaysMixin):
                 if busy or ctx.agent_id in self._copies
                 else back or await self._marked(copy, look)  # (git's marks: never merged)
             )
+            # (Nothing to merge, and its worktree would go with what git ignores there.)
+            why = why or (None if look["files"] else (state.get("ignored") or "").rstrip("."))
             why = why or self._gone_said(state, unasked)
             before = state.get("named_told")
             if pr is None and unasked and not why:  # (names told once, with its edits)

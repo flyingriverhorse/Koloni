@@ -80,6 +80,13 @@ as it opens the agent:
   merging, the agent must remove it from every commit.
 - **A `.env` the agent wrote itself** to try the app stays in its worktree too, where git ignores it. Your own is not touched, and
   the rest of the work goes in without it.
+- **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
+  it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
+  when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. If the agent made
+  nothing else, its worktree stays with a card that says where it is, until it is discarded. An agent that only checks, such
+  as a Tester, leaves no such card: its report is its work, and what its build or test run left goes with its worktree.
+- **A file of yours the agent took out of git** (`git rm --cached`) stays in your folder, and in git until you take it out
+  yourself.
 - **Secrets KOLONİ knows** show as `***` to agents using its tools, in the chat and in the record. The app the agent starts
   reads the real values. A CLI run **Native** reads the file with its own tools, so its text goes to that CLI's model provider.
 - **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project

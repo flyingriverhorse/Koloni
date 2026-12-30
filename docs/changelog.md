@@ -32,6 +32,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Fixed
 
 - **Agents**: when the Orchestrator opens agent after agent for the same task and each fails the same way, KOLONİ counts it, tells the Orchestrator and shows it on its box, as for any repeated failure. Before, each agent's name made it look like a new failure ([docs](agents/step-limits.md)).
+- **Agents**: an agent that adds a rule to `.gitignore` and leaves a file under it, such as its test server's key, no longer has its whole work held back with "git add failed". The rest is taken in, and the file stays out. A tracked file it changed or deleted there is taken in as such ([docs](use/workspace.md#run-the-app)).
+- **Agents**: a file an agent made that git ignores, such as a trained model, is no longer deleted without a word. The report names it, a whole folder by its name, and says that it goes with the agent's worktree. If the agent made nothing else, the worktree stays with a card that says where it is; an agent that only checks, such as a Tester, leaves no such card. A file of yours that an agent took out of git without deleting it stays in your folder ([docs](use/workspace.md#run-the-app)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator is told that you can open a waiting agent's files, a picture or a page too, with one click in the Workspace. A small model had sent the user to git for it.
 - **Changes**: a file an agent wrote on its branch no longer says that "the project changed this file too" once it is taken in. It says that it went in with the rest of its agent's work.

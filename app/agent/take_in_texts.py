@@ -131,6 +131,17 @@ OWN_ENV = (
     "Its own {files} is not taken in: the project has one, which git leaves out and nobody "
     "changed. If the user asked for a change to theirs, tell them what to put there."
 )
+# ...where git ignores a file it made, by the project's rule or one of its branch's own: seen live
+# (29 Dec 2026), its server's key, which held its whole work back.
+GIT_IGNORES = (
+    "Not taken in, git ignores it: {files}. It is deleted with the worktree when the work is taken "
+    "in or discarded; if it is wanted, save it elsewhere first."
+)
+# ...and where it made nothing else (a trained model alone): the worktree is kept, on its card.
+ONLY_IGNORED = (
+    "Nothing to merge, git ignores all it made: {files}. It is in its worktree, {folder}, until "
+    "the card is discarded; if it is wanted, save it elsewhere first."
+)
 # ...where its branch began from the user's uncommitted work (`git.SNAPSHOT_MESSAGE`; K74, live: an
 # Orchestrator took the user's draft there for a leak and had it removed - from their folder too).
 BEGAN_FACT = (
