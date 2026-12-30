@@ -158,6 +158,52 @@ def test_one_that_goes_on_to_what_runs_it_is_read_as_before(line, text):
     assert command_facts.limit_at(line.replace("{}", text), ".") == command_facts.STOPS_KOLONI
 
 
+# (as it was met, shortened: its quotes hold `|` and `{ }` for sh)
+PROXY = (
+    "import http from 'node:http'\nconst HEDEF = 1, BEKLE = Number(process.env.BEKLE ?? 0)\n"
+    "const srv = spawn(process.execPath, ['src/server.js'], { env: { ...process.env, PORT: '1' } })\n"
+    "const kapat = () => { try { srv.kill() } catch {} ; process.exit(0) }\n"
+    "process.on('SIGINT', kapat); process.on('exit', () => { try { srv.kill() } catch {} })"
+)
+HERE_WRITES = [
+    "$t = Join-Path $env:TEMP 'f8'; @'\n{}\n'@ | Set-Content -Path (Join-Path $t 'p.mjs') -Encoding "
+    "utf8; $env:VERI = (Join-Path $t 'v.json'); node (Join-Path $t 'p.mjs')",
+    "@'\n{}\n'@ | Out-File p.mjs",
+    "@'\n{}\n'@ > p.mjs; node p.mjs",
+    "Set-Content -Path p.mjs -Value @'\n{}\n'@; .venv\\Scripts\\python.exe p.mjs",
+    "$c = @'\n{}\n'@; [IO.File]::WriteAllText('p.mjs', $c)",
+]
+# What runs it, or may, and what stands beside it.
+HERE_RUNS = [
+    "@'\n{}\n'@ | iex",
+    "@'\n{}\n'@ | pwsh -",
+    "@'\n{}\n'@ | Set-Content x.ps1; .\\x.ps1",
+    "@'\n{}\n'@ | Set-Content x.ps1; & ./x.ps1",
+    "@'\n{}\n'@ | Set-Content x; powershell -File x",
+    "@'\n{}\n'@ | Set-Content x; & $p",
+    "@'\n{}\n'@ | Set-Content x; . ./x",
+    "@'\n{}\n'@ | Set-Content x; if ($?) { ./x }",
+    "@'\n{}\n'@ | Set-Content function:f; f",
+    "@'\n{}\n'@ | Set-Content x; $ExecutionContext.InvokeCommand.InvokeScript((gc x -raw))",
+    "$c = @'\n{}\n'@; Set-Content x $c; $c | sh",
+    # (sh reads no here-string: past the text's own quote stands a command)
+    "@'\n'\n{}\n'\n'@ | sc x",
+    'echo "@\'\n"\n{}\necho "\n\'@ | sc x"',
+]
+
+
+@pytest.mark.parametrize("stop", [*STOPS.values(), PROXY], ids=[*STOPS, "a proxy"])
+@pytest.mark.parametrize("line", HERE_WRITES)
+def test_a_here_string_that_is_only_written_is_no_limit(line, stop):
+    assert command_facts.limit_at(line.replace("{}", stop), ".") == ""
+
+
+@pytest.mark.parametrize("stop", ["pkill python", "Stop-Process -Name python"])
+@pytest.mark.parametrize("line", HERE_RUNS)
+def test_one_that_may_run_is_a_limit(line, stop):
+    assert command_facts.limit_at(line.replace("{}", stop), ".") == command_facts.STOPS_KOLONI
+
+
 HERE_TEXTS = [
     *(f"@'\n{one}\n'@" for one in (*STOPS.values(), KILLS)),
     *(f'@"\n{one}\n"@' for one in (KILLS, "$(Stop-Process -Name python)", "`$x; pkill python")),
@@ -169,9 +215,10 @@ HERE_TEXTS = [
 @pytest.mark.parametrize(
     "then", ["", "; .\\x.ps1", "; bash x.ps1", "; & $p", "; $c = gc x.ps1; iex $c"]
 )
-def test_a_here_string_is_held_by_a_pipe_as_by_a_redirection(text, then):
+def test_a_here_string_is_held_by_a_pipe_where_it_is_by_a_redirection(text, then):
     piped, sent = (f"{text} {by} x.ps1{then}" for by in ("| Set-Content", ">"))
-    assert command_facts.limit_at(piped, ".") == command_facts.limit_at(sent, ".")
+    held = command_facts.limit_at(sent, ".")
+    assert not held or command_facts.limit_at(piped, ".") == held
 
 
 def test_what_a_quoted_text_runs_is_still_read():

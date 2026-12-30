@@ -957,16 +957,15 @@ def without_written(line: str, root: Path | None) -> str:
     read, as in `node -e`); a body a shell runs, or may later in the line, or that is not read
     surely stays (`_written_later`).
     shortcut: a file handed on by its name to what is no shell there (`make -f x`, `find -exec`,
-    `fish x`) is the judge's. A here-string piped into what writes it is read as one sent there by
-    `>`, a quoted text as one an `echo` sends there (K345: no line that may run it later)."""
-    runs = _TAKES_UP.search(bare := QUOTED.sub("", line)) or _RUNS_TEXT.search(bare)
-
-    def sent(found: re.Match[str]) -> str:
-        if found["here"]:
-            return f"{found['here']} > "
-        return found[0] if runs else f"{found['lead']}echo {found['text']} > "
-
-    line = _PIPED_TO_FILE.sub(sent, line)
+    `fish x`) is the judge's. A here-string that is only written is blank too (`_no_command`: K345);
+    any other piped into what writes it is read as one sent there by `>`, and a quoted text as one
+    an `echo` sends there, where nothing in the line may run it later."""
+    line = _blanked(line, _no_command(line))
+    bare = QUOTED.sub("", line)
+    if not (_TAKES_UP.search(bare) or _RUNS_TEXT.search(bare) or _calls(bare)):
+        line = _PIPED_TO_FILE.sub(
+            lambda found: f"{found['here'] or found['lead'] + 'echo ' + found['text']} > ", line
+        )
     own = _from_own(line, root) if root else line
     text = own  # (each such call a variable of its length: the quotes' readings follow none)
     while (less := _PLACE_CALL.sub(lambda one: "$" + "_" * (len(one[0]) - 1), text)) != text:
@@ -1132,13 +1131,14 @@ def _looks(part: str) -> bool:
 
 
 # A PowerShell literal here-string (`@'...'@`), what takes one as a file's text right before it (or
-# before the variable it was set to) or by a pipe, and what may run a text or the file it is in.
+# before the variable it was set to), by a pipe or a `>`, and what may run a text or the file it is
+# in.
 _HERE_TEXT = re.compile(r"(?s)@'\r?\n.*?\n'@")
 _KEPT_BY = re.compile(
     r"(?i)(?:\[(?:system\.)?io\.file\]::(?:write|append)alltext\([^;\n]{0,400},"
     rf"|(?<![\w.-]){_KEEPERS}[^;|\n]{{0,400}})\s*\"?$"
 )
-_KEPT_AFTER = re.compile(rf"(?i)\"?\s*\|\s*{_KEEPERS}")
+_KEPT_AFTER = re.compile(rf"(?i)\"?\s*(?:\|\s*{_KEEPERS}|>>?\s*[^\s&(<>])")
 _NAMES_TEXT = re.compile(r"(?:^|[;\n])\s*\$(\w+)\s*=\s*$")
 _RUNS_TEXT = re.compile(
     r"(?i)(?<![\w.-])(?:iex|icm|ii|saps|start|invoke-(?:expression|command|item)|start-process)"
@@ -1159,25 +1159,67 @@ def _scripts(line: str) -> _Texts:
     """The scripts' texts a line writes to a file (a here-string: `Set-Content x.py -Value @'...'@`;
     `$c = @'...'@; [IO.File]::WriteAllText(x, $c)`; none where a shell may run one), and the code it
     hands an interpreter - for `_led_nowhere` alone: any other look reads them as the line's."""
-    bare = _HERE_TEXT.sub(lambda text: " " * len(text[0]), line)
-    kept: list[tuple[int, int]] = []
+    kept = _kept_texts(line)
     fed = [found.span(1) for found in CODE.finditer(line)]
     fed += [(one.start, one.end) for one in heredocs(line) if _FED.search(one.head)]
-    for text in _HERE_TEXT.finditer(line):
-        before, after = bare[: text.start()], bare[text.end() :]
-        if re.search(r"[\"'`#]", QUOTED.sub("", before)):  # (it may stand in a quote, a comment)
-            continue
-        if _PIPED.match(after.lstrip()):
-            fed.append(text.span())
-        elif _KEPT_BY.search(before[-500:]) or (
-            (name := _NAMES_TEXT.search(before[-500:])) and _only_kept(before, after, name[1])
-        ):
-            kept.append(text.span())
-    if kept and (_TAKES_UP.search(bare) or _RUNS_TEXT.search(bare)):
-        kept = []
+    fed += [span for span, _before, after in _here_texts(line) if _PIPED.match(after.lstrip())]
     said = ("\n".join(line[a:b] for a, b in spans) for spans in (kept, fed))
     rest = _blanked(line, [*kept, *fed]) if kept or fed else line
     return _Texts(*(f"{one}\n{_UNESCAPED.sub('', one)}" for one in (*said, rest)))
+
+
+def _here_texts(line: str) -> Iterator[tuple[tuple[int, int], str, str]]:
+    """Where each literal here-string of a line stands, and the line before and after it with all
+    of them blank; none that may stand in a quote or a comment."""
+    bare = _HERE_TEXT.sub(lambda text: " " * len(text[0]), line)
+    for text in _HERE_TEXT.finditer(line):
+        before = bare[: text.start()]
+        if not re.search(r"[\"'`#]", QUOTED.sub("", before)):
+            yield text.span(), before, bare[text.end() :]
+
+
+def _kept_texts(line: str) -> list[tuple[int, int]]:
+    """Where the here-strings stand that a line only writes to a file: `Set-Content x -Value
+    @'...'@`, `@'...'@ | Out-File x`, `$c = @'...'@; [IO.File]::WriteAllText(x, $c)`; none where a
+    shell in it may run one."""
+    kept, bare = [], _HERE_TEXT.sub(" ", line)
+    if _TAKES_UP.search(bare) or _RUNS_TEXT.search(bare):
+        return []
+    for span, before, after in _here_texts(line):
+        name = _NAMES_TEXT.search(before[-500:])
+        written = _KEPT_BY.search(before[-500:]) or _KEPT_AFTER.match(after)
+        if written or name and _only_kept(before, after, name[1]):
+            kept.append(span)
+    return kept
+
+
+# What may run, in the same line, a file it wrote, whatever its name: PowerShell's call or source, a
+# program by its path (but an interpreter's), a function or an alias whose text is written.
+_CALLS = re.compile(
+    r"(?i)(?:^|[;|\n{(=]|&&)\s*(?:&(?!&)|\.(?=\s)|(?P<path>[\w.:~-]*[\\/][\w.:~\\/-]*))"
+    r"|\.?invoke(?:script)?\(|(?:function|alias):"
+)
+
+
+def _calls(line: str) -> bool:
+    """Whether a line may run a file it wrote (`_CALLS`)."""
+    return any(
+        not (found["path"] and _INTERPRETS.fullmatch(found["path"]))
+        for found in _CALLS.finditer(line)
+    )
+
+
+def _no_command(line: str) -> list[tuple[int, int]]:
+    """The insides of the here-strings a line only writes (`_kept_texts`) that are no command of it
+    by any reading, for the looks for a stop: nothing in it runs a file it may be (`_CALLS`), and
+    sh, to which `@'` begins a plain quote, finds no command between a text's own quotes."""
+    if _calls(_HERE_TEXT.sub(" ", line)):
+        return []
+    return [
+        (start + 2, end - 2)
+        for start, end in _kept_texts(line)
+        if not re.search(r"[;&|<>\n`$()]", QUOTED.sub("", line[start:end]))
+    ]
 
 
 def _only_kept(before: str, after: str, name: str) -> bool:
