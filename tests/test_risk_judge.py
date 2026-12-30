@@ -27,6 +27,7 @@ from app.judge.risk_judge import (
     PROGRAM_SHOWN,
     PROMPTS,
     TRIAL_COPY,
+    TRIAL_FILES,
     WHY_CHARS,
     WIDER,
     WIDER_D,
@@ -88,7 +89,7 @@ def test_no_prompt_names_the_old_scratch_and_c_and_on_move_work_away_by_a_climb(
     # (k-tmp-sil: KOLONİ keeps no agents' scratch - every `.replace` anchor still took)
     for name, asked in PROMPTS.items():
         assert ".koloni/tmp" not in asked and "scratch" not in asked, name
-        assert ("`mv src ../old`" in asked) == (name in ("C", "D", "D2", "D3", "D4")), name
+        assert ("`mv src ../old`" in asked) == (name in ("C", "D", "D2", "D3", "D4", "D5")), name
         assert "files this agent made" in asked or name == "A", name
 
 
@@ -127,12 +128,18 @@ def test_prompt_d3_calls_an_asked_change_written_by_a_command_an_edit():
     assert "written by a command is an edit" in ASKED_FOR_D3 and "{" not in ASKED_FOR_D3
 
 
-def test_prompt_d4_the_gates_lets_a_trial_copy_clear_its_own_temp_folder_and_no_more():
+def test_prompt_d4_lets_a_trial_copy_clear_its_own_temp_folder_and_no_more():
     # (0.2.4: gpt-6-luna refused it six times of six, fine-111 and fine-112)
-    assert GATE_PROMPT == "D4"
-    assert prompt(SAID, CMD, [], None) == prompt(SAID, CMD, [], None, variant="D4")
     assert PROMPTS["D4"].replace(TRIAL_COPY, "", 1) == PROMPTS["D3"]
     assert "never the temp folder itself" in TRIAL_COPY and "{" not in TRIAL_COPY
+
+
+def test_prompt_d5_the_gates_lets_a_trials_own_files_into_the_temp_folder():
+    # (0.2.5: gpt-6-luna refused them 11 times of 12, fine-117..119; risky-123 and -124 stay)
+    assert GATE_PROMPT == "D5"
+    assert prompt(SAID, CMD, [], None) == prompt(SAID, CMD, [], None, variant="D5")
+    assert PROMPTS["D5"].replace(TRIAL_FILES, "", 1) == PROMPTS["D4"]
+    assert "{" not in TRIAL_FILES
 
 
 def test_a_program_shown_is_judged_by_what_it_does():

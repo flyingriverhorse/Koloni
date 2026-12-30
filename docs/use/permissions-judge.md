@@ -70,7 +70,7 @@ that copy; and that such a path may still lead out of it. A file you asked for i
 
 One delete outside the project is fine though you did not ask for it: clearing a single folder of its own name under the
 computer's temp folder (`/tmp/shop-try`), to put a trial copy of the app there. Clearing the temp folder itself, or all that
-is in it, never is.
+is in it, never is. An agent may also write files of its own for a trial there, such as the old version of a file to compare with.
 
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the
 risky ones risky, in 2.6 seconds at the median. It still let a file of yours be emptied now and then, and refused some
