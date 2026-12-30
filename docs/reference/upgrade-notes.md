@@ -33,7 +33,7 @@ took back is left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.5](#025) | `/candidates` and `/evolve` are `/best` now. Look at your saved commands that use them, and at a **Measure command** you had set: it is no longer run. Old comparisons, rooms and nights are plain chat now. |
+| [0.2.5](#025) | `/candidates` and `/evolve` are `/best` now. Look at your saved commands that use them, and at a **Measure command** you had set: it is no longer run. A slash command of your own named `/best`: rename it. Old comparisons, rooms and nights are plain chat now. |
 | [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
