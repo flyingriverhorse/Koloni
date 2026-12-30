@@ -338,10 +338,12 @@ starts does not move the canvas away from what you look at.
   counts, not suggestions. It moves while they are being mended, then stands still, and is gone once that agent has
   looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
   that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
-  says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, with what each
-  round found: "2 findings, then 1". The box of the agent that looked says how that stands, then how often it looked: "1 finding · looked 2 times", with
-  each look under the pointer. Once the Orchestrator says which ones [are mended](#what-an-agent-found), both say what became of all of them,
-  suggestions too: "4 findings: 3 mended, 1 open".
+  says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, and says in a few
+  words how all that went that way stands: "39 mended, 15 left". Point at the words, or reach them with Tab, for what each round found:
+  "2 findings, then 1". The box of the agent that looked says the same of all its looks, then how often it looked: "39 mended, 15 left · looked 6 times", with
+  each look under the pointer. This is what the Orchestrator says [became of them](#what-an-agent-found), suggestions too. Where it said nothing, both
+  count what the newest look found: "1 finding". What an earlier look found and nothing was said of is not called mended: it stands only among
+  the looks.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.

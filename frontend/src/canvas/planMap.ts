@@ -23,8 +23,10 @@ import {
   type FoundLook,
   foundShort,
   foundState,
+  isLeft,
   isMended,
   mustChange,
+  outcomes,
   plural,
 } from '../agents/foundWords'
 import { type HandOn, handOns, onTheWay } from './handOns'
@@ -44,7 +46,7 @@ import { type Gone, goneFrom } from './wentOn'
 export type StepLook = 'wait' | 'begun' | 'run' | 'asks' | 'done' | 'out'
 
 /** What went back from one box to another, how it stands, and what is said of it: `said` while it is on its way; `past`: it is
- *  over, and how many it was, round by round. */
+ *  over, and how all of it stands; `whys`: for the pointer, then each round of it, and why some was left. */
 export type Back = Pick<HandOn, 'from' | 'to' | 'found' | 'active'> & Words
 type Words = { past?: string; said?: string; look: FoundLook; whys?: string }
 
@@ -280,56 +282,69 @@ function backTo(state: ConvState, list: StepList, steps: Step[], on: Map<number,
   })
 }
 
-/** What went from one box to another, as one: what is on its way now, or else each round of it. */
+/** What went from one box to another, as one: what is on its way now, or else how all of it stands, each round of it for the
+ *  pointer. */
 function together({ state, runs }: Reading, all: HandOn[]): Pick<Back, 'found' | 'active'> & Words {
-  const now = all.filter(one => !one.over)
-  if (now.length) return { ...onTheWay(now, overIn(state, runs)), active: now.some(one => one.active) }
+  const now = overIn(state, runs) ? [] : all.filter(one => !one.over)
+  if (now.length) return { ...onTheWay(now, false), active: now.some(one => one.active) }
   const rounds: HandOn[][] = []
   // (A round is a look: of an agent, or of the next one of its role.)
   const looks = new Map<string, number[]>()
+  const roleOf = ({ from }: HandOn) => state.agents.find(({ id }) => id === from)!.role_name
   for (const one of [...all].sort((a, b) => a.look - b.look)) {
-    const { from, look } = one
-    const role = state.agents.find(({ id }) => id === from)!.role_name
-    const its = looks.get(role) ?? []
-    if (!its.includes(look)) looks.set(role, [...its, look])
-    const round = looks.get(role)!.indexOf(look)
+    const its = looks.get(roleOf(one)) ?? []
+    if (!its.includes(one.look)) looks.set(roleOf(one), [...its, one.look])
+    const round = looks.get(roleOf(one))!.indexOf(one.look)
     rounds[round] = [...(rounds[round] ?? []), one]
   }
-  const found = rounds.map(round => round.reduce((sum, one) => sum + one.found, 0))
-  const said = rounds.map((round, i) =>
-    lookSaid(
-      round.flatMap(one => one.which),
-      found[i],
-    ),
-  )
-  const { look, whys } = pastState(state, all)
-  const isOpen = said.length < 2 && look === 'open'
-  const past = isOpen
-    ? foundShort(
-        rounds[0].flatMap(one => one.which),
-        { over: true },
-      )
-    : roundsSaid(said)
-  return { found: found[0], active: false, look, past, whys }
+  const { look, which, whys } = pastState(state, all)
+  const newest = all.filter(one => looks.get(roleOf(one))!.at(-1) === one.look)
+  const said = rounds.map(round => lookSaid(whichOf(round), countOf(round)))
+  const more = [...(said.length > 1 ? [roundsSaid(said)] : []), ...(whys ? [whys] : [])]
+  return { active: false, look, ...pastSaid(which, newest, look), ...(more.length && { whys: more.join('\n') }) }
+}
+
+const whichOf = (all: HandOn[]) => all.flatMap(one => one.which)
+const countOf = (all: HandOn[]) => all.reduce((sum, one) => sum + one.found, 0)
+
+/** In one line of words: "39 mended, 15 left" - or, where nothing was said of any, the newest: "2 open", "1 finding". */
+function pastSaid(which: Finding[], newest: HandOn[], look: FoundLook): { found: number; past: string } {
+  const [all, must] = [which.length, countOf(newest)]
+  if (which.some(one => one.became))
+    return { found: all, past: which.every(isLeft) ? `${all} left` : outcomes(foundShort(which, { over: true })) }
+  if (look !== 'open') return { found: must, past: plural(must, 'finding') }
+  const open = whichOf(newest).length || must
+  return { found: open, past: `${open} open` }
 }
 
 const WORST: FoundLook[] = ['open', 'mending', 'quiet', 'left', 'done']
 
-/** How what went back and is over stands: as the newest look of those that found it does, if not all of it was dealt with. */
+/** How what went back and is over stands, and which of it: all that something was said of; of the rest what is open at the
+ *  last its finder said - not where that has nothing open any more, or what of it was seen again. The mark is the finder's own
+ *  where not all of it was dealt with. */
 function pastState(state: ConvState, all: HandOn[]) {
-  const which = all.flatMap(one => one.which)
+  const ownOf = (one: HandOn) => lastOf(state, one.from)
+  const boxes = new Map(all.map(one => [ownOf(one), foundBox(state, ownOf(one))?.look]))
+  const isOpen = (one: HandOn) =>
+    !['done', 'left'].includes(boxes.get(ownOf(one)) ?? '') &&
+    all.every(other => ownOf(other) !== ownOf(one) || other.look <= one.look)
+  const isSaid = whichOf(all).some(one => one.became)
+  const which = isSaid ? all.flatMap(one => one.which.filter(({ became }) => became || isOpen(one))) : whichOf(all)
   const own = foundState(which, { over: true })
-  if (own.look === 'done' || own.look === 'left') return own
-  const finders = state.agents.filter(agent => all.some(one => one.from === agent.id))
-  const looks = finders.flatMap(agent => foundBox(state, agent)?.look ?? [])
-  return { ...own, look: WORST.find(one => looks.includes(one)) ?? own.look }
+  if (own.look === 'done' || own.look === 'left') return { ...own, which }
+  return { ...own, which, look: WORST.find(one => [...boxes.values()].includes(one)) ?? own.look }
 }
 
-/** "2 findings, then 1, then none", or in the words of a round; of many, the first and the last. */
+/** An agent, or the one that went on from it last in a later answer. */
+function lastOf(state: ConvState, id: string): Agent {
+  const next = state.agents.find(one => one.continues_id === id)
+  return next ? lastOf(state, next.id) : state.agents.find(one => one.id === id)!
+}
+
+/** "2 findings, then 1, then none", or in the words of a round. */
 function roundsSaid(found: (number | string)[]): string {
   const first = found.findIndex(n => typeof n === 'number' && n > 0)
-  const words = found.map((n, i) => (!n ? 'none' : i === first ? plural(Number(n), 'finding') : String(n)))
-  return words.length > 3 ? `${words[0]}, …, then ${words.at(-1)}` : words.join(', then ')
+  return found.map((n, i) => (!n ? 'none' : i === first ? plural(Number(n), 'finding') : String(n))).join(', then ')
 }
 
 /** When an agent was over: its first report. (What it is sent after that moves its `ended_at`.) */

@@ -283,6 +283,9 @@ function foundPath(ends: Ends, { points, way }: LineData): [string, number, numb
 const arrowOf = (marker: string | undefined, data: LineData | undefined) =>
   data?.turned ? { markerStart: marker } : { markerEnd: marker }
 
+/** What the pointer shows, and the keyboard too (canvas.css). */
+const pointedAt = (title?: string) => (title ? { title, tabIndex: 0, role: 'note' } : {})
+
 /** How the findings a line carries stand, their mark before it: on it - beside it where it runs straight from one box to the next, so
  *  that it is seen (slice 84d). On a map on its own line (`points`), over no other's and no box. */
 function FindingsLabel({
@@ -303,7 +306,7 @@ function FindingsLabel({
       <div
         ref={ref}
         className={`edge-arc nodrag nopan${data.past ? ' edge-arc-past' : ''}${data.faded ? ' edge-faded' : ''}`}
-        title={data.whys}
+        {...pointedAt(data.whys)}
         style={{ transform: `translate(${by}) translate(${at.x}px, ${at.y}px)` }}
       >
         {data.look && <FoundMark look={data.look} size={12} />}

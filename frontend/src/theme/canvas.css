@@ -476,12 +476,41 @@ button.shared-row:hover,
   pointer-events: auto;
 }
 
+/* (A browser shows a title to the pointer alone. The labels stand under the boxes, which would cover it.) */
+.react-flow__edgelabel-renderer:has(.edge-arc[title]:focus-visible) {
+  z-index: 1001;
+}
+
+.edge-arc[title]:focus-visible::after {
+  content: attr(title);
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: 260px;
+  max-height: 260px;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  white-space: pre-line;
+}
+
 /* (So that its first number does not stand alone beside the mark.) */
 .edge-arc .found-mark {
   margin-right: 2px;
 }
 
 /* (Looked at again since: done with.) */
+.edge-arc.edge-arc-past {
+  max-width: none;
+  white-space: nowrap;
+}
+
 .edge-arc.edge-arc-past,
 .step-back-count.edge-arc-past {
   color: var(--muted);

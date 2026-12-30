@@ -554,7 +554,7 @@ describe.each<[Direction, number]>([
     )
     const found = edges.filter(one => one.findings !== undefined)
     expect(found.map(one => [one.past ?? one.findings, one.active, one.target, one.ends?.[1]])).toEqual([
-      [stands === 'done' ? '2 findings, then 1' : 2, stands !== 'done', 'crew:w:0', 'agent:Coder'],
+      [stands === 'done' ? '1 open' : 2, stands !== 'done', 'crew:w:0', 'agent:Coder'],
     ])
     const line = layout.trunks[found[0].id]
     const boxOf = (id: string) => inner.find(box => box.id === id)!
@@ -635,7 +635,7 @@ test('with no plan, what the Orchestrator mended itself leads to its box, and is
       .edges.filter(one => one.findings !== undefined)
       .map(one => [one.source, one.target, one.past ?? one.findings])
   expect(went(state())).toEqual([['crew:w:1', 'agent:w', 2]])
-  expect(went(state({ runs: [run('w', 'completed')] }))).toEqual([['crew:w:1', 'agent:w', '2 findings, all open']])
+  expect(went(state({ runs: [run('w', 'completed')] }))).toEqual([['crew:w:1', 'agent:w', '2 open']])
 })
 
 test('what a way made is not drawn round its frame, with a plan or without; what one after them made is, as ever', () => {

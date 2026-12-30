@@ -149,7 +149,10 @@ test('what an agent found has its mark on its box, and on the step it went on fr
     gone: [{ id: 'R', name: 'Reviewer', to: 3, line: '1 finding, mended', found: 'done' }],
   })
   const box = screen.getByRole('button', { name: /Tester.*Being mended.*1 of 3 mended/ })
-  expect(box.querySelector('.step-said')).toHaveAttribute('title', 'Looked 2 times: 2, then 3')
+  expect(box.querySelector('.step-said')).toHaveAttribute(
+    'title',
+    '1 of 3 mended · looked 2 times\nLooked 2 times: 2, then 3',
+  )
   expect(screen.getByRole('img', { name: 'Being mended' }).querySelector('svg')).toHaveClass('spin')
   expect(screen.getByRole('button', { name: /Reviewer.*Dealt with.*1 finding, mended/ })).toHaveClass('plan-step')
 })

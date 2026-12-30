@@ -22,6 +22,7 @@ import {
   row,
   sentBack,
   shows,
+  sixLooks,
   taken,
   worker,
 } from './planMap.fixtures'
@@ -613,9 +614,66 @@ const went = (state: ConvState) =>
     .edges.filter(e => e.findings !== undefined)
     .map(e => [e.source, e.target, e.past ?? e.said ?? e.findings, e.active])
 
-test('a round that is over stays on the finished map: a quiet line, round by round, and the finder’s box says its looks', () => {
+/** What the pointer shows on each of them. */
+const whys = (state: ConvState) =>
+  mapOf(state)
+    .edges.filter(e => e.findings !== undefined)
+    .map(e => e.whys)
+
+test('six looks, over: the line says in one line how all of it stands, the pointer what each look found', () => {
+  const { box, edges } = mapOf(sixLooks())
+  // (What the fourth look left unsaid was seen again in the fifth; of the Reviewer's last, one is open.)
+  expect(went(sixLooks())).toEqual([
+    ['step:w:2', 'agent:w', '39 mended, 15 left', false],
+    ['step:w:3', 'agent:w', '6 mended, 1 open', false],
+  ])
+  expect(edges.flatMap(e => (e.findings === undefined ? [] : [[e.look, e.findings]]))).toEqual([
+    ['left', 54],
+    ['open', 7],
+  ])
+  // (The answer over, its step not ticked: the same.)
+  const steps = [row(1, 'completed'), row(2, 'completed'), row(3, 'inProgress')]
+  expect(went({ ...sixLooks(), toolCalls: [shows(steps)] })[1]).toEqual([
+    'step:w:3',
+    'agent:w',
+    '6 mended, 1 open',
+    false,
+  ])
+  const [six, two] = whys(sixLooks())
+  expect(six).toMatch(/^16 mended, then 10 findings: 7 mended, 3 left, then .*, then 4 findings: 3 mended, 1 left\n/)
+  expect(two).toBe('7 findings: 4 mended, 3 open, then 3 findings: 2 mended, 1 open')
+  expect(box(2).team[0]).toMatchObject({
+    line: '54 findings: 39 mended, 15 left on purpose · looked 6 times',
+    found: 'left',
+  })
+  expect(box(3).team[0]).toMatchObject({ line: '7 findings: 6 mended, 1 open · looked 2 times', found: 'open' })
+})
+
+test('seen again at the next look and mended then, it is not said to be open: nor are all said to be mended', () => {
+  const looks = (then: ReturnType<typeof finding>[]) => {
+    const rows: Parameters<typeof handed> = [
+      ['w', 'Tester', 'task'],
+      ['Tester', 'w', 'report', 'x', [mended(), finding()]],
+      ['w', 'Tester', 'message'],
+      ['Tester', 'w', 'reply', 'x', then],
+    ]
+    const tester = worker('Tester', 2, 40, 43, { role_name: 'Tester', findings: then })
+    const state = planWork([shows([row(1, 'completed'), row(2, 'completed')])], [worker('Coder', 1, 1, 5), tester], {
+      channelMessages: handed(...rows),
+    })
+    const { edges, box } = mapOf(state)
+    const { past, look } = edges.find(e => e.findings !== undefined)!
+    return [look, past, box(2).team[0].line]
+  }
+  expect(looks([mended()])).toEqual(['done', '2 mended', '2 mended · looked 2 times'])
+  expect(looks([])).toEqual(['done', '1 mended', '1 mended · looked 2 times'])
+  expect(looks([finding()])).toEqual(['open', '1 mended, 1 open', '2 findings: 1 mended, 1 open · looked 2 times'])
+})
+
+test('a round that is over stays on the finished map: a quiet line, how it stands, and the finder’s box says its looks', () => {
   const { box } = mapOf(recorded())
-  expect(went(recorded())).toEqual([['step:w:4', 'agent:w', '2 findings, then 1', false]])
+  expect(went(recorded())).toEqual([['step:w:4', 'agent:w', '1 finding', false]])
+  expect(whys(recorded())).toEqual(['2 findings, then 1'])
   expect(box(4).team[0].looks).toBe('Looked 2 times: 2 findings, then 1')
   expect(box(4).team[0].line).toBe('1 finding · looked 2 times')
   expect(box(4).said).toBe('')
@@ -626,7 +684,7 @@ test('a round that is over stays on the finished map: a quiet line, round by rou
 })
 
 test('ideas the Orchestrator says it mended: a quiet line to its box, how many of all, and the finder’s box says it too', () => {
-  const four = ['step:w:2', 'agent:w', '4 suggestions: 3 mended, 1 open', false]
+  const four = ['step:w:2', 'agent:w', '3 mended, 1 open', false]
   expect(went(notes())).toEqual([four])
   expect(mapOf(notes()).box(2).team[0].looks).toBe(
     'Looked 2 times: 4 suggestions: 3 mended, 1 open, then 2 suggestions',
@@ -640,12 +698,12 @@ test('ideas the Orchestrator says it mended: a quiet line to its box, how many o
 })
 
 test('looked at again in a step and an answer of its own: each round has its line, as the boxes and the chat count it', () => {
-  const [first, then] = ['13 findings: 6 mended, 7 left', '1 mended']
+  const [first, short, then] = ['13 findings: 6 mended, 7 left', '6 mended, 7 left', '1 mended']
   const whole = `${first} on purpose`
   const both = lookedAnew()
   const lineOf = (n: number) => mapOf(both).box(n).team[0].line
   expect(went(both)).toEqual([
-    ['step:w:2', 'agent:y', first, false],
+    ['step:w:2', 'agent:y', short, false],
     ['step:w:4', 'agent:y', then, false],
   ])
   expect([lineOf(2), lineOf(4)]).toEqual([whole, '14 findings: 7 mended, 7 left on purpose · looked 2 times'])
@@ -685,9 +743,7 @@ test('what must change is red till the Orchestrator says that it is done: then h
   expect(said(mended(must), must, idea)).toEqual([
     ['step:w:2', 'agent:w', '3 findings: 1 mended, 2 being mended', true],
   ])
-  expect(said(mended(must), mended(must), idea)).toEqual([
-    ['step:w:2', 'agent:w', '3 findings: 2 mended, 1 open', false],
-  ])
+  expect(said(mended(must), mended(must), idea)).toEqual([['step:w:2', 'agent:w', '2 mended, 1 open', false]])
   expect(mapOf(mendsItself([], { reviewer: { findings: [mended(must), idea] } })).box(2).team[0].line).toBe(
     '2 findings: 1 mended, 1 open',
   )
@@ -719,8 +775,8 @@ test('a Coder sent back and looked at again: its line is quiet too, red again on
     ['w', 'Coder', 'message'],
   ]
   expect(went(state(more, 'inProgress', [finding()]))).toEqual([['step:w:2', 'step:w:1', '1 finding', false]])
-  expect(went(state(more, 'completed', [finding()]))).toEqual([['step:w:2', 'step:w:1', '2 findings, then 1', false]])
-  // Many rounds: the first and the last.
+  expect(went(state(more, 'completed', [finding()]))).toEqual([['step:w:2', 'step:w:1', '1 finding', false]])
+  expect(whys(state(more, 'completed', [finding()]))).toEqual(['2 findings, then 1'])
   const again = (n: number) =>
     [...more, ['w', 'Reviewer', 'message'], ['Reviewer', 'w', 'reply', String(n), [finding()]]] as typeof more
   const four = [
@@ -729,7 +785,9 @@ test('a Coder sent back and looked at again: its line is quiet too, red again on
     ['w', 'Reviewer', 'message'],
     ['Reviewer', 'w', 'reply', 'x', []],
   ] as typeof more
-  expect(mapOf(state(four, 'completed', [])).box(2).team[0].looks).toBe('Looked 4 times: 2 findings, …, then none')
+  expect(mapOf(state(four, 'completed', [])).box(2).team[0].looks).toBe(
+    'Looked 4 times: 2 findings, then 1, then 1, then none',
+  )
 })
 
 test('mended by the Orchestrator itself: the line goes to its box, and the finder’s says that it looks again', () => {

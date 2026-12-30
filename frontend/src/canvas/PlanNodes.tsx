@@ -3,7 +3,7 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext } from 'react'
 import { FoundList } from '../agents/FoundList'
 import { FoundMark } from '../agents/FoundMark'
-import { tight } from '../agents/foundWords'
+import { outcomes, tight } from '../agents/foundWords'
 import { useNow } from '../agents/useNow'
 import { type Holds, saidOf, told } from './bestWay'
 import { BACK, BACK_NEXT, CREW } from './planLayout'
@@ -57,11 +57,14 @@ const HoldsOf = ({ short, whole, misses }: Holds) => (
   </span>
 )
 
+/** What was found, in one line of its box: without how many it was, where that has no room. */
+const fitted = (line: string) => (tight(line, ROOM).length > ROOM ? outcomes(line) : tight(line, ROOM))
+
 /** What it does now or came to: what it found, with its mark. */
 const Line = ({ line, found, looks, whys }: Worker) => (
-  <span className={`step-said${found ? ' step-found' : ''}`} title={titled(looks ?? line, whys)}>
+  <span className={`step-said${found ? ' step-found' : ''}`} title={titled(looks ? `${line}\n${looks}` : line, whys)}>
     {found && <FoundMark look={found} />}
-    {found ? tight(line, ROOM) : line}
+    {found ? fitted(line) : line}
   </span>
 )
 

@@ -138,8 +138,10 @@ test('the answer over, one line says how all of it stands, and opens; at work th
   expect(line(looks([mended(), mended()]))).toBe('Dealt with: Tester: 2 findings, all mended')
   expect(line(looks([mended(), left]))).toBe('Left on purpose: Tester: 2 findings: 1 mended, 1 left on purpose')
   expect(line(looks([mended()], [mended(), finding()]))).toBe(
-    'To be mended: Tester: 2 findings: 1 mended, 1 open · looked 2 times',
+    'To be mended: Tester: 3 findings: 2 mended, 1 open · looked 2 times',
   )
+  // (Not "all": of one of the first look nothing was said.)
+  expect(line(looks([mended(), finding()], [mended()]))).toBe('Dealt with: Tester: 2 mended · looked 2 times')
   expect(line(looks([finding()], []))).toBe('Dealt with: Tester: no findings · looked 2 times')
   cleanup()
   expect(chat(looks(six)).container.querySelector('details')).toBeNull()

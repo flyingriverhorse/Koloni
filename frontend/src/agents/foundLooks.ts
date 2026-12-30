@@ -40,15 +40,16 @@ export function looksOf(state: ConvState, agent: Agent): Look[] {
   })
 }
 
-/** All its looks in one line, how it stands first: "3 findings, all mended", "All 8 mended · looked 3 times". */
+/** All its looks in one line, how all of it stands first: "3 findings, all mended", "All 8 mended · looked 3 times". */
 export function looksSaid(looks: Look[]): ReturnType<typeof foundState> {
   const newest = looks.at(-1)!
   if (looks.length < 2) return foundState(newest.findings, newest)
-  const all = looks.flatMap(one => one.findings)
-  // (Something was said of each: of all of them at once. Else an earlier look's stand at the newest.)
-  const settled = all.length > 0 && all.every(one => one.became)
-  const state = settled ? foundState(all) : foundState(newest.findings, newest)
-  const words = state.look === 'done' && settled ? `${all.length > 1 ? 'All ' : ''}${foundShort(all)}` : state.words
+  const before = looks.slice(0, -1).flatMap(one => one.findings)
+  // (All that something was said of. The rest of an earlier look stands at the newest.)
+  const all = [...before.filter(one => one.became), ...newest.findings]
+  const state = foundState(all, newest)
+  const isAll = all.length > 1 && all.length === before.length + newest.findings.length
+  const words = state.look === 'done' && all.length ? `${isAll ? 'All ' : ''}${foundShort(all)}` : state.words
   return { ...state, words: `${words} · looked ${looks.length} times` }
 }
 
