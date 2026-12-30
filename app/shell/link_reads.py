@@ -399,7 +399,8 @@ def landings(
 
 def _landing(here: Path, piece: str, tops: list[Path]) -> str:
     """Where a named path really lands, up to its first wildcard part, where a link moves it
-    (`landings`): its path from the top it is in, or its full path; "" where nothing moves it, it
+    (`landings`): its path from the top it is in, or its full path; "" where nothing moves it but
+    Windows, which drops the spaces and dots a name ends in (`' '` is the folder itself: K343), it
     is outside by its words, or it cannot be looked at."""
     parts = itertools.takewhile(lambda part: not glob.has_magic(part), Path(piece).parts)
     path = here.joinpath(*parts)
@@ -408,9 +409,12 @@ def _landing(here: Path, piece: str, tops: list[Path]) -> str:
         if not any(lexical.is_relative_to(top) for top in tops):
             return ""
         real = path.resolve()
+        plain = Path(*(part.rstrip(" .") for part in lexical.parts))
+        ways = [lexical, *lexical.parents]
+        read_so = plain != lexical and not any(one.is_symlink() for one in ways)
     except (OSError, ValueError, RuntimeError):  # (a NUL, a loop of links, a name too long)
         return ""
-    if os.path.normcase(real) == os.path.normcase(lexical):
+    if os.path.normcase(real) in map(os.path.normcase, [lexical, *([plain] if read_so else [])]):
         return ""
     top = next((top for top in tops if real.is_relative_to(top)), None)
     return real.relative_to(top).as_posix() if top else str(real)

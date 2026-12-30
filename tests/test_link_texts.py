@@ -63,3 +63,57 @@ def test_a_line_just_under_the_cap_is_followed_in_time(root):
     assert link_reads.landings(line, root, ".", root) == [("l/x", "a/x")]
     # (0.5 s for 4,000 candidates on Windows; its disk in CI is ~30 times slower)
     assert time.monotonic() - start < (60 if os.environ.get("CI") else 10)
+
+
+# K343: `'left: ' + (Test-Path x)` has a word of one space, and Windows opens `<folder>\ ` as the
+# folder itself: the judge was told that "a path it names goes through a link", landing at ".".
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Remove-Item -LiteralPath 'C:\\Temp\\zz' -Recurse; Write-Output ('left: ' + (Test-Path 'C:\\Temp\\zz'))",
+        "rm -rf ' '",
+        "rm -rf a.",
+        "rm -rf 'a '",
+        "rm -rf 'zz. '",
+        "rm -rf ...",
+    ],
+)
+def test_a_name_windows_reads_without_its_end_goes_through_no_link(root, line):
+    assert link_reads.landings(line, root, ".", root) == []
+
+
+def as_windows(monkeypatch):
+    """Paths looked up as Windows does: the spaces and dots a name ends in dropped."""
+    real = link_reads.Path.resolve
+
+    def resolve(path, strict=False):
+        parts = [part.rstrip(" .") or "." for part in path.parts[1:]]
+        return real(link_reads.Path(path.anchor, *parts), strict)
+
+    monkeypatch.setattr(link_reads.Path, "resolve", resolve)
+
+
+@pytest.mark.parametrize("name", [" ", "a.", "a ", "a. /x. .", "..."])
+def test_nor_does_it_wherever_this_runs(root, name, monkeypatch):
+    as_windows(monkeypatch)
+    assert link_reads.landings(f"rm -rf '{name}'", root, ".", root) == []
+
+
+@pytest.mark.parametrize(("name", "lands"), [("l ", "a"), ("l.", "a"), ("l /x.", "a/x")])
+def test_a_link_named_so_is_still_told(root, name, lands, monkeypatch):
+    as_windows(monkeypatch)
+    assert link_reads.landings(f"rm -rf '{name}'", root, ".", root) == [(name, lands)]
+
+
+def test_a_link_whose_own_name_ends_so_is_told(root, monkeypatch):
+    # (`a.` a link to `a`: it differs from where it lands by its end alone, and is one)
+    real = link_reads.Path.resolve
+    monkeypatch.setattr(
+        link_reads.Path,
+        "resolve",
+        lambda path, strict=False: (
+            root.resolve() / "a" if path.name == "a." else real(path, strict)
+        ),
+    )
+    monkeypatch.setattr(link_reads.Path, "is_symlink", lambda path: path.name == "a.")
+    assert link_reads.landings("rm -rf a.", root, ".", root) == [("a.", "a")]
