@@ -18,13 +18,21 @@ from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
-from app.db.models import Agent, Conversation, FileChange, Message, Provider, Run, now
+from app.db.models import (
+    Agent,
+    Conversation,
+    FileChange,
+    Message,
+    Provider,
+    Question,
+    Run,
+)
 from app.llm.limits import ACCOUNT_LIMITS
 from app.llm.providers import mode_of, window_said
 from app.shapes.schemas import PlanApproveIn
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name, title_of, tools_off
-from app.teams.team import Would, quoted, would_run
+from app.teams.team import Would, plans_itself, quoted, would_run
 from app.toolbox.tools import ToolError, role_lines
 from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, PLAN_SHAPE, TRY_WAYS_SCHEMA
 
@@ -85,6 +93,7 @@ STARTED_BY = (
     "The Orchestrator took your message {words} as your yes to the {what}, so its work starts"
     "{changed}. If you did not mean that, press Stop."
 )
+ANSWERED = "{words}, with your answer {answer} to {question},"  # (`words`, where it asked first)
 CHANGED = " from the plan as it changed it, which stands on the card above"
 STARTED_ALREADY = (
     "refused: the work of this plan starts once this answer ends. End your answer now."
@@ -93,7 +102,7 @@ NOT_STARTED = (
     "not started: {why}. Nothing is lost: tell the user so in a sentence. Where the plan still "
     "waits, only Approve on its card starts it now."
 )
-WORDS_MOST = 200  # (characters of their message in that line)
+WORDS_MOST = 200  # (characters of their message, and of each other, in that line)
 NONE_WAITS = "no plan of yours waits: the user decided on it on its card, or wrote again since"
 NOT_SEEN = "the user wrote this message before your plan was on its card"
 ENDING = "this answer is over or being stopped"
@@ -113,6 +122,12 @@ NO_PLAN_ON = (
     "run commands without asking, and cannot be started with them off. Choose another model "
     "for this conversation, give a model the strongest tier, or turn Plan first off."
 )
+
+
+def _said(words: str) -> str:
+    """The user's words in KOLONİ's line: quoted, on one line, and "…" where they are cut."""
+    line = " ".join(words.split())
+    return quoted(line if len(line) <= WORDS_MOST else f"{line[:WORDS_MOST]}…")
 
 
 # Why a plan turn's Orchestrator may not do what its role may (`_not_its_role`). (Seen of agy: told
@@ -204,18 +219,6 @@ class PlanningMixin:
         gone = ctx.run_id not in self._tasks or ctx.run_id in self._answered
         return gone or self._turn_ends(ctx)
 
-    @staticmethod
-    def _work_let_go(session, run: Run) -> Run | None:
-        """The work `run`'s start_plan queued behind it, cancelled as `run` ends stopped; None:
-        there is none."""
-        if not (run.plan or {}).get("by_message"):
-            return None
-        queued = select(Run).where(Run.users_click, Run.status == "queued")
-        work = session.scalar(queued.where(Run.conversation_id == run.conversation_id).limit(1))
-        if work:
-            work.status, work.ended_at = "cancelled", now()
-        return work
-
     async def _start_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The start_plan tool: the user's message approves the plan that waits - so the model reads
         it - and KOLONİ does what the card's Approve does (`api.runs.approved`), with `plan` as its
@@ -262,7 +265,17 @@ class PlanningMixin:
                 work = await approved(self, session, run.id, PlanApproveIn(text=plan), put)
             except HTTPException as no:
                 raise ToolError(NOT_STARTED.format(why=no.detail)) from None
-            words = quoted(" ".join(typed_of(session, run.id).split())[:WORDS_MOST])
+            words = _said(typed_of(session, run.id))
+            asked = session.scalar(
+                select(Question)
+                .where(Question.run_id == run.id, Question.status == "answered")
+                .where(Question.answer.is_not(None), Question.lead_why.is_(None))
+                .order_by(Question.answered_at.desc())
+                .limit(1)
+            )
+            if asked:  # (which of the two was the yes is the model's reading: both are shown)
+                answer, question = _said(asked.answer), _said(asked.question)
+                words = ANSWERED.format(words=words, answer=answer, question=question)
             kept = run.plan or {}
             what = "design" if kept.get("design") else "plan"
             changed = CHANGED if kept.get("changed") else ""
@@ -303,10 +316,15 @@ class PlanningMixin:
         raise ToolError("way: plan or spec")
 
     def _lead_model(
-        self: "AgentRunner", session, t: "_LeadTurn", would: Would
+        self: "AgentRunner",
+        session,
+        t: "_LeadTurn",
+        would: Would,
+        tried: Collection[tuple] = (),
     ) -> tuple[str | None, str | None]:
         """What a turn's Orchestrator runs on, set on `t`: the model's name, and why it is not the
-        first of its tier or of its role's list, said on its row from the start."""
+        first of its tier or of its role's list, said on its row from the start. `tried`: what this
+        plan turn was refused on (provider id, model)."""
         t.provider, wanted = would.provider, would.model_id
         # shortcut: the Lead's own move onto a provider paid per token is only shown on the
         # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
@@ -314,11 +332,13 @@ class PlanningMixin:
         # A plan is written by the conversation's own model where that is of the strongest tier
         # (K321), else by the team guide's strongest where there is one (one a pick could open
         # with the plan's tools), else by the conversation's own.
-        own = would.own("strongest") if t.planning else None
-        t.strongest, stepped = (own, None) if own or not t.planning else would.pick("strongest")
-        if t.strongest:
-            t.provider = session.get_one(Provider, t.strongest[0].provider_id)
-            wanted, moved = t.strongest[1], stepped
+        again = (would.provider.id, wanted) in tried
+        own = t.planning and not again and plans_itself(session, would, "strongest")
+        found, stepped = would.pick("strongest") if t.planning and not own else (None, None)
+        t.strongest = own or bool(found)
+        if found:
+            t.provider = session.get_one(Provider, found[0].provider_id)
+            wanted, moved = found[1], stepped
         elif stepped and stepped not in (moved or ""):
             moved = f"{stepped}; {moved}" if moved else f"{stepped}: {_own(would)}"
         t.model = self.providers.client(t.provider, wanted, tries=True)
@@ -367,7 +387,7 @@ class PlanningMixin:
         with self._factory() as session:
             role, chat = find_role(session, ctx.role), session.get_one(Conversation, ctx.cid)
             would = would_run(session, role, chat, tools=t.lead_tools, spent=spent)
-            wanted, moved = self._lead_model(session, t, would)
+            wanted, moved = self._lead_model(session, t, would, tried)
             had, paid = session.get_one(Agent, ctx.agent_id).chosen_why, None
             if role and t.strongest:  # (the chat's own model is the user's pick)
                 left = session.get(Provider, ctx.provider_id)

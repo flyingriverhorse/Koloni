@@ -11,6 +11,8 @@ const PLAN =
   'The Orchestrator took your message "yes, go ahead" as your yes to the plan, so its work starts. If you did not mean that, press Stop.'
 const DESIGN =
   'The Orchestrator took your message "fine\nbut in blue" as your yes to the design, so its work starts from the plan as it changed it, which stands on the card above. If you did not mean that, press Stop.'
+const ASKED =
+  'The Orchestrator took your message "why is there a step 3?", with your answer "Yes" to "Shall I start?", as your yes to the plan, so its work starts. If you did not mean that, press Stop.'
 const WRITTEN = 'The approved plan is in the project: .koloni/plans/2026-12-30-hello.md'
 
 const said = (id: string, content: string): Message => ({
@@ -24,6 +26,7 @@ test.each([
   ['running', DESIGN],
   ['completed', PLAN],
   ['completed', DESIGN],
+  ['completed', ASKED],
   ['cancelled', PLAN],
 ] as const)('a message read as your yes to a plan stands open over the steps (%s)', (status, line) => {
   const over = status !== 'running'

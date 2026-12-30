@@ -223,7 +223,14 @@ def board_of(
         )
         .join(Conversation, Conversation.id == Run.conversation_id)
         .where(mine)
-        .where(or_(Run.status != "cancelled", Run.started_at.is_not(None)))
+        .where(
+            or_(
+                Run.status != "cancelled",
+                Run.started_at.is_not(None),
+                # (work that never began, its plan waiting again: `chain.work_let_go`)
+                Run.plan["status"].as_string() == "proposed",
+            )
+        )
         .subquery()
     )
     runs = session.execute(

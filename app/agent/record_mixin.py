@@ -17,6 +17,7 @@ from sqlalchemy import func, literal_column, or_, select, true
 
 from app import git
 from app.agent import asks_open, secret_cards, waiting
+from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.take_in_texts import COMMITTED_NOT_YOURS, COMMITTED_UNSEEN
@@ -574,8 +575,7 @@ class RecordMixin:
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
-            # (stopped: the work its start_plan queued behind it is not to start now)
-            work = self._work_let_go(session, run) if status == "cancelled" else None
+            work = work_let_go(session, run)  # (never begun: its plan waits again)
             conversation = session.get(Conversation, cid)
             conversation.updated_at = now()
             if self.bus.looking(cid):  # (herdr: on screen as it ends - not "done, not seen")

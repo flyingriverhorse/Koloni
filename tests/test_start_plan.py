@@ -10,7 +10,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import plan_document
+from app.agent.merge import recover_interrupted
 from app.agent.planning_mixin import (
+    ANSWERED,
     CHANGED,
     ENDING,
     NONE_WAITS,
@@ -20,6 +22,7 @@ from app.agent.planning_mixin import (
     STARTED,
     STARTED_ALREADY,
     STARTED_BY,
+    WORDS_MOST,
 )
 from app.db.models import Message, Run, now
 from tests.conftest import Gate, scaled
@@ -249,8 +252,8 @@ def test_that_answer_stopped_the_work_it_started_does_not_begin(
     make_client, wait_run, project_dir, how
 ):
     gate = Gate()
-    then = [start(), gate.step(text("It starts."))]
-    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    then = [start(), gate.step(text("It starts.")), start(), text("ok"), text("Exported.")]
+    client, model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
     run_id = say(client, cid, "go ahead?")
     gate.wait_partial()
     if how == "by KOLONİ":
@@ -261,6 +264,102 @@ def test_that_answer_stopped_the_work_it_started_does_not_begin(
     wait_run(client, cid, run_id)
     (work,) = started(client.get(f"/api/conversations/{cid}").json())
     assert (work["status"], work["started_at"]) == ("cancelled", None)
+    waits_again(client, wait_run, cid, model, work["id"])
+
+
+def waits_again(client, wait_run, cid, model, work):
+    """The plan of `work`, which never began, is on its card as it was: a yes starts it, and so
+    would the button."""
+    assert [plan for plan in plans(client, cid)[:-1] if plan] == []
+    plan = plans(client, cid)[-1]
+    assert (plan["text"], plan["status"], "changed" in plan) == (PLAN, "proposed", False)
+    (row,) = client.get("/api/board").json()["conversations"]
+    assert (row["turn"]["id"], row["turn"]["plan_waits"]) == (work, True)
+    at = len(model.calls)
+    snap = answered(client, wait_run, cid, "ok, now go ahead")
+    assert offered(model, at) and said_by(snap, "start_plan")[-1] == ("succeeded", STARTED)
+    assert snap["runs"][-1]["status"] == "completed" and plans(client, cid)[-2]["text"] == PLAN
+
+
+def test_the_work_taken_out_of_the_queue_leaves_the_plan_waiting(
+    make_client, wait_run, project_dir
+):
+    """The Stop KOLONİ's line speaks of may be pressed on the work, before that answer ends."""
+    gate = Gate()
+    then = [start(plan=SMALLER), gate.step(text("It starts.")), start(), text("ok"), text("Done.")]
+    client, model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead?")
+    gate.wait_partial()
+    (work,) = started(client.get(f"/api/conversations/{cid}").json())
+    assert client.post(f"/api/runs/{work['id']}/cancel", headers=OWN).status_code == 202
+    gate.release()
+    assert wait_run(client, cid, run_id)["runs"][1]["status"] == "completed"
+    waits_again(client, wait_run, cid, model, work["id"])
+
+
+def test_the_button_starts_the_plan_a_stop_put_back(make_client, wait_run, project_dir):
+    gate = Gate()
+    then = [start(), gate.step(text("It starts.")), text("Done.")]
+    client, _model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead?")
+    gate.wait_partial()
+    client.post(f"/api/runs/{run_id}/cancel", headers=OWN)
+    wait_run(client, cid, run_id)
+    (work,) = started(client.get(f"/api/conversations/{cid}").json())
+    again = client.post(f"/api/runs/{work['id']}/plan/approve", json={}, headers=OWN)
+    assert again.status_code == 200, again.text
+    assert wait_run(client, cid, again.json()["run_id"])["runs"][-1]["status"] == "completed"
+    assert plans(client, cid)[2]["of"] == first
+
+
+def test_a_restart_before_that_answer_ends_leaves_the_plan_waiting(
+    make_client, wait_run, project_dir
+):
+    gate = Gate()
+    then = [start(), gate.step(text("It starts."))]
+    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead")
+    gate.wait_partial()
+    recover_interrupted(client.app.state.session_factory)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [run["status"] for run in snap["runs"][1:]] == ["interrupted", "interrupted"]
+    assert [(plan or {}).get("status") for plan in plans(client, cid)] == [None, None, "proposed"]
+    gate.release()
+    wait_run(client, cid, run_id)
+
+
+def test_work_that_began_and_was_stopped_keeps_its_approval(make_client, wait_run, project_dir):
+    gate = Gate()
+    then = [start(), text("It starts."), gate.step(text("At it."))]
+    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    wait_run(client, cid, say(client, cid, "go ahead"))
+    gate.wait_partial()
+    (work,) = started(client.get(f"/api/conversations/{cid}").json())
+    client.post(f"/api/runs/{work['id']}/cancel", headers=OWN)
+    wait_run(client, cid, work["id"])
+    assert [(plan or {}).get("status") for plan in plans(client, cid)] == [None, "approved", None]
+
+
+def test_the_line_shows_the_answer_to_what_it_asked_first(make_client, wait_run, project_dir):
+    """Their message was no yes: the answer was. A long one says that it was cut."""
+    ask = step(call("ask_user", {"question": "Shall I start?", "options": ["Yes", "No"]}, "q"))
+    then = [ask, start(), text("It starts."), text("Exported.")]
+    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    why = "why is there a step 3? " * 20
+    run_id = say(client, cid, why)
+
+    def asked():
+        return client.get(f"/api/conversations/{cid}").json()["questions"]
+
+    until_true(lambda: bool(asked()), 10)
+    url = f"/api/questions/{asked()[0]['id']}/answer"
+    assert client.post(url, json={"answer": "Yes"}, headers=OWN).status_code == 200
+    wait_run(client, cid, run_id)
+    work = client.get(f"/api/conversations/{cid}").json()["runs"][-1]["id"]
+    snap = wait_run(client, cid, work)
+    cut = f'"{why[:WORDS_MOST]}…"'
+    words = ANSWERED.format(words=cut, answer='"Yes"', question='"Shall I start?"')
+    assert STARTED_BY.format(words=words, what="plan", changed="") in lines_of(snap)
 
 
 def test_that_answer_failed_its_work_begins_all_the_same(make_client, wait_run, project_dir):

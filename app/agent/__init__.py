@@ -303,7 +303,7 @@ from app.teams.roles import (
     title_of,
     tools_off,
 )
-from app.teams.team import Entry, only_in_project, quoted, would_run
+from app.teams.team import only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.arguments import unknown_arguments
@@ -641,7 +641,7 @@ class _LeadTurn:
     planning: bool = field(init=False)
     todo_turn: bool = field(init=False)
     provider: Provider = field(init=False)
-    strongest: tuple[Entry, str] | None = field(init=False)
+    strongest: bool = field(init=False)  # (a plan turn on a model of that tier)
     model: ModelClient = field(init=False)
     # The sub-agents CLI openers did not wait for, stopped before its copies go (`_saved`).
     later: list[tuple] = field(default_factory=list)
@@ -1338,7 +1338,7 @@ class AgentRunner(
         if status == "completed":
             self._take_say(run_id, ctx)  # (first: what is found of it later is the written answer)
             if t.planning:
-                self._take_plan(run_id, ctx, bool(t.strongest))
+                self._take_plan(run_id, ctx, t.strongest)
         self._plan_goes_on(run_id)
         return status, error
 

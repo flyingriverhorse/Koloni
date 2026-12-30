@@ -53,12 +53,14 @@ test('a plan the user’s own words changed stands open on its card: nobody saw 
   const approved = (changed: boolean) =>
     run('p', 'completed', {
       plan_turn: true,
-      plan: { ...proposed().plan!, text: '1. read only', status: 'approved', changed },
+      plan: { ...proposed().plan!, text: '1. read only\n\n## Details\n\nin a.py', status: 'approved', changed },
     })
   // (a newer plan after it takes nothing of that away)
   const { rerender } = render(<PlanCard run={approved(true)} replaced onDecide={vi.fn()} />)
   expect(screen.getByText('read only').closest('details')).toBeNull()
-  expect(screen.getByRole('note')).toHaveTextContent('Plan approved with the change you wrote')
+  // (its details too: they may have changed with it)
+  expect(screen.getByText('in a.py').closest('details')).toHaveAttribute('open')
+  expect(screen.getByRole('note')).toHaveTextContent('Plan approved as the Orchestrator changed it')
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
   rerender(<PlanCard run={approved(false)} onDecide={vi.fn()} />)
   expect(screen.queryByText('read only')).not.toBeInTheDocument()

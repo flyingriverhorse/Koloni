@@ -474,21 +474,6 @@ class Would:
             return None, "; ".join(passed) or None
         return found, f"{'; '.join(passed)}: the next {tier} model" if passed else None
 
-    def own(self, tier: str) -> tuple[Entry, str] | None:
-        """The model it would run on, where the user gave it this tier and nothing stands in its
-        way now: held back, past its limit or its step-down share, spent or down. Else None."""
-        mine, off = (self.provider.id, self.model_id), {**self.plan_used, **self.down}
-        return next(
-            (
-                one
-                for one in self.tried(tier)
-                if (one[0].provider_id, one[1]) == mine
-                and one[0].name not in off
-                and self.with_room([one])[0]
-            ),
-            None,
-        )
-
     def first(self, tier: str) -> tuple[Entry, str] | None:
         """The tier's first model that `Would.pick` gives, or None."""
         return self.pick(tier)[0]
@@ -709,6 +694,22 @@ def would_run(
         # (An agent that picks may still pick one that is open: it is told so, the user not.)
         refused = ClosedToAgents(said, said + (PICK_AN_OPEN_ONE if would.pick_from else ""))
     return replace(would, refused=refused, cannot_open=cannot)
+
+
+def plans_itself(session: Session, would: Would, tier: str) -> bool:
+    """Whether the model the chat runs on (`would`) writes its plan itself: the user gave it this
+    `tier`, and it can be had now. As their pick for the chat, also where agents may not use it, or
+    past the share of its plan from which picks step down; not held back, refused, past a limit or
+    down."""
+    one, model = would.provider, would.model_id
+    if tier_of(one, model) != tier or would.refused or would.cannot_open:
+        return False
+    return not (
+        over_limit(session, one)
+        or used_up(one.name, plan_known(session, one), model)
+        or one.id in down_now(session)
+        or any(entry.provider_id == one.id for entry in would.spent)
+    )
 
 
 def on_list(provider: Provider, model: str | None) -> bool:

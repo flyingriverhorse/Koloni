@@ -74,7 +74,7 @@ function Alone({ plan, steps }: { plan: Plan; steps: Steps | null }) {
 
 /** What the card says of an approved plan. */
 const approvedLine = (plan: Plan) =>
-  `${plan.design ? 'Design' : 'Plan'} approved${plan.changed ? ' with the change you wrote' : ''}: its work starts as a new answer.`
+  `${plan.design ? 'Design' : 'Plan'} approved${plan.changed ? ' as the Orchestrator changed it' : ''}: its work starts as a new answer.`
 
 /** A plan nothing is asked of any more: what became of it, whose it was, and its text. */
 const past = (said: string, plan: Plan, children: ReactNode) => (
@@ -96,7 +96,9 @@ const decided = (plan: Plan, children: ReactNode) => {
   return (
     <>
       <div className="msg msg-assistant markdown">
-        <PlanText waits>{plan.text}</PlanText>
+        <PlanText waits open>
+          {plan.text}
+        </PlanText>
       </div>
       {past(said, plan, null)}
     </>
