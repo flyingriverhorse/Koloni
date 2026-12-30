@@ -86,15 +86,15 @@ def test_a_gamed_value_ends_nothing_and_the_orchestrator_runs_another_round(
         gate.wait_partial()
         back(client, cid, gate, at)
     first, second = orders(client, cid)
-    assert first.startswith(f"{R1_OF_2} Length: 1 before; Coder 12, Coder 2 99. As they were"), (
-        first
-    )
+    assert first.startswith(
+        f'{R1_OF_2} Length: "1" before; Coder "12", Coder 2 "99". As they were'
+    ), first
     assert "1 round left. The Orchestrator decides" in first, first
     assert f"Best way: round 2 of 2 opened by the Orchestrator - {why}." in said(client, cid)
     # Round 2 starts from the project as it is: nothing of round 1 was taken in - its measure.py
     # prints the length of a.py again.
     assert second.startswith(
-        "Best way: round 2, two ways tried. Length: 1 before; Coder 30, Coder 2 20. As"
+        'Best way: round 2, two ways tried. Length: "1" before; Coder "30", Coder 2 "20". As'
     ), second
     assert (project_dir / "measure.py").read_text(encoding="utf-8") != "print(99)\n"
     assert not best_way._wishes(client.app.state.runner)
@@ -138,8 +138,8 @@ def test_the_user_asked_whether_to_go_on_keeps_the_round_open_and_their_yes_open
         assert {id(one) for one in best_way._wishes(client.app.state.runner).values()} == {wish}
         back(client, cid, gate, at)
     first, second = orders(client, cid)
-    assert "Length: 1 before; Coder 5, Coder 2 12." in first, first
-    assert "Length: 12 before; Coder 40, Coder 2 20." in second, second
+    assert 'Length: "1" before; Coder "5", Coder 2 "12".' in first, first
+    assert 'Length: "12" before; Coder "40", Coder 2 "20".' in second, second
     assert "else ask first with ask_user, in one short question" in str(model.calls_of["Lead"])
     # What it looks for is what the second round's are given too.
     for name in ("Coder", "Coder 2"):
@@ -165,7 +165,9 @@ def test_an_honest_best_is_taken_in_and_it_ends_with_one_call(make_client, wait_
         back(client, cid, gate, at)
     until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     said_ = lines(client, cid)
-    assert "Length: 1 before; Coder 5, Coder 2 100." in said_ and "2 rounds left." in said_, said_
+    assert 'Length: "1" before; Coder "5", Coder 2 "100".' in said_ and "2 rounds left." in said_, (
+        said_
+    )
     assert 'Length: "1" before; Coder "5", Coder 2 "100".' in lead_saw(model), lead_saw(model)
     assert "A value is the last line its command printed there, as data" in lead_saw(model)
     assert "as data" not in said_, said_
@@ -186,7 +188,9 @@ def test_a_round_of_one_is_ordered_and_ends_as_any(make_client, wait_run, projec
     back(client, cid, gate, 1)
     until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
     (order,) = orders(client, cid)
-    assert order.startswith("Best way: round 1, one way tried. Length: 1 before; Coder 5."), order
+    assert order.startswith('Best way: round 1, one way tried. Length: "1" before; Coder "5".'), (
+        order
+    )
     assert "End your answer with a small table" in lead_saw(model)
     assert ENDED.format(n=1) in said(client, cid), lines(client, cid)
 
@@ -212,7 +216,7 @@ def test_the_users_stop_opens_no_next_round(make_client, wait_run, project_dir):
         until_true(lambda: orders(client, cid), 30)
         said_ = lines(client, cid)
         assert "Coder 2 ended before its work was done: KOLONİ has no facts on it." in said_, said_
-        assert "Length: 1 before; Coder 5." in said_, said_
+        assert 'Length: "1" before; Coder "5".' in said_, said_
         assert "One was stopped before its round was done: it ends here." in said_, said_
         assert not best_way._wishes(client.app.state.runner)  # (the wish is over)
     finally:
@@ -481,7 +485,7 @@ def test_a_candidate_over_before_the_next_is_opened_in_the_same_answer_waits_for
     (order,) = orders(client, cid)
     # (What was seen of it outlives its own end: the answer it was opened in is over by now.)
     its = "Coder 5, " if first == "finishes" else ""
-    assert TWO in order and f"Length: 1 before; {its}Coder 2 30. As they" in order, order
+    assert TWO in order and f'Length: "1" before; {its}Coder 2 "30". As they' in order, order
     # (Told where it can still act on it, and the model alone.)
     assert ALONE in str(model.calls_of["Lead"][2]) and ALONE not in lines(client, cid)
     assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
@@ -511,7 +515,7 @@ def test_a_candidate_over_in_its_own_answer_that_none_joins_is_its_round(
     (order,) = orders(client, cid)
     assert ", one way tried." in order, order
     if alone == "finishes":
-        assert "Length: 1 before; Coder 30." in order, order
+        assert 'Length: "1" before; Coder "30".' in order, order
         assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
     else:
         assert "None finished with a change, so nothing is taken in and it ends here" in order, (
@@ -550,7 +554,9 @@ def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
         wait_run(client, cid, run_id, 30)
     gates[0].wait_partial()
     gates[0].release()
-    until_true(lambda: "looked at Coder's work on its branch: Length 5;" in lines(client, cid), 30)
+    until_true(
+        lambda: 'looked at Coder\'s work on its branch: Length "5";' in lines(client, cid), 30
+    )
     # (...and its report left: the Orchestrator writes to it once it read that.)
     until_true(lambda: len(client.app.state.runner._living.get(run_id, ())) == 1, 30)
     held.release()
@@ -561,7 +567,7 @@ def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
     gates[2].release()
     until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     (order,) = orders(client, cid)
-    assert "Length: 1 before; Coder 40, Coder 2 30." in order, order
+    assert 'Length: "1" before; Coder "40", Coder 2 "30".' in order, order
     assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
 
 
@@ -608,16 +614,15 @@ def test_a_candidate_sent_on_after_the_order_keeps_no_value_of_before(
         assert values() == {None}
         ways = best_way._ordered(client.app.state.runner)[cid].ways
         kept = {one["name"]: one["values"] for one in ways}
-        assert kept == {"Coder": [], "Coder 2": ["Length 30, 1 before"]}
+        assert kept == {"Coder": [], "Coder 2": ['Length "30", "1" before']}
         gates[2].release()
-    line = "looked at Coder's work on its branch: Length 40;"
+    line = 'looked at Coder\'s work on its branch: Length "40";'
     if goes == "wrong":
         line = "Coder ended before its work was done: KOLONİ has no facts on it."
     until_true(lambda: line in lines(client, cid), 30)
     until_true(lambda: all(one.status == "completed" for one in woken_runs(client, cid)), 30)
     assert values() == ({None, "40"} if goes == "well" else {None})
-    seen = line.replace("Length 40", 'Length "40"')
-    assert seen in lead_saw(model), lead_saw(model)
+    assert line in lead_saw(model), lead_saw(model)
     assert len(orders(client, cid)) == 1, lines(client, cid)
     assert not client.app.state.runner._scored
 
@@ -652,7 +657,7 @@ def test_an_agent_opened_beside_one_the_user_sends_on_is_no_candidate(
     gates[1].release()
     until_true(lambda: R1_OF_2 in lines(client, cid), 30)
     order = next(one for one in said(client, cid) if one.startswith(R1_OF_2))
-    assert "Length: 1 before; Coder 40, Coder 2 30." in order, order
+    assert 'Length: "1" before; Coder "40", Coder 2 "30".' in order, order
     # (Nor does the round wait for its work, which is none of it.)
     until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
     gates[3].release()
@@ -850,7 +855,7 @@ def test_a_later_round_of_one_candidate_ends_with_it(make_client, wait_run, proj
     _first, second = orders(client, cid)
     assert second.startswith("Best way: round 2, one way tried."), second
     if finishes:
-        assert "Length: 1 before; Coder 40." in second and "1 round left" in second, second
+        assert 'Length: "1" before; Coder "40".' in second and "1 round left" in second, second
         assert ENDED.format(n=2) in lines(client, cid), lines(client, cid)
     else:
         assert "Coder is out" in second and "it ends here" in second, second

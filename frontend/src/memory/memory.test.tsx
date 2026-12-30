@@ -312,7 +312,7 @@ test('as you type the list is sifted, what else on the page has it is a link awa
 
 test('the ways behind a sentence: what was measured of each, or why nothing is known, each round apart', () => {
   const way = (over: object) => ({
-    ...{ round: 1, name: 'Coder', values: ['Search time 0.9 s, 1.8 s before'], why: null },
+    ...{ round: 1, name: 'Coder', values: ['Search time "0.9 s", "1.8 s" before'], why: null },
     ...{ change: '1 file, +5 −1', branch: 'koloni/coder-1', ...over },
   })
   const items = () => screen.getAllByRole('listitem').map(one => one.textContent)
@@ -326,7 +326,7 @@ test('the ways behind a sentence: what was measured of each, or why nothing is k
     />,
   )
   expect(items()).toEqual([
-    'Coder: Search time 0.9 s, 1.8 s before1 file, +5 −1 · branch koloni/coder-1',
+    'Coder: Search time "0.9 s", "1.8 s" before1 file, +5 −1 · branch koloni/coder-1',
     'Coder 21 file, +5 −1 · branch koloni/coder-1',
     'Coder 3: it failed',
   ])

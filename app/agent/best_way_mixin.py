@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app.agent.ctx import Ctx, _GateRefused
-from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD
+from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD, UNFINISHED
 from app.checked.ledger import MEASURE_CALL
 from app.db.models import Message, now
 from app.judge import risk_judge
@@ -148,27 +148,23 @@ class BestWayMixin:
         )
         ((call_id, _payload),) = self._record_calls(child, message_id, [request])
         self._set_call(child.cid, call_id, status="running", started_at=now())
-        refused: dict | None = None
+        code, output, said, ended, refused = None, "", UNFINISHED, None, None
+        status = "interrupted"  # (what Stop leaves of it)
         try:
             code, output, said, ended = await self._run_in_copy(
                 child, copy.workspace(), command, call_id
             )
+            status = "failed" if code is None else "succeeded"
         except ToolError as exc:
-            code, output, said, ended = None, "", f"error: {exc}", None
-            refused = exc.record if isinstance(exc, _GateRefused) else None
-        touched = await asyncio.to_thread(copy.moved_since, was)
-        if stuck := copy.put_back(touched, was, held):
-            said += f"\n\n{CHECK_LEFT.format(files=', '.join(stuck[:MAX_PATHS_TOLD]))}"
-        if touched:
-            with contextlib.suppress(OSError):
-                copy.save()
-        self._set_call(
-            child.cid,
-            call_id,
-            status="denied" if refused else "failed" if code is None else "succeeded",
-            result=of + said,
-            ended_at=now(),
-        )
+            said, refused = f"error: {exc}", exc.record if isinstance(exc, _GateRefused) else None
+            status = "denied" if refused else "failed"
+        finally:
+            back = asyncio.ensure_future(
+                self._measure_back(child.cid, call_id, copy, was, held, status, of + said)
+            )
+            self._removing.add(back)  # (to its end, whatever Stop comes meanwhile)
+            back.add_done_callback(self._removing.discard)
+            await asyncio.shield(back)
         if code is None:
             return Value(why=why_none(ended, said, refused))
         return (
@@ -176,6 +172,30 @@ class BestWayMixin:
             if code == 0
             else Value(why=way_values.FAILED.format(code=code))
         )
+
+    async def _measure_back(
+        self: "AgentRunner",
+        cid: str,
+        call_id: str,
+        copy: copies.Copy,
+        was: dict[str, str | None],
+        held: dict[str, bytes | None],
+        status: str,
+        said: str,
+    ) -> None:
+        """What a measure's command wrote put back, once it is gone (Stop: its kill may still go
+        on), and its call closed with how it ended."""
+        try:
+            ending = self.commands.ending(copy.workspace().root)
+            await asyncio.gather(*ending, return_exceptions=True)
+            touched = await asyncio.to_thread(copy.moved_since, was)
+            if stuck := copy.put_back(touched, was, held):
+                said += f"\n\n{CHECK_LEFT.format(files=', '.join(stuck[:MAX_PATHS_TOLD]))}"
+            if touched:
+                with contextlib.suppress(OSError):
+                    copy.save()
+        finally:
+            self._set_call(cid, call_id, status=status, result=said, ended_at=now())
 
     async def _evidence(self: "AgentRunner", child: Ctx) -> Evidence | None:
         """KOLONİ's evidence of a way that finished (`way_evidence.evidence_of`): what it

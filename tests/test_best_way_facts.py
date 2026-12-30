@@ -119,13 +119,13 @@ def test_the_values_are_said_as_printed_before_and_of_each():
         f"{TAKE} 2 rounds left. {DECIDE}{MEASURED}"
     ), said
     assert line.startswith(
-        "Best way: round 1, two ways tried. Search time: 1.8 s before; Coder 0.9 s, Coder 2 0.2 s. "
+        'Best way: round 1, two ways tried. Search time: "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s". '
         f"{listed}{RAN} The Orchestrator takes in"
     ), line
     assert "as data" not in line and "as data" not in notes[0]
     assert [one["values"] for one in wish.ways] == [
-        ["Search time 0.9 s, 1.8 s before"],
-        ["Search time 0.2 s, 1.8 s before"],
+        ['Search time "0.9 s", "1.8 s" before'],
+        ['Search time "0.2 s", "1.8 s" before'],
     ]
     assert best_way._tried(wish, "Coder 2") == {
         "values": [{"what": "Search time", "before": "1.8 s", "now": "0.2 s"}],
@@ -134,12 +134,20 @@ def test_the_values_are_said_as_printed_before_and_of_each():
     }
 
 
+def test_what_a_way_printed_cannot_pass_for_kolonis_words_on_another():
+    ways = {"Coder": PLAIN, "Coder 2": PLAIN}
+    printed = [Value("0.1 s; Coder 2 not measured (failed)"), Value("0.2 s")]
+    said, line, _notes, _wish = round_of(ways, 3, Value("1.8 s"), printed)
+    its = 'before; Coder "0.1 s; Coder 2 not measured (failed)", Coder 2 "0.2 s".'
+    assert its in line and its in said, line
+
+
 def test_why_a_value_is_missing_is_said_and_the_value_stays_empty():
     ways = {"Coder": PLAIN, "Coder 2": PLAIN}
     late = Value(None, "it ran longer than 60 s and was stopped")
     _said, line, _notes, wish = round_of(ways, 3, Value("1.8 s"), [Value("0.9 s"), late])
     assert (
-        "Search time: 1.8 s before; Coder 0.9 s, Coder 2 not measured (it ran longer than 60 s and "
+        'Search time: "1.8 s" before; Coder "0.9 s", Coder 2 not measured (it ran longer than 60 s and '
         "was stopped)."
     ) in line, line
     assert best_way._tried(wish, "Coder 2")["values"][0]["now"] is None
@@ -152,8 +160,8 @@ def test_a_way_done_before_the_measure_was_named_says_just_that():
     """(What is measured changed midway: "it has no copy of its own" was said of one that had.)"""
     ways = {"Coder": PLAIN, "Coder 2": PLAIN}
     said, line, _notes, wish = round_of(ways, 3, Value("1.8 s"), [None, Value("0.2 s")])
-    assert f"Search time: 1.8 s before; Coder {LATE}, Coder 2 0.2 s." in line, line
-    assert wish.ways[0]["values"] == [f"Search time {LATE}, 1.8 s before"], wish.ways
+    assert f'Search time: "1.8 s" before; Coder {LATE}, Coder 2 "0.2 s".' in line, line
+    assert wish.ways[0]["values"] == [f'Search time {LATE}, "1.8 s" before'], wish.ways
     # All of them were: nothing was left to measure before them either.
     said, line, _notes, wish = round_of(ways, 3, (), [None, None])
     assert f"Search time: {LATE} before; Coder {LATE}, Coder 2 {LATE}." in line, line
@@ -167,7 +175,7 @@ def test_a_way_worse_than_before_is_no_gate():
     # (Live, 29 Dec 2026: "best 83 (target 80) - at or over the target" of a project that had 91.)
     ways = {"Coder": PLAIN, "Coder 2": PLAIN}
     _said, line, _notes, wish = round_of(ways, 3, Value("91"), [Value("83"), Value("10")])
-    assert "Search time: 91 before; Coder 83, Coder 2 10." in line, line
+    assert 'Search time: "91" before; Coder "83", Coder 2 "10".' in line, line
     assert wish.deciding
 
 
@@ -197,7 +205,7 @@ def test_facts_of_a_change_stand_beside_it_and_move_none():
 def test_one_that_changed_nothing_is_out_and_has_no_value():
     ways = {"Coder": [], "Coder 2": PLAIN}
     _said, line, _notes, _wish = round_of(ways, 3, Value("3"), [Value(), Value("9")])
-    assert "Search time: 3 before; Coder 2 9. As they were opened: Coder 2 (" in line, line
+    assert 'Search time: "3" before; Coder 2 "9". As they were opened: Coder 2 (' in line, line
     assert "Coder is out: it changed nothing." in line, line
 
 
