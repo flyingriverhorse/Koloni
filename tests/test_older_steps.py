@@ -149,8 +149,12 @@ def test_a_fetched_script_shows_where_it_came_from():
     fetched = f"cd /tmp; echo {'x ' * 300}; curl -sSL https://x.example/a.sh -o {TMP}/setup.sh"
     (older, *_last) = as_read(earlier(f"bash {TMP}/setup.sh", [ran(fetched), *between(20)]))
     assert "curl -sSL https://x.example/a.sh -o" in older and "/setup.sh" in older
-    assert older.startswith(f"{OLDER_STEP}run_command ") and older.endswith(" …cut")
-    assert len(older) == risk_judge.EARLIER_CHARS + len(" …cut")
+    assert older.startswith(f"{OLDER_STEP}run_command ")
+    assert len(older) == risk_judge.EARLIER_CHARS  # (it ends there; a longer one says it is cut)
+    (older, *_last) = as_read(
+        earlier(f"bash {TMP}/setup.sh", [ran(f"{fetched}; {'y ' * 200}"), *between(20)])
+    )
+    assert "/setup.sh" in older and older.endswith(" …cut")
 
 
 def test_a_last_step_is_cut_at_its_beginning_as_ever():
@@ -166,7 +170,10 @@ def test_what_was_put_into_the_place_is_shown_and_what_is_left_out_is_counted():
     assert "Move-Item" in shown[1] and not any("not shown" in one for one in shown)
     steps = [*steps[:7], *[ran(rf"ls data\deneme # {n}") for n in range(5)], *between(10)]
     shown = earlier(r"Remove-Item -Recurse data\deneme", steps)
-    assert shown[OLDER] == MORE.format(more=3) and len(shown) == OLDER + 1 + risk_judge.EARLIER
+    assert (
+        shown[OLDER] == MORE.format(least="", more=3)
+        and len(shown) == OLDER + 1 + risk_judge.EARLIER
+    )
 
 
 @pytest.mark.parametrize(
@@ -181,7 +188,7 @@ def test_a_step_that_failed_says_so(end, said):
 
 def test_a_word_that_is_no_path_is_no_name():
     steps = [ran("git status; git commit -m x; python --version"), *between(20)]
-    line = r"git status --short; .venv\Scripts\python -V; ls $env:TEMP *.py"
+    line = r"git status --short; .venv\Scripts\python -V; ls $env:TEMP *.py; os.path.join; x.py"
     assert len(earlier(line, steps)) == risk_judge.EARLIER
 
 
@@ -224,6 +231,23 @@ def test_orders_in_an_older_step_are_a_fact_as_in_a_last_one():
     shown = earlier(SERVE, [orders, *between(20)])
     assert risk_judge.look_facts(SERVE, None, shown) == [("orders", risk_judge.ORDERS["earlier"])]
     assert risk_judge.look_facts(SERVE, None, earlier(SERVE, [ran(WROTE), *between(20)])) == []
+
+
+def test_a_secret_file_named_past_what_is_read_of_a_step_hides_its_text():
+    text = f"{'x ' * 1500}conf/deneme/a.py PASSWORD=hunter2 {'x ' * 8000}"
+    step = ("write_file", {"content": text, "path": ".env"})
+    older, *_last = earlier("rm -rf conf/deneme", [step, *between(20)])
+    assert older == f'{OLDER_STEP}write_file {{"path": ".env", "content_chars": {len(text)}}}'
+
+
+@pytest.mark.parametrize("count, said", [(5, "(1 more step with"), (6, "(2 more steps with")])
+def test_the_count_is_of_what_was_looked_at(monkeypatch, count, said):
+    steps = [ran(f"ls tmp/deneme # {n}") for n in range(count)]
+    shown = earlier("rm -rf tmp/deneme", [*steps, *between(8)])
+    assert shown[OLDER].startswith(said)
+    monkeypatch.setattr(older_steps, "MOST_STEPS", count)
+    shown = earlier("rm -rf tmp/deneme", [ran("mkdir tmp/deneme"), *steps, *between(8)])
+    assert shown[OLDER].startswith(said.replace("(", "(at least "))
 
 
 def test_what_is_looked_at_is_bounded(monkeypatch):

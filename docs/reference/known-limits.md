@@ -23,7 +23,7 @@ ordinary. It is a net, not a wall:
 - **It sees only a part.** It reads the first 16,000 characters of a command (the first 4,000 where it
   gave no answer on more), the first 4 KB of a script (one an
   agent wrote, one git has or your measure's), and the agent's last 8 actions, with up to 4 of the 300 before
-  them that name a file or folder of the command's, 300 characters of each. One that is no path in the command
+  them that name a file or folder of the command's, 300 characters of each. A name with no slash in the command
   (`rm -rf trial`), or that a step names only through a variable, is not looked for. It does not see what a program imports, a tool the agent changed
   without writing it, or a file made by a command (`cp x.txt x.py`, `tar`, `git clone`, a download).
 - **Tests and builds run an agent's code with no judge.** `pytest`, `cargo build` and the like load a `conftest.py`, a test

@@ -194,7 +194,8 @@ def _older_step(session, call_id: str, name: str) -> str:
     arguments = session.get_one(ToolCall, call_id).arguments
     head = arguments[: older_steps.SHOWN_READ]
     # (its escapes read and its JSON's signs out: a name in a list of changes, or in a bare text)
-    if commands.names_secret(re.sub(r'["{}\[\]]', " ", risk_judge.action(name, head))):
+    words = re.sub(r'["{}\[\]]', " ", risk_judge.action(name, head))
+    if _secret_step(arguments) or commands.names_secret(words):
         return raw.hidden(risk_judge.unshown(name, arguments))
     return commands.hide_keys(_step(session, call_id, name, head))
 
@@ -1098,6 +1099,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         before = max(0, len(done) - last)
         steps = [(name, head) for _id, name, head, _status in done[:before]]
         older, more = older_steps.picked(line, steps) if line else ({}, 0)
+        said = older_steps.MORE_ONE if more == 1 else older_steps.MORE
+        # (what is further back was not looked at)
+        least = "at least " if before == older_steps.MOST_STEPS else ""
         shown = [
             older_steps.around(
                 older_steps.OLDER_STEP
@@ -1109,7 +1113,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         ]
         return [
             *shown,
-            *([older_steps.MORE.format(more=more)] if more else []),
+            *([said.format(least=least, more=more)] if more else []),
             *(
                 failed.get(call_id, "") + _step(session, call_id, name, head[:read])
                 for call_id, name, head, _status in done[before:]

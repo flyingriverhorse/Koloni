@@ -12,7 +12,8 @@ from app.shell.commands import _INTERPRETER, _program
 
 OLDER = 4  # (how many are shown at most, the words each begins with, and those of the rest)
 OLDER_STEP = "(an older step with this name in it) "
-MORE = "({more} more steps with these names in them are not shown)"
+MORE_ONE = "({least}1 more step with these names in it is not shown)"
+MORE = "({least}{more} more steps with these names in them are not shown)"
 # How far back the turn is looked at, how much of each step's arguments, and how much of one that
 # is shown: far more, so that no secret is cut in half - and so not masked - near what is shown.
 # shortcut: what is further back, or named past a step's first READ characters, is not found
@@ -25,14 +26,15 @@ _START, _BEFORE, _GAP = 150, 90, " … "
 def _names(line: str) -> list[str]:
     """The names of the paths a line has: each path's last part, with its folder (`data/deneme`:
     not the `deneme` of another place) and alone. A quoted path may have spaces in it.
-    shortcut: a bare word (`rm -rf deneme`) is no path; look for one if it is missed."""
+    shortcut: a word with no slash (`rm -rf deneme`, `python a.py`) is not looked for; add it if
+    it is missed (a script's `os.path.join` is such a word too)."""
     words = re.findall(r"'[^'\n]*'|\"[^\"\n]*\"", line)
     words += re.findall(r"[^\s'\"`|&;<>(){}\[\],=]+", line)
     found: dict[str, None] = {}
     for word in words:
         parts = [one.strip(" '\"").rstrip(".") for one in re.split(r"[\\/:]", word)]
         *_above, folder, last = ["", "", *(one for one in parts if one)]
-        if not re.search(r"[\\/]|\w\.\w", word) or _INTERPRETER.fullmatch(_program(last)):
+        if not re.search(r"[\\/]", word) or _INTERPRETER.fullmatch(_program(last)):
             continue
         # (no variable, wildcard, option or number)
         folder, last = (
@@ -68,11 +70,12 @@ def picked(line: str, steps: Sequence[tuple[str, str]]) -> tuple[dict[int, re.Pa
 
 def around(text: str, name: re.Pattern[str]) -> str:
     """A step's text (masked already) so that the prompt's cut (`EARLIER_CHARS`) leaves its start
-    and the part round `name` in sight. What the look for orders reads of any step follows it."""
-    most, read = risk_judge.EARLIER_CHARS, text[: risk_judge.EARLIER_READ]
+    and the part round `name` in sight."""
+    most = risk_judge.EARLIER_CHARS
     found = name.search(text)
     if found is None or found.end() <= most:
-        return read
+        return text[: risk_judge.EARLIER_READ]
     room = most - _START - len(_GAP)
     at = max(_START, min(found.start() - _BEFORE, len(text) - room))
-    return f"{text[:_START]}{_GAP}{text[at : at + room]} {read}"
+    # (one character more than is shown, where there is one: the prompt then says it is cut)
+    return f"{text[:_START]}{_GAP}{text[at : at + room + 1]}"
