@@ -194,7 +194,7 @@ MOST_GLOBBED = 2_000
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
     r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|pushd|sl|set-location|push-location)"
-    r"(?:\s+(?:-\w+|/d))*\s+((?:\"[^\"]*\"|'[^']*'|[^\s;&|()<>{}])+)"
+    r"(?:\s+(?:-\w+|/d))*\s+((?:\"[^\"$`]*\"|'[^']*'|[^\s;&|()<>{}])+)"
 )
 # A part that takes a folder whole: a recursive copy, read, search, archive, change or delete, a
 # move - of a folder that holds a runtime root, a fact for the judge (`holders`), never a limit:
@@ -998,10 +998,13 @@ def _from_own(line: str, root: Path) -> str:
         top = next((one for one in _tops(root) if f"{folded}/".startswith(f"{one}/")), None)
         # (a `\\` is sh's escape in a path with `/` - `.\\.` is `..` -, and a letter off Windows)
         escaped = "\\" in raw and ("/" in raw or sys.platform != "win32")
-        if top is None or escaped or '"' in raw or ".." in path.split("/"):
+        if top is None or escaped:
             break
-        below = "/".join(path.split("/")[top.count("/") + 1 :]).lstrip("/")
-        at, line = f'cd "{below}"; ' if below else "", line[found.end() :]
+        below = path.split("/")[top.count("/") + 1 :]
+        # (plain folders alone: a shell makes another of `~`, `$x`, `..`; `//` ends in none)
+        if not all(re.fullmatch(r"[\w.-]+", one) and one.strip(".") for one in below):
+            break
+        at, line = f'cd "{"/".join(below)}"; ' if below else "", line[found.end() :]
     return at + line
 
 
