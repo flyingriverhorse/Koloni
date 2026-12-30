@@ -4,6 +4,7 @@ the card is any branch card's, decided by the same step (`_merge_waiting`): its 
 with way uncommitted. And the Undo of work that was committed: git's revert of that commit."""
 
 import asyncio
+import json
 import logging
 import time
 from pathlib import Path
@@ -200,6 +201,9 @@ class OnTopMixin:
             await self._since(copy, look),
             folder_of(self.settings.runtime_root, merge_id),
         )
+        # (looked at before they go: files with uncommitted work that is not the chat's own)
+        gone = [path for path in look["dirty"] if look["files"].get(path) == "D"]
+        by = await asyncio.to_thread(waiting._whose_now, self._factory, ctx.cid, copy.project, gone)
         async with self._looks_held(copy.project):
             files, no_bit = await to_its_end(
                 asyncio.to_thread(
@@ -215,6 +219,13 @@ class OnTopMixin:
         with self._factory() as session:  # (the card as it waits now: what Undo makes of it again)
             merge = session.get_one(Merge, merge_id)
             was = {"was_in": merge.kept_in, "taken": merge.taken}
+        # (each file's digests before and after, as it was put in: whose it is - `waiting._put_in`.
+        # None where the user's own work went with a file: a rename has it under a new name.)
+        # shortcut: a block of the user's moved from a file that stays into another reads as the
+        # chat's there, as in the Orchestrator's own writes; compare their texts if that is seen.
+        record = json.loads((kept / git.RECORD).read_text("utf-8"))["files"]
+        put = [{key: one[key] for key in ("path", "was", "now")} for one in record]
+        was["put"] = put if set(by.values()) <= {"yours"} else []
         return {"state": PUT_IN, "message": "", "since": since, "notes": notes, **was}
 
     async def look_again(self: "AgentRunner", merge_id: str) -> None:

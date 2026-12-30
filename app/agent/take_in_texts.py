@@ -373,15 +373,26 @@ TOP_IN = (
 # G98 (live): its own edits of this chat, told as "the user's", and a model asked the user for leave
 # to commit its own change - said whose they are, by KOLONİ's record (`waiting.in_the_way`).
 # (One only seen to change while its CLI worked, maybe the user's own save: `IN_THE_WAY_UNSURE`.)
+# (Or put in from an agent of the chat's - by the user's own click maybe, to look at it first:
+# not told to commit that.)
+THIS_CHATS = "you made them, or KOLONİ put them in from this chat's agents"
+COMMIT_THIS_CHATS = (
+    "commit what you changed or took in yourself (the git tool){again}; what the user put in "
+    "uncommitted on its card stays so until they say, and any other change there is the user's - "
+    "leave it and tell them"
+)
 IN_THE_WAY_YOURS = (
-    "uncommitted changes you made in this chat are in the way ({files}): look at their diff first, "
-    "commit what you changed (the git tool) and call take_in again; a change there that is not "
-    "yours is the user's - leave it and tell them"
+    "uncommitted changes of this chat are in the way ({files}) - "
+    + THIS_CHATS
+    + ": look at their diff first, "
+    + COMMIT_THIS_CHATS.format(again=" and call take_in again")
 )
 IN_THE_WAY_BOTH = (
-    "uncommitted changes are in the way - yours, made in this chat ({yours}): look at their diff "
-    "first and commit what you changed (the git tool), and a change there that is not yours is the "
-    "user's - leave it and tell them; the user's ({theirs}): the user commits those first"
+    "uncommitted changes are in the way - this chat's ({yours}; "
+    + THIS_CHATS
+    + "): look at their diff first, "
+    + COMMIT_THIS_CHATS.format(again="")
+    + "; the user's ({theirs}): the user commits those first"
 )
 # G109 (live, 3 of 3 with a cheap model): a file that holds both its own lines and others' was told
 # as "the user's: the user commits those first" - which could not be done; the model then committed
@@ -391,9 +402,9 @@ IN_THE_WAY_BOTH = (
 # stages only what the chat wrote - offered first; what is left where it cannot, its answer says
 # (`own_stage.OTHER_WAY`: by whether the reader's shell can write `.git`).
 IN_THE_WAY_MIXED = (
-    "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
-    "record of you making: commit only your own changes - look at the diff first, then stage them "
-    "with the git tool's stage with own true (it stages only what you wrote in this chat and "
+    "{files} {holds} both changes of this chat (yours, or put in from its agents) and uncommitted "
+    "changes KOLONİ has no record of you making: if you commit, only this chat's - look at the "
+    "diff first, then stage them with the git tool's stage with own true (it stages only those and "
     "leaves the rest uncommitted in the file); where it cannot, it says why and what is left to do "
     "- or ask the user what to do with theirs"
 )
@@ -454,9 +465,11 @@ COMMIT_NOT_YOURS = (
 # "you" and Merge are the user's; the model rewrote the agent's work by hand. Said in its own terms
 # (`waiting.lead_look`): its own edits it commits; the user's (or both) wait for the user's Merge.
 BRANCH_YOURS_LEAD = (
-    "the agent changed {files} where you had made changes in this chat, not committed when it "
-    "began: look at their diff first, commit what you changed (the git tool) and call take_in "
-    "again; a change there that is not yours is the user's - leave it and tell them"
+    "the agent changed {files} where there were changes of this chat, not committed when it began "
+    "- "
+    + THIS_CHATS
+    + ": look at their diff first, "
+    + COMMIT_THIS_CHATS.format(again=" and call take_in again")
 )
 # ...and, once such a hold was let go and the merge went, KOLONİ's own line under the answer
 # (`waiting.merged_over`): a CLI's "own" writes are what KOLONİ saw change while it worked - the
@@ -464,8 +477,8 @@ BRANCH_YOURS_LEAD = (
 # draws it as written.
 MERGED_OVER = (
     "Merged {name}'s work over changes in {files} that were not committed when it began - by "
-    "KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert "
-    "{sha} takes the merge back."
+    "KOLONİ's record they were this chat's own: the Orchestrator's, or put in from its agents. If "
+    "one was yours, git revert {sha} takes the merge back."
 )
 # (review: KOLONİ knows only that it has no record of them - a command of the Orchestrator's own, a
 # formatter or a lockfile, writes no record - so "the user's" is not said as a fact)
