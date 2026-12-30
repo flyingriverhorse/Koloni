@@ -219,15 +219,15 @@ mended; where it keeps them for the end, the mark stays amber until then.
 
 | It says | It means |
 |---|---|
-| **suggestion** | The work is not wrong without it |
+| **suggestion** | The work is not wrong without it, as with the wording of a message. It is mended too, but opens no new look |
 | "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
 | "left on purpose: …" | The Orchestrator left it as it is, and why |
 | "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |
 | "being mended" | Somebody is on it now |
 | "open" | The answer is over, and the Orchestrator did not say what became of it |
 
-This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
-[all of it is mended](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
+This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told
+[to have all of it mended, and when to look again](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
 An agent sent to look again in a later answer is given what it found before, by number.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }

@@ -16,7 +16,7 @@ from app import memory as kept
 from app.agent import best_way
 from app.agent.ctx import Ctx, announce_memory
 from app.agent.living_mixin import USERS_STOP
-from app.agent.summary import _became, _hand_on
+from app.agent.summary import _became, _grew, _hand_on
 from app.agent.words import (
     ANSWER_TOOLS,
     runs_commands,
@@ -492,6 +492,9 @@ class MemoryMixin:
             ctx, target, kind, status, error, reply, left_out, found
         )
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
+        if found is not None:
+            with self._factory() as session:
+                became += _grew(session, session.get_one(Agent, target.agent_id))
         # (A way sent on: KOLONİ's new measure of it, and the round's order it held up.)
         looked = best_way.after(self, target, done_well)
         on = _hand_on(found) + self._numbered(ctx, target.agent_id, found)

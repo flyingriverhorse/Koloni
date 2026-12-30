@@ -25,17 +25,22 @@ Contract:
 """
 
 import pytest
+from sqlalchemy import select
 
-from app.db.models import Agent
+from app.db.models import Agent, FileChange
 
 if not hasattr(Agent, "findings"):  # written before the code: skipped until it exists
     pytest.skip("slice 84c is not built yet", allow_module_level=True)
 
-from app.agent.summary import LOOK_AGAIN, ONLY_ASKED  # noqa: E402
+from app.agent.summary import LOOK_AGAIN, ONLY_ASKED, _grew  # noqa: E402
 from app.llm.model_client import ModelUnavailable  # noqa: E402
 from tests.test_agent_talk import message  # noqa: E402
+from tests.test_agent_writes import write  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
+from tests.test_dal_takim import repo, runtime  # noqa: E402, F401
 from tests.test_spawn import begin, call, spawn, step  # noqa: E402
+from tests.test_take_in_scenarios import LONG, needs_git  # noqa: E402
+from tests.test_take_in_tool import take  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("kept_roles")
 
@@ -131,7 +136,8 @@ def test_the_lead_is_told_which_roles_the_findings_are_for(make_client, wait_run
         Reviewer=[text(REPORT)],
     )
     lead = model.calls_of["Lead"]
-    assert "may end with findings, each for a role" in lead[0][0]["content"]  # its instructions
+    told = lead[0][0]["content"]  # its instructions
+    assert "may end with findings" in told and "or the role named there" in told
     back = lead[1][-1]
     assert back["role"] == "tool" and back["content"].startswith("Reviewer finished.")
     assert "Findings to hand on: Coder (1), UI designer (1), no role named (1)" in back["content"]
@@ -180,9 +186,7 @@ def test_findings_from_gives_the_new_agent_its_role_s_findings_word_for_word(
     assert 'greet() prints "Helo"' in first
     assert "too light to read" not in first  # the UI designer's, not the Coder's
     # G1.4: each is answered one of two ways.
-    assert (
-        "`- <what> | fixed: <how>` or `- <what> | disputed: <why it is not to be fixed>`" in first
-    )
+    assert "`- <what> | fixed: <how>` or `- <what> | disputed: <why not>`" in first
     reviewer, coder = agent(snap, "Reviewer"), agent(snap, "Coder")
     given = [m for m in snap["channel_messages"] if m["kind"] == "findings"]
     assert [(m["from_agent_id"], m["to_agent_id"]) for m in given] == [
@@ -217,7 +221,7 @@ def test_findings_from_an_agent_that_left_suggestions_only_are_handed_on(
     )
     first = model.calls_of["Coder"][0][1]["content"]
     assert "- name it greeting | kind: code | role: Coder | suggestion" in first, first
-    assert "Leave none out, a line marked suggestion neither" in first
+    assert "answer it in your report, suggestions too" in first
 
 
 def test_findings_for_no_agent_of_its_role_are_all_given(make_client, wait_run, project_dir):
@@ -398,6 +402,78 @@ def test_a_message_that_is_no_new_look_leaves_what_it_found(
     heard = model.calls_of["Lead"][2][-1]["content"]
     assert "Tester's earlier findings (1) still stand" in heard
     assert "the total is wrong" in model.calls_of["Coder"][0][1]["content"]
+
+
+@pytest.mark.parametrize(
+    ("path", "second", "says"),
+    [
+        ("main.rs", "Findings: none", '"main.rs" +3'),
+        ("notes.md", "Findings: none", ""),
+        ("main.rs", "It has four lines.", ""),
+    ],
+    ids=["code", "no code", "only asked"],
+)
+def test_the_opener_is_told_how_much_the_code_grew_since_the_first_look(
+    make_client, wait_run, project_dir, path, second, says
+):
+    client, model = make_client(
+        {
+            "Lead": [
+                write(path, "one\n", "w1"),
+                spawn("Tester", "Try it", "t1"),
+                write(path, "one\ntwo\nthree\n", "w2"),
+                write(path, "one\ntwo\nthree\nfour\n", "w3"),
+                message("Tester", "Look again"),
+                text("done"),
+            ],
+            "Tester": [text("Findings: none"), text(second)],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    first, later = (model.calls_of["Lead"][n][-1]["content"] for n in (2, 5))
+    line = f"KOLONİ: since its first look the code files changed went from 1 to 4 lines ({says})."
+    assert "since its first look" not in first
+    assert (line in later) == ("since its first look" in later) == bool(says), later
+    if not says:
+        return
+    # Nothing is said where it is not known: whose a change is, or what stood between two of them.
+    with client.app.state.session_factory() as session:
+        tester = session.get_one(Agent, agent(snap, "Tester")["id"])
+        last = session.scalars(select(FileChange).order_by(FileChange.created_at.desc())).first()
+        assert line in _grew(session, tester)
+        for unknown in ({"origin": "beside"}, {"before_content": "mine\n"}):
+            was = {name: getattr(last, name) for name in unknown}
+            for name, value in unknown.items():
+                setattr(last, name, value)
+            assert _grew(session, tester) == ""
+            for name, value in was.items():
+                setattr(last, name, value)
+
+
+@needs_git
+def test_it_counts_what_a_coder_mended_on_a_branch_once_it_is_taken_in(make_client, wait_run, repo):
+    def coder(n, content):
+        task = {"role": "Coder", "task": "Do it", "on_branch": f"part-{n}"}
+        return step(call("spawn_agent", task, f"s{n}")), write("main.rs", content, f"w{n}")
+
+    (first, writes), (then, mends) = coder(1, "one\n"), coder(2, "one\ntwo\nthree\n")
+    client, model = make_client(
+        {
+            "Lead": [
+                *(first, take("Coder", id="t1"), spawn("Tester", "Try it", "t")),
+                *(then, take("Coder 2", id="t2"), message("Tester", "Look again"), text("done")),
+            ],
+            "Coder": [writes, text("made")],
+            "Coder 2": [step(call("read_file", {"path": "main.rs"}, "r")), mends, text("mended")],
+            "Tester": [text("Findings: none"), text("Findings: none")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    wait_run(client, cid, run_id, timeout=LONG)
+    assert (repo / "main.rs").read_text(encoding="utf-8") == "one\ntwo\nthree\n"
+    heard = model.calls_of["Lead"][6][-1]["content"]
+    assert 'changed went from 1 to 3 lines ("main.rs" +2).' in heard, heard
 
 
 CUT = ModelUnavailable("model server unreachable: refused")

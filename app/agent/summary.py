@@ -11,17 +11,20 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
 from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
-from app.checked import ledger
-from app.db.models import Agent, Flag, Message, Run, ToolCall
+from app.checked import ledger, proof
+from app.db.models import Agent, ChannelMessage, FileChange, Flag, Message, Run, ToolCall
+from app.llm.told_changes import apart
 from app.shell.commands import RECALL_HINT
 from app.teams.roles import ORCHESTRATOR, on_record_as
-from app.workspace import attachments
+from app.teams.team import quoted
+from app.workspace import attachments, in_trees
 
 # (That line is skipped, in a Findings section a model writes it in too.)
 FAILING_BEFORE = "already failing before"
@@ -511,6 +514,59 @@ def _became(name: str, earlier: list[dict], found: list[dict] | None) -> str:
     if not found:
         return f"\n\n{name} found nothing any more: its {its} are off the record."
     return f"\n\n{name}'s {its} are off the record: this look's stand in their place."
+
+
+def _grew(session: Session, agent: Agent) -> str:
+    """What the opener of an agent that looked again is told, from the record: how many lines the
+    code files changed since its first look had then, and have now: those of this answer in the
+    project, or taken from a branch (merged, or sent to its pull request). "" where that is not
+    known (a change not known whose, a file changed between two records, one KOLONİ has no text of)
+    or is the same.
+    shortcut: counted for one agent sent on in one answer; a new one opened for the next look has
+    its own first. Count from the turn's first look if that is seen to hide the sum."""
+    looks = session.execute(
+        select(ChannelMessage.created_at, ChannelMessage.findings)
+        .where(
+            ChannelMessage.from_agent_id == agent.id, ChannelMessage.kind.in_(("report", "reply"))
+        )
+        .order_by(ChannelMessage.created_at, literal_column("channel_messages.rowid"))
+    )
+    first = next((at for at, found in looks if found is not None), None)
+    if first is None:
+        return ""
+    changes = [
+        one
+        for one in session.scalars(
+            select(FileChange)
+            .where(
+                FileChange.run_id == agent.run_id,
+                FileChange.status.in_(("applied", proof.MERGED)),
+                FileChange.created_at > first,
+            )
+            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+        )
+        if proof.kind_of(one.path) in ("code", "ui")
+        and not (proof.is_test(one.path) or in_trees(one.path) or Path(one.path).is_absolute())
+    ]
+    if apart(changes)[1]:
+        return ""
+    ends: dict[str, tuple[str | None, str | None]] = {}  # each file's text then and now
+    for one in changes:
+        was, after = one.before_content, None if one.kind == "delete" else one.after_content
+        then, last = ends.get(one.path, (was, was))
+        if was != last or one.after_from or (was is None and one.kind != "create"):
+            return ""
+        ends[one.path] = (then, after)
+    lines = {path: [len((text or "").splitlines()) for text in both] for path, both in ends.items()}
+    before, now = (sum(both[at] for both in lines.values()) for at in (0, 1))
+    if before == now:
+        return ""
+    most = sorted(lines.items(), key=lambda one: -abs(one[1][1] - one[1][0]))[:3]
+    files = ", ".join(f"{quoted(path)} {b - a:+,}" for path, (a, b) in most)
+    return (
+        "\n\nKOLONİ: since its first look the code files changed went from "
+        f"{before:,} to {now:,} lines ({files})."
+    )
 
 
 def _carried(findings: list[dict], role: str) -> str:

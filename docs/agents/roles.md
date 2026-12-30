@@ -41,9 +41,22 @@ such as a translator that knows your words, press [**New role**](#a-new-role). T
 What you can see on the screen, be it only a page or two, is for a Tester: the Orchestrator is told to have it tried
 from start to end, as the person it is made for would. A Reviewer reads any other big change. A small edit needs
 neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
-does it itself, or tells you that it was not checked. The Orchestrator is told to have everything a Tester or Reviewer finds mended, suggestions too, and to
-have it looked at again by the one who found it, until nothing is left to mend. A later look keeps to what was mended and what that
-touched. Only a matter of taste, what goes beyond what you asked for, or what is yours to decide is left: the answer says which and why, and the chat says it
+does it itself, or tells you that it was not checked.
+
+The Orchestrator is told to have everything a Tester or Reviewer finds mended, suggestions too, each by the smallest change. There is
+no limit on the rounds:
+
+- After something that must change was mended, the one who found it looks again, until a look finds nothing more that must change. A
+  later look keeps to what was mended and what that touched. Mended suggestions alone open no new look.
+- A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. The
+  wording of a message, or anything else cosmetic, is a suggestion. Code, options or limits nobody asked for are something to find
+  too, with the lines that can go.
+- A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
+  what you asked for, the Orchestrator is told to stop and tell you.
+- When the same agent has looked again in one answer, KOLONİ tells the Orchestrator how much the code changed since its first look
+  has grown, such as "from 41 to 1,259 lines". It counts from its own record, and says nothing where that does not tell.
+
+Only a matter of taste, what adds to what you asked for or costs more than the harm, or what is yours to decide is left: the answer says which and why, and the chat says it
 [beside the finding](../use/chat-and-canvas.md#what-an-agent-found). Where you asked only for a look, nothing is changed. All this takes
 longer: say so where you want it quick.
 

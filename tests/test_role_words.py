@@ -175,10 +175,22 @@ def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_op
         "what shows on the screen, be it a page or two, once it is in the project, used by a "
         in (REVIEW_YOURS)
     )
-    assert "A small edit needs neither" in REVIEW_YOURS and LEAVE_ONLY in REVIEW_YOURS
-    assert LEAVE_ONLY in HAND_ON_PROMPT  # (one rule for when to stop)
+    assert "A small edit needs neither" in REVIEW_YOURS
     assert "says it did not check, is still open" in BRIEF_PROMPT
     assert "give it to a role that can" in BRIEF_PROMPT
+
+
+def test_when_the_looks_end_is_said_the_same_way_everywhere_and_what_is_left_once(
+    make_client, wait_run, project_dir
+):
+    for told in (HAND_ON_PROMPT, REVIEW_YOURS):
+        assert "a look finds nothing blocking" in told and "left to mend" not in told
+    assert "suggestions alone open no new look" in HAND_ON_PROMPT
+    client, model = make_client([text("ok")])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls[0][0]["content"]
+    assert told.count(LEAVE_ONLY) == 1 and HAND_ON_PROMPT in told and REVIEW_YOURS in told
 
 
 @pytest.mark.parametrize("role", ["Coder", "Lead"])

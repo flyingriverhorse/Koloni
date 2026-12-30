@@ -258,7 +258,9 @@ def test_a_role_closed_in_this_conversation_is_no_role_named_and_is_not_offered(
         in model.calls_of["Lead"][1][-1]["content"]
     )
     offered = (
-        model.calls_of["Reviewer"][0][0]["content"].split("should take it: ")[1].split(". With")[0]
+        model.calls_of["Reviewer"][0][0]["content"]
+        .split("these to take it: ")[1]
+        .split(". Mark")[0]
     )
     assert {"Coder", "Worker"} <= {*offered.split(", ")} and "UI designer" not in offered
 

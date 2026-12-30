@@ -417,10 +417,10 @@ BRIEF_PROMPT = (
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
     "a look of their own."
 )
-# When to stop mending: one rule, in HAND_ON_PROMPT and REVIEW_YOURS.
+# What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too.
 LEAVE_ONLY = (
-    "Leave only a matter of taste, what goes beyond what was asked for (as a case neither a user "
-    "nor an attacker would meet), or the user's to decide"
+    "Leave only a matter of taste, what adds to what was asked for or costs more than the harm (as "
+    "a case no user or attacker would meet), or the user's to decide"
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
@@ -439,15 +439,15 @@ REVIEW_YOURS = (
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: tell it what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "
-    "where both are worth it, open them in one reply. Then go "
-    "round until it holds: mend what they found, small things too, see that it is in the project, "
-    "and have the one who found it look again (message_agent: it knows what it saw), unless the "
-    "user wants it quick. A later look is at what was mended and what that touched, and what it "
-    "finds is mended too. You are through when nothing is left to mend or to check, not after a "
-    f"number of looks. {LEAVE_ONLY}. A wish for something new beside the request goes in your "
-    "answer or on the To-do list and starts no new look. A fault that comes back twice, tell the "
-    "user of. One you stop before its report has checked nothing: open it again once what it looks "
-    "at is ready. Say in your answer what they "
+    "where both are worth it, open them in one reply. Then mend what they found and see that it is "
+    "in the project before one looks again (message_agent: it knows what it saw), unless the user "
+    "wants it quick. A later look is at what was mended and what that touched. You are through "
+    "when a look finds nothing blocking and nothing is left to check, not after a number of looks. "
+    "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
+    "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
+    "it. A wish for something new beside the request goes in your answer or on the To-do list and "
+    "starts no new look. One you stop before its report has checked nothing: open it again once "
+    "what it looks at is ready. Say in your answer what they "
     "found and what you did about it, in a sentence, and each thing still open by name: with a "
     "suggestion among it, never that they found no problems. Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "

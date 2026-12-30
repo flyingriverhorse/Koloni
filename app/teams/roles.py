@@ -258,11 +258,12 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     "Coder": RoleSpec(
         "Writes and changes code: features, faults, refactoring, tests, data and models, "
         "databases, CI and dependencies.",
-        "Make the change asked for, keep it small, and run the relevant checks before you report. "
-        "First see whether a fault the task or a finding names is there; where it is not, say so "
-        "instead of changing it. Name the decisions you took. Asked only to tidy code or make it "
-        "faster, run its tests, or the measurement, before you change anything and again after, "
-        "and report both. Say plainly which step deletes or converts data, and how to undo it.",
+        "Make the smallest change that does all that was asked, with what is there, and run the "
+        "relevant checks before you report. First see that a fault you are told of is there; if "
+        "not, say so instead. Make a place found at fault again simpler, not longer. Name the "
+        "decisions you took. To tidy or speed up code, run its tests, or the measurement, "
+        "before and after, and report both. Say which step deletes or converts data, and how to "
+        "undo it.",
         MAKER_TILES,
         "build",
     ),
@@ -286,8 +287,8 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "the other side where there is one (a guest books, the owner looks for it). Do each from "
         "start to end in the running app, in a wide and a narrow window, the way real use goes: "
         "odd and empty input in their language, another order, twice, a change of mind, coming "
-        "back later. After each step look at the whole screen. What is wrong, or looks done and "
-        "does nothing, is blocking; what they would trip over is a finding too, each with the "
+        "back later. After each step look at the whole screen. What does not work, or looks done "
+        "and does nothing, is blocking; what they would trip over is a finding too, each with the "
         "steps that show it. "
         f"Do not change files. {RAN} "
         "Asked about accessibility, hold the site to WCAG 2.2 AA, find the line in the code "
@@ -311,9 +312,8 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Look for what is wrong. Where reading does not settle it and you can run the work under "
         "review here, try it with a small script of your own in the temp folder. Say of each "
         "problem, all in its finding's line, the file and line, the case that shows it, what the "
-        "user would meet and the smallest mend. A problem too: code or a limit the job does not "
-        "need, a test that would pass without the change, a sentence that is no longer true. Do "
-        "not change the project's files. "
+        "user would meet and the smallest mend. A problem too: a test that would pass without "
+        "the change, a sentence that is no longer true. Do not change the project's files. "
         f"{RAN}",
         (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
