@@ -112,6 +112,7 @@ How to write an entry (every release looks the same):
 - **Tools** › Use this computer: when an agent is about to close a Windows Terminal window, Full auto's judge is told whether an agent of this chat opened all that KOLONİ sees running in it. Before, it was told only that the window was yours, and could refuse the close of a program the agent had opened itself ([docs](docs/tools/computer.md)).
 - **Agents**: agents are told which port KOLONİ itself uses, so that a server they start or write for you does not take it.
 - **Chat**: when KOLONİ was closed while agents worked, or you stopped an answer, a line meant for the Orchestrator ("WAITS: Coder #163462's work is not in the project …") no longer shows in the chat. After a close, the line under the answer says it plainly: who was at work, that it may be half done, and that "go on" has it finished. The card of work that was cut short says so and why, and **Look at it** stands out there, not **Put it in** ([docs](docs/use/workspace.md#when-an-agent-stops)).
+- **CLIs**: where a Codex with a sign-in for KOLONİ alone finds no sandbox on Windows, you are no longer told to set up its older one for that folder: doing so could stop your own Codex's sandbox from working ([docs](docs/models/setup-cli.md#codex)).
 
 ### Removed
 

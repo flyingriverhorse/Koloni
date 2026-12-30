@@ -4,10 +4,12 @@ asks to leave it is its reviewer's (`auto_review`) - KOLONİ is asked nothing (m
 and records what its stream says. At Full access, and read-only at either level, each command and
 patch is asked of KOLONİ, which refuses what its code limits keep alone."""
 
+import asyncio
 import contextlib
 import itertools
 import json
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -23,7 +25,7 @@ from app.judge.masking import masked
 from app.judge.outside_read import TEMP_NAMES
 from app.levels import FULL_ACCESS
 from app.llm import own_check
-from app.llm.model_cli import CMD_ACTS_ON, _dict, _reason
+from app.llm.model_cli import CMD_ACTS_ON, CliStepClient, _codex_config, _dict, _reason
 from app.page_key import FOLDER
 from app.shell.own_data import HELD, held
 
@@ -72,6 +74,10 @@ MXC = ("-c", "features.prefer_mxc=true")
 # asked for on its line (`line`) and proven before its turn (`unproven`): `MXC` is a preference.
 PROXY = ("-c", "features.network_proxy=true")
 PROXIED = "CODEX_NETWORK_PROXY_ACTIVE"  # ("1" to a command that runs behind it)
+# ...named too, so that no project's own .codex/config.toml chooses the older one for its turn.
+# shortcut: the name is from Codex's schema of an administrator's requirements (0.179.0), not tried
+# in a config: one that refuses it starts again as before. Once seen taken it belongs in `MXC`.
+NAMED = ("-c", "windows.sandbox='mxc'")
 # This computer's own addresses, for its commands to try a server on. Measured with `codex sandbox`
 # (0.179.0, 30 Dec 2026): both answer; the internet and the router do not, round the proxy neither.
 # shortcut: only on Windows, in its own sandbox (`MXC`), as measured - not on macOS or Linux;
@@ -79,14 +85,14 @@ PROXIED = "CODEX_NETWORK_PROXY_ACTIVE"  # ("1" to a command that runs behind it)
 HERE = ("localhost", "127.0.0.1")
 # The older sandbox as its user set it up (`elevated`), said again so that no project's own
 # .codex/config.toml makes another of it: what `turn_sandbox` opens was measured in this one alone.
+# Never in a home KOLONİ made: Codex sets it up anew for each home, which gives the two Windows
+# users it runs commands as new passwords, and the user's own ~/.codex keeps the old (30 Dec 2026).
 ELEVATED = ("-c", "windows.sandbox='elevated'", "-c", "features.prefer_mxc=false")
 READ_ONLY = 'its sandbox would be "readOnly", not workspace-write'
-# (`home` between PowerShell's single quotes)
+# (Not to set up the older one for that home: see `ELEVATED`.)
 NOT_SET_UP = (
     "Codex could not be started: it has no sandbox here to write and run commands in. Update "
-    "Windows 11, or set up Codex's older sandbox once for this account, in a PowerShell opened as "
-    "administrator: $env:CODEX_HOME='{home}'; codex sandbox setup --elevated --current-user - or "
-    f"{own_check.JUDGED}"
+    f"Windows 11, or {own_check.JUDGED}"
 )
 # KOLONİ's own tools run with no review of Codex's: measured, else each call waits 2-3 s for one.
 OURS_APPROVED = ("-c", "mcp_servers.koloni.default_tools_approval_mode='approve'")
@@ -165,23 +171,31 @@ class Held(NamedTuple):
 
 
 def _own(runtime: Path) -> tuple[Path, ...]:
-    """KOLONİ's own data in its runtime root (`own_data.held`), what of it is there; its page's key
-    in any case. The new sandbox reads whatever the user can (measured, 30 Dec 2026)."""
+    """KOLONİ's own data in its runtime root (`own_data.held`), there yet or not; its page's key
+    first. The new sandbox reads whatever the user can (measured, 30 Dec 2026)."""
     with contextlib.suppress(OSError):
-        there = sorted(one for one in runtime.iterdir() if held(str(one), runtime))
-        return tuple(dict.fromkeys(one.resolve() for one in (runtime / FOLDER, *there)))
+        there = sorted(one.name for one in runtime.iterdir() if held(str(one), runtime))
+        named = dict.fromkeys((FOLDER, *HELD, *there))
+        return tuple(dict.fromkeys((runtime / one).resolve() for one in named))
     return ()
 
 
 def held_by(
-    asked: Thread, temp: Path | None, also: tuple[str, ...], runtime: Path | None, argv: list[str]
+    asked: Thread,
+    temp: Path | None,
+    also: tuple[str, ...],
+    runtime: Path | None,
+    argv: list[str],
+    env: dict[str, str],
 ) -> Held | None:
     """The profile a thread is asked for with, or None: by its sandbox's name, as before. One that
     only reads has it for its `temp`; one that writes, only to reach this computer's own addresses,
     and only where it runs in Windows' own sandbox anyway (`MXC` on its line: a home KOLONİ made) -
-    the user's own shuts files to it that this one opens. `runtime`: KOLONİ's; None: no network."""
+    the user's own shuts files to it that this one opens. `runtime`: KOLONİ's; None: no network,
+    nor where its environment (`env`: its provider's) holds what `unproven` looks for."""
     folders = (temp,) if temp else tuple(Path(one).resolve() for one in also)
-    shut = _own(runtime) if WINDOWS and runtime and PROXIED not in os.environ else ()
+    said = PROXIED in {one.upper() for one in (*os.environ, *env)}
+    shut = _own(runtime) if WINDOWS and runtime and not said else ()
     # (they stand between TOML's single quotes on its line, `line`)
     if any("'" in str(one) or not str(one).isprintable() for one in (*folders, *shut)):
         shut = ()
@@ -192,15 +206,16 @@ def held_by(
     return Held(f"koloni_writes_{secrets.token_hex(4)}", ":workspace", folders, shut)
 
 
-def elevated(asked: Thread, withheld: tuple[str, ...], config: Path | None) -> bool:
+async def elevated(asked: Thread, withheld: tuple[str, ...], cli: CliStepClient) -> bool:
     """Whether one that writes reaches this computer's own servers in the older sandbox its user set
-    up (`config`, theirs, read only; None: not on their sign-in), as `turn_sandbox` then opens it.
+    up (their config.toml, read only; not on another sign-in), as `turn_sandbox` then opens it.
     That opens the network whole, but the internet is open to it there as it is (measured, 30 Dec
     2026): so only where its agent has the web, and in the one that was measured."""
-    if not WINDOWS or config is None or asked is not OWN_REVIEW or "net" in withheld:
+    if not WINDOWS or cli.home or cli.server or asked is not OWN_REVIEW or "net" in withheld:
         return False
     try:
-        theirs = tomllib.loads(config.read_text(encoding="utf-8"))
+        config = _codex_config(cli._env)
+        theirs = tomllib.loads(await asyncio.to_thread(config.read_text, encoding="utf-8"))
     except (OSError, ValueError):
         return False
     newer = _dict(theirs.get("features")).get("prefer_mxc")
@@ -226,13 +241,14 @@ def _toml(value: object) -> str:
 
 def line(argv: list[str], profile: Held | None, older: bool) -> list[str]:
     """Its line for a thread held by `profile`: with a network, in Windows' own sandbox behind its
-    proxy, on the user's own sign-in too, with the profile itself, by which `unproven` asks.
+    proxy, on the user's own sign-in too, with the profile itself, by which `unproven` asks:
+    held so whatever the user's config.toml says of any of it (0.179.0, 30 Dec 2026).
     `older`: in the sandbox its user set up (`elevated`)."""
     if profile and profile.shut:
         asked = f"permissions.{profile.name}={_toml(_rights(profile))}"
         # (one that names profiles and no default does not start: 0.179.0)
         named = ("-c", f"default_permissions='{profile.name}'", "-c", asked)
-        return [*argv[:-1], *(() if MXC[1] in argv else MXC), *PROXY, *named, argv[-1]]
+        return [*argv[:-1], *(() if MXC[1] in argv else MXC), *NAMED, *PROXY, *named, argv[-1]]
     return [*argv[:-1], *ELEVATED, argv[-1]] if older and profile is None else argv
 
 
@@ -243,25 +259,34 @@ def hello(local: bool) -> dict:
     return {"clientInfo": {"name": "koloni", "version": "0"}, **able}
 
 
+PLAIN = re.compile(r"[\w .:\\~+@()-]+")
+
+
 async def unproven(
     ask: Callable[..., Awaitable[tuple[dict, str | None]]], profile: Held | None, root: Path
 ) -> str | None:
-    """Why its commands are not known to run behind its proxy in Windows' own sandbox, or None: by
-    what one of KOLONİ's own, run as its own would be, prints. A Codex that knows none of this, or
-    runs them in another sandbox than asked, would open the whole network. Asked anew each run:
-    0.4 s, the first time 0.7 (0.179.0, 30 Dec 2026)."""
+    """Why its commands are not known to run behind its proxy in Windows' own sandbox with KOLONİ's
+    own data shut, or None: by one of KOLONİ's own, run as its own would be. A Codex that knows none
+    of this, or runs them in another sandbox than asked, would open the whole network. Asked anew
+    each run: 0.4 s, the first time 0.7 (0.179.0, 30 Dec 2026)."""
+    shut = profile.shut if profile else ()
+    # (`dir` says 1 of a folder shut to it and of a missing one alike: one that is there, by a path
+    # that cmd reads as it stands)
+    there = next((one for one in shut if one.is_dir() and PLAIN.fullmatch(str(one))), None)
+    if there is None:
+        return "no folder of KOLONİ's own data is there to try whether it is shut"
     shell = os.path.join(os.environ.get("SYSTEMROOT") or r"C:\Windows", "System32", "cmd.exe")
     command = {
-        "command": [shell, "/d", "/c", "echo", f"%{PROXIED}%"],
+        "command": [shell, "/d", "/c", "echo", f"%{PROXIED}%&dir", "/b", str(there)],
         "cwd": str(root),
         "permissionProfile": profile.name if profile else None,
         "timeoutMs": 20_000,
     }
     told, no = await ask(4, "command/exec", command)
-    if told.get("exitCode") == 0 and str(told.get("stdout")).strip() == "1":
+    if told.get("exitCode") == 1 and str(told.get("stdout")).strip() == "1":
         return None
     said = no or masked(json.dumps(told))[:WHY_CHARS]
-    return f"its commands do not run behind Codex's network proxy in Windows' own sandbox: {said}"
+    return f"its commands do not run behind Codex's proxy with KOLONİ's data shut to them: {said}"
 
 
 def ended(hide: Callable[[str], str], complaint: bytes) -> str:
@@ -371,11 +396,16 @@ def trusted(root: Path, config: Path | None, shim: bool) -> tuple[str, ...]:
     return ("-c", setting)
 
 
+def trusting(argv: list[str], root: Path, config: Path | None, shim: bool) -> list[str]:
+    """Its line with that setting (`trusted`)."""
+    return [*argv[:-1], *trusted(root, config, shim), argv[-1]]
+
+
 def not_here(asked: Thread, why: str, home: Path | None) -> str:
     """What its turn, stopped as its thread is not as asked (`why`), says to do; `home`: its sign-in
     folder for KOLONİ alone."""
     if WINDOWS and home and asked is OWN_REVIEW and why == READ_ONLY:
-        return NOT_SET_UP.format(home=str(home).replace("'", "''"))
+        return NOT_SET_UP
     return asked.not_here
 
 

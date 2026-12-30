@@ -63,6 +63,7 @@ def codex(tmp_path):
     runtime = tmp_path / "runtime"
     own = runtime / "cli-homes" / P1  # (its provider's own sign-in folder: `limits.cli_home`)
     own.mkdir(parents=True)
+    (runtime / "page").mkdir()
 
     def make(script=({"say": "Done."},), home: Path | None = own, **more) -> CodexNativeClient:
         plan.write_text(

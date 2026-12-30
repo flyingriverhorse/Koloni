@@ -221,8 +221,11 @@ remote but by a push.
 - **They reach every program on this computer that listens on `localhost`**, such as a database or a page of yours with
   no password. KOLONİ's agent browser is one: a command could steer it through its debugging port, as Claude Code's
   commands already can.
+- **KOLONİ's page answers a few things without its key**: the page itself, this guide, whether it is running, and the
+  files of a view or a project preview to whoever knows its address. All else needs the key.
 - **Windows' own sandbox reads what you can read**, files that only your account may open too, such as keys in `~/.ssh`.
-  KOLONİ shuts its own data to it. The copy of the page's key that your browser keeps is not shut.
+  KOLONİ shuts its own data to it. The copy of the page's key that your browser keeps is not shut, nor the data of
+  another copy of KOLONİ on this computer. In the older sandbox, on **My own**, KOLONİ shuts nothing itself.
 - **A command that reaches for an address that is not open to it** is ended at once in Windows' own sandbox, with no
   output. Codex says "Network access to "example.com" was blocked: domain is not on the allowlist…" (exit -1).
 - **It opens no sub-agents of its own**: KOLONİ switches that off.

@@ -3,9 +3,11 @@ a project's tests fell on `mkdtemp`, and were told of as not passing). The proje
 what Codex answers is held to that one folder, else it is started with nothing writable, as before.
 On Windows' own sandbox it reaches this computer's own servers too, and nothing else (K322)."""
 
+import asyncio
 import json
 import os
 import stat
+import subprocess
 import tomllib
 
 import pytest
@@ -13,6 +15,7 @@ import pytest
 from app.llm import codex_own
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_native import CodexNativeClient, CodexSessionClient
+from app.shell.own_data import HELD
 from tests.test_codex_resume import FIRST, SECOND, TID, codex, run  # noqa: F401  (a fixture)
 from tests.turn_helpers import only_temp
 
@@ -235,17 +238,15 @@ def test_localhost_is_never_open_without_kolonis_own_data_shut(codex, tmp_path, 
         assert ("network" in rights) == ("deny" in rights["filesystem"].values()) == bool(shut)
 
 
-def test_all_of_kolonis_own_data_that_is_there_is_shut(codex, tmp_path, windows):  # noqa: F811
-    for name in ("data", "server-homes", "before-restore", "restore-1", "other"):
+def test_all_of_kolonis_own_data_is_shut_there_or_not(codex, tmp_path, windows):  # noqa: F811
+    for name in ("data", "restore-1", "other"):
         (codex.runtime / name).mkdir(parents=True)
-    (codex.runtime / "local-server.json").write_text("{}", encoding="utf-8")
     run(codex(), tmp_path, FIRST, withheld=RUNS)
     seen = codex.record()
     (rights,) = seen["thread"]["config"]["permissions"].values()
     shut = {name for name, how in rights["filesystem"].items() if how == "deny"}
-    own = "data server-homes before-restore restore-1 local-server.json cli-homes page"
-    # (its key's folder though it is not there yet; `other` is none of these)
-    assert only_temp(seen) and shut == {str((codex.runtime / one).resolve()) for one in own.split()}
+    own = {str((codex.runtime / one).resolve()) for one in (*HELD, "restore-1")}
+    assert only_temp(seen) and shut == own  # (`other` is none of these)
 
 
 def test_the_profile_on_its_line_is_the_one_its_thread_has(codex, tmp_path, windows):  # noqa: F811
@@ -257,7 +258,29 @@ def test_the_profile_on_its_line_is_the_one_its_thread_has(codex, tmp_path, wind
     assert codex.starts() == 1  # (it does not start where the line names no default)
     assert f"default_permissions='{config['default_permissions']}'" in seen["argv"]
     assert seen["probe"]["permissionProfile"] == config["default_permissions"]
-    assert seen["probe"]["command"][-1] == "%CODEX_NETWORK_PROXY_ACTIVE%"
+    # (what it proves: behind its proxy, and the page key's folder shut)
+    page = str((codex.runtime / "page").resolve())
+    assert seen["probe"]["command"][-3:] == ["%CODEX_NETWORK_PROXY_ACTIVE%&dir", "/b", page]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="cmd.exe")
+@pytest.mark.parametrize("spot", ["full", "empty", "missing", "odd & name"])
+def test_a_folder_that_opens_or_is_not_there_is_no_proof(tmp_path, monkeypatch, spot):
+    """KOLONİ's command as Windows really runs it, with nothing shut: never taken for a proof."""
+    page = tmp_path / spot / "page"
+    if spot != "missing":
+        page.mkdir(parents=True)
+    if spot == "full":
+        (page / "koloni.key").write_text("x", encoding="utf-8")
+    monkeypatch.setenv(codex_own.PROXIED, "1")
+
+    async def ask(_number, _method, given):
+        ran = subprocess.run(given["command"], capture_output=True, text=True, timeout=30)
+        assert ran.stdout.startswith("1")
+        return {"exitCode": ran.returncode, "stdout": ran.stdout}, None
+
+    why = asyncio.run(codex_own.unproven(ask, held(tmp_path, page), tmp_path))
+    assert why and ("is there to try" in why) == (spot in ("missing", "odd & name")), why
 
 
 def test_a_line_it_does_not_start_with_is_left_and_its_words_are_in_the_log(
@@ -291,17 +314,18 @@ def test_the_users_own_sandbox_mode_is_answered_with_none_of_koloni_s(
     assert not [one for one in seen["argv"] if "sandbox_mode" in one or one == "--sandbox"]
 
 
-@pytest.mark.parametrize("why", ["quote", "its own sign", "no runtime"])
+@pytest.mark.parametrize("why", ["quote", "its own sign", "its provider's", "no runtime"])
 def test_where_it_cannot_be_asked_or_proven_no_network_is(tmp_path, monkeypatch, windows, why):
     runtime = tmp_path / ("o'neil" if why == "quote" else "runtime")
     if why != "no runtime":
         runtime.mkdir()
     if why == "its own sign":  # (KOLONİ itself runs behind one: "1" would say nothing)
         monkeypatch.setenv(codex_own.PROXIED, "1")
-    asked = codex_own.held_by(codex_own.READS, tmp_path, (), runtime, [])
+    env = {codex_own.PROXIED.lower(): "1"} if why == "its provider's" else {}
+    asked = codex_own.held_by(codex_own.READS, tmp_path, (), runtime, [], env)
     assert asked and asked.shut == () and asked.writes == (tmp_path,)
     line = [*codex_own.MXC, "app-server"]
-    assert codex_own.held_by(codex_own.OWN_REVIEW, None, (), runtime, line) is None
+    assert codex_own.held_by(codex_own.OWN_REVIEW, None, (), runtime, line, env) is None
 
 
 @pytest.mark.parametrize("way", ["elsewhere", "writes elsewhere", "full", "no shell"])
@@ -325,8 +349,10 @@ def test_any_other_codex_is_asked_for_no_network(codex, tmp_path, monkeypatch, w
     [
         {"error": {"code": -32600, "message": "unknown variant"}},  # (an older Codex)
         {"result": {"exitCode": 0, "stdout": "%CODEX_NETWORK_PROXY_ACTIVE%\r\n", "stderr": ""}},
-        {"result": {"exitCode": 1, "stdout": "1\r\n", "stderr": ""}},
-        {"result": {"exitCode": 0, "stdout": "", "stderr": "1"}},
+        {"result": {"exitCode": 1, "stdout": "%CODEX_NETWORK_PROXY_ACTIVE%\r\n", "stderr": ""}},
+        {"result": {"exitCode": 0, "stdout": "1\r\nkoloni.key\r\n", "stderr": ""}},  # (not shut)
+        {"result": {"exitCode": 0, "stdout": "1\r\n", "stderr": ""}},
+        {"result": {"exitCode": 1, "stdout": "", "stderr": "1"}},
         {"result": {"exitCode": 0, "stdout": None}},
         {"result": None},
     ],
@@ -427,7 +453,7 @@ def test_one_that_writes_in_a_home_of_kolonis_reaches_localhost_alone(
     assert "sandbox" not in seen["thread"] and "sandboxPolicy" not in seen["turn"]
     config = seen["thread"]["config"]
     ((name, rights),) = config["permissions"].items()
-    shut = [str((codex.runtime / one).resolve()) for one in ("page", "cli-homes")]
+    shut = [str((codex.runtime / one).resolve()) for one in HELD]
     assert config["default_permissions"] == name and rights == {
         "extends": ":workspace",
         "filesystem": dict.fromkeys(shut, "deny"),
@@ -458,6 +484,61 @@ def test_one_that_writes_on_the_users_own_sign_in_stays_in_the_sandbox_they_set_
         }
         assert ELEVATED in seen["argv"] and not {MXC, PROXY} & set(seen["argv"])
     assert seen["thread_method"] == "thread/resume" and codex.starts() == 2
+
+
+@pytest.mark.parametrize("older", ["dies", "refuses"])
+def test_where_codex_refuses_the_older_sandboxs_network_it_starts_once_more_as_before(
+    codex,  # noqa: F811
+    user,
+    tmp_path,
+    windows,
+    caplog,
+    older,
+):
+    kept = run(user(older=older), tmp_path, FIRST)[0].session
+    seen = codex.record()
+    assert "sandboxPolicy" not in seen["turn"] and ELEVATED not in seen["argv"]
+    assert codex.starts() == 2 and seen["thread"]["sandbox"] == "workspace-write"
+    why = {"dies": "unknown variant `elevated`", "refuses": "networkAccess not allowed"}[older]
+    assert why in caplog.text
+    # Its thread is gone on in all the same.
+    run(user(older=older), tmp_path, SECOND, session=kept)
+    seen = codex.record()
+    assert seen["thread_method"] == "thread/resume" and codex.starts() == 4
+    assert seen["thread"]["threadId"] == kept["id"] and ELEVATED not in seen["argv"]
+
+
+@pytest.mark.parametrize("home", ["koloni", "server"])
+@pytest.mark.parametrize("way", ["writes", "reads", "full", "dies"])
+def test_no_home_koloni_made_is_ever_asked_for_the_older_sandbox(
+    codex,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    windows,
+    home,
+    way,
+):
+    # (it would give the sandbox's two Windows users new passwords: the user's own stops working)
+    (codex.home / "config.toml").write_text("[windows]\nsandbox = 'elevated'\n", encoding="utf-8")
+    monkeypatch.setenv("CODEX_HOME", str(codex.home))
+    answer = {"proxy": "dies"} if way == "dies" else {}
+    cli = codex(home=codex.home if home == "koloni" else None, **answer)
+    if home == "server":
+        cli.server, cli._answering = "http://127.0.0.1:1/v1", answering
+    lines, start = [], cli._start
+
+    async def started(argv, *rest):
+        lines.append(argv)
+        return await start(argv, *rest)
+
+    monkeypatch.setattr(cli, "_start", started)
+    level = "full_access" if way == "full" else "full_auto"
+    run(cli, tmp_path, FIRST, withheld=RUNS if way == "reads" else (), level=level)
+    assert lines and not [one for line in lines for one in line if "elevated" in one], lines
+
+
+async def answering():
+    return None
 
 
 def test_what_the_users_config_shuts_of_the_temp_folders_stays_shut():
@@ -546,13 +627,13 @@ def test_the_folders_it_also_writes_in_are_in_its_profile_and_held_to(tmp_path, 
     monkeypatch.setattr(codex_own, "WINDOWS", True)
     root, other, line = tmp_path / "project", tmp_path / "other", [*codex_own.MXC, "app-server"]
     also, asked = (str(other),), codex_own.OWN_REVIEW
-    held = codex_own.held_by(asked, None, also, tmp_path, line)
+    held = codex_own.held_by(asked, None, also, tmp_path, line, {})
     assert held and held.writes == (other.resolve(),)
     assert (
         codex_own.turn_sandbox(asked, also, held, line, {}) == {}
     )  # (Codex would pass the profile over)
     assert (
-        codex_own.held_by(asked, None, also, tmp_path, line) != held
+        codex_own.held_by(asked, None, also, tmp_path, line, {}) != held
     )  # (a name of its own, each run)
 
     def said(*roots):

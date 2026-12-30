@@ -184,8 +184,7 @@ def test_native_with_its_sandbox_not_set_up_is_stopped_and_says_what_to_do(
     told = str(stopped.value)
     assert codex_own.READ_ONLY in told and "turn" not in codex.record()
     if windows and own:
-        folder = f"$env:CODEX_HOME='{codex.home}'; codex sandbox setup --elevated --current-user"
-        assert "Update Windows 11" in told and folder in told, told
+        assert "Update Windows 11" in told and "setup" not in told, told
     else:
         assert told.startswith(codex_own.OWN_REVIEW.not_here), told
 

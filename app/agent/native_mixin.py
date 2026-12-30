@@ -528,7 +528,7 @@ class NativeMixin:
             # Code's, Copilot's and agy's are not (not measured how each reports one at work).
             most = self.commands.longest(ctx.cid)  # (a command of its own, at work longest)
             model.command_most = None if most is None else most + OVER_LONGEST
-            model.runtime = self.settings.runtime_root
+            model.runtime = self.settings.runtime_root if codex else None
             usage = await model.run_native(
                 info.model_id,
                 history,

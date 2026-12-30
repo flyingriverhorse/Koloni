@@ -13,6 +13,7 @@ import json
 import sys
 from itertools import pairwise
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -245,7 +246,8 @@ def test_a_codex_coder_reaches_localhost_where_web_access_is_on(
     """On the user's own sign-in, in the sandbox they set up: off on the Tools page, it is off for
     its commands as before (K322)."""
     monkeypatch.setattr(codex_own, "WINDOWS", True)
-    monkeypatch.setattr(codex_own, "elevated", lambda _thread, held, _config: "net" not in held)
+    asked = AsyncMock(side_effect=lambda _thread, held, _cli: "net" not in held)
+    monkeypatch.setattr(codex_own, "elevated", asked)
     client, providers = clis([spawn("Coder", "try it", "c0"), text("done")], codex=[{"say": "ok"}])
     on(client, providers, "Codex", "Coder")
     if off:
