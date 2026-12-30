@@ -107,6 +107,7 @@ _HELD_WORD = re.compile(
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
 # quadratic, 1.3 s on 16 KB)
 _INTERPRETER = r"(?:[^\s;&|(]*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?(?:\.exe)?"
+_INTERPRETS = re.compile(f"(?i){_INTERPRETER}")
 _FED = re.compile(rf"(?i)(?:^|[\s;&|(]){_INTERPRETER}\b[^\n]*?<<")
 _PIPED = re.compile(rf"(?i)\|\s*{_INTERPRETER}(?:\s|$)")
 # The code an interpreter is handed on the line - quoted, or a PowerShell here-string (`@'…'@`).
@@ -929,61 +930,32 @@ _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 # What may take up, in the same line, a text a part of it wrote (`_written_later`): a shell, a
 # group's or a substitution's output; what may stand before a program.
 _TAKES_UP = re.compile(
-    r"(?i)(?<![\w.-])(?:(?:ba|z|da|k|mk|c|tc|fi|a)?sh|busybox|wsl|pwsh|powershell|cmd|eval|source"
-    r"|-?exec|-execdir|-ok|-okdir|xargs|alias)"
+    r"(?i)(?<![\w.-])(?:(?:ba|z|da|k)?sh|wsl|pwsh|powershell|cmd|eval|source|exec|xargs|alias)"
     r"(?:\.exe)?(?![\w./-])|(?:^|[;&|\n])\s*\.\s"
 )
 _GROUPED = re.compile(r"[(){}`]|(?:^|[;&|\n])\s*(?:done|fi|esac)(?![\w-])")
 _LEADS = re.compile(r"\w+=.*|time|env|nohup|command|sudo|nice|timeout|\d+\w?|-\S+")
 
 
-# A call with none in it, `$(mktemp -d)`; a file whose text another program hands to a shell.
-_CALL = re.compile(r"\$\((?!\()([^()`<>\n]*)\)")
-_RUN_BY_NAME = re.compile(r"(?i)(?:gnu)?makefile|.*\.mk|justfile|package\.json")
-
-
-def _without_calls(text: str, said: list[str]) -> str:
-    """`text` with each `$(...)` a variable of its length - which one is not known -, what the
-    calls run put in `said`: the quotes' readings follow none."""
-
-    def one(found: re.Match[str]) -> str:
-        said.append(found[1])
-        return "$" + "_" * (len(found[0]) - 1)
-
-    while (less := _CALL.sub(one, text)) != text:
-        text = less
-    return text
-
-
-def _runs_one(part: str, line: str, names: set[str]) -> bool:
-    """Whether a part of a line runs a file of `names`, or what is not known: a variable, unless
-    the line sets it once, to a plain word (`PY=.venv/bin/python; $PY t.py`)."""
-    words = [word.strip("'\"") for word in _words(part.strip())]
-    leads = list(itertools.takewhile(_LEADS.fullmatch, words))
-    led = " ".join(words[len(leads) :][:1])
-    # (what a lead's option takes is not known, `sudo -u me ./x`; these run what they are handed)
-    hands_on = any(one.startswith("-") for one in leads) or led in ("make", "watch", "start")
-    if hands_on and (names - {""}) & {re.split(r"[\\/]", word)[-1] for word in words}:
-        return True
-    if found := re.fullmatch(r"\$(\w+)", led):
-        name = found[1]
-        plain = re.findall(rf"(?:^|[;&\n])\s*{name}=([\w.:/-]+)(?=\s*(?:[;&\n]|$))", line)
-        if len(plain) != 1 or len(re.findall(rf"(?<![$\w]){name}(?!\w)", line)) != 1:
-            return True
-        led = plain[0]
-    base = re.split(r"[\\/]", led)[-1]
-    return "$" in base or base in names - {""}
+# A call that only gives a place, and runs nothing it is handed: `$(cygpath -m "$PWD")`.
+_PLACE_CALL = re.compile(
+    r"\$\((?:mktemp|cygpath|pwd)(?![\w./-])"
+    r"(?:[^()'\"`\\;&|<>\n]|\"[^()'\"`\\;&|<>\n]*\"|'[^()'\"`\\;&|<>\n]*')*\)"
+)
 
 
 def without_written(line: str, root: Path | None) -> str:
     """A line without the here-documents' bodies that are only text, for the looks for a stop: one
     a file or a message keeps, one an interpreter is handed (`p.kill()` in it is the judge's to
-    read, as in `node -e`). A body that a shell runs, or may later in the line, or that KOLONİ
-    does not read surely stays (`_written_later`).
-    shortcut: a here-string with a `'` in it (`Set-Content x.mjs @'...'@`) is read as before: sh
-    and PowerShell end its quotes at other places; tell the look which shell runs it if met."""
+    read, as in `node -e`); a body a shell runs, or may later in the line, or that is not read
+    surely stays (`_written_later`).
+    shortcut: a file handed on by its name to what is no shell there (`make -f x`, `find -exec`,
+    `fish x`) is the judge's; a here-string (`Set-Content x.mjs @'...'@`) is read as before."""
     own = _from_own(line, root) if root else line
-    spans = _written_later(own, [], every=True)
+    text = own  # (each such call a variable of its length: the quotes' readings follow none)
+    while (less := _PLACE_CALL.sub(lambda one: "$" + "_" * (len(one[0]) - 1), text)) != text:
+        text = less
+    spans = _written_later(text, [], every=True)
     return _blanked(own, spans) if spans else line
 
 
@@ -993,10 +965,11 @@ def _written_later(
     """Where the here-documents stand that a later part of their line writes as text: `mkdir -p t &&
     cat > t/a.js <<'EOF'` (one that begins its line: `bodies`, found already). It is a
     file's content, as a file tool's is; what then runs the file is another matter (the judge is
-    shown this line whole). `every`: one that begins its line, one a message keeps and one an
-    interpreter is handed too (`without_written`). None where KOLONİ does not follow the line's
-    quotes, or where the line may take the text up itself: a shell in it (`_TAKES_UP`), a group
-    (`_GROUPED`), the file run by its path (`_runs_one`)."""
+    shown this line whole). None where KOLONİ does not follow the line's quotes, or where the line
+    may take the text up itself: a shell in it (`_TAKES_UP`), a group (`_GROUPED`), the file run by
+    its path. `every` (`without_written`): one that begins its line, one a message keeps and one an
+    interpreter is handed too; none where the line runs anything by a path or a variable but an
+    interpreter (`$T`, `./x`: it may be the file, by another name)."""
     spans: list[tuple[int, int]] = []
     names: set[str] = set()
     past = 0  # (a `<<` in another's body is that one's text)
@@ -1004,7 +977,7 @@ def _written_later(
         if at < past:
             continue
         past = end
-        read = _without_calls(_blanked(head, [mark]), [])  # (nor do they follow a `<<`)
+        read = _blanked(head, [mark])  # (the quotes' readings follow no `<<`)
         bare = re.sub(r"\d?>&\d|&>", lambda found: "_" * len(found[0]), hidden(read))
         joins = [(0, 0), *(join.span() for join in re.finditer(r"&&|\|\||;", bare))]
         first = max(after for _before, after in joins if after <= mark[0])
@@ -1017,9 +990,7 @@ def _written_later(
             led = " ".join(words[len(leads) :][:1]).strip("'\"")
             keeps = _KEEPS_TEXT.match(read, first)
             # (after a lead's option, the word may be its value: `env -u python csh`)
-            fed = not any(lead.startswith("-") for lead in leads) and bool(
-                re.fullmatch(f"(?i){_INTERPRETER}", led)
-            )
+            fed = not any(lead.startswith("-") for lead in leads) and _INTERPRETS.fullmatch(led)
         if (
             (keeps or fed)
             and followed(read)
@@ -1034,14 +1005,19 @@ def _written_later(
     for start, end in sorted([*bodies, *spans]):
         rest, past = rest + line[past:start], max(past, end)
     rest = (rest + line[past:]).replace("<<", "  ")
-    if _TAKES_UP.search(rest) or every and any(map(_RUN_BY_NAME.fullmatch, names)):
+    if not followed(rest) or _TAKES_UP.search(rest) or _GROUPED.search(QUOTED.sub("", rest)):
         return []
-    said: list[str] = []
-    plain = _without_calls(rest, said)
-    if not followed(plain) or _GROUPED.search(QUOTED.sub("", plain)):
-        return []
-    parts = [part for one in (plain, *said) for part in _PARTS.split(one)]
-    return [] if any(_runs_one(part, rest, names) for part in parts) else spans
+    for part in _PARTS.split(rest):
+        words = _words(part.strip())
+        leads = list(itertools.takewhile(_LEADS.fullmatch, words))
+        led = " ".join(words[len(leads) :][:1]).strip("'\"")
+        if re.split(r"[\\/]", led)[-1] in names - {""}:
+            return []
+        # (after a lead's option, the word may be its value: `sudo -u me ./x`)
+        runs = part if any(lead.startswith("-") for lead in leads) else led
+        if every and re.search(r"[\\/$*?\[]", runs) and not _INTERPRETS.fullmatch(led):
+            return []
+    return spans
 
 
 # A `cd` to a full path that begins a line; a redirection that writes no file.

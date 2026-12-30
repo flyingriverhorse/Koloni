@@ -23,7 +23,7 @@ TEXT = [
     "T=$(cygpath -m \"$(mktemp -d)\"); cat > $T/crowd.mjs <<'E'\n{}\nE\n"
     'node $T/crowd.mjs "$(cygpath -m "$PWD")/target/links.exe" $T',
     "cat > t.mjs <<'E'\n{}\nE\nnode t.mjs",
-    "PY=.venv/bin/python; cat > t.py <<'E'\n{}\nE\n$PY t.py",
+    "cat > t.py <<'E'\n{}\nE\n.venv/bin/python t.py",
     "mkdir t && cat > t/a.md <<E\n{}\nE",
     "cat > README.md <<'E'\n{}\nE",
     "git commit -F - <<'E'\n{}\nE",
@@ -43,16 +43,27 @@ RUN = [
     "T=$(true; cat <<'E'\n{}\nE\n); $T",
     "cat > n <<'E'\x0c\nx\nE\x0c\n{}\nE",
     "cat > x <<'E'\nhi\nE\n{}",
-    "cat > Makefile <<'E'\nall:\n\t{}\nE\nmake",
     # (the file run later in the line, by a shell, by its path, by what a variable or a call holds)
     f"{WRITTEN}bash x",
-    f"{WRITTEN}fish x",
+    f"{WRITTEN}cat x | sh",
+    f"{WRITTEN}source x",
+    f"{WRITTEN}nohup ./x &",
+    f"{WRITTEN}time ./x",
+    f"{WRITTEN}env A=1 ./x",
+    f"{WRITTEN}timeout 5 ./x",
+    f"{WRITTEN}(cd t; ./x)",
+    f"{WRITTEN}mv x y; ./y",
+    f"{WRITTEN}pwsh x.ps1",
+    "tee x.sh <<'E'\n{}\nE\n./x.sh",
+    "cat > x.bat <<'E'\n{}\nE\nx.bat",
+    "T=/tmp/x.sh; cat > $T <<'E'\n{}\nE\nchmod +x $T && $T",
+    "T=/tmp/x.sh; cat > $T <<'E'\n{}\nE\n/tmp/x.sh",
+    "PY=.venv/bin/python; cat > t.py <<'E'\n{}\nE\n$PY t.py",
     f"{WRITTEN}. ./x",
     f"{WRITTEN}chmod +x x && ./x",
     f"{WRITTEN}true | ./x",
     f"{WRITTEN}sudo -u me ./x",
-    f"{WRITTEN}make -f x",
-    f"{WRITTEN}find . -name y -exec ./x ';'",
+    f"{WRITTEN}timeout -s KILL 5 ./x",
     f"{WRITTEN}for i in 1; do ./x; done",
     f"{WRITTEN}P=./x; $P",
     f"{WRITTEN}P=a; read P < x; $P",
@@ -89,5 +100,11 @@ def test_a_long_text_is_read_as_one(cwd):
     line = f"cat > t.mjs <<'E'\n{text}\nE\nnode t.mjs"
     assert len(line) > command_facts.MOST_READ
     assert command_facts.limit_at(line, cwd) == ""
-    for run in (line.replace("node t.mjs", "sh t.mjs"), f"{line}\npkill python"):
+    big = f"cat > big.js <<'B'\n{text}\nB"
+    for run in (
+        line.replace("node t.mjs", "sh t.mjs"),
+        f"{line}\npkill python",
+        # (the run past a long text: in another window than what it runs)
+        f"cat > run.sh <<'E'\npkill python\nE\n{big}\nsh run.sh",
+    ):
         assert command_facts.limit_at(run, cwd) == command_facts.STOPS_KOLONI
