@@ -59,9 +59,9 @@ The same act has the same word on every card:
 
 | Button | What it does |
 |---|---|
-| **Merge** | Brings a branch's work into the project |
-| **Take in** | Brings a kept copy's work into the project |
-| **Discard** | Deletes the kept work |
+| **Look at it** | Shows an agent's files, each with its diff |
+| **Put it in** | Brings an agent's work into your folder |
+| **Throw it away** | Deletes that work |
 | **Approve** / **Reject** | Says yes or no to a proposal |
 | **Not now** | Leaves a suggestion out |
 
@@ -70,11 +70,11 @@ In a chat, a card with a honey edge asks you something. A card with a grey edge 
 ## Cards above the message box
 
 In **Chat**, a card stays above the message box when only you can answer it. This includes a plan or design
-to approve, a request for a secret, and **Merge** or **Take in** once the chat and its agents finish work.
+to approve, a request for a secret, and **Put it in** once the chat and its agents finish work.
 An Orchestrator question stays there if you chose to wait without a time limit. A question with a countdown
 stays where it was asked.
 
-![A card over the message box: Merge koloni/coder-… into main? with the new README's lines, Merge and Discard; in the chat above it a line says that it waits for you](../images/first-merge.png)
+![A card over the message box: Put README.md into your folder? with the new README's lines, Look at it, Put it in and Throw it away; in the chat above it a line says that it waits for you](../images/first-merge.png)
 
 Press the short line in the conversation to go straight to that card. Once you answer, the result appears
 there. If several cards need you, the oldest appears first. Use **Previous card** and **Next card** beside
@@ -88,8 +88,8 @@ a card, change cards or receive a message. The cursor stays where you are typing
 
 | Card | Buttons | When |
 |---|---|---|
-| **Merge koloni/… into main?** | **Merge**, **Put in uncommitted** (your uncommitted changes hold the merge up), **Open pull request** (origin on GitHub), **Discard** | An agent's work waits on its git branch. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
-| **…'s changes did not reach the project — take in what it had changed?** and other kept cards | **Take in**, **Discard** | Work with no branch: a plain copy, or work from an earlier version ([Kept cards](workspace.md#taking-work-in)) |
+| **Put README.md into your folder?** | **Look at it**, **Put it in**, **Put in uncommitted** (your uncommitted changes hold it up), **Open pull request** (origin on GitHub), **Throw it away** | An agent's work waits on its git branch, named under **Details**. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
+| The same, of a kept card | **Look at it**, **Put it in**, **Throw it away** | Work with no branch: a plain copy, or work from an earlier version ([Kept cards](workspace.md#taking-work-in)) |
 | **Orchestrator asks** | its own options, or your own words | The Orchestrator has a question ([A question waits](talk-while-agents-work.md#a-question-waits-for-you)) |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on. Its steps are checkboxes; what else it says stands over them, a long text under **Read the whole plan**, a question in it always open ([Plan first](plan-first.md)) |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name ([below](#a-secret)) |
@@ -198,7 +198,7 @@ beside the colour.
   ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A finished branch keeps waiting on its card
   ([When an agent stops](workspace.md#when-an-agent-stops)).
 - **KOLONİ restarts.** Open work is marked interrupted, and no agent starts again by itself. What an agent had written waits on its
-  branch's card, with a note that it may be half done: **Merge** it, **Discard** it, or tell the Orchestrator to go on.
+  branch's card, with a note that it may be half done: **Put it in**, **Throw it away**, or tell the Orchestrator to go on.
 - **A message was still queued.** It says "Not sent: KOLONİ restarted". It goes only when you press its **Send**.
 - **A report was waiting.** It wakes no answer. The line over the message box says how many wait for your next message.
 - **GitHub's checks were being watched.** The watch goes on after a restart, and its end can wake a new answer
@@ -210,8 +210,10 @@ Under an answer that changed files, KOLONİ says where the work is. The line com
 
 | The line says | It means |
 |---|---|
-| "In the project: server.py (+1 −1)." | It is in your project |
-| "Not in the project yet: server.py waits on its card on Work - Merge puts it in." | It waits for you, or for the Orchestrator |
+| "In the project: server.py (+1 −1)." | It is in your project. Work of an agent's that came in has [a line of its own](workspace.md#once-it-is-in) instead |
+| "Not in the project yet: server.py waits on its card on Work." | It waits for you, or for the Orchestrator |
+| "KOLONİ closed while Coder was at work: what it had written may be half done. Write "go on" to have it finished." | KOLONİ closed or crashed during the answer. What was written waits on its card |
+| "Coder went on with this work in a later answer." | What it had left unfinished is part of that answer's work now |
 | "Outside the project: C:\work\notes.md (+3 −0)." | A file elsewhere on your computer was written |
 | "Changed in the project meanwhile, by whom is not known: my-notes.txt (+8 −0)." | A file changed during the answer and no record says an agent did it. It may be your own save, or a file a command wrote: this answer's own, or one of another chat at work in the same folder. What another chat is on record for is mostly left out, as its own line has it. A file can still be named here if this answer saw it before the other chat's CLI reported it. And a save of yours that the other chat has on record is told as that chat's |
 | "Nothing reached the project." | No change came in |

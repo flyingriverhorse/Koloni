@@ -35,16 +35,15 @@ test('two agents work on branches of their own: nothing is in the project until 
   // done, and ONE card asks whether its branch is merged. The other is at work.
   // (0.2.0: a finished agent's work is committed on its branch and waits on its card, for you or the Orchestrator.)
   const second = await branchOf(page, cid, 'Coder 2')
-  const kept = (branch: string) => chat.locator('.cmd-approval', { hasText: `Merge ${branch} into main?` })
-  const heading = (branch: string) => `Merge ${branch} into main? · 1 file`
-  await expect(chat.getByText(heading(second))).toBeVisible({ timeout: 15_000 })
+  const kept = (branch: string) => chat.locator('.cmd-approval', { hasText: branch })
+  await expect(chat.getByText('Put beta.txt into your folder?').last()).toBeVisible({ timeout: 15_000 })
   // (Where each works, and whose copy a file is in, the side panel says: the node is three lines - the user's, 5 Nov.)
   await expect(box(/^Coder$/)).toContainText('1 file')
   await expect(box(/^Coder 2$/)).toContainText('1 file')
   // (Its work is over: what it changed waits on the card, not the agent - 0.2.0.)
   await expect(box(/^Coder 2$/)).toContainText('Done')
   await expect(chat.getByRole('button', { name: 'Approve' })).toHaveCount(0)
-  await expect(chat.getByRole('button', { name: 'Merge', exact: true })).toHaveCount(1)
+  await expect(chat.getByRole('button', { name: 'Put it in', exact: true })).toHaveCount(1)
   // The turn does not wait for the card (0.2.0): the top bar names the agent still at work, and so does the
   // chat's line - the card does not wait for you yet: the Orchestrator may take it in itself (0.2.3).
   await expect(page.locator('[data-run="running"]')).toHaveAccessibleName(/^Coder at work/)
@@ -61,21 +60,21 @@ test('two agents work on branches of their own: nothing is in the project until 
   await box(/^Coder 2$/)
     .locator('.node-head')
     .click()
-  await expect(inspector.getByText(heading(second))).toBeVisible()
-  await inspector.getByText('beta.txt').first().click()
+  await expect(inspector.getByText('Put beta.txt into your folder?').last()).toBeVisible()
+  await inspector.getByRole('button', { name: 'Look at it' }).click()
   await expect(inspector.locator('.diff-add')).toContainText('beta')
   await page.waitForTimeout(400) // the canvas moves its view over a fifth of a second
   await shot(page, '19b-one-card-for-an-agent')
 
   // The Work page (0.2.3): while the other agent is at work the branch does not stop you; its card is in the agent's row
-  // under Finished, once. Merge there: the project has the file, as a commit of the branch's.
+  // under Finished, once. Put it in there: the project has the file, as a commit of the branch's.
   await rail(page, 'Work').click()
   const work = page.locator('.ready-page')
   const row = work.getByRole('listitem', { name: /^Coder 2: / })
   await expect(work.getByRole('button', { name: 'Show it below' })).toHaveCount(0)
   await row.getByRole('button', { name: /on its branch$/, expanded: false }).click()
-  await expect(work.getByText(heading(second))).toHaveCount(1)
-  await row.getByRole('button', { name: 'Merge', exact: true }).click()
+  await expect(work.getByText('Put beta.txt into your folder?')).toHaveCount(1)
+  await row.getByRole('button', { name: 'Put it in', exact: true }).click()
   await expect.poll(() => existsSync(BETA) && readFileSync(BETA, 'utf8')).toBe('beta\n')
   await expect(row).toContainText('in the project', { timeout: 15_000 })
   await rail(page, 'Canvas').click()
@@ -89,7 +88,7 @@ test('two agents work on branches of their own: nothing is in the project until 
 
   // The other one is done later, and is asked about by itself. Discard: nothing of it is taken.
   const first = await branchOf(page, cid, 'Coder')
-  await expect(chat.getByText(heading(first))).toBeVisible({ timeout: 15_000 })
+  await expect(chat.getByText('Put alpha.txt into your folder?').last()).toBeVisible({ timeout: 15_000 })
   await discard(kept(first))
   await expect(chat.getByText('Both coders are done; not all of it was applied.')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('[data-run="completed"]')).toBeVisible()

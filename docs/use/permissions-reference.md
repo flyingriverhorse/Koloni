@@ -103,7 +103,7 @@ is there to ask, a program an agent wrote is not run on a leave you gave before.
 
 | In `.koloni/` | A command |
 |---|---|
-| `worktrees/`, `copies/`: the agents' working copies ([where](workspace.md#where-copies-and-worktrees-are)) | May look. A write, a delete or a program run there does not run |
+| `worktrees/`, `copies/`: the agents' working copies ([where](workspace.md#where-copies-and-worktrees-are)) | May look. A write, a delete or a program run there, git too, does not run |
 | `browser/`: KOLONİ's browser | May look at its screenshots (`shots/`). The profile with its cookies and logins is not opened |
 | Everything else: `rules.md`, `specs/`, `plans/`, `knowledge/` | As any file of the project |
 | All of it at once (`rm -rf .koloni`, `tar cf x.tar .koloni`) | Judged. Not run at Full access or for a CLI run Native, where no judge of KOLONİ's is told. A look (`ls .koloni`) runs |
@@ -111,7 +111,8 @@ is there to ask, a program an agent wrote is not run on a leave you gave before.
 The same holds for KOLONİ's file tools and for a CLI's own file tools, however the path is spelt. An agent works in its
 own worktree or copy as in its own folder. A search told to pass `.koloni` by does not name it. Nor does text a command
 only prints, or an address of this computer that `curl` asks (`curl "http://127.0.0.1:5000/file?name=../x"`), where
-KOLONİ can read the whole line.
+KOLONİ can read the whole line. Nor does the text a command writes to a file (`cat > tests/a.js <<'EOF'`), but where the
+same line also runs a shell, KOLONİ may read that text as commands.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.
@@ -272,7 +273,7 @@ Whether you said to wait is the Orchestrator's reading. Measured on 11-12 Decemb
 haiku took nothing in against a stated wish in two runs of 80 cases; Codex's gpt-6-luna sometimes did. Today's text is
 not measured.
 
-**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
+**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `mark_findings`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
 ([the git tool](source-control.md#the-orchestrators-git-tool)). No tool makes a role: you do, on **Agents**.

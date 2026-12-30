@@ -11,7 +11,7 @@ interface CardProps {
   kicker: string
   /** Left out where there is nothing to say yes to: only the other answer is offered. */
   approve?: string
-  /** What saying no is called here, when it is not "Reject" (Discard: it deletes the copy - another act). */
+  /** What saying no is called here, when it is not "Reject" (Throw it away: it deletes the copy - another act). */
   reject?: string
   /** Asked once more before the no, where it cannot be taken back: what is lost. */
   sure?: string
@@ -23,6 +23,8 @@ interface CardProps {
   children: ReactNode
   /** What only explains the buttons: folded under Details, after them. */
   more?: ReactNode
+  /** Look at it, before the answers: what it asks about, shown on the card. `first`: it stands out, not the yes. */
+  look?: { open: boolean; first?: boolean; toggle: () => void }
   /** More ways to say yes, beside the first (a branch's Put in uncommitted, Open pull request): locked and answered as it. */
   others?: { label: string; title?: string; onDecide: () => Promise<void> }[]
 }
@@ -38,6 +40,7 @@ export function DecisionCard({
   onDecide,
   children,
   more,
+  look,
   others = [],
 }: CardProps) {
   const [busy, setBusy] = useState(false)
@@ -61,10 +64,20 @@ export function DecisionCard({
       <div className="kicker cmd-approval-kicker">{kicker}</div>
       {children}
       <div className="change-actions">
+        {look && (
+          <button
+            type="button"
+            className={`btn btn-small${look.first ? ' btn-primary' : ''}`}
+            aria-expanded={look.open}
+            onClick={look.toggle}
+          >
+            Look at it
+          </button>
+        )}
         {approve && (
           <button
             type="button"
-            className="btn btn-small btn-primary"
+            className={`btn btn-small${look?.first ? '' : ' btn-primary'}`}
             disabled={busy || off || confirm.asking}
             onClick={() => decide('approve')}
           >
@@ -89,7 +102,9 @@ export function DecisionCard({
           className="btn btn-small"
           disabled={busy || off}
           onClick={() =>
-            sure ? confirm.ask(sure, `${reject} it`, () => void decide('reject'), 'Keep it', true) : decide('reject')
+            sure
+              ? confirm.ask(sure, `${reject} for good`, () => void decide('reject'), 'Keep it', true)
+              : decide('reject')
           }
         >
           <X size={13} />

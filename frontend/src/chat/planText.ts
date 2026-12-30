@@ -7,6 +7,10 @@ export const isMeanwhile = (runs: Run[], plan: Run) => {
   return after.length > 0 && after.every(run => !TERMINAL.has(run.status))
 }
 
+/** Whether a plan made after this one took its place: nothing is left to decide on it. */
+export const isReplaced = (runs: Run[], plan: Run) =>
+  runs.slice(runs.findIndex(run => run.id === plan.id) + 1).some(run => run.plan)
+
 /** The answer whose plan waits for your yes: the newest plan, and only while no later answer has left it behind. */
 export function waitingPlan(runs: Run[]): Run | undefined {
   const run = runs.findLast(one => one.plan)

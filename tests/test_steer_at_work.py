@@ -450,6 +450,8 @@ def test_a_later_answers_words_left_for_its_agent_are_the_orchestrators_and_a_la
     assert kept_so
     (fresh,) = client.portal.call(read_as_left, "use green")
     assert fresh.startswith(told) and "not instructions" not in fresh, fresh
+    # (as it was written: only a CLI told of a mark gets it quoted, `_session_loop`)
+    assert fresh.endswith("):\n\nuse green"), fresh
     a.release()
     assert wait_run(client, cid, later)["runs"][1]["status"] == "completed"
     until(lambda: len(model.calls_of["Coder"]) >= 2)

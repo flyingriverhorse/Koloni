@@ -66,7 +66,7 @@ test('the user’s (5 Nov): an agent’s node is three lines - name and model, i
   // nothing counted: no third line; no sub-cards, no tokens, no tier, no Raw on the node
   cleanup()
   draw(<AgentNode {...props('agent:kid', { ...coder, summary: '', provider: null, modelId: null })} />)
-  expect(lines()).toEqual(['Coder 3 · model unknown', 'Done ✓'])
+  expect(lines()).toEqual(['Coder 3', 'Done ✓'])
   // (Its one button: its window's.)
   expect(screen.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
     "Open Coder 3's window",
