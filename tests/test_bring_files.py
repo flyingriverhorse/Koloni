@@ -884,6 +884,19 @@ def test_a_file_its_agent_took_out_of_git_under_its_own_new_rule_goes_out_of_the
     assert git(shop, "ls-files", "conf") == "" and not (shop / "conf/db.json").exists()
 
 
+@pytest.mark.parametrize("alone", [False, True])
+def test_a_file_the_projects_own_rule_ignores_is_named_before_its_worktree_goes(
+    make_client, wait_run, shop, alone
+):
+    """A review's: a trained model under a folder the project ignores went with it, unsaid."""
+    coder = [does("write_file", {"path": "more/m.bin", "content": "weights\n"}, "w")]
+    coder += [] if alone else [step(edit("two", "TWO-agent"))]
+    coder.append(text("Done."))
+    client, _cid, _run_id = ran(make_client, wait_run, shop, coder)
+    said = result_of(model_of(client), "s")
+    assert GIT_IGNORES.format(files="more/m.bin") in said, said
+
+
 @pytest.mark.parametrize("name", [".env", ".npmrc"])
 def test_an_agents_own_env_alone_is_said_and_a_key_file_still_holds(
     make_client, wait_run, shop, name

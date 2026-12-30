@@ -21,7 +21,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
-- **Agents**: an agent that adds a rule to `.gitignore` and leaves a file under it, such as its test server's key, no longer has its whole work held back with "git add failed". The rest is taken in, the file stays out, and the report names it and says that it is deleted with the agent's worktree. A file it took out of git or changed there is taken in as such ([docs](use/workspace.md#run-the-app)).
+- **Agents**: an agent that adds a rule to `.gitignore` and leaves a file under it, such as its test server's key, no longer has its whole work held back with "git add failed". The rest is taken in, and the file stays out. A file it took out of git or changed there is taken in as such ([docs](use/workspace.md#run-the-app)).
+- **Agents**: a file an agent made that git ignores, such as a trained model, is no longer deleted without a word. The report names it and says that it goes with the agent's worktree ([docs](use/workspace.md#run-the-app)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](agents/roles.md#the-roles)).
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
