@@ -25,7 +25,7 @@ How to write an entry (every release looks the same):
 - **Full auto's judge**: an agent whose line was refused is told to run the harmless parts of it on their own, such as the commit of finished work.
 - **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
 - **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
-- **Permissions**: a script whose text stops the program it starts (`p.kill()`) can also be written with `@'…'@ | Set-Content x.mjs` or `| Out-File x.mjs`. That was refused as a stop of KOLONİ, while the same text written with `>` was not ([docs](docs/use/permissions-reference.md)).
+- **Permissions**: a script whose text stops the program it starts (`p.kill()`) can also be written with `@'…'@ | Set-Content x.mjs` or `| Out-File x.mjs`. That was refused as a stop of KOLONİ, while the same text written with `>` was not. Where the line also does something KOLONİ does not know, such as `& $x`, it still is ([docs](docs/use/permissions-reference.md#the-folders-koloni)).
 - **Permissions**: a line that searches or replaces by a pattern such as `".*\r?\n"` (`-replace`, `-match`, `-split`, `Select-String`, `grep`, `rg`, `sed`) and writes a file is no longer refused as a reach of KOLONİ's own folders ([docs](docs/use/permissions-reference.md#the-folders-koloni)).
 
 ### Added

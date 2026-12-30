@@ -654,10 +654,38 @@ def test_a_pattern_is_no_path(places, line):  # noqa: F811
         "$t -replace '.koloni/worktrees','' | Set-Content x",
         '$t -match "$(rm .*/w*)" | Set-Content x',
         "bash -c 'rm -r .*/w*'",
+        # (a quoted text goes on past its quote, or sh runs what stands before the operator)
+        """x='rm -r --'; $x -match ".kolon"i/worktrees""",
+        "x='rm -r --'; $x -match '.kolon'i/worktrees",
+        "x='rm -r --'; $x -match '.kolon''i/worktrees'",
+        "x='rm -r --'; $x -match '.k*/worktrees'",
     ],
 )
 def test_a_wildcard_for_koloni_that_is_a_path_is_a_reach(places, line):  # noqa: F811
     tree, _koloni, runtime = places
     top = tree.parents[4]
     why = command_facts.limit_at(line, ".", root=top, runtime=runtime)
+    assert why == command_facts.KOLONI_REACH
+
+
+# To sh an operator is a plain word, and what stands before it a program; what sed puts in is a path
+# to what reads its output (the review of 30 Dec 2026).
+@pytest.mark.parametrize(
+    "line",
+    [
+        "x='rm -r --'; $x -match '../../n/tree'",
+        "x='rm -r --'; $x -replace '../../n'",
+        """x='rm -r --'; $x -split "../../n\"""",
+        "read x; $x -match '../../n'",
+        "$RM -notmatch '../../n/tree'",
+        "$(echo rm -r --) -match '../../n'",
+        "x='cat'; $x -match '../../n/tree/a.txt' > leak.txt",
+        "echo x | sed 's|x|../../n|' | xargs rm -r",
+        "echo x | sed 's|.*|../../n|' | xargs rm -r",
+        "sed 's|../../n/tree/a.txt|y|' ../../n/tree/a.txt",
+    ],
+)
+def test_an_operand_sh_may_hand_to_a_program_is_a_reach(places, line):  # noqa: F811
+    tree, _koloni, runtime = places
+    why = command_facts.limit_at(line, ".", root=tree, runtime=runtime)
     assert why == command_facts.KOLONI_REACH
