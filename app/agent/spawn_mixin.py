@@ -167,7 +167,7 @@ FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instr
 FINDINGS_ANSWERED = (
     "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
     "<why it is not to be fixed>`. Leave none out, a line marked suggestion neither: only a matter "
-    "of taste, or what the user has to decide, is left as it is."
+    "of taste, what goes beyond what was asked for, or the user's to decide is left as it is."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
