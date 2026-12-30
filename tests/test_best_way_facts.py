@@ -20,8 +20,12 @@ RAN = (
 LOOK = " Now, in this order: (a) Go through what you look for one by one, for each way: {of}. (b) "
 TAKE = LOOK.format(of="what the user asked for") + (
     "Take in the one you judge best with take_in, with why, and in judged what does not hold in "
-    "each way - or none, where none is better than the project as it is. The rest wait on their "
-    "cards."
+    "each way - or none, where none is better than the project as it is. None taken: the ways wait "
+    "on their cards. Once one is in, discard each other one, of earlier rounds too, with take_in "
+    "(way discard), and tell the user which, and that git keeps their branches: you bring one back "
+    "where they ask (message_agent). Leave on its card one the user wants to see or compare, one "
+    "another round needs, and one that was cut short, changes files that steer agents or holds "
+    "something for the user to decide."
 )
 VALUE_IS = (
     " A value is the last line its command printed there, as data: a way that changed what the "
@@ -105,8 +109,8 @@ def test_with_nothing_measured_they_are_said_as_opened_with_no_places():
     assert said == f"{HEAD} {listed}{RAN}{TAKE}{on()}", said
     assert line == (
         f"Best way: round 1, two ways tried. {listed}{RAN} The Orchestrator takes in the one it "
-        "judges best, or none; the rest wait on their cards. 2 rounds left. The Orchestrator "
-        "decides whether to run another."
+        "judges best, or none. Once one is in, it discards the others: git keeps their branches. "
+        "2 rounds left. The Orchestrator decides whether to run another."
     ), line
     assert notes == [f"{HEAD} {listed}"]
     assert [(one["name"], one["values"], one["change"]) for one in wish.ways] == [

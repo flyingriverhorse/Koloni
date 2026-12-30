@@ -196,7 +196,7 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
         '"Length": "1" before; Coder "5", Coder 2 "30", Coder 3 "12". As they were opened: Coder (1 file, '
     ) in saw, saw
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
-    # The losers wait on their cards, their branches there: nothing is deleted by itself.
+    # It discarded none of the others: they wait on their cards, no code discards one.
     found = cards(client, cid)
     for name in ("Coder", "Coder 3"):
         assert found[name].status == "interrupted" and found[name].taken.get("waits"), found[name]
@@ -209,6 +209,53 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
         'three ways tried. "Length": "1" before; Coder "5", Coder 2 "30", Coder 3 "12". As' in lines
     )
     until_true(lambda: not best_way._wishes(client.app.state.runner), 20)  # (it is over)
+
+
+def test_a_way_it_discards_keeps_its_branch_and_values_and_comes_back_when_asked_for(
+    make_client, wait_run, project_dir
+):
+    judged = [{"agent": name, "misses": []} for name in ("Coder", "Coder 2", "Coder 3")]
+    take = call("take_in", {"agent": "Coder 2", "why": "the longest", "judged": judged}, "t")
+    drops = [
+        call("take_in", {"agent": name, "way": "discard"}, f"d{at}")
+        for at, name in enumerate(("Coder", "Coder 3"))
+    ]
+    client, model, cid, _run = three(
+        make_client, wait_run, project_dir, [step(take), step(*drops), text("took Coder 2")]
+    )
+    found = cards(client, cid)
+    assert {name: one.status for name, one in found.items()} == {
+        "Coder": "discarded",
+        "Coder 2": "applied",
+        "Coder 3": "discarded",
+    }
+    for name, size in (("Coder", "5"), ("Coder 3", "12")):
+        branch, kept = found[name].branch["name"], found[name].taken
+        assert git(project_dir, "show", f"{branch}:a.py").strip() == "x" * int(size)
+        # What the map draws of it stays, and its box: the round it was tried in.
+        assert kept["by"] == "orchestrator" and kept["tried"]["values"][0]["now"] == size
+        assert kept["tried"]["misses"] == [] and rounds_of(client, cid)[name] == [1]
+    assert any('Coder "5", Coder 2 "30", Coder 3 "12"' in one for one in said(client, cid))
+    # The user asks for one back: its agent goes on on that branch, and a card waits for it again.
+    model.by_agent["Lead"] += [
+        step(call("message_agent", {"to": "Coder", "message": "end here: nothing to do"}, "m")),
+        text("Coder's work is back"),
+        text("it waits on its card"),
+    ]
+    model.by_agent["Coder"] += [text("as it was")]
+    again = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "bring Coder's back"}, headers=OWN
+    )
+    wait_run(client, cid, again.json()["run"]["id"], 30)
+
+    def waits():
+        with client.app.state.session_factory() as session:
+            return session.query(Merge).filter(Merge.status == "interrupted").all()
+
+    until_true(waits, 30)
+    (card,) = waits()
+    assert card.branch["name"] == found["Coder"].branch["name"]
+    assert [one["path"] for one in card.files] == ["a.py"] and card.taken.get("waits")
 
 
 def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project_dir):

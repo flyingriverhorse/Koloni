@@ -5,9 +5,9 @@ opens is (`_gets_branch`) - and KOLONİ looks at each as it ends, on its branch
 (`BestWayMixin._evidence`): its facts go under its report and into the chat. Once the last of a
 round has reported, KOLONİ says them side by side, as they were opened (`_order`): it puts none
 before another. Which one is taken in is the Orchestrator's judgement (`take_in`), and why it says.
-The others wait on their cards: nothing is discarded by itself. Then another round, or none: each
-opened by the Orchestrator from the project as it is then, up to Settings' rounds, till it judges
-that what it looks for holds.
+The others it discards itself once one is in (`TAKE_ONE`), their branches left in git: no code
+discards one. Then another round, or none: each opened by the Orchestrator from the project as it
+is then, up to Settings' rounds, till it judges that what it looks for holds.
 
 What the ways are judged by the Orchestrator writes from the user's message, with try_ways
 (`Wish.looks_for`): KOLONİ says it in the chat, gives it to each way, and to those at work
@@ -249,11 +249,16 @@ NO_TESTS_RUN = (
 )
 TAKE_ONE = (
     "Take in the one you judge best with take_in, with why, and in judged what does not hold in "
-    "each way - or none, where none is better than the project as it is. The rest wait on their "
-    "cards."
+    "each way - or none, where none is better than the project as it is. None taken: the ways wait "
+    "on their cards. Once one is in, discard each other one, of earlier rounds too, with take_in "
+    "(way discard), and tell the user which, and that git keeps their branches: you bring one back "
+    "where they ask (message_agent). Leave on its card one the user wants to see or compare, one "
+    "another round needs, and one that was cut short, changes files that steer agents or holds "
+    "something for the user to decide."
 )
 ORCHESTRATOR_TAKES = (
-    " The Orchestrator takes in the one it judges best, or none; the rest wait on their cards."
+    " The Orchestrator takes in the one it judges best, or none. Once one is in, it discards the "
+    "others: git keeps their branches."
 )
 # ... of ways whose result is what they say, not a file.
 SAY_ONE = "Say which answer you judge best and why: they changed no file, so none is taken in."

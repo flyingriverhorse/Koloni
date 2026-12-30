@@ -1156,11 +1156,10 @@ test('the ways of one round, with KOLONİ’s facts', async ({ page }) => {
     await box.press('Enter')
     await expect(chatOf(page).getByText('I took in Coder 2’s')).toBeVisible({ timeout: 90_000 })
     await nameChat(page, id, 'Make the search faster')
-    await expect(mergeCards(page)).toHaveCount(2)
+    await expect(mergeCards(page)).toHaveCount(0)
     await settled(page)
     const order = chatOf(page).getByText(/^Best way: round 1, three ways tried/)
     await expect(order).toBeVisible()
-    // (One card at a time stands over the message box, "1 of 2".)
     await cropped(page, 'best-way-chat', [chatOf(page)], 0)
   } finally {
     await own.drop()

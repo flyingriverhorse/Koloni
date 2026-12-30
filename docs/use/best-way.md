@@ -17,8 +17,8 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 2. **Read what the Orchestrator will look for**, a short list in the chat. To add or change one, write it in the chat
    ([below](#what-it-looks-for)).
 3. **Go on with your work.** The ways are worked on in the background, each with its own card and its own **Stop**.
-4. **Read the answer.** The Orchestrator takes in the one it judges best, or none, and says why. The others wait on their cards: take
-   one in or **Discard** it.
+4. **Read the answer.** The Orchestrator takes in the one it judges best, or none, and says why. Once one is in, it discards the others and
+   says so. Git keeps their branches, so you can ask for one back ([below](#the-others)).
 5. **Say whether to go on**, where it asks. It asks before [another round](#another-round), unless you said how far to go.
 
 ![One round in the chat: what the Orchestrator looks for and what KOLONİ measures, the two ways, and KOLONİ's facts on them with the value before and of each](../images/best-way-chat.png)
@@ -109,8 +109,8 @@ record of each run.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
-5. **The others wait on their cards.** Once one is in, the cards of the others, also those of an earlier round, say first that another way was taken in, and that
-   you can discard them. Their branches are deleted only by **Discard**.
+5. **It discards the others** once one is in, also those of an earlier round, and says which
+   ([what stays, and how to get one back](#the-others)).
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
    the next chats are given it. KOLONİ puts what was measured, what each one changed and the branches under it. The chat says
    **Learned: …**, with **Undo**. Where there is nothing worth keeping, it keeps nothing. The agents write nothing into Memory
@@ -123,6 +123,20 @@ record of each run.
 other is ahead only where several searches run in one go.*
 
 KOLONİ runs none of their tests. An agent runs what it judges worth running, and its report says what ran.
+
+### The ways that were not taken { #the-others }
+
+- **To get one back**, say so in the chat: "bring Coder 2's work back". Git kept its branch. Its agent goes on there, and a card
+  waits for its work again.
+- **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you take one in or
+  discard it.
+- **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
+  its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, such a card says so
+  first, and that you can discard it.
+- **Your own Discard** on a card deletes the branch too. The Orchestrator's does not.
+
+The Orchestrator is told to discard them; KOLONİ itself discards none. The Canvas and the chat go on showing what was measured of
+each.
 
 ## Another round { #another-round }
 

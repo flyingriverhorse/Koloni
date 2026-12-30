@@ -592,7 +592,7 @@ test('the frame says its round and how it was before; each box its own, is read 
     [way('Coder', 1, 5), way('Coder 2', 1, 6, { job: 'A field of its own' }), worker('Tester', null, 8)],
     {
       merges: [
-        taken('Coder', 'interrupted', measured(78, { before: 91 })),
+        taken('Coder', 'discarded', measured(78, { before: 91 })),
         takenIn('Coder 2', 7, measured(80, { before: 91, why: 'lighter' })),
       ],
     },

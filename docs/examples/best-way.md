@@ -14,7 +14,8 @@ Have several agents do the same job, each its own way on a branch of its own, an
    "it changed a test file: tests/test_search.py". After the last one they stand side by side:
    `"Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s", Coder 3 "1.1 s".`
 5. **The Orchestrator takes one in**, or none, and says why, with a small table of what it looked for. The fastest need not be the
-   best: one may be fast because it finds less. The others wait on their cards: merge one, or **Discard** it.
+   best: one may be fast because it finds less. Then it discards the others. To get one
+   back, say "bring Coder 3's work back".
 
 **Nothing to measure?** `/best 2 write the welcome text` works too. KOLONİ says what each one changed, and what the Orchestrator looks
 for decides.
