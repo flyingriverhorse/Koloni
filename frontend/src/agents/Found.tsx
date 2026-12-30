@@ -8,7 +8,7 @@ import { type Finding, type Look, becameWords, looksOf } from './foundWords'
 const LINES = 5
 const WHOSE = 'What the Orchestrator says became of it. KOLONİ does not check it.'
 
-/** What each look of an agent found, a line each, and what became of it. In the chat (`short`) a line is one line, five of a
+/** What each look of an agent found, a line each, and what became of it. In the chat (`short`) three lines of each, five of a
  *  look; in the agent's panel all of it, with the role each is for. */
 export function Found({ state, agent, short = false }: { state: ConvState; agent: Agent; short?: boolean }) {
   const looks = looksOf(state, agent)

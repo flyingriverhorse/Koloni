@@ -2384,9 +2384,10 @@ fieldset.choice > label .choice-note {
 }
 
 .found-short ul:not(.found-open) .found-what {
+  display: -webkit-box;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .found-more {
