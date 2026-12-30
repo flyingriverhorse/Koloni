@@ -81,6 +81,7 @@ How to write an entry (every release looks the same):
 - **Permissions**: when an agent deletes files on its own branch by names KOLONİ cannot read, the judge is told that the command starts in the agent's own copy, not in your folder, and which files are new there. It is told too that such a path may lead out of the copy ([docs](docs/use/permissions-judge.md#what-it-finds-risky)).
 - **Permissions**: an agent can clean up its own try-out files more often. The judge is told which file names came only after the agent's branch began, or which files came in with an agent's work ([docs](docs/use/permissions-judge.md#what-it-finds-risky)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
+- **Codex**, run Native: agents no longer use the connectors of your ChatGPT account, such as GitHub or its online workspace. A deck you asked for could be made there instead of in your project. Claude Code's have always been off ([docs](docs/models/setup-cli.md#your-own-claude-code-setup)).
 - **Browser**: an agent that presses a button by its words presses the button itself. Where the button stood in a paragraph as wide as the page, the press went to the paragraph's middle and missed it, and a Tester could report a fault the page did not have.
 - **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
 
