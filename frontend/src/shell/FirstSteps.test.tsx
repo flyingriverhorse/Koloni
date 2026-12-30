@@ -63,10 +63,10 @@ const first = () => screen.getAllByRole('listitem')[0]
 test('a ready CLI is said with its model and what pays for it; Change picks a model, the other asks the one question', async () => {
   const { onHave, onPickModel } = steps({
     health: reads('ready', { model_id: 'claude default' }),
-    on: leadOn([provider('p-cli', 'Claude Code', { own_default: 'claude-opus-5-5' })], CHAT, null),
+    on: leadOn([provider('p-cli', 'Claude Code')], CHAT, null),
   })
   expect(first()).toHaveTextContent(
-    'Done: Claude Code is ready. New chats run on claude-opus-5-5, with your own plan. Change' +
+    'Done: Claude Code is ready. New chats run on its own default model, with your own plan. Change' +
       'A strong model uses a small plan up faster. Use something else',
   )
   expect(screen.getByText('Where should the work happen?').closest('li')).toHaveAttribute('aria-current', 'step')

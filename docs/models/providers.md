@@ -196,9 +196,9 @@ Where you picked no model, a chat runs on its provider's **Default model**. With
   [list](tiers.md). The agents it opens with no model named take a **Balanced** one, so the strong model
   is not spent on small jobs. A strong model uses a small plan up faster.
 - **Where KOLONİ was used before this rule**, the chat stays on the list's **Balanced** model, or the nearest to it.
-- **With an empty list**, as on the first day, KOLONİ names none and the CLI runs its own default. Neither Claude Code nor
-  Codex says which of its models is the strongest, but each marks one as its default. The first steps and the model's button
-  name that one, once the CLI's own list was read. Where your Codex settings use a profile, it stays unknown.
+- **With an empty list**, as on the first day, KOLONİ names none and the CLI runs its own default. Codex marks that
+  one in its list, so the first steps and the model's button name it, unless your Codex settings use a profile. Claude Code
+  does not say it reliably: the button says "own default (unknown model)", and each answer names the model that wrote it.
 
 An agent's model is the first of these that can be used:
 

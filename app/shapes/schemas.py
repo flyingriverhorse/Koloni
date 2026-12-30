@@ -2509,7 +2509,8 @@ class ProviderOut(Out):
     # Where a chat names no model and `default_model` is none: its Orchestrator runs on the
     # strongest of `models` (a new install: `providers.lead_model`), its agents as ever.
     strong_lead: bool | None = None
-    # The model the CLI marks as its own default, as its list last said; None: not read, or unsaid.
+    # The model Codex marks as its own default, as its list last said; None: not read, or another
+    # CLI, which does not say it.
     own_default: str | None = None
     # The CLI version it last ran natively on, where KOLONİ did not measure it.
     version_note: str | None = None

@@ -70,7 +70,7 @@ class Kept:
     stamp: float  # when, monotonic: a client built before it is built again (`Providers.client`)
     # {model: (its context window, the % of it the CLI uses or None)}: Codex's own catalogue's
     windows: dict[str, tuple[int, int | None]] = field(default_factory=dict)
-    default: str | None = None  # the model the CLI marks as its own default (`_marked`)
+    default: str | None = None  # the model Codex marks as its own default (`_marked`)
 
 
 _kept: dict[str, Kept] = {}
@@ -130,15 +130,13 @@ def _rows(kind: str, listed: object) -> list[dict]:
     return list(rows.values())[:MOST]
 
 
-def _marked(kind: str, listed: object) -> str | None:
-    """The model a list marks as the CLI's own default - what runs where none is named: Codex's
-    `isDefault`, what Claude Code's `default` row runs (`resolvedModel`). None where none is."""
+def _marked(listed: object) -> str | None:
+    """The model Codex's list marks as its own default (`isDefault`), which runs where none is
+    named; None where none is. Claude Code's `default` row is no such word: measured on 2.1.358 it
+    said Opus 5.6 where an account's runs with no model named were Fable 5.2's."""
     for told in listed if isinstance(listed, list) else []:
-        told = _dict(told)
-        if kind == "codex_cli" and told.get("isDefault") is True:
-            return _name(told.get("id"))
-        if kind == "claude_cli" and told.get("value") == NO_MODEL:
-            return _name(told.get("resolvedModel"))
+        if _dict(told).get("isDefault") is True:
+            return _name(_dict(told).get("id"))
     return None
 
 
@@ -323,8 +321,9 @@ async def read(
             try:
                 listed = await READERS[provider.kind](provider.executable, home)
                 listed, windows = listed if isinstance(listed, tuple) else (listed, {})
-                rows, default = _rows(provider.kind, listed), _marked(provider.kind, listed)
+                rows = _rows(provider.kind, listed)
                 if provider.kind == "codex_cli":  # (its settings file's model runs before it)
+                    default = _marked(listed)
                     # (With a profile there, "": which one runs is not known, so none is named.)
                     named = codex_model({"CODEX_HOME": str(home)} if home else None, profiled="")
                     default = default if named is None else named or None
@@ -344,7 +343,7 @@ def cached(provider: Provider) -> Kept | None:
 
 
 def default_of(provider: Provider) -> str | None:
-    """The model the CLI marks as its own default, in the list last read; None where unknown."""
+    """The model Codex marks as its own default, in the list last read; None where unknown."""
     kept = cached(provider)
     return kept.default if kept else None
 

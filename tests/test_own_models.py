@@ -127,7 +127,8 @@ def test_the_model_a_cli_marks_as_its_own_default_is_told_once_its_list_was_read
     assert (default(claude), default(codex)) == (None, None)
     marks(client, claude), marks(client, codex)
     marked = next(m["id"] for m in CODEX_LIST["data"] if m["isDefault"])
-    assert (default(claude), default(codex)) == ("claude-opus-5-5", marked)
+    # (Claude Code's list names one too, which is not what its runs with none named are on.)
+    assert (default(claude), default(codex)) == (None, marked)
     # What the user's own Codex settings name runs before it.
     (tmp_path / "config.toml").write_text('model = "mine"', encoding="utf-8")
     marks(client, codex, again=True)

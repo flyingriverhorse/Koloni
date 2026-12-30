@@ -303,15 +303,15 @@ test('on a new install a chat with no model named runs the list’s strongest on
   expect(runsOn({ ...cli, kind: 'openai_compat' })).toBeNull()
   render(
     <ModelPicker
-      providers={[{ ...cli, models: [], own_default: 'claude-opus-5-5' }]}
+      providers={[{ ...cli, name: 'Codex', kind: 'codex_cli', models: [], own_default: 'gpt-6.3' }]}
       providerId={null}
       modelId={null}
       onSave={vi.fn()}
     />,
   )
   // (Its name first, as any model's: a narrow line cuts the end.)
-  expect(screen.getByRole('button', { name: 'Model: Claude Code’s own default (claude-opus-5-5)' })).toHaveTextContent(
-    /^claude-opus-5-5 · Claude Code$/,
+  expect(screen.getByRole('button', { name: 'Model: Codex’s own default (gpt-6.3)' })).toHaveTextContent(
+    /^gpt-6\.3 · Codex$/,
   )
 })
 
@@ -335,6 +335,7 @@ test('a CLI’s own default nobody knows is read once, again after a restart, an
   rerender(picker())
   expect(availability).toHaveBeenCalledTimes(2)
   const never: Partial<Provider>[] = [
+    { id: 'p-claude', kind: 'claude_cli' },
     { id: 'p-copilot', kind: 'copilot_cli' },
     { id: 'p-agy', kind: 'agy_cli' },
     { id: 'p-served', base_url: 'http://127.0.0.1:1/v1' },

@@ -159,11 +159,11 @@ export function leadOn(
 const asked = new Map<string, string>()
 
 /**
- * Where a CLI's own default would be called unknown, its list is read, which marks it: the server keeps that in memory
- * alone. Only the two CLIs that mark one, on their own account; no model is asked.
+ * Where Codex's own default would be called unknown, its list is read, which marks it: the server keeps that in memory
+ * alone. Only Codex marks one, on its own account; no model is asked.
  */
 export function useOwnDefault(p: Provider | undefined, model: string | null) {
-  const marks = p && !model && !p.base_url && (p.kind === 'claude_cli' || p.kind === 'codex_cli') ? p.id : null
+  const marks = p && !model && !p.base_url && p.kind === 'codex_cli' ? p.id : null
   const known = !!p?.own_default
   const stands = useApp(s => s.health && (s.health.provider_id === marks ? s.health.state : 'not read'))
   useEffect(() => {
