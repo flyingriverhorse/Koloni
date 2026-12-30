@@ -466,6 +466,7 @@ def test_stop_ends_the_sub_agents_a_cli_did_not_wait_for_and_no_run_follows(
         ).status_code
         == 200
     )
+    client.patch("/api/settings", json={"spawn_max_parallel": 2}, headers=ORIGIN)
     cid, run_id = start(client, project_dir, provider)
     a.wait_partial()
     snap = until(
@@ -474,7 +475,7 @@ def test_stop_ends_the_sub_agents_a_cli_did_not_wait_for_and_no_run_follows(
         lambda s: statuses(s).get("Tester") == "queued" and statuses(s)["Lead"] == "waiting",
     )
     assert next(x for x in snap["agents"] if x["name"] == "Tester")["queued_on"]
-    slots = client.app.state.runner._slots[run_id]  # (the chat's 2 at once)
+    slots = client.app.state.runner._slots[run_id]
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     snap = wait_run(client, cid, run_id)
     a.release()
@@ -686,13 +687,13 @@ def test_the_same_server_written_two_ways_has_one_slot_count(monkeypatch):
     assert most_at_once(_provider("openai_compat", "http://127.0.0.1:8081/v1")) == 8
 
 
-def test_at_the_chats_default_a_cli_leads_two_spawns_overlap_while_its_cli_still_works(
+def test_with_two_at_once_a_cli_leads_two_spawns_overlap_while_its_cli_still_works(
     session_app,
     wait_run,
     project_dir,
     tmp_path,  # noqa: F811
 ):
-    # Default settings: 2 at once in the chat, a CLI's 3 on its provider. The Lead's CLI keeps
+    # 2 at once in the chat, as the user set it, a CLI's 3 on its provider. The Lead's CLI keeps
     # working (counted on its provider: 3 of 3) and lends the turn's place to its sub-agents.
     lead_go, kids_go = tmp_path / "lead-go", tmp_path / "kids-go"
     client, provider, _default = session_app(
@@ -717,8 +718,8 @@ def test_at_the_chats_default_a_cli_leads_two_spawns_overlap_while_its_cli_still
         ).status_code
         == 200
     )
+    client.patch("/api/settings", json={"spawn_max_parallel": 2}, headers=ORIGIN)
     cid, run_id = start(client, project_dir, provider)
-    assert client.get("/api/settings").json()["spawn_max_parallel"] == 2
     snap = until(
         client,
         cid,

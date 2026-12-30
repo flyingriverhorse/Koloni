@@ -730,7 +730,11 @@ def asks_below(runner: AgentRunner, ctx: Ctx, child_id: str) -> str:
 
 
 def answers_at(session, runs: list[str]) -> list[tuple[datetime | None, str]]:
-    """`users_answers`, each with when they gave it."""
+    """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
+    chain), as the push question reads them (`push_words._users_own`), each with when they gave it:
+    what they chose or typed - never the question, which the model wrote, an answer that went on
+    unanswered, a sub-agent's question or one the Orchestrator answered for them (`lead_why`), nor
+    what they pasted of one (`typed_said`, as of a message)."""
     found = session.execute(
         select(Question.answered_at, Question.answer, Question.pasted)
         .join(Agent, Agent.id == Question.agent_id)
@@ -742,12 +746,3 @@ def answers_at(session, runs: list[str]) -> list[tuple[datetime | None, str]]:
         )
     )
     return [(at, typed_said(one, pasted or [])) for at, one, pasted in found if one]
-
-
-def users_answers(session, runs: list[str]) -> str:
-    """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
-    chain), as the push question reads them (`push_words._users_own`): what they chose or typed -
-    never the question, which the model wrote, an answer that went on unanswered, a sub-agent's
-    question or one the Orchestrator answered for them (`lead_why`), nor what they pasted of one
-    (`typed_said`, as of a message). One a line."""
-    return "\n".join(said for _at, said in answers_at(session, runs))

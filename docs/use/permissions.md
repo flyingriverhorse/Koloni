@@ -226,7 +226,7 @@ auto, judged, also in a Full access chat:
 
 - an answer an agent's report wakes, and an agent that works on after its answer ended,
 - the rest of an answer once its Orchestrator went on without you,
-- **Change** or a redo from Decided for you, and a To-do task's own work.
+- **Change** from Decided for you, and a To-do task's own work.
 
 **Where it is not offered.** While KOLONİ runs as administrator (Windows) or root (Linux, macOS): start it as your own user.
 
@@ -288,9 +288,9 @@ session per agent, with KOLONİ's tools** and save ([the ways side by side](../m
 - **Nothing asks before a sub-agent opens.** The Orchestrator chooses the role and one of the models the role allows.
   Its window says under **Details** who picked the model and whether it is paid per token.
 
-You set the limits in Settings › Limits and money: **Sub-agents per request** (6 at first), **Sub-agent levels**,
-**Tokens one message's work may take** (none at first), and a provider's day or month limit. With no budget and
-no token limit, only the number of agents per request and each agent's time limits hold a chain of answers
+You set the limits in Settings › Limits and money: **Sub-agents per request** (no limit at first), **Sub-agent
+levels**, **Tokens one message's work may take** (none at first), and a provider's day or month limit. At first
+only the levels are set, and then only each agent's time limits hold a chain of answers
 ([how each one counts](permissions-reference.md#what-limits-sub-agents)).
 
 ## Plan first { #plan-first }

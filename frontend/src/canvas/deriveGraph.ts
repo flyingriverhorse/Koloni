@@ -3,10 +3,10 @@ import { failureText } from '../agents/failure'
 import { isOwnSubAgent } from '../agents/ownWork'
 import type { Agent, Run, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
-import { isBeside, isBesideCall, pendingMerge, withoutTrials } from '../changes/copies'
+import { isBeside, isBesideCall, withoutTrials } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
-import { asksSecret, kolonisAgent, skillOf, toolSummary } from '../chat/toolSummary'
+import { asksSecret, skillOf, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
@@ -98,8 +98,6 @@ export interface AgentData extends GroupData {
   kind: string | null
   /** What was counted of its own tool calls; null: nothing. */
   sign: Agent['sign']
-  /** Its work was ended for that count - an old record's loop guard (KOLONİ stops none for it now): its error says so. */
-  signStopped: boolean
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
   findings: { line: string; detail: string } | null
   /** The short name its opener gave its job; none: not named. */
@@ -266,8 +264,6 @@ const heldBySecret = (agent: Agent, state: ConvState) =>
 /** Whether this agent waits for the user's decision on something it asked for. */
 function asks(agent: Agent, state: ConvState): boolean {
   return (
-    // What it changed in its working copy waits to be taken into the project.
-    pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||
     heldBySecret(agent, state) ||
     wonders(agent, state)
@@ -431,10 +427,8 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   const opened = new Set(state.agents.map(a => a.tool_call_id))
   // Which turn of its topic each turn is: for an agent that goes on from an earlier one.
   const numbers = turnNumbers(state)
-  // A comparison's later sides and the answers a report woke, by run: each with the turn it is drawn in.
+  // The answers a report woke, by run: each with the turn it is drawn in.
   const drawnIn = new Map<string, string>()
-  // The agents KOLONİ opened for an old chat's Checked (gone): no nodes, nor lines, of their own.
-  const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
 
   const requests = requestsByRun(state.messages)
   const groups = agentsByRun(state.agents)
@@ -444,7 +438,6 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     const start = nodes.length
     const request = requests.get(run.id)
     const agents = groups.get(run.id) ?? []
-    // A comparison's later side hangs under its first side's message: one "You", two Leads.
     const turn = turnOfRun(state, run)
     if (turn !== run.id) drawnIn.set(run.id, turn)
     const requestId = requestIdOf(run, turn)
@@ -454,7 +447,6 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     // A turn still queued has no agent yet: only its request is shown. (An old chat's teams and recipe steps are not
     // read: its agents are a tree under the Orchestrator, as any.)
     for (const agent of agents) {
-      if (kolonis.has(`agent:${agent.id}`)) continue
       agentNodes(state, run, agent, nodes, link, { opened, request, requestId })
     }
 
@@ -475,9 +467,9 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   }
   discussionPlaces(state, nodes, edges)
   agentLines(state, nodes, edges)
-  // (Drawn, laid out and picked as the turn they are: a comparison's sides as its first side's, a request's answers as its first.)
+  // (Drawn, laid out and picked as the turn they are: a request's answers as its first.)
   for (const node of nodes) node.runId = drawnIn.get(node.runId) ?? node.runId
-  return { nodes, edges: edges.filter(e => !kolonis.has(e.source) && !kolonis.has(e.target)) }
+  return { nodes, edges }
 }
 
 type Link = (source: string, target: string, active: boolean, spawn?: boolean) => void
@@ -661,7 +653,6 @@ function agentNodes(
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),
     sign: agent.sign,
-    signStopped: agent.status === 'failed' && !!agent.sign && !!agent.error?.includes(agent.sign.text),
     findings: findingsLine(agent.findings),
     inside: 0,
     job: agent.job,

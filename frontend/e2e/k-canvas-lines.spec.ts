@@ -359,7 +359,7 @@ test('an agent dragged takes its note card and the card’s line along, down and
   })
   const noted = (nid: string, by: unknown, seq: number) => ({
     ...{ id: nid, run_id: run.id, agent_id: by, content: 'the names are in names.txt', seq },
-    ...{ created_at: at, read_by: [], koloni: false },
+    ...{ created_at: at, koloni: false },
   })
   const record = {
     ...snap,
@@ -454,7 +454,7 @@ test('no line of the work runs behind a note card, down and to the right', async
   })
   const noted = (by: unknown, seq: number) => ({
     ...{ id: `n${seq}`, run_id: run.id, agent_id: by, content: 'the names are in names.txt', seq },
-    ...{ created_at: at, read_by: [], koloni: false },
+    ...{ created_at: at, koloni: false },
   })
   const record = {
     ...snap,
@@ -548,7 +548,6 @@ test('each of the agents opened together in several rows has its lines at its si
         content: 'noted',
         seq: 1,
         created_at: at,
-        read_by: [],
         koloni: false,
       },
     ],

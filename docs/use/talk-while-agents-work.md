@@ -34,9 +34,7 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
     |---|---|
     | the answer was ending | the Orchestrator had finished answering |
     | this answer takes no message now (it writes a plan) | the answer writes a plan ([Plan first](plan-first.md)) |
-    | this answer takes no message now (your click started it, not a message of yours) | the answer **Change and redo** started |
     | this answer takes no message now (not one you started) | the answer was not started from your own page |
-    | this answer takes no message now (a comparison) | a side of an old comparison ([Compare is gone](candidates.md#compare-is-gone)) |
     | it is for another topic | you wrote into another topic, or started a new one |
 
 ### With a CLI as the Orchestrator
@@ -104,7 +102,7 @@ answer is different: the agent is given it again. An agent that messages a CLI a
 ## Agents in the background
 
 In a chat you write to from the page, every agent the Orchestrator opens starts **in the background**. So do the agents of a
-plan you approved, and of the work **Change and redo** starts.
+plan you approved.
 
 - **The answer does not wait for them.** It ends once the Orchestrator has said its piece. The line over the chat then
   says "1 agent at work", with the agent's **Stop** and **Message**.

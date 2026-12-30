@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from app.checked import ledger
-from app.db.models import Command, ToolCall
+from app.db.models import Command
 from app.teams import candidates
 from app.teams.candidates import Change
 
@@ -161,12 +161,11 @@ def test_a_file_that_steers_the_test_run_is_named():
 
 
 def lines_run(client):
-    """KOLONİ's evidence runs on record: each (command, status), in order."""
+    """The runs on record but KOLONİ's measures: each (command, status), in order."""
     with client.app.state.runner._factory() as session:
         return session.execute(
             select(Command.command, Command.status)
-            .join(ToolCall, ToolCall.id == Command.tool_call_id)
-            .where(ToolCall.provider_call_id.startswith(ledger.ASIDE_CALL, autoescape=True))
+            .where(ledger.on_the_work())
             .order_by(Command.created_at)
         ).all()
 

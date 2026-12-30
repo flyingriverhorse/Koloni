@@ -4,8 +4,6 @@ import type { Question } from '../api/types'
 
 /** The text KOLONİ's card started with where an old chat's recipes met (app/agent.py READY_FOR_YOU, before 0.2.0). */
 export const READY_FOR_YOU = 'Ready for you'
-/** How a question of a ☾ Away job (before 0.2.0) parked for the morning ended: that list is gone. */
-export const PARKED_ENDED = 'not answered: it waited for a ☾ Away morning - ask again in a new message'
 /** The Orchestrator's own question you did not answer in Settings' minutes (k-soru-2): it went on. */
 export const WENT_ON = 'went on without your answer - the Orchestrator decided: see its answer'
 /** That card's title as shown; the card is still known by its prefix. */

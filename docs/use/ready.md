@@ -89,7 +89,7 @@ a card, change cards or receive a message. The cursor stays where you are typing
 | Card | Buttons | When |
 |---|---|---|
 | **Merge koloni/… into main?** | **Merge**, **Put in uncommitted** (your uncommitted changes hold the merge up), **Open pull request** (origin on GitHub), **Discard** | An agent's work waits on its git branch. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
-| **Take in …'s work?** and other kept cards | **Take in**, **Discard** | Work with no branch: a plain copy, or work from an earlier version ([Kept cards](workspace.md#taking-work-in)) |
+| **…'s changes did not reach the project — take in what it had changed?** and other kept cards | **Take in**, **Discard** | Work with no branch: a plain copy, or work from an earlier version ([Kept cards](workspace.md#taking-work-in)) |
 | **Orchestrator asks** | its own options, or your own words | The Orchestrator has a question ([A question waits](talk-while-agents-work.md#a-question-waits-for-you)) |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on. Its steps are checkboxes; what else it says stands over them, a long text under **Read the whole plan**, a question in it always open ([Plan first](plan-first.md)) |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name ([below](#a-secret)) |
@@ -168,7 +168,7 @@ its cards show only under **All projects**, or in such a chat.
 | **Work** on the left rail | The count of what stops you |
 | Under the message box | "2 more wait elsewhere": opens Work |
 | The line over a working chat | "1 waits for you": what waits in this chat now. **Open Work** is in it |
-| Beside **Chat · Talk · Notes** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
+| Beside **Chat · Talk** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
 | The top bar's **bell** | What began to wait in a chat you were not looking at, with **Open** |
 | The top bar, on every page | "Coder waits for you"; for another chat, which one. Click it for **Go to it**, or a list where several chats wait |
 | A project's tab over the canvas | **waits**, while one of its chats does |

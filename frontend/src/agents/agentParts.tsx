@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Agent, FileChange, Handed, Merge, Provider, Question } from '../api/types'
 import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
-import { Markdown } from '../chat/Markdown'
+import { apart, Said, Told } from '../chat/Said'
+import { jobOf } from '../chat/short'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import { BESIDE, cardMerges, copyLine, isBeside, isBesideCall, isKept, withoutTrials } from '../changes/copies'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
@@ -162,10 +163,7 @@ export function AsksNow({ state, agent, asks }: { state: ConvState; agent: Agent
   )
 }
 
-/** A task longer than this, on one line, is folded too. */
-const TASK_LINE = 120
-
-/** Who asked it, and what: its task's first line, the rest a click away - and where its work came from or went on. */
+/** Who asked it, and what: its task's job, the whole with Show all - and where its work came from or went on. */
 export function Asked({
   state,
   agent,
@@ -178,35 +176,19 @@ export function Asked({
   const task = agent.task
   const continuesTurn = continuesFrom(state, agent.id)
   const parent = state.agents.find(a => a.id === agent.parent_agent_id)
+  const by = parent && titleOf(parent.name || parent.role_name)
   return (
     <div className="agent-asked">
       {task && (
         <p className="insp-request">
-          <span className="muted">Asked by {parent ? titleOf(parent.name || parent.role_name) : 'you'}: </span>
-          <TaskText task={task} />
+          <span className="muted">Asked by {by ?? 'you'}: </span>
+          <Said plain short={jobOf(task)} whole={task.trim()} of={by ? `${by}’s task` : 'what you asked'} />
           {continuesTurn !== null && <span className="muted"> (continues from the {continuesTurn} message)</span>}
         </p>
       )}
       <HandedFrom state={state} agent={agent} onSelectAgent={onSelectAgent} />
       <WentOn state={state} agentId={agent.id} onSelectAgent={onSelectAgent} />
     </div>
-  )
-}
-
-/** Its task: a long one (a lead's brief) its first line, the rest a click away. */
-function TaskText({ task }: { task: string }) {
-  const [open, setOpen] = useState(false)
-  const lines = task.split('\n').length
-  if (lines === 1 && task.length <= TASK_LINE) return task
-  return (
-    <>
-      <span className={open ? undefined : 'agent-task-line'}>
-        {open ? task : task.split('\n').find(line => line.trim())}
-      </span>
-      <button type="button" className="link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? '▾ fold' : `▸ ${lines > 1 ? many(lines, 'line') : 'all of it'}`}
-      </button>
-    </>
   )
 }
 
@@ -337,10 +319,10 @@ export function HowItRuns({ state, agent }: { state: ConvState; agent: Agent }) 
 }
 
 /**
- * Its report: its findings each with the role it went to, as its node counts them, then its words - in the panel cut to
- * a few lines (`short`), whole in its window. While it works, what it is on now.
+ * Its report: its findings each with the role it went to, as its node counts them, then its first sentences, the whole
+ * with Show all - and what KOLONİ added to it for its reader, as Talk shows it. While it works, what it is on now.
  */
-export function Report({ state, agent, short = false }: { state: ConvState; agent: Agent; short?: boolean }) {
+export function Report({ state, agent }: { state: ConvState; agent: Agent }) {
   const unchanged = agent.changed_nothing && <NoChange />
   if (agent.report === null)
     return (
@@ -350,6 +332,11 @@ export function Report({ state, agent, short = false }: { state: ConvState; agen
       </>
     )
   const found = findingsLine(agent.findings)
+  const words = (agent.findings?.length ? withoutFindings(agent.report) : agent.report).trim()
+  // (`report` is its words alone; what KOLONİ added is on the message its last one went out as.)
+  const sent = state.channelMessages.findLast(m => m.from_agent_id === agent.id && m.koloni_added)
+  const told = sent && apart(sent)
+  const reader = state.agents.find(a => a.id === sent?.to_agent_id)
   return (
     <div className="agent-report">
       {unchanged}
@@ -368,7 +355,14 @@ export function Report({ state, agent, short = false }: { state: ConvState; agen
           ))}
         </ul>
       )}
-      <Clamped short={short} text={agent.findings?.length ? withoutFindings(agent.report) : agent.report} />
+      <Told
+        words={words}
+        before={told?.before}
+        after={told?.after}
+        found={!!agent.findings?.length}
+        to={titleOf(reader?.name || 'Agent')}
+        of={`${titleOf(agent.name || agent.role_name)}’s report`}
+      />
     </div>
   )
 }
@@ -381,38 +375,6 @@ function NoChange() {
         No file changed
       </span>
     </p>
-  )
-}
-
-/**
- * Its report's words: in the panel cut to a few lines, with Show all where they are cut, which opens them in place. A
- * link in the cut part is out of the Tab order while it is hidden (its words are read out all the same).
- */
-function Clamped({ text, short }: { text: string; short: boolean }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [whole, setWhole] = useState(!short)
-  const [cut, setCut] = useState(false)
-  useLayoutEffect(() => {
-    const el = box.current!
-    const over = !whole && el.scrollHeight > el.clientHeight + 1
-    setCut(over)
-    const bottom = el.getBoundingClientRect().bottom
-    for (const link of Array.from(el.querySelectorAll('a'))) {
-      if (over && link.getBoundingClientRect().top >= bottom) link.setAttribute('tabindex', '-1')
-      else link.removeAttribute('tabindex')
-    }
-  }, [text, whole])
-  return (
-    <>
-      <div ref={box} className={`markdown${whole ? '' : ' agent-report-clamp'}`}>
-        <Markdown>{text}</Markdown>
-      </div>
-      {cut && (
-        <button type="button" className="link-btn agent-report-more" onClick={() => setWhole(true)}>
-          Show all
-        </button>
-      )}
-    </>
   )
 }
 
@@ -505,7 +467,6 @@ export function AgentChanges({
   const unapplied = state.merges.filter(
     m =>
       m.agent_id === agent.id &&
-      m.status !== 'pending' &&
       !isKept(m) &&
       m.files.some(f => f.state !== 'applied') &&
       !takenInLater(m, state.merges),

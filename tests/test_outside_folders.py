@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from alembic import command as alembic
 
-from app.workspace import Outside, Workspace, WorkspaceError, named_folders, opened, outside_folder
+from app.workspace import Outside, Workspace, WorkspaceError, listed_folder, named_folders, opened
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -68,7 +68,7 @@ def test_a_file_in_the_home_folder_is_refused_for_its_folder():
 @pytest.mark.parametrize("bad", ["relative", "\\\\host\\share", str(HOME / ".aws")])
 def test_a_folder_for_the_list_is_absolute_local_and_openable(bad):
     with pytest.raises(WorkspaceError):
-        outside_folder(bad)
+        listed_folder(bad)
 
 
 def test_the_folders_a_message_names(tmp_path, other):

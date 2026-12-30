@@ -22,7 +22,7 @@ from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import read_record
-from tests.test_board import written
+from tests.test_board import read_by
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_model_cli import gone
@@ -1139,7 +1139,7 @@ def test_a_note_on_the_notebook_reaches_a_session_with_its_next_result(
         time.sleep(0.02)
     # written, and not read by the session: it has had no result since
     by = {x["name"]: x["id"] for x in snap["agents"]}
-    assert by["Reviewer"] not in snap["board_posts"][0]["read_by"]
+    assert by["Reviewer"] not in read_by(snap, snap["board_posts"][0])
     go.append(1)  # (the Orchestrator answers it now)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -1159,9 +1159,9 @@ def test_a_note_on_the_notebook_reaches_a_session_with_its_next_result(
         "noted: 1 other agent at work sees this at its next step, if it takes one. "
     )
     by = {x["name"]: x["id"] for x in snap["agents"]}
-    theirs, its = written(snap)
-    assert sorted(theirs["read_by"]) == sorted([by["Reviewer"], by["Lead"]])
-    assert (its["agent_id"], its["read_by"]) == (by["Reviewer"], [by["Lead"]])
+    theirs, its = snap["board_posts"]
+    assert sorted(read_by(snap, theirs)) == sorted([by["Reviewer"], by["Lead"]])
+    assert (its["agent_id"], read_by(snap, its)) == (by["Reviewer"], [by["Lead"]])
 
 
 @pytest.mark.parametrize("turn", ["answer", "discussion"])
@@ -1208,8 +1208,8 @@ def test_a_session_answering_or_speaking_is_not_handed_the_notebook(
     assert "print('hi')" in read and "shared notebook" not in read
     assert "tabs, not spaces" not in seen["stdin"]
     by = {x["name"]: x["id"] for x in snap["agents"]}
-    (note,) = written(snap)
-    assert by["Reviewer"] not in note["read_by"]
+    (note,) = snap["board_posts"]
+    assert by["Reviewer"] not in read_by(snap, note)
     assert not [
         m for m in snap["messages"] if m["board_post_id"] and m["agent_id"] == by["Reviewer"]
     ]

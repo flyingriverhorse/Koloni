@@ -27,16 +27,7 @@ const rows = (over: Partial<Parameters<typeof changeRows>[0]>) =>
   })
 
 test('the groups go by what you have to do, top to bottom', () => {
-  expect(GROUPS).toEqual([
-    'Waits for you',
-    'At work',
-    'Proposed',
-    'Kept',
-    'In the project',
-    'Not by an agent',
-    'Needs a look',
-    'Closed',
-  ])
+  expect(GROUPS).toEqual(['At work', 'Proposed', 'Kept', 'In the project', 'Not by an agent', 'Needs a look', 'Closed'])
 })
 
 test('each state of a change lands in the group of what you have to do about it, said in words - no letters', () => {
@@ -82,10 +73,9 @@ test('a copy is one row, by how it stands; git’s files no agent made, the gone
     agents: [
       agent('r', 'running', { id: 'r' }),
       agent('r', 'running', { id: 'c', copy: { state: 'own' } }),
-      agent('r', 'completed', { id: 't', copy: { state: 'own' } }),
       agent('r', 'failed', { id: 'd', copy: { state: 'own' } }),
     ],
-    merges: [merge('t', 'pending'), merge('d', 'kept', { kept_in: 'C:/kept' })],
+    merges: [merge('d', 'kept', { kept_in: 'C:/kept' })],
     changes: [
       // (one in a copy is its copy's row; a newer one does not hide the project's own record of the file)
       fileChange('b1', 'r', { agent_id: 'c', path: 'b.py', status: 'applied', created_at: '2026-11-07T10:00:00Z' }),
@@ -102,7 +92,6 @@ test('a copy is one row, by how it stands; git’s files no agent made, the gone
     ],
   })
   expect(got.map(r => [r.key, r.group, r.words, r.who === null])).toEqual([
-    ['copy:t', 'Waits for you', 'its working copy', true],
     ['copy:c', 'At work', 'its working copy', true],
     ['copy:d', 'Kept', 'its working copy', true],
     ['b.py', 'In the project', 'changed', false],
@@ -111,7 +100,7 @@ test('a copy is one row, by how it stands; git’s files no agent made, the gone
     ['user.txt', 'Not by an agent', 'new, not in git', true],
     ['g.py', 'Needs a look', 'changed, not on disk now', false],
   ])
-  expect(got.find(r => r.key === 'copy:t')?.path).toBe("Tester's copy")
+  expect(got.find(r => r.key === 'copy:c')?.path).toBe("Coder's copy")
 })
 
 test('a new file written again stays new till git holds it, as Source control says; one git holds is changed', () => {

@@ -384,7 +384,7 @@ class LivingMixin:
                 return (unseen if changed_nothing(session, agent_id) else here).format(name=name)
             card = session.execute(
                 select(Merge.branch).where(
-                    Merge.agent_id == agent_id, Merge.status.in_(("pending", "kept", "interrupted"))
+                    Merge.agent_id == agent_id, Merge.status.in_(("kept", "interrupted"))
                 )
             ).first()
         if card is None:

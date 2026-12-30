@@ -39,7 +39,7 @@ KOLONİ counts:
 - calls in a row that each repeat an earlier call with the same result;
 - the same message written again.
 
-A count starts again when something moves: a file changes, an agent is opened, or a new message goes to another agent.
+A count starts again when something moves: a file changes, an agent it opened finishes its work, or a new message goes to another agent.
 
 | Who is told | When | What |
 |---|---|---|
@@ -52,6 +52,7 @@ A count starts again when something moves: a file changes, an agent is opened, o
 ??? note "What is not seen"
     - A model that goes round with small differences, such as another file each time, brings something new at every call.
       Nothing is counted.
+    - A message of yours or a report that starts another answer starts the Orchestrator's counts again.
     - A CLI run **Native** is counted only by its calls that KOLONİ has on record. It is told only with the answer of a KOLONİ
       tool.
     - An opener that waits for the agent's report reads the note only with that report.
