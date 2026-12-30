@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { View } from '../api/types'
+import { foundWords, looksOf } from '../agents/foundWords'
 import { stepLists } from '../chat/stepList'
 import type { ConvState, PlanRow } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
@@ -10,6 +11,7 @@ import {
   at,
   finding,
   handed,
+  lookedAnew,
   mapOf,
   mended,
   mendsItself,
@@ -631,6 +633,26 @@ test('ideas the Orchestrator says it mended: a quiet line to its box, how many o
   const unsaid = notes([1, 2, 3].map(() => finding(null, false)))
   expect(went(unsaid)).toEqual([])
   expect(mapOf(unsaid).box(2).team[0].line).toBe('Looked 2 times: 4 suggestions, then 2 suggestions')
+})
+
+test('looked at again in a step and an answer of its own: each round has its line, as the boxes and the chat count it', () => {
+  const [first, then] = ['13 findings, 6 mended', '1 finding, 1 mended']
+  const both = lookedAnew()
+  const lineOf = (n: number) => mapOf(both).box(n).team[0].line
+  expect(went(both)).toEqual([
+    ['step:w:2', 'agent:y', first, false],
+    ['step:w:4', 'agent:y', then, false],
+  ])
+  expect([lineOf(2), lineOf(4)]).toEqual([first, `Looked 2 times: ${first}, then ${then}`])
+  // (The chat and the agent's panel are both `Found`.)
+  const inChat = (id: string) =>
+    looksOf(
+      both,
+      both.agents.find(one => one.id === id)!,
+    ).map(one => foundWords(one.findings))
+  expect([inChat('Tester'), inChat('Tester b')]).toEqual([[first], [then]])
+  // The same where it is a new Tester and not the first one gone on with.
+  expect(went(lookedAnew({ continues_id: null }))).toEqual(went(both))
 })
 
 test('what must change is red till the Orchestrator says that it is done: then how many are mended, as the box says', () => {

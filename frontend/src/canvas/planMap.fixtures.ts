@@ -109,6 +109,60 @@ export const notes = (
   )
 }
 
+/** A page's recorded case of 30 Dec, minute for minute, without its words: a Tester's thirteen, six mended by the
+ *  Orchestrator in the answer its report woke and the rest left, and the same Tester gone on with there, on a step of its own:
+ *  one more, mended too. */
+export const lookedAnew = (over: Partial<Agent> = {}) => {
+  const [must, idea, own] = [finding(), finding('Coder', false), finding('Orchestrator', false)]
+  const left = (one = finding()) => ({ ...one, became: 'left' as const, by: null, why: 'y' })
+  const asked = finding('Orchestrator')
+  const first = [
+    ...[mended(must), left(asked), left(asked), left(own), left(own), left(own), mended(idea), mended(idea)],
+    ...[left(idea), mended(idea), mended(idea), left(own), mended(idea)],
+  ]
+  const listed = (...status: PlanRow['status'][]) =>
+    shows(status.map((one, i) => row(i + 1, one, i ? { after: [i] } : {})))
+  const tester = { role_name: 'Tester', name: 'Tester' }
+  const said = (run_id: string, from: string, to: string, minute: number, findings: ChannelMessage['findings']) => ({
+    ...handed([from, to, findings ? 'report' : 'task', 'x', findings])[0],
+    ...{ id: `${from}${minute}`, run_id, created_at: at(minute) },
+  })
+  const state = planWork(
+    [
+      listed('inProgress', 'pending', 'pending', 'pending'),
+      { ...listed('completed', 'completed', 'completed', 'completed'), run_id: 'y' },
+    ],
+    [
+      worker('Coder', 1, 0.4, 1.6),
+      agent('x', 'completed', { created_at: at(1.7), continues_id: 'w' }),
+      worker('Tester', 2, 1.9, 3.2, { ...tester, run_id: 'x', parent_agent_id: 'x', findings: first }),
+      agent('y', 'completed', { created_at: at(3.2), continues_id: 'x' }),
+      worker('Tester b', 4, 3.9, 4.7, {
+        ...{ ...tester, run_id: 'y', parent_agent_id: 'y', continues_id: 'Tester', findings: [mended(idea)] },
+        ...over,
+      }),
+    ],
+    {
+      fileChanges: [
+        fileChange('made', 'w', { agent_id: 'Coder', created_at: at(0.9) }),
+        ...[3.45, 3.5, 4.75].map(one => fileChange(`own${one}`, 'y', { agent_id: 'y', created_at: at(one) })),
+      ],
+      channelMessages: [
+        said('x', 'x', 'Tester', 1.9, null),
+        said('x', 'Tester', 'x', 3.2, first),
+        said('y', 'y', 'Tester b', 3.9, null),
+        said('y', 'Tester b', 'y', 4.7, [mended(idea)]),
+      ],
+    },
+  )
+  const woken = (id: string, woken_by: string) =>
+    run(id, 'completed', { woken: true, woken_by, by_user: false, started_at: at(id === 'x' ? 1.7 : 3.2) })
+  return {
+    ...state,
+    runs: [state.runs[0], { ...state.runs[1], status: 'completed' as const }, woken('x', 'w'), woken('y', 'x')],
+  }
+}
+
 /** The user's map of 28 Dec: one step, its Coder sent back by a message after each of three found something, and at work on
  *  what the last one found. */
 export const sentBack = (over: Partial<ConvState> = {}) =>

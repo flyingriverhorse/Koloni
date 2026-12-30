@@ -66,19 +66,28 @@ export function countOf(all: HandOn[]): { found: number; said?: string } {
   return { found: all.reduce((sum, one) => sum + one.found, 0) }
 }
 
+/** The agents one goes on from, answer by answer. */
+function goesOnFrom({ continues_id }: Agent, byId: Map<string, Agent>): Set<string> {
+  const its = new Set<string>()
+  for (let id = continues_id; id && !its.has(id); id = byId.get(id)?.continues_id ?? null) its.add(id)
+  return its
+}
+
 /** What was on its way when it was looked at again: read from the record as it stood before each new look. */
 function past(state: Read): HandOn[] {
   const { agents, channelMessages: rows, fileChanges } = state
   const byId = new Map(agents.map(one => [one.id, one]))
   const { lookOf } = teams(state, byId)
-  /** By agent, what its last look found; and by what is looked at, whether something was found there. */
-  const [said, open] = [new Map<string, Finding[]>(), new Set<string>()]
+  /** By agent, what its last look found; and those that found something. */
+  const [said, open] = [new Map<string, Finding[]>(), new Set<Agent>()]
   const all = new Map<string, HandOn>()
   for (const [i, row] of rows.entries()) {
     const from = byId.get(row.from_agent_id)
     if (!from || !ANSWERS.has(row.kind) || from.parent_agent_id !== row.to_agent_id) continue
-    const what = lookOf(from)
-    if (open.has(what)) {
+    // (One gone on with looks again at what it found before, on whatever step; another of its role only on the same one.)
+    const its = goesOnFrom(from, byId)
+    const isAgain = (one: Agent) => its.has(one.id) || lookOf(one) === lookOf(from)
+    if ([...open].some(isAgain)) {
       const then = read({
         runs: state.runs,
         agents: agents
@@ -88,11 +97,11 @@ function past(state: Read): HandOn[] {
         fileChanges: fileChanges.filter(one => one.created_at < row.created_at),
       })
       for (const one of then)
-        if (lookOf(byId.get(one.from)!) === what) all.set(nameOf(one), { ...one, active: false, over: true })
+        if (isAgain(byId.get(one.from)!)) all.set(nameOf(one), { ...one, active: false, over: true })
     }
     if (!row.findings) continue
     said.set(from.id, row.findings)
-    if (row.findings.some(counts)) open.add(what)
+    if (row.findings.some(counts)) open.add(from)
   }
   return [...all.values()]
 }

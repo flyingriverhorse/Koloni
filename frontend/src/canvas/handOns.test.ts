@@ -107,6 +107,27 @@ test('two makers and a finder each: each line goes to the maker of its own step'
   expect(lines(two('Coder', 3))).toEqual(['Tester > Coder: 2, at work', 'Tester 2 > Coder: 1, at work'])
 })
 
+test('gone on with on another step: its first round is over, and that of another of its role, at work beside it, is not', () => {
+  const found = (id: string, step: number, over: object = {}) =>
+    worker(id, step, 5, 6, { role_name: 'Tester', findings: [finding()], ...over })
+  const state = sentBack({
+    agents: [
+      ...[agent('w'), worker('Coder', 1, 1), found('Tester', 1), worker('Coder 2', 2, 1), found('Tester 2', 2)],
+      found('Tester b', 3, { created_at: at(45), continues_id: 'Tester', findings: [] }),
+    ],
+    fileChanges: ['Coder', 'Coder 2'].map(id => fileChange(id, 'w', { agent_id: id })),
+    channelMessages: handed(
+      ['Tester', 'w', 'report', 'x', [finding()]],
+      ['Tester 2', 'w', 'report', 'x', [finding()]],
+      ['w', 'Coder', 'message'],
+      ['w', 'Coder 2', 'message'],
+      ['w', 'Tester b', 'task'],
+      ['Tester b', 'w', 'report', 'x', []],
+    ),
+  })
+  expect(lines(state)).toEqual(['Tester > Coder: 1, over', 'Tester 2 > Coder 2: 1, at work'])
+})
+
 test('sent back again for the same findings, it is at work on them again', () => {
   const rows: Parameters<typeof handed> = [
     ['w', 'Coder', 'message'],
