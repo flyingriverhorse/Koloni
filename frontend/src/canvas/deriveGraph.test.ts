@@ -776,6 +776,8 @@ test('B-192: a suggestion is said apart from a finding on the node line', () => 
   expect(line(said('greet says Helo', true), said('rename x', false))).toBe('1 finding, 1 suggestion → Coder ×2')
   expect(line(said('rename x', false))).toBe('1 suggestion → Coder')
   expect(line(said('a', true), said('b', true))).toBe('2 findings → Coder ×2')
-  // Dealt with, it is for nobody any more.
-  expect(line({ ...said('a', true), became: 'mended', by: 'Coder' })).toBe('1 finding, mended')
+  // Once something is said of them, that has the room.
+  const one = { ...said('a', true), became: 'mended' as const, by: 'Coder' }
+  expect(line(one, said('b', true))).toBe('2 findings: 1 mended, 1 open')
+  expect(line(one)).toBe('1 finding, mended')
 })

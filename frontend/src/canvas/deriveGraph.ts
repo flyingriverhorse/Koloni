@@ -214,7 +214,7 @@ export interface GraphEdge {
 }
 
 /**
- * What an agent's newest look found: how it stands and, till it is dealt with, the roles it is for ("3 findings → Coder ×2,
+ * What an agent's newest look found: how it stands and, till something is said of it, the roles it is for ("3 findings → Coder ×2,
  * Tester"), and each finding in `detail`; null where it said nothing of findings.
  */
 export function findingsLine(state: ConvState, agent: Agent): FoundSaid | null {
@@ -229,7 +229,8 @@ export function findingsLine(state: ConvState, agent: Agent): FoundSaid | null {
   // B-192: a suggestion sends no work back - said apart. (What it found, not what is left: a later look may say so.)
   return {
     look,
-    line: look === 'done' || look === 'left' ? words : `${words} → ${roles}`,
+    // (Once something is said of them, that has the room.)
+    line: findings.some(one => one.became) ? words : `${words} → ${roles}`,
     detail: findings
       .map(f => `${f.what} (${f.kind}${f.blocking === false ? ', suggestion' : ''}) → ${f.role ?? 'no role named'}`)
       .concat(whys ?? [])
