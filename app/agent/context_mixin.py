@@ -550,6 +550,7 @@ class _Said:
     notes_of: dict[str, BoardPost]
     # Each agent's turn: a report of an earlier answer's agent is handed framed, as data.
     run_of: dict[str, str] = field(default_factory=dict)
+    leads: set[str] = field(default_factory=set)  # (`_leads`)
     prompted: bool = False
     to_say: str = ""  # goes after the user's words of this turn (`_to_say`)
     plans_left: str = ""  # goes after those (`_plans_told`)
@@ -1086,7 +1087,7 @@ class ContextMixin:
                 )
             )
             family = {agent.id: (title_of(agent.name), agent.parent_agent_id) for agent in agents}
-            run_of = {agent.id: agent.run_id for agent in agents}
+            run_of, leads = {one.id: one.run_id for one in agents}, self._leads(session, ctx)
             if ctx.depth == 0:
                 system = self._history_lead(session, ctx, has, system, others)
                 messages: list[dict] = [{"role": "system", "content": system}]
@@ -1159,8 +1160,7 @@ class ContextMixin:
             read_how, told_files, seen = self._history_files(session, ctx, off, rows, messages)
             carried = self._history_carried(session, ctx, family)
             calls = self._history_calls(session, [row.id for row in rows])
-            # A note from an agent that is not of this conversation: of another one of
-            # the project (what KOLONİ said of a file both work on).
+            # (another conversation's agent: what KOLONİ said of a file both work on)
             far = {
                 row.from_agent_id: session.scalar(
                     select(Agent.name).where(Agent.id == row.from_agent_id)
@@ -1193,6 +1193,7 @@ class ContextMixin:
             far,
             notes_of,
             run_of=run_of,
+            leads=leads,
             to_say=to_say,
             plans_left=plans_left,
             wish="" if quiet else self._wish_told(ctx, has),
@@ -1706,22 +1707,21 @@ class ContextMixin:
                 }
             )
             return
-        if row.from_agent_id is None:
+        if (sender := row.from_agent_id) is None:
             messages.append({"role": "user", "content": row.content})  # (KOLONİ's word)
             return
-        sender = row.from_agent_id
         relation = (
             "below"
             if _is_above(family, row.agent_id, sender)
             else "above"
-            if _is_above(family, sender, row.agent_id)
+            if _is_above(family, sender, row.agent_id) or sender in h.leads
             else "other"
         )
         name = family.get(sender or "", ("another agent", None))[0]
         if sender in h.far:
             relation, name = "elsewhere", title_of(h.far[sender] or "") or name
         # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
-        earlier = h.run_of.get(sender, row.run_id) != row.run_id
+        earlier = relation != "above" and h.run_of.get(sender, row.run_id) != row.run_id
         said = self._framed(row.content, sender, name) if earlier else row.content
         told = self._from(ctx, row.id, sender, name, relation, said, koloni=bool(row.by_koloni))
         messages.append({"role": "user", "content": told})
