@@ -11,7 +11,9 @@ import pytest
 from app.agent.message_modes import on_a_cli
 from app.toolbox.tools import message_schema
 from app.toolbox.tools_at_work import REPLIES_LATER, REPLIES_WAITED, returns_at_once
-from tests.conftest import Gate
+from app.workspace import copies
+from tests.conftest import Gate, scaled
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -91,8 +93,8 @@ def sent_on(cli, project_dir, tmp_path, first_answer=()):
         said = client.post(f"/api/conversations/{cid}/messages", json={"content": "mend it"})
         run_id = said.json()["run"]["id"]
     done.touch()
-    coder.wait_partial()
-    reviewer.wait_partial()  # (at work while the Coder still is)
+    # (the Reviewer at work while the Coder still is)
+    once(client, cid, lambda _s: all(one._partial_seen.is_set() for one in (coder, reviewer)))
     return client, cid, run_id, coder, reviewer
 
 
@@ -188,14 +190,17 @@ def test_two_that_only_look_work_together_in_the_project_and_nobody_waits_for_th
     What a command of one wrote there is not known to be anybody's; what the Orchestrator's own
     tool wrote meanwhile is its own."""
     go, on, starts = tmp_path / "go", tmp_path / "on", tmp_path / "record.json.starts"
+    first = tmp_path / "first"
     junk = {"tool": "Bash", "input": {"command": "python try.py"}, "write": ["junk.txt", "x\n"]}
     new = {"file_path": f"{project_dir.as_posix()}/lead.txt", "content": "mine\n"}
     client, provider, _default = claude_app(
         [],
+        timeout=int(scaled(LONG)),  # (they say nothing while the test holds them)
         sessions=["fake-session"],  # (a woken start goes on in it: one start, one script)
         at_start={
             "1": [
                 {"koloni": "spawn_agent", "args": {"role": "Reviewer", "task": "look at it"}},
+                {"wait_for": str(first)},  # (a start's script goes by its number)
                 {"koloni": "spawn_agent", "args": {"role": second, "task": "look too"}},
                 {"wait_for": str(on)},
                 {"tool": "Write", "input": new, "write": ["lead.txt", "mine\n"]},
@@ -209,7 +214,9 @@ def test_two_that_only_look_work_together_in_the_project_and_nobody_waits_for_th
     )
     cid, _run = claude_start(client, project_dir, provider, "full_auto")
     begun = lambda: len(starts.read_text(encoding="utf-8").splitlines()) if starts.exists() else 0  # noqa: E731
-    once(client, cid, lambda _s: begun() == 3)  # (all three CLIs run at once)
+    once(client, cid, lambda _s: begun() >= 2)
+    first.touch()
+    once(client, cid, lambda _s: begun() >= 3)  # (all three CLIs run at once)
     on.touch()
     once(client, cid, lambda s: "Both look at it." in str(s["messages"]))
     once(client, cid, lambda s: statuses(s).get("Lead") == "waiting")
@@ -238,6 +245,7 @@ def test_what_one_that_only_looks_wrote_is_not_put_down_to_the_orchestrator_besi
     own = {"tool": "Bash", "input": {"command": "dir"}, "result": "junk.txt"}
     client, provider, _default = claude_app(
         [],
+        timeout=int(scaled(LONG)),  # (they say nothing while the test holds them)
         sessions=["fake-session"],  # (a woken start goes on in it: one start, one script)
         at_start={
             "1": [
@@ -259,3 +267,33 @@ def test_what_one_that_only_looks_wrote_is_not_put_down_to_the_orchestrator_besi
     snap = once(client, cid, lambda s: all(over(r) for r in s["runs"]))
     seen = [(c["path"], c["origin"]) for c in snap["file_changes"]]
     assert set(seen) == {("junk.txt", "beside")}, seen
+
+
+@pytest.mark.parametrize("why", ["no_git", pytest.param("too_big", marks=needs_git)])
+def test_one_that_writes_in_the_project_itself_is_still_waited_for(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+    why,
+):
+    """Both natively, git holding no branch: one such works there at a time, so the message's call
+    waits for the reply - and the answer comes to its end."""
+    if why == "too_big":
+        git_project(project_dir, monkeypatch)
+        monkeypatch.setattr(copies, "MAX_FILES", 0)
+    client, provider, _default = native_app(
+        [
+            {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "task-1"}},
+            {"koloni": "message_agent", "args": {"to": "Coder", "message": "once more"}},
+            {"say": "Done."},
+        ],
+        task_scripts={"once more": [{"say": "Mended."}], "task-1": [{"say": "Made."}]},
+    )
+    path = f"/api/providers/{provider['id']}"
+    assert client.patch(path, json={"for_agents": True}, headers=OWN).status_code == 200
+    cid, run_id = native_start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (sent_on,) = sent(snap)
+    assert sent_on["result"].startswith("Coder replied:") and "Mended." in sent_on["result"]

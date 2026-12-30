@@ -658,7 +658,7 @@ def test_an_orchestrator_on_a_cli_is_woken_by_the_question_and_answers_it(
     local = client.get("/api/providers").json()[0]  # (the Coder on the scripted model)
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
     cid, run_id = start(client, project_dir, provider)
-    reviewed.wait_partial()
+    until(reviewed._partial_seen.is_set)
     session_app.rescript([{"say": "Read."}])  # (the report's step: its message once, not again)
     reviewed.release()
     snap = wait_run(client, cid, run_id, timeout=60)

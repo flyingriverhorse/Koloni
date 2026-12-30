@@ -99,8 +99,9 @@ def at_once(runner: AgentRunner, ctx: Ctx, target: Ctx) -> bool:
         getattr(one.model, "native", False) and WRITE_TOOLS & {*one.tools} for one in (ctx, target)
     )
     return not both or not (
-        runner._copy_owner(target) is None
+        (owner := runner._copy_owner(target)) is None
         or not _sandboxed(target.model)
+        or runner._copies.get(owner, 0) is None  # (it could not be made)
         or runner._in_project(ctx, target)
     )
 

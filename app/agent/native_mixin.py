@@ -17,6 +17,7 @@ from app import levels
 from app.agent import asks_open
 from app.agent.approvals_mixin import claude_off
 from app.agent.cards import (
+    _changes_nothing,
     _hands_back,
     _needs_its_tools,
     _only_looks,
@@ -236,8 +237,9 @@ class NativeMixin:
         now, where it changes things there and its commands stay in it (`_sandboxed`); the chat's
         project (None) otherwise, also where the copy could not be made or the agent is refused
         (`_native_refused`). So Coders each work at once in a copy of their own. An agent with no
-        write tool (`_only_looks`: a Reviewer, a Tester, a Researcher) gets a place of its own in
-        the project, its agent id, and waits for nobody: what is found changed there is not put
+        write tool (`_only_looks`: a Reviewer, a Tester, a Researcher), or that changes nothing
+        (`_changes_nothing`), gets a place of its own in the project, its agent id, and waits for
+        nobody: what is found changed there is not put
         down to it, nor, while it may run commands, to another at work beside it (`_Watch.shared`).
         shortcut: an unsandboxed one (agy) in the chat's place can still write into a sandboxed
         one's copy beside it; give it the copies' places too if that is seen."""
@@ -250,7 +252,8 @@ class NativeMixin:
             and await self._working_copy(ctx, owner) is not None
         ):
             return ctx.cid, owner
-        return ctx.cid, ctx.agent_id if _only_looks(ctx) else None  # (its id: no copy's here)
+        alone = _only_looks(ctx) or _changes_nothing(ctx)
+        return ctx.cid, ctx.agent_id if alone else None  # (its id: no copy's here)
 
     def _inside_roles(
         self: "AgentRunner",
