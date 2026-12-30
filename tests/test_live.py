@@ -9,6 +9,7 @@ from app.config import load_settings
 from app.llm.model_client import OpenAICompatClient
 from app.main import create_app
 from tests.keyed import TestClient
+from tests.test_board import read_by
 from tests.test_questions import OWN
 
 pytestmark = pytest.mark.live
@@ -1243,12 +1244,11 @@ def _noted_and_used(snap, project):
         for c in snap["tool_calls"]
     ]
     assert snap["runs"][0]["status"] == "completed", (snap["runs"][0]["error"], calls)
-    posts = snap["board_posts"]
+    posts, (lead, coder) = snap["board_posts"], snap["agents"][:2]
     assert posts and "kestane" in posts[0]["content"], calls
-    lead, coder = snap["agents"][0], snap["agents"][1]
     assert posts[0]["agent_id"] == lead["id"]
     # the Coder was handed the note, on record, and its task did not carry the word
-    assert coder["id"] in posts[0]["read_by"], (posts, calls)
+    assert coder["id"] in read_by(snap, posts[0]), (posts, calls)
     assert "kestane" not in (coder["task"] or "")
     assert (project / "word.txt").read_text(encoding="utf-8").strip() == "kestane", calls
 

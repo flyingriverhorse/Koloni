@@ -154,13 +154,13 @@ export async function setProject(page: Page, data: Record<string, unknown>, root
 /** The app's settings as every spec starts with them (0.1.11: the app's, not the e2e project's - so what one spec
  *  changes would reach the next: each fresh chat puts them back, and a spec that opens none after a change calls
  *  `putAppBack`). Every one the app has (`AppSettings`), each as a
- *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
+ *  new KOLONİ has it unless said why not. */
 const APP_DEFAULTS = {
   longest_command: 0,
   canary: true,
   spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
+  spawn_max_agents: null,
+  spawn_max_parallel: null,
   // (a new KOLONİ's are the Orchestrator after 5 minutes; the specs written before 0.1.11 wait for the user's word)
   when_away: 'waits',
   away_minutes: 10,

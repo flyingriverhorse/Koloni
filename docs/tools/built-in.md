@@ -97,7 +97,7 @@ A page there starts no program on your computer: an address for one, such as `ma
 | **New skills** | Adds a skill. Judged, and so are its scripts at each run until you let them run |
 | **Ask questions** | The Orchestrator's come to you; an agent's go to the Orchestrator |
 | **Message agents**, **Discussions** | Agents can send a message using the name and short ID on a report, such as `Coder 2 #e9c744`, or join [discussions](../agents/discussions.md) |
-| **Leave notes**, **Read notes** | One notebook that the agents of an answer share |
+| **Leave notes**, **Read notes** | One notebook that the agents of an answer share. You read it on the chat's **Talk** tab |
 
 ### To-do
 

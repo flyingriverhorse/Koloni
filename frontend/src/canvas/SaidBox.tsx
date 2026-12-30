@@ -1,14 +1,14 @@
 import { DotsSixVertical, X } from '@phosphor-icons/react'
 import { Panel, type PanelPosition } from '@xyflow/react'
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef } from 'react'
 import type { ChannelMessage } from '../api/types'
+import { MessageWords } from '../chat/ChannelPanel'
 import { useMove } from '../shell/move'
 import { findingsOf } from './deriveGraph'
 
-/** What the box of who said what shows (K-canvas-dili): talk and findings, the last so many, each cut this short till "more". */
+/** What the box of who said what shows (K-canvas-dili): talk and findings, the last so many. */
 export const SAID: ReadonlySet<string> = new Set(['message', 'reply', 'findings'])
 export const SAID_LINES = 30
-const SAID_CHARS = 200
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
@@ -71,7 +71,8 @@ export function SaidBox({ position, style, title, said, nameOf, colourOf, right,
           <Bubble
             key={message.id}
             message={message}
-            who={nameOf(message.from_agent_id)}
+            from={nameOf(message.from_agent_id)}
+            to={nameOf(message.to_agent_id)}
             colour={colourOf(message)}
             right={right(message)}
           />
@@ -81,23 +82,26 @@ export function SaidBox({ position, style, title, said, nameOf, colourOf, right,
   )
 }
 
+/** A message as Talk draws it, in a bubble; `both`: over it who said it to whom, not its sender alone. */
 export function Bubble({
   message,
-  who,
+  from,
+  to,
+  both = false,
   colour,
   right,
 }: {
   message: ChannelMessage
-  who: string
+  from: string
+  to: string
+  both?: boolean
   colour: string
   right: boolean
 }) {
-  const [more, setMore] = useState(false)
-  const long = message.kind !== 'findings' && message.content.length > SAID_CHARS
   return (
     <li className={`said-bubble${right ? ' said-right' : ''}`} style={{ '--pair': colour } as CSSProperties}>
       <div className="said-who">
-        <b>{who}</b>
+        <b>{both ? `${from} → ${to}` : from}</b>
         <time className="muted">{clock(message.created_at)}</time>
         {message.kind !== 'message' && <span className="tag">{message.kind}</span>}
       </div>
@@ -108,12 +112,8 @@ export function Bubble({
           ))}
         </ul>
       ) : (
-        <p>{long && !more ? `${message.content.slice(0, SAID_CHARS)}…` : message.content}</p>
-      )}
-      {long && (
-        <button type="button" className="link-btn" aria-expanded={more} onClick={() => setMore(!more)}>
-          {more ? 'less' : 'more'}
-        </button>
+        // (A question or its answer, KOLONİ's 'note' of it, is data: as it is.)
+        <MessageWords message={message} plain={message.kind === 'note'} from={from} to={to} />
       )}
     </li>
   )
