@@ -720,12 +720,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _numbered(self: "AgentRunner", ctx: Ctx, agent_id: str, found: list[dict] | None) -> str:
         """What the opener of `agent_id` is told of what it just found, each by its number, and to
-        say what became of it where `mark_findings` is the opener's."""
-        if not found:
+        say what became of it where `mark_findings` is the opener's. None: it was no look."""
+        if found is None:
             return ""
         marks = self._at_work_open(ctx) and self._opens_agents(ctx)
         with self._factory() as session:
-            return findings_marked.numbered(session, ctx.cid, agent_id, marks)
+            return findings_marked.numbered(session, ctx.cid, agent_id, found, marks)
 
     def _mark_findings(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The mark_findings tool: what became of an agent's findings, kept on each of them and

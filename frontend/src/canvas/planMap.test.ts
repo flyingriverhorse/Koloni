@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
-import type { View } from '../api/types'
-import { foundWords, looksOf } from '../agents/foundWords'
+import type { Agent, View } from '../api/types'
+import { foundWords, isMended, looksOf } from '../agents/foundWords'
 import { stepLists } from '../chat/stepList'
 import type { ConvState, PlanRow } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
@@ -651,6 +651,22 @@ test('looked at again in a step and an answer of its own: each round has its lin
       both.agents.find(one => one.id === id)!,
     ).map(one => foundWords(one.findings))
   expect([inChat('Tester'), inChat('Tester b')]).toEqual([[first], [then]])
+  // All of both said to be mended, in one call after the second.
+  const done = { by: 'Orchestrator', became: 'mended' as const, why: null }
+  const all = (findings: Agent['findings']) => findings?.map(one => ({ ...one, ...done })) ?? null
+  const over = {
+    ...both,
+    agents: both.agents.map(one => ({ ...one, findings: all(one.findings) })),
+    channelMessages: both.channelMessages.map(one => ({ ...one, findings: all(one.findings) })),
+  }
+  expect(went(over).map(one => one[2])).toEqual(['13 findings, 13 mended', then])
+  expect(mapOf(over).box(4).team[0].line).toBe(`Looked 2 times: 13 findings, 13 mended, then ${then}`)
+  expect(
+    looksOf(
+      over,
+      over.agents.find(one => one.id === 'Tester')!,
+    )[0].findings.every(isMended),
+  ).toBe(true)
   // The same where it is a new Tester and not the first one gone on with.
   expect(went(lookedAnew({ continues_id: null }))).toEqual(went(both))
 })

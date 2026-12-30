@@ -203,7 +203,8 @@ rest behind **Show more**. The agent's report, in the Inspector and in its windo
 | "nothing said about it" | The answer is over, and the Orchestrator did not say what became of it |
 
 This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
-[all of it is mended](../agents/roles.md#the-roles).
+[all of it is mended](../agents/roles.md#the-roles). With each new look it is asked about the earlier findings too, where it has not said what became of them.
+An agent sent to look again in a later answer is given what it found before, by number.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
 

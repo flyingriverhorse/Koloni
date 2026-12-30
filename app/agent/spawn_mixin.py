@@ -17,7 +17,7 @@ from sqlalchemy import func, literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import asks_open, chat_candidates, lead_questions
+from app.agent import asks_open, chat_candidates, findings_marked, lead_questions
 from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _writes_by_command
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
@@ -970,6 +970,7 @@ class SpawnMixin(OpenHereMixin):
             model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
             had = past.effort
+            body += findings_marked.found_before(session, ctx.cid, earlier.name)
         child, paid = self._propose(
             ctx,
             call_id,
