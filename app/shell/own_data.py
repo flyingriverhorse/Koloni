@@ -983,7 +983,13 @@ _BEGINS_IN = re.compile(
     r"(?i)\s*(?:cd|set-location)[ \t]++"
     r"(?:\"([^\"\n]+)\"[ \t\r]*+|'([^'\n]+)'[ \t\r]*+|([^\"'\n;&|]++))(?:&&|;|\n)\s*"
 )
-_TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*]?>(?:&[12]|\s*/dev/null|\s*\$null)(?=[\s;|)]|$)")
+_TO_NOWHERE = re.compile(r"(?i)(?<!\S)[\d*]?>(?:&[12]|\s*/dev/null)(?=[\s;|)]|$)")
+# PowerShell's `$null`: a variable of sh's where the line may set it, or changes folder.
+_TO_NULL = re.compile(r"(?i)(?<!\S)[\d*]?>\s*\$null(?=[\s;|)]|$)")
+_NULL_SET = re.compile(
+    r"(?i)(?<![$\w/])null(?!\w)"
+    r"|(?<![\w.-])(?:cd|chdir|pushd|popd|sl|(?:set|push|pop)-location)(?![\w.-])"
+)
 
 
 def _from_own(line: str, root: Path) -> str:
@@ -997,7 +1003,7 @@ def _from_own(line: str, root: Path) -> str:
         folded = path.casefold()
         top = next((one for one in _tops(root) if f"{folded}/".startswith(f"{one}/")), None)
         # (a `\\` is sh's escape in a path with `/` - `.\\.` is `..` -, and a letter off Windows)
-        escaped = "\\" in raw and ("/" in raw or sys.platform != "win32")
+        escaped = "\\" in raw and ("/" in raw or sys.platform != "win32" or raw.endswith("\\"))
         if top is None or escaped:
             break
         below = path.split("/")[top.count("/") + 1 :]
@@ -1015,6 +1021,7 @@ def _done(line: str, root: Path | None) -> str:
     here-string written to a file. shortcut: a script written so by a part that begins its line,
     and run by the same line, is not seen, as in two."""
     line = _TO_NOWHERE.sub(" ", _from_own(line, root) if root else line)
+    line = line if _NULL_SET.search(line) else _TO_NULL.sub(" ", line)
     bodies = [
         (start, end)
         for start, end, quoted in _data_bodies(line)

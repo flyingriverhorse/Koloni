@@ -544,6 +544,11 @@ def test_a_cd_into_its_own_copy_is_read_by_the_platforms_paths(monkeypatch, plat
         "cat $((1<<Z))",
         "cat \\<<Z",
         "cat ${x:-<<Z }",
+        "cat $[ 1<<Z ]",
+        # (sh joins a line continued with `\\`: the next one is no text yet, and `sh` reads it)
+        "cat > x <<'Z' \\\n; rm -rf ../../a2",
+        "sh -s \\\ncat > x <<'Z'",
+        "cat > x <<ZED\nhi\nZ\\\nED",
     ],
 )
 def test_a_command_under_what_is_no_here_document_is_still_a_limit(tmp_path, head):
@@ -571,3 +576,32 @@ def test_text_of_a_here_document_beside_quotes_is_no_path(tmp_path, line):
 def test_a_cd_to_a_name_in_braces_is_read(tmp_path):
     for line in ('cd "{x}" && ls', "cd {x}; ls", 'cd "" && ls'):
         assert in_copy(tmp_path / str(len(line)), line) == "", line
+
+
+RM = "rm -rf ../../a2/tree/web"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a path with \\ in it")
+def test_a_cd_whose_last_quote_sh_reads_as_text_is_not_taken_off(tmp_path):
+    """`"C:\\...\\tree\\"`: sh takes the quote for a letter, so its `cd` goes on to the next one,
+    fails, and what looks like a text after it runs."""
+    own = tmp_path / "project" / ".koloni" / "worktrees" / "c1" / "a1" / "tree"
+    own.mkdir(parents=True)
+    path = str(own).replace("/", "\\")
+    for last in ("\\", "\\a\\"):
+        for between in ("&&", ";"):
+            line = f'cd "{path}{last}" {between} echo "; {RM} #"'
+            assert command_facts.limit_at(line, str(own), root=own), line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "null=../../a2/tree/web/index.html; echo x > $null",
+        "null=web/index.html; cd ../../a2/tree; echo x > $null",
+        "read null < x; cd ../../a2/tree; ls 2>$null",
+        "cd ../..; ls *>$null",
+    ],
+)
+def test_null_is_sh_s_own_variable_too(tmp_path, line):
+    assert in_copy(tmp_path, line) == command_facts.KOLONI_REACH

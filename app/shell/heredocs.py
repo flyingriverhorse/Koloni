@@ -12,7 +12,7 @@ _HEREDOC = re.compile(
 # holds a `$(` still open is none (`"$(cat <<'EOF'`).
 _TEXT = re.compile(r"\$'(?:[^'\\]|\\.)*'|'[^']*'|\"(?:[^\"\\$]|\\.|\$\([^()\"]*\)|\$(?!\())*\"|\\.")
 # ...and what makes the `<<` no here-document: a comment, a `\\` before it, a `${` or a sum open.
-_NONE_HERE = re.compile(r"(?:^|[\s;&|()<>])#|\\$|\$\{[^}]*$|\(\((?!.*\)\))")
+_NONE_HERE = re.compile(r"(?:^|[\s;&|()<>])#|\\$|\$\{[^}]*$|\$\[[^\]]*$|\(\((?!.*\)\))")
 _IN_A_CALL = re.compile(r"\"[^'\"]*\$\((?!\()[^)'\"]*$")
 
 
@@ -51,12 +51,22 @@ def heredocs(line: str) -> Iterator[Heredoc]:
             break
         if not _starts(line[head_start : found.start()]):
             continue
+        # (sh joins a line continued with `\\` before a body begins: such a one is read as commands)
+        if line.endswith(("\\", "\\\r"), head_start, head_end) or line.endswith(
+            ("\\\n", "\\\r\n"), 0, head_start
+        ):
+            continue
         word = found[2]
         delimiter = re.sub(r"['\"\\]", "", word)
         start = after.get(head_start, head_end + 1)
         tabs = r"\t*" if found[1] else ""
         close = re.compile(rf"^{tabs}{re.escape(delimiter)}\r?$", re.M).search(line, start)
         end = close.start() if close else len(line)
+        # (in an unquoted one sh joins `E\\` and `OF` to its closing line: read as commands)
+        if word == delimiter and re.search(
+            rf"(?m)^{tabs}{re.escape(delimiter)}$", line[start:end].replace("\\\n", "")
+        ):
+            continue
         after[head_start] = close.end() + 1 if close else len(line)
         mark = (found.start() - head_start, found.end() - head_start)
         yield Heredoc(line[head_start:head_end], head_start, mark, start, end, word != delimiter)
