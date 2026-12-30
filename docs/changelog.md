@@ -111,6 +111,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Security
 
 - **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](tools/built-in.md#browser)).
+- **Agents**: when an agent keeps another git repository inside its worktree, KOLONİ's own look at the worktree no longer runs a program that repository's settings name. **Throw it away** names such a repository before anything is deleted.
 
 ## [0.2.4] - 2026-12-29
 
