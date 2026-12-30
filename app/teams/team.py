@@ -676,13 +676,17 @@ def would_run(
         # which the user had closed to agents. Never: it is not opened, and says why.
         # shortcut: no move onto another provider open to agents here (it may be paid per
         # token, which `_paid_for` does not ask about); add one, asked, if a refusal is felt.
+        entry = by_entry.get(would.provider.id)
+        if entry is not None and entry.models:
+            # (The provider has others open: no model is named, so the gate takes one of them,
+            # `for_agent`. Seen live: the user opened one in the middle of an answer, whose tools
+            # had no field to pick it with.)
+            return replace(would, model_id=None, cannot_open=cannot)
         shown = shown_name(would.provider.name)
         said = CLOSED_TO_AGENTS.format(
             role=shown_name(role.name),
             what=(
-                f"no model of {shown} is"
-                if would.provider.id not in by_entry
-                else f"{shown}'s {would.model_id} is not"
+                f"no model of {shown} is" if entry is None else f"{shown}'s {would.model_id} is not"
             ),
         )
         # (An agent that picks may still pick one that is open: it is told so, the user not.)

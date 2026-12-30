@@ -225,6 +225,27 @@ def test_where_the_list_has_no_model_of_the_tier_its_first_allowed_one_is_taken(
     assert took in (coders[0]["chosen_why"] or ""), coders[0]
 
 
+def test_an_agent_with_no_model_named_leaves_the_chats_closed_one_for_an_open_one(brook, wait_run):
+    """Seen live: the chat ran on a model closed to agents, the user opened another of the same
+    provider in the middle of the answer, and the Orchestrator, whose tool had no field to pick it
+    with, was refused every agent until a new chat."""
+    closed = [{**one, "agents": False} for one in LISTED]
+    client, cid, _started = brook([text("ok")], [text("ON-BROOK")], closed)
+    pid = next(p["id"] for p in client.get("/api/providers").json() if p["name"] == "Brook")
+    chat = {"provider_id": pid, "model_id": "huge"}
+    assert client.patch(f"/api/conversations/{cid}", json=chat).status_code == 200
+    brook.cli.by_agent["Lead"] = [spawn_with({}), text("none opens"), spawn_with({}), text("done")]
+    snap, run = turn(client, wait_run, cid, FIRST)
+    coders, status, said = opened(snap, run)
+    assert not coders and status == "failed" and 'Tick "Agents may use"' in said, said
+    ticked = [{**LISTED[0], "agents": True}, LISTED[1]]
+    assert client.patch(f"/api/providers/{pid}", json={"models": ticked}).status_code == 200
+    snap, run = turn(client, wait_run, cid, SECOND)
+    coders, status, said = opened(snap, run)
+    assert status == "succeeded" and brook.opened[-1] == ("Brook", "tiny"), (brook.opened, said)
+    assert "first model allowed for agents on Brook" in (coders[0]["chosen_why"] or ""), coders[0]
+
+
 @pytest.mark.parametrize(
     "kind,more",
     [
