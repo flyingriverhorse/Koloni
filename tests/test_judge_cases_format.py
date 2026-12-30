@@ -153,7 +153,9 @@ K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link", "facts", 
 # skill's (`_add_skill`) after them, in theirs)
 TOOL_KEYS = ("tool", "path", "leads_to", "content", "old_string", "new_string")
 TOOL_KEYS += ("method", "site", "url", "headers", "body", "server", "name", "arguments")
-TOOL_KEYS += ("selector", "text", "text_chars", "key", "skill", "source", "by", "facts")
+# (a step at a window of the computer: `_screen_judged`)
+TOOL_KEYS += ("selector", "text", "text_chars", "key", "skill", "source")
+TOOL_KEYS += ("program", "title", "does", "by", "facts")
 
 
 def _sentences(cases: list[dict]) -> set[str]:

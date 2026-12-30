@@ -339,6 +339,26 @@ _GIT_TOLD = re.compile(
 )
 
 
+# KOLONİ's own name and e-mail (`git.KOLONI_ID`) told a commit for itself alone, as
+# `git_words.GIT_NAMELESS` has it: these two right before `commit`, no other key among them. Any
+# other name stays a fact: it is the user's to say, never an account's. Only where git is the
+# program: first on the line or after what parts it (a `\;`, or a line end read on past, is none) -
+# `eslint git -c ...` hands eslint its own `-c`. And a space alone between its words: at a line end
+# or a no-break space a shell splits otherwise. (Not asked here whether git is `nameless`: such a
+# commit is seen and can be amended, and its push is asked about.)
+_AS_KOLONI = re.compile(
+    r"((?:\A|(?<![\\`^\r<>])(?:[;&|]|\r?\n)) *git(?:\.exe)?)"
+    r" {1,4}-c {1,4}(?:(['\"]?)user\.name=KOLONİ\2|user\.name=(['\"])KOLONİ\3)"
+    r" {1,4}-c {1,4}(?:(['\"]?)user\.email=koloni@localhost\4"
+    r"|user\.email=(['\"])koloni@localhost\5)(?= {1,4}commit(?: |\Z))"
+)
+
+
+def commits_as(line: str) -> str:
+    """A line with those two taken out: such a commit is looked at as a plain `git commit`."""
+    return _AS_KOLONI.sub(r"\1", line)
+
+
 def _steering(plain: str) -> list[tuple[str, str]]:
     """The steering facts of a line (`line_facts`)."""
     named = standing_names(plain) - {".koloni"}
@@ -351,7 +371,8 @@ def _steering(plain: str) -> list[tuple[str, str]]:
     if PATCH in named:
         facts.append(("steering", PATCHES))
     # (git's own `-c` before its subcommand, or `--config-env`: `git switch -c x` makes a branch)
-    if _sweep(plain) == "config" and _GIT_TOLD.search(plain):
+    told = commits_as(plain)
+    if _sweep(told) == "config" and _GIT_TOLD.search(told):
         facts.append(("steering", GIT_TOLD))
     return facts
 
