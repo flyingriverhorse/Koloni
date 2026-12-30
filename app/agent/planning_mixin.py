@@ -18,8 +18,7 @@ from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
-from app.api.usage import over_budget
-from app.db.models import Agent, Conversation, FileChange, Message, Provider, Run
+from app.db.models import Agent, Conversation, FileChange, Message, Provider, Run, now
 from app.llm.limits import ACCOUNT_LIMITS
 from app.llm.providers import mode_of, window_said
 from app.shapes.schemas import PlanApproveIn
@@ -85,18 +84,18 @@ STARTED_BY = (
     "The Orchestrator took your message {words} as your yes to the {what}, so its work starts"
     "{changed}. If you did not mean that, press Stop."
 )
-CHANGED = " from the text it changed, which stands with this work"
+CHANGED = " from the plan as it changed it, which stands on the card above"
 STARTED_ALREADY = (
     "refused: the work of this plan starts once this answer ends. End your answer now."
 )
 NOT_STARTED = (
     "not started: {why}. Nothing is lost: tell the user so in a sentence. Where the plan still "
-    "waits, Approve on its card starts it."
+    "waits, only Approve on its card starts it now."
 )
 WORDS_MOST = 200  # (characters of their message in that line)
 NONE_WAITS = "no plan of yours waits: the user decided on it on its card, or wrote again since"
 NOT_SEEN = "the user wrote this message before your plan was on its card"
-OVER = "KOLONİ is {over}, and going on over it is asked only as they press Approve"
+ENDING = "this answer is over or being stopped"
 # Said to the chat's next answer, as the user's own decision (`_plans_refused`).
 TURNED_DOWN = "The user turned down the {what} you put on its card{why}"
 TURNED_DOWN_TOO = "The user turned down an earlier {what} of yours too{why}"
@@ -198,12 +197,31 @@ class PlanningMixin:
             run = self._users_plan_turn(session, ctx)
             return bool(run and (run.plan or self._plan_before(session, run)))
 
+    def _answer_ends(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the turn is over, has given its last answer or is being stopped: a CLI's call
+        may come back as late as that."""
+        gone = ctx.run_id not in self._tasks or ctx.run_id in self._answered
+        return gone or self._turn_ends(ctx)
+
+    @staticmethod
+    def _work_let_go(session, run: Run) -> Run | None:
+        """The work `run`'s start_plan queued behind it, cancelled as `run` ends stopped; None:
+        there is none."""
+        if not (run.plan or {}).get("by_message"):
+            return None
+        queued = select(Run).where(Run.users_click, Run.status == "queued")
+        work = session.scalar(queued.where(Run.conversation_id == run.conversation_id).limit(1))
+        if work:
+            work.status, work.ended_at = "cancelled", now()
+        return work
+
     async def _start_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The start_plan tool: the user's message approves the plan that waits - so the model reads
         it - and KOLONİ does what the card's Approve does (`api.runs.approved`), with `plan` as its
         edit. Only a plan that was on its card before they wrote, and once: of this and a click the
         first counts. Over a budget the card asks, so only the card starts it. The chat says which
-        message it was (`STARTED_BY`), and so does the plan's record (`by_message`)."""
+        message it was (`STARTED_BY`), and so does the plan's record (`by_message`; `changed`: with
+        a `plan` that never stood on a card, which this one then shows)."""
         from app.api.runs import approved, typed_of  # (it imports this package)
 
         plan = args.get("plan")
@@ -216,6 +234,8 @@ class PlanningMixin:
             left: list[Run] = []  # (the turn the plan waited on)
 
             def put() -> None:
+                if self._answer_ends(ctx):
+                    raise ToolError(NOT_STARTED.format(why=ENDING))
                 if run.plan:
                     raise ToolError(STARTED_ALREADY)
                 before = self._plan_before(session, run)
@@ -232,11 +252,11 @@ class PlanningMixin:
                 # reads a plan that fast.
                 if not wrote or not wrote.ended_at or said.created_at < wrote.ended_at:
                     raise ToolError(NOT_STARTED.format(why=NOT_SEEN))
-                self._plan_moved(before, run, by_message=said.id)
+                was = (before.plan or {})["text"].strip()
+                changed = (plan or "").strip() not in ("", was)
+                self._plan_moved(before, run, by_message=said.id, changed=changed)
                 left.append(before)
 
-            if over := over_budget(session, session.get_one(Conversation, ctx.cid)):
-                raise ToolError(NOT_STARTED.format(why=OVER.format(over=over)))
             try:
                 work = await approved(self, session, run.id, PlanApproveIn(text=plan), put)
             except HTTPException as no:
@@ -244,7 +264,7 @@ class PlanningMixin:
             words = quoted(" ".join(typed_of(session, run.id).split())[:WORDS_MOST])
             kept = run.plan or {}
             what = "design" if kept.get("design") else "plan"
-            changed = CHANGED if kept.get("text") != kept.get("proposed") else ""
+            changed = CHANGED if kept.get("changed") else ""
             self.bus.emit(ctx.cid, left[-1].id, "run.updated", run_out(left[-1]))
         said = STARTED_BY.format(words=words, what=what, changed=changed)
         self._koloni_line(ctx.cid, work, said)

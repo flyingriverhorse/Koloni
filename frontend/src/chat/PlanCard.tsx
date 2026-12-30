@@ -70,11 +70,15 @@ function Alone({ plan, steps }: { plan: Plan; steps: Steps | null }) {
   )
 }
 
+/** What the card says of an approved plan. */
+const approvedLine = (plan: Plan) =>
+  `${plan.design ? 'Design' : 'Plan'} approved${plan.changed ? ' with the change you wrote' : ''}: its work starts as a new answer.`
+
 /** A plan that was decided, on record: approved, or rejected with why. */
 const decided = (plan: Plan, children: ReactNode) => (
   <div role="note" className="muted cmd-approval-note">
     {plan.status === 'approved'
-      ? `${plan.design ? 'Design' : 'Plan'} approved: its work starts as a new answer.`
+      ? approvedLine(plan)
       : `${plan.design ? 'Design' : 'Plan'} rejected${plan.why ? `: ${plan.why}` : '.'}`}
     <div className="mono">{plannedBy(plan)}</div>
     {children}
@@ -104,6 +108,16 @@ export function PlanCard({ run, stale = false, meanwhile = false, alone = false,
   }
   // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
   const own = !run.plan_turn
+  // (Changed by the user's own words, as the Orchestrator wrote it: seen here first, so it stands open.)
+  if (plan.changed)
+    return (
+      <>
+        <div className="msg msg-assistant markdown">
+          <PlanText waits>{plan.text}</PlanText>
+        </div>
+        {decided(plan, null)}
+      </>
+    )
   if (plan.status !== 'proposed') return decided(plan, own && whole(plan))
   const waits = whileWriting(run, plan, meanwhile)
   if (waits)

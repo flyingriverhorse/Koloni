@@ -26,6 +26,7 @@ from app.shapes.schemas import (
 )
 from app.shapes.schemas_at_work import PostMessageOut, RunSpentOut
 from app.shapes.serialize import agent_out, conversation_out, message_out, run_out
+from app.stops import to_its_end
 from app.workspace.views import Refused
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
@@ -46,14 +47,8 @@ async def cancel_run(run_id: str, request: Request, session: Session = Depends(g
 
 
 def stop(session: Session, request: Request, run: Run) -> None:
-    """The user's Stop on a turn that has not ended (also Stop everything's, `app.api.hold`) - with
-    the work its start_plan queued behind it, which its end would start."""
+    """The user's Stop on a turn that has not ended (also Stop everything's, `app.api.hold`)."""
     runner = request.app.state.runner
-    if (run.plan or {}).get("by_message"):
-        queued = select(Run).where(Run.users_click, Run.status == "queued")
-        work = session.scalar(queued.where(Run.conversation_id == run.conversation_id).limit(1))
-        if work is not None:
-            stop(session, request, work)
     if run.status != "queued" and runner.cancel(run.id):
         return
     # Never started, or its task is gone (the server restarted): settle it here.
@@ -204,6 +199,14 @@ def _may_approve(session: Session, run_id: str, body: PlanApproveIn) -> tuple[Ru
     return run, conversation
 
 
+async def _taken_back(root: str, writing: asyncio.Future) -> None:
+    """No work started: no document of it stays, once it is written."""
+    path, _line = await writing
+    if path:
+        with contextlib.suppress(Refused, OSError):
+            await asyncio.to_thread(plan_document.take_back, root, path)
+
+
 # The decision is the user's, from the app's own page: an agent's command against the
 # app's address neither starts the work nor turns it down.
 @router.post("/{run_id}/plan/approve", dependencies=[Depends(require_own_origin)])
@@ -231,25 +234,27 @@ async def approved(
     proposed = run.plan or {}  # (never empty: `_proposed`)
     plan = (body.text or "").strip() or proposed["text"]
     project = project_of(session, conversation)
-    path, line, root = None, None, project.root_path if project else ""
+    path, line, writing, root = None, None, None, project.root_path if project else ""
     if root:
         name, design = proposed.get("name"), proposed.get("design")
         name = name or plan_document.title(plan) or typed_of(session, proposed.get("of") or run_id)
         session.rollback()  # (nothing read is held while the file is written)
-        path, line = await asyncio.to_thread(
-            plan_document.written, root, plan, name, bool(design), runner.given_spellings()
+        secrets = runner.given_spellings()
+        writing = asyncio.ensure_future(
+            asyncio.to_thread(plan_document.written, root, plan, name, bool(design), secrets)
         )
     try:
-        if root:  # (a second click, a Reject or a message may have come meanwhile)
+        if writing:
+            path, line = await asyncio.shield(writing)
+            # (a second click, a Reject, a message or a Stop may have come meanwhile)
             put()
             run, conversation = _may_approve(session, run_id, body)
         document = str(Path(root) / path) if path else None
         work, message = start_work(session, run, plan, document)
         session.commit()
-    except Exception:
-        if path:  # (no work started: no document of it stays)
-            with contextlib.suppress(Refused, OSError):
-                await asyncio.to_thread(plan_document.take_back, root, path)
+    except BaseException:  # (a Stop too, which ends no write under way)
+        if writing:
+            await to_its_end(_taken_back(root, writing))
         raise
     bus = runner.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))

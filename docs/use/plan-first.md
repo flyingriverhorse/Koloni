@@ -78,12 +78,12 @@ With **Plan first** on, write your yes instead of pressing **Approve**:
 | You write | What happens |
 |---|---|
 | "Go ahead" | The work starts, as with **Approve** |
-| "Yes, but leave the last step out. Then go ahead" | The Orchestrator changes the plan, and the work starts from the changed one, as with **Approve edited plan** |
+| "Yes, but leave the last step out. Then go ahead" | The Orchestrator changes the plan, and the work starts from the changed one, as with **Approve edited plan**. The card shows it as it was changed |
 | "Leave the last step out" | No yes in it: the changed plan comes on the card |
 | A question | An answer. The plan waits on |
 
 Whether your message is a yes is the Orchestrator's reading. If it was one, the chat says so over the work, with your words: "The
-Orchestrator took your message "go ahead" as your yes to the plan". If it misread you, press **Stop**. What was done by then you find in
+Orchestrator took your message "go ahead" as your yes to the plan". If it misread you, press **Stop**: on that answer, and the work does not begin, or on the work itself. What was done by then you find in
 **Workspace** and in git.
 
 KOLONİ holds the rest. Only a message of yours can do it, only for a plan that was on its card before you wrote, and only once. Over the

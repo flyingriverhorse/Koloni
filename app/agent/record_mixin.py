@@ -574,12 +574,15 @@ class RecordMixin:
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
+            # (stopped: the work its start_plan queued behind it is not to start now)
+            work = self._work_let_go(session, run) if status == "cancelled" else None
             conversation = session.get(Conversation, cid)
             conversation.updated_at = now()
             if self.bus.looking(cid):  # (herdr: on screen as it ends - not "done, not seen")
                 conversation.seen_at = now()
             session.commit()
             payload, conversation_payload = run_out(run), conversation_out(conversation)
+            work_payload = run_out(work) if work else None
         # What was said in it is found from here on (`app.memory.earlier`). If that cannot be
         # written the turn ends all the same: it is indexed when the app next starts.
         if self._living.get(run_id):  # (agents of it at work past it: once they end)
@@ -595,6 +598,8 @@ class RecordMixin:
             log.warning("run %s: no continuation note: %r", run_id, exc)
         self.bus.emit(cid, None, "conversation.updated", conversation_payload)
         self.bus.emit(cid, run_id, "run.finished", payload)
+        if work_payload:
+            self.bus.emit(cid, work_payload["id"], "run.finished", work_payload)
         # The user's own message queued behind the turn goes next (`start_next`). None raises.
         self.start_next(cid)
         try:  # (a report that came while it worked wakes an answer now: `_wake`)

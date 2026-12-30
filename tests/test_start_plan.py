@@ -3,6 +3,7 @@ and calls start_plan, and KOLONİ does what the card's Approve does. Seen live: 
 double-click start out. Then go ahead." only made the plan anew, and "Go ahead." was told to press
 Approve. Whether a message is a yes is the model's to judge; the limits are held here."""
 
+import asyncio
 import threading
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ import pytest
 from app.agent import plan_document
 from app.agent.planning_mixin import (
     CHANGED,
+    ENDING,
     NONE_WAITS,
     NOT_ASKED,
     NOT_SEEN,
@@ -58,6 +60,21 @@ def first_plan(make_client, wait_run, project_dir, *then, plan=PLAN):
     return client, model, cid, first
 
 
+def held_writing(monkeypatch):
+    """The plan's document, written and not told of till the second event is set."""
+    writing, go = threading.Event(), threading.Event()
+    real = plan_document.written
+
+    def written(*args):
+        done = real(*args)
+        writing.set()
+        assert go.wait(scaled(10))
+        return done
+
+    monkeypatch.setattr(plan_document, "written", written)
+    return writing, go
+
+
 def offered(model, at):
     return "start_plan" in {one["function"]["name"] for one in model.tool_args[at]}
 
@@ -87,6 +104,7 @@ def test_a_yes_in_words_does_what_the_button_does(make_client, wait_run, project
     assert kept["of"] == first and yes["plan"]["status"] == "approved"
     asked = next(one for one in snap["messages"] if one["run_id"] == yes["id"])
     assert (kept["by_message"], asked["content"]) == (asked["id"], YES)
+    assert yes["plan"]["changed"] is bool(args)  # (what the card shows open)
     # The work: a turn of its own, once that answer is over, that carries the plan and may write.
     assert work["status"] == "completed" and (project_dir / "made.txt").exists()
     assert (work["plan_turn"], work["by_user"]) == (False, False)
@@ -181,16 +199,7 @@ def test_a_click_as_the_document_is_written_wins_and_none_stays(
     make_client, wait_run, project_dir, monkeypatch
 ):
     """The one moment between the tool's look and its commit."""
-    writing, go = threading.Event(), threading.Event()
-    real = plan_document.written
-
-    def written(*args):
-        done = real(*args)
-        writing.set()
-        assert go.wait(scaled(10))
-        return done
-
-    monkeypatch.setattr(plan_document, "written", written)
+    writing, go = held_writing(monkeypatch)
     then = [start(), text("You turned it down.")]
     client, _model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
     run_id = say(client, cid, "go ahead")
@@ -233,18 +242,64 @@ def test_after_the_word_the_card_has_nothing_to_decide(
     assert len(client.get(f"/api/conversations/{cid}").json()["runs"]) == 3
 
 
-@pytest.mark.parametrize("how", ["its own", "everything"])
-def test_stop_on_that_answer_stops_the_work_it_started(make_client, wait_run, project_dir, how):
+@pytest.mark.parametrize("how", ["its own", "everything", "by KOLONİ"])
+def test_that_answer_stopped_the_work_it_started_does_not_begin(
+    make_client, wait_run, project_dir, how
+):
     gate = Gate()
     then = [start(), gate.step(text("It starts."))]
     client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
     run_id = say(client, cid, "go ahead?")
     gate.wait_partial()
-    url = f"/api/runs/{run_id}/cancel" if how == "its own" else "/api/hold"
-    assert client.post(url, headers=OWN).status_code in (200, 202)
+    if how == "by KOLONİ":
+        client.portal.call(client.app.state.runner.cancel, run_id)
+    else:
+        url = f"/api/runs/{run_id}/cancel" if how == "its own" else "/api/hold"
+        assert client.post(url, headers=OWN).status_code in (200, 202)
     wait_run(client, cid, run_id)
     (work,) = started(client.get(f"/api/conversations/{cid}").json())
     assert (work["status"], work["started_at"]) == ("cancelled", None)
+
+
+def test_that_answer_failed_its_work_begins_all_the_same(make_client, wait_run, project_dir):
+    """The yes was given."""
+    then = [start(), RuntimeError("broken"), text("Exported.")]
+    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    snap = answered(client, wait_run, cid, "go ahead")
+    assert [one["status"] for one in snap["runs"][1:]] == ["failed", "completed"]
+
+
+@pytest.mark.parametrize("cut", [True, False], ids=["the call is cut", "the call comes back"])
+def test_stopped_as_the_document_is_written_nothing_starts_and_none_stays(
+    make_client, wait_run, project_dir, monkeypatch, cut
+):
+    """`cut` False: a CLI's call is no part of the turn's own task, so a Stop leaves it at work."""
+    writing, go = held_writing(monkeypatch)
+    then = [start(), text("never")]
+    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    runner = client.app.state.runner
+    if not cut:
+        real, calls = runner._start_plan, []
+
+        async def apart(ctx, args):
+            calls.append(asyncio.ensure_future(real(ctx, args)))
+            return await asyncio.shield(calls[0])
+
+        monkeypatch.setattr(runner, "_start_plan", apart)
+    run_id = say(client, cid, "go ahead")
+    assert writing.wait(scaled(10))
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
+    if not cut:  # (the turn ends without it)
+        wait_run(client, cid, run_id)
+    go.set()
+    if not cut:
+        until_true(lambda: calls[0].done(), 10)
+        assert ENDING in str(calls[0].exception())
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][-1]["status"] == "cancelled" and started(snap) == []
+    until_true(lambda: documents(project_dir) == {}, 10)
+    # (the plan waits on: on its own card, or on this answer's)
+    assert "proposed" in [plan["status"] for plan in plans(client, cid) if plan]
 
 
 def test_over_the_budget_the_card_asks_so_it_starts_nothing(make_client, wait_run, project_dir):
