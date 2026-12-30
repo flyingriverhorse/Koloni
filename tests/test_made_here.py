@@ -275,6 +275,11 @@ def test_what_a_project_held(tmp_path):
     os.utime(tmp_path / "a.txt", ns=(old, old))
     (tmp_path / "a.txt").rename(tmp_path / "moved.txt")
     assert not new("moved.txt")
+    # ...and its id on the disk, also once it was touched; a disk that gives none says nothing.
+    os.utime(tmp_path / "moved.txt")
+    assert not new("moved.txt")
+    unknown = had._replace(ids=frozenset({(1, 0)}))
+    assert not made_here.since_began(unknown, tmp_path, ["new.txt"], ["new.txt"])
 
 
 def test_a_project_too_large_to_list_is_not_known(tmp_path, monkeypatch):

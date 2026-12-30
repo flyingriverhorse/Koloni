@@ -54,7 +54,8 @@ SINCE_BRANCH = (
 SINCE_BEGAN = (
     "KOLONİ looked: no file of these names was in the project as this answer began to work, so "
     "they are new since. Who made them it did not see (what an agent ran, or the user meanwhile), "
-    "nor whether an older file was renamed or copied to such a name: {names}"
+    "nor whether an older file was copied to such a name, or moved there from a folder KOLONİ does "
+    "not list: {names}"
 )
 # ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
 # Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
@@ -189,16 +190,23 @@ def _any_had(names: list[str], had: Collection[str]) -> bool:
 
 class There(NamedTuple):
     """What a project held at a moment (`there`): when, and its files by name (`_as_one`), with each
-    folder that was not looked into (a link, `UNREAD_FOLDERS`, `.koloni`) by its own."""
+    folder that was not looked into (a link, `UNREAD_FOLDERS`, `.koloni`) by its own; and each
+    file's id on its disk, which a new name does not change."""
 
     at: int
     names: frozenset[str]
+    ids: frozenset[tuple[int, int]]
+
+
+def _id(path: Path) -> tuple[int, int]:
+    held = path.lstat()
+    return held.st_dev, held.st_ino
 
 
 def there(root: Path) -> There | None:
     """The files of a project now, by name; None where it cannot be read whole or holds over
     MOST_WALKED. Blocking."""
-    at, walked, held = time.time_ns(), 0, set[str]()
+    at, walked, held, ids = time.time_ns(), 0, set[str](), set[tuple[int, int]]()
 
     def failed(exc: OSError) -> None:
         raise exc
@@ -218,18 +226,23 @@ def there(root: Path) -> There | None:
             held.update(
                 _as_one((here / name).relative_to(root).as_posix()) for name in (*shut, *files)
             )
+            ids.update(_id(here / name) for name in files)
     except (OSError, ValueError):
         return None
-    return There(at, frozenset(held))
+    return There(at, frozenset(held), frozenset(ids))
 
 
 def since_began(had: There | None, root: Path, names: list[str], files: list[str]) -> bool:
     """Whether `names` of the project `root` (`files`: `files_in`'s of them) are new since `had` was
-    read: none was there, nor holds what was last written before (an older file under a new name -
-    its time only ever takes the fact back, as an agent can set it)."""
+    read: none was there, by its name or as the same file under another (its id; none where the disk
+    gives no ids), nor holds what was last written before (its time only ever takes the fact back,
+    as an agent can set it)."""
     if had is None or not files or _any_had(names, had.names):
         return False
     try:
+        now = {_id(root / one) for one in files}
+        if now & had.ids or any(not ino for _dev, ino in now | had.ids):
+            return False
         return all((root / one).stat().st_mtime_ns >= had.at - CLOCK_NS for one in files)
     except (OSError, ValueError):
         return False
