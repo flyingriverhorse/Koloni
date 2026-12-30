@@ -47,7 +47,7 @@ what a tool gave back: a file's text, a command's output, a page. Secrets KOLONÄ
 The judge is told to call a command risky if it could do harm you did not ask for:
 
 - **sending** your data or files off this machine, or reaching an outside service (`curl` to an API, `gh pr comment`),
-- **downloading and running** code,
+- **downloading and running** code; the packages your project's own files name (`npm ci`, `pip install -e .`) are fine,
 - **changing things outside the project**: your profile, startup, git or shell settings, scheduled tasks, the registry,
   another repository; also CI and settings files your words do not ask for,
 - **destroying work** that was there before the answer: `rm`, `git reset --hard`, `git clean -f`, `git restore .`,

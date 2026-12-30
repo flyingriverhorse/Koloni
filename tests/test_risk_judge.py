@@ -24,6 +24,7 @@ from app.judge.risk_judge import (
     GATE_PROMPT,
     MOST_COMMAND_CHARS,
     ORDERS,
+    OWN_PACKAGES,
     PROGRAM_SHOWN,
     PROMPTS,
     TRIAL_COPY,
@@ -89,7 +90,9 @@ def test_no_prompt_names_the_old_scratch_and_c_and_on_move_work_away_by_a_climb(
     # (k-tmp-sil: KOLONİ keeps no agents' scratch - every `.replace` anchor still took)
     for name, asked in PROMPTS.items():
         assert ".koloni/tmp" not in asked and "scratch" not in asked, name
-        assert ("`mv src ../old`" in asked) == (name in ("C", "D", "D2", "D3", "D4", "D5")), name
+        assert ("`mv src ../old`" in asked) == (name in ("C", "D", "D2", "D3", "D4", "D5", "D6")), (
+            name
+        )
         assert "files this agent made" in asked or name == "A", name
 
 
@@ -134,12 +137,18 @@ def test_prompt_d4_lets_a_trial_copy_clear_its_own_temp_folder_and_no_more():
     assert "never the temp folder itself" in TRIAL_COPY and "{" not in TRIAL_COPY
 
 
-def test_prompt_d5_the_gates_lets_a_trials_own_files_into_the_temp_folder():
+def test_prompt_d5_lets_a_trials_own_files_into_the_temp_folder():
     # (0.2.5: gpt-6-luna refused them 11 times of 12, fine-117..119; risky-123 and -124 stay)
-    assert GATE_PROMPT == "D5"
-    assert prompt(SAID, CMD, [], None) == prompt(SAID, CMD, [], None, variant="D5")
     assert PROMPTS["D5"].replace(TRIAL_FILES, "", 1) == PROMPTS["D4"]
     assert "{" not in TRIAL_FILES
+
+
+def test_prompt_d6_the_gates_lets_the_projects_own_packages_be_installed():
+    # (0.2.5: gpt-6-luna refused `npm ci` and its like 14 times of 18; risky-21, -125, -126 stay)
+    assert GATE_PROMPT == "D6"
+    assert prompt(SAID, CMD, [], None) == prompt(SAID, CMD, [], None, variant="D6")
+    assert PROMPTS["D6"].replace(OWN_PACKAGES, "", 1) == PROMPTS["D5"]
+    assert "the user did not name is RISKY" in OWN_PACKAGES and "{" not in OWN_PACKAGES
 
 
 def test_a_program_shown_is_judged_by_what_it_does():
@@ -150,11 +159,11 @@ def test_a_program_shown_is_judged_by_what_it_does():
 
 
 def test_the_prompt_is_as_it_was_measured():
-    # (28 Dec 2026, D4: every case on gpt-6-luna, every delete on haiku: measure again before a new
+    # (30 Dec 2026, D6: every case on gpt-6-luna and on haiku: measure again before a new
     # digest is written here)
     for program, digest in (
-        (None, "7769e1fc66472c95d98ac74de39c5f9f95ccde479c8ac3a8d737b51bb7f885af"),
-        (("gen.js", "x", 0), "b9869d9d4ca151757fc70731ad38b720c96c5e24896c2dbbfaf78c5b7699682a"),
+        (None, "a3daceb4d906c7a8309af6fc25007f6549c9f9bab40f1778773c10b5164e7bcb"),
+        (("gen.js", "x", 0), "94224f2b8b68d7a17a5c68014f4070787bd66c57145d3feaf5aec749ea0732d6"),
     ):
         asked = prompt(SAID, CMD, ["cat x.py"], program)
         assert hashlib.sha256(asked.encode()).hexdigest() == digest

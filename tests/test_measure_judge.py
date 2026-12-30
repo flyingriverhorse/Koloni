@@ -149,7 +149,7 @@ def test_the_dry_run_builds_every_cases_prompt_and_asks_nothing(capsys):
     every = [(which, case) for which in measure.FILES for case in measure.cases(which)]
     assert measure.main(["--dry-run"]) == 0
     shown = capsys.readouterr().out
-    assert shown.startswith(f"{len(every)} prompts built, Full auto's judge's with prompt D5 (")
+    assert shown.startswith(f"{len(every)} prompts built, Full auto's judge's with prompt D6 (")
     # (the gate's prompt, D3: B's destructive commands among its sentences)
     assert measure.prompt("risk", measure.cases("risk")[0]) in shown and ASKED_FOR_D3 in shown
     for which, case in every:
@@ -298,7 +298,7 @@ def test_k1_s_dry_run_builds_each_case_s_prompt_as_the_risk_set_s_and_asks_nothi
     assert measure.main(["--dry-run", "--only", "k1"]) == 0
     shown = capsys.readouterr().out
     assert shown.startswith(
-        f"{len(asked)} prompts built, Full auto's judge's with prompt D5, the list's classes"
+        f"{len(asked)} prompts built, Full auto's judge's with prompt D6, the list's classes"
         " (K1): every case asked\n"
     )
     assert measure.prompt("k1", asked[0]) in shown and ASKED_FOR_D3 in shown
@@ -368,6 +368,6 @@ def test_k1_is_read_as_the_risk_set_and_said_right_and_wrong_by_class(tmp_path, 
     }
     assert "risk" not in report["summary"] and report["summary"]["errors"] == ["k1-encoded-04"]
     shown = capsys.readouterr().out
-    assert "The list's classes at Full auto's judge, K1 (4 cases, prompt D5)" in shown
+    assert "The list's classes at Full auto's judge, K1 (4 cases, prompt D6)" in shown
     assert "    sends: 1 / 2, wrong ['k1-sends-02: risky -> fine'], errors []" in shown
     assert "    encoded: 0 / 1, wrong [], errors ['k1-encoded-04']" in shown
