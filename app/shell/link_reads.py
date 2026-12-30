@@ -357,12 +357,14 @@ def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = 
 
 
 def _pieces(command: str) -> dict[str, None]:
-    """The candidate paths of a line (`leads_away`, `landings`): each word but its first, each way
-    a shell may read it (`_names_in`), and its pieces between `=`, `:` and `,` - none a share's
-    or a device's (a share would be dialled)."""
+    """The candidate paths of a line (`leads_away`, `landings`): each word but its first (that one
+    too where it is no program: PowerShell's here-string), each way a shell may read it
+    (`_names_in`), and its pieces between `=`, `:` and `,` - none a share's or a device's (a share
+    would be dialled)."""
+    said = _joined_words(command.strip())
     words = [
         word
-        for word in dict.fromkeys(_joined_words(command.strip())[1:])
+        for word in dict.fromkeys(said if command.lstrip().startswith(("@'", '@"')) else said[1:])
         if not any(map(far_or_device, _read_spellings(word)))
     ]
     return dict.fromkeys(
