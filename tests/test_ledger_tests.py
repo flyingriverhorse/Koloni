@@ -535,7 +535,15 @@ def test_a_run_that_timed_out_with_no_pass_after_it_is_said_the_same_in_both_rec
         assert CUT_OFF in ledger.did(s, "t")
 
 
-@pytest.mark.parametrize("output", ["1 failed, 3 passed", "tests/test_a.py::test_x FAILED [ 5%]"])
+@pytest.mark.parametrize(
+    "output",
+    [
+        "1 failed, 3 passed",
+        "tests/test_a.py::test_x FAILED [ 5%]",
+        "tests/test_a.py::test_x ERROR [ 5%]",
+        "test storage::claims ... FAILED",
+    ],
+)
 def test_a_run_that_showed_a_failure_before_it_timed_out_failed(factory, output):
     with factory() as s:
         record(s, ("pytest -q", None, output), status="timed_out")

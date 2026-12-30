@@ -806,9 +806,12 @@ def _clears(passed: tuple[Command, _Test], failed: tuple[Command, _Test]) -> boo
 
 
 def cut_off(one: Command) -> bool:
-    """Whether a test run only timed out: no failure counted or named before its time was up."""
+    """Whether a test run only timed out: no failure counted, named or marked (cargo's `test x ...
+    FAILED`, go's `--- FAIL`) before its time was up."""
     said = tail(one.output)
-    return one.status == "timed_out" and not (FAILED.search(said) or failing_named(said))
+    return one.status == "timed_out" and not (
+        FAILED.search(said) or failing_named(said) or re.search(r"\bFAIL(?:ED)?\b", said)
+    )
 
 
 def _covers(paths: list[str], one: Command, other: Command) -> bool:
