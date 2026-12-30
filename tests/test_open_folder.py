@@ -341,7 +341,10 @@ def test_no_other_spelling_gets_a_folder_with_files_past_its_card(make_client, d
     runner = make_client([])[0].app.state.runner
     (desk / "x").mkdir()
     for path in spelled(desk):
-        assert open_folder._found(runner, path) == (desk / "Shop", True, HOLDS), path
+        root, there, why = open_folder._found(runner, path)
+        assert root.samefile(desk / "Shop") and (there, why) == (True, HOLDS), path
+        if sys.platform != "darwin":  # (macOS keeps the letters as they were written)
+            assert root == desk / "Shop", path
 
 
 @pytest.mark.parametrize(
