@@ -19,7 +19,7 @@ from app.teams.board import FROM_ABOVE, PUSHED, pushed
 from app.teams.team import quoted
 from tests.conftest import Gate
 from tests.kept_helpers import OWN
-from tests.test_board import calls_named, post, posted
+from tests.test_board import calls_named, koloni_notes, post, posted
 from tests.test_chat_flow import not_the_users, text
 from tests.test_discussion import discuss
 from tests.test_parallel import SPAWN_BOTH, statuses, until
@@ -169,10 +169,6 @@ def test_without_its_tile_an_agent_has_neither_discuss_nor_post_note(
 
 ASKED = "Butonu mavi yap, sonra testleri çalıştır."
 QUESTION = "Hangi tonu istersin: lacivert mi, gök mavisi mi?"
-
-
-def koloni_notes(client, cid):
-    return [p for p in posted(client, cid, koloni=True) if p["koloni"]]
 
 
 def test_as_a_turn_ends_koloni_notes_what_waits_for_the_user_in_their_own_words(

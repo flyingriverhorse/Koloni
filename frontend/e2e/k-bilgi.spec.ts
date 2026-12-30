@@ -4,13 +4,14 @@ import { expect, type Page, test } from './fixtures'
 import { OWN, contrasts, dropKnowledge, e2eProject, openFreshConversation, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
-// Memory › Sources: one box that adds a source and learns it, a comb with a cell for each (the project's
-// code always), and beside it what the chosen one holds. What a spec makes it takes away.
+// Memory › Sources: one box that adds a source and learns it, a comb with a cell for each, and
+// beside it what the chosen one holds. What a spec makes it takes away.
 const DOCS = path.join(PROJECT_DIR, 'docs-bilgi')
 const KEPT = path.join(PROJECT_DIR, '.koloni', 'knowledge', 'prices-md')
 
 test.afterEach(async ({ request }) => {
   await dropKnowledge(request, 'prices.md')
+  await dropKnowledge(request, 'Fees')
   await dropKnowledge(request, 'MLflow')
   await dropKnowledge(request, 'KOLONİ guide')
   rmSync(DOCS, { recursive: true, force: true })
@@ -21,9 +22,9 @@ const lowContrast = async (page: Page, where: string) =>
   (await page.locator(where).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 const comb = (page: Page) => page.getByRole('group', { name: 'What KOLONİ has learned' })
 
-/** A source that is not learned yet, beside the cell of the project's code. */
-async function addMlflow(page: Page) {
-  const data = { topic: 'MLflow', sources: ['docs/'], learn_with: null }
+/** A source that is not learned yet. */
+async function addSource(page: Page, topic: string) {
+  const data = { topic, sources: ['docs/'], learn_with: null }
   const pid = await e2eProject(page)
   expect((await page.request.post(`/api/projects/${pid}/knowledge`, { headers: OWN, data })).ok()).toBe(true)
 }
@@ -43,7 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
     writeFileSync(path.join(DOCS, 'prices.md'), '# Prices\n\nA bee costs 5 cents. Honey is <b>free</b>.\n')
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await addMlflow(page)
+    await addSource(page, 'MLflow')
     await openSources(page)
     const cells = comb(page)
     await cells.getByRole('button', { name: 'MLflow, not learned' }).click()
@@ -89,19 +90,20 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await addMlflow(page)
+  await addSource(page, 'Fees')
+  await addSource(page, 'MLflow')
   await openSources(page)
   const cells = comb(page)
   const mlflow = cells.getByRole('button', { name: /^MLflow/ })
-  const code = cells.getByRole('button', { name: /project’s code/ })
-  await code.click()
+  const fees = cells.getByRole('button', { name: /^Fees/ })
+  await fees.click()
   // By keyboard the arrows go from cell to cell, a ring round the one with the focus, chosen or not; one Tab leaves.
-  await expect(code.locator('.source-focus')).toBeHidden()
+  await expect(fees.locator('.source-focus')).toBeHidden()
   await page.keyboard.press('ArrowUp')
   await expect(cells.locator('.source-focus').filter({ visible: true })).toHaveCount(1)
-  await expect(code.locator('.source-focus')).toBeHidden()
+  await expect(fees.locator('.source-focus')).toBeHidden()
   await page.keyboard.press('ArrowDown')
-  await expect(code.locator('.source-focus')).toBeVisible()
+  await expect(fees.locator('.source-focus')).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Closer' })).toBeFocused()
   // (Its middle: under the pointer a cell is drawn a little larger.)
@@ -117,7 +119,7 @@ test('the comb is pulled and zoomed with the mouse; the page stands still where 
   const pulled = await middle()
   expect(Math.abs(pulled.x - before.x - 40)).toBeLessThan(2)
   expect(Math.abs(pulled.y - before.y - 50)).toBeLessThan(2)
-  await expect(code).toHaveAttribute('aria-pressed', 'true') // (the pull chose none)
+  await expect(fees).toHaveAttribute('aria-pressed', 'true') // (the pull chose none)
   await page.mouse.wheel(0, -200)
   await expect.poll(async () => (await middle()).width).toBeGreaterThan(pulled.width * 1.1)
   const stands = () =>
@@ -176,7 +178,7 @@ test('on a phone the page’s own scroll shows every cell, however near the comb
     }
     await openSources(page)
     const cells = comb(page).getByRole('button')
-    await expect(cells).toHaveCount(topics.length + 1)
+    await expect(cells).toHaveCount(topics.length)
     const cut = (sides: string[]) =>
       comb(page).evaluate((pile, of) => {
         const box = pile.getBoundingClientRect()
@@ -206,6 +208,7 @@ test('on a phone the page’s own scroll shows every cell, however near the comb
 
 test('nothing of Memory makes the window itself scroll, a low one neither', async ({ page }) => {
   await openSources(page)
+  await shot(page, 'k-bilgi-nothing-learned')
   for (const name of [/^Sources/, 'Your rules']) {
     await page.getByRole('tab', { name }).click()
     for (const size of [

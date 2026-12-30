@@ -1,5 +1,5 @@
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
-import { STEP_W, backRoom, draggedLine, isMap, mapSize, planLayout } from './planLayout'
+import { LEAST_ROW, STEP_W, TWO_STEPS, backRoom, draggedLine, isMap, mapSize, planLayout } from './planLayout'
 import type { SharedData } from './sharedColumn'
 
 /** How the lines that are not plain are dashed: on the canvas, and in its legend. */
@@ -528,16 +528,35 @@ const STEADY = 24
  * read so, else as many - two at least, where two can be read - as draw it largest. `now`, while the room is about the same.
  */
 export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, now: number): number {
+  const best = isMap(nodes) ? mapColumns(nodes, edges) : largest(nodes, edges, room)
+  return [-STEADY, 0, STEADY].some(by => best(room.width + by) === now) ? now : best(room.width)
+}
+
+/** Of a map: as many steps in a row as its rows have room for, `LEAST_ROW` at least - what does not fit is looked at in
+ *  parts; and 1 where the message has none beside the Orchestrator, or two steps none beside each other: it stands over it. */
+function mapColumns(nodes: GraphNode[], edges: GraphEdge[]) {
+  const lead = nodes.find(node => node.kind === 'agent')
+  const steps = nodes.filter(node => node.kind === 'step')
+  const reach = (own: GraphNode[], columns: number) => reachOf(own, layoutGraph(own, edges, 'down', columns)).width
+  const map = nodes.filter(node => node === lead || node.kind === 'step' || node.kind === 'goal')
+  const rows = [5, 4, LEAST_ROW].map(columns => [columns, reach(map, columns)])
+  const head = nodes.filter(node => node === steps[0] || !['step', 'goal'].includes(node.kind))
+  const least = Math.max(reach(head, LEAST_ROW), TWO_STEPS)
+  return (width: number): number => {
+    const room = (width - 2 * EDGE) / LEAST_ZOOM
+    return least > room ? 1 : (rows.find(([, wide]) => wide <= room)?.[0] ?? LEAST_ROW)
+  }
+}
+
+function largest(nodes: GraphNode[], edges: GraphEdge[], room: Size) {
   const pictures = Array.from({ length: PER_ROW }, (_, i) => {
     const layout = layoutGraph(nodes, edges, 'down', i + 1)
     return { ...reachOf(nodes, layout), groups: layout.groups.length }
   })
-  const best = (width: number): number => {
+  return (width: number): number => {
     const wide = (columns: number) => (width - 2 * EDGE) / pictures[columns - 1].width
     const zoom = (columns: number) =>
       Math.min(wide(columns), (room.height - 2 * EDGE) / pictures[columns - 1].height, FIT_MAX_ZOOM)
-    const readAt = (least: number) => [5, 4, 3, 2].find(columns => wide(columns) >= least)
-    if (isMap(nodes)) return readAt(READ_ZOOM) ?? readAt(LEAST_ZOOM) ?? 1
     // (With their cards under them if need be.)
     const oneRow = [PER_ROW, PER_ROW - 1].find(columns => !pictures[columns - 1].groups && wide(columns) >= LEAST_ZOOM)
     if (oneRow) return oneRow
@@ -545,7 +564,6 @@ export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, 
     // (Of two as large the one with more side by side.)
     return readable.reduce((most, columns) => (zoom(columns) >= zoom(most) * 0.98 ? columns : most), readable[0] ?? 1)
   }
-  return [-STEADY, 0, STEADY].some(by => best(room.width + by) === now) ? now : best(room.width)
 }
 
 /** How far left the lines beside the rows go. */

@@ -22,17 +22,15 @@ from app.db.models import Project, ProjectKnowledge, Provider, Run
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import NotListed, allowed, ask_own, mode_of
-from app.memory import code_map, knowledge, knows
+from app.memory import knowledge, knows
 from app.memory.knowledge import LearnError
 from app.teams.roles import LEAD, find_role
 from app.teams.team import would_run
 from app.workspace import home_of, koloni, project_files
-from app.workspace.views import Refused
 
 # The learnings `start` set going, each by its folder (`knowledge._key`), held on to until they end.
 _learnings: dict[str, asyncio.Task] = {}
 KINDS = (
-    knowledge.CODE,
     knowledge.KOLONI_GUIDE,
     knowledge.REPO,
     knowledge.LOCAL,
@@ -104,8 +102,6 @@ def one_line(text: str) -> str:
 def topic_of(source: str, root: str) -> str:
     """A name for a source (`source_of`) nobody gave one: a site's host and the page it starts at, a
     repository's or a path's own name, a topic to research as it was asked."""
-    if source == knowledge.CODE:
-        return "This project's code"
     if source == knowledge.KOLONI_GUIDE:
         return "KOLONİ guide"
     if knowledge._is_url(source):
@@ -214,7 +210,7 @@ def take_out(root: str, known: dict) -> None:
     folder = project_files._where(Path(root).resolve(), f"{koloni.FOLDER}/{where}")
     for name in (knowledge.PAGES, knowledge.SECTIONS, knowledge.KEPT):
         knowledge._removed_tree(folder / name)
-    for name in (".gitignore", code_map.GRAPH, knowledge.LEARNED, knowledge.GUIDE):
+    for name in (".gitignore", knowledge.LEARNED, knowledge.GUIDE):
         koloni.write(root, f"{where}/{name}", None)
     with contextlib.suppress(OSError):  # (something of the user's in it)
         folder.rmdir()
@@ -267,8 +263,6 @@ def start(
     (`learner`). `extend`: as `knowledge.learn` has it. `held`: what holds that answer's requests
     now ("": nothing), asked before each of its own. LearnError says why it does not start."""
     root, known = project.root_path, knows.knowledge_of(row)
-    if knowledge.is_code(known):
-        return _scan(root, known)
     if knowledge.is_notes(known):
         raise LearnError("Project notes are lines you keep in Memory: nothing to learn")
     provider, model = learner(session, row, lead=lead)
@@ -319,22 +313,6 @@ def start(
             knowledge.fail(root, known, f"it stopped ({type(exc).__name__})")
 
     model_id = model or ""
-    return _held(run(), root, known)
-
-
-def _scan(root: str, known: dict) -> asyncio.Task:
-    """The project's code scanned (`code_map.scan`) in the background, as a learning
-    is - no model, nothing spent."""
-    knowledge.begin(root, known)
-
-    async def run() -> None:
-        try:
-            await asyncio.to_thread(code_map.scan, root, known)
-        except Refused as exc:
-            knowledge.fail(root, known, str(exc))
-        except Exception as exc:  # (its kind only, as a learning's)
-            knowledge.fail(root, known, f"it stopped ({type(exc).__name__})")
-
     return _held(run(), root, known)
 
 

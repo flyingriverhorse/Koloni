@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
 import { agent, fileChange, run } from '../test-fixtures'
 import { handOns } from './handOns'
-import { finding, handed, sentBack, worker } from './planMap.fixtures'
+import { at, finding, handed, mendsItself, sentBack, worker } from './planMap.fixtures'
 
 const lines = (state: ConvState) =>
   handOns(state).map(({ from, to, found, active }) => `${from} > ${to}: ${found}${active ? ', at work' : ''}`)
@@ -205,4 +205,52 @@ test('an agent gone on with in a later answer of the request is sent back too; o
   expect(lines({ ...twice, agents: [...twice.agents, third], channelMessages: again })).toContain(
     'Tester > Coder 3: 1, at work',
   )
+})
+
+test('mended by the Orchestrator itself: its changes after the report take up what nobody else was given, till the next look', () => {
+  expect(lines(mendsItself())).toEqual(['Reviewer > w: 3, at work'])
+  const again: Parameters<typeof handed> = [['w', 'Reviewer', 'message', 'Look again']]
+  expect(lines(mendsItself(again))).toEqual(['Reviewer > w: 3'])
+  // Looked at again: gone, and anew with what was found then, once it changes something for that.
+  const looked = (over: Partial<ConvState> = {}) =>
+    mendsItself([...again, ['Reviewer', 'w', 'reply', 'One left.\n- x | kind: code | role: Coder']], {
+      reviewer: { findings: [finding()] },
+      ...over,
+    })
+  expect(lines(looked())).toEqual([])
+  const own = (minute: number, over = {}) => fileChange(`own${minute}`, 'w', { created_at: at(minute), ...over })
+  expect(lines(looked({ fileChanges: [own(41.5), own(43.5)] }))).toEqual(['Reviewer > w: 1, at work'])
+  // The second look said nothing of findings: the old ones, still on record, do not come back.
+  const said: Parameters<typeof handed> = [...again, ['Reviewer', 'w', 'reply', 'All of it is mended.']]
+  expect(lines(mendsItself(said, { fileChanges: [own(41.5), own(43.5)] }))).toEqual([])
+  // Nothing taken up: only words, a change from before the report, one turned down or not known whose.
+  const none = (state: ConvState) => expect(lines(state)).toEqual([])
+  none(mendsItself(again, { fileChanges: [] }))
+  none(mendsItself([['w', 'Reviewer', 'reply']], { fileChanges: [] }))
+  none(mendsItself([], { fileChanges: [own(40.5)] }))
+  // ...or a trial page, made and deleted again.
+  none(mendsItself([], { fileChanges: [own(42, { kind: 'create' }), own(42.5, { kind: 'delete' })] }))
+  none(mendsItself([], { fileChanges: [own(42, { status: 'rejected' }), own(42, { origin: 'beside' })] }))
+  // Nothing found, or only ideas.
+  none(mendsItself([], { reviewer: { findings: [] } }))
+  none(mendsItself([], { reviewer: { findings: [finding('Coder', false)] } }))
+  // Given to the Coder: they are the Coder's.
+  expect(lines(mendsItself([['w', 'Coder', 'message']]))).toEqual(['Reviewer > Coder: 3'])
+})
+
+test('mended by the Orchestrator itself, and looked at by a new one of that role: still while it looks, gone once it has', () => {
+  const task: Parameters<typeof handed> = [['w', 'Reviewer 2', 'task']]
+  const state = (rows: typeof task, found: ReturnType<typeof finding>[] | null) => {
+    const first = mendsItself(rows)
+    return {
+      ...first,
+      agents: [...first.agents, worker('Reviewer 2', 2, 42, 43, { role_name: 'Reviewer', findings: found })],
+    }
+  }
+  expect(lines(state(task, null))).toEqual(['Reviewer > w: 3'])
+  const over = state([...task, ['Reviewer 2', 'w', 'report']], [])
+  expect(lines(over)).toEqual([])
+  // What it changes after that is for something else.
+  const later = fileChange('later', 'w', { created_at: at(50) })
+  expect(lines({ ...over, fileChanges: [...over.fileChanges, later] })).toEqual([])
 })

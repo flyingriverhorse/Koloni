@@ -21,7 +21,7 @@ test('a sub-agent done with no file changed says so over its report and on its r
   expect(screen.getByText('No file changed')).toBeInTheDocument()
   expect(screen.getByText(/Added subtract and two tests/)).toBeInTheDocument()
   render(<SpawnRow agent={coder} onSelect={() => {}} />)
-  expect(screen.getByRole('button', { name: /Coder/ })).toHaveTextContent('No file changed')
+  expect(screen.getByRole('button', { name: /^(?!Show all).*Coder/ })).toHaveTextContent('No file changed')
 })
 
 test('it says so with no report too', () => {
@@ -58,4 +58,12 @@ test('its report to a CLI Lead, folded, leads with KOLONİ’s word of it', () =
   }
   render(<AgentSaid message={message} from="Coder" agent={coder} />)
   expect(screen.getByRole('button', { name: 'Coder · done · KOLONİ: this agent changed no file.' })).toBeInTheDocument()
+})
+
+test('a checker whose report is its findings alone did not end without a report', () => {
+  const report = '## Findings\n- No test | kind: test | role: Coder | blocking'
+  const findings = [{ what: 'No test', kind: 'test' as const, role: 'Coder', blocking: true }]
+  render(<Report state={convState()} agent={{ ...coder, changed_nothing: null, report, findings }} />)
+  expect(screen.getByText('No test')).toBeInTheDocument()
+  expect(screen.queryByText('It ended without a report.')).toBeNull()
 })

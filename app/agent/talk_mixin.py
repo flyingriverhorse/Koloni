@@ -1107,15 +1107,16 @@ class TalkMixin:
     def _hand_notes(self: "AgentRunner", session, ctx: Ctx) -> list[Message]:
         """Write the notebook's notes this agent has not seen into its conversation, and
         move its mark past them - in the caller's transaction, which commits both. Its
-        own notes are passed over (its mark moves past them too). The
-        mark only moves from where it was read: were two deliveries to the same agent ever
-        under way, the second hands over nothing."""
+        own notes are passed over (its mark moves past them too), and KOLONİ's of the turn's end
+        (`board.of_its_end`). The mark only moves from where it was read: were two deliveries to
+        the same agent ever under way, the second hands over nothing."""
         seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
-        posts = session.scalars(
+        found = session.scalars(
             select(BoardPost)
             .where(BoardPost.run_id == ctx.run_id, BoardPost.seq > seen)
             .order_by(BoardPost.seq)
-        ).all()
+        )
+        posts = [post for post in found if not board.of_its_end(post)]
         if not posts:
             return []
         moved = session.execute(
@@ -1154,7 +1155,7 @@ class TalkMixin:
         content: str,
         koloni: bool = False,
     ) -> dict:
-        """Put a note on a turn's notebook (the user's, with no agent; KOLONİ's own with `koloni`);
+        """Put a note on a turn's notebook (an agent's; KOLONİ's own with `koloni`);
         ToolError when the note does not fit the notebook's room (`board.room`: every agent is
         handed all of it). No count of notes: G51, live - one answer of two teams ran out of 40 (the
         message limit's family, gone too).

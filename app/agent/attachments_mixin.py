@@ -30,7 +30,6 @@ from app.shapes.serialize import attachment_out
 from app.shell.command_facts import context_fact
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board
-from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import web
@@ -528,11 +527,10 @@ class AttachmentsMixin:
         after this result. The Orchestrator's is followed by the notebook of the turn before."""
         with self._factory() as session:
             seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
-            posts = list(
-                session.scalars(
-                    select(BoardPost).where(BoardPost.run_id == ctx.run_id).order_by(BoardPost.seq)
-                )
+            found = session.scalars(
+                select(BoardPost).where(BoardPost.run_id == ctx.run_id).order_by(BoardPost.seq)
             )
+            posts = [post for post in found if not board.of_its_end(post)]
             names = dict(
                 session.execute(
                     select(Agent.id, Agent.name).where(Agent.run_id == ctx.run_id)
@@ -541,11 +539,7 @@ class AttachmentsMixin:
             known = [
                 (
                     post.seq,
-                    "You"
-                    if post.agent_id == ctx.agent_id
-                    else title_of(names.get(post.agent_id, "another agent"))
-                    if post.agent_id
-                    else board.USER,
+                    "You" if post.agent_id == ctx.agent_id else board.who_wrote(post, names),
                     post.created_at,
                     post.content,
                 )

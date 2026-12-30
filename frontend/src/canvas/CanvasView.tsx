@@ -51,11 +51,11 @@ import {
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
-import { withPlanMaps } from './planMap'
+import { type StepData, withPlanMaps } from './planMap'
 import { GoalNode, StepNode } from './PlanNodes'
 import { StepPanel } from './StepPanel'
 import { SharedNode } from './SharedNode'
-import { SAID, SAID_LINES, SaidBox } from './Said'
+import { SAID, SAID_LINES, SaidBox } from './SaidBox'
 import { saidSide } from './saidSide'
 import { type Actions, NodeActions, ToggleGroup } from './toggleGroup'
 import { talkColours } from '../agents/teamRun'
@@ -551,13 +551,19 @@ export function CanvasView({
     if (!node?.measured.width || !node.measured.height) return null
     return { ...node.internals.positionAbsolute, width: node.measured.width, height: node.measured.height }
   }, [])
-  /** The nodes at work, taken together: kept in view as the stage changes; null while none is. */
-  const running = useCallback((): Rect | null => {
-    const nodes = (flow.current?.getNodes() ?? []).filter(node => atWork(node.data) && node.measured?.width)
-    return nodes.length > 0 ? (flow.current?.getNodesBounds(nodes) ?? null) : null
-  }, [])
   /** The part of the stage the turn is drawn in: all of it but what the chat covers. */
   const roomIn = useCallback((stage: Size): Rect => freePart(stage, lyingOver(container.current, CHAT)), [])
+  /** The nodes at work, taken together: kept in view as the stage changes; null while none is. On a map its steps at work,
+   *  not their Orchestrator - of those too far apart to be read together the middle one: between them none is in view. */
+  const running = useCallback((): Rect | null => {
+    const nodes = (flow.current?.getNodes() ?? []).filter(node => atWork(node.data) && node.measured?.width)
+    if (!nodes.length) return null
+    const steps = nodes.filter(node => node.type === 'step')
+    const all = flow.current!.getNodesBounds(steps.length ? steps : nodes)
+    const stage = stageSize()
+    const apart = steps.length > 1 && stage && all.width * READ_ZOOM > roomIn(stage).width - 2 * EDGE
+    return apart ? rectOf(steps[steps.length >> 1].id) : all
+  }, [stageSize, roomIn, rectOf])
   const drawn = useRef(graph)
   // A box is being dragged: nothing moves under it.
   const dragging = useRef(false)
@@ -1101,6 +1107,10 @@ export function CanvasView({
   // Who talked on a line, its 💬 says - where both ends are someone.
   const whoOn = (e: GraphEdge) =>
     [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
+  const foundTo = (e: GraphEdge) => {
+    const to = byId.get(e.target)
+    return to?.kind === 'step' ? `step ${(to.data as StepData).n}` : whoOf(e.target)
+  }
   // (On a trunk many run on each other: those at work, and lit, over the rest.)
   const onTop = (e: GraphEdge) => (laid.trunks[e.id] ? Number(!!lit?.includes(e)) * 2 + Number(e.active) : 0)
   const edges: Edge[] = graph.edges
@@ -1124,6 +1134,7 @@ export function CanvasView({
             faded: !!lit && !lit.includes(e),
             ...(talkHue && { colour: talkHue }),
             ...(e.messages && { who: whoOn(e) }),
+            ...(e.findings !== undefined && { to: foundTo(e) }),
           },
         }),
         animated: e.active,

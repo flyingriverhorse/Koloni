@@ -542,6 +542,9 @@ button.shared-row:hover,
 }
 
 .said-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   align-self: flex-start;
   max-width: 85%;
   padding: 6px 10px;
@@ -562,7 +565,6 @@ button.shared-row:hover,
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin-bottom: 2px;
   font-size: var(--text-meta);
 }
 
@@ -571,16 +573,10 @@ button.shared-row:hover,
   color: color-mix(in srgb, var(--pair) 55%, var(--text));
 }
 
-.said-bubble p,
 .said-findings {
   margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.said-findings {
   padding-left: 16px;
-  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* An agent at work (slice 84d): the dot of what it does now blinks, and the lines of work at work flow. */

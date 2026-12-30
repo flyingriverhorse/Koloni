@@ -40,7 +40,7 @@ export function LearnBox({
     if (asked) void readOwn('/knowledge-learner')
   }, [asked])
   const own = useOwn(s => s.read['/knowledge-learner'])
-  const paid = kind === 'code' ? null : paidWith(changed.learn_with, providers, own)
+  const paid = paidWith(changed.learn_with, providers, own)
   const learn = async (event: FormEvent) => {
     event.preventDefault()
     if (!source || busy) return

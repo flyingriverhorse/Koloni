@@ -168,7 +168,7 @@ its cards show only under **All projects**, or in such a chat.
 | **Work** on the left rail | The count of what stops you |
 | Under the message box | "2 more wait elsewhere": opens Work |
 | The line over a working chat | "1 waits for you": what waits in this chat now. **Open Work** is in it |
-| Beside **Chat · Talk · Notes** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
+| Beside **Chat · Talk** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
 | The top bar's **bell** | What began to wait in a chat you were not looking at, with **Open** |
 | The top bar, on every page | "Coder waits for you"; for another chat, which one. Click it for **Go to it**, or a list where several chats wait |
 | A project's tab over the canvas | **waits**, while one of its chats does |

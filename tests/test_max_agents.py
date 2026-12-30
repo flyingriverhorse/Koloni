@@ -219,6 +219,51 @@ def test_a_sub_agent_counts_and_its_waiting_lead_does_not(make_client, wait_run,
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
 
 
+def test_an_orchestrator_stands_before_the_sub_agents_in_line(make_client, wait_run, project_dir):
+    """Chat A opens ten Coders where the provider lets three work: seven stand in line. Chat B's
+    Orchestrator, which came last, has the first place that comes free; the Coders follow as they
+    were opened."""
+    names = ["Coder", *(f"Coder {n}" for n in range(2, 11))]
+    gates = {name: Gate() for name in names}
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(
+                    *(
+                        call("spawn_agent", {"role": "Coder", "task": name}, f"s{n}")
+                        for n, name in enumerate(names)
+                    )
+                ),
+                text("B done"),
+                text("A done"),
+            ],
+            **{name: [gate.step(text("coded"))] for name, gate in gates.items()},
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    (provider,) = client.get("/api/providers").json()
+    limited = client.patch(f"/api/providers/{provider['id']}", json={"max_running": 3})
+    assert limited.status_code == 200, limited.text
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    a, b = talk(client, pid), talk(client, pid)
+
+    def at_work(snap):
+        return [x["name"] for x in snap["agents"] if x["status"] == "running"]
+
+    try:
+        run_a = go(client, a)
+        until(client, a, lambda s: len(s["agents"]) == 11 and at_work(s) == names[:3], 15)
+        run_b = go(client, b)
+        queued(client, b)
+        gates["Coder"].release()
+        assert wait_run(client, b, run_b)["messages"][-1]["content"] == "B done"
+        until(client, a, lambda s: at_work(s) == names[1:4])
+    finally:
+        for gate in gates.values():
+            gate.release()
+    assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
+
+
 # --- the limits themselves ---------------------------------------------------------
 
 

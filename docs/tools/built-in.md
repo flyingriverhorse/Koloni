@@ -75,6 +75,8 @@ The browser shows a PDF of the project too: an agent that made one opens it and 
 
 Where a page asks “Are you sure?” or for a text, the agent presses **Cancel** unless its step says to press **OK**; what was asked and what it pressed are in the step's result.
 
+A page there starts no program on your computer: an address for one, such as `mailto:` or `tel:`, is not opened. The agent is told the address, and that the page is gone until it opens it again.
+
 ### Computer
 
 **Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on
@@ -95,7 +97,7 @@ Where a page asks “Are you sure?” or for a text, the agent presses **Cancel*
 | **New skills** | Adds a skill. Judged, and so are its scripts at each run until you let them run |
 | **Ask questions** | The Orchestrator's come to you; an agent's go to the Orchestrator |
 | **Message agents**, **Discussions** | Agents can send a message using the name and short ID on a report, such as `Coder 2 #e9c744`, or join [discussions](../agents/discussions.md) |
-| **Leave notes**, **Read notes** | One notebook that the agents of an answer share |
+| **Leave notes**, **Read notes** | One notebook that the agents of an answer share. You read it on the chat's **Talk** tab |
 
 ### To-do
 

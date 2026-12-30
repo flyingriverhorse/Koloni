@@ -17,12 +17,12 @@ async function overlapping(page: Page) {
   })
 }
 
-test('two agents at work leave notes, you leave one too, and the notebook is on its tab and on the canvas', async ({
+test('two agents at work leave notes: they are in Talk, among the tasks and the reports, and on the canvas', async ({
   page,
 }) => {
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
-  const notes = chat.locator('.channel-message')
+  const notes = chat.locator('.channel-message').filter({ hasText: '→ everyone · note' })
   const asks = chat.getByRole('form', { name: 'Orchestrator asks' })
 
   await page.getByLabel('Message', { exact: true }).fill('use the notebook')
@@ -33,63 +33,50 @@ test('two agents at work leave notes, you leave one too, and the notebook is on 
   // What the lead was handed from the notebook is not chat.
   await expect(chat.getByText('hello.py is mine.')).toHaveCount(0)
 
-  // The Notes tab has both notes, each with who wrote it and who has read it. The lead has
-  // read both; whether one reviewer read the other's depends on which was faster.
-  const tab = chat.getByRole('tab', { name: /^Notes/ })
-  await expect(tab).toContainText('2')
+  // Talk has both notes, each with who wrote it, beside the two tasks and the two reports, in the order of time.
+  await expect(chat.getByRole('tab', { name: /Notes/ })).toHaveCount(0)
+  const tab = chat.getByRole('tab', { name: /^Talk/ })
+  await expect(tab).toContainText('6')
   await tab.click()
+  await expect(chat.locator('.channel-message')).toHaveCount(6)
   await expect(notes).toHaveCount(2)
   const hello = notes.filter({ hasText: 'hello.py is mine.' })
-  const check = notes.filter({ hasText: 'check.py is mine.' })
-  await expect(hello.locator('.channel-head')).toContainText(/^Reviewer\d\d/)
-  await expect(check.locator('.channel-head')).toContainText(/^Reviewer 2\d\d/)
-  await expect(hello).toContainText(/handed to [12] of 2/)
-  await expect(check).toContainText(/handed to [12] of 2/)
-  await expect(hello).not.toContainText('not yet to Orchestrator')
+  await expect(hello.locator('.channel-head')).toContainText(/^Reviewer → everyone · note\d\d/)
+  await expect(notes.filter({ hasText: 'check.py is mine.' }).locator('.channel-head')).toContainText(
+    /^Reviewer 2 → everyone · note\d\d/,
+  )
+  await expect(chat.locator('.channel-message').first()).toContainText('· task')
+  await expect(chat.locator('.channel-message').last()).toContainText('· report')
 
-  // You write one while the turn is at work. Nobody has taken a step since, so nobody has read it.
-  await chat.getByLabel('A note for every agent working on this request').fill('Leave slow.py alone.')
-  await chat.getByRole('button', { name: 'Post note' }).click()
-  await expect(notes).toHaveCount(3)
-  await expect(notes.nth(2).locator('.channel-head')).toContainText(/^You\d\d/)
-  await expect(notes.nth(2)).toContainText('Leave slow.py alone.')
-  await expect(notes.nth(2)).toContainText('handed to 0 of 3 · not yet to Orchestrator, Reviewer, Reviewer 2')
-  await expect(chat.getByLabel('A note for every agent working on this request')).toHaveValue('')
-
-  // The lead goes on once it is answered, and is handed your note before its next step.
-  // The reviewers finished before it was written: they never read it, and it says so.
+  // The lead goes on once it is answered. (KOLONİ's own note of where the turn ended is for the next answer: in no tab.)
   await chat.getByRole('tab', { name: 'Chat' }).click()
   await asks.getByRole('radio', { name: 'no', exact: true }).check()
   await page.keyboard.press('Enter')
   await expect(chat.getByText('The notes are in.')).toBeVisible()
-  await expect(chat.getByText('Leave slow.py alone.')).toHaveCount(0)
   await tab.click()
-  await expect(notes.nth(2)).toContainText('handed to 1 of 3 · not yet to Reviewer, Reviewer 2')
-  // The turn is over: its notebook can be read, not written on.
-  await expect(chat.getByLabel('A note for every agent working on this request')).toBeDisabled()
-  await expect(chat.getByText('This work is over: its notebook is closed.')).toBeVisible()
+  await expect(chat.locator('.channel-message')).toHaveCount(6)
+  await chat.getByRole('tab', { name: 'Chat' }).click()
 
   // On the canvas the notes are on cards (K-shared-bagli; batch-26): each reviewer's on its own, level with its box and
-  // joined to it by one line; yours on everyone's, beside the Lead. (KOLONİ's is on the Notes tab.) Clear of every box.
-  await expect(page.locator('.react-flow__node-shared')).toHaveCount(3)
+  // joined to it by one line. Clear of every box.
+  await expect(page.locator('.react-flow__node-shared')).toHaveCount(2)
   const block = (who: string) => page.getByRole('region', { name: `${who}: shared, noted, remembered`, exact: true })
-  await expect(block('Everyone')).toContainText('You: “Leave slow.py alone.”')
   await expect(block('Reviewer')).toContainText('“hello.py is mine.”')
   await expect(block('Reviewer 2')).toContainText('“check.py is mine.”')
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(3)
   await expect.poll(() => overlapping(page)).toBe(false)
-  // A line runs to the card of each reviewer and from the Lead to everyone's; with the request and the two hand-offs, six.
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6)
+  // A line runs to the card of each reviewer; with the request and the two hand-offs, five.
+  await expect(page.locator('.react-flow__edge')).toHaveCount(5)
   await settled(page)
   mkdirSync(B26, { recursive: true })
   await page.screenshot({ path: path.join(B26, 'cards-no-teams-light.png') })
 
-  // A note's row opens the Notes tab at that note.
+  // A note's row opens Talk at that note.
   await block('Reviewer 2')
-    .getByRole('button', { name: /check\.py is mine\.” - open it on the Notes tab$/ })
+    .getByRole('button', { name: /check\.py is mine\.” - open it on the Talk tab$/ })
     .click()
-  await expect(chat.getByRole('tab', { name: /^Notes/ })).toHaveAttribute('aria-selected', 'true')
-  await expect(chat.locator('.channel-message').filter({ hasText: 'check.py is mine.' })).toBeInViewport()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(notes.filter({ hasText: 'check.py is mine.' })).toBeInViewport()
 
   // The lead's own window shows each note it was handed as a note from the notebook, with
   // who wrote it - not as a message sent to it. (The lead is selected first, so that the double
@@ -104,44 +91,30 @@ test('two agents at work leave notes, you leave one too, and the notebook is on 
   await lead.dblclick()
   const own = page.getByRole('region', { name: 'Agent window' })
   await openAgentFold(own, 'Every step as recorded')
-  await expect(own.getByText('note from the notebook, written by you')).toBeVisible()
+  await expect(own.getByText('note from the notebook, written by Reviewer', { exact: true })).toBeVisible()
   await expect(own.getByText('note from the notebook, written by Reviewer 2')).toBeVisible()
 
-  // A reload shows the same notebook from the records. (In the dark theme: its picture too.)
+  // A reload shows the same notes from the records. (In the dark theme: its picture too.)
   await page.evaluate(() => localStorage.setItem('koloni-theme', 'dark'))
   await page.reload()
-  await page
-    .getByRole('region', { name: 'Chat' })
-    .getByRole('tab', { name: /^Notes/ })
-    .click()
-  const again = page.getByRole('region', { name: 'Chat' }).locator('.channel-message')
-  // (and KOLONİ's own, written as the turn ended)
-  await expect(again).toHaveCount(4)
-  await expect(again.nth(3).locator('.channel-head')).toContainText(/^KOLONİ/)
-  await expect(again.nth(2)).toContainText('handed to 1 of 3 · not yet to Reviewer, Reviewer 2')
-  await expect(block('Everyone')).toContainText('You: “Leave slow.py alone.”')
+  await page.getByRole('region', { name: 'Chat' }).getByRole('tab', { name: /^Talk/ }).click()
+  await expect(chat.locator('.channel-message')).toHaveCount(6)
+  await expect(notes).toHaveCount(2)
+  await expect(block('Reviewer 2')).toContainText('“check.py is mine.”')
   await page.getByRole('region', { name: 'Chat' }).getByRole('tab', { name: 'Chat' }).click()
   await expect.poll(() => overlapping(page)).toBe(false)
   await settled(page)
   await page.screenshot({ path: path.join(B26, 'cards-no-teams-dark.png') })
 })
 
-test('with no turn at work there is nothing to write on, and a turn that used nothing has no card', async ({
-  page,
-}) => {
+test('a turn that used nothing has no card, and Talk says what it is for', async ({ page }) => {
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
-  await chat.getByRole('tab', { name: /^Notes/ }).click()
-  await expect(
-    chat.getByText('Notes that agents and you leave for everyone working on a message show here.'),
-  ).toBeVisible()
-  await expect(chat.getByLabel('A note for every agent working on this request')).toBeDisabled()
-  await expect(chat.getByText('Nothing is at work. A note can be written while something is.')).toBeVisible()
-
-  await chat.getByRole('tab', { name: 'Chat' }).click()
   await page.getByLabel('Message', { exact: true }).fill('hello')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chat.getByText('Hello! Ask me to read or change a file.')).toBeVisible()
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(1)
   await expect(page.locator('.react-flow__node-shared')).toHaveCount(0)
+  await chat.getByRole('tab', { name: 'Talk', exact: true }).click()
+  await expect(chat.getByText(/^What agents say to each other, and the notes they leave/)).toBeVisible()
 })

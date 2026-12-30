@@ -3,8 +3,8 @@ import type { View } from '../api/types'
 import type { PlanRow } from '../state/applyEvent'
 import { agent, note, run } from '../test-fixtures'
 import type { GraphEdge, GraphNode } from './deriveGraph'
-import { type Direction, crosses, layoutGraph, withPut } from './layout'
-import { at, finding, handed, mapOf, planWork, row, shows, worker } from './planMap.fixtures'
+import { type Direction, bestColumns, crosses, layoutGraph, withPut } from './layout'
+import { at, finding, handed, mapOf, planWaits, planWork, row, shows, worker } from './planMap.fixtures'
 import { STEP_W, mapSize } from './planLayout'
 
 const FOUND = {
@@ -139,6 +139,68 @@ test('steps that wait for nothing between them stand side by side, those that wa
   expect(p['request:w'].y).toBe(p['agent:w'].y)
   expect(p['request:w'].x).toBeLessThan(p['agent:w'].x)
   expect(p['agent:Scout'].x).toBeGreaterThan(p['agent:w'].x)
+})
+
+/** How many steps stand in each row on a canvas this wide, and whether the message stands over the Orchestrator. */
+function drawnOn(width: number, { nodes, edges }: Pick<ReturnType<typeof mapOf>, 'nodes' | 'edges'>, now = 1) {
+  const columns = bestColumns(nodes, edges, { width, height: 700 }, now)
+  const layout = layoutGraph(nodes, edges, 'down', columns)
+  const p = layout.positions
+  const tops = nodes.filter(node => node.kind === 'step').map(node => p[node.id].y)
+  expect(clean(nodes, edges, layout)).toEqual([])
+  return {
+    p,
+    rows: [...new Set(tops)].sort((a, b) => a - b).map(top => tops.filter(one => one === top).length),
+    over: p['request:w'].y < p['agent:w'].y,
+  }
+}
+const beside = (count: number) => {
+  const all = Array.from({ length: count }, (_, i) => i + 1)
+  return [...all.map(n => row(n, 'pending', after())), row(count + 1, 'pending', after(...all))]
+}
+const NARROW = [326, 430] // (a phone's canvas, and one beside the chat)
+
+test('three steps that wait for nothing between them stand side by side on any canvas, who waits for them under the middle one', () => {
+  const strays = ['A', 'B', 'C'].map(name => worker(name, null, 1))
+  for (const agents of [[], strays])
+    for (const width of [...NARROW, 1440]) {
+      const { p, rows } = drawnOn(width, mapOf(planWork([shows(beside(3))], agents)))
+      expect(rows, `${width}`).toEqual([3, 1])
+      expect(p['step:w:4'].x).toBe(p['step:w:2'].x)
+    }
+})
+
+test('of more than three as many stand in a row as its steps have room for, never fewer than a row of three holds', () => {
+  const rowsAt = (width: number) =>
+    [4, 5, 6].map(n => drawnOn(width, mapOf(planWork([shows(beside(n))]))).rows.join('+'))
+  for (const width of NARROW) expect(rowsAt(width)).toEqual(['2+2+1', '3+2+1', '3+3+1'])
+  expect(rowsAt(700)).toEqual(['4+1', '3+2+1', '3+3+1'])
+  expect(rowsAt(1440)).toEqual(['4+1', '5+1', '3+3+1'])
+  // What stands beside the Orchestrator takes none of their room.
+  const agents = ['A', 'B'].map(name => worker(name, null, 1))
+  expect(drawnOn(700, mapOf(planWork([shows(beside(4))], agents))).rows).toEqual([4, 1])
+})
+
+test('steps that wait for each other stand one under the other on any canvas; the message over the Orchestrator only on a phone', () => {
+  const series = [row(1), row(2, 'pending', after(1)), row(3, 'pending', after(2))]
+  for (const steps of [series, beside(3)]) {
+    const on = [326, 430, 1440].map(width => drawnOn(width, mapOf(planWork([shows(steps)]))))
+    expect(on.map(one => one.over)).toEqual([true, false, false])
+    if (steps === series)
+      expect(on.map(one => one.rows)).toEqual([
+        [1, 1, 1],
+        [1, 1, 1],
+        [1, 1, 1],
+      ])
+  }
+})
+
+test('the map of a plan that waits and that of its work have the same places', () => {
+  const steps = [row(1, 'pending', after()), row(2, 'pending', after()), row(3, 'pending', after(1, 2))]
+  const titles = ['Keep it', 'Show it', 'Test it'] // (the card's: `planWaits`)
+  const work = planWork([shows(steps.map((one, i) => ({ ...one, step: titles[i] })))])
+  for (const width of [...NARROW, 1440])
+    expect(drawnOn(width, mapOf(planWaits(steps))).p).toEqual(drawnOn(width, mapOf(work)).p)
 })
 
 test('agents that name no step, as many as there are, stand clear of the map on a narrow canvas too', () => {
@@ -283,13 +345,13 @@ test('a box dragged takes its lines along; the others stay', () => {
 })
 
 test('a row that is broken: what waits for its first half does not turn under it, where it would seem to lead to the second', () => {
-  const rows = [row(1, 'inProgress'), ...[2, 3, 4].map(n => row(n, 'pending', after(1)))]
+  const rows = [row(1, 'inProgress'), ...[2, 3, 4, 5, 6].map(n => row(n, 'pending', after(1)))]
   const { nodes, edges } = mapOf(
-    planWork([shows([...rows, row(5, 'pending', after(2, 3, 4)), row(6, 'pending', after(2))])]),
+    planWork([shows([...rows, row(7, 'pending', after(2, 3, 4, 5, 6)), row(8, 'pending', after(2))])]),
   )
   const { positions: p, trunks } = layoutGraph(nodes, edges, 'down', 2)
-  expect(p['step:w:4'].y).toBeGreaterThan(p['step:w:2'].y) // (the second half)
-  const line = trunks[edges.find(e => e.source === 'step:w:2' && e.target === 'step:w:5')!.id]
+  expect(p['step:w:5'].y).toBeGreaterThan(p['step:w:2'].y) // (the second half)
+  const line = trunks[edges.find(e => e.source === 'step:w:2' && e.target === 'step:w:7')!.id]
   const turns = line.filter((to, i) => i && to.y === line[i - 1].y && to.x !== line[i - 1].x)
-  expect(turns.map(to => to.y > p['step:w:4'].y)).toEqual([true])
+  expect(turns.map(to => to.y > p['step:w:5'].y)).toEqual([true])
 })

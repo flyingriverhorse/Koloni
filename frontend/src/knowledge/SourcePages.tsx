@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import type { KnowledgeItem, KnowledgePageOut, KnowledgePageText, ProjectFile } from '../api/types'
+import type { KnowledgeItem, KnowledgePageOut, KnowledgePageText } from '../api/types'
 import { fold } from '../shell/fold'
-import { isCode, plainSource } from './kind'
+import { plainSource } from './kind'
 import { Kept, Opens } from './Opens'
 import { original } from './words'
 
@@ -57,19 +57,16 @@ export function SourcePages({
   busy,
   onPages,
   onPage,
-  onReadFile,
   onLeaveOut,
 }: {
   item: KnowledgeItem
   busy: boolean
   onPages: (find: string) => Promise<KnowledgePageOut[]>
   onPage: (at: number) => Promise<KnowledgePageText>
-  onReadFile: (path: string) => Promise<ProjectFile>
   /** A page a search found, taken off its list: not read from the next learning on. */
   onLeaveOut: (source: string) => void
 }) {
   const { knowledge, state } = item
-  const code = isCode(knowledge)
   const [find, setFind] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
@@ -101,7 +98,6 @@ export function SourcePages({
   const read = pages.filter(page => page.read && (!find.trim() || found?.has(page.at)))
   const listed = all || find.trim() ? read : read.slice(0, FIRST)
   const textOf = async (page: Page) => {
-    if (code) return (await onReadFile(page.source)).text ?? null
     const kept = await onPage(page.at)
     // (Learned again meanwhile, by a chat: its place is another page's now.)
     return kept.source === page.source ? kept.text : null
@@ -110,8 +106,8 @@ export function SourcePages({
     <>
       <input
         className="source-find"
-        aria-label={code ? 'Find a file' : 'Find a word in them'}
-        placeholder={code ? 'Find a file' : 'Find a word in them'}
+        aria-label="Find a word in them"
+        placeholder="Find a word in them"
         autoComplete="off"
         maxLength={200}
         value={find}
