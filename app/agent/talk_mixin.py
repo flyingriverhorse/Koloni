@@ -29,8 +29,9 @@ from app.agent.words import (
     FROM,
     NOT_HEARD,
     NOTES_STEERED,
+    OF_THE_USER,
     OWN_STEERED,
-    LeadWord,
+    MarkedNote,
 )
 from app.db.models import (
     Agent,
@@ -970,16 +971,19 @@ class TalkMixin:
         self: "AgentRunner", session, ctx: Ctx, notes: Sequence[Message]
     ) -> tuple[dict[str, str], set[str], dict[str, str | None], set[str]]:
         """Whom `notes` for this agent are from: the names of its chat's agents, those of them that
-        are of another answer, the names of those of another conversation, and its `_leads`."""
+        are of another answer, the names of those of another conversation, and those whose word is
+        an instruction to it: its `_leads` and the sub-agents above it."""
         # (its chat's: a report adopted from an earlier answer is not far)
         rows = session.execute(
-            select(Agent.id, Agent.name, Agent.run_id)
+            select(Agent.id, Agent.name, Agent.run_id, Agent.depth)
             .join(Run, Run.id == Agent.run_id)
             .where(Run.conversation_id == ctx.cid)
         ).all()
-        names = {one: title_of(name) for one, name, _run in rows}
+        names = {one: title_of(name) for one, name, _run, _depth in rows}
         # (an earlier answer's agent's report: handed as data, framed - `_adopt_notes`)
-        earlier = {one for one, _name, run_id in rows if run_id != ctx.run_id}
+        earlier = {one for one, _name, run_id, _depth in rows if run_id != ctx.run_id}
+        # (a sub-agent that opened this one is above it too, as `_history` reads its note)
+        above = {one for one, _name, _run, depth in rows if depth and self._is_above(one, ctx)}
         # One from an agent that is not of this turn: of another conversation.
         far: dict[str, str | None] = {
             m.from_agent_id: title_of(
@@ -988,7 +992,7 @@ class TalkMixin:
             for m in notes
             if m.from_agent_id and m.from_agent_id not in names
         }
-        return names, earlier, far, self._leads(session, ctx)
+        return names, earlier, far, self._leads(session, ctx) | above
 
     def _note_read(
         self: "AgentRunner",
@@ -1085,10 +1089,13 @@ class TalkMixin:
         else:
             went(NOT_SENT)
 
-    def _deliver(self: "AgentRunner", ctx: Ctx, taken: set[str] | None = None) -> list[str]:
+    def _deliver(
+        self: "AgentRunner", ctx: Ctx, taken: set[str] | None = None, marks: bool = False
+    ) -> list[str]:
         """Hand an agent the notes left for it and what is new to it on the turn's notebook;
         returns them as it will read them. `taken`: only these notes, which its CLI took into its
-        turn already (`_steer_notes`); else none on its way there.
+        turn already (`_steer_notes`); else none on its way there. `marks`: for a CLI told of
+        a mark (`_session_loop`), those that go under it as a `MarkedNote`.
         shortcut: an answer turn of the Orchestrator's (to an agent's message) is handed its notes
         too - a word of the user's about an agent (`to_lead`) is then read there, and no step of
         its own answers the user; keep that note for its own step if that is seen.
@@ -1122,6 +1129,9 @@ class TalkMixin:
                 )
                 for m in waiting
             ]
+            users = {
+                m.id for m in waiting if not m.from_agent_id and (m.blocks or {}).get(OF_THE_USER)
+            }
             new = [message_out(message) for message in handed]
             of = {
                 post.id: post
@@ -1160,16 +1170,12 @@ class TalkMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "message.created", payload)
         for where, content in heard:
             self._orders(ctx, "agent", where, content)
-        read = [
-            LeadWord(
-                AGENT_STEERED.format(
-                    message=self._note_read(ctx, one, earlier, far, leads, quote=True)
-                )
-            )
-            if one[1] in leads
-            else self._note_read(ctx, one, earlier, far, leads)
-            for one in notes
-        ]
+        read = []
+        for one in notes:
+            lead = marks and one[1] in leads
+            said = self._note_read(ctx, one, earlier, far, leads, quote=lead)
+            said = AGENT_STEERED.format(message=said) if lead else said
+            read.append(MarkedNote(said) if lead or (marks and one[0] in users) else said)
         return read + from_notebook
 
     @staticmethod

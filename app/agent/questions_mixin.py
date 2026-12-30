@@ -27,6 +27,7 @@ from app.agent.words import (
     GOES_ON_HERE,
     LEAD_TOLD_ABOUT,
     MAY_GO_ON,
+    OF_THE_USER,
     READY_FOR_YOU,
     SAY_AS_ASKED,
     SAY_IN,
@@ -434,7 +435,8 @@ class QuestionsMixin:
                 return "the Orchestrator is not at work"
             name = ctx.name or ctx.role
             said = LEAD_TOLD_ABOUT.format(name=name, words=quoted(words))
-            note = self._send(lead, lead, said, False, True, blocks={USER_TELL: words})
+            mark = {USER_TELL: words, OF_THE_USER: True}
+            note = self._send(lead, lead, said, False, True, blocks=mark)
             unread = TOLD_UNREAD.format(name=name, words=quoted(words))
             self._told_lead_word(lead, note, unread)
             return None
@@ -453,6 +455,7 @@ class QuestionsMixin:
                 LEAD_TOLD.format(name=ctx.name or ctx.role, words=quoted(words)),
                 delivered=False,
                 koloni=True,
+                blocks={OF_THE_USER: True},
             )
         return None
 

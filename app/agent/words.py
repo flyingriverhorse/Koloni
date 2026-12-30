@@ -245,12 +245,19 @@ class KoloniWord(str):
     __slots__ = ()
 
 
-class LeadWord(str):
-    """A note of the agent it works for ("above"), as its CLI reads it with a KOLONİ result: under
-    that mark too, but said to be an agent's and its words in quotes, so that they never pass for
-    the user's (`AGENT_STEERED`, as where a CLI is steered)."""
+class MarkedNote(str):
+    """A note a session CLI reads with a KOLONİ result under that mark too: of the agent it works
+    for ("above"), said to be an agent's and its words in quotes, so that they never pass for the
+    user's (`AGENT_STEERED`, as where a CLI is steered) - or KOLONİ's own of what the user said or
+    did (`OF_THE_USER`)."""
 
     __slots__ = ()
+
+
+# On such a note of KOLONİ's own, from nobody (`Message.blocks`), set where it is written alone:
+# its words are KOLONİ's, the user's in quotes and an agent's name (a role's, which the user
+# gives). Never on one that holds an agent's text or a tool's.
+OF_THE_USER = "of_the_user"
 
 
 # A session CLI is handed its message once and its input is closed: what the user says meanwhile
