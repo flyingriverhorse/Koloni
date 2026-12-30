@@ -344,7 +344,8 @@ _GIT_TOLD = re.compile(
 # other name stays a fact: it is the user's to say, never an account's. Only where git is the
 # program: first on the line or after what parts it (a `\;`, or a line end read on past, is none) -
 # `eslint git -c ...` hands eslint its own `-c`. And a space alone between its words: at a line end
-# or a no-break space a shell splits otherwise.
+# or a no-break space a shell splits otherwise. (Not asked here whether git is `nameless`: such a
+# commit is seen and can be amended, and its push is asked about.)
 _AS_KOLONI = re.compile(
     r"((?:\A|(?<![\\`^\r<>])(?:[;&|]|\r?\n)) *git(?:\.exe)?)"
     r" {1,4}-c {1,4}(?:(['\"]?)user\.name=KOLONİ\2|user\.name=(['\"])KOLONİ\3)"

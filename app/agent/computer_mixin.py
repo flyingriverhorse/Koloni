@@ -110,7 +110,8 @@ CONSOLES = (
     "{names}"
 )
 CONSOLES_OTHER = (
-    "that window also holds a console no agent of this chat opened, which closing it would end too"
+    "that window also holds a console KOLONİ did not see an agent of this chat open: closing it "
+    "ends that one too"
 )
 FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
 TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
@@ -1107,7 +1108,8 @@ class ComputerMixin:
         if op == "keys" and not one.front:
             facts.append(("button", BEHIND))
         await self._screen_judged(ctx, call_id, does, one, facts)
-        allowed.add(one.path)
+        if not closing:  # (a yes to one window's close is none to work in the program's others)
+            allowed.add(one.path)
         return line
 
     def _words_heard(self: "AgentRunner", ctx: Ctx) -> None:

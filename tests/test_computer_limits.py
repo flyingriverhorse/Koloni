@@ -283,7 +283,7 @@ def test_mail_a_command_opened_is_sent_only_past_the_judge(
 
 
 ALL = "every console KOLONİ sees in that window was started by what an agent of this chat opened"
-SOME = "also holds a console no agent of this chat opened"
+SOME = "also holds a console KOLONİ did not see an agent of this chat open"
 
 
 @pytest.mark.parametrize("front", [False, True])
