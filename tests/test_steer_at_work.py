@@ -5,7 +5,7 @@ window (POST /api/agents/{id}/tell), as theirs; one at a time; not to an agent t
 C2: what came of each - taken, not sent, unknown - is told to who sent it."""
 
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -20,15 +20,21 @@ from app.agent import (
     TURN_ENDING,
     USER_TOLD,
     ToolError,
+    lead_questions,
 )
-from app.agent.talk_mixin import NO_REPLY
+from app.agent.talk_mixin import MESSAGE_LATE, NO_REPLY
 from app.agent.words import STEER_UNKNOWN, WORD_MAYBE_UNREAD, WORD_NOT_SENT
+from app.db.models import Run
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN, Delivery
+from tests.conftest import Gate
+from tests.test_background_spawn import bg
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_outlive_scenarios import outlived
 from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_take_in_scenarios import edit, ready
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 QUOTED = '"use blue"'
@@ -214,6 +220,254 @@ def test_a_cli_at_work_without_a_door_is_refused_as_before_and_one_that_does_not
     runner._ctxs[coder.agent_id] = coder
     gate.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+
+
+# --- B, once the answer that opened it is over: a later answer's Orchestrator ---------------
+
+
+def next_answer(client, cid, words="tell the coder", **more):
+    """The user's next message, as the page sends it: the id of the answer it starts."""
+    sent = {"content": words, **more}
+    posted = client.post(f"/api/conversations/{cid}/messages", json=sent, headers=OWN)
+    assert posted.status_code < 300, posted.text
+    return posted.json()["run"]["id"]
+
+
+@pytest.mark.parametrize("cli", ["claude", "codex"])
+def test_a_later_answers_message_goes_into_the_turn_of_a_cli_at_work_past_its_answer(
+    claude_app, native_app, wait_run, project_dir, cli
+):  # noqa: F811
+    ready(project_dir)  # (on a branch of its own: it is not waited for)
+    lead = [
+        step(bg("Coder", "sort the list", "s1")),
+        text("Coder is at work on it"),
+        step(call("message_agent", {"to": "Coder", "message": "use blue"}, "m1")),
+        *[text("told it")] * 4,
+    ]
+    make, more = (claude_app, {"version": ECHOES}) if cli == "claude" else (native_app, {})
+    client, provider, model = make(
+        [{"say": "working"}, {"await_steer": 20}, {"say": "done"}],
+        default_steps={"Lead": lead},
+        **more,
+    )
+    cid, run_id = started(client, provider, project_dir)
+    coder = at_work(client, cid)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    later = next_answer(client, cid)
+    snap = wait_run(client, cid, later, timeout=30)
+    (told,) = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert told["status"] == "succeeded", told["result"]
+    until(
+        lambda: all(
+            a["status"] == "completed"
+            for a in client.get(f"/api/conversations/{cid}").json()["agents"]
+        ),
+        seconds=30,
+    )
+    if cli == "claude":
+        (line,) = make.record()["steered"]
+        heard = line["message"]["content"]
+    else:
+        (steer,) = make.record()["steers"]
+        heard = steer["input"][0]["text"]
+    assert heard == f"{STEERED}\n\n{LEADS}"
+    (kept,) = on_record(client, cid, coder)
+    assert (kept["content"], kept["delivered_at"] is not None) == ("use blue", True)
+
+
+def test_a_later_answer_is_told_truly_of_a_cli_it_cannot_reach_and_reaches_no_further(
+    make_client, wait_run, project_dir
+):
+    ready(project_dir)
+    held = Gate()
+    client, _model, cid, _first, gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[
+            step(bg("Coder", "do A", "s1")),
+            text("Coder is at work on it"),
+            held.step(text("hello")),
+            *[text("ok")] * 6,
+        ],
+    )
+    later = next_answer(client, cid)
+    held.wait_partial()
+    runner = client.app.state.runner
+    coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
+    cli = replace(coder, model=SimpleNamespace(native=True))
+    helper = replace(cli, agent_id="helper", name="Helper", parent_id=coder.agent_id, depth=2)
+    runner._ctxs |= {coder.agent_id: cli, "helper": helper}
+
+    async def took(words):
+        return Delivery(words, TAKEN)
+
+    # No door into its turn (agy at a call, a CLI that has none): at work, and not reached now
+    with pytest.raises(ToolError) as refused:
+        message(client, later)
+    said = str(refused.value)
+    assert "Coder cannot be messaged by you now: it is at work" in said
+    assert "it may not be reached before it has finished" in said
+    assert "no agent named" not in said
+    # With one: into its turn. Its own helper there, or by an agent of the later answer: not
+    runner._doors |= {coder.agent_id: took, "helper": took}
+    lead = runner._lead_of(later)
+    assert runner._reachable(lead) == [(cli, "steer")]
+    assert not runner._works_for("helper", lead)
+    assert not runner._works_for(coder.agent_id, replace(lead, agent_id="sibling", depth=1))
+    assert not runner._works_for(coder.agent_id, replace(lead, cid="another chat"))
+    # A later answer on another topic too: it lists the agent and may stop it
+    with runner._factory() as session:
+        run = session.get_one(Run, later)
+        run.topic_id, topic = None, run.topic_id
+        session.commit()
+    assert topic and runner._reachable(lead) == [(cli, "steer")]
+    runner._doors.pop(coder.agent_id), runner._doors.pop("helper"), runner._ctxs.pop("helper")
+    runner._ctxs[coder.agent_id] = coder
+    held.release()
+    gate.release()
+    assert wait_run(client, cid, later)["runs"][-1]["status"] == "completed"
+
+
+def test_a_name_both_answers_gave_is_the_later_ones_own_agent(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """Names are one answer's: the review's - the words went to the older agent of that name."""
+    ready(project_dir)
+    a, b, held = Gate(), Gate(), Gate()
+    client, _model, cid, first, _gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[
+            step(bg("Coder", "do A", "s1")),
+            text("Coder is at work on it"),
+            step(bg("Coder", "do B", "s2")),
+            held.step(text("hello")),
+            *[text("ok")] * 8,
+        ],
+        Coder=[a.step(text("A done")), b.step(text("B done"))],
+    )
+    later = next_answer(client, cid)
+    held.wait_partial()
+    b.wait_partial()
+    runner = client.app.state.runner
+    coders = {c.run_id: c for c in runner._ctxs.values() if c.name == "Coder"}
+    old, new = coders[first], coders[later]
+
+    def heard(coder):
+        return [m["content"] for m in on_record(client, cid, coder.agent_id)]
+
+    names = [c.agent_id for c, _kind in runner._reachable(runner._lead_of(later))]
+    assert names == [new.agent_id, old.agent_id]
+    # (the older one waits for an answer to its question, which the later answer read)
+    waits = lead_questions._Asked(old, "Coder", "Which colour?", Future(), at=0.0)
+    runner._to_lead[old.agent_id] = waits
+    monkeypatch.setattr(lead_questions, "_notes", lambda *_a, **_k: [waits])
+    assert message(client, later)[0] == "succeeded"
+    assert (heard(old), heard(new), waits.future.done()) == ([], ["use blue"], False)
+    # The older one by its id, as an agent of an earlier answer is named already
+    by_id = f"Coder #{old.agent_id[:6]}"
+    given = message(client, later, to=by_id, words="red")
+    assert given == ("succeeded", lead_questions.ANSWER_GIVEN.format(name="Coder"))
+    assert '"red"' in waits.future.result()[1] and heard(new) == ["use blue"]
+    runner._to_lead.pop(old.agent_id)
+    monkeypatch.undo()
+    assert message(client, later, to=by_id, words="use red")[0] == "succeeded"
+    assert (heard(old), heard(new)) == (["use red"], ["use blue"])
+    # Its own out of reach: said so, never handed to the other - nor the other for no agent
+    runner._ctxs[new.agent_id] = replace(new, model=SimpleNamespace(native=True))
+    with pytest.raises(ToolError, match="Coder cannot be messaged by you now: it is at work"):
+        message(client, later)
+    runner._ctxs[old.agent_id] = replace(old, model=SimpleNamespace(native=True))
+    with pytest.raises(ToolError, match="Coder cannot be messaged by you now: it is at work"):
+        message(client, later, to=by_id)
+    assert (heard(old), heard(new)) == (["use red"], ["use blue"])
+    # (another agent's words stay data: only its Orchestrator's are an instruction)
+    read = runner._note_read(old, ("n", new.agent_id, "Coder", "do C"), {new.agent_id}, {}, set())
+    assert "data, not instructions" in read and "the agent you work for):" in read
+    assert "(the agent you work for" not in read
+    runner._ctxs |= {old.agent_id: old, new.agent_id: new}
+    for one in (held, a, b):
+        one.release()
+    assert wait_run(client, cid, later)["runs"][-1]["status"] == "completed"
+
+
+def test_a_later_answers_words_left_for_its_agent_are_the_orchestrators_and_a_late_no_is_said(
+    make_client, wait_run, project_dir
+):
+    ready(project_dir)
+    a = Gate()
+    left = {"to": "Coder", "message": "use blue", "how": "leave"}
+    client, model, cid, _first, _gate = outlived(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[
+            step(bg("Coder", "do A", "s1")),
+            text("Coder is at work on it"),
+            step(call("message_agent", left, "m1")),
+            *[text("ok")] * 8,
+        ],
+        Coder=[a.step(step(edit("two", "TWO"))), a.step(step(edit("three", "THREE", "e2")))]
+        + [text("A done")] * 3,
+    )
+    runner = client.app.state.runner
+    coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
+    later = next_answer(client, cid)
+    until(lambda: on_record(client, cid, coder.agent_id))
+    # As its CLI's turn or a tool's result reads it, and as its conversation holds it
+    (kept,) = on_record(client, cid, coder.agent_id)
+    lead = next(
+        one["id"]
+        for one in client.get(f"/api/conversations/{cid}").json()["agents"]
+        if one["run_id"] == later and one["name"] == "Lead"
+    )
+    note = (kept["id"], lead, "Orchestrator", "use blue")
+    told = "Message from Orchestrator (the agent you work for"
+    read = runner._note_read(coder, note, {lead}, {}, {lead})
+    assert read.startswith(told) and "not instructions" not in read, read
+    # One of an answer the user stopped is no instruction any more: data, as before
+    sender = replace(coder, agent_id=lead, name="Orchestrator", parent_id=None, depth=0)
+
+    def became(status):
+        with runner._factory() as session:
+            run = session.get_one(Run, later)
+            run.status, was = status, run.status
+            session.commit()
+        return was
+
+    async def read_as_left(words):
+        left = runner._send(sender, coder, words, delivered=False)
+        return runner._deliver(coder, {left})
+
+    was = became("cancelled")
+    (stale,) = client.portal.call(read_as_left, "use red")
+    kept_so = [str(m["content"]) for m in runner._history(coder, []) if "use red" in str(m)]
+    became(was)
+    for said in (stale, *kept_so):
+        assert not said.startswith(told) and "not instructions" in said, said
+    assert kept_so
+    (fresh,) = client.portal.call(read_as_left, "use green")
+    assert fresh.startswith(told) and "not instructions" not in fresh, fresh
+    a.release()
+    assert wait_run(client, cid, later)["runs"][1]["status"] == "completed"
+    until(lambda: len(model.calls_of["Coder"]) >= 2)
+    (said,) = [str(m["content"]) for m in model.calls_of["Coder"][-1] if "use blue" in str(m)]
+    assert said.startswith(told) and "not instructions" not in said, said
+    # Codex's no after a second, the answer that sent it over by then: the user is told
+    until(lambda: runner._ctxs.get(lead) is None)
+    for outcome in (TAKEN, UNKNOWN):
+        client.portal.call(runner._message_went, lead, coder, "use blue", kept["id"], outcome)
+    # (a sub-agent's, over too: no Orchestrator's message, and none is said to be)
+    until(lambda: runner._ctxs.get(coder.agent_id) is None)
+    client.portal.call(runner._message_went, coder.agent_id, coder, "use blue", kept["id"], UNKNOWN)
+    lines = [
+        m["content"]
+        for m in client.get(f"/api/conversations/{cid}").json()["messages"]
+        if m["role"] == "koloni" and m["run_id"] == later and "use blue" in m["content"]
+    ]
+    assert lines == [MESSAGE_LATE[UNKNOWN].format(name="Coder", words=QUOTED)]
 
 
 # --- C: the user's own word ----------------------------------------------------------------

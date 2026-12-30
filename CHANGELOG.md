@@ -53,6 +53,8 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Agents**: work an agent was sent back to at the very moment it had finished is no longer lost. KOLONİ had put its worktree away while it worked.
+- **Agents**: when you write while a Native agent works on after its answer ended, the new answer can pass your words on to it. Before, it was told there was no such agent. The agent reads them as the Orchestrator's instruction, and where both answers have an agent of one name, the name means the new answer's, also while the older one waits for an answer to its question: that one is named with its id. Where the agent's CLI takes no message at that moment, the answer is told that it is at work ([docs](docs/use/talk-while-agents-work.md#messages-between-agents-reply-leave-now)).
 - **Agents**: when the Orchestrator opens agent after agent for the same task and each fails the same way, KOLONİ counts it, tells the Orchestrator and shows it on its box, as for any repeated failure. Before, each agent's name made it look like a new failure ([docs](docs/agents/step-limits.md)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](docs/agents/roles.md#the-roles)).
@@ -85,6 +87,7 @@ How to write an entry (every release looks the same):
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](docs/knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 - **Chat**: the card of a plan that a newer plan replaced says so and asks nothing more. Before, it stood there as "This plan was not decided", with **Reject** ([docs](docs/use/plan-first.md#while-the-card-waits)).
+- **Browser**: an agent that presses a button by its words presses the button itself. Where the button stood in a paragraph as wide as the page, the press went to the paragraph's middle and missed it, and a Tester could report a fault the page did not have.
 - **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
 
 ### Removed

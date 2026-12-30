@@ -253,6 +253,8 @@ def test_an_answer_over_is_woken_for_the_question_and_answers_it(make_client, pr
     # (KOLONİ's note of it is in the answer it woke, its first: the page heads that answer "after
     # Coder's question" - `woken.ts`)
     (note,) = [m for m in snap["messages"] if (m["question"] or {}).get("part") == "asked"]
+    # (named by its id: that answer may have a Coder of its own)
+    assert f"message_agent to Coder #{note['question']['asker_id'][:6]}:" in note["content"]
     woke = next(r for r in snap["runs"] if r["id"] == note["run_id"])
     read = [m for m in snap["messages"] if m["run_id"] == woke["id"] and m["role"] == "agent"]
     assert woke["woken"] and read[0]["id"] == note["id"], (snap["runs"], read)

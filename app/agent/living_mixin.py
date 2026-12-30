@@ -434,8 +434,15 @@ class LivingMixin:
         an answer - not one you or KOLONİ
         stopped, nor one of a turn its limit or its canary stopped (`_over`)."""
         if child_id in self._given_back and (known := self._ctxs.get(child_id)) is not None:
+
+            def still_over() -> None:  # (else gone on with since: its worktree is at work again)
+                with self._factory() as session:
+                    if session.get_one(Agent, child_id).status not in AGENT_TERMINAL:
+                        raise asyncio.InvalidStateError
+
             with contextlib.suppress(Exception):
-                await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known))
+                still_over()
+                await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known, still_over))
         stopped = self._stopped_one.pop(child_id, None)
         self._ended_living(ctx.run_id, child_id, ctx.cid)
         if stopped is None and ctx.run_id not in self._over:
