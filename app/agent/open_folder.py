@@ -122,6 +122,8 @@ def _found(runner: "AgentRunner", path: str) -> _Found:
         raise ValueError(f"{path!r} is not opened: {why}")
     there = os.path.lexists(named)
     if there:
+        # shortcut: macOS leaves the letters as written (`SHOP` for `Shop`): asked about all the
+        # same, but a project of its own; fcntl.F_GETPATH when somebody meets it.
         root = folder_to_open(named)
     else:
         parent = Path(named).parent
