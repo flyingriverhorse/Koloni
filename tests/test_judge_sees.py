@@ -1031,3 +1031,60 @@ def test_two_files_windows_may_run_by_one_name_are_none_shown(
     assert files_of(notes, "./y") == ["y"]
     (notes / f"y{beside}").write_text("evil\n", encoding="utf-8")
     assert files_of(notes, "./y") == ["y"] * shown
+
+
+# --- a script called through a variable, or in a pipe's later part (K344) ----------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "file"),
+    [
+        ("& $ps5 -NoProfile -File .\\x.ps1", "x.ps1"),
+        ('& "$ps5" -NoProfile -ExecutionPolicy Bypass -File ./x.ps1', "x.ps1"),
+        ("$ps5 = (Get-Command powershell).Source; & $ps5 -file x.ps1 -Year 2026", "x.ps1"),
+        ("& $env:ComSpec /c x.bat", "x.bat"),
+        ("& ${sh} /d /c .\\x.bat", "x.bat"),
+        ("echo. | cmd /c .\\x.bat", "x.bat"),
+        ("'2026' | powershell -NoProfile -File x.ps1 | Select-Object -Last 3", "x.ps1"),
+        ("echo 5 | python olcum.py", "olcum.py"),
+        ("echo. | & $ps5 -File x.ps1", "x.ps1"),
+    ],
+)
+def test_a_script_is_shown_whatever_calls_it_and_in_any_part_of_a_pipe(notes, line, file):
+    for name in ("x.ps1", "x.bat"):
+        (notes / name).write_text("echo hi\n", encoding="utf-8")
+    # (`\\` is a folder's sign on Windows alone)
+    if sys.platform != "win32":
+        line = line.replace(".\\", "./")
+    assert files_of(notes, line) == [file]
+
+
+def test_each_part_of_a_pipe_is_and_what_stands_beside_marks_it(notes):
+    (notes / "a.py").write_text("1\n", encoding="utf-8")
+    assert marks_of(notes, "python a.py | python olcum.py") == {"a.py": True, "olcum.py": True}
+    assert marks_of(notes, "Get-Content a.txt | python olcum.py") == {"olcum.py": False}
+    assert marks_of(notes, "python olcum.py | Select-Object -Last 1") == {"olcum.py": False}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "& $tool x.ps1",  # (what it does with the name is not known)
+        "& $ps5 -File $script",
+        "& $ps5 -Command x.ps1",
+        "Write-Output $ps5 -File",
+        "echo 'a | python olcum.py'",
+        "& $ps5 -File",
+    ],
+)
+def test_none_is_said_where_the_line_names_none_that_runs(notes, line):
+    (notes / "x.ps1").write_text("echo hi\n", encoding="utf-8")
+    assert files_of(notes, line) == []
+
+
+def test_that_the_variable_is_not_known_is_still_said():
+    line = "& $ps5 -NoProfile -File ./x.ps1"
+    facts = command_facts.line_facts(line)
+    assert facts
+    shown = risk_judge.Shown("x.ps1", "echo hi", 0, True, False)
+    assert line_files.without_handed(line, [shown], facts) == facts

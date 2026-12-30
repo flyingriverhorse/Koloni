@@ -325,6 +325,11 @@ _ELSEWHERE = re.compile(
 )
 # What may stand before a program on its part of the line: variables set for it, `time`, `env`.
 _BEFORE = re.compile(r"\s*(?:(?:(?:time|env)|\w+=(?:[^\s'\"]|'[^']*'|\"[^\"]*\")*)\s+)+")
+# A program by a variable that is handed a script as PowerShell or cmd is (`& $ps5 -File x.ps1`,
+# `& $c /c x.bat`): which program it is is not known, the file it is handed is.
+_BY_VARIABLE = re.compile(
+    r"""(?i)^\s*(?:&\s*)?(?:"\$\{?[\w:]+\}?"|\$\{?[\w:]+\}?)(?=\s(?:[^'"]*\s)?(-file|/[ck])\s)"""
+)
 # A part that is git's alone: it moves no shell, whatever it says (`git commit -m 'cd x'`).
 _GITS = re.compile(r"\s*git\s[^|(){}`]*")
 # A part that goes on over its line's end: sh's `\` there, a pipe that begins the next line.
@@ -333,10 +338,11 @@ _GOES_ON = re.compile(r"\\[\r\n]|[\r\n][ \t]*\|")
 
 def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:
     """The first MOST_SHOWN files a line's parts run as their programs (`_named_file`), in order and
-    each once: its part's words, the file, and whether anything KOLONİ does not know to only read
-    stands before it or beside it (it may be another by the time it runs: the judge is told) - a
-    part, a pipe's stage, a bracket or a backtick (in a command of several lines, on any: a
-    here-document's `$(...)` runs first), a variable or `time` before the program, what runs on
+    each once - in any stage of a pipe, and one handed to a program a variable names
+    (`_BY_VARIABLE`) -: its part's words, the file, and whether anything KOLONİ does not know to
+    only read stands before it or beside it (it may be another by the time it runs: the judge is
+    told) - a part, a pipe's stage, a bracket or a backtick (in a command of several lines, on any:
+    a here-document's `$(...)` runs first), a variable or `time` before the program, what runs on
     beside one sent behind (`x.sh & cp a x.sh`). None named like a secret. The look ends
     after a `cd` (`_ELSEWHERE`): which file a name is is not known there. One in the temporary
     folder too, by its variable or not (`temp_known`)."""
@@ -353,22 +359,31 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
     for at, (part, joined) in enumerate(
         zip(parts, [*commands._CHAIN.findall(line), ""], strict=True)
     ):
-        first, *stages = map(shown, part.split("|"))
+        stages = list(map(shown, part.split("|")))
         if not (whole := shown(part).strip()):
             continue
-        before = _BEFORE.match(first)
-        path = _named_file(root, first[before.end() :] if before else first, cwd, temp=True)[0]
-        beside = (
-            changed
-            or before is not None
-            or bool(re.search(r"[{}()`]", flat(whole, True)))
-            or any(not commands._filters(flat(stage, True)) for stage in stages)
-            or path is not None
-            and joined == "&"
-            and any(one.strip() and not only_reads(shown(one)) for one in parts[at + 1 :])
-        )
-        if path and not is_secret(_said(root, path)):
-            words, marked = found.get(path, (" ".join(first.split()), False))
+        odd = bool(re.search(r"[{}()`]", flat(whole, True)))
+        shapes = [commands._filters(flat(stage, True)) for stage in stages]
+        for on, stage in enumerate(stages):
+            before = _BEFORE.match(stage)
+            called = _BY_VARIABLE.sub(
+                lambda by: "powershell" if by[1][0] == "-" else "cmd",
+                stage[before.end() :] if before else stage,
+            )
+            path = _named_file(root, called, cwd, temp=True)[0]
+            if not path or is_secret(_said(root, path)):
+                continue
+            beside = (
+                changed
+                or odd
+                or before is not None
+                or not all(shapes[1:on] + shapes[on + 1 :])
+                or on > 0
+                and not only_reads(stages[0])
+                or joined == "&"
+                and any(one.strip() and not only_reads(shown(one)) for one in parts[at + 1 :])
+            )
+            words, marked = found.get(path, (" ".join(stage.split()), False))
             if path in found or len(found) < MOST_SHOWN:
                 found[path] = (words, marked or beside)
         reads = only_reads(whole)

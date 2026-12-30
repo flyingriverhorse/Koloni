@@ -35,7 +35,9 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   agent wrote it: one an agent wrote, one git has in the project, or that of your
   [measure](candidates.md). One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just
   that text in this answer. Any other, such as one that was downloaded, is not shown. On a line of several commands
-  the first three are shown, in whichever part they stand. One that another part may change, or run otherwise, is marked
+  the first three are shown, in whichever part they stand, a pipe's later one too (`echo. | cmd /c .\x.bat`). So is one
+  that a program is handed whose name stands in a variable (`& $ps5 -File .\x.ps1`); which program that is, KOLONİ says it
+  could not read. One that another part may change, or run otherwise, is marked
   so, and the judge weighs it: `tsc; node x.js`, `git switch dev; node x.js`, `CI=1 ./x.sh`. After a `cd` KOLONİ cannot
   tell which file runs, and shows none. It shows none either where two files may be the one (`.\y` with `y.cmd` and
   `y.bat`), or by a name a shell may read otherwise (``ev`il.py``, `x*.py`). Where only the first 4 KB are shown, the

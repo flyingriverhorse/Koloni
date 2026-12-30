@@ -24,6 +24,7 @@ How to write an entry (every release looks the same):
 - **Full auto's judge**: when an agent deletes a file its own program had just made in your project, the judge is told that no file of that name was there as the answer began to work. Before, it could refuse the line because the file "was there before", and a commit on the same line went with it ([docs](docs/use/permissions-judge.md#what-it-finds-risky)).
 - **Full auto's judge**: an agent whose line was refused is told to run the harmless parts of it on their own, such as the commit of finished work.
 - **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
+- **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](docs/use/permissions-judge.md#what-the-judge-is-shown)).
 
 ### Added
 
