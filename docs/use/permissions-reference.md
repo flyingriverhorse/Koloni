@@ -82,7 +82,7 @@ Native](#codexs-own-check): at Full auto it is only told them, and otherwise KOL
 | **The internet**, while web access is off on the Tools page, as far as the line's words show it | A script, an alias or an encoded line that reaches the internet inside |
 | **More than a look into KOLONİ's folders in `.koloni/`** ([below](#the-folders-koloni)), and any opening of the browser's profile | `ls`, `cat` or a search in `worktrees/` and `copies/`; the browser's `shots/` |
 | **Shutting this machine or your session down**: `shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock, sleep | `shutdown /a`, which cancels one |
-| **A stop that may stop KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id, by its own port, or by an id held in a variable | A stop by another port (`npx kill-port 3000`): that is judged |
+| **A stop that may stop KOLONİ**: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by its process id, by its own port, or by an id held in a variable | A stop by another port (`npx kill-port 3000`), or one in a script the line only writes or hands to a program (`p.kill()` in a `.mjs` file): those are judged. Not where a shell runs that script |
 
 These limits read a line's words: up to 16,000 characters, up to its first single command longer than 4,000, and, where
 its quoting cannot be read surely, up to its first quote. The judge is told what was not read. A port or a host name

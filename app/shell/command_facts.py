@@ -582,7 +582,8 @@ def limit(
     off) for a line that reaches the internet; more than a look at KOLONİ's own in `.koloni`
     (`own_data.reaches_shut`: its agents' working copies, their browser's profile); a stop
     that may stop KOLONİ itself (`_stops_koloni`, of the line past the code an interpreter is
-    handed - `child.kill()` there is the judge's to read); a reach of KOLONİ's own data folder, a
+    handed and the text it only writes, `own_data.without_written` - `child.kill()` there is the
+    judge's to read); a reach of KOLONİ's own data folder, a
     read too, inline code too (`own_data.reaches`: `root`, where the line works; `runtime`, this
     app's runtime root) - a change of KOLONİ's own code (`own_data.reaches_own`) and a reach of its
     own `port` (`own_port`)."""
@@ -596,10 +597,14 @@ def limit(
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
     if tool and (what := reaches_network(" ".join([line, *urls]))):
         return WEB_OFF.format(tool=tool, what=what)
-    shell = as_shell_splits(line)
     if own_data.reaches_shut(line, root, runtime):
         return KOLONI_REACH
-    plain = without_code(shell)
+    return _stops(own_data.without_written(line, root))
+
+
+def _stops(line: str) -> str:
+    """Which stop no word lifts a line holds: of the machine or session, of KOLONİ; "" for none."""
+    plain = without_code(as_shell_splits(line))
     if _SHUTS_DOWN.search(plain):
         return SHUTS_DOWN
     if _stops_own_pid(plain):
@@ -699,7 +704,14 @@ def limit_at(
     if long and own_port.reaches_port(command, port):
         return KOLONI_PORT.format(port=port)
     for window in _windows(command):
-        if why := limit(with_cwd(window, cwd), off, urls, root, runtime, port):
+        why = limit(with_cwd(window, cwd), off, urls, root, runtime, port)
+        # (a long text a file is handed may be cut in two: the stop is looked for past all of it)
+        if why in (SHUTS_DOWN, STOPS_KOLONI) and window != command:
+            whole = own_data.without_written(command, root)
+            if whole != command:
+                left = (_stops(with_cwd(one, cwd)) for one in _windows(whole))
+                why = next(filter(None, left), "")
+        if why:
             return why
     if root is None:
         return ""

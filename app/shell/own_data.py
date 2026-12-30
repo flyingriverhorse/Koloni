@@ -929,20 +929,68 @@ _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 # What may take up, in the same line, a text a part of it wrote (`_written_later`): a shell, a
 # group's or a substitution's output; what may stand before a program.
 _TAKES_UP = re.compile(
-    r"(?i)(?<![\w.-])(?:(?:ba|z|da|k)?sh|wsl|pwsh|powershell|cmd|eval|source|exec|xargs|alias)"
+    r"(?i)(?<![\w.-])(?:(?:ba|z|da|k|mk|c|tc|fi|a)?sh|busybox|wsl|pwsh|powershell|cmd|eval|source"
+    r"|exec|xargs|alias)"
     r"(?:\.exe)?(?![\w./-])|(?:^|[;&|\n])\s*\.\s"
 )
 _GROUPED = re.compile(r"[(){}`]|(?:^|[;&|\n])\s*(?:done|fi|esac)(?![\w-])")
 _LEADS = re.compile(r"\w+=.*|time|env|nohup|command|sudo|nice|timeout|\d+\w?|-\S+")
 
 
-def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, int]]:
+# A call with none in it, `$(mktemp -d)`; a file whose text another program hands to a shell.
+_CALL = re.compile(r"\$\((?!\()([^()`<>\n]*)\)")
+_RUN_BY_NAME = re.compile(r"(?i)(?:gnu)?makefile|.*\.mk|justfile|package\.json")
+
+
+def _without_calls(text: str, said: list[str]) -> str:
+    """`text` with each `$(...)` a variable of its length - which one is not known -, what the
+    calls run put in `said`: the quotes' readings follow none."""
+
+    def one(found: re.Match[str]) -> str:
+        said.append(found[1])
+        return "$" + "_" * (len(found[0]) - 1)
+
+    while (less := _CALL.sub(one, text)) != text:
+        text = less
+    return text
+
+
+def _runs_one(part: str, line: str, names: set[str]) -> bool:
+    """Whether a part of a line runs a file of `names`, or what is not known: a variable, unless
+    the line sets it once, to a plain word (`PY=.venv/bin/python; $PY t.py`)."""
+    led = next(itertools.dropwhile(_LEADS.fullmatch, _words(part.strip())), "").strip("'\"")
+    if found := re.fullmatch(r"\$(\w+)", led):
+        name = found[1]
+        plain = re.findall(rf"(?:^|[;&\n])\s*{name}=([\w.:/-]+)(?=\s*(?:[;&\n]|$))", line)
+        if len(plain) != 1 or len(re.findall(rf"(?<![$\w]){name}(?!\w)", line)) != 1:
+            return True
+        led = plain[0]
+    base = re.split(r"[\\/]", led)[-1]
+    return "$" in base or base in names - {""}
+
+
+def without_written(line: str, root: Path | None) -> str:
+    """A line without the here-documents' bodies that are only text, for the looks for a stop: one
+    a file or a message keeps, one an interpreter is handed (`p.kill()` in it is the judge's to
+    read, as in `node -e`). A body that a shell runs, or may later in the line, or that KOLONİ
+    does not read surely stays (`_written_later`).
+    shortcut: a here-string with a `'` in it (`Set-Content x.mjs @'...'@`) is read as before: sh
+    and PowerShell end its quotes at other places; tell the look which shell runs it if met."""
+    own = _from_own(line, root) if root else line
+    spans = _written_later(own, [], every=True)
+    return _blanked(own, spans) if spans else line
+
+
+def _written_later(
+    line: str, bodies: list[tuple[int, int]], every: bool = False
+) -> list[tuple[int, int]]:
     """Where the here-documents stand that a later part of their line writes as text: `mkdir -p t &&
     cat > t/a.js <<'EOF'` (one that begins its line: `bodies`, found already). It is a
     file's content, as a file tool's is; what then runs the file is another matter (the judge is
-    shown this line whole). None where KOLONİ does not follow the line's quotes, or where the line
-    may take the text up itself: a shell in it (`_TAKES_UP`), a group (`_GROUPED`), the file run by
-    its path."""
+    shown this line whole). `every`: one that begins its line, one a message keeps and one an
+    interpreter is handed too (`without_written`). None where KOLONİ does not follow the line's
+    quotes, or where the line may take the text up itself: a shell in it (`_TAKES_UP`), a group
+    (`_GROUPED`), the file run by its path (`_runs_one`)."""
     spans: list[tuple[int, int]] = []
     names: set[str] = set()
     past = 0  # (a `<<` in another's body is that one's text)
@@ -950,32 +998,44 @@ def _written_later(line: str, bodies: list[tuple[int, int]]) -> list[tuple[int, 
         if at < past:
             continue
         past = end
-        read = _blanked(head, [mark])  # (the quotes' readings follow no `<<`)
+        read = _without_calls(_blanked(head, [mark]), [])  # (nor do they follow a `<<`)
         bare = re.sub(r"\d?>&\d|&>", lambda found: "_" * len(found[0]), hidden(read))
         joins = [(0, 0), *(join.span() for join in re.finditer(r"&&|\|\||;", bare))]
         first = max(after for _before, after in joins if after <= mark[0])
         last = min((before for before, _after in joins if before > mark[0]), default=len(head))
         words = _words(read[first:last].strip())
+        keeps = words[:1] in (["cat"], ["tee"]) and first
+        fed = False
+        if every:
+            leads = list(itertools.takewhile(_LEADS.fullmatch, words))
+            led = " ".join(words[len(leads) :][:1]).strip("'\"")
+            keeps = _KEEPS_TEXT.match(read, first)
+            # (after a lead's option, the word may be its value: `env -u python csh`)
+            fed = not any(lead.startswith("-") for lead in leads) and bool(
+                re.fullmatch(f"(?i){_INTERPRETER}", led)
+            )
         if (
-            words[:1] in (["cat"], ["tee"])
-            and first
+            (keeps or fed)
             and followed(read)
-            and not re.search(r"[|&()`]|\\$", bare[first:last])
+            # (an interpreter's output is not the text: what stands after its `<<` is `rest`'s)
+            and not re.search(r"[|&()`]|\\$", bare[first : mark[0] if fed else last])
             and (quoted or not _RUNS_IN.search(line[start:end]))
         ):
             spans.append((start, end))
-            names |= {re.split(r"[\\/>]", word.strip("'\""))[-1] for word in words[1:]}
+            if not fed:  # (a text an interpreter is handed is in no file)
+                names |= {re.split(r"[\\/>]", word.strip("'\""))[-1] for word in words[1:]}
     rest, past = "", 0
     for start, end in sorted([*bodies, *spans]):
         rest, past = rest + line[past:start], max(past, end)
     rest = (rest + line[past:]).replace("<<", "  ")
-    if not followed(rest) or _TAKES_UP.search(rest) or _GROUPED.search(QUOTED.sub("", rest)):
+    if _TAKES_UP.search(rest) or every and any(map(_RUN_BY_NAME.fullmatch, names)):
         return []
-    for part in _PARTS.split(rest):
-        led = itertools.dropwhile(_LEADS.fullmatch, _words(part.strip()))
-        if re.split(r"[\\/]", next(led, "").strip("'\""))[-1] in names - {""}:
-            return []
-    return spans
+    said: list[str] = []
+    plain = _without_calls(rest, said)
+    if not followed(plain) or _GROUPED.search(QUOTED.sub("", plain)):
+        return []
+    parts = [part for one in (plain, *said) for part in _PARTS.split(one)]
+    return [] if any(_runs_one(part, rest, names) for part in parts) else spans
 
 
 # A `cd` to a full path that begins a line; a redirection that writes no file.
