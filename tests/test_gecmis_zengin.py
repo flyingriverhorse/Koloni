@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 
 from app.agent import TRIMMED, _compacted, _in_words, _Record, _theirs
 from app.checked import ledger
-from app.db.models import Agent, Command, Compare, FileChange, Run, ToolCall
+from app.db.models import Agent, Command, FileChange, ToolCall
 from app.judge import injection
 from app.llm.model_client import StepResult
 from app.shell.commands import RECALL_HINT, recallable
@@ -429,20 +429,6 @@ def test_recall_output_gives_nothing_of_another_topic(make_client, wait_run, pro
         headers=OWN,
     )
     (asked,) = recall_in(wait_run(client, cid, posted.json()["run"]["id"]))
-    assert asked["result"] == UNKNOWN
-
-
-def test_recall_output_gives_nothing_of_a_comparison_side_not_chosen(
-    make_client, wait_run, project_dir
-):
-    client, model, cid, side = commanded(make_client, wait_run, project_dir)
-    with client.app.state.session_factory() as session:  # (the turn as a side never chosen)
-        compare = Compare(conversation_id=cid, sides=[])
-        session.add(compare)
-        session.flush()
-        session.get_one(Run, session.get_one(ToolCall, side).run_id).compare_id = compare.id
-        session.commit()
-    (asked,) = recall_in(wait_run(client, cid, again(client, model, cid, side)))
     assert asked["result"] == UNKNOWN
 
 

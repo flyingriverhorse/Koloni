@@ -33,7 +33,6 @@ test('why a model was picked is its opener’s own words; with none, only what t
 test('what became of a job: its changes where they were asked for, else how it ended', () => {
   expect(endOf(job({ taken: 'applied' }))).toEqual(['taken in', 'good'])
   expect(endOf(job({ taken: 'rejected' }))).toEqual(['turned down', 'bad'])
-  expect(endOf(job({ taken: 'pending' }))).toEqual(['waits for you', 'plain'])
   expect(endOf(job({ status: 'failed' }))[1]).toBe('bad')
   expect(endOf(job({ status: 'cancelled', stopped_by_koloni: true }))).toEqual(['stopped by KOLONİ', 'bad'])
 })

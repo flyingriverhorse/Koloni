@@ -76,14 +76,6 @@ test('each copy says how it stands in words, and how it gets back to the project
         provider_name: 'Codex',
         copy: { state: 'own', on_branch: 'koloni/coder-1' },
       }),
-      agent('r', 'completed', {
-        id: 'docs',
-        parent_agent_id: 'lead',
-        name: 'Docs writer',
-        role_name: 'Writer',
-        depth: 1,
-        copy: { state: 'own' },
-      }),
       agent('r', 'failed', {
         id: 'tester',
         parent_agent_id: 'lead',
@@ -98,7 +90,7 @@ test('each copy says how it stands in words, and how it gets back to the project
       fileChange('c2', 'r', { agent_id: 'coder', path: 'a.ts', status: 'in_copy' }),
       fileChange('c3', 'r', { agent_id: 'coder', path: 'b.ts', status: 'in_copy' }),
     ],
-    merges: [merge('pending'), merge('interrupted', { id: 'k', agent_id: 'tester', kept_in: 'C:/kept' })],
+    merges: [merge('interrupted', { id: 'k', agent_id: 'tester', kept_in: 'C:/kept' })],
   })
   const rows = gitRows(git(), state)
   expect(rows.map(r => [r.section, r.what, r.state, r.small, r.act?.label])).toEqual([
@@ -108,13 +100,6 @@ test('each copy says how it stands in words, and how it gets back to the project
       'working',
       '2 files so far · works on branch koloni/coder-1 (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
       'See changes',
-    ],
-    [
-      'copies',
-      'Docs writer',
-      'finished, waits for you',
-      'works in its own copy · goes into main when you take it in',
-      'Take in…',
     ],
     ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only once it is taken in', 'Look'],
   ])
@@ -251,7 +236,7 @@ test('B-186: the top bar reads git again as a change reaches the project after i
   const state = convState({
     runs: [run('r', 'completed')],
     fileChanges: [fileChange('f1', 'r', { status: 'proposed' })],
-    merges: [merge('pending')],
+    merges: [merge('kept', { kept_in: 'C:/kept' })],
   })
   useApp.setState({ conv: state })
   render(<GitOf projectId="p" />)
@@ -588,7 +573,11 @@ test('the picker by keyboard: typing filters, the arrows move, Enter switches; E
 test('K-dallar: a Take in card says its copy was made on another branch than the project is on now', () => {
   const card = () =>
     render(
-      <MergeCard merge={merge('pending', { agent_id: 'coder', files: [] })} name="Coder" onDecide={async () => {}} />,
+      <MergeCard
+        merge={merge('kept', { kept_in: 'C:/kept', agent_id: 'coder', files: [] })}
+        name="Coder"
+        onDecide={async () => {}}
+      />,
     )
   useApp.setState({
     conv: convState({ agents: [agent('r', 'completed', { id: 'coder', copy: { state: 'own', branch: 'main' } })] }),
@@ -706,7 +695,7 @@ test('where the work is, on the page’s Branches: yours, the agents’ copies o
   useApp.setState({
     conv: convState({
       agents: [agent('r', 'completed', { id: 'docs', name: 'Docs writer', copy: { state: 'own' } })],
-      merges: [merge('pending')],
+      merges: [merge('kept', { kept_in: 'C:/kept' })],
     }),
   })
   useScm.setState({ page: 'branches' })
@@ -719,7 +708,7 @@ test('where the work is, on the page’s Branches: yours, the agents’ copies o
   const card = (name: string) => within(screen.getByRole('region', { name }))
   await screen.findByRole('region', { name: 'Your branches' })
   expect(card('Agents’ copies').getByText('Docs writer')).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Agents’ copies' })).toHaveTextContent('finished, waits for you')
+  expect(screen.getByRole('region', { name: 'Agents’ copies' })).toHaveTextContent('kept')
   expect(screen.getByRole('region', { name: 'Said, not seen in git' })).toHaveTextContent(
     'Coder said it made the branch gone',
   )

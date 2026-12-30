@@ -31,13 +31,12 @@ const answer: Decision = {
   what: 'Answered a question for you',
   quote: 'Which database for the tests?',
   answer: 'SQLite',
-  options: ['Postgres'],
   why: 'they make one in a temp folder',
   conversation_id: 'c1',
   chat: 'Fix login',
   link: { kind: 'question', id: 'q1' },
   undo: 'none',
-  undo_reason: 'the agent that asked is still at work',
+  undo_reason: null,
   seen: false,
 }
 const ran: Decision = {
@@ -258,7 +257,7 @@ function server() {
   return calls
 }
 
-test('OK on a row not seen: to the server, then the log is read again - a question’s row has no Change while its agent works (k-soru-2)', async () => {
+test('OK on a row not seen: to the server, then the log is read again - a question’s row has no Change (k-soru-2)', async () => {
   const calls = server()
   const unseenCommand = { ...ran, id: 'command:k2', link: { kind: 'command' as const, id: 'k2' } }
   const { onLoad } = view({ rows: [answer, unseenCommand], judge_fine: 0 })
@@ -270,7 +269,7 @@ test('OK on a row not seen: to the server, then the log is read again - a questi
   expect(within(card).getAllByRole('button')[0]).toHaveFocus()
   await opened(card)
   expect(within(card).queryByRole('button', { name: /Change/ })).toBeNull()
-  expect(card).toHaveTextContent("Can't be undone: the agent that asked is still at work")
+  expect(card).not.toHaveTextContent("Can't be undone")
   await userEvent.click(within(command).getByRole('button', { name: 'OK' }))
   // (each OK reads the project's board again too: the chat's line's count, K1)
   await vi.waitFor(() => expect(calls().filter(([url]) => url === '/api/board')).toHaveLength(2))
@@ -282,33 +281,6 @@ test('OK on a row not seen: to the server, then the log is read again - a questi
   await opened(command)
   expect(command).toHaveTextContent("Can't be undone: it ran")
   expect(within(command).queryByRole('button', { name: /Change/ })).toBeNull()
-})
-
-test('an answer whose agent finished: Change and redo, what it costs, to the project’s decision', async () => {
-  const calls = server()
-  useApp.setState({ projectId: 'p1' })
-  const finished: Decision = { ...answer, undo: 'change_and_redo' }
-  const gone: Decision = { ...answer, id: 'answer:q2', undo: 'none', undo_reason: 'its work was taken in' }
-  const { onLoad } = view({ rows: [finished, gone], judge_fine: 0 })
-  const [row, taken] = within(await screen.findByRole('list', { name: 'Decisions, newest first' })).getAllByRole(
-    'listitem',
-  )
-  await opened(row)
-  await opened(taken)
-  expect(within(row).queryByRole('button', { name: 'Change → Postgres' })).toBeNull()
-  expect(row).toHaveTextContent('starts a new answer')
-  expect(row).not.toHaveTextContent('$')
-  await userEvent.click(within(row).getByRole('button', { name: 'Change and redo → Postgres' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('Its chat started a new answer')
-  expect(calls()).toEqual([['/api/projects/p1/decisions/q1/redo', 'POST', JSON.stringify({ answer: 'Postgres' })]])
-  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
-  // (with no project open, to the chats with none)
-  act(() => useApp.setState({ projectId: null }))
-  await userEvent.click(within(row).getByRole('button', { name: 'Change and redo → Postgres' }))
-  expect(calls().at(-1)?.[0]).toBe('/api/decisions/q1/redo')
-  // (its work taken in: no button, and why)
-  expect(within(taken).queryByRole('button', { name: /Change/ })).toBeNull()
-  expect(taken).toHaveTextContent("Can't be undone: its work was taken in")
 })
 
 test('a row of the open chat tells its store at once, as the chat’s own box did', async () => {
@@ -567,15 +539,14 @@ test('a later reading that fails says so and takes nothing away: what you typed 
   expect(within(row).getByLabelText('What you decide instead')).toHaveValue('Use Postgres')
 })
 
-test('Change that became Change and redo under the press - its agent finished - does nothing, and it is said', async () => {
+test('Change that turned the other way under the press does nothing, and it is said', async () => {
   const calls = server()
-  useApp.setState({ projectId: 'p1' })
-  const log = (undo: Decision['undo']) => ({ rows: [{ ...answer, undo }], judge_fine: 0, more: false })
-  const { rerender } = render(<Decisions log={log('change')} error={null} onDone={() => {}} />)
+  const log = (said: string) => ({ rows: [{ ...task, answer: said }], judge_fine: 0, more: false })
+  const { rerender } = render(<Decisions log={log('Add')} error={null} onDone={() => {}} />)
   await opened(screen.getByRole('listitem'))
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Change → Postgres' }))
-  rerender(<Decisions log={log('change_and_redo')} error={null} onDone={() => {}} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Change and redo → Postgres' }))
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Change → Reject' }))
+  rerender(<Decisions log={log('Reject')} error={null} onDone={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Change → Add' }))
   expect(screen.getByRole('alert')).toHaveTextContent('The list changed while you were pressing: nothing was done.')
   expect(calls()).toEqual([])
 })

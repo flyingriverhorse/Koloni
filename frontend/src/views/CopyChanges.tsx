@@ -33,9 +33,6 @@ export function CopyFile({ agentId, path, stamp }: { agentId: string; path: stri
   )
 }
 
-/** The way to a copy's card from Changes, by the group it is in: the card takes it in or throws it away. */
-const TO_ITS_CARD: Record<string, string> = { 'Waits for you': 'Take in…', Kept: 'Look' }
-
 /** An agent's working copy as its work goes on (slice 70): each file it changed so far, from what it was, with its diff. */
 export function CopyChanges({ agentId, stamp, group }: { agentId: string; stamp: string; group?: string }) {
   const copy = useWorkingCopy(agentId, stamp)
@@ -44,18 +41,17 @@ export function CopyChanges({ agentId, stamp, group }: { agentId: string; stamp:
   if (copy === null)
     return <p className="view-empty muted">Its working copy is not there any more: its work is over.</p>
   if (copy.files.length === 0) return <p className="view-empty muted">Nothing changed in its working copy yet.</p>
-  const card = group && TO_ITS_CARD[group]
   return (
     <div ref={body.measure} className="changes-body">
-      {card && (
+      {group === 'Kept' && (
         <p className="view-where">
           <button
             type="button"
-            className={`btn btn-small${group === 'Kept' ? '' : ' btn-primary'}`}
+            className="btn btn-small"
             title="Its card, in the agent's window: Take in or Discard there"
             onClick={() => useApp.getState().select(`agent:${agentId}`)}
           >
-            {card}
+            Look
           </button>
         </p>
       )}

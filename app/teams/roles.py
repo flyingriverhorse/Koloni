@@ -79,6 +79,17 @@ ALL_TOOLS = (
     "remember",
     "recall",
 )
+# What a role can do, by the tools that let it: the sides of its cell on the Agents page
+# (frontend/src/agents/sides.ts, kept alike by tests/test_role_sides.py), its "use a screen" in two.
+SIDES = (
+    ("read files", READ),
+    ("change files", WRITE),
+    ("run commands", ("run_command",)),
+    ("use the web", WEB),
+    ("open pages", BROWSER),
+    ("use the computer", COMPUTER),
+    ("open agents", ("spawn_agent",)),
+)
 # KOLONİ's own tools the user may switch off on the Tools page, every one it shows: no agent is
 # then given it, whatever its role lists - as if every role's tile were unticked (`_lead_tools`,
 # `_caps`), and one switched off in the middle of an answer is offered and run no more (`_offered`,
@@ -170,9 +181,8 @@ NOTEBOOK = ("post_note", "read_notes")
 MEMORY = ("remember", "recall")
 LEAD = "Lead"
 # What a built-in role bears after its name where a role of the user's own had that name first
-# (migration 0174) - `builtin_name` reads it back.
-BUILT_IN = " (built-in)"
-_BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where that was taken too)
+# (migration 0174) - `builtin_name` reads it back: "(built-in 2)" where that was taken too.
+_BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")
 # A checking role's next look, after what it found was mended (the Orchestrator goes round).
 AGAIN = (
     "Asked to look again, try first what you found, then what the mending may have broken, and "
@@ -375,7 +385,7 @@ def on_record_as(name: str) -> str:
 
 def check_name(name: object, keep: str = "") -> str:
     """A role name with tidy spacing; raises ValueError saying what is wrong with it. A name
-    ending as a built-in's does beside another role's (`BUILT_IN`, "(built-in 2)") is KOLONİ's
+    ending as a built-in's does beside another role's ("(built-in)", "(built-in 2)") is KOLONİ's
     own - refused, but for `keep`: the name the role already has."""
     if not isinstance(name, str) or not " ".join(name.split()):
         raise ValueError("name is empty")
@@ -474,7 +484,7 @@ def list_roles(session: Session) -> list[Role]:
 
 def builtin_name(role: Role) -> str:
     """A role's name as KOLONİ's own list knows it (`BUILTIN_ROLES`).
-    A built-in's name loses the `BUILT_IN` it bears where a role of the user's own has its name."""
+    A built-in's loses the "(built-in)" it bears where a role of the user's own has its name."""
     return _BUILT_IN.sub("", role.name) if role.builtin else role.name
 
 
@@ -490,6 +500,22 @@ def effective_tools(role_tools: Iterable[str], parent_tools: Iterable[str] | Non
 def can_change_things(tools: Iterable[str]) -> bool:
     """Whether an agent with these tools can alter files or run commands."""
     return any(tool in tools for tool in CHANGES)
+
+
+def can_do(tools: Iterable[str], caps: Iterable[str] = ALL_TOOLS) -> str:
+    """What an agent of a role with `tools` can do, of what any may be given now (`caps`), as the
+    Agents page says it (`SIDES`): what it cannot, where that is only one or two."""
+    given = {*tools} & {*caps}
+    has = {
+        words: len(given & {*side}) / len(side)
+        for words, side in SIDES
+        if side is not COMPUTER or computer.supported()
+    }
+    cannot = [words for words, part in has.items() if not part]
+    can = [words if part == 1 else f"{words} (in part)" for words, part in has.items() if part]
+    if {*has.values()} <= {0, 1} and len(cannot) < 3:
+        return f"cannot {', '.join(cannot)}" if cannot else "can do everything"
+    return f"can only {', '.join(can) or 'talk'}"
 
 
 def typed_said(typed: str, pasted: list) -> str:
@@ -534,7 +560,7 @@ def seed_builtin_roles(session: Session) -> None:
     also a role of the user's own whose name reads as a built-in one's (`name_key`: a role is
     opened by its name, `find_role`): then that built-in is not added."""
     rows = session.execute(select(Role.name, Role.builtin)).all()
-    # (a built-in that bears BUILT_IN is there too: never added again beside it)
+    # (a built-in that bears "(built-in)" is there too: never added again beside it)
     builtins = {name_key(_BUILT_IN.sub("", name)) for name, builtin in rows if builtin}
     existing = builtins | {name_key(name) for name, _builtin in rows}
     for name, spec in BUILTIN_ROLES.items():

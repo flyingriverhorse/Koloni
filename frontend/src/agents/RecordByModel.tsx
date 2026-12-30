@@ -29,7 +29,6 @@ const Middle = ({ name, value, say }: { name: string; value: number | null; say:
 )
 
 function OneModel({ row }: { row: RecordRow }) {
-  const compared = row.compared.chosen + row.compared.not_chosen
   return (
     <section>
       <h3>{where(row)}</h3>
@@ -51,9 +50,6 @@ function OneModel({ row }: { row: RecordRow }) {
           <Middle name="Written" value={row.output_tokens} say={round} />
           <Line name="Changes taken / rejected">
             {row.changes.taken} / {row.changes.rejected}
-          </Line>
-          <Line name="Chosen in comparisons" missing={compared ? undefined : 'in none'}>
-            {row.compared.chosen} of {compared}
           </Line>
           {/* K-model-puan: jobs done with nothing turned down; turned down as a whole; the middle cost as Usage prices it. */}
           <Line name="Taken in">{row.taken_in}</Line>

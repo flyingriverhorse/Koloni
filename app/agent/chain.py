@@ -1,7 +1,7 @@
 """A message's chain, and what of KOLONİ is still at work.
 
 A chain is the turn of the user's own message - or of their click with no words of theirs, an
-approved plan's work or Change and redo's (`Run.users_click`) - and the answers its agents'
+approved plan's work (`Run.users_click`) - and the answers its agents'
 reports wake (`Run.woken`, `Run.woken_by`): a limit on a message (the tokens it may use) and what
 the message said (the roles it names, whether its turns have take_in) count for all of them.
 Never the user's own word for a push: that stays the turn's own (`Run.by_user`,
@@ -19,11 +19,11 @@ from app.teams.roles import title_of
 
 def chain_of(session: Session, run_id: str) -> list[str]:
     """The turns a turn counts with, its head first: for the turn of the user's own message
-    (`Run.by_user`) or click (`Run.users_click`: an approved plan's work, Change and redo's),
+    (`Run.by_user`) or click (`Run.users_click`: an approved plan's work),
     itself and the answers its agents' reports woke (`Run.woken_by`, followed back to it, however
     many wakes deep); for a woken answer, the chain of the turn that woke it - by who woke it,
     never by where it stands in the chat (Send now making it the user's keeps it there). Any other
-    turn - a To-do task's, a job's, Fix it, a comparison -, a woken one whose waking turn is not
+    turn - a To-do task's, a job's, Fix it -, a woken one whose waking turn is not
     found, neither the user's own nor their click's or of another chat, or a turn not found: itself
     alone. Always holds `run_id`; never another chat's turn."""
     answers = answers_of(session, run_id)
@@ -61,7 +61,7 @@ def plan_work(session: Session, run_id: str) -> bool:
 def work_message(session: Session, run_id: str) -> str | None:
     """The message an approved plan's work started with, where a turn counts with one: its chain's
     head is the user's click (`Run.users_click`) whose message KOLONİ wrote as one
-    (`approved_work`) - not Change and redo's click, nor any message that only reads like it. From
+    (`approved_work`) - not any message that only reads like it. From
     the run, never from a model's words (k-canli-2a review: take_in's `said` could claim it)."""
     head = session.get(Run, chain_of(session, run_id)[0])
     if head is None or not head.users_click:
@@ -186,10 +186,8 @@ def branch_held(
                 .join(Agent, Agent.id == Merge.agent_id)
                 .where(
                     Merge.run_id.in_(runs),
-                    or_(
-                        Merge.status == "pending",
-                        and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-                    ),
+                    Merge.status == "interrupted",
+                    Merge.kept_in.is_not(None),
                 )
                 .order_by(Merge.created_at.desc())
             ).tuples()
@@ -199,12 +197,11 @@ def branch_held(
     )
     if merge:
         whose = title_of(merge[1].name or merge[1].role_name)
-        held = "finished work waits" if merge[0].status == "pending" else "work is kept in its copy"
         # (Take in finishes only a card with a file ready to take; one whose files are all to be
         # copied by hand is finished by Discard alone.)
         ready = any(one.get("state") == "ready" for one in merge[0].files or [])
         act = (
             "Take in or Discard it first" if ready else "copy what you want from it, or Discard it"
         )
-        return whose, f"{whose}'s {held} — {act}"
+        return whose, f"{whose}'s work is kept in its copy — {act}"
     return None

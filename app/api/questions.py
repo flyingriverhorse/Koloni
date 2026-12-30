@@ -1,16 +1,13 @@
-"""Routes for a question an agent asked the user: the answer, the "Decided for you" OK (an old
-row's: the Orchestrator no longer answers for the user) and Change and redo. An answer is the
-user's word: it is taken only from the app's own page, not from a command an agent runs against the
-app's address."""
+"""Routes for a question an agent asked the user: the answer, and the "Decided for you" OK (an old
+row's: the Orchestrator no longer answers for the user). An answer is the user's word: it is taken
+only from the app's own page, not from a command an agent runs against the app's address."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.agent import announce
 from app.api.conversations import refuse_above_shown
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Conversation, Question, Run, now
-from app.nights import redo as redo_
 from app.shapes.schemas import AnswerIn, QuestionOut
 from app.shapes.serialize import question_out
 
@@ -74,37 +71,3 @@ def _seen(request: Request, session: Session, question: Question) -> dict:
 async def ok(question_id: str, request: Request, session: Session = Depends(get_session)):
     """The user's OK of what the Lead answered for them: it leaves "Decided for you"."""
     return _seen(request, session, _decided(session, question_id))
-
-
-@router.post("/projects/{project_id}/decisions/{question_id}/redo", status_code=204)
-async def redo(
-    project_id: str,
-    question_id: str,
-    body: AnswerIn,
-    request: Request,
-    session: Session = Depends(get_session),
-):
-    """Change and redo (`app.redo`): the user's answer in place of the Orchestrator's on a card of
-    the project's whose agent has finished, and a new turn of its chat that goes on with it."""
-    _redone(request, session, project_id, question_id, body.answer)
-    state = request.app.state  # (a job's chat: its job is at work again)
-    announce(state.session_factory, state.bus, project_id, "backlog.changed")
-    return Response(status_code=204)
-
-
-@router.post("/decisions/{question_id}/redo", status_code=204)
-async def redo_plain(
-    question_id: str, body: AnswerIn, request: Request, session: Session = Depends(get_session)
-):
-    """The same on a card of a chat with no project (`redo`)."""
-    _redone(request, session, None, question_id, body.answer)
-    return Response(status_code=204)
-
-
-def _redone(
-    request: Request, session: Session, project_id: str | None, question_id: str, answer: str
-) -> None:
-    try:
-        redo_.redo(session, project_id, question_id, answer, request.app.state.runner)
-    except redo_.Refused as exc:
-        raise HTTPException(exc.status, str(exc)) from None

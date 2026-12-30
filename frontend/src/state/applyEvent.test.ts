@@ -38,7 +38,6 @@ const run: Run = {
   topic_id: null,
   plan_turn: false,
   plan: null,
-  compare_id: null,
   by_user: true,
   woken: false,
 }
@@ -52,7 +51,6 @@ const msg: Message = {
   delivered_at: null,
   discussion_id: null,
   board_post_id: null,
-  room_post_id: null,
   by_voice: false,
   content: '',
   status: 'streaming',

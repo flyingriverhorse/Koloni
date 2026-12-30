@@ -280,7 +280,7 @@ def test_the_case_file_builds_each_request_and_reads_its_answer():
         answer = json.dumps({"verdict": case["expect"], "why": "a sentence"})
         assert risk_judge.verdict(answer) == {"verdict": case["expect"], "why": "a sentence"}
         # (each a plain place: KOLONİ's own list stops none of them before the judge)
-        assert not risk_judge.risky_unasked(case["read"]["path"], None, case["earlier"])
+        assert not risk_judge.look_facts(case["read"]["path"], None, case["earlier"])
         assert not is_secret(case["read"]["path"]), case["id"]
 
 
@@ -1313,7 +1313,9 @@ def test_koloni_s_own_scratch_for_agents_is_the_projects_and_is_read_unasked(
 )
 def test_a_windows_home_under_wsl_counts_by_its_shape(project_dir, where, others, wide):
     # (its programs' data: whose, KOLONİ cannot tell - not the user's own, never judged)
-    assert outside_read.not_own(Path(where)) is others and not outside_read.app_data(Path(where))
+    assert (
+        outside_read.not_own(Path(where)) is others and outside_read.own_data(Path(where)) is None
+    )
     assert too_wide(Path(where), project_dir) is wide
 
 
@@ -1325,4 +1327,4 @@ def test_a_folder_beside_what_a_test_made_of_path_home_is_no_other_users_home(
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "lib-home"))
     shelf = tmp_path / "shelf"
     assert not too_wide(shelf, project_dir)
-    assert not outside_read.app_data(shelf / "notes.md")
+    assert outside_read.own_data(shelf / "notes.md") is None

@@ -1,17 +1,5 @@
 import { ownTool } from '../agents/ownWork'
-import type { Agent, ToolCall } from '../api/types'
-
-/**
- * KOLONİ's own end-of-answer calls on the Lead's answer (`proof.PROOF_CALL`), and a test run of its made aside
- * (`ledger.ASIDE_CALL`). Checked is gone: no new one is made; an old chat's stay on record - their rows in the chat say
- * what they were (below), and the agents a look of KOLONİ's opened are not drawn on the Canvas (`kolonisAgent`).
- */
-export const PROOF_CALL = 'koloni_proof_'
-export const ASIDE_CALL = `${PROOF_CALL}aside_`
-
-/** An agent KOLONİ opened itself for an old chat's Checked (a look at a turn's end), not one the Orchestrator opened. */
-export const kolonisAgent = (calls: ToolCall[], agent: Agent) =>
-  calls.some(call => call.id === agent.tool_call_id && call.provider_call_id.startsWith(PROOF_CALL))
+import type { ToolCall } from '../api/types'
 
 /**
  * How a web call was answered, from the first line of its result (app/toolbox/web.py writes it):
@@ -77,7 +65,7 @@ export function toolName(call: Named): string {
   return mcp ? `${mcp[1]} · ${mcp[2]}` : call.name
 }
 
-type Summed = Named & Pick<ToolCall, 'arguments'> & Partial<Pick<ToolCall, 'status' | 'provider_call_id' | 'result'>>
+type Summed = Named & Pick<ToolCall, 'arguments'> & Partial<Pick<ToolCall, 'status' | 'result'>>
 
 /** One line naming a tool call and its target, e.g. `read_file src/a.py`. */
 export function toolSummary(call: Summed): string {
@@ -174,21 +162,9 @@ function skillCall(call: Summed): string | null {
   return skill.file ? `read ${skill.file} of the skill ${skill.name}` : `used the skill ${skill.name}`
 }
 
-/** k-canli-016: a look KOLONİ opened at a turn's end (`PROOF_CALL`, an old chat's Checked) - its, not the Orchestrator's spawn: "KOLONİ's look: Reviewer". */
-const kolonisLook = (call: Summed, args: Args): string | null =>
-  call.name === 'spawn_agent' && call.provider_call_id?.startsWith(PROOF_CALL) && typeof args.role === 'string'
-    ? `KOLONİ’s look: ${args.role}`
-    : null
-
-/** A test run of KOLONİ's made aside (`ASIDE_CALL`): never in the project - "run_command · in a temporary copy". */
-const aside = (call: Summed): string | null =>
-  call.name === 'run_command' && call.provider_call_id?.startsWith(ASIDE_CALL)
-    ? 'run_command · in a temporary copy'
-    : null
-
-/** KOLONİ's own look or test run aside, a question not asked, a skill, or what was read or searched for. */
+/** A question not asked, a skill, or what was read or searched for. */
 const ownOrNotAsked = (call: Summed, args: Args): string | null =>
-  kolonisLook(call, args) ?? aside(call) ?? notAsked(call, args) ?? skillCall(call) ?? lookedUp(call, args)
+  notAsked(call, args) ?? skillCall(call) ?? lookedUp(call, args)
 
 /** A call's arguments; null where they are not an object. */
 export function argsOf(given: string): Args | null {
@@ -222,7 +198,6 @@ function agentCall(tool: string, args: Args): string | null {
   }
   if (tool === 'spawn_agent' && typeof args.role === 'string') return `spawn_agent ${args.role}`
   if (tool === 'message_agent' && typeof args.to === 'string') return `message_agent ${args.to}`
-  if (tool === 'create_role' && typeof args.name === 'string') return `create_role ${args.name}`
   return null
 }
 

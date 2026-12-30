@@ -26,7 +26,6 @@ from tests.conftest import Gate, scaled
 from tests.test_branch_snapshot import has_object, held_at_first_click, needs_merge_base, porcelain
 from tests.test_chat_flow import text
 from tests.test_dal_takim import PR, on_branch, pr_run, pushed_main, run
-from tests.test_parallel import until
 from tests.test_spawn import step
 from tests.test_take_in_scenarios import LONG, card, edit, needs_git
 
@@ -872,20 +871,6 @@ def copy_like(root):
         )
 
     return own
-
-
-def pr_card(client, cid):
-    """The pull request's card, once it waits with a note."""
-    return until(
-        client,
-        cid,
-        lambda s: (
-            s["merges"]
-            and s["merges"][0]["status"] == "pending"
-            and ((s["merges"][0].get("branch") or {}).get("note"))
-        ),
-        timeout=LONG,
-    )["merges"][0]
 
 
 def stashed(repo):

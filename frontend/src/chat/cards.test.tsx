@@ -20,9 +20,8 @@ const merge = (over: Partial<Merge> = {}): Merge => ({
   id: 'm',
   run_id: 'r',
   agent_id: 'coder',
-  status: 'pending',
-  kept_in: null,
-  check: null,
+  status: 'kept',
+  kept_in: 'C:/koloni/kept',
   commit: null,
   created_at: '2026-11-07T10:00:00Z',
   decided_at: null,
@@ -131,10 +130,12 @@ test('an agent’s own question that starts like KOLONİ’s Ready for you card 
 test('a copy’s card says Take in, as the recipe’s card and the counts do; Discard stays: it deletes the copy', async () => {
   const onDecide = vi.fn(async () => {})
   render(<MergeCard merge={merge()} name="Coder" onDecide={onDecide} />)
-  expect(screen.getByText("Take in Coder's work? · 1 file")).toHaveClass('cmd-approval-kicker')
+  expect(
+    screen.getByText("Coder's changes did not reach the project — take in what it had changed? · 1 file"),
+  ).toHaveClass('cmd-approval-kicker')
   expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument()
-  // (what the copy holds and what Discard deletes stays in sight)
-  expect(folded(/made these in a working copy of its own/)).toBeNull()
+  // (where the copy is and what Discard deletes stays in sight)
+  expect(folded(/Its working copy is kept in/)).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {})
   expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()

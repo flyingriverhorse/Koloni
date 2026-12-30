@@ -214,4 +214,3 @@ COMPUTER_SCHEMAS = [
         ["program"],
     ),
 ]
-COMPUTER_TOOLS = tuple(schema["function"]["name"] for schema in COMPUTER_SCHEMAS)

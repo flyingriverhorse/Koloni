@@ -87,19 +87,13 @@ def test_those_of_a_chat_with_no_project_are_read_and_seen_too(make_client, wait
     found = unseen()
     assert {kind: row[:2] for kind, row in found.items()} == {
         "noted": (cid, "change"),
-        "answer": (cid, "change_and_redo"),
+        "answer": (cid, "none"),
     }
     assert client.post(f"/api/decisions/{found['noted'][2]}/ok").status_code == 204
-    of_project = f"/api/projects/{pid}/decisions/{found['answer'][2]}/redo"
-    assert client.post(of_project, json={"answer": "b"}).status_code == 404
-    again = client.post(f"/api/decisions/{found['answer'][2]}/redo", json={"answer": "b"})
-    assert again.status_code == 204, again.text
-    newest = client.get(f"/api/conversations/{cid}").json()["runs"][-1]["id"]
-    assert wait_run(client, cid, newest)["runs"][-1]["status"] == "completed"
-    assert "the user changed your answer" in str(model.calls[-1])
+    assert client.post(f"/api/questions/{found['answer'][2]}/ok").status_code == 200
     assert unseen() == {}
     rows = client.get("/api/decisions").json()["rows"]
-    assert [row["kind"] for row in rows] == ["noted"]  # (it stays; the answer is the user's now)
+    assert {row["kind"] for row in rows} == {"noted", "answer"}  # (they stay, seen)
 
 
 def test_the_orchestrator_of_a_chat_with_no_folder_notes_its_decision_too(make_client, wait_run):

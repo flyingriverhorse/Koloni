@@ -104,10 +104,7 @@ def _script_shown(skill: Skill, script: str) -> tuple[str, str, int] | None:
 
 
 # Told, with each one's name and line, to an agent that has skills...
-SKILLS_PROMPT = (
-    f"{skills.LISTED}. Before work of a kind on this list, read that skill whole with use_skill "
-    "and follow it; leave the others alone."
-)
+SKILLS_PROMPT = f"{skills.LISTED}. {skills.FIRST.format(how='use_skill')}"
 # ...and to one that is not offered use_skill (a model that takes no tools, a CLI with none of
 # KOLONİ's): its answer says which it lacked, and the Orchestrator can put that text in a task.
 SKILLS_SHUT = (

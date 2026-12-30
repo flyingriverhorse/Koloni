@@ -7,7 +7,6 @@ command_output and stop_command, and the turn's shared notebook (post_note; read
 
 import asyncio
 import contextlib
-import logging
 import os
 import re
 from collections.abc import Collection, Sequence
@@ -152,9 +151,6 @@ def _named(name: str) -> str:
     reads like orders."""
     name = " ".join(name.split())[:80]
     return "a sub-agent" if injection.scan(name) else name
-
-
-log = logging.getLogger(__name__)
 
 
 class TalkMixin:
@@ -342,6 +338,7 @@ class TalkMixin:
             others,
             earlier,
             show and "show" not in off,
+            self._caps(ctx),
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = lead_questions.offered(ctx, schemas)  # (a sub-agent's ask_user)

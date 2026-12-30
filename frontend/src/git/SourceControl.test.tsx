@@ -803,7 +803,7 @@ describe('Branches', () => {
 
   it.each([
     ['a branch’s files', 'Look at its files', () => expect(useApp.getState().filesRef).toBe('refs/heads/feature')],
-    ['an agent’s copy', /^Take in…/, () => expect(useApp.getState().selectedNodeId).toBe('agent:docs')],
+    ['an agent’s copy', /^Look Docs/, () => expect(useApp.getState().selectedNodeId).toBe('agent:docs')],
   ])(
     'opens %s on the canvas: the page asked away, the window closed first where it would lie over it',
     async (_, name, opened) => {
@@ -817,9 +817,9 @@ describe('Branches', () => {
                 id: 'g',
                 run_id: 'r',
                 agent_id: 'docs',
-                status: 'pending',
+                status: 'kept',
                 files: [],
-                kept_in: null,
+                kept_in: 'C:/koloni/kept',
                 created_at: '2026-11-28T00:00:00Z',
                 decided_at: null,
               },

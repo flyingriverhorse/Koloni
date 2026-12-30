@@ -20,7 +20,7 @@ from app.judge.risk_judge import as_seen
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
 from app.shell.command_runner import _gate_open
-from app.shell.commands import harm_class, harms
+from app.shell.commands import harms
 from tests.conftest import scaled
 from tests.fakes import Script
 from tests.keyed import OWN
@@ -268,20 +268,8 @@ def test_what_the_review_found_of_koloni_and_what_it_stands_on_is_a_code_limit(l
         "rm -rf src && powershell -enc ZQBjAGgAbwA=",
     ],
 )
-def test_the_reviews_lines_are_asked_at_every_level_your_words_never_let_them(line):
-    # (the ratchet's class, `harm_class`, kept as it was: these are "always")
-    assert harm_class(line, False) == "always"
-
-
-def test_the_check_of_your_words_reads_harm_as_before_and_never_a_force_push():
-    # (K3 leaves the check's own classes - `harm_class` - as they were, but for a git remote's
-    # branches overwritten or deleted: asked at every level since 0.1.10, whatever was said)
-    assert harm_class('bash -c "rm -rf build"', False) == "always"
-    assert harm_class("git checkout -- .", False) == "always"
-    assert harm_class("rm -rf src", False) == "soft"
-    for line in ("git push --force origin main", "git push origin +main", "git push -d o x"):
-        assert harm_class(line, False) == "always", line
-    assert harm_class("git push origin main", False) == "soft"
+def test_the_reviews_lines_are_harms(line):
+    assert harms(line, False)
 
 
 def test_the_judges_fine_holds_only_while_what_it_named_is_as_it_was(tmp_path):
@@ -576,7 +564,7 @@ def test_a_change_of_folder_a_short_name_or_another_part_is_judged_whatever_a_ru
     ],
 )
 def test_round_twos_lines_are_code_limits(line, why):
-    assert harm_class(line, False) == "always"
+    assert harms(line, False)
     assert (not limit(line) and SWEEP in gate(line)) if why == SWEEP else limit(line) == why
 
 
