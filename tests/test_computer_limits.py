@@ -283,7 +283,7 @@ def test_mail_a_command_opened_is_sent_only_past_the_judge(
 
 
 ALL = "every console KOLONİ sees in that window was started by what an agent of this chat opened"
-SOME = f"not {ALL}"
+SOME = "also holds a console no agent of this chat opened"
 
 
 @pytest.mark.parametrize("beside", [False, True])
@@ -314,6 +314,7 @@ def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_clos
     assert [one[1] for one in calls(snap)] == ["succeeded"] * 3
     *before, close = prompts(held)
     assert (SOME in close) is beside and (f'{ALL}: ["app.bat"]' in close) is not beside
+    assert ("the user's own" in close) is beside
     assert not any(ALL in one for one in before)
 
 

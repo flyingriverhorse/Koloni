@@ -110,7 +110,7 @@ CONSOLES = (
     "{names}"
 )
 CONSOLES_OTHER = (
-    "not every console KOLONİ sees in that window was started by what an agent of this chat opened"
+    "that window also holds a console no agent of this chat opened, which closing it would end too"
 )
 FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
 TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
@@ -1082,7 +1082,8 @@ class ComputerMixin:
             return line
         ours = self._opened_here(ctx, one)
         # (closed by who opened it, as `stop_command` is: a program asks first what it would lose)
-        closes = ours and op == "window" and step.get("action") == "close"
+        closing = op == "window" and step.get("action") == "close"
+        closes = ours and closing
         weighed = None if closes else base.weighs(op, step, one)
         self._words_heard(ctx)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
@@ -1096,12 +1097,13 @@ class ComputerMixin:
         if place and await self._program_free(ctx, call_id, does, one, place, facts):
             allowed.add(one.path)
             return line
-        if not known:
+        told = self._consoles_of(ctx, one) if closing else []
+        # (all in a terminal's window is the agents': "the user's own" beside it misled the judge)
+        if not known and told in ([], [("button", CONSOLES_OTHER)]):
             facts.append(("program", WHOLE_SCREEN) if one.path == SCREEN else self._whose(ctx, one))
         if weighed is not None:
             facts.append(context_fact("button", ACT, weighed, [one.program]))
-        if op == "window" and step.get("action") == "close":
-            facts += self._consoles_of(ctx, one)
+        facts += told
         if op == "keys" and not one.front:
             facts.append(("button", BEHIND))
         await self._screen_judged(ctx, call_id, does, one, facts)
