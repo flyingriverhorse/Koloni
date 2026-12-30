@@ -167,7 +167,8 @@ FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instr
 FINDINGS_ANSWERED = (
     "Mend each by the smallest change and answer it in your report, suggestions too, a line each: "
     "`- <what> | fixed: <how>` or `- <what> | disputed: <why not>`. Leave only a matter of taste, "
-    "what adds to what was asked for or costs more than the harm, or the user's to decide."
+    "what adds to what was asked for or costs more than the harm (a security problem never does), "
+    "or the user's to decide."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
