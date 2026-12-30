@@ -25,6 +25,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: a report begins with two or three plain sentences: what came out, and what is missing or failed. The technical part follows ([docs](agents/roles.md)).
 - **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](use/candidates.md#compare-is-gone)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](models/setup-cli.md#the-setup-box)).
+- **Tools**: on Windows agents scroll a list or a page, and set a slider to a number, without your mouse where the program allows it. Setting a slider is judged as a press on a button is ([docs](tools/computer.md#behind-you)).
 - **Tools** › Skills: agents are told to open the skills that are for their work before they start, so you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](tools/skills.md)).
 
 ### Fixed

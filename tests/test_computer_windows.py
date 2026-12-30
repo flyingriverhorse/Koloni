@@ -554,7 +554,12 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
     """A mail program as Windows' reading gives it: (kind, name, left, top, right, bottom)."""
 
     def item(kind, name, *at, **more):
-        about = {"value": "", "invoke": False, "focus": False, "over": False, **more}
+        about = {"value": "", "invoke": False, "focus": False, "over": False, "number": (0,) * 3}
+        about |= more
+        said = {
+            30045: about["value"],
+            **dict(zip((30047, 30049, 30050), about["number"], strict=True)),
+        }
         return types.SimpleNamespace(
             over=about["over"],
             CachedControlType=kind,
@@ -565,7 +570,7 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
             CachedBoundingRectangle=types.SimpleNamespace(
                 **dict(zip(("left", "top", "right", "bottom"), at, strict=True))
             ),
-            GetCachedPropertyValue=lambda number: about["value" if number == 30045 else "invoke"],
+            GetCachedPropertyValue=lambda number: said.get(number, about["invoke"]),
         )
 
     button, row, text, pane, whole = 50000, 50007, 50020, 50033, (0, 0, 900, 600)
@@ -593,6 +598,11 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
         item(text, "Mail", 400, 40, 500, 60),
         item(50030, "", 300, 40, 900, 600),
         item(pane, "", 300, 40, 900, 600, focus=True),
+        item(50015, "Size", 0, 600, 90, 610, number=(12.5, 0.0, 1500000.0)),
+        item(50015, "Sound", 0, 610, 90, 620, value="40 %", number=(0.4, 0.0, 1.0)),
+        item(50016, "Copies", 0, 620, 90, 630, value="2"),
+        item(50015, "Odd", 0, 630, 90, 640, number=(None, 0.0, "9")),
+        item(50015, "Endless", 0, 640, 90, 650, number=(float("nan"), 0.0, 9.0)),
     ]
     machine = windows.Windows(lambda _event: None)
     monkeypatch.setattr(machine.reader, "all", lambda _window: shown)
@@ -615,6 +625,11 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
         'text "This cannot be undone"',
         'document ""',
         'pane "", has the keyboard',
+        'slider "Size", at 12.5 from 0 to 1500000',
+        'slider "Sound" holds "40 %", at 0.4 from 0 to 1',
+        'spinner "Copies" holds "2"',
+        'slider "Odd"',
+        'slider "Endless"',
     ]
     # (a number is still the element of its line)
     assert [one.CachedName for one in machine.elements[1][4:6]] == ["Flag", "Are you free at noon"]

@@ -177,7 +177,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Computer',
     label: 'Write',
     line: 'into a field',
-    hint: 'write text into a field of a window; what goes into a terminal is held to what a command is',
+    hint: 'write text into a field of a window, or set a slider; what goes into a terminal is held to what a command is',
   },
   {
     name: 'computer_keys',
@@ -191,7 +191,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Computer',
     label: 'Scroll',
     line: 'up and down',
-    hint: 'turn the mouse wheel in a window',
+    hint: 'scroll a list or a page in a window',
   },
   {
     name: 'computer_window',
