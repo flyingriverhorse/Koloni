@@ -259,6 +259,8 @@ agent's changes into your folder. Nothing is staged or committed, and what you s
   (`chmod`) you gave one of them since stays.
 - **If you committed meanwhile**, Undo still works in your folder. Your commit keeps the changes, and the card says so.
 - **The branch stays** while the work is in like this, for Undo. Delete it with git when you no longer want that.
+- **When the Orchestrator commits it**, it counts as that chat's own work, with the Orchestrator's edits on top of it too. Lines
+  of yours in the same file still count as yours, and KOLONİ says so if they go into the commit.
 - **The next agent** begins from your folder with that work in it. An agent that began earlier and changed the same file is
   refused, and its card says whose work is there.
 - **If KOLONİ is closed half way through**, the next start gives your files back. If you saved one of them meanwhile, all stay

@@ -8,16 +8,23 @@ from types import SimpleNamespace
 import pytest
 
 from app import git as app_git
-from app.agent import on_top
+from app.agent import on_top, waiting
 from app.agent.merge import prune_commit_sides
 from app.agent.on_top import REPLACED
-from app.agent.take_in_texts import TOP_CANNOT, TOP_IN, TOP_MAY
+from app.agent.take_in_texts import (
+    STAGED_NOT_YOURS,
+    STAGED_OWN_FIRST,
+    TOP_CANNOT,
+    TOP_IN,
+    TOP_MAY,
+)
 from tests.conftest import scaled
 from tests.test_chat_flow import text, until
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import branches, changes, snap_of, worktrees
 from tests.test_take_in_scenarios import (
+    LINES,
     ORIGIN,
     edit,
     git,
@@ -595,3 +602,123 @@ def test_a_start_leaves_what_another_koloni_is_looking_at(tmp_path):
     os.utime(old, (0, 0))
     prune_commit_sides(tmp_path, SimpleNamespace(get=lambda *_: None))
     assert [one.name for one in (tmp_path / "put-in").iterdir()] == ["top-now"]
+
+
+# --- whose it is then (30 December 2026, live twice in one job): the chat's own ------------------
+
+
+def git_step(id, **args):
+    return step(call("git", args, id))
+
+
+def commits_said(client, cid, folder, head):
+    """KOLONİ's line under an answer that began at `head`, by what is recorded."""
+    factory = client.app.state.runner._factory
+    return waiting.commits_not_yours(factory, cid, folder, head, set())
+
+
+@pytest.mark.parametrize(("autocrlf", "ends"), [("false", "lf"), ("true", "lf"), ("true", "crlf")])
+def test_what_was_put_in_is_the_chats_own_alone_and_with_its_edit_on_top(
+    make_client, wait_run, project_dir, autocrlf, ends
+):
+    # (live: "the commit 125134d also holds uncommitted changes KOLONİ has no record of the
+    # Orchestrator making" - of its own Coder's work, which KOLONİ had put there)
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    repository(project_dir)
+    git(project_dir, "config", "core.autocrlf", autocrlf)
+    head = git(project_dir, "rev-parse", "HEAD")
+
+    async def begins(_on_delta):  # (its line ends as an editor, or git's checkout, left them)
+        held = LINES if ends == "lf" else LINES.replace("\n", "\r\n")
+        (project_dir / "lines.txt").write_bytes(held.encode())
+        return step(call("spawn_agent", {"role": "Coder", "task": "two"}, "s"))
+
+    lead = [
+        begins,
+        take("uncommitted", id="t"),
+        step(edit("five", "FIVE-lead", "e5")),
+        git_step("g1", action="stage", paths=["lines.txt", "new.txt"]),
+        git_step("g2", action="commit", message="Two and five"),
+        text("done"),
+    ]
+    coder = [step(edit("two", "TWO-agent"), write("new.txt", "new\n", "w")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    snap = wait_run(client, cid, run_id, timeout=3 * LONG)
+    told = {one: result_of(model_of(client), one) for one in ("t", "g1", "g2")}
+    assert told["t"].startswith("PUT IN"), told
+    assert told["g1"] == "Staged 2: lines.txt, new.txt", told
+    assert told["g2"].startswith("Committed ") and "\n" not in told["g2"], told
+    assert "have no record" not in told["g2"] and "git reset" not in told["g2"], told
+    assert commits_said(client, cid, project_dir, head) is None
+    assert not [one["content"] for one in snap["messages"] if one["role"] == "koloni"]
+    # (a line of the user's own after that is theirs)
+    meanwhile(project_dir, "seven", "SEVEN-user")
+    git(project_dir, "add", "lines.txt")
+    factory = client.app.state.runner._factory
+    assert waiting.not_yours(factory, cid, project_dir, ["lines.txt"]) == [("lines.txt", "theirs")]
+
+
+@pytest.mark.parametrize("when", ["before", "after"])
+def test_a_line_of_the_users_in_a_file_put_in_is_told_as_theirs(
+    make_client, wait_run, project_dir, when
+):
+    held = LINES.replace("seven", "SEVEN-old") if when == "before" else LINES
+    (project_dir / "lines.txt").write_bytes(held.encode())  # (`start` writes the user's over it)
+    repository(project_dir)
+    head = git(project_dir, "rev-parse", "HEAD")
+
+    async def stages(_on_delta):
+        if when == "after":
+            meanwhile(project_dir, "seven", "SEVEN-user")
+        return git_step("g1", action="stage", paths=["lines.txt"])
+
+    lead = [
+        step(call("spawn_agent", {"role": "Coder", "task": "two"}, "s")),
+        take("uncommitted", id="t"),
+        stages,
+        git_step("g2", action="unstage", paths=["lines.txt"]),
+        git_step("g3", action="stage", paths=["lines.txt"], own=True),
+        git_step("g4", action="commit", message="Two"),
+        text("done"),
+    ]
+    coder = [step(edit("two", "TWO-agent")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    wait_run(client, cid, run_id, timeout=3 * LONG)
+    told = {one: result_of(model_of(client), one) for one in ("t", "g1", "g3", "g4")}
+    assert told["t"].startswith("PUT IN"), told
+    mixed = STAGED_NOT_YOURS.format(files="lines.txt") + STAGED_OWN_FIRST.format(files="lines.txt")
+    assert told["g1"] == "Staged 1: lines.txt" + mixed, told
+    # (its own alone: the agent's line, not the user's)
+    assert told["g3"].startswith("Staged your own changes in lines.txt"), told
+    committed = git(project_dir, "show", "HEAD:lines.txt")
+    assert "TWO-agent" in committed and ("SEVEN-old" if when == "before" else "seven") in committed
+    # (all of it in a commit made otherwise: said)
+    git(project_dir, "reset", "-q", "--soft", head)
+    git(project_dir, "commit", "-qam", "All")
+    assert "lines.txt" in (commits_said(client, cid, project_dir, head) or "")
+
+
+def test_what_the_button_put_in_is_that_chats_alone_until_its_undo(
+    make_client, wait_run, project_dir
+):
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    repository(project_dir)
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = merges(snap)
+    factory = client.app.state.runner._factory
+    other = client.post(f"/api/projects/{_pid_of(client)}/conversations").json()["id"]
+    assert waiting.own_writes(factory, cid) == {}
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    git(project_dir, "add", "lines.txt")
+    assert waiting.not_yours(factory, cid, project_dir, ["lines.txt"]) == []
+    theirs = [("lines.txt", "theirs")]
+    assert waiting.not_yours(factory, other, project_dir, ["lines.txt"]) == theirs
+    git(project_dir, "reset", "-q")
+    assert press(client, merge, "undo").status_code == 200
+    assert waiting.own_writes(factory, cid) == {}
+    assert waiting.own_texts(factory, cid, "lines.txt") == []
+
+
+def _pid_of(client):
+    (project,) = client.get("/api/projects").json()
+    return project["id"]

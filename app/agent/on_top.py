@@ -4,6 +4,7 @@ the card is any branch card's, decided by the same step (`_merge_waiting`): its 
 with way uncommitted. And the Undo of work that was committed: git's revert of that commit."""
 
 import asyncio
+import json
 import logging
 import time
 from pathlib import Path
@@ -215,6 +216,9 @@ class OnTopMixin:
         with self._factory() as session:  # (the card as it waits now: what Undo makes of it again)
             merge = session.get_one(Merge, merge_id)
             was = {"was_in": merge.kept_in, "taken": merge.taken}
+        # (each file's digests before and after, as it was put in: whose it is - `waiting._put_in`)
+        record = json.loads((kept / git.RECORD).read_text("utf-8"))["files"]
+        was["put"] = [{key: one[key] for key in ("path", "was", "now")} for one in record]
         return {"state": PUT_IN, "message": "", "since": since, "notes": notes, **was}
 
     async def look_again(self: "AgentRunner", merge_id: str) -> None:
