@@ -865,9 +865,13 @@ def settled(
     return provider, first, f"{entry.name}'s {tier} model was taken: {first}."
 
 
+# (the line ends json leaves as they are)
+_LINE_ENDS = {ord(one): f"\\u{ord(one):04x}" for one in "\x85\u2028\u2029"}
+
+
 def quoted(text: str) -> str:
-    """The user's words as data: in quotes, so they cannot pass for KOLONİ's own."""
-    return json.dumps(text, ensure_ascii=False)
+    """The user's words as data: in quotes and on one line, so they cannot pass for KOLONİ's own."""
+    return json.dumps(text, ensure_ascii=False).translate(_LINE_ENDS)
 
 
 # Of what `models.md` says of a model: beside the user's notes, never in their place.
