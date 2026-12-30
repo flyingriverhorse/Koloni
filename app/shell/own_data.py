@@ -183,6 +183,11 @@ _END = r"(?![\w.-])"
 _WORD = re.compile(r"[^\s;&|()<>]+")
 # A brace's choices (`{data,x}`), as bash opens them.
 _BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
+# What an address' braces hold, one name too, and where curl writes each (`-o "#1"`); the most names
+# times places that are read: past it the file is taken for KOLONİ's own.
+_GLOB = re.compile(r"\{([^{}]*)\}")
+_GLOBBED = re.compile(r"#\d")
+MOST_GLOBBED = 2_000
 # A change of folder wherever it stands in a part (M3 of the security re-check): after `(` or `{`,
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
@@ -364,6 +369,16 @@ def _variable_held(text: str) -> bool:
     return bool(named and _HELD_WORD.search(text, named.end()))
 
 
+def _as_curl_names(line: str) -> str:
+    """A line with a curl in it, as curl names the files it writes: `-ofile` as `-o file`, each
+    `#1` as a brace of all the names in the line's braces."""
+    line = re.sub(r"(\s-[a-zA-Z]{0,9}?o)(?=[^\s=])", r"\1 ", line)
+    names = dict.fromkeys(re.sub(r"[\"']", "", ",".join(_GLOB.findall(line))).split(","))
+    many = len(names) * len(_GLOBBED.findall(line)) > MOST_GLOBBED
+    every = ".koloni/worktrees/x" if many else ",".join(names)
+    return _GLOBBED.sub(lambda _found: f"{{{every},}}", line) if any(names) else line
+
+
 def _places(
     line: str, root: Path | None, own: str, really: dict[str, str]
 ) -> Iterator[tuple[str, str, str, str | None]]:
@@ -377,7 +392,10 @@ def _places(
     is read whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read
     too - a quoted path with a space: `builtin cd "<root>"; cat data/*`. `really`: `_really`'s
     answers for this one line (links change: never kept longer); past MOST_HERES readings one is
-    yielded as (CUT, "", "", None), and the rest is read in the first MOST_HERES alone."""
+    yielded as (CUT, "", "", None), and the rest is read in the first MOST_HERES alone. The
+    files a curl writes are read as it names them (`_as_curl_names`)."""
+    if re.search(r"(?i)\bcurl\b", line):
+        line = _as_curl_names(line)
     read = as_shell_splits(line, keep=True)
     readings = (
         [read] if read != line else [line, QUOTED.sub(lambda f: f[0].translate(_MARKS), line)]
