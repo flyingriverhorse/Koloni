@@ -284,8 +284,6 @@ def test_the_lines_that_run_none_of_the_folders_code(project, line, none):
         ("python -m m", ["m.pyd"]),
         ("node y", ["y.js", "y.mjs"]),
         ("node y", ["y/index.js", "y/package.json"]),
-        # (sh takes the `\` out of a name, PowerShell reads a folder)
-        ("bash ev\\il.sh", ["ev/il.sh", "evil.sh"]),
     ],
 )
 def test_no_file_where_another_may_be_the_one_that_runs(project, line, names):
@@ -294,6 +292,16 @@ def test_no_file_where_another_may_be_the_one_that_runs(project, line, names):
         (root / name).parent.mkdir(exist_ok=True)
         (root / name).write_text("x\n", encoding="utf-8")
     assert _named_file(root, line, ".") == (None, False)
+
+
+def test_a_backslash_in_a_name_is_a_folder_on_windows_alone(project):
+    # (sh takes it out of the name everywhere; PowerShell on Windows reads a folder: either may run)
+    _factory, root, _wrote = project
+    (root / "ev").mkdir()
+    for name in ("ev/il.sh", "evil.sh"):
+        (root / name).write_text("x\n", encoding="utf-8")
+    one = (None, False) if sys.platform == "win32" else ((root / "evil.sh").resolve(), True)
+    assert _named_file(root, "bash ev\\il.sh", ".") == one
 
 
 @pytest.mark.parametrize(
