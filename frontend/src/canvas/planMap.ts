@@ -950,8 +950,6 @@ interface Round {
   /** What was measured of the project as it began, and as it ended. */
   before: Stood[]
   after: Stood[]
-  /** One was taken in it or in a round before it. */
-  changed: boolean
   /** One of it was taken - or none was, and it is over. */
   taken: boolean
   none: boolean
@@ -989,13 +987,12 @@ function roundOf(of: Reading, crew: Crew, i: number, was: Round | undefined): Ro
   const says = (all: string[]) => [plans, ...all, none && 'none taken'].filter(Boolean).join(' · ')
   const [note, whole] = [says(told(before).slice(0, 1)), says(told(before))]
   const after = taken ? stood(taken.tried, 'now') : before
-  return { round, before, after, changed: !!taken || !!goesOn?.changed, taken: !!taken, none, note, whole }
+  return { round, before, after, taken: !!taken, none, note, whole }
 }
 
-/** How the project stood before a round: what is kept with the ways of each is as it was before the first. A later one begins
- *  with the way that was taken last. */
+/** How the project stood before a round: as the server recorded it with its ways; with nothing on record yet, as the last
+ *  round left it. */
 function beforeOf(ways: Tried[], was: Round | undefined): Stood[] {
-  if (was?.changed) return was.after
   return ways.map(way => stood(way.tried, 'before')).find(all => all.length) ?? was?.after ?? []
 }
 

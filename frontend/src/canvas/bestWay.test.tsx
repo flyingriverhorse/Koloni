@@ -115,7 +115,7 @@ test('a later round is a frame of its own under the first, and begins with what 
   const merges = [
     taken('Coder', 'interrupted', measured(70, { before: 62 })),
     takenIn('Coder 2', 7, measured(74, { before: 62 })),
-    taken('Coder 3', 'interrupted', measured(85, { round: 2, before: 62 })),
+    taken('Coder 3', 'interrupted', measured(85, { round: 2, before: 74 })),
   ]
   const state = noPlan([way('Coder', 1, 5), way('Coder 2', 1, 6), worker('Mender', null, 8, 9), ...second], { merges })
   expect(read(state)).toEqual([
@@ -124,9 +124,6 @@ test('a later round is a frame of its own under the first, and begins with what 
     [2, 'Load: 74', 'Coder 3 85', 'Coder 4'],
   ])
   expect(mapOf(state).nodes.find(node => node.id === 'agent:w')!.data).toMatchObject({ job: '4 ways in 2 rounds' })
-  // What it left is not known where it was not measured: what was before the first is not the second's.
-  const blind = state.merges.map(card => (card.agent_id === 'Coder 2' ? takenIn('Coder 2', 7) : card))
-  expect(read({ ...state, merges: blind })[2][1]).toBe('')
   // The one taken goes on in the next answer, to mend: the same box, in its own round.
   const on = way('Coder 2 on', 20, undefined, {
     continues_id: 'Coder 2',
@@ -298,28 +295,36 @@ test('a way that goes on in the next answer is where its findings lead, also tho
   expect(found.map(one => one.ends)).toEqual([['agent:Tester', 'agent:Coder on']])
 })
 
-test('a later round begins with the way taken last, whatever is kept with its own ways', () => {
-  const id = (round: number, n: number) => `${round}-${n}`
-  /** Of each round two ways, by one name in all of them: what its first came to where that was taken; null: none was. */
-  const rounds = (...scores: (number | null | 'unmeasured')[]) =>
+test('a round begins as the server recorded it before its ways; with nothing recorded yet, as the last one left it', () => {
+  type Kept = [what: string, before: string | null, now: string | null]
+  /** Of each round two ways: what was measured of its first, and whether that was taken. */
+  const rounds = (...all: { kept: Kept[]; taken?: boolean }[]) =>
     noPlan(
-      scores.flatMap((_, i) =>
-        [1, 2].map(n =>
-          way(n === 1 ? 'Coder' : 'Coder 2', i * 10 + 1, i * 10 + 5, { id: id(i + 1, n), try_round: i + 1 }),
-        ),
+      all.flatMap((_, i) =>
+        [1, 2].map(n => way(`Coder ${n}`, i * 10 + 1, i * 10 + 5, { id: `${i + 1}-${n}`, try_round: i + 1 })),
       ),
       {
-        merges: scores.flatMap((score, i) => {
-          const tried = measured(score === 'unmeasured' ? null : (score ?? 95), { round: i + 1, before: 91 })
-          return score === null ? taken(id(i + 1, 1), 'interrupted', tried) : takenIn(id(i + 1, 1), i * 10 + 6, tried)
+        merges: all.map(({ kept, taken: isIn }, i) => {
+          const values = kept.map(([what, before, now]) => ({ what, before, now }))
+          const tried = { waits: true, tried: { values, round: i + 1, rounds: 3 } }
+          return isIn ? takenIn(`${i + 1}-1`, i * 10 + 6, tried) : taken(`${i + 1}-1`, 'interrupted', tried)
         }),
       },
     )
   const notes = (state: ConvState) => read(state).map(([, note]) => note)
-  expect(notes(rounds(82, 85, 88))).toEqual(['Load: 91', 'Load: 82', 'Load: 85'])
-  expect(notes(rounds(null, 85))).toEqual(['Load: 91 · none taken', 'Load: 91'])
-  expect(notes(rounds(82, null, 88))).toEqual(['Load: 91', 'Load: 82 · none taken', 'Load: 82'])
-  expect(notes(rounds('unmeasured', null, 88))).toEqual(['Load: 91', 'none taken', ''])
+  const first = { kept: [['Search time', '1.8 s', '0.2 s']] as Kept[], taken: true }
+  // Another thing is measured in the second: its own record, never the first's value over it.
+  const size: Kept = ['Page size', '91 KB', '80 KB']
+  expect(notes(rounds(first, { kept: [size], taken: true }))).toEqual(['Search time: 1.8 s', 'Page size: 91 KB'])
+  // The same thing again: the server has it as the way taken in left it.
+  const again: Kept = ['Search time', '0.2 s', '0.1 s']
+  expect(notes(rounds(first, { kept: [again] }))).toEqual(['Search time: 1.8 s', 'Search time: 0.2 s'])
+  // Nothing on record of the round: as the last one left it - or, of one that took none, as it found it.
+  expect(notes(rounds(first, { kept: [], taken: true }))[1]).toBe('Search time: 0.2 s')
+  expect(notes(rounds({ ...first, taken: false }, { kept: [], taken: true }))[1]).toBe('Search time: 1.8 s')
+  // What the way taken in came to is not known: neither is what the next began with.
+  const unread: Kept = ['Search time', '1.8 s', null]
+  expect(notes(rounds({ kept: [unread], taken: true }, { kept: [], taken: true }))).toEqual(['Search time: 1.8 s', ''])
 })
 
 test('a plan with a step for each round, and the same names in both: each frame under its own step, nothing twice', () => {
@@ -337,7 +342,7 @@ test('a plan with a step for each round, and the same names in both: each frame 
     merges: [
       takenIn('Coder-1', 15, measured(82, { before: 91 })),
       taken('Coder 2-1', 'interrupted', measured(80, { before: 91 })),
-      takenIn('Coder 2-2', 25, measured(85, { round: 2, before: 91 })),
+      takenIn('Coder 2-2', 25, measured(85, { round: 2, before: 82 })),
     ],
   })
   const map = mapOf(state)
