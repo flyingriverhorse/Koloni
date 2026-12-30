@@ -290,7 +290,7 @@ const arrowOf = (marker: string | undefined, data: LineData | undefined) =>
 const pointedAt = (title?: string) => (title ? { title, tabIndex: 0, role: 'note' } : {})
 
 /** How the findings a line carries stand, their mark before it: on it - beside it where it runs straight from one box to the next, so
- *  that it is seen (slice 84d). On a map on its own line (`points`), over no other's and no box. */
+ *  that it is seen (slice 84d). On a map, and on a way past a row, on its own line (`points`), over no other's. */
 function FindingsLabel({
   id,
   data,
@@ -300,10 +300,11 @@ function FindingsLabel({
   from,
   to,
 }: { id: string; data: LineData; points: Pt[]; from: Position; to: Position } & Pt) {
-  const { at, ref } = useChipAt<HTMLDivElement>(id, data.map ? points : undefined, { x, y }, 74)
+  const onIt = data.points || data.way
+  const { at, ref } = useChipAt<HTMLDivElement>(id, onIt ? points : undefined, { x, y }, 74)
   const across = from === Position.Left || from === Position.Right
   const beside = across ? '-50%, calc(-100% - 6px)' : '6px, -50%'
-  const by = data.points || data.way || from === to ? '-50%, -50%' : beside
+  const by = onIt || from === to ? '-50%, -50%' : beside
   return (
     <EdgeLabelRenderer>
       <div

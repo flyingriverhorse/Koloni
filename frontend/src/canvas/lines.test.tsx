@@ -219,6 +219,20 @@ test('talk and findings past the same rows run beside each other, their two labe
   expect(Math.abs(count[0] - findings[0]) > 60 || Math.abs(count[1] - findings[1]) > 24).toBe(true)
 })
 
+test('findings of one agent for two others: what each line says stands on it, clear of the other', async () => {
+  await drawScene({
+    ...scene(7, { w: ['s0'] }),
+    channelMessages: [said('s3', 's5', 'findings'), said('s3', 's6', 'findings'), said('s4', 's6', 'findings')],
+  })
+  const labels = Array.from(document.querySelectorAll<HTMLElement>('.edge-arc')).map(one =>
+    /translate\(([\d.-]+)px, ([\d.-]+)px\)$/.exec(one.style.transform)!.slice(1).map(Number),
+  )
+  expect(labels).toHaveLength(3)
+  for (const [i, a] of labels.entries())
+    for (const b of labels.slice(i + 1))
+      expect(Math.abs(a[0] - b[0]) >= 74 || Math.abs(a[1] - b[1]) >= 24, `${labels}`).toBe(true)
+})
+
 test('an answer several agents woke stands under all of them, whichever reported first', async () => {
   const drawn = await drawScene(scene(3, { w: ['s0', 's1', 's2'] }), {}, 300)
   const top = (id: string) => drawn.nodes.find(n => n.id === `agent:${id}`)!.y
