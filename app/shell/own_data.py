@@ -826,6 +826,12 @@ _TAKES_NO_FILE = re.compile(
     r"-[sSifLkvIgG]+|--(?:silent|show-error|include|fail|location|head|globoff|path-as-is|url)"
     r"|-(?i:uri)"
 )
+# (nor after an option's plain value; one that may be an option itself, were the first one a value
+# too, is none: `-A -w "-o"`)
+_VALUE_GIVEN = re.compile(
+    r"\s(?:-[sSifLkvIgG]*[Xdwom]|--(?:request|data|write-out|output|max-time))\s+"
+    r"(?:\"(?![-@])(?:[^\"$`%]|%\{)*\"|'(?![-@])(?:[^'%]|%\{)*'|[\w./][\w./=:-]*)\s+$"
+)
 # A statement that sets a variable: what is left without it is what it runs.
 _SETS = re.compile(rf"^\s*(?:\$\w+\s*=|\w+=(?:{_TEXT}|[\w./:]*)\s*$)")
 # What may take back what a statement prints: a block, a call; the last word.
@@ -878,8 +884,10 @@ def _address_set(line: str, one: str, before: str) -> str:
 
 def _asked(fetch: str, known: str) -> Iterator[tuple[int, int]]:
     """Where a fetch's own addresses (`known`) stand in it: before its first `|`, `&`, `<` or `>`,
-    and right after the fetch's name or an option that names no file (`_TAKES_NO_FILE`)."""
-    address = re.compile(rf"[\"'](?:{known})(?=[/?\"'])[^\s|<>]*")
+    and right after the fetch's name, an option that names no file (`_TAKES_NO_FILE`) or one with
+    its value (`_VALUE_GIVEN`: that is looked at itself). None with a `{` or `[`: curl may name the
+    files it writes by what they hold (`-o "#1"`)."""
+    address = re.compile(rf"[\"'](?:{known})(?=[/?\"'])[^\s|<>{{}}\[\]]*")
     # (a `<` or `>` in quotes ends it too: no more is let off)
     stage = fetch[: len(re.split(r"[|&<>]", hidden(fetch))[0])]
     for found in QUOTED.finditer(stage):
@@ -887,7 +895,8 @@ def _asked(fetch: str, known: str) -> Iterator[tuple[int, int]]:
         if not address.fullmatch(found[0]) or not (stage[start - 1] + stage[end:][:1]).isspace():
             continue
         before = stage[:start].split()[-1].strip("\"'")
-        if _FETCH.fullmatch(stage[:start].rstrip() + " ") or _TAKES_NO_FILE.fullmatch(before):
+        named = _FETCH.fullmatch(stage[:start].rstrip() + " ")
+        if named or _TAKES_NO_FILE.fullmatch(before) or _VALUE_GIVEN.search(stage[:start]):
             yield start, end
 
 

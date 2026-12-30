@@ -87,6 +87,12 @@ def in_copy(tmp_path, line):
         SH + 'curl -s -i -L "$b/../../../../people.json"',
         "b='http://localhost:3000'\necho '--- ../p.json'\ncurl -s \"$b/x\" && echo 'a ../b'",
         'curl -s "http://127.0.0.1:5000/get?name=../../../p.json"',
+        # (after an option with a plain value)
+        SH + 'curl -s -X POST "$b/get?name=../p.json"',
+        SH + 'curl -s -o out.txt "$b/get?name=../p.json"',
+        SH + 'curl -s -o /dev/null -w "%{http_code}" "$b/get?name=../p.json"',
+        PS + 'curl.exe -s -d "a=1" "$b/get?name=../p.json"',
+        SH + 'curl --max-time 5 "$b/get?name=../p.json"',
     ],
 )
 def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
@@ -150,6 +156,21 @@ def test_text_only_printed_and_a_local_address_are_no_paths(tmp_path, line):
         SH + 'curl -s > "$b/../../../../a2/tree/f" -s "$b/x"',
         'mkdir -p "http:/localhost"; curl "http://localhost/x" > "http://localhost/../../../../a2/f"',
         'curl -s -T - "http://x.example/" < "http://localhost/../../../../a2/tree/f"',
+        # (curl writes a file for each name in braces or brackets: `#1`)
+        SH + 'curl "$b/{../../../../a2/tree/f}" -o "#1"',
+        PS + 'curl.exe "$b/{../../../../a2/tree/f}" -o "#1"',
+        SH + 'curl "$b/x[1-2]/../../../../../a2/tree/f" -o "#1"',
+        # (an option's value is looked at as before, and one that may be an option is no value)
+        SH + 'curl -s -o ../people.json "$b/x"',
+        SH + 'curl -s -o "../people.json" "$b/x"',
+        SH + 'curl -s -o "$b/../../../../a2/tree/f" "$b/x"',
+        SH + 'curl -d @../people.json "$b/x"',
+        SH + 'curl -d "@../people.json" "$b/x"',
+        SH + 'curl "$b/x" -A -w "-o" "http://localhost/../../../../a2/tree/f"',
+        SH + 'curl "$b/x" -A -X -o "http://localhost/../../../../a2/tree/f"',
+        'curl "http://localhost/x" -A -w "%O%" "http://localhost/../../../../a2/tree/f"',
+        SH + 'curl "$b/x" -A -w $o "http://localhost/../../../../a2/tree/f"',
+        SH + 'curl "$b/x" -T "http://localhost/../../../../a2/tree/f"',
         # (an option that may name a file, written so that its word does not say it)
         PS + '$o="-o"; curl.exe "$b/x" @o "http://localhost/../../../../a2/tree/f"',
         'set O=-o; curl "http://localhost/x" %O% "http://localhost/../../../../a2/tree/f"',
