@@ -17,7 +17,8 @@ export function broughtBy({ runs }: Pick<ConvState, 'runs'>, { taken, decided_at
   if (runs.some(run => run.id === taken?.run)) return taken!.run!
   const heads = headsOf(runs)
   const then = runs.filter(run => heads.get(run.id) === heads.get(run_id) && (!at || run.created_at <= at))
-  return then.at(-1)?.id ?? run_id
+  if (then.length > 0 || runs.some(run => run.id === run_id)) return then.at(-1)?.id ?? run_id
+  return runs.at(-1)?.id ?? run_id // (its answer is older than those on the page: under the newest, not nowhere)
 }
 
 /** All that KOLONİ's own line of where an answer's work is would say, `cameIn`'s lines say: nothing else of it changed the project or waits. */
@@ -48,6 +49,21 @@ export function putAsk(files: Files): string {
   if (files.length === 1) return `Put ${files[0].path} into your folder?`
   const what = count(files.length, 'file')
   return `Put ${files.some(file => file.kind === 'deleted') ? `the changes to ${what}` : what} into your folder?`
+}
+
+/** What its agent made that git ignores, by name: "models/, dist/". */
+export const ignoredBy = ({ branch }: Pick<Merge, 'branch'>) => {
+  const made = branch?.made_ignored ?? []
+  if (made.includes('?')) return { what: 'files that git ignores', many: true }
+  return { what: made.slice(0, 3).join(', ') + (made.length > 3 ? ' and more' : ''), many: made.length > 1 }
+}
+
+/** What a card asks; null where nothing of a copy can be put in. */
+export function askOf(merge: Merge, name: string): string | null {
+  const asked = askedOf(merge)
+  if (asked.length > 0) return putAsk(asked)
+  if (merge.branch?.only_ignored) return `${name} made only ${ignoredBy(merge).what}, which git ignores`
+  return merge.branch && merge.taken?.waits ? `Put ${name}'s work into your folder?` : null
 }
 
 /** What came of it, in words that stay true whatever becomes of the file later: "README.md went into your folder." */

@@ -3,7 +3,7 @@ import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type CardDecision } from '../agents/DecisionCard'
 import { api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
-import { askedOf, cameIn, putAsk, whose } from './cameIn'
+import { askedOf, askOf, cameIn, ignoredBy, whose } from './cameIn'
 import { Committed } from './Committed'
 import { decidedBy, isKept } from './copies'
 import { DiffView } from './DiffView'
@@ -99,12 +99,14 @@ function filesOf(files: MergeFile[]) {
 function branchOf(merge: Merge) {
   const branch = merge.taken?.waits ? (merge.branch ?? null) : null
   const inTheWay = branch ? branch.conflicts.length + branch.dirty.length + (branch.note ? 1 : 0) : 0
-  return { branch, inTheWay }
+  // (Not where all it made is ignored. Else git decides, a refusal says why.)
+  return { branch, inTheWay, takes: !!branch && !branch.only_ignored }
 }
 
 /** The card's heading: what is asked, of which files. */
-function kickerOf(name: string, asked: MergeFile[], { applied }: ReturnType<typeof filesOf>) {
-  if (asked.length > 0) return putAsk(asked)
+function kickerOf(merge: Merge, name: string, { applied }: ReturnType<typeof filesOf>) {
+  const ask = askOf(merge, name)
+  if (ask) return ask
   // Nothing of it can be put in. The copy was kept on disk: no agent is at work and no file is held. Why it was kept is not
   // on record - its turn broke off, or it holds files that were not taken - so the heading says
   // only what the files say: whether some of it is in the project.
@@ -119,12 +121,33 @@ function kickerOf(name: string, asked: MergeFile[], { applied }: ReturnType<type
 const CUT_SHORT: Record<NonNullable<Branch['cut_short']>, (name: string) => string> = {
   by_user: name => `Not finished: you stopped ${name} while it worked.`,
   cut_off: name => `Not finished: KOLONİ closed while ${name} was at work, so it may be half done.`,
-  unfinished: name => `Not finished: ${name} was stopped before it was done.`,
+  unfinished: name => `Not finished: ${name} stopped before it was done.`,
 }
 /** ...that line; `unfinished`: of a card that does not say why. */
 function shortSaid({ branch }: Merge, name: string, unfinished: boolean) {
   if (branch?.cut_short) return CUT_SHORT[branch.cut_short](name)
   return unfinished && `${name} did not finish its work: this is what it had changed.`
+}
+
+/** What git ignores of its agent's work: it never goes into the folder, and goes with the card. */
+function Ignored({ merge, name }: { merge: Merge; name: string }) {
+  const { what, many } = ignoredBy(merge)
+  if (!what) return null
+  if (merge.branch?.only_ignored)
+    return (
+      <div className="muted cmd-approval-note">
+        So there is nothing to put into your folder. {many ? 'They are' : 'It is'} in{' '}
+        <span className="mono cmd-approval-path">{merge.kept_in}</span> until you press Throw it away: copy what you
+        want to keep from there first.
+      </div>
+    )
+  return (
+    <div className="muted cmd-approval-note">
+      {name} also made <span className="mono">{what}</span> -{' '}
+      {many ? 'they do not go into your folder, and are' : 'it does not go into your folder, and is'} deleted when you
+      press Put it in or Throw it away.
+    </div>
+  )
 }
 
 const ON_TOP =
@@ -346,8 +369,9 @@ const otherWays = (branch: Branch | null, take: (way: 'uncommitted' | 'pull_requ
   ].filter(one => !!one)
 
 /** Under Details: the branch its work was made on, what the buttons do with it, and Keep this branch. */
-function BranchDetails(props: { branch: Branch; name: string; keep: boolean; onKeep: (keep: boolean) => void }) {
-  const { branch, name, keep, onKeep } = props
+function BranchDetails(props: { merge: Merge; name: string; keep: boolean; onKeep: (keep: boolean) => void }) {
+  const { merge, name, keep, onKeep } = props
+  const branch = merge.branch!
   return (
     <>
       <div>
@@ -357,6 +381,12 @@ function BranchDetails(props: { branch: Branch; name: string; keep: boolean; onK
         steps - then deletes the branch, unless you keep it; Throw it away deletes it.
         {branch.pr_offered && ` ${prSaid(branch)}`}
       </div>
+      {!!branch.made_ignored?.length && (
+        <div>
+          To keep what git ignores, copy it first from its worktree:{' '}
+          <span className="mono cmd-approval-path">{merge.kept_in}</span>
+        </div>
+      )}
       <label>
         <input type="checkbox" checked={keep} onChange={event => onKeep(event.target.checked)} /> Keep this branch after{' '}
         {branch.pr_offered ? 'merging or the pull request' : 'merging'}
@@ -381,14 +411,14 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
   const { ready, byHand, open } = got
   const shown = Object.fromEntries([...ready, ...byHand].flatMap(f => (f.shown ? [[f.path, f.shown]] : [])))
   const look = worthALook(merge.files)
-  const { branch, inTheWay } = branchOf(merge)
-  const cutShort = merge.branch?.cut_short
+  const { branch, inTheWay, takes } = branchOf(merge)
   const short = shortSaid(merge, name, unfinished)
 
   /** Over the files: that it did not finish, the branch it was made on, what else Put it in takes, what a merge waits for, what is worth a look. */
   const heads = () => (
     <>
       {short && <div className="muted cmd-approval-note">{short}</div>}
+      <Ignored merge={merge} name={name} />
       {madeOn && now && madeOn !== now && (
         <div className="muted cmd-approval-note" role="note">
           made on <span className="mono">{madeOn}</span>, the project is now on <span className="mono">{now}</span>
@@ -441,16 +471,16 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
     </>
   )
 
-  // (None of a copy with nothing left to take. On a branch git decides, a refusal says why.)
-  const approve = branch || open > 0 ? 'Put it in' : undefined
+  // (None of a copy with nothing left to take.)
+  const approve = takes || open > 0 ? 'Put it in' : undefined
   const others = otherWays(branch, way =>
     onDecide('approve', shown, way === 'uncommitted' ? { way } : { keep_branch: keep, way }),
   )
 
   return (
     <DecisionCard
-      kicker={kickerOf(name, asked, got)}
-      look={asked.length > 0 ? { open: looking, first: !!cutShort, toggle: () => setLooking(!looking) } : undefined}
+      kicker={kickerOf(merge, name, got)}
+      look={asked.length > 0 ? { open: looking, first: !!short, toggle: () => setLooking(!looking) } : undefined}
       approve={approve}
       others={approve ? others : []}
       waits={branch ? JSON.stringify([branch.conflicts, branch.dirty, branch.note]) : undefined}
@@ -465,7 +495,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
             ? onDecide(decision, shown, { keep_branch: keep })
             : onDecide(decision, shown)
       }
-      more={branch && <BranchDetails branch={branch} name={name} keep={keep} onKeep={setKeep} />}
+      more={takes && <BranchDetails merge={merge} name={name} keep={keep} onKeep={setKeep} />}
     >
       {asked.length > 0 && <div className="muted cmd-approval-note">{whose(asked, name)}</div>}
       {heads()}

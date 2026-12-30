@@ -905,10 +905,14 @@ def test_what_git_ignores_of_an_agents_work_is_named_by_its_folder(make_client, 
     made = [f".next/{n}.js" for n in range(40)]
     made += ["dist/app.whl", "models/m.pt", "__pycache__/x.pyc", "sub/__pycache__/y.pyc"]
     coder = [makes(made), step(edit("two", "TWO-agent")), text("Done.")]
-    client, _cid, run_id = ran(make_client, wait_run, shop, coder)
+    client, cid, run_id = ran(make_client, wait_run, shop, coder)
     told = GIT_IGNORES.format(files=".next/, dist/, models/")
     assert told in result_of(model_of(client), "s")
     assert waiting_card(client, run_id).branch["ignored"] == told
+    # (the card: their names, the sentence its own; its worktree, to copy them from)
+    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert card["branch"]["made_ignored"] == [".next/", "dist/", "models/"]
+    assert "only_ignored" not in card["branch"] and (Path(card["kept_in"]) / "models").is_dir()
 
 
 @pytest.mark.parametrize("made", ["models/m.pt", "dist/app.whl", "__pycache__/x.pyc"])
@@ -929,6 +933,10 @@ def test_a_worktree_with_nothing_but_what_git_ignores_is_kept(make_client, wait_
     assert (root / made).exists() and [one["status"] for one in held] == ["kept"], told
     folder = made.partition("/")[0] + "/"
     assert ONLY_IGNORED.format(files=folder, folder=root) in said, said
+    # (Its card asks nothing: there is nothing to put in, and a press says so.)
+    assert held[0]["files"] == [] and held[0]["branch"]["note"] is None
+    assert held[0]["branch"]["made_ignored"] == [folder] and held[0]["branch"]["only_ignored"]
+    assert client.post(f"/api/merges/{held[0]['id']}/approve").status_code == 409
     # (Its discard is the Orchestrator's still, as any card's.)
     drop = does("take_in", {"agent": "Coder", "way": "discard"}, "d")
     model_of(client).by_agent["Lead"] += [drop, text("gone")]

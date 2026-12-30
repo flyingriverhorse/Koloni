@@ -1,5 +1,5 @@
 import { ArrowDown, ChatsCircle, Clock, Copy, DotsThree, Graph } from '@phosphor-icons/react'
-import { AT_WORK, SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
+import { AT_WORK, endedShort, SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { goesOnFrom, wokeBy } from './woken'
 import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
@@ -328,7 +328,7 @@ export function SubtreeRequests({
                 key={m.id}
                 merge={m}
                 name={inside.get(m.agent_id)?.name || 'Agent'}
-                unfinished={inside.get(m.agent_id)?.status === 'failed'}
+                unfinished={endedShort(inside.get(m.agent_id)?.status)}
                 onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
               />
             ),
@@ -369,7 +369,7 @@ export function QueuedNote({ state, asks }: { state: ConvState; asks: (question:
 /** A merge's card's words on its agent, as the inspector gives them: its name, and whether it finished. */
 function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: boolean } {
   const agent = state.agents.find(a => a.id === merge.agent_id)
-  return { name: agent?.name || agent?.role_name || 'Agent', unfinished: agent?.status === 'failed' }
+  return { name: agent?.name || agent?.role_name || 'Agent', unfinished: endedShort(agent?.status) }
 }
 
 type WaitingProps = {

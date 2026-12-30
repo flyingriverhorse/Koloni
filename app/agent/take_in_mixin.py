@@ -440,7 +440,8 @@ class TakeInMixin(TakeInWaysMixin):
         held = await self._commit_line(owner, copy, first)
         stays = sorted(path for path, why in held.items() if why == OWN_ENV)
         look = await self._branch_look(copy)
-        ignored = await asyncio.to_thread(waiting.ignored_said, copy, set(held), look["files"])
+        made = await asyncio.to_thread(waiting.ignored_made, copy, set(held))
+        ignored = waiting.ignored_said(copy, made, look["files"])
         held = {path: why for path, why in held.items() if why != OWN_ENV}
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
@@ -488,6 +489,8 @@ class TakeInMixin(TakeInWaysMixin):
             "named": named,
             "stays": stays,
             "ignored": ignored,
+            # (The card's own: the first of them, by name.)
+            "made_ignored": [waiting.cleaned(path, waiting.NAME_MOST) for path in made[:20]],
             **said_too,
         }
         state["on_top"] = None if holds or marks or blocked else await self._top_look(copy, look)
@@ -883,12 +886,15 @@ class TakeInMixin(TakeInWaysMixin):
                     continue
                 card = merge.branch or {}
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
+                was = run.conversation_id, run.id
+                if run.id != target.run_id:  # (its own answer's line says so: `landed`)
+                    merge.branch = {**card, "went_on": True}
                 merge.decided_at = now()
                 where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
                 where |= {"brought": [*copy.brought]} if copy.brought else {}
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
                 # its card's, else its agent's record of them)
-                copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
+                copy.config_at = card.get("config") or where.get("config") or None
                 # (what a push from it goes by, read in it as a new copy's is - k-push-4 G119: none
                 # read it as "a copy of the files, not a git worktree", `_push_held`)
                 copy.push_at = at_start(copy.root)
@@ -897,6 +903,7 @@ class TakeInMixin(TakeInWaysMixin):
                 break
             else:
                 return False
+        self._say_landed(*was, True, again=True)
         if target.agent_id != earlier:
             self._set_agent(target.cid, target.agent_id, copy={**where, "state": "own"})
         copy.secrets = lambda run_id=target.run_id: self.given_spellings(run_id)

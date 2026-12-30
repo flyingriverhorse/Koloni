@@ -82,8 +82,10 @@ as it opens the agent:
   the rest of the work goes in without it.
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
-  when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. If the agent made
-  nothing else, its worktree stays with a card that says where it is, until it is discarded. An agent that only checks, such
+  when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. The card says it too:
+  "Coder also made models/ - it does not go into your folder, and is deleted when you press Put it in or Throw it away." The
+  worktree's folder, to copy it from, is under **Details**. If the agent made nothing else, the card has only **Throw it
+  away** and says where the worktree is. An agent that only checks, such
   as a Tester, leaves no such card: its report is its work, and what its build or test run left goes with its worktree.
 - **A file of yours the agent took out of git** (`git rm --cached`) stays in your folder, and in git until you take it out
   yourself.
@@ -399,11 +401,11 @@ error, **Stop**, **Stop everything**, and KOLONİ closing or crashing. After a c
 also says so: "KOLONİ closed while Coder was at work: what it had written may be half done. Write "go on" to have it
 finished." No agent starts again by itself. Tell the Orchestrator to go on, or decide the card.
 
-The card of such work says that it is not finished, and why: you stopped the agent, KOLONİ closed while it worked, or it was
+The card of such work says that it is not finished, and why: you stopped the agent, KOLONİ closed while it worked, or it
 stopped before it was done. **Look at it** stands out there, not **Put it in**; all three buttons are there.
 
 - **Told to go on**, the agent goes on on the same branch, on top of its earlier commits. Its card is withdrawn until it
-  is done.
+  is done, and the line under the earlier answer says so: "Coder went on with this work in a later answer."
 - **Stopped before it wrote anything**, it leaves no card and no branch.
 - **Stop while a branch is being merged** waits for git to finish. The merge is on its card.
 
@@ -465,7 +467,7 @@ comes from before 0.2.0, or from a worktree KOLONİ could not read. Only your cl
 
 Where a file moved since you looked, the card is shown again and your next click decides. A file that cannot be written
 says why, and the rest go in. While the card waits, the files it changed stay its own. Every kept copy, in any chat, is
-listed in Settings › [Your data](../settings.md#your-data) with **Discard**. KOLONİ deletes none unasked.
+listed in Settings › [Your data](../settings.md#your-data) with **Throw it away**. KOLONİ deletes none unasked.
 
 ## Committing
 

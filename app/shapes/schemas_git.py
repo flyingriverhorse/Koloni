@@ -274,7 +274,9 @@ class MergeBranchOut(BaseModel):
     changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
     `taken_out`: that they were in so, and Undo took them out. `cut_short`: how its agent did not
     finish - "by_user" stopped by the user, "cut_off" as KOLONİ closed or died, "unfinished"
-    otherwise; left out where it finished."""
+    otherwise; left out where it finished. `made_ignored`: what it made that git ignores, the first
+    of them by name ("?": git did not say) - it goes with its worktree. `only_ignored`: it made
+    nothing else, so nothing can be put in (the note, which says that, is left out)."""
 
     @model_validator(mode="before")
     @classmethod
@@ -283,6 +285,14 @@ class MergeBranchOut(BaseModel):
             ways = ("by_user", "cut_off", "unfinished")
             if way := next((one for one in ways if data.get(one)), None):
                 return {**data, "cut_short": way}
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def nothing_else_made(cls, data):
+        said = (data.get("ignored") or "").rstrip(".") if isinstance(data, dict) else ""
+        if said and (data.get("note") or "").rstrip(".") == said:
+            return {**data, "note": None, "only_ignored": True}
         return data
 
     @model_validator(mode="before")
@@ -307,3 +317,5 @@ class MergeBranchOut(BaseModel):
     cut_short: Literal["by_user", "cut_off", "unfinished"] | None = Field(
         None, exclude_if=lambda value: value is None
     )
+    made_ignored: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    only_ignored: bool | None = Field(None, exclude_if=lambda value: not value)

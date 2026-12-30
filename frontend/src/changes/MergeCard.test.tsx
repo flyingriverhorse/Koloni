@@ -692,7 +692,7 @@ test('D5: a merge’s long first line is shown cut - the commit keeps what was w
 test.each([
   ['by_user', 'Not finished: you stopped Coder while it worked.'],
   ['cut_off', 'Not finished: KOLONİ closed while Coder was at work, so it may be half done.'],
-  ['unfinished', 'Not finished: Coder was stopped before it was done.'],
+  ['unfinished', 'Not finished: Coder stopped before it was done.'],
 ] as const)('work cut short (%s): the card says so once, and Look at it stands out', (cut_short, said) => {
   const branch = { name: 'koloni/coder-1', into: 'main', conflicts: [], dirty: [], note: null }
   const primary = () => screen.getAllByRole('button').filter(button => button.classList.contains('btn-primary'))
@@ -706,4 +706,39 @@ test.each([
   render(<MergeCard merge={kept({ branch })} name="Coder" onDecide={vi.fn()} />)
   expect(screen.queryByText(/^Not finished/)).toBeNull()
   expect(primary().map(button => button.textContent)).toEqual(['Put it in'])
+})
+
+test('work cut short on a card with no branch says so too, and Look at it stands out', () => {
+  render(<MergeCard merge={kept()} name="Coder" unfinished onDecide={vi.fn()} />)
+  expect(screen.getByText('Coder did not finish its work: this is what it had changed.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Look at it' })).toHaveClass('btn-primary')
+  expect(screen.getByRole('button', { name: 'Put it in' })).not.toHaveClass('btn-primary')
+})
+
+test('what git ignores is named, that it goes with the card too; where nothing else was made there is nothing to put in', () => {
+  const branch = { name: 'koloni/coder-1', into: 'main', conflicts: [], dirty: [], note: null }
+  const made = (over: object) => merge({ branch: { ...branch, ...over } })
+  const { rerender } = render(<MergeCard merge={made({ made_ignored: ['models/'] })} name="Coder" onDecide={vi.fn()} />)
+  const line = (what: RegExp) => screen.getByText(what, { selector: '.cmd-approval-note' })
+  expect(line(/also made/)).toHaveTextContent(
+    'Coder also made models/ - it does not go into your folder, and is deleted when you press Put it in or Throw it away.',
+  )
+  expect(line(/also made/).closest('details')).toBeNull()
+  expect(screen.getByText(/copy it first from its worktree/)).toHaveTextContent('C:/koloni/kept')
+  expect(screen.getByText('Put a.txt into your folder?')).toBeInTheDocument()
+
+  const only = { ...made({ made_ignored: ['dist/', 'models/'], only_ignored: true }), files: [] }
+  rerender(<MergeCard merge={only} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByText('Coder made only dist/, models/, which git ignores')).toBeInTheDocument()
+  expect(line(/nothing to put into/)).toHaveTextContent('They are in C:/koloni/kept until you press Throw it away')
+  expect(pressed()).toEqual(['Throw it away'])
+  expect(screen.queryByText(/into your folder\?/)).toBeNull()
+})
+
+test("a branch's card with no file to show asks all the same, and says below why not yet", () => {
+  const branch = { name: 'koloni/coder-1', into: 'main', conflicts: [], dirty: [], note: 'git did not answer' }
+  render(<MergeCard merge={merge({ files: [], branch })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByText("Put Coder's work into your folder?")).toBeInTheDocument()
+  expect(screen.getByRole('note', { name: 'It cannot go in yet' })).toHaveTextContent('git did not answer')
+  expect(screen.queryByText(/nothing of it can be put in/)).toBeNull()
 })

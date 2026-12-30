@@ -865,11 +865,10 @@ def left_said(state: dict) -> list[str]:
     return [said for said in (env, state.get("ignored")) if said]
 
 
-def ignored_said(copy: copies.Copy, but: Collection[str], merges: object) -> str:
-    """What an agent made in its branch's worktree that git ignores there, as said: a whole folder
-    by its name (`GIT_IGNORES`; `ONLY_IGNORED` where nothing `merges`). "" for none: not `but`,
-    what was brought in for it, nor installed packages and caches, which every run makes. Where
-    git does not say, "?": it counts as there. For a thread."""
+def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
+    """What an agent made in its branch's worktree that git ignores there: a whole folder by its
+    name. Not `but`, what was brought in for it, nor installed packages and caches, which every
+    run makes. Where git does not say, "?": it counts as there. For a thread."""
     passed = (copies.NOT_COPIED | copies.LINKED) - {"dist", "build"}
 
     def made(path: str) -> bool:
@@ -882,9 +881,14 @@ def ignored_said(copy: copies.Copy, but: Collection[str], merges: object) -> str
     found = git.listed(copy.root, "--others", "--ignored", "--directory")
     # (A folder that holds only such ones is listed too, right before them.)
     pairs = pairwise([*(["?"] if found is None else found), ""])
-    files = paths_said([path for path, after in pairs if not after.startswith(path) and made(path)])
+    return [path for path, after in pairs if not after.startswith(path) and made(path)]
+
+
+def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:
+    """`ignored_made`, as said (`GIT_IGNORES`; `ONLY_IGNORED` where nothing `merges`)."""
     said = GIT_IGNORES if merges else ONLY_IGNORED
-    return said.format(files=files, folder=masking.masked(str(copy.root))) if files else ""
+    folder = masking.masked(str(copy.root))
+    return said.format(files=paths_said(made), folder=folder) if made else ""
 
 
 def is_env(path: str) -> bool:

@@ -1295,11 +1295,15 @@ def _cut_off_said(session, run_id: str, merges: list[Merge]) -> list[str]:
     ]
     if not cut:
         return []
+    on = [one for one in merges if one.status == "applied" or (one.branch or {}).get("went_on")]
+    done = [one.agent_id for one in on]
     names = session.scalars(
         select(Agent.name)
         .where(
             Agent.run_id == run_id,
             Agent.depth > 0,
+            # (not one whose work is in, or that went on with it since)
+            Agent.id.not_in({*done} - {*cut}),
             # (one still at work as another's end writes the line is being cut off too)
             or_(
                 Agent.status == "interrupted",
@@ -1314,6 +1318,16 @@ def _cut_off_said(session, run_id: str, merges: list[Merge]) -> list[str]:
         f"KOLONİ closed while {_named(names)} {were} at work: what {they} had written may be half "
         'done. Write "go on" to have it finished.'
     ]
+
+
+def _went_on_said(session, merges: list[Merge]) -> list[str]:
+    """`landed`'s words where an agent's card was withdrawn as it was sent on in a later answer
+    (`_waiting_back`); [] for none."""
+    on = [merge.agent_id for merge in merges if (merge.branch or {}).get("went_on")]
+    if not on:
+        return []
+    names = [session.get_one(Agent, one).name for one in dict.fromkeys(on)]
+    return [f"{_named(names)} went on with this work in a later answer."]
 
 
 def landed(session, run_id: str) -> str | None:
@@ -1377,7 +1391,7 @@ def landed(session, run_id: str) -> str | None:
     if waiting:
         waits = "waits on its" if len(waiting) == 1 else "wait on their"
         said.append(f"Not in the project yet: {_named(waiting)} {waits} card on Work.")
-    said += _cut_off_said(session, run_id, merges)
+    said += _cut_off_said(session, run_id, merges) + _went_on_said(session, merges)
     if said:
         return " ".join(said)
     was_in = {change.path for change in changes if change.status == "reverted"} | recorded | back

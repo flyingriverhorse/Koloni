@@ -8899,7 +8899,9 @@ export interface components {
          *     changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
          *     `taken_out`: that they were in so, and Undo took them out. `cut_short`: how its agent did not
          *     finish - "by_user" stopped by the user, "cut_off" as KOLONİ closed or died, "unfinished"
-         *     otherwise; left out where it finished.
+         *     otherwise; left out where it finished. `made_ignored`: what it made that git ignores, the first
+         *     of them by name ("?": git did not say) - it goes with its worktree. `only_ignored`: it made
+         *     nothing else, so nothing can be put in (the note, which says that, is left out).
          */
         MergeBranchOut: {
             /** Conflicts */
@@ -8910,6 +8912,8 @@ export interface components {
             dirty?: string[];
             /** Into */
             into?: string | null;
+            /** Made Ignored */
+            made_ignored?: string[];
             /** Name */
             name: string;
             /** Not Taken */
@@ -8918,6 +8922,8 @@ export interface components {
             note?: string | null;
             /** On Top */
             on_top?: string | null;
+            /** Only Ignored */
+            only_ignored?: boolean | null;
             /** Pr Offered */
             pr_offered?: boolean | null;
             /** Started */

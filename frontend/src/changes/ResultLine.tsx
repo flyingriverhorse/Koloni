@@ -71,7 +71,7 @@ export function ResultLine({ merge, name, children }: { merge: Merge; name: stri
   const back = useBack(merge)
   return (
     <div className="result-line" role="group" aria-label={`What ${name} made`}>
-      <div>{back ? outAgain(files) : `${wentIn(files)} ${whose(files, name)}`}</div>
+      <div role="status">{back ? outAgain(files) : `${wentIn(files)} ${whose(files, name)}`}</div>
       {!back && (
         <div className="change-actions">
           <Open there={there} listed={listed} onList={() => setListed(!listed)} />

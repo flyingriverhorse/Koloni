@@ -1191,7 +1191,9 @@ def test_a_go_on_that_breaks_off_leaves_no_link_in_a_waiting_cards_folder(
     monkeypatch.setattr("app.judge.push_judge.at_start", breaks)
     coder = snap["merges"][0]["agent_id"]
     with pytest.raises(RuntimeError, match="made-up"):
-        client.app.state.runner._waiting_back(SimpleNamespace(agent_id=coder), coder)
+        client.app.state.runner._waiting_back(
+            SimpleNamespace(agent_id=coder, run_id="later"), coder
+        )
     assert tree.is_dir() and not os.path.lexists(tree / ".venv")
 
 

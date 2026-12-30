@@ -6,7 +6,7 @@ import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
-import { outAgain, putAsk, wentIn, whose } from './cameIn'
+import { broughtBy, outAgain, putAsk, wentIn, whose } from './cameIn'
 
 /** Work that came into the project: one plain line under the answer that brought it in, with Open and Undo. */
 
@@ -184,4 +184,9 @@ test("the chat's first agent at work in its own copy says once where its work go
   expect(screen.getAllByText(/^An agent works on a copy of its own\./)).toHaveLength(1)
   rerender(<MessageList {...handlers} state={{ ...conv, agents: [conv.agents[0], coder, conv.agents[2]] }} />)
   expect(screen.queryByText(/^An agent works on a copy of its own\./)).toBeNull()
+})
+
+test('its answer is older than those on the page: the line is under the newest, not nowhere', () => {
+  const { runs } = chat([])
+  expect(broughtBy({ runs }, merge({ run_id: 'old', taken: null, decided_at: null }))).toBe('r2')
 })
