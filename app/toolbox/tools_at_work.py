@@ -116,7 +116,7 @@ UPDATE_PLAN_SCHEMA = _fn(
     "update_plan",
     "Show the user your plan for this request, in your own words: all its steps, each time it "
     "changes. They see it over the message box and in your answer; it changes nothing else. "
-    "Ways tried side by side (try_ways) and their rounds are no steps: they all do one step. "
+    "Ways tried side by side and their rounds are no steps: they all do one step. "
     "At most 30 steps of 200 characters.",
     {
         "steps": {
