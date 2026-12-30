@@ -203,7 +203,7 @@ there.
 
 - **Your branches**: each with how far ahead or behind the one you are on it is, or "all in main". Choose one to **Switch to it** or
   **Look at its files**, read only, without switching. The branch you are on can be **published**, or follow one on the remote.
-- **Agents' copies**: of this chat, "working" (**See changes**), "finished, waits for you" (**Take in…**) or "kept" (**Look**); and the
+- **Agents' copies**: of this chat, "working" (**See changes**) or "kept" (**Look**, where you take it in); and the
   agents' own branches.
 - **On GitHub**, or your remote's name: its branches as they were read last.
 - **Said, not seen in git**: what an agent said it made, but git does not show.

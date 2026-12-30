@@ -8,7 +8,7 @@ Nothing is written into your project.
 
 ## Look through them
 
-1. Open **Work** and go to **Decided for you**. In a chat, "3 decided for you" beside the **Chat · Talk · Notes** tabs opens it too.
+1. Open **Work** and go to **Decided for you**. In a chat, "3 decided for you" beside the **Chat · Talk** tabs opens it too.
 2. Look at the ones marked **new** first: you have not said **OK** to them. They come first, however old. After them come the others
    of this week, since Monday.
 3. Read the row: what was decided, who decided it and when. Click it for the reason in quotes, the chat, and the way to it.
@@ -67,7 +67,6 @@ change, unless the file changed since.
 | **OK** | a row you have not seen | It stays in the list, as seen. Nothing else changes |
 | **Change** | a decision the Orchestrator noted | You write what you decide instead, and **Send** |
 | **Change → …** | a proposed To-do task it took or turned down | The task is added or taken off, until it has started |
-| **Change and redo → …** | an answer an earlier version gave for you | Your answer replaces it, and a new answer starts |
 
 **A To-do task the Orchestrator added, changed or marked done** has no button here. Use the task's own **Edit**, **Delete** or
 **Reopen** on [To-do](../automation/todo.md#follow-up-tasks).
@@ -76,19 +75,8 @@ change, unless the file changed since.
 answer starts in its chat and tells the Orchestrator what you changed. Work that follows waits on its card as ever: KOLONİ takes
 nothing in by itself. A new answer is not started over the month's budget. Only a click on KOLONİ's own page can change a decision.
 
-**When nothing can be changed**, the row says why: "can't be undone: it ran", "its work was taken in", "its work was discarded",
-"its agent went on with its work later" (the work is on a later card, and may be in the project already), "its work waits for your Take
-in in its chat", "the next step ran".
-
-??? note "Change and redo, on an earlier version's answer"
-
-    - It is offered once the agent that asked has finished. The button says it "starts a new answer".
-    - The new answer starts on KOLONİ's own message, which quotes the question and both answers, masked as the list shows them.
-    - The work of the agent that asked stays on its own card. The new answer does not go on in it.
-    - It can be done once for a decision, not while an answer in its chat is at work, and not over the month's budget. An archived chat comes
-      back.
-    - In the chat of a ☾ Away job from before 0.2.0 it is refused, and the row says so.
-    - Only answers shown as they are written are offered: one with masked words in it is not.
+**When nothing can be changed**, the row says why, as in "can't be undone: it ran". An answer an earlier version gave for you
+has only **OK**: to change it, write what you want in its chat.
 
 If a task moved on after you opened the list, your change is refused ("it changed since you looked") and the list is read again.
 
@@ -102,5 +90,5 @@ If a task moved on after you opened the list, your change is refused ("it change
   taken out.
 - **An agent's or a model's words** are shown as quotes, cut at 300 characters. A reason that reads like orders to an agent is
   marked.
-- **A row leaves the list** when its record changes: an answer you changed is yours, and a task you turned down is gone.
+- **A row leaves the list** when its record changes: a task you turned down is gone.
 - **Your own answers** on cards are not listed.

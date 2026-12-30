@@ -204,7 +204,6 @@ _CD = re.compile(
 # The callers' own facts, from what they compute already (the gate: `RiskJudgeMixin`).
 IN_COPY = "a sub-agent in its own copy of the project: {said}"
 BRANCH = "{said}"
-OUTSIDE_HERE = "it names a path outside the folder it works in: {names}"
 CWD_ELSEWHERE = "it runs in a folder outside the project: {names}"
 READ_ONLY = "it names a folder the user listed to read in only: {names}"
 SEARCHED = "{said}"
@@ -385,8 +384,8 @@ def _unread(plain: str) -> list[tuple[str, str]]:
 
 
 def _harmful(plain: str) -> list[tuple[str, str]]:
-    """The facts a harmful line's old card said beside its harm (`_asked_anyway`'s reasons, but
-    those `line_facts` says already)."""
+    """The facts a harmful line's old card said beside its harm (but those `line_facts`
+    says already)."""
     words = re.split(r"[\s;&|(){}]+", _TASKKILL.sub(lambda part: _SWITCH.sub(" ", part[0]), plain))
     facts = []
     built = [word for word in words if re.search(r"[$%`{}]", word)]

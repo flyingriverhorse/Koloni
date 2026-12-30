@@ -410,7 +410,8 @@ def test_a_pushed_note_stays_while_a_retrys_card_waits_and_after_it_is_turned_do
     """S2: the push went, gh failed - its card's note says so; the next take_in's look found no
     hold, and the note was gone while origin still held the branch with no pull request. (0.2.1:
     the retry is refused by the push question's no - the note stays.)"""
-    from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
+    from app.agent.judge_mixin import Asked
+    from app.judge.push_ask import NO_SENTENCE as PUSH_NO_SENTENCE
     from tests.test_dal_takim import pushed_main
 
     _gh_fails_once(tmp_path, monkeypatch)

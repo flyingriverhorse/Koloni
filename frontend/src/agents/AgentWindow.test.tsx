@@ -1029,7 +1029,6 @@ test('the side panel is a short report card: who asked what, its report, its cha
   expect(within(panel).getByRole('region', { name: 'Report' })).toHaveTextContent(
     'The coder changed it: it says goodbye. Then it checked.',
   )
-  expect(panel.querySelector('.agent-report-clamp')).not.toBeNull() // (cut to a few lines; whole in its window)
   expect(folds(panel)).toEqual(['open: Changes 1 file'])
   expect(numbers(panel)).toEqual(['Did', '1 file changed · 2 tools · 0 commands · 1 step', 'Tokens', '380 in / 36 out'])
   expect(panel.querySelector('.agent-story')).toBeNull()
@@ -1139,7 +1138,7 @@ test('K-inspector: a Reviewer’s report is on top and whole, its findings liste
   render(<AgentWindow state={s} agentId="rev" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />)
   const own = screen.getByRole('region', { name: 'Agent window' })
   const report = screen.getByText('Report').nextElementSibling as HTMLElement
-  // the node's own line, then each finding with where it went; the report's prose whole, its Findings lines not twice
+  // the node's own line, then each finding with where it went; the report's prose, its Findings lines not twice
   expect(report).toHaveTextContent('2 suggestions → Coder ×2')
   expect(
     within(report)
@@ -1155,11 +1154,14 @@ test('K-inspector: a Reviewer’s report is on top and whole, its findings liste
   expect(own).toContainElement(task)
 
   // the 45-line brief: its first line, the rest a click away
-  expect(task).toHaveTextContent(/^Asked by Orchestrator: Review the tags feature\.▸ 45 lines$/)
-  const unfold = within(task).getByRole('button', { name: '▸ 45 lines' })
+  expect(task).toHaveTextContent(/^Asked by Orchestrator: Review the tags feature\.Show all$/)
+  const unfold = within(task).getByRole('button', { name: 'Show all of Orchestrator’s task' })
   expect(unfold).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(unfold)
-  expect(within(task).getByRole('button', { name: '▾ fold' })).toHaveAttribute('aria-expanded', 'true')
+  expect(within(task).getByRole('button', { name: 'Show less of Orchestrator’s task' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
   expect(task).toHaveTextContent('Point 44: check it.')
 })
 
@@ -1450,28 +1452,43 @@ test('a step’s rows opened while its command ran stay open once it has stopped
   expect(fold()).not.toHaveAttribute('open')
 })
 
-test('a report the panel cuts says so with Show all, which opens it in place; a link in the cut part is out of the Tab order', async () => {
+test('a report in the panel and the window opens whole in its place, what KOLONİ added to it apart', async () => {
+  const words = `It is done.\n\n${'[the docs](https://example.com) '.repeat(25)}\n\n## Open work\nnothing`
+  const after = '\n\nWAITS: Coder’s work is not in the project.'
   const s = convState({
     runs: [run('r', 'completed')],
-    agents: [agent('r', 'completed', { report: 'Long words.\n\n[the docs](https://example.com)' })],
+    agents: [
+      agent('r', 'completed', { id: 'lead' }),
+      agent('r', 'completed', { id: 'kid', parent_agent_id: 'lead', role_name: 'Coder', depth: 1, report: words }),
+    ],
+    channelMessages: [
+      {
+        id: 'c1',
+        run_id: 'r',
+        from_agent_id: 'kid',
+        to_agent_id: 'lead',
+        kind: 'report',
+        content: words + after,
+        koloni_added: { before: '', after },
+        created_at: '2026-10-05T10:00:05Z',
+      },
+    ],
   })
-  const tall = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
-  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
-    configurable: true,
-    get() {
-      return this.classList.contains('agent-report-clamp') ? 400 : 0
-    },
-  })
-  try {
-    render(<Inspector state={s} selectedId="agent:r" onClose={() => {}} />)
-    const link = screen.getByRole('link', { name: 'the docs' })
-    expect(link).toHaveAttribute('tabindex', '-1') // (jsdom lays nothing out: every link is below the cut)
-    await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
-    expect(screen.queryByRole('button', { name: 'Show all' })).not.toBeInTheDocument()
-    expect(link).not.toHaveAttribute('tabindex')
-    expect(link.closest('.agent-report-clamp')).toBeNull()
-  } finally {
-    if (tall) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', tall)
-    else delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight
+  const { unmount } = render(<Inspector state={s} selectedId="agent:kid" onClose={() => {}} />)
+  for (const where of ['panel', 'window']) {
+    if (where === 'window') {
+      unmount()
+      render(
+        <AgentWindow state={s} agentId="kid" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
+      )
+    }
+    expect(screen.getByText('It is done.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('link', { name: 'the docs' })).toEqual([])
+    expect(screen.queryByText(/WAITS/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Show all of Coder’s report' }))
+    expect(screen.getAllByRole('link', { name: 'the docs' })).toHaveLength(25)
+    expect(screen.getByRole('group', { name: 'KOLONİ added for the Orchestrator' })).toHaveTextContent(
+      'WAITS: Coder’s work is not in the project.',
+    )
   }
 })

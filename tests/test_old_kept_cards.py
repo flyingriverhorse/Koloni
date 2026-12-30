@@ -600,10 +600,10 @@ def test_an_old_rows_merged_file_and_joined_note_are_read_and_never_written(
         assert read(project_dir, "new.txt") == "new\n" and read(project_dir, "a.txt") == "one\n"
 
 
-def test_an_old_cards_stored_check_is_still_shown(settings, project_dir, monkeypatch):
-    """K4 (0.2.0): no check runs before a take-in any more, but a card from 0.1.13 that stored
-    one still shows it as it was - and a development build's `taken` with `although` / `tests`
-    loads as a plain take-in, those keys dropped."""
+def test_an_old_card_with_a_stored_check_opens_without_it(settings, project_dir, monkeypatch):
+    """K4 (0.2.0): no check runs before a take-in any more; a card from 0.1.13 that stored one
+    opens and does not say it - and a development build's `taken` with `although` / `tests` loads
+    as a plain take-in, those keys dropped."""
     old_card(settings, project_dir)
     check = {
         "command": "python -m pytest -q tests/test_a.py",
@@ -620,9 +620,7 @@ def test_an_old_cards_stored_check_is_still_shown(settings, project_dir, monkeyp
         s.commit()
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
-        assert card["check"]["command"] == check["command"]
-        assert (card["check"]["state"], card["check"]["exit_code"]) == ("failed", 1)
-        assert card["check"]["output"] == "1 failed"
+        assert card["status"] == "kept" and "check" not in card
         assert card["taken"] == {"waits": True, "by": None, "said": None}
 
 

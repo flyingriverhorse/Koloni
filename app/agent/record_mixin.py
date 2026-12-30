@@ -40,7 +40,6 @@ from app.judge import whole
 from app.llm.told_changes import on_record
 from app.memory import earlier
 from app.shapes.serialize import (
-    board_post_out,
     conversation_out,
     discussion_out,
     file_change_out,
@@ -630,7 +629,7 @@ class RecordMixin:
                 .where(
                     Question.run_id == run_id,
                     Question.tool_call_id.is_not(None),
-                    Question.status.in_(("pending", "cancelled", "interrupted", "parked")),
+                    Question.status.in_(("pending", "cancelled", "interrupted")),
                 )
                 .order_by(Question.created_at)
             )
@@ -732,9 +731,7 @@ class RecordMixin:
                 koloni=True,
             )
             session.add(post)
-            session.commit()
-            payload = board_post_out(post)
-        self.bus.emit(cid, run_id, "board.posted", payload)
+            session.commit()  # (no event: the page is not sent this one, `board.of_its_end`)
 
     def start_next(self: "AgentRunner", cid: str) -> None:
         """Start the oldest queued run of a conversation, if nothing else is running."""

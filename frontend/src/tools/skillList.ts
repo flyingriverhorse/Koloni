@@ -39,21 +39,29 @@ export function lately(rows: SkillRecordRow[]) {
 export interface ReadySkill {
   name: string
   want: string
+  /** The GitHub folder its own folder is in. */
+  from: string
 }
 
 // shortcut: read as the branch is that day (and shown whole before it is added); to offer one commit only, write
 // '@<its 40 characters>' here - KOLONİ reads such an address already (skill_github.py ADDRESS).
 const AT = ''
-export const addressOf = (ready: ReadySkill) =>
-  `https://github.com/obra/superpowers/tree/main/skills/${ready.name}${AT}`
+export const addressOf = (ready: ReadySkill) => `https://github.com/${ready.from}/${ready.name}${AT}`
 
-/** From obra/superpowers (MIT). None that plans or decides: the Orchestrator reads them too, and would do so in your place. */
+const ANTHROPIC = 'anthropics/claude-plugins-official/tree/main/plugins/frontend-design/skills' // Apache 2.0
+const PONYTAIL = 'DietrichGebert/ponytail/tree/main/skills' // MIT
+const SUPERPOWERS = 'obra/superpowers/tree/main/skills' // MIT
+
+/** None that plans or decides: the Orchestrator reads them too, and would do so in your place. */
 export const READY_SKILLS: ReadySkill[] = [
-  { name: 'test-driven-development', want: 'Writes the test first, then the code' },
-  { name: 'requesting-code-review', want: 'Has its work looked at before calling it done' },
-  { name: 'receiving-code-review', want: 'Checks whether a remark is right before acting on it' },
-  { name: 'systematic-debugging', want: 'Finds why something broke before anything is changed' },
-  { name: 'verification-before-completion', want: 'Runs the check before it says “it works”' },
+  { name: 'frontend-design', want: 'Gives a page a look of its own, not one like every other', from: ANTHROPIC },
+  { name: 'ponytail', want: 'Makes the smallest change that does the whole job', from: PONYTAIL },
+  { name: 'ponytail-review', want: 'Finds what a change got wrong, and what it could do without', from: PONYTAIL },
+  { name: 'test-driven-development', want: 'Writes the test first, then the code', from: SUPERPOWERS },
+  { name: 'requesting-code-review', want: 'Has its work looked at before calling it done', from: SUPERPOWERS },
+  { name: 'receiving-code-review', want: 'Checks whether a remark is right before acting on it', from: SUPERPOWERS },
+  { name: 'systematic-debugging', want: 'Finds why something broke before anything is changed', from: SUPERPOWERS },
+  { name: 'verification-before-completion', want: 'Runs the check before it says “it works”', from: SUPERPOWERS },
 ]
 
 /** Whether two names are one skill's (extensions/skills.py `named`: whatever the case). */

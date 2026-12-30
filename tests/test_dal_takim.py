@@ -261,7 +261,7 @@ def test_at_full_auto_a_finished_branch_is_taken_in_and_nothing_is_left(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"] is None  # (no test before it: 0.2.0)
+    assert merge["status"] == "applied"
     assert [(f["path"], f["state"]) for f in merge["files"]] == [
         ("lines.txt", "applied"),
         (OWN, "applied"),
@@ -333,7 +333,7 @@ def test_at_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_t
     )
     assert branch["note"] is None, branch
     # (0.2.0: no test of KOLONİ's runs before the card, at any level - nor a card that asks to)
-    assert lines(repo)[1] == "two" and merge["check"] is None
+    assert lines(repo)[1] == "two"
     assert client.get(f"/api/conversations/{cid}").json()["commands"] == []
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = client.get(f"/api/conversations/{cid}").json()
