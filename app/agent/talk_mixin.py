@@ -560,7 +560,10 @@ class TalkMixin:
             rows = session.execute(
                 select(Agent.id, Agent.status)
                 .where(or_(Agent.run_id == ctx.run_id, Agent.id.in_(living)))
-                .order_by(Agent.created_at, literal_column("agents.rowid"))
+                # (its own answer's first)
+                .order_by(
+                    Agent.run_id != ctx.run_id, Agent.created_at, literal_column("agents.rowid")
+                )
             ).all()
         found: list[tuple[Ctx, str]] = []
         for agent_id, status in rows:

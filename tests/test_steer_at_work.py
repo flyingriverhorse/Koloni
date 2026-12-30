@@ -355,6 +355,8 @@ def test_a_name_both_answers_gave_is_the_later_ones_own_agent(make_client, wait_
     def heard(coder):
         return [m["content"] for m in on_record(client, cid, coder.agent_id)]
 
+    names = [c.agent_id for c, _kind in runner._reachable(runner._lead_of(later))]
+    assert names == [new.agent_id, old.agent_id]
     assert message(client, later)[0] == "succeeded"
     assert (heard(old), heard(new)) == ([], ["use blue"])
     # The older one by its id, as an agent of an earlier answer is named already
