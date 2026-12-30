@@ -1300,7 +1300,12 @@ def _cut_off_said(session, run_id: str, merges: list[Merge]) -> list[str]:
         .where(
             Agent.run_id == run_id,
             Agent.depth > 0,
-            or_(Agent.status == "interrupted", Agent.id.in_(cut)),
+            # (one still at work as another's end writes the line is being cut off too)
+            or_(
+                Agent.status == "interrupted",
+                Agent.status.not_in(AGENT_TERMINAL),
+                Agent.id.in_(cut),
+            ),
         )
         .order_by(Agent.created_at, literal_column("agents.rowid"))
     ).all()
