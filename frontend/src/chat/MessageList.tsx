@@ -71,6 +71,7 @@ import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
 import { TurnSteps } from './TurnSteps'
 import { took } from '../canvas/timeline'
 import { isCli } from '../models/ModelsPage'
+import { showFirstSteps } from '../shell/firstRun'
 import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
 import { when } from '../canvas/turns'
@@ -114,6 +115,8 @@ type Notice = {
   step?: string | null
   console?: string | null
   setup?: string
+  /** No model answered at all: the first steps say what is missing. */
+  noModel?: boolean
 }
 
 const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
@@ -157,6 +160,11 @@ function RunNotice({ notice, onSetup }: { notice: Notice; onSetup?: Props['onSet
           See what is left in Alibaba's console
         </a>
       )}
+      {notice.noModel && (
+        <button type="button" className="btn btn-small" onClick={showFirstSteps}>
+          Set up an AI model
+        </button>
+      )}
       {notice.setup && onSetup && (
         <button type="button" className="btn btn-small" onClick={() => onSetup(notice.setup!)}>
           Open Setup
@@ -195,6 +203,7 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
         step: nextStep(failed, provider),
         console: planConsole(failed, provider),
         setup: setupOf(failed, provider),
+        noModel: !why && /^(model server unreachable|no model provider is set up)/.test(run.error ?? ''),
       }
     }
     case 'cancelled':

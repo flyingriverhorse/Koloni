@@ -18,6 +18,11 @@ interface Props {
   adding?: boolean
 }
 
+/** What its button opens: the folder chosen, else the one it stands in - but where KOLONİ never opens that one, as the home
+ *  folder it opens in. */
+const targetOf = (chosen: Entry | null, at: FolderBrowse | null) =>
+  chosen ?? (at && !at.blocked ? (at.parts.at(-1) ?? null) : null)
+
 /**
  * "Open a folder…" (slice 86a): KOLONİ's own folder browser, since a browser does not give a folder's path. The
  * server lists the folders, never a file; a folder KOLONİ never opens as a project shows as blocked and is not
@@ -78,8 +83,7 @@ export function FolderBrowser({ start, onBrowse, onOpen, onCancel, adding = fals
     return () => document.removeEventListener('keydown', onKey)
   }, [onCancel])
 
-  const here = at?.parts.at(-1)
-  const target = chosen ?? (here ? { name: here.name, path: here.path } : null)
+  const target = targetOf(chosen, at)
   async function open() {
     if (!target) return
     setBusy(true)
@@ -179,7 +183,7 @@ export function FolderBrowser({ start, onBrowse, onOpen, onCancel, adding = fals
             Cancel
           </button>
           <button type="button" className="btn btn-primary" disabled={!target || busy} onClick={() => void open()}>
-            {`${adding ? 'Add' : 'Open'} "${target?.name ?? '…'}"`}
+            {target ? `${adding ? 'Add' : 'Open'} "${target.name}"` : 'Pick a folder above'}
           </button>
         </div>
       </div>

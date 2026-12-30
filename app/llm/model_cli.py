@@ -340,16 +340,16 @@ def when(seconds: object) -> datetime | None:
         return None
 
 
-def codex_model(env: dict[str, str] | None = None) -> str | None:
+def codex_model(env: dict[str, str] | None = None, profiled: str | None = None) -> str | None:
     """The model Codex's own settings name, which it uses when it is given none.
     Only the `model` key of its documented settings file is taken; nothing else in Codex's home is
-    opened. No file, a broken one or no usable name: None."""
+    opened. No file, a broken one or no usable name: None; a profile in it: `profiled`."""
     try:
         settings = tomllib.loads(_codex_config(env or {}).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if settings.get("profile"):
-        return None  # a profile may name another model: which one ran is not known
+        return profiled  # a profile may name another model: which one ran is not known
     told = settings.get("model")
     if not isinstance(told, str) or not told.strip().isprintable():
         return None

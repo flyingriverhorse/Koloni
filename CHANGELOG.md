@@ -23,6 +23,9 @@ How to write an entry (every release looks the same):
 
 ### Added
 
+- **First steps**: a CLI that is installed but not signed in says so, and **Open a terminal to sign in** opens a window with its own sign-in typed in (Claude Code and Codex). You sign in there yourself, and the step completes when you come back. Where no window can be opened, the command stands there to copy ([docs](docs/getting-started/quick-start.md#2-add-a-model)).
+- **First steps**: **Make me an empty one** makes a new, empty folder to start in, and shows where before you press ([docs](docs/getting-started/quick-start.md#3-choose-a-folder)).
+- **First steps**: three small first jobs fill the message box; you send them yourself ([docs](docs/getting-started/quick-start.md#4-write-your-first-message)).
 - **Chat**: in a chat with no folder you can say "make a folder on my desktop and build a page in it". The Orchestrator makes the folder, the chat moves there and your message goes on by itself; one that already holds something, or lies in a project or a repository, is opened only after your yes ([docs](docs/use/chat-and-canvas.md#a-folder-by-asking)).
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](docs/use/project-page.md#onboarding)).
 - **Chat**: under an agent that looked at the work you see what it found, and what became of each: mended and by whom, left on purpose and why, or that it is still open. The canvas counts it too, on the agent's box, such as "3 findings: 1 mended, 2 left on purpose", and shorter on its line, "1 mended, 2 left". The Orchestrator is now told to go on until everything found is mended, suggestions too, and to leave only a matter of taste, what goes beyond what you asked for, or what is yours to decide. An agent that looks again in a later answer is given what it found before, by number, and what became of it ([docs](docs/use/chat-and-canvas.md#what-an-agent-found)).
@@ -34,6 +37,14 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **First steps** says how your model really stands: ready, not signed in, not installed, or could not be checked. A step is done only when it is so, and a message that failed ticks nothing. With no model it asks one question, "What do you already have?", and opens only that part of the Models page ([docs](docs/getting-started/quick-start.md#2-add-a-model)).
+- **Models**: on a fresh install, KOLONİ makes the first CLI that is ready the one new chats run on, once, and names its model with **Change** beside it. An existing installation keeps its default, also with every chat deleted ([docs](docs/getting-started/quick-start.md#2-add-a-model)).
+- **Models**: on a new installation the Orchestrator is a strong model by itself: with no model picked, a chat runs on the first **Strongest** model of the provider's list, and with an empty list on the CLI's own default. The agents it opens go on as before, on cheaper ones, and so does a source of **Memory** with no model under **Learn with** (**KOLONİ's choice**). A chat of an existing installation and a **Default model** you set are not changed ([docs](docs/models/providers.md#which-model-a-chat-uses)).
+- **First steps** and the model's button name the model Codex runs by itself, as its own list says it.
+- **Chat**: a small (**Fast**) model picked for the chat has a line beside it: it may skip steps as the Orchestrator. Nothing is held back.
+- **Models**: adding a service asks only for its name, address, key and model; the rest is under **More settings (optional)**, and so are the values of the model server on this computer where you set none. Once a model is ready, a button there leads on to the first steps.
+- **Chat**: "is ready" over the message box is said only when the model is ready; otherwise it says what is missing and leads there. Until your first answer, a plain sentence says what Full auto means, in place of the red mark.
+- **On a phone**: the first steps stand in the chat, not behind the Canvas tab.
 - **Breaking:** **Chat**: `/best` takes the place of `/candidates` and `/evolve`. Several agents each do the whole job their own way, and the Orchestrator takes in the best. It looks for what your message asks for: one round, or more where that would make the work clearly better. `/best 3` asks for three ways ([docs](docs/use/best-way.md)).
 - **Best way**: before the ways begin, the chat says the two to four things the Orchestrator will judge them by. Write in the chat to add or change one, also while they work. The answer ends with a small table of them, and is asked to say where something got worse than before ([docs](docs/use/best-way.md#what-it-looks-for)).
 - **Best way**: there is no score from 0 to 100 any more. Where a number tells which way is better for what you asked, the Orchestrator says what to measure and by which command. KOLONİ runs it on your project as it was and on each way, and shows what it printed: `"Search time": "1.8 s" before; Coder "0.9 s", Coder 2 "0.2 s".` Where it could not be measured, the chat says why. These lines stay in sight. KOLONİ ranks nothing, by a value or by size: it says what each way changed, in the order they were opened, and the Orchestrator chooses and says why. A way it sends back to work is looked at again ([docs](docs/use/best-way.md#what-happens)).
@@ -68,6 +79,11 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **First steps** no longer offers a provider that cannot be used as the way out.
+- **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
+- **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.
+- **Install guide**: what to do when Windows refuses `npm` or the update script ([docs](docs/getting-started/install.md)).
+- **Chat**: an agent's work that KOLONİ put into your folder with no commit counts as that chat's own when the Orchestrator commits it. Before, the answer said that the commit held changes that may be yours, and how to take it back. What you wrote in those files yourself is still told as yours ([docs](docs/use/workspace.md#put-in-uncommitted)).
 - **Chat** › Plan first: once you had answered a waiting plan with a message, the chat's next answers were no longer told what still waits in it. Now they are.
 - **Chat**: once an agent goes on with work it had left unfinished, the earlier answer says so. It kept saying that the work waited on its card, and asked for "go on" again ([docs](docs/use/workspace.md#when-an-agent-stops)).
 - **Models**: after you allowed a model for agents in the middle of a chat, agents still did not open there: KOLONİ kept to the chat's own model, which was not allowed. It now takes an allowed model of the same provider ([docs](docs/agents/roles.md#which-model)).

@@ -126,13 +126,14 @@ function stepsOf(props: Props): Step[] {
 }
 
 /** A command for the user's own terminal: PowerShell's and Command Prompt's (which takes no $env:), where they differ. */
-function Commands({ told }: { told: RunCommand }) {
-  const forms = told.cmd
-    ? [
-        ['PowerShell', told.command],
-        ['Command Prompt', told.cmd],
-      ]
-    : [['', told.command]]
+export function Commands({ told }: { told: Pick<RunCommand, 'command' | 'cmd'> }) {
+  const forms =
+    told.cmd && told.cmd !== told.command
+      ? [
+          ['PowerShell', told.command],
+          ['Command Prompt', told.cmd],
+        ]
+      : [['', told.command]]
   return forms.map(([shell, command]) => (
     <div key={shell}>
       {shell && <span className="muted">{shell}</span>}

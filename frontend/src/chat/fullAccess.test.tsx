@@ -104,7 +104,7 @@ const listed = (id: string, project_id: string | null, permission_mode: ListedCo
     kept: false,
     reports: 0,
     backlog_task: null,
-    wrote: false,
+    answered: false,
   }) as ListedConversation
 
 test('a chat at Full access says so on its row in Chats, and on its folder’s tab', () => {

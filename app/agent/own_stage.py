@@ -482,7 +482,8 @@ def _since(root: Path, path: str, rows: list[tuple]) -> tuple[list[tuple], bool]
 def _write(row: tuple) -> tuple[str | None, str | None, str | None]:
     """A write of the chat's (`own_texts`' row) for `own_lines.own`: its text before and after
     (None: not kept) and why it cannot be used where git does not hold it all (`WHY_*`)."""
-    kind, before_sha, after_sha, before, after, origin = row[:6]
+    kind, before_sha, after_sha, *texts, origin = row[:6]
+    before, after = (one() if callable(one) else one for one in texts)  # (`own_texts`: put in)
     # (a watched write can hold a save of the user's; `whose` may say "probably", this claims lines)
     why = WHY_WATCHED if origin in ("cli", BESIDE) else WHY_DELETED if kind == "delete" else None
     after = "" if kind == "delete" else after

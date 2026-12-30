@@ -318,6 +318,7 @@ def _past_limit(
         conversation,
         tools=tools,
         tier=its if its in tier_range(role) and not role.models else None,
+        sub=True,
     )
     if would.source not in ("tier", "role") or would.refused or over_limit(session, would.provider):
         return None
@@ -666,6 +667,7 @@ class SpawnMixin(OpenHereMixin):
                 conversation,
                 tools=effective_tools(role.tools, self._caps(ctx)) if role else None,
                 tier=None if shut or named_model else tier,
+                sub=True,
             )
             provider, model_name = would.provider, would.model_id
             if named_model and role is not None:
@@ -1466,7 +1468,7 @@ class SpawnMixin(OpenHereMixin):
         if first is None and role.provider_id and tier is None:
             first = session.get(Provider, role.provider_id)  # (its own model: a pick off it)
         if first is None:  # (also a list whose first provider is gone: the ladder's first)
-            would = would_run(session, role, conversation, tools=tools, tier=tier)
+            would = would_run(session, role, conversation, tools=tools, tier=tier, sub=True)
             found = would.tried(would.tier, blocked_too=True) if would.tier else []
             first = session.get(Provider, found[0][0].provider_id) if found else would.provider
         return self._paid_switch(role, first, provider)
