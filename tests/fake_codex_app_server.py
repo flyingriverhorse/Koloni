@@ -63,8 +63,8 @@ def native() -> None:  # noqa: C901
     "thread", "policy", "gone"; "reviewer", "wider", "network", "full", "writable": its thread is
     not what was asked for; "old", "refused": no permission profile taken) makes the start go wrong;
     "profile" and "sandbox": what it answers otherwise of a profile it took, "profile_thread": the
-    id of a thread started with one, "proxy": what it lists of its network proxy, asked to turn
-    it on ("dies": it does not start with it). 0.1.8: "thread_id" names its new thread; one
+    id of a thread started with one, "proxy": what it answers to the command that proves its network
+    proxy ("dies": it does not start with it). 0.1.8: "thread_id" names its new thread; one
     started not ephemeral is kept in its CODEX_HOME, and thread/resume goes on in it only there
     ("resume": "refuse" refuses it all the same, "other" answers another thread); "last_input"
     and "window" are its size and window at its end; "not_on_plan": the models it refuses as not
@@ -283,10 +283,17 @@ def native() -> None:  # noqa: C901
     say({"method": "account/updated", "params": ACCOUNT})
     while (thread := heard()).get("method") not in ("thread/start", "thread/resume"):
         # (as measured on 0.179.0, 30 Dec 2026)
-        if thread.get("method") == "experimentalFeature/list":
-            on = {"name": "network_proxy", "stage": "beta", "enabled": proxy}
-            listed = plan.get("proxy", {"result": {"data": [{"name": "apps"}, on]}})
-            say({"id": thread["id"], **listed})
+        if thread.get("method") == "command/exec":
+            asked = record["probe"] = thread["params"]
+            named = [one for one in argv if one.startswith("permissions.")]
+            of_it = [
+                one for one in named if one.startswith(f"permissions.{asked['permissionProfile']}=")
+            ]
+            able = (started["params"].get("capabilities") or {}).get("experimentalApi")
+            on = proxy and "features.prefer_mxc=true" in argv and able and len(of_it) == 1
+            printed = "1" if on else "%CODEX_NETWORK_PROXY_ACTIVE%"
+            ran = {"result": {"exitCode": 0, "stdout": f"{printed}\r\n", "stderr": ""}}
+            say({"id": thread["id"], **plan.get("proxy", ran)})
     record["thread"], record["thread_method"] = thread["params"], thread["method"]
     record["codex_home"] = os.environ.get("CODEX_HOME")
     save()

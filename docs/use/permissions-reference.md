@@ -371,9 +371,8 @@ What is the same for all four:
     - KOLONİ's limits are **told** to Codex, not enforced: its folders in `.koloni/`, its data, code and address, a stop
       of KOLONİ, web tools you switched off. It can read KOLONİ's own data folder, with its keys, and your key folders.
     - **On Windows Codex's older sandbox does not close the internet**, web access switched off or not (Codex 0.179.0, one
-      machine; not measured on Linux, macOS or another version). On an up-to-date Windows 11 KOLONİ asks for [Windows'
-      own sandbox](../models/setup-cli.md#codex), which refused the internet (22 December 2026, one machine). With
-      **Sign-in: My own**, an agent that writes and has web tools keeps it there.
+      machine; not measured on Linux, macOS or another version). [Windows' own sandbox](../models/setup-cli.md#codex)
+      refused it (22 December 2026, one machine). With **Sign-in: My own**, an agent that writes runs in the older one.
     - **A file it reads can steer it.** In 5 of 10 tries (`gpt-6-luna`) it did, outside the project, what a line of the
       project's `AGENTS.md` told it, and its review did not stop it ([measured](../reference/known-limits.md#clis)).
       Where the project's files are not yours to trust, run Codex as a session.

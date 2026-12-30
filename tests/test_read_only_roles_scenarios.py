@@ -231,9 +231,29 @@ def test_a_codex_reviewer_that_reaches_localhost_has_the_pages_key_shut_to_it(
     wait_run(client, *begin(client, project_dir, mode="full_auto"))
     seen = clis.record("Codex")
     (profile,) = seen["thread"]["config"]["permissions"].values()
-    page = (client.app.state.settings.runtime_root / "page").resolve()
+    runtime = client.app.state.settings.runtime_root.resolve()
     assert only_temp(seen) and "network" in profile
-    assert profile["filesystem"][str(page)] == "deny" and (page / "koloni.key").is_file()
+    assert (runtime / "page" / "koloni.key").is_file() and (runtime / "data").is_dir()
+    shut = {name for name, how in profile["filesystem"].items() if how == "deny"}
+    assert {str(runtime / "page"), str(runtime / "data")} <= shut
+
+
+@pytest.mark.parametrize("off", [False, True])
+def test_a_codex_coder_reaches_localhost_where_web_access_is_on(
+    clis, wait_run, project_dir, monkeypatch, off
+):
+    """On the user's own sign-in, in the sandbox they set up: off on the Tools page, it is off for
+    its commands as before (K322)."""
+    monkeypatch.setattr(codex_own, "WINDOWS", True)
+    monkeypatch.setattr(codex_own, "elevated", lambda _thread, held, _config: "net" not in held)
+    client, providers = clis([spawn("Coder", "try it", "c0"), text("done")], codex=[{"say": "ok"}])
+    on(client, providers, "Codex", "Coder")
+    if off:
+        shut = client.put("/api/builtin-tools/http_request", json={"on": False})
+        assert shut.status_code == 200, shut.text
+    wait_run(client, *begin(client, project_dir, mode="full_auto"))
+    asked = clis.record("Codex")["turn"].get("sandboxPolicy", {})
+    assert asked.get("networkAccess") == (None if off else True)
 
 
 def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_judged_as_koloni_s_own(

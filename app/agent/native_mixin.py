@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, select
 
-from app import levels, page_key
+from app import levels
 from app.agent import asks_open
 from app.agent.approvals_mixin import claude_off
 from app.agent.cards import (
@@ -153,6 +153,11 @@ def server_asked(arguments: str) -> str:
     asked = {"command": given.get("command"), "keep_running": True}
     # (with no folder named, run_command's own: the part of the project it works in)
     return json.dumps({**asked, "cwd": given["folder"]} if given.get("folder") else asked)
+
+
+def _web_off(off: frozenset[str]) -> bool:
+    """Whether web access is switched off on the Tools page (as `web_off_reason`)."""
+    return bool(off & {"web_search", "http_request"})
 
 
 class NativeMixin:
@@ -351,8 +356,7 @@ class NativeMixin:
     ) -> str:
         """What a Codex on its own check is told of KOLONİ's limits: at Full auto nothing of it is
         asked of KOLONİ before it acts. There, too, who commits (`codex_own.NO_COMMIT_*`)."""
-        web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
-        said = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
+        said = codex_own.limits(self.settings.runtime_root, self.settings.port, _web_off(off))
         if self._git_closed(ctx):
             if copy is not None and copy.branch:
                 return f"{codex_own.NO_COMMIT_ON_BRANCH}\n\n{said}"
@@ -427,7 +431,7 @@ class NativeMixin:
         offered = self._offered(ctx, given, always=True, show=show)
         offered += self._servers_offered(ctx)
         ctx.arguments.update(arguments_of(offered))
-        off = self._off()
+        off, codex = self._off(), getattr(ctx.model, "command", "") == "codex"
         withheld = tuple(
             what
             for what, has in (
@@ -438,6 +442,8 @@ class NativeMixin:
                 # what opens a page (neither with Read pages off on the Tools page).
                 ("search", "web_search" in ctx.tools),
                 ("fetch", "read_page" not in off and bool({*PAGES} & {*ctx.tools})),
+                # The network, for its own commands (Codex's older sandbox: `codex_own.elevated`).
+                ("net", not codex or bool({*WEB} & {*ctx.tools}) and not _web_off(off)),
                 # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
                 # Nor its own sub-agents (Claude Code's Agent) where the role opens none, or where
@@ -475,7 +481,7 @@ class NativeMixin:
             told = replace(
                 told, instructions=told.instructions + self._told_of_copy(ctx, owner, reads)
             )
-        if getattr(ctx.model, "command", "") == "codex" and not ro:
+        if codex and not ro:
             said = self._codex_limits(ctx, copy, offered, off)
             told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         if self._copilot_commits(ctx, copy, offered):
@@ -522,7 +528,7 @@ class NativeMixin:
             # Code's, Copilot's and agy's are not (not measured how each reports one at work).
             most = self.commands.longest(ctx.cid)  # (a command of its own, at work longest)
             model.command_most = None if most is None else most + OVER_LONGEST
-            model.key_folder = self.settings.runtime_root / page_key.FOLDER
+            model.runtime = self.settings.runtime_root
             usage = await model.run_native(
                 info.model_id,
                 history,

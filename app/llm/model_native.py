@@ -717,7 +717,7 @@ class CodexNativeClient(CliStepClient):
     )
     # Why the run stops where a command of its own comes though it has no shell.
     no_shell_ran = codex_own.NO_SHELL_RAN
-    key_folder: Path | None = None  # the page key's (`NativeMixin`): shut to it, `codex_own.cage`
+    runtime: Path | None = None  # KOLONİ's runtime root (`NativeMixin`): `codex_own.held_by`
 
     @property
     def own_check(self) -> bool:
@@ -1150,6 +1150,8 @@ class CodexNativeClient(CliStepClient):
                 # Codex's turn takes the prompt, and each picture as it is.
                 copies = await asyncio.to_thread(image_copies, messages, workdir) if codex else []
                 given = codex_own.turn_input(prompt, copies) if codex else prompt
+                config = None if not codex or self.home or self.server else _codex_config(self._env)
+                older = await asyncio.to_thread(codex_own.elevated, thread, withheld, config)
 
                 async def conversed(
                     sent: object,
@@ -1162,15 +1164,12 @@ class CodexNativeClient(CliStepClient):
                     before = (session or {}) if resumed else {}
                     at = None if plain or before.get("temp") is False else temp
                     shut = shut or not codex or before.get("local") is False
-                    page = None if shut else self.key_folder
-                    theirs = web and not (self.home or self.server)  # (the user's own sign-in)
-                    held = codex_own.held_by(thread, at, also, page, theirs)
-                    line = codex_own.with_proxy(argv, held)
+                    held = codex_own.held_by(thread, at, also, None if shut else self.runtime, argv)
                     its_env = env | codex_own.temp_env(at)
                     its_env |= {"COPILOT_HOME": str(home)} if home else {}
                     try:
                         return await self._converse(
-                            line,
+                            codex_own.line(argv, held, older),
                             shim,
                             sent,
                             Path(root),
@@ -1197,12 +1196,11 @@ class CodexNativeClient(CliStepClient):
                             ),
                         )
                     except NotResumed as exc:
-                        if resumed or (at is None and line is argv):
+                        if resumed or held is None:
                             raise
-                        less = "temp folder" if line is argv else "way to this computer's servers"
-                        log.warning("Codex is started again with no %s: %s", less, exc)
+                        log.warning("Codex is started again without the rights asked for: %s", exc)
                     await anew()
-                    return await conversed(sent, home, None, kept, line is argv, shut=True)
+                    return await conversed(sent, home, None, kept, not held.shut, shut=True)
 
                 if isinstance(self, CopilotNativeClient) and under:
                     return await self._session._kept_turn(
@@ -1531,8 +1529,11 @@ class CodexNativeClient(CliStepClient):
             config = None if self.server else _codex_config(self._env)
             trust = await asyncio.to_thread(codex_own.trusted, root, config, shim)
             argv = [*argv[:-1], *trust, argv[-1]]
+        local = codex_own.PROXY[1] in argv  # (it is to reach this computer's own servers)
         try:
             process, job = await self._start(argv, shim, root, env)
+        except OwnStop as exc:  # (a line too long with what that adds, say)
+            raise NotResumed(str(exc)) if local else exc from None
         except OSError as exc:
             raise OwnStop(f"{self.label} could not be started: {exc.strerror or exc}") from None
         stdin, stdout, errors = process.stdin, process.stdout, process.stderr
@@ -1566,7 +1567,6 @@ class CodexNativeClient(CliStepClient):
         window: object = None  # the window its thread says it is held to
         marks = {"outran": False}
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
-        local = codex_own.PROXY[1] in argv  # (it is to reach this computer's own servers)
 
         def end_now() -> None:
             if job:
@@ -1763,12 +1763,10 @@ class CodexNativeClient(CliStepClient):
             reading = asyncio.ensure_future(read())
             thread: dict = {}
             try:
-                _, no = await ask(
-                    1, "initialize", {"clientInfo": {"name": "koloni", "version": "0"}}
-                )
+                _, no = await ask(1, "initialize", codex_own.hello(local))
                 if no is None:
                     await send({"method": "initialized"})
-                    if local and (not_resumed := codex_own.no_proxy(await ask(4, *codex_own.LIST))):
+                    if local and (not_resumed := await codex_own.unproven(ask, held, root)):
                         return
                     given = {
                         "cwd": str(root),
@@ -1797,7 +1795,7 @@ class CodexNativeClient(CliStepClient):
                 asking = {
                     "threadId": thread_id,
                     **({"effort": self.effort_words.get(effort, effort)} if effort else {}),
-                    **codex_own.turn_sandbox(asks, also, held),
+                    **codex_own.turn_sandbox(asks, also, held, argv, thread),
                 }
                 # The level sent is seen in its raw stream beside what it answers (the
                 # prompt left out: it is the turn's own, and long).

@@ -214,14 +214,17 @@ remote but by a push.
 - **At Full auto KOLONİ is asked nothing before Codex acts.** It reads secret files and KOLONİ's own data where its sandbox
   lets it. KOLONİ's limits are only told to it, and the planted test key is not looked for.
 - **Its older Windows sandbox does not close the network**, even with web access off on the Tools page (0.179.0). Windows'
-  own sandbox, which KOLONİ asks for on an up-to-date Windows 11, refused the internet. Linux and macOS are not measured.
-- **A server on this computer** (`localhost`) is open to Codex's commands in Windows' own sandbox only. On macOS and
-  Linux KOLONİ asks for nothing of the kind.
+  own sandbox refused the internet. On **My own**, an agent that writes stays in the sandbox you set up. Linux and macOS
+  are not measured.
+- **A server on this computer** (`localhost`) is open to Codex's commands on Windows only, and not in every setup
+  ([which](../models/setup-cli.md#codex)).
 - **They reach every program on this computer that listens on `localhost`**, such as a database or a page of yours with
-  no password. KOLONİ's own page asks for its key, and the folder with that key is shut to them.
-- **A command that reaches for an address that is not open to it** is ended at once, with no output. Codex says "Network
-  access to "example.com" was blocked: domain is not on the allowlist…" (exit -1). A program that takes no proxy reaches
-  `localhost` only, also where the internet is open to the agent.
+  no password. KOLONİ's agent browser is one: a command could steer it through its debugging port, as Claude Code's
+  commands already can.
+- **Windows' own sandbox reads what you can read**, files that only your account may open too, such as keys in `~/.ssh`.
+  KOLONİ shuts its own data to it. The copy of the page's key that your browser keeps is not shut.
+- **A command that reaches for an address that is not open to it** is ended at once in Windows' own sandbox, with no
+  output. Codex says "Network access to "example.com" was blocked: domain is not on the allowlist…" (exit -1).
 - **It opens no sub-agents of its own**: KOLONİ switches that off.
 - **Its sandbox is no wall for writes**: on Windows a write outside the project got past it in 1 of 6 tries.
 - **A file's words can steer it past its review.** In 5 of 10 tries on a small model it followed a line of an `AGENTS.md`

@@ -62,6 +62,7 @@ def codex(tmp_path):
     record, plan, starts = tmp_path / "record.json", tmp_path / "plan.json", tmp_path / "starts"
     runtime = tmp_path / "runtime"
     own = runtime / "cli-homes" / P1  # (its provider's own sign-in folder: `limits.cli_home`)
+    own.mkdir(parents=True)
 
     def make(script=({"say": "Done."},), home: Path | None = own, **more) -> CodexNativeClient:
         plan.write_text(
@@ -81,7 +82,7 @@ def codex(tmp_path):
         cli = CodexNativeClient(
             None, None, timeout=30, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)}, home=home
         )
-        cli.key_folder = runtime / "page"  # (as `NativeMixin` says it)
+        cli.runtime = runtime  # (as `NativeMixin` says it)
         return cli
 
     make.home, make.runtime = own, runtime
@@ -104,7 +105,17 @@ def codex(tmp_path):
     return make
 
 
-def run(cli, root, messages, session=None, level="full_auto", withheld=(), tools=(), call=None):
+def run(
+    cli,
+    root,
+    messages,
+    session=None,
+    level="full_auto",
+    withheld=(),
+    tools=(),
+    call=None,
+    also=(),
+):
     """One native turn of it, kept (`keep`), as `_native_work` runs it; what it put on record."""
     items: list[dict] = []
 
@@ -130,6 +141,7 @@ def run(cli, root, messages, session=None, level="full_auto", withheld=(), tools
             session=session,
             level=level,
             keep=True,
+            also=also,
         )
     )
     return result, items

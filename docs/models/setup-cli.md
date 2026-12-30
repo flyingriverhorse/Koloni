@@ -195,12 +195,17 @@ set it up. With **Its own for KOLONİ**, or on a model server of your own:
 | macOS | Nothing, it is built in. |
 | Linux | Install `bubblewrap` with your package manager. |
 
-**A server on this computer.** On an up-to-date Windows 11 Codex's commands can open `localhost` and `127.0.0.1`: a
-Tester or a Reviewer tries your program while it runs. For this KOLONİ starts Codex in Windows' own sandbox whatever the
-sign-in, **My own** too, but at Full access, where there is no sandbox. The folder with the key to KOLONİ's own page is
-shut to them. The internet and your home network stay closed to them, with one exception: on **My own**, the commands of
-an agent that writes and has web tools still reach the internet, through Codex's network proxy. KOLONİ asks for all this
-only where Codex says that proxy is on. Otherwise Codex starts in your sandbox, as before
+**A server on this computer.** On Windows Codex's commands can open `localhost` and `127.0.0.1`: a Tester or a Reviewer
+tries your program while it runs. Which sandbox they do it in depends on the agent and its sign-in:
+
+| Agent | Where it runs | What it reaches |
+|---|---|---|
+| Changes no files, any sign-in | Windows' own sandbox (Windows 11, up to date) | This computer only |
+| Writes, a sign-in for KOLONİ alone or a model server | Windows' own sandbox | This computer only |
+| Writes, **My own** | The older sandbox, where your `config.toml` says `[windows] sandbox = "elevated"` and the agent has web tools | This computer, and the internet as before. Otherwise no `localhost` |
+
+In Windows' own sandbox KOLONİ's own data is shut to them, the key to its page too. Before each answer KOLONİ checks that
+this sandbox really holds Codex's commands. If it does not, Codex starts as before, with no way to `localhost`
 ([limits](../reference/known-limits.md#codex-run-native)).
 
 To set up the older Windows sandbox, open PowerShell as administrator and paste the command from the message. It looks

@@ -25,6 +25,7 @@ from app.llm.model_cli import ClaudeCliClient, CodexCliClient
 from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
+from app.shell import own_data
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 
@@ -380,7 +381,7 @@ def written_too(seen: dict) -> list[str]:
 def only_temp(seen: dict) -> Path:
     """The one folder a read-only Codex was given to write in (`fake_codex_app_server.py`'s
     record): its commands' temp folder, and nothing else asked for beside it but, where its line
-    turns its network proxy on, this computer's own addresses with the page key's folder shut."""
+    turns its network proxy on, this computer's own addresses with KOLONİ's own data shut."""
     thread = seen["thread"]
     assert "sandbox" not in thread, thread  # (Codex would pass the profile over)
     config = thread["config"]
@@ -389,8 +390,9 @@ def only_temp(seen: dict) -> Path:
     if "features.network_proxy=true" in seen["argv"]:
         opened = {"localhost": "allow", "127.0.0.1": "allow"}
         rights["network"] = {"enabled": True, "allow_local_binding": True, "domains": opened}
-        (shut,) = set(config["permissions"][name]["filesystem"]) - {folder}
-        assert Path(shut).name == "page" and Path(shut).is_absolute(), shut
-        rights["filesystem"] = {folder: "write", shut: "deny"}
+        shut = [*set(config["permissions"][name]["filesystem"]) - {folder}]
+        assert "page" in {Path(one).name for one in shut}, shut
+        assert all(own_data.held(one, Path(one).parent) for one in shut), shut
+        rights["filesystem"] = {folder: "write", **dict.fromkeys(shut, "deny")}
     assert config == {"default_permissions": name, "permissions": {name: rights}}, config
     return Path(folder)
