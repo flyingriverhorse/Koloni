@@ -17,6 +17,7 @@ from app.api import conversations, projects
 from app.db.models import Attachment, Message, Project, Run
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import OPEN_FOLDER_PROMPT, PICK_A_FOLDER, SAID_AGAIN
+from app.workspace import desktop
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.test_agent_writes import wait_status
@@ -202,6 +203,101 @@ def test_a_yes_is_for_the_folder_on_the_card_alone(make_client, wait_run, desk):
     answer_next(client, cid, NO)
     wait_run(client, cid, run_id)
     assert root_of(client, cid) is None
+
+
+@pytest.fixture
+def moved_desktop(monkeypatch, tmp_path):
+    """A home folder with no Desktop in it: the real one is elsewhere (OneDrive)."""
+    home = Path(os.path.realpath(tmp_path)) / "me"
+    real = home / "OneDrive" / "Masaüstü"
+    real.mkdir(parents=True)
+    for name in ("USERPROFILE", "HOME"):
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.setattr(desktop, "desktop", lambda: real)
+    return home, real
+
+
+def test_the_desktop_is_the_real_one_wherever_it_is(make_client, moved_desktop):
+    home, real = moved_desktop
+    client, model = make_client([opens("~/Desktop/shop"), text("x"), text("y")])
+    cid = plain(client)
+    say(client, cid, ASK)
+    all_over(client, cid)
+    assert root_of(client, cid) == str(real / "shop") and (real / "shop").is_dir()
+    assert not (home / "Desktop").exists()
+    # The model is told where it is, with no user's name in it.
+    told = str(model.calls[0][0]["content"])
+    assert f"Their Desktop is ~{os.sep}OneDrive{os.sep}Masaüstü." in told and str(home) not in told
+
+
+def test_what_is_read_as_the_real_desktop(moved_desktop, monkeypatch):
+    home, real = moved_desktop
+    usual = home / "Desktop"
+    assert desktop.on_desktop(str(usual / "shop")) == str(real / "shop")
+    assert desktop.on_desktop(str(usual)) == str(real)
+    if sys.platform == "win32":
+        assert desktop.on_desktop(str(home / "DESKTOP" / "shop")) == str(real / "shop")
+        slashes = str(usual / "shop").replace("\\", "/")
+        assert desktop.on_desktop(slashes) == str(real / "shop")
+    for other in (home / "Desktop2" / "shop", home / "shop", usual / ".." / "shop", "shop"):
+        assert desktop.on_desktop(str(other)) == str(other)
+    usual.mkdir()  # (one is there: the path means that)
+    assert desktop.on_desktop(str(usual / "shop")) == str(usual / "shop")
+    usual.rmdir()
+    monkeypatch.setattr(desktop, "desktop", lambda: None)
+    assert desktop.on_desktop(str(usual / "shop")) == str(usual / "shop")
+    assert desktop.desktop_told() is None
+
+
+@pytest.fixture
+def looked_up(monkeypatch, tmp_path):
+    """`desktop`, asked anew with what the system holds put in: a home folder, and its record."""
+    home = tmp_path / "me"
+    home.mkdir()
+    monkeypatch.setattr(desktop, "_home", lambda: home)
+    return home, lambda found: (
+        monkeypatch.setattr(desktop, "_recorded", lambda _home: found),
+        desktop.desktop.__wrapped__(),
+    )[1]
+
+
+def test_where_the_desktop_is(looked_up, tmp_path):
+    home, asked = looked_up
+    assert asked(None) is None  # (a server: no such folder)
+    assert asked(tmp_path / "gone") is None
+    assert asked(home) is None  # (Linux: "no Desktop" is the home folder)
+    assert asked(Path("//server/me/Desktop")) is None  # (a share: never looked at)
+    (home / "Desktop").mkdir()
+    assert asked(None) == home / "Desktop"
+    (tmp_path / "D").mkdir()
+    assert asked(tmp_path / "D") == tmp_path / "D"
+
+
+def test_a_desktop_outside_the_home_folder_is_told_whole(looked_up, monkeypatch, tmp_path):
+    monkeypatch.setattr(desktop, "desktop", lambda: tmp_path / "D")
+    assert desktop.desktop_told() == str(tmp_path / "D")
+
+
+@pytest.mark.parametrize(
+    ("line", "found"),
+    [
+        ('XDG_DESKTOP_DIR="$HOME/Masaüstü"', "/home/me/Masaüstü"),
+        ('# a\nXDG_MUSIC_DIR="$HOME/M"\nXDG_DESKTOP_DIR="/data/My Desk"\n', "/data/My Desk"),
+        ('XDG_DESKTOP_DIR="$HOME/a\\"b"', '/home/me/a"b'),
+        ('XDG_DESKTOP_DIR="$HOME/"', "/home/me"),
+        ('#XDG_DESKTOP_DIR="$HOME/Desktop"', None),
+        ('XDG_DESKTOP_DIR="Desktop"', None),
+        ("", None),
+    ],
+)
+def test_the_desktop_of_a_linux_record(line, found):
+    assert desktop.xdg_desktop(line, Path("/home/me")) == (found and Path(found))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' own record")
+def test_windows_says_where_it_is():
+    known = desktop._known_folder()  # (only read: nothing is made there)
+    assert known is None or Path(known).is_absolute()
 
 
 def spelled(desk):

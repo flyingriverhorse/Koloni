@@ -25,6 +25,7 @@ from app.shapes.serialize import conversation_out, message_out, run_out
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 from app.workspace import far_or_device, not_a_project, not_written_as_named
+from app.workspace.desktop import on_desktop
 from app.workspace.homes import home_of
 
 if TYPE_CHECKING:
@@ -79,7 +80,7 @@ def _found(path: str) -> _Found:
     from app.api.projects import folder_to_open  # (it imports this package)
     from app.extensions.mcp_client import visible_lines  # (its toolbox import: here)
 
-    named = home_of(path)
+    named = on_desktop(home_of(path))
     # (Before anything is looked at on disk: a share is dialled.)
     if "\0" in named or far_or_device(named) or not Path(named).is_absolute():
         raise ValueError(f"{path!r} is not the full path of a folder on this computer")

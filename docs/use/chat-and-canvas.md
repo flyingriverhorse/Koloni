@@ -278,7 +278,7 @@ needs files, such as "make a folder on my desktop and build a price list in it",
 you did not say where, it asks you once.
 
 - **A new folder, or an empty one**, is opened at once. KOLONİ makes only the last folder of the path: the one it goes in
-  must be there.
+  must be there. "My desktop" is found where it really is, also where OneDrive moved it or Linux names it otherwise.
 - **A folder that holds anything** waits for your **Open it** on a card with its full path, at every permission level. Any
   other answer leaves it closed.
 - Then the chat moves into the folder and your message goes on there in a new answer, with nothing more to type. The chat

@@ -6,6 +6,7 @@ import copy
 from collections.abc import Collection
 
 from app.toolbox.tools import _fn
+from app.workspace.desktop import desktop_told
 
 # spawn_agent's, offered to an API Orchestrator only (`AtWorkMixin._background_offered`).
 SPAWN_BACKGROUND_PROPERTY = {
@@ -329,7 +330,10 @@ SAID_AGAIN = (
 
 def plain_files(has: Collection[str]) -> str:
     """What an agent of a chat with no folder is told of work that needs files."""
-    return OPEN_FOLDER_PROMPT if "open_folder" in has else PICK_A_FOLDER
+    if "open_folder" not in has:
+        return PICK_A_FOLDER
+    where = desktop_told()
+    return OPEN_FOLDER_PROMPT + (f" Their Desktop is {where}." if where else "")
 
 
 # A role that is off, open in this chat as the user named it there (`OpenHereMixin._close_role`).
