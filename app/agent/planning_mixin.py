@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app.agent import asks_open, candidates_plans, plan_document
+from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
 PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
     "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
+    "Its first line is a heading, `# ` and what the job is in two to four words: its document is "
+    "named so. The plan stands under it. "
     f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
     f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
     "which role does which part, cases, checks, risks. The page folds that part away. The work "
@@ -128,6 +131,12 @@ class PlanningMixin:
         run = session.get_one(Run, ctx.run_id)
         others = run.woken or run.users_click or run.task_id or run.plan_turn
         return bool(ctx.root and self._at_work_open(ctx) and run.by_user and not others)
+
+    def _design_waits(self: "AgentRunner", session, ctx: Ctx) -> bool:
+        """Whether a job of this answer is agreed on first, on a card it can still put up: Spec and
+        plan is on, and this is no approved work's answer."""
+        on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
+        return on and self._agree_open(session, ctx) and not plan_work(session, ctx.run_id)
 
     def _by_words(self: "AgentRunner", session, ctx: Ctx) -> bool:
         """Whether agree_first and try_ways, and when to call them, are told in this answer: the

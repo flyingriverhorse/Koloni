@@ -133,7 +133,8 @@ COMPUTER_SCHEMAS = [
         f"is in the window: at most {MOST_TYPED} characters where no element is given, for there "
         "it is typed letter by letter while the user waits for their keyboard. Write longer text "
         "by number, or into a file the program opens. A form's fields go in one call: "
-        "computer_press with steps. What you write into a terminal is judged as a "
+        "computer_press with steps. On Windows a slider or spinner takes a number in the range "
+        "its line says. What you write into a terminal is judged as a "
         "command; one is better run without the screen.",
         {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}, "then": _THEN},
         ["window", "text"],
@@ -154,9 +155,12 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_scroll",
-        "Turn the mouse wheel in a window, at a point of the last picture or in its middle.",
+        "Scroll the list or page an element is in, or with none what scrolls in the window: the "
+        "user's mouse is left alone where the program lets it. Or turn the wheel at a point of the "
+        "last picture.",
         {
             "window": _WINDOW,
+            "element": _ELEMENT,
             "dy": {"type": "integer", "description": "Notches: down where positive, else up."},
             "x": _X,
             "y": _Y,

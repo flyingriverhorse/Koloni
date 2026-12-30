@@ -196,7 +196,7 @@ function agentCall(tool: string, args: Args): string | null {
   if (tool === 'search' && typeof args.pattern === 'string') {
     return `search "${args.pattern}"`
   }
-  if (tool === 'spawn_agent' && typeof args.role === 'string') return `spawn_agent ${args.role}`
+  if (tool === 'spawn_agent' && typeof args.role === 'string') return `Open an agent: ${args.role}`
   if (tool === 'message_agent' && typeof args.to === 'string') return `message_agent ${args.to}`
   return null
 }

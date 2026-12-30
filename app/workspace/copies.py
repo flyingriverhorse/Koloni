@@ -472,7 +472,8 @@ class Copy:
     # The paths that held one when the copy was kept (`save`): refused after its turn too, after
     # a restart - their names alone are written down, never what they held.
     secret_held: tuple[str, ...] = field(default=(), repr=False, compare=False)
-    # Of each new file `changes` met, by `_key`, whether git ignores it in the project:
+    # Of each new file `changes` met, by `_key`, whether git ignores it - on a branch by the rules
+    # of its worktree, else in the project:
     # asked once a file (`git.ignored`), so a look again runs no git for it.
     ignores: dict[str, bool] = field(default_factory=dict, repr=False, compare=False)
     # When it was made, in this process (None: loaded from disk): a change record of its line
@@ -844,10 +845,9 @@ class Copy:
         if unknown:
             from app import git  # (here: git's executors import commands, which imports this)
 
+            rules = self.root if self.branch else self.project
             hit = (
-                git.ignored(self.project, unknown, above=True)
-                if self.git
-                else git.ignored(self.project, unknown)
+                git.ignored(rules, unknown, above=True) if self.git else git.ignored(rules, unknown)
             )
             self.ignores.update({_key(path): path in hit for path in unknown})
         # (`git`: one the project has, which a copy of what git tracks did not hold, is a

@@ -753,7 +753,7 @@ def test_a_stopped_branch_says_the_user_stopped_it(make_client, wait_run, projec
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept", merge
+    assert merge["status"] == "kept" and merge["branch"]["cut_short"] == "by_user", merge
     with client.app.state.session_factory() as session:
         assert (session.get_one(Merge, merge["id"]).branch or {}).get("by_user") is True
     model = model_of(client)
@@ -781,7 +781,11 @@ def test_work_the_answers_stop_cut_short_says_its_agent_stopped_before_it_finish
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept", merge
+    assert merge["status"] == "kept" and merge["branch"]["cut_short"] == "unfinished", merge
+    # (the user reads where its work is, never the facts the Orchestrator reads)
+    lines = [m for m in snap["messages"] if m["role"] in ("koloni", "landed")]
+    assert [m["role"] for m in lines] == ["landed"], lines
+    assert lines[0]["content"].startswith("Not in the project yet: lines.txt"), lines
     with client.app.state.session_factory() as session:
         state = session.get_one(Merge, merge["id"]).branch or {}
     assert state.get("unfinished") is True and not state.get("by_user"), state
@@ -1187,7 +1191,9 @@ def test_a_go_on_that_breaks_off_leaves_no_link_in_a_waiting_cards_folder(
     monkeypatch.setattr("app.judge.push_judge.at_start", breaks)
     coder = snap["merges"][0]["agent_id"]
     with pytest.raises(RuntimeError, match="made-up"):
-        client.app.state.runner._waiting_back(SimpleNamespace(agent_id=coder), coder)
+        client.app.state.runner._waiting_back(
+            SimpleNamespace(agent_id=coder, run_id="later"), coder
+        )
     assert tree.is_dir() and not os.path.lexists(tree / ".venv")
 
 

@@ -17,7 +17,7 @@ from sqlalchemy import func, literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import asks_open, chat_candidates, lead_questions
+from app.agent import asks_open, chat_candidates, findings_marked, lead_questions
 from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _writes_by_command
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
@@ -166,8 +166,8 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
 FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
 FINDINGS_ANSWERED = (
     "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
-    "<why it is not to be fixed>`. Leave none out. A line marked suggestion is an idea, not a "
-    "finding: do it only where your task or whoever opened you asks for it; say which you left."
+    "<why it is not to be fixed>`. Leave none out, a line marked suggestion neither: only a matter "
+    "of taste, what goes beyond what was asked for, or the user's to decide is left as it is."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
@@ -222,6 +222,11 @@ AUTO_MOST = "high"
 # Auto's level where the opener gives none (seen live: Copilot and Codex openers gave none),
 # under the role's most as any pick is (`capped_effort`).
 AUTO_START = "medium"
+# ...and for a role that checks (`Role.kind`): measured 29 Dec 2026, a Tester on gpt-6-luna at
+# Medium stopped with at most 1 of 8 cases done, 9 runs of 9; at High it did 3 to 8 of them.
+# Sending no level is no answer: the CLI then uses the user's own setting or the model's
+# default (luna: medium).
+AUTO_START_CHECK = "high"
 
 
 def capped_effort(asked: str | None, role: Role) -> str | None:
@@ -521,7 +526,9 @@ class SpawnMixin(OpenHereMixin):
         if waiting:
             self._set_agent(ctx.cid, ctx.agent_id, status="running")
 
-    async def _stopped_in_copy(self: "AgentRunner", child: Ctx) -> None:
+    async def _stopped_in_copy(
+        self: "AgentRunner", child: Ctx, look: Callable[[], None] = lambda: None
+    ) -> None:
         """Stop - the turn's, Stop everything's, its budget's - while an agent works on a branch of
         its own: what it changed is committed there and its branch waits on its card, as where it
         stops unfinished by itself (`_into_project`; one holding a secret given in the turn is
@@ -531,16 +538,15 @@ class SpawnMixin(OpenHereMixin):
         candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
         app closes: its copy is kept on disk then (`_drop_copy`) - but a branch that waits for the
         Orchestrator's take_in, committed and on its card. The turn's end waits for it before its
-        copies go (`_saved`), however many Stops come meanwhile."""
+        copies go (`_saved`), however many Stops come meanwhile. `look`: called just before the
+        worktree is put away, which it leaves with the agent where it raises."""
         copy = self._copies.get(child.agent_id)
         owner = self._ctxs.get(child.agent_id, child)
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
             ended = "interrupted" if self._closing else "cancelled"
-            said = await self._into_project(owner, copy, ended, lambda: None)
-            if said:
-                self._koloni_line(child.cid, child.run_id, said)
+            self._left_said(child, await self._into_project(owner, copy, ended, look))
 
     async def _through_any_stop(self: "AgentRunner", run_id: str, work: Coroutine) -> Any:
         """`work`, which saves what a Stop would lose, run to its end whatever Stops
@@ -685,10 +691,6 @@ class SpawnMixin(OpenHereMixin):
             if tier is not None and would.source != "tier":
                 # Said with the result: the opener is not left to think it was heeded.
                 unmoved += "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
-            elif not named_model and _tier_had_none(session, would):
-                where = f"the {'default provider' if would.source == 'default' else 'chat'}'s model"
-                unmoved += "\n\n" + NO_TIER_MODEL.format(tier=would.tier, where=where)
-                fell = None if would.moved else f"no {would.tier} model to pick: {where}"
             if not_to_be_had is None:
                 # The role's own model (as the table of who uses what says it) or the
                 # agent's pick: no sub-agent is opened, and nobody is asked, for a model
@@ -698,6 +700,13 @@ class SpawnMixin(OpenHereMixin):
                     would, role, provider, model_name, tier, refused
                 )
                 not_to_be_had = refused.to_agent if refused else None
+                if tier is None and not named_model and _tier_had_none(session, would):
+                    # (Its own is closed to agents: another of its provider's, by its name.)
+                    its = "default provider" if would.source == "default" else "chat"
+                    open_one = model_name if would.model_id is None else None
+                    where = f"{open_one}, open to agents" if open_one else f"the {its}'s model"
+                    unmoved += "\n\n" + NO_TIER_MODEL.format(tier=would.tier, where=where)
+                    fell = None if would.moved else f"no {would.tier} model to pick: {where}"
                 if isinstance(refused, ClosedToAgents) and role is not None:
                     self._closed_said.setdefault(ctx.run_id, {})[role.name] = str(refused)
             # Whatever it came from - the role's own model, the agent's pick, or the
@@ -739,7 +748,7 @@ class SpawnMixin(OpenHereMixin):
         # Under Auto (no start level) an opener that gives no level gets KOLONİ's own.
         auto = not asked and role.effort is None
         if auto:
-            effort = capped_effort(AUTO_START, role)
+            effort = capped_effort(AUTO_START_CHECK if role.kind == "check" else AUTO_START, role)
         # Why the tier's model is not its first one, said after the opener's why.
         moved = _then((would.moved if not chosen else None) or "", took) or fell
         said = kept.one_line(why) if why else ""
@@ -967,6 +976,7 @@ class SpawnMixin(OpenHereMixin):
             model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
             had = past.effort
+            body += findings_marked.found_before(session, ctx.cid, earlier.name)
         child, paid = self._propose(
             ctx,
             call_id,
@@ -1385,8 +1395,10 @@ class SpawnMixin(OpenHereMixin):
         after = counted + (f"\n\n{left_out}" if left_out else "")
         before += "" if report else "(it ended without a report)"
         said = before + report + after
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, (before, after))
-        on = _hand_on(found)
+        self._channel(
+            ctx, child.agent_id, ctx.agent_id, "report", said, did, (before, after), found
+        )
+        on = _hand_on(found) + self._numbered(ctx, child.agent_id, found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
 
     def _see_through_failed(

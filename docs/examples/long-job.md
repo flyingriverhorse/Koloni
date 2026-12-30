@@ -26,7 +26,7 @@ answer.
 
 1. Read the chat's last answer: what was done, what was refused, what waits.
 2. Open **Work**. Answer what waits, and look at **Decided for you**: **OK** or **Change**.
-3. Work on a card, **Merge koloni/… into main?**: **Merge** or **Discard**. Something taken in that you do not want? Say
+3. Work on a card, **Put … into your folder?**: **Put it in** or **Throw it away**. Something taken in that you do not want? Say
    "take that back".
 
 See [Leaving work running](../automation/overnight.md).

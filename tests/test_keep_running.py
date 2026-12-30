@@ -214,7 +214,7 @@ def test_no_fourth_server_in_a_copy_nor_one_in_a_turn_nobody_watches(tmp_path, w
     assert (
         "nobody watches"
         if why == "unwatched"
-        else "the user's Take in"
+        else "the user's Put it in"
         if why == "lead"
         else "commands of yours keep running"
     ) in str(refused.value)

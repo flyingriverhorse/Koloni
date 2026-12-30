@@ -340,7 +340,9 @@ def _tag(name: str, arg: object = None) -> str:
 
 def _find_js(text: str) -> str:
     """Finds the first element that reads as `text` (a button's, link's or label's words, a
-    field's placeholder or title) and gives its box, scrolled into view; null if none."""
+    field's placeholder or title) and gives its box, scrolled into view; null if none. Of a plain
+    element (a paragraph as wide as the page) it is what in it holds the words: its middle is not
+    the button's (a Tester's press missed one so, and it blamed the page: 30 Dec 2026)."""
     return (
         _tag("find", text)
         + """
@@ -348,11 +350,15 @@ def _find_js(text: str) -> str:
   const norm = s => (s || '').replace(/\\s+/g, ' ').trim();
   const all = document.querySelectorAll('button, a, [role], input, select, textarea, label, '
     + 'summary, option, li, td, th, h1, h2, h3, h4, span, div, p');
-  for (const el of all) {
+  for (let el of all) {
     const words = [el.innerText, el.value, el.getAttribute('aria-label'), el.placeholder,
       el.title, el.alt].map(norm).filter(Boolean);
     const acts = el.matches('button, a, input, select, textarea, label, summary, option, [role]');
     if (words.some(w => w === want) || (acts && words.some(w => w.includes(want)))) {
+      if (!acts) {
+        el = [...el.querySelectorAll('*')].filter(e => norm(e.innerText) === want
+          && e.getClientRects().length).pop() || el;
+      }
       el.scrollIntoView({ block: 'center', behavior: 'instant' });
       const r = el.getBoundingClientRect();
       if (r.width || r.height) {
@@ -912,7 +918,7 @@ class Browser:
         gone = "; an error page stands in the page's place: open it again" if page else ""
         self._note(
             f"the page tried to open a {scheme}: address, which is for another program of the "
-            f"computer; it was not opened{gone}. The address, as the page wrote it: {shown!r}"
+            f"computer; KOLONİ did not open it{gone}. The address, as the page wrote it: {shown!r}"
         )
 
     @contextlib.contextmanager

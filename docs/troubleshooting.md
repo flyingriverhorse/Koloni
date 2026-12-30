@@ -192,19 +192,19 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 **"main and {agent} both changed {files}, and git cannot put the two together."**
 : The branch and your project changed the same lines. Ask the Orchestrator to send the agent on: it puts the files together
-  on its branch, and its next card merges. Or merge it yourself with git, or **Discard** it.
+  on its branch, and its next card goes in. Or merge it yourself with git, or press **Throw it away**.
 
 **"Your folder has changes that are not committed: {files}"**
 : Press **Put in uncommitted** on the card, where it is offered: the agent's changes go in with no commit
-  ([how](use/workspace.md#put-in-uncommitted)). Or commit, stash or unstage your changes to those files, then press **Merge**.
+  ([how](use/workspace.md#put-in-uncommitted)). Or commit, stash or unstage your changes to those files, then press **Put it in**.
 
 **"git's lock file is in the way: {file} - if no git is running in this repository now, delete that file (KOLONİ does not) and try again."**
 : A git that was cut off left the file behind, and every later commit fails. Look that no git command, editor or other
   program works in the repository. Then delete the file the message names, and try again. No work is lost meanwhile.
 
-**"Changed in your project since - Take in leaves these: copy what you want by hand from {folder}"**
-: On a card of work kept as files: your project changed those files too, so **Take in** does not write over them. Copy what
-  you want from the folder before you **Discard** the card.
+**"Changed in your project since - Put it in leaves these: copy what you want by hand from {folder}"**
+: On a card of work kept as files: your project changed those files too, so **Put it in** does not write over them. Copy what
+  you want from the folder before you press **Throw it away**.
 
 ## Folders
 

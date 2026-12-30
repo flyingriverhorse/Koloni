@@ -201,7 +201,9 @@ def branch_held(
         # copied by hand is finished by Discard alone.)
         ready = any(one.get("state") == "ready" for one in merge[0].files or [])
         act = (
-            "Take in or Discard it first" if ready else "copy what you want from it, or Discard it"
+            "Put it in or Throw it away first"
+            if ready
+            else "copy what you want from it, or Throw it away"
         )
         return whose, f"{whose}'s work is kept in its copy — {act}"
     return None

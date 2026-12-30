@@ -97,7 +97,7 @@ test('who works is said by name, more by their number; the tokens beside it, wha
   rerender(bar({ ...conv, agents: [lead, { ...sub, output_tokens: null }] }))
   expect(state()).toHaveAccessibleName(/≥ 1k tokens · 1 unknown/)
   rerender(bar(convState({ runs: [run('r', 'running')], agents: [agent('r', 'running')] })))
-  expect(state()).toHaveAccessibleName('Orchestrator at work, tokens unknown, context –')
+  expect(state()).toHaveAccessibleName('Orchestrator at work')
 })
 
 test.each([
@@ -334,7 +334,7 @@ describe('the header says how full the lead’s context is', () => {
     expect(screen.getByText('context 62%')).toBeInTheDocument()
   })
 
-  test('its tokens where the window is not known; “–” for a CLI or with nothing measured, the button there all the same', () => {
+  test('its tokens where the window is not known; none for a CLI or with nothing measured, the button there all the same', () => {
     const conv = convState({
       runs: [run('r', 'completed')],
       agents: [agent('r', 'completed', { input_tokens: 12345 })],
@@ -347,12 +347,12 @@ describe('the header says how full the lead’s context is', () => {
       agents: [agent('r', 'completed', { input_tokens: 12345, provider_mode: 'reads' })],
     })
     const { unmount: gone } = render(bar(cli))
-    expect(screen.getByRole('button', { name: /, context –$/ })).toBeInTheDocument()
+    expect(state()).toBeInTheDocument()
     expect(screen.queryByText(/12,345/)).toBeNull() // (its count is not what it holds)
     gone()
     const none = convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })
     const { unmount: away } = render(bar(none))
-    expect(screen.getByRole('button', { name: /, context –$/ })).toBeInTheDocument()
+    expect(state()).toBeInTheDocument()
     away()
     // A lead that never started: nothing to open.
     const proposed = convState({ runs: [run('r', 'running')], agents: [agent('r', 'proposed', { started_at: null })] })
@@ -379,10 +379,10 @@ test('a native CLI’s context is what it says itself, live and after: never its
   const live = { [lead.id]: { context: { used: 27200, window: 272000 }, plan: null } }
   rerender(bar({ ...conv, live }))
   expect(screen.getByRole('button', { name: /, context 10%$/ })).toBeInTheDocument()
-  // It said none: a dash, not 350% of the window KOLONİ holds its session to.
+  // It said none: a dash in the panel, not 350% of the window KOLONİ holds its session to.
   const silent = { ...lead, cli_context_used: null, cli_context_window: null }
   rerender(bar({ ...conv, agents: [silent] }))
-  expect(screen.getByRole('button', { name: /, context –$/ })).toBeInTheDocument()
+  expect(state()).toBeInTheDocument()
   expect(within(panel).getByRole('listitem')).toHaveTextContent('–– / 100,000')
 })
 
@@ -394,14 +394,14 @@ test('a CLI lead has a note and no Compact now: KOLONİ summarises it, or “com
       agents: [agent('r', 'completed', { provider_mode: 'native', provider_name: 'agy', compacts_itself })],
     })
   const { unmount } = render(bar(lead(false)))
-  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  await userEvent.click(state())
   const anew = screen.getByRole('dialog', { name: 'What is going on' })
   expect(within(anew).getByText('KOLONİ summarises a very long chat where its window is known')).toBeInTheDocument()
   expect(within(anew).queryByRole('button', { name: 'Compact now' })).toBeNull()
   expect(within(anew).queryByText('compacts itself')).toBeNull()
   unmount()
   render(bar(lead(true)))
-  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  await userEvent.click(state())
   const resumes = screen.getByRole('dialog', { name: 'What is going on' })
   expect(within(resumes).getByText('compacts itself')).toBeInTheDocument()
   expect(within(resumes).queryByRole('button', { name: 'Compact now' })).toBeNull()
@@ -413,7 +413,7 @@ test('a CLI lead at work has neither: whether its session is kept cannot be told
     agents: [agent('r', 'running', { provider_mode: 'native' })],
   })
   render(bar(conv))
-  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  await userEvent.click(state())
   const panel = screen.getByRole('dialog', { name: 'What is going on' })
   expect(within(panel).getByRole('listitem')).toHaveTextContent('Orchestrator')
   expect(within(panel).queryByText(/KOLONİ summarises|compacts itself/)).toBeNull()
@@ -426,7 +426,7 @@ test('a CLI lead run step by step says each step is sent a trimmed history, not 
     agents: [agent('r', 'completed', { provider_mode: 'step', compacts_itself: true })],
   })
   render(bar(conv))
-  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  await userEvent.click(state())
   const panel = screen.getByRole('dialog', { name: 'What is going on' })
   expect(within(panel).getByText('each step is sent a trimmed history; not compacted')).toBeInTheDocument()
   expect(within(panel).queryByText('compacts itself')).toBeNull()

@@ -107,25 +107,20 @@ def test_claude_code_has_them_all_where_the_tiles_are_there(
 
 
 @pytest.mark.parametrize(
-    "tools, search, apps",
-    [
-        (WORKS, False, False),
-        ((*WORKS, "web_search"), True, False),
-        ((*WORKS, *WEB), True, True),
-    ],
+    "tools, search",
+    [(WORKS, False), ((*WORKS, "web_search"), True), ((*WORKS, *WEB), True)],
 )
-def test_codex_is_started_without_its_search_and_its_apps(
+def test_codex_is_started_without_its_search_and_never_with_the_accounts_connectors(
     native_app,  # noqa: F811
     wait_run,
     project_dir,
     tools,
     search,
-    apps,
 ):
     coder(native_app, [{"say": "ok"}], tools, project_dir, wait_run)
     argv = native_app.record()["argv"]
     assert ("web_search='disabled'" not in argv) == search
-    assert ("features.apps=false" not in argv) == apps
+    assert argv[argv.index("features.apps=false") - 1] == "-c"
 
 
 AGY_USES = [
