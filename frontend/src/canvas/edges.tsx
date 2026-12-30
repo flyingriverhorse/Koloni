@@ -225,7 +225,10 @@ function mapPath(points: Pt[]): [string, number, number] {
  *  boxes - or, right beside it, where it comes to that. */
 function backPath(points: Pt[]): [string, number, number] {
   const out = points[0].y === points[1].y ? 'x' : 'y'
-  const lane = Math.max(...points.map(p => p[out]))
+  // (Right of both its ends, or left of them.)
+  const ends = [points[0][out], points[points.length - 1][out]]
+  const past = (at: number) => Math.max(at - Math.max(...ends), Math.min(...ends) - at)
+  const lane = points.map(p => p[out]).reduce((most, at) => (past(at) > past(most) ? at : most))
   const at = points.findIndex(p => p[out] === lane)
   if (at < 2) return [through(points), points[at].x, points[at].y]
   // (On its longest level part: over an upright one the words lie on the box beside it.)

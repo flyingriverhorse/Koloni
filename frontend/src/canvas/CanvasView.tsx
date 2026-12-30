@@ -48,7 +48,7 @@ import {
   isWait,
   keepInside,
   layoutGraph,
-  leftmost,
+  nearest,
   withPut,
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
@@ -590,14 +590,15 @@ export function CanvasView({
     drawn.current = graph
     if (down) recount()
   }, [graph, down, recount])
-  // The leftmost line that goes past the rows: part of the turn as its boxes are.
-  const lines = useRef(0)
+  // How far left of the boxes, and over them, the lines go that run past the rows: part of the turn as its boxes are.
+  const lines = useRef({ x: 0, y: 0 })
   // How far a map's lines run right of its boxes, and under them; and, the work going right, findings round a column.
   const far = useRef({ x: 0, y: 0 })
   useEffect(() => {
     const past = graph.edges.filter(e => laid.ways[e.id])
     const left = past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE))
-    lines.current = Math.min(0, ...left, leftmost(laid) - EDGE)
+    const near = nearest(graph.nodes, laid)
+    lines.current = { x: Math.min(0, ...left, near.x), y: near.y }
     const found = graph.edges.filter(e => !down && e.findings !== undefined && laid.positions[e.source])
     const right = found.map(e => laid.positions[e.source].x + NODE_W + ARC_HOOK * 2)
     far.current = map ? farthest(graph.nodes, laid) : { x: Math.max(0, ...right), y: 0 }
@@ -608,9 +609,9 @@ export function CanvasView({
     if (nodes.length === 0 || nodes.some(node => !node.measured?.width)) return null
     const bounds = flow.current?.getNodesBounds(nodes)
     if (!bounds) return null
-    const x = Math.min(bounds.x, lines.current)
+    const [x, y] = [Math.min(bounds.x, lines.current.x), Math.min(bounds.y, lines.current.y)]
     const width = Math.max(bounds.x + bounds.width, far.current.x) - x
-    return { x, y: bounds.y, width, height: Math.max(bounds.y + bounds.height, far.current.y) - bounds.y }
+    return { x, y, width, height: Math.max(bounds.y + bounds.height, far.current.y) - y }
   }, [])
 
   /** A view for the box picked: with those beside it as the work goes down (`keepRow`) - in a view of the user's own the

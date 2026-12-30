@@ -383,7 +383,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   The way that was taken has a green edge and says why. A later round has a frame of its own below.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
-  that mends them, or from step to step where there are several. An agent that mended what it found itself has no line.
+  that mends them, or from step to step where there are several. It runs round the outside, on the side with fewer boxes in its way:
+  from the left one of two steps on the left, from the right one on the right. An agent that mended what it found itself has no line.
   A step that was tried several ways says "Taken up again" instead, since the rounds under it are those of its ways.
 - **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
   found them.

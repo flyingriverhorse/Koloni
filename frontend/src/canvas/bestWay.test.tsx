@@ -558,10 +558,11 @@ describe.each<[Direction, number]>([
     ])
     const line = layout.trunks[found[0].id]
     const boxOf = (id: string) => inner.find(box => box.id === id)!
+    // (The way that stands first: on the side it stands on, outside the frame.)
     const sideOf = (box: ReturnType<typeof boxOf>) =>
-      direction === 'down'
-        ? { x: box.x + box.width, y: box.y + box.height / 2 }
-        : { x: box.x + box.width / 2, y: box.y + box.height }
+      direction === 'down' ? { x: box.x, y: box.y + box.height / 2 } : { x: box.x + box.width / 2, y: box.y }
+    const across = direction === 'down' ? 'x' : 'y'
+    expect(Math.min(...line.map(p => p[across]))).toBeLessThanOrEqual(layout.positions['crew:w:0'][across] - 42)
     expect(line.at(-1)).toEqual(sideOf(boxOf('Coder')))
     if (outside) expect(line[0]).toEqual(sideOf(boxOf('Tester')))
     // ...past the other ways, through none of them.
