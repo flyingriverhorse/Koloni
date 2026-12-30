@@ -117,6 +117,17 @@ def test_the_orchestrators_discard_leaves_the_branch_at_its_tip_and_removes_only
     assert {one["status"] for one in snap["file_changes"]} == {"discarded"}
 
 
+def gone_on(client, cid, wait_run) -> dict:
+    """Where the discarded Coder works once told to go on: its new agent's `copy`."""
+    model_of(client).by_agent["Lead"] += [
+        step(call("message_agent", {"to": "Coder", "message": "end here"}, "m")),
+        text("back"),
+    ]
+    model_of(client).by_agent["Coder"] += [text("as it was")]
+    snap = wait_run(client, cid, said_later(client, cid, "bring it back"), timeout=LONG)
+    return next(a["copy"] or {} for a in snap["agents"][::-1] if a["name"] == "Coder")
+
+
 def test_a_discard_keeps_a_worktree_that_holds_what_git_does_not(
     make_client, wait_run, project_dir
 ):
@@ -135,6 +146,8 @@ def test_a_discard_keeps_a_worktree_that_holds_what_git_does_not(
     assert git(project_dir, "rev-parse", "koloni/two") == tip
     merge = card(snap)
     assert merge["status"] == "discarded" and merge["taken"]["left"] == str(folder)
+    # (as LEFT_BOTH says: git has that branch checked out there)
+    assert gone_on(client, cid, wait_run).get("on_branch") != "koloni/two"
     # (a start keeps the folder as it is, with no card: `recover_copies`, the agent's "left")
     runner = client.app.state.runner
     recover_copies(runner._factory, runner.settings.runtime_root)
@@ -736,6 +749,7 @@ def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(
     where = LEFT_OFF_BRANCH.format(**on)
     assert result_of(model_of(client), "t") == DISCARDED.format(name="Coder", where=where)
     assert card(snap)["taken"]["left"] == str(folder)
+    assert gone_on(client, cid, wait_run).get("on_branch") == "koloni/two"  # (free to check out)
 
 
 def test_a_discard_whose_folder_could_not_be_deleted_says_what_the_next_start_leaves(

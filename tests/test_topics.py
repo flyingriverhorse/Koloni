@@ -365,6 +365,38 @@ def test_of_two_earlier_agents_with_one_name_the_newer_is_meant(make_client, wai
         assert [e.agent_id for e in topics.continuable(session, later)] == [fresh["id"]]
 
 
+def test_an_older_namesake_is_named_with_its_handle_and_reached_by_it(
+    make_client, wait_run, project_dir
+):
+    client, model, pid, cid, first, old = two_turns_then(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            step(call("spawn_agent", {"role": "Coder", "task": "NEW-TASK other work"}, "s2")),
+            text("made again"),
+        ],
+    )
+    snap, second = turn(client, wait_run, cid, SECOND)
+    fresh = next(a for a in agents_of(snap, second["id"]) if a["name"] == "Coder")
+    handle = f"Coder #{old['id'][:6]}"
+    model.by_agent["Lead"] += [
+        GO_ON,
+        step(call("message_agent", {"to": handle, "message": "and you"}, "m2")),
+        text("done"),
+    ]
+    # (this turn has a Coder by then: the first one goes on under the next free name)
+    model.by_agent["Coder 2"] = [text("the first one's words")]
+    snap, third = turn(client, wait_run, cid, THIRD)
+    plain, by_handle = calls_of(snap, third["id"], "message_agent")
+    said = f"This is the Coder of turn 2; an older one is {handle}. "
+    assert plain[0] == "succeeded" and plain[1].startswith(said), plain
+    assert by_handle[0] == "succeeded" and "the first one's words" in by_handle[1], by_handle
+    assert "an older one" not in by_handle[1]
+    went_on = {a["name"]: a["continues_id"] for a in agents_of(snap, third["id"])}
+    assert (went_on["Coder"], went_on["Coder 2"]) == (fresh["id"], old["id"])
+
+
 # --- no way into another topic, conversation or project ----------------------------------------
 
 

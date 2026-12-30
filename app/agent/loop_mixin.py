@@ -59,7 +59,6 @@ from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
-from app.toolbox.tools import ToolError
 from app.workspace import project_map
 
 if TYPE_CHECKING:
@@ -242,7 +241,7 @@ class LoopMixin:
         """Record a new agent and return the context its work is done in. `model_name`
         is the model it is to run on, where that is known before it has run. `continues`:
         the agent of an earlier turn it goes on from, as (id, name) - it has that name,
-        which no agent of this turn may have already (ToolError). `effort`: its reasoning
+        or its role's next free one where an agent of this turn has it. `effort`: its reasoning
         level, where not its role's (the chat's for the Orchestrator, the one asked for a
         task)."""
         continues_id = continues[0] if continues else None
@@ -271,12 +270,8 @@ class LoopMixin:
             while name.casefold() in taken:
                 count += 1
                 name = f"{role} {count}"
-            if continues is not None and depth > 0:
+            if continues is not None and depth > 0 and continues[1].casefold() not in taken:
                 name = continues[1]
-                if name.casefold() in taken:
-                    raise ToolError(
-                        f"an agent named {name} is in this turn already: message that one"
-                    )
             provider = session.get(Provider, provider_id) if provider_id else None
             window = window_said(provider, model_name) if provider else None
             # The skills it starts with, and why not the others: on its record for its window.

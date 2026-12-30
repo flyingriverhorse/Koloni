@@ -34,7 +34,7 @@ from tests.test_parallel import until
 from tests.test_plain_chat_scenarios import say
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import needs_git
+from tests.test_take_in_scenarios import git, needs_git
 from tests.test_wake_scenarios import woken_runs
 from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 
@@ -455,6 +455,58 @@ def test_the_users_stop_opens_no_next_round(make_client, wait_run, project_dir):
 
 def a_tester(id="tester"):
     return call("spawn_agent", {"role": "Tester", "task": "try it", "background": True}, id)
+
+
+def test_a_way_of_an_earlier_round_comes_back_by_its_handle_though_a_later_one_has_its_name(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate() for _ in range(4)]
+
+    def chosen(n):
+        discard = {"agent": "Coder 2", "way": "discard"}
+        return [
+            step(call("take_in", {"agent": "Coder"}, f"t{n}")),
+            step(call("take_in", discard, f"d{n}")),
+        ]
+
+    again = [*chosen(1), step(*spawns(2, 2, round_why="longer still")), text("round 2")]
+    client, cid, model = evolved(
+        make_client,
+        wait_run,
+        project_dir,
+        [*again, text("one back"), *chosen(2), text("done")],
+        {
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(12, gates[1]) + coder(20, gates[3]),
+        },
+        gates,
+    )
+
+    def of(status):
+        with client.app.state.session_factory() as session:
+            return session.query(Merge).filter(Merge.status == status).all()
+
+    def written(card):
+        return len(git(project_dir, "show", f"{card.branch['name']}:a.py").strip())
+
+    first = next(one for one in of("discarded") if written(one) == 12)
+    second = next(one for one in of("discarded") if written(one) == 20)
+
+    def back_on(to, id):
+        return step(call("message_agent", {"to": to, "message": "end here: nothing to do"}, id))
+
+    # (the name is the later round's; the second one back in one answer has another name)
+    model.by_agent["Lead"] += [
+        back_on("Coder 2", "m1"),
+        back_on(f"Coder 2 #{first.id[:6]}", "m2"),
+        *[text("they are back")] * 3,
+    ]
+    model.by_agent["Coder 2"] += [text("as it was")]
+    model.by_agent["Coder"] += [text("as it was")]
+    wait_run(client, cid, say(client, cid, "bring both of the Coder 2s back"), 30)
+    until_true(lambda: len(of("interrupted")) == 2, 30)
+    kept = {one.branch["name"] for one in of("interrupted")}
+    assert kept == {first.branch["name"], second.branch["name"]}
 
 
 def looks_only(client, cid, model) -> None:

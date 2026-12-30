@@ -251,9 +251,10 @@ TAKE_ONE = (
     "each way - or none, where none is better than the project as it is. None taken: the ways wait "
     "on their cards. Once one is in, discard each other one, of earlier rounds too, with take_in "
     "(way discard), and tell the user which, and that git keeps their branches: you bring one back "
-    "where they ask (message_agent). Leave on its card one the user wants to see or compare, one "
-    "another round needs, and one that was cut short, changes files that steer agents or holds "
-    "something for the user to decide."
+    "where they ask (message_agent), but for one whose discard says its agent begins on a new "
+    "branch. Leave on its card one the user wants to see or compare, one another round needs, and "
+    "one that was cut short, changes files that steer agents or holds something for the user to "
+    "decide."
 )
 ORCHESTRATOR_TAKES = (
     " The Orchestrator takes in the one it judges best, or none. Once one is in, it discards the "

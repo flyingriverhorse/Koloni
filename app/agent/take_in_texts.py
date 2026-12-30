@@ -258,8 +258,13 @@ LEFT_ON_BRANCH = (
     "removed, with what git ignores there. If you tell its agent to go on (message_agent), it "
     "works on that branch again."
 )
+# ...where its folder stays: git does not check the branch out a second time.
+LEFT_ANEW = (
+    "While that folder is there, its agent told to go on (message_agent) begins on a new branch, "
+    "without this work."
+)
 # ...where that folder could not be deleted (`WORKTREE_STAYS`).
-LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}."
+LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}. " + LEFT_ANEW
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
 # ...where its worktree's HEAD is not the branch's tip: a commit on no branch, or another.
 LEFT_OFF_BRANCH = (
@@ -270,7 +275,7 @@ LEFT_OFF_BRANCH = (
 DECIDED = "DECIDED: {name}'s work was {how} on its card meanwhile; nothing more to do."
 LEFT_BOTH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
-    "was - it holds files not committed: {folder}"
+    "was, in {folder}: it holds files not committed. " + LEFT_ANEW
 )
 # ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
 # by an error, or from before - take_in takes none): where it is and how much (G56, live: the model

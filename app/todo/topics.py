@@ -50,6 +50,8 @@ CONTINUES = (
     "then the message that asks you to go on. Time has passed since: the files may have "
     "changed, so read again before you rely on what you saw then."
 )
+# ...before the reply of an agent reached by a name that an older one, still there, has too.
+NAMESAKE = "This is the {name} of turn {turn}; an older one is {name} #{handle}. "
 GIVEN_THEN = (
     "[In that turn you were given {facts} from the project's memory. {they} not repeated "
     "here: memory may have changed since. What stands now is in your instructions.]"
@@ -268,9 +270,10 @@ class Earlier:
     status: str
     task: str | None
     turn: int  # the number of its turn in the topic, from 1
+    older: str | None = None  # the id of the one of its name it hides (`continuable`)
 
 
-def continuable(session: Session, run_id: str) -> list[Earlier]:
+def continuable(session: Session, run_id: str, agent_id: str | None = None) -> list[Earlier]:
     """The agents the lead of this turn can go on with, oldest first.
 
     Only agents of earlier turns of this turn's own topic, in this turn's own conversation; only
@@ -280,7 +283,8 @@ def continuable(session: Session, run_id: str) -> list[Earlier]:
     branch is opened again for it, `_branch_again`). Of an agent that was gone on with before, only
     the newest link, and if that one was cut short, none. Never one whose name an agent of the turn
     at hand has, in whatever state: the name means that one.
-    Of two earlier agents with one name, the newer."""
+    Of two earlier agents with one name, the newer. `agent_id`: that one alone, whoever has its
+    name since."""
     run = session.get(Run, run_id)
     if run is None:
         return []
@@ -304,10 +308,12 @@ def continuable(session: Session, run_id: str) -> list[Earlier]:
     # goes on only where the user says so.)
     stopped_kept = not run.unattended
     by_name: dict[str, Agent] = {}
+    older: dict[str, str] = {}
     for turn in earlier:
         for agent in agents:
             if (
                 agent.run_id == turn
+                and agent_id in (None, agent.id)
                 and agent.depth == 1
                 and agent.parent_agent_id in leads
                 and (
@@ -318,8 +324,11 @@ def continuable(session: Session, run_id: str) -> list[Earlier]:
                 )
                 and agent.id not in gone_on_from
             ):
-                by_name[agent.name.casefold()] = agent
-    found = [agent for key, agent in by_name.items() if key not in taken]
+                key = agent.name.casefold()
+                if key in by_name:
+                    older[agent.id] = by_name[key].id
+                by_name[key] = agent
+    found = [agent for key, agent in by_name.items() if agent_id or key not in taken]
     found.sort(key=lambda agent: (number[agent.run_id], agents.index(agent)))
     return [
         Earlier(
@@ -333,9 +342,16 @@ def continuable(session: Session, run_id: str) -> list[Earlier]:
             agent.status,
             agent.task,
             number[agent.run_id],
+            older.get(agent.id),
         )
         for agent in found
     ]
+
+
+def namesake_told(one: Earlier) -> str:
+    """`NAMESAKE` for an agent that hides an older one of its name; "" for any other."""
+    handle = (one.older or "")[:6]  # (as `take_in_mixin.HANDLE` reads it)
+    return NAMESAKE.format(name=one.name, turn=one.turn, handle=handle) if handle else ""
 
 
 def chain(session: Session, agent_id: str) -> list[tuple[Agent, int]]:

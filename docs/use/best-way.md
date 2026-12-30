@@ -109,7 +109,8 @@ record of each run.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#once-it-is-in).
-   The Canvas stays on them when you write something else meanwhile, until your first message after the Best way is over; that other work is under **Recent**.
+   The Canvas stays on them when you write something else meanwhile; that other work is under **Recent**. Once the Best way is over, the Canvas goes to it
+   where it is still at work or waits for you, and otherwise stays on the ways until your next message.
 5. **It throws the others away** once one is in, also those of an earlier round, and says which
    ([what stays, and how to get one back](#the-others)).
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, with
@@ -127,14 +128,16 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
 
 ### The ways that were not taken { #the-others }
 
-- **To get one back**, say so in the chat: "bring Coder 2's work back". Git kept its branch. Its agent goes on there, and a card
-  waits for its work again.
+- **To get one back**, say so in the chat: "bring Coder 2's work back", and which round's where two had one. Git kept its branch.
+  Its agent goes on there, and a card waits for its work again. Where KOLONİ had to leave the way's folder, because it holds files
+  not committed or Windows could not delete it, its agent begins on a new branch instead: the old work stays on the old one.
 - **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you put one in or
   throw it away.
 - **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
   its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
   finished says so first, and that you can throw it away. The card of one that never finished does not.
 - **Throw it away** on a card deletes the branch too. What the Orchestrator throws away keeps its branch.
+  Either way, files git ignores in the way's copy go with it, such as a built output or a trained model.
 
 The Orchestrator is told to throw them away; KOLONİ itself throws none away. The Canvas and the chat go on showing what was measured of
 each.
