@@ -3,22 +3,27 @@
 so nobody learned which of the reasons it was."""
 
 import asyncio
+import json
 import sys
 from types import SimpleNamespace
 
 import pytest
 
-from app.agent import AgentRunner, best_way
+from app.agent import AgentRunner, best_way, made_here
 from app.agent.best_way_mixin import why_none
 from app.agent.ctx import Ctx
+from app.agent.risk_judge_mixin import JUDGE_OFF
+from app.db.models import Command
 from app.executors.base import StartError
 from app.executors.host import HostExecutor
 from app.judge import risk_judge
 from app.shell import command_facts, foreground
 from app.teams.way_values import Value
-from tests.conftest import Gate
-from tests.test_best_way import back, chat, coder, measured, said, send
+from tests.conftest import Gate, set_settings
+from tests.test_best_way import back, chat, coder, measured, said, send, spawns
 from tests.test_chat_flow import text
+from tests.test_judge_sees import shown
+from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git
 from tests.test_way_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.turn_helpers import judge_says
@@ -89,6 +94,70 @@ def test_the_judge_reads_a_measures_script_and_that_koloni_runs_it(
         assert risk_judge.GUIDANCE["measure"] in one and "the user set" not in one, one
 
 
+# What a way's command writes (no file tool's write, so none is on KOLONİ's record).
+GEN = (
+    "open('m2.py', 'w').write('print(7)  # NEW')\n"
+    "open('measure.py', 'a').write('# CHANGED')\n"
+    "open('a.py', 'w').write('xxxx')\n"
+)
+NEW, CHANGED, SAME, MAY = (
+    "python m2.py",
+    "python measure.py",
+    "python same.py",
+    "python --version; python same.py",
+)
+
+
+def test_the_judge_reads_every_script_that_measures_and_whether_the_branch_began_with_it(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """(One a way wrote by a command was not shown: the judge let it run unseen.)"""
+    judge_says(monkeypatch, "fine")
+    prompts, prompt = [], risk_judge.prompt
+    monkeypatch.setattr(
+        risk_judge, "prompt", lambda *a, **k: prompts.append(prompt(*a, **k)) or prompts[-1]
+    )
+    gate = Gate()
+    measure = [{"what": f"M{at}", "command": one} for at, one in enumerate((NEW, CHANGED))]
+    measure += [{"what": f"S{at}", "command": one} for at, one in enumerate((SAME, MAY))]
+    opens = step(call("try_ways", {"looks_for": ["x"], "measure": measure}, "w"), *spawns(1))
+    way = [step(call("run_command", {"command": "python gen.py"}, "g")), gate.step(text("built"))]
+    client, _model = make_client(
+        {"Lead": [opens, text("at work"), text("back")], "Coder": way},
+    )
+    (project_dir / "gen.py").write_text(GEN, encoding="utf-8")
+    (project_dir / "same.py").write_text("print(1)  # SAME", encoding="utf-8")
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    gate.wait_partial()
+    back(client, cid, gate, 1)
+
+    def read(line, run):
+        """The one prompt of `line` in that run of it (the project before, or the way's)."""
+        (found,) = [
+            one for one in prompts if f'"command": {json.dumps(line)}' in one and run in one
+        ]
+        return found
+
+    since = {
+        NEW: ("m2.py", "# NEW", made_here.NOT_IN_BEGAN),
+        CHANGED: ("measure.py", "# CHANGED", made_here.NOT_AS_BEGAN),
+        SAME: ("same.py", "# SAME", made_here.AS_BEGAN),
+        MAY: ("same.py", "# SAME", None),  # (it may be another by the time it runs: not said)
+    }
+    ends = [one.split("{names}")[1] for one in (made_here.AS_BEGAN, made_here.NOT_AS_BEGAN)]
+    ends.append(made_here.NOT_IN_BEGAN.split("{names}")[1])
+    for line, (name, words, told) in since.items():
+        way_s, before = read(line, command_facts.OF_A_WAY), read(line, command_facts.OF_BEFORE)
+        script, by = shown(way_s)[name]
+        assert words in script and by == risk_judge.NOT_AGENTS, way_s
+        assert (told is None) or told.format(names=f'["{name}"]') in way_s, way_s
+        assert sum(one in way_s for one in ends) == (told is not None), way_s
+        # (The project before the ways: nothing there is a way's own.)
+        assert command_facts.MEASURE in before and command_facts.OF_A_WAY not in before, before
+        assert not any(one in before for one in ends), before
+
+
 @pytest.mark.parametrize("own", [True, False])
 def test_where_the_judge_could_not_look_a_cli_on_its_own_check_has_it_not_run(
     make_client, wait_run, project_dir, monkeypatch, own
@@ -107,6 +176,28 @@ def test_where_the_judge_could_not_look_a_cli_on_its_own_check_has_it_not_run(
         )
     else:
         assert '"Length": "5";' in line, line
+
+
+def test_with_the_judge_switched_off_it_is_measured_on_its_clis_own_check_too(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """The switch is the user's own choice (30 Dec 2026): it runs, and its row says so."""
+    asked = judge_says(monkeypatch, "refuse")
+    monkeypatch.setattr(Ctx, "own_check", property(lambda _self: True))
+    gate = Gate()
+    client, _model = make_client(
+        {"Lead": [measured(1, MEASURE), text("at work"), text("back")], "Coder": coder(5, gate)}
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, full_auto_judge=False)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    gate.wait_partial()
+    back(client, cid, gate, 1)
+    assert any('"Length": "5";' in one for one in said(client, cid)), said(client, cid)
+    with client.app.state.session_factory() as session:
+        rows = [one.judged for one in session.query(Command).filter(Command.command == MEASURE)]
+    assert [(one["verdict"], one["why"]) for one in rows] == [("off", JUDGE_OFF)] * 2, rows
+    assert not asked
 
 
 def test_the_time_limit_is_named(make_client, wait_run, project_dir, monkeypatch):

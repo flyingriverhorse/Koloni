@@ -2518,13 +2518,13 @@ class AgentRunner(
         command: str,
         call_id: str,
         most: int,
+        of: str,
     ) -> tuple[int | None, str, str, str | None]:
-        """KOLONİ's own run of a command where the agent's commands run (`ws`: its
-        working copy, or the project), on record under `call_id` (a way's measure): held to
-        KOLONİ's code limits and always put to Full auto's judge (`command_facts.MEASURE`: in
-        Native too it runs outside the CLI's own sandbox), with what KOLONİ knows of it beside its
-        line - what may empty the project's linked dependency folders, name the project, move its
-        branch (`_command_context`). Refused: `_GateRefused`, the caller says why; of an agent on
+        """KOLONİ's own run of a command where the agent's commands run (`ws`: its working copy, or
+        the project), on record under `call_id` (a way's measure): held to KOLONİ's code limits and
+        always put to Full auto's judge (`command_facts.MEASURE`, and which run it is, `of`: in
+        Native too it runs outside the CLI's own sandbox), with what KOLONİ knows of its line
+        (`_command_context`). Refused: `_GateRefused`, the caller says why; of an agent on
         its CLI's own check also where the judge could not look: its own commands run in that
         CLI's sandbox, this one would not. It runs from the root, for `most` seconds at most.
         Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
@@ -2532,7 +2532,7 @@ class AgentRunner(
         reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
         owner = ctx.agent_id if in_copy else None
-        context = [("measure", MEASURE)]
+        context = [("measure", MEASURE), ("measure", of)]
         context += self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
         context += await self._searched(command, ws.root, ".")
         judged = await self._limited(ctx, command, ".", root=ws.root) or await self._risk_judged(

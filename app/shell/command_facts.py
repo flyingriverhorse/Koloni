@@ -207,7 +207,10 @@ BRANCH = "{said}"
 CWD_ELSEWHERE = "it runs in a folder outside the project: {names}"
 READ_ONLY = "it names a folder the user listed to read in only: {names}"
 SEARCHED = "{said}"
-MEASURE = "KOLONİ runs this itself to measure a way of the job; the program may be that way's own"
+MEASURE = "KOLONİ runs this itself to measure the ways of a job"
+# ...and which run this is.
+OF_A_WAY = "it runs in a way's own copy; the program may be that way's own"
+OF_BEFORE = "it runs on the project as it was before the ways"
 # A skill's script that has not the user's leave to run unasked (S7 of the security re-check): what
 # KOLONİ measured of it, said (its name is the user's skill's).
 SKILL_CHANGED = "a script of a skill that changed since it was copied: {said}"

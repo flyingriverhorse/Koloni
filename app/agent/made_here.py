@@ -52,6 +52,10 @@ IN_OWN = (
     "folder has (what git ignores is not listed): {names}. A path KOLONİ could not read may lead "
     "out of that copy, and so may a link in it (.venv, node_modules): into the user's folder too"
 )
+# ...and of a script a way is measured by (`command_facts.MEASURE`), beside its text.
+AS_BEGAN = "the script {names} is as it was in the commit this way's branch began from"
+NOT_AS_BEGAN = "the script {names} is not as it was in the commit this way's branch began from"
+NOT_IN_BEGAN = "the script {names} was not in the commit this way's branch began from"
 MOST_FILES = 10
 MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not vouched for)
 # A name as it is written and as it is read: no wildcard, variable or sign a shell takes out, and
@@ -166,6 +170,29 @@ def since_branch(copy: "Copy | None", root: Path, names: list[str]) -> bool:
         for name in map(_as_one, names)
         for path in had
     )
+
+
+def script_since(root: Path, commit: str, path: Path, may_change: bool) -> list[tuple[str, str]]:
+    """The fact of a measure's script `path` against `commit`, which the way's branch (`root`, its
+    worktree) began from: as it was there but for its line ends (not said where it `may_change`
+    before it runs), not as it was, or not there. [] with no such commit, or git does not say."""
+    if not commit:
+        return []
+    try:
+        rel = path.relative_to(root.resolve()).as_posix()
+        held = git.blob_at(root, commit, rel, MAX_WRITE_BYTES, filters=False)
+        if held is None:  # (not there, or too big to be read)
+            if _as_one(rel) in map(_as_one, git.paths_at(root, commit)):
+                return []
+            said = NOT_IN_BEGAN
+        else:
+            with path.open("rb") as file:  # (never past what it could be with its line ends turned)
+                now = file.read(2 * MAX_WRITE_BYTES + 1)
+            same = held.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n")
+            said = AS_BEGAN if same else NOT_AS_BEGAN
+    except (git.Refused, OSError, ValueError):
+        return []
+    return [] if said == AS_BEGAN and may_change else [context_fact("measure", said, names=[rel])]
 
 
 def in_own(copy: "Copy | None", root: Path, command: str, cwd: str) -> list[tuple[str, str]]:
