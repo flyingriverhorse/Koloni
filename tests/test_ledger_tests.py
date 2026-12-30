@@ -230,7 +230,7 @@ def factory(tmp_path):
     return factory
 
 
-def record(s, *commands, cwd="."):
+def record(s, *commands, cwd=".", status="exited"):
     """Commands the Tester ran, in order: (command, exit code, output[, its call's status])."""
     for command, code, output, *said in commands:
         call = None
@@ -255,7 +255,7 @@ def record(s, *commands, cwd="."):
                 command=command,
                 cwd=cwd,
                 location="host",
-                status="exited",
+                status=status,
                 exit_code=code,
                 output=output,
                 timeout_seconds=60,
@@ -498,6 +498,61 @@ def test_a_pass_in_another_folder_clears_nothing(factory):
         assert ledger.failed_tests(s, "t").command == "pytest -q"
         record(s, ("pytest", 0, "5 passed"), cwd="")  # (the project's root, said either way)
         assert ledger.failed_tests(s, "t") is None
+
+
+# (Seen live, 30 Dec 2026: a line that unpacked the work in a temp folder and ran its tests there was
+# cut off by its time limit; the tests passed two minutes later, and a failure was on record.)
+UNPACKS = """$review = Join-Path ([System.IO.Path]::GetTempPath()) 'koloni-review'
+tar -xf "$review.tar" -C $review
+Push-Location $review
+cargo test --locked
+Pop-Location"""
+PASSES = r"cargo test --offline --locked --manifest-path C:\t\koloni-review\Cargo.toml"
+CUT_OFF = "last test run: no verdict (it timed out)"
+
+
+def test_a_run_that_only_timed_out_is_cleared_by_any_later_pass_of_its_tool(factory):
+    with factory() as s:
+        record(s, (PASSES, 0, "test result: ok. 10 passed; 0 failed"))
+        record(s, (UNPACKS, None, "Compiling links v0.1.0"), status="timed_out")
+        record(s, ("npm test", 0, "5 passed"))  # (another tool's pass says nothing of it)
+        cut = ledger.failed_tests(s, "t")
+        assert ledger.failed_line(cut) == f"{CUT_OFF}: {UNPACKS[:60]}"
+        record(s, (PASSES, 0, "test result: ok. 10 passed; 0 failed"), cwd="web")
+        assert ledger.failed_tests(s, "t") is None
+        assert "last test run passed, exit 0" in ledger.did(s, "t")
+
+
+@pytest.mark.parametrize("after", [[], [("coverage run -m pytest", 0, "5 passed")]])
+def test_a_run_that_timed_out_with_no_pass_after_it_is_said_the_same_in_both_records(
+    factory, after
+):
+    with factory() as s:
+        record(s, ("pytest -q", 0, "4 passed"))
+        record(s, ("pytest -q", None, "..."), status="timed_out")
+        record(s, *after)  # (a pass KOLONİ cannot read as its tool's)
+        assert ledger.failed_line(ledger.failed_tests(s, "t")) == f"{CUT_OFF}: pytest -q"
+        assert CUT_OFF in ledger.did(s, "t")
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "1 failed, 3 passed",
+        "tests/test_a.py::test_x FAILED [ 5%]",
+        "tests/test_a.py::test_x ERROR [ 5%]",
+        "test storage::claims ... FAILED",
+    ],
+)
+def test_a_run_that_showed_a_failure_before_it_timed_out_failed(factory, output):
+    with factory() as s:
+        record(s, ("pytest -q", None, output), status="timed_out")
+        record(s, ("pytest -q tests/test_b.py", 0, "4 passed"))
+        failed = ledger.failed_tests(s, "t")
+        assert ledger.failed_line(failed) == "last test run failed (timed out): pytest -q"
+    with factory() as s:
+        record(s, ("pytest", None, output), status="timed_out")
+        assert "last test run failed (timed out)" in ledger.did(s, "t")
 
 
 def test_what_it_did_says_no_pass_of_a_run_that_ran_no_tests(factory):

@@ -276,7 +276,8 @@ not measured.
 **The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `mark_findings`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
-([the git tool](source-control.md#the-orchestrators-git-tool)). No tool makes a role: you do, on **Agents**.
+([the git tool](source-control.md#the-orchestrators-git-tool)). `open_folder` asks you for a folder that holds
+anything, or lies in a project, in a repository or among programs' own files, at every level ([A folder by asking](chat-and-canvas.md#a-folder-by-asking)). No tool makes a role: you do, on **Agents**.
 
 ### What limits sub-agents { #what-limits-sub-agents }
 

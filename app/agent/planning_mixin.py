@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app.agent import asks_open, candidates_plans, plan_document
+from app.agent import asks_open, candidates_plans, open_folder, plan_document
 from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
@@ -417,5 +417,8 @@ class PlanningMixin:
         """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card.
         shortcut: a CLI's call sent before agree_first in the same step is made - each reaches
         KOLONİ alone and is run as it comes (`ToolServer._call`), so none is known to be the
-        plan's; hold a CLI's changing calls back a moment if that is seen to matter."""
+        plan's; hold a CLI's changing calls back a moment if that is seen to matter. Where the chat
+        moved to its folder in this answer, every tool is held (`open_folder.HELD`)."""
+        if ctx.run_id in self._folder_run:
+            return open_folder.HELD
         return HELD if ctx.run_id in self._plan_waits and tool not in reads else None

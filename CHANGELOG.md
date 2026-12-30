@@ -23,6 +23,7 @@ How to write an entry (every release looks the same):
 
 ### Added
 
+- **Chat**: in a chat with no folder you can say "make a folder on my desktop and build a page in it". The Orchestrator makes the folder, the chat moves there and your message goes on by itself; one that already holds something, or lies in a project or a repository, is opened only after your yes ([docs](docs/use/chat-and-canvas.md#a-folder-by-asking)).
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](docs/use/project-page.md#onboarding)).
 - **Chat**: under an agent that looked at the work you see what it found, and what became of each: mended and by whom, left and why, or that nothing was said about it. The canvas counts it too, the same on the agent's box and on its line, such as "4 findings, 3 mended". The Orchestrator is now told to go on until everything found is mended, suggestions too, and to leave only a matter of taste, what goes beyond what you asked for, or what is yours to decide. An agent that looks again in a later answer is given what it found before, by number, and what became of it ([docs](docs/use/chat-and-canvas.md#what-an-agent-found)).
 - **Chat**: when an agent's work has come into your folder, the answer that brought it in ends with one plain line: "README.md went into your folder. Coder wrote it: 1 new file, 7 lines." **Open** shows the file. **Undo** takes the work out of your folder again, by a commit that reverts it: a new file goes, a changed one is as it was before. Where your own uncommitted changes or later ones are in the way, nothing is changed and the line says why. The commit is under **Details** ([docs](docs/use/workspace.md#once-it-is-in)).
@@ -116,6 +117,10 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent's work is no longer held on your card because it built something your folder has too, such as `target/app.exe`, where git ignores both. The work goes in, and your own file stays as it is ([docs](docs/use/workspace.md#run-the-app)).
 - **Permissions**: when Full auto's judge refuses a command, what KOLONİ saw and the judge's reason are also kept with the call in the chat's record, as for any other refused step. The command's row shows them as before ([docs](docs/use/permissions-judge.md)).
 - **CLIs**: when a Claude Code run Native, in a role that may not write or run commands, tries to open a skill KOLONİ did not give it, the refusal says why and which skills it can open ([docs](docs/tools/skills.md#giving-a-skill-to-roles)).
+- **Chat**: a test run that was only cut off by its time limit no longer counts as a failed test under an agent's report. A later run of the same tool that passes settles it; without one, the report says "no verdict (it timed out)".
+- **Agents**: an agent opened to write in a project that has no files yet is told so in its task, and that it makes the first ones. Some took the empty folder for a fault and ended with nothing done.
+- **Chat**: a quote in a **Learned: …** line shows as it was written, without a backslash before it.
+- **Canvas**: the box of the files an agent made shows their number whole. Where there is no room, the agent's name is shortened, not the number.
 
 ### Removed
 

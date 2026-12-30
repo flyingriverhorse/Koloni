@@ -52,7 +52,7 @@ from app.shapes.serialize import file_change_out, question_out
 from app.teams.roles import list_roles, title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, plan_question
-from app.toolbox.tools_at_work import ROLE_JUST_OPENED
+from app.toolbox.tools_at_work import ROLE_JUST_OPENED, SAID_AGAIN
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -405,11 +405,13 @@ class QuestionsMixin:
 
     @staticmethod
     def _said_how(word: Message, into: bool) -> str:
-        """What goes after words of the user's that a speech model wrote down; "" for others.
+        """What goes after words of the user's that a speech model wrote down, or that are said
+        again in the folder their chat moved to; "" for others.
         `into`: they came into a turn at work, they did not start it."""
         goes_on = GOES_ON_HERE if into else GOES_ON
         notes = [BY_VOICE, MAY_GO_ON] if word.by_voice else []
         notes += [goes_on] if word.goes_on else []
+        notes += [SAID_AGAIN] if word.again else []
         return "".join(f"\n\n{note}" for note in notes)
 
     @staticmethod

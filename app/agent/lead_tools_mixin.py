@@ -18,7 +18,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import findings_marked, plan_document, plan_list
+from app.agent import findings_marked, open_folder, plan_document, plan_list
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -87,6 +87,7 @@ from app.toolbox.tools_at_work import (
     NOTE_MODEL_SCHEMA,
     NOTED,
     OF_AGENTS,
+    OPEN_FOLDER_SCHEMA,
     OWN_SENTENCE,
     OWN_WORDS,
     PLAN_OPEN,
@@ -183,6 +184,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         """`_at_work_init`'s part for the Orchestrator's own tools."""
         # The Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
         self._planned: dict[str, Ctx] = {}
+        # The turn a chat's request goes on in, by the turn that opened its folder (`open_folder`).
+        self._folder_run: dict[str, str] = {}
         # How many times an advisor paid per token was asked, by the turn (`advisor.asks_most`).
         self._advised: dict[str, int] = {}
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
@@ -204,6 +207,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         self._advised.pop(run_id, None)
         self._on_github.pop(run_id, None)
         self._plan_waits.discard(run_id)
+        self._folder_run.pop(run_id, None)
         self._take_in_forget(run_id)
         if (planned := self._planned.pop(run_id, None)) is not None:
             self._end_live(planned)
@@ -255,6 +259,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             if one["name"] in ("spawn_agent", "message_agent"):
                 one["parameters"]["properties"]["step"] = STEP_PROPERTY
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
+        schemas += [OPEN_FOLDER_SCHEMA] if open_folder.offered(self, ctx) else []
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
         with self._factory() as session:
@@ -291,6 +296,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return await alone[name](ctx, args)
         if name == "agree_first":
             return self._agree_first(ctx, args)
+        if name == "open_folder":
+            return await open_folder.open_folder(self, ctx, call_id, args)
         if name == "close_role":
             return self._close_role(ctx, call_id, args)
         if name == "note_decision":

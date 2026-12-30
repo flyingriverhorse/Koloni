@@ -25,6 +25,8 @@ export interface SharedRow {
 export interface SharedData {
   /** Whose: "Everyone" (the Lead's, the user's), an agent. */
   who: string | null
+  /** An output card's head says it after the name: "5 outputs". */
+  count?: string
   colour: string
   projectId: string | null
   runId: string
