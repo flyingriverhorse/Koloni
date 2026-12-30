@@ -2517,15 +2517,16 @@ class AgentRunner(
         ws: Workspace,
         command: str,
         call_id: str,
+        most: int,
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id` (a way's measure): held to
         KOLONİ's code limits and always put to Full auto's judge (`command_facts.MEASURE`: in
         Native too it runs outside the CLI's own sandbox), with what KOLONİ knows of it beside its
         line - what may empty the project's linked dependency folders, name the project, move its
-        branch (`_command_context`). Refused: `_GateRefused`,
-        saying why (0.2.1: no card); the caller says it. It runs from the root. What it changes
-        is changed, a file that steers agents as any other.
+        branch (`_command_context`). Refused: `_GateRefused`, the caller says why; of an agent on
+        its CLI's own check also where the judge could not look: its own commands run in that
+        CLI's sandbox, this one would not. It runs from the root, for `most` seconds at most.
         Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
         and how its record ended (None: no record - it never started). A ToolError, or Stop,
         reaches the caller."""
@@ -2539,7 +2540,9 @@ class AgentRunner(
         )
         if judged is not None and judged["verdict"] == "refuse":
             raise _GateRefused(refused_by_rule(judged, command), judged)
-        args = {"command": command, "cwd": "."}
+        if judged is not None and judged["verdict"] == "unasked" and ctx.own_check:
+            raise _GateRefused(judged["why"], judged)
+        args = {"command": command, "cwd": ".", "timeout_seconds": most}
         status, said = await self.commands.run(
             ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
         )

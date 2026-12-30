@@ -20,6 +20,7 @@ from app.checked.ledger import MEASURE_CALL
 from app.db.models import Message, now
 from app.judge import risk_judge
 from app.llm.model_client import ToolCallRequest
+from app.shell.command_runner import longest_seconds
 from app.shell.foreground import STOPPED
 from app.shell.web_reach import web_off_reason
 from app.teams import way_values
@@ -45,19 +46,27 @@ LINES_READ = 4000  # (a diff of two such texts stays short: difflib is quadratic
 FILES_READ = 200
 
 
-def why_none(ended: str | None, said: str, refused: dict | None) -> str:
+# A measure's longest where the user set none (`longest_seconds`), in seconds. An agent's command
+# has none then, but one that never ends would hold the measures of the whole round, till Settings'
+# hours for an agent after its answer (8) stop the ways themselves: the start and five ways fit in.
+MEASURE_MOST = 3600
+
+
+def why_none(ended: str | None, said: str, refused: dict | None, most: int = MEASURE_MOST) -> str:
     """Why a measure's command gave no exit code, in `way_values`'s words: `refused`, the record it
     was kept from running by (`_GateRefused`); else how its own record ended (None: it has none) and
-    what the run said of it."""
+    what the run said of it. `most`: its longest, in seconds."""
     if refused is not None:
         if refused.get("looked"):
             return way_values.JUDGED
+        if refused.get("verdict") == "unasked":
+            return way_values.NOT_JUDGED
         why = refused.get("why")
         if why == risk_judge.CAPPED_WHY:
             return way_values.CAPPED
         return way_values.CHANGED if why == risk_judge.CHANGED_AFTER else way_values.LIMITED
     if ended == "timed_out":
-        return way_values.TIMED_OUT
+        return way_values.TIMED_OUT.format(minutes=most // 60)
     if ended in (None, "failed_to_start"):
         return way_values.NOT_STARTED
     return way_values.STOPPED_BY_USER if STOPPED in said else way_values.STOPPED
@@ -118,7 +127,8 @@ class BestWayMixin:
     ) -> Value:
         """`command` - the Orchestrator's, never the user's own word - run in `copy`: KOLONİ's call,
         on the way's record (`of` before what it said), held to the limits and put to the
-        judge as any command of an agent's (`_run_in_copy`), each time; never in the project. What
+        judge as any command of an agent's (`_run_in_copy`), each time, for `MEASURE_MOST` or the
+        user's own longest at most; never in the project. What
         it writes there is put back (`Copy.put_back`). Returns the value it printed
         (`way_values.value_of`), or why there is none.
         shortcut: a way may change in its copy what the command reads, and so what it prints:
@@ -133,6 +143,7 @@ class BestWayMixin:
                 .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)
             )
+            most = longest_seconds(session) or MEASURE_MOST
         if copy is None or message_id is None:
             return Value(why=way_values.NO_COPY)
         off = self._off()
@@ -154,7 +165,7 @@ class BestWayMixin:
         status = "interrupted"  # (what Stop leaves of it)
         try:
             code, output, said, ended = await self._run_in_copy(
-                child, copy.workspace(), command, call_id
+                child, copy.workspace(), command, call_id, most
             )
             status = "failed" if code is None else "succeeded"
         except ToolError as exc:
@@ -168,7 +179,7 @@ class BestWayMixin:
             back.add_done_callback(self._removing.discard)
             await asyncio.shield(back)
         if code is None:
-            return Value(why=why_none(ended, said, refused))
+            return Value(why=why_none(ended, said, refused, most))
         return (
             way_values.value_of(output)
             if code == 0
