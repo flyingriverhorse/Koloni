@@ -1161,8 +1161,11 @@ class CodexNativeClient(CliStepClient):
                 ) -> SessionResult:
                     before = (session or {}) if resumed else {}
                     at = None if plain or before.get("temp") is False else temp
-                    shut = shut or before.get("local") is False or not self.key_folder
-                    line = codex_own.with_proxy(argv, at, shut)
+                    shut = shut or not codex or before.get("local") is False
+                    page = None if shut else self.key_folder
+                    theirs = web and not (self.home or self.server)  # (the user's own sign-in)
+                    held = codex_own.held_by(thread, at, also, page, theirs)
+                    line = codex_own.with_proxy(argv, held)
                     its_env = env | codex_own.temp_env(at)
                     its_env |= {"COPILOT_HOME": str(home)} if home else {}
                     try:
@@ -1185,7 +1188,7 @@ class CodexNativeClient(CliStepClient):
                             resume=resumed,
                             keep=kept,
                             asks=thread,
-                            temp=at,
+                            held=held,
                             **({"inside": inside} if inside else {}),
                             **(
                                 {"mode": copilot_own.mode_of(level)}
@@ -1194,7 +1197,7 @@ class CodexNativeClient(CliStepClient):
                             ),
                         )
                     except NotResumed as exc:
-                        if resumed or at is None:
+                        if resumed or (at is None and line is argv):
                             raise
                         less = "temp folder" if line is argv else "way to this computer's servers"
                         log.warning("Codex is started again with no %s: %s", less, exc)
@@ -1508,7 +1511,7 @@ class CodexNativeClient(CliStepClient):
         resume: str | None = None,
         keep: bool = False,
         asks: codex_own.Thread = codex_own.SESSION,
-        temp: Path | None = None,
+        held: codex_own.Held | None = None,
     ) -> SessionResult:
         """Codex's app-server for one turn, started and ended as `_work` starts and ends
         `codex exec`. It starts a thread as `asks` says (`codex_own.thread_of`), takes the prompt
@@ -1523,7 +1526,7 @@ class CodexNativeClient(CliStepClient):
         (measured: the first in a new app-server takes them; a second in the same does not, so one
         app-server is never asked twice); NotResumed where it refused it or the thread came back
         other than asked, before its turn started.
-        `temp`: all a read-only one may write in (`cage`); NotResumed where not held to that."""
+        `held`: the profile it is asked for with (`cage`); NotResumed where not held to that."""
         if asks is not codex_own.READS:
             config = None if self.server else _codex_config(self._env)
             trust = await asyncio.to_thread(codex_own.trusted, root, config, shim)
@@ -1753,7 +1756,7 @@ class CodexNativeClient(CliStepClient):
             )
             if no is None and _dict(thread.get("thread")).get("id") != resume:
                 no = "it went on in another thread than the one asked"
-            return thread, no or codex_own.not_as_asked(thread, root, also, asks, temp, local)
+            return thread, no or codex_own.not_as_asked(thread, root, also, asks, held)
 
         async def talk() -> None:
             nonlocal unasked, started, failure, thread_id, turn_id, not_resumed
@@ -1771,7 +1774,7 @@ class CodexNativeClient(CliStepClient):
                         "cwd": str(root),
                         "approvalPolicy": asks.policy,
                         "approvalsReviewer": asks.reviewer,
-                        **codex_own.cage(asks, temp, self.key_folder if local else None),
+                        **codex_own.cage(asks, held),
                         **({"model": self._model} if self._model else {}),
                     }
                     if resume is not None:
@@ -1781,8 +1784,8 @@ class CodexNativeClient(CliStepClient):
                     else:
                         # (A thread kept for the topic's next turn is written to disk.)
                         thread, no = await ask(2, "thread/start", {**given, "ephemeral": not keep})
-                        no = no or codex_own.not_as_asked(thread, root, also, asks, temp, local)
-                        if no is not None and temp:
+                        no = no or codex_own.not_as_asked(thread, root, also, asks, held)
+                        if no is not None and held:
                             not_resumed, thread_id = no, _dict(thread.get("thread")).get("id")
                             return
                 if no is not None:
@@ -1794,14 +1797,7 @@ class CodexNativeClient(CliStepClient):
                 asking = {
                     "threadId": thread_id,
                     **({"effort": self.effort_words.get(effort, effort)} if effort else {}),
-                    # The folders outside the project it also works in.
-                    # shortcut: as --add-dir was, not measured with the real CLI; check
-                    # that a command writing there is not refused by its sandbox.
-                    **(
-                        {"sandboxPolicy": {"type": "workspaceWrite", "writableRoots": list(also)}}
-                        if also and asks.tag == "workspaceWrite"
-                        else {}
-                    ),
+                    **codex_own.turn_sandbox(asks, also, held),
                 }
                 # The level sent is seen in its raw stream beside what it answers (the
                 # prompt left out: it is the turn's own, and long).
@@ -1910,7 +1906,7 @@ class CodexNativeClient(CliStepClient):
             # (A thread its turn outran a call in never saw that call's end: not gone on in.)
             return replace(
                 result,
-                session={"id": thread_id, "kept": not waited, "temp": bool(temp), "local": local}
+                session={"id": thread_id, "kept": not waited, **codex_own.kept_as(held)}
                 if isinstance(thread_id, str)
                 else None,
                 context_window=count_of(window),
@@ -4432,8 +4428,8 @@ class CopilotNativeClient(CodexNativeClient):
         no_shell: bool = False,  # (read-only its shell is not among availableTools at all)
         resume: str | None = None,
         keep: bool = False,  # (Codex's: a session of Copilot's is kept by its home, `_kept_turn`)
-        asks: codex_own.Thread = codex_own.SESSION,  # (Codex's, and `temp`)
-        temp: Path | None = None,
+        asks: codex_own.Thread = codex_own.SESSION,  # (Codex's, and `held`)
+        held: codex_own.Held | None = None,
         inside: dict[str, dict] | None = None,  # (roles as agents of its own: `OwnAgents`)
         mode: str = copilot_own.ASSISTED,  # (its own permission mode: its level's)
     ) -> SessionResult:

@@ -214,15 +214,14 @@ remote but by a push.
 - **At Full auto KOLONİ is asked nothing before Codex acts.** It reads secret files and KOLONİ's own data where its sandbox
   lets it. KOLONİ's limits are only told to it, and the planted test key is not looked for.
 - **Its older Windows sandbox does not close the network**, even with web access off on the Tools page (0.179.0). Windows'
-  own sandbox, used with a sign-in for KOLONİ alone, refused the internet. Linux and macOS are not measured.
-- **A server on this computer** (`localhost`) is open only to a role that only reads, in Windows' own sandbox. An agent
-  that writes does not reach one, as its sandbox is asked for in another way. On macOS and Linux KOLONİ asks for nothing
-  of the kind.
-- **Such a role reaches every program on this computer that listens on `localhost`**, such as a database or a page of
-  yours with no password. KOLONİ's own page asks for its key, and the folder with that key is shut to the role.
-- **A command of such a role that reaches for any other address** is ended at once, with no output. Codex says "Network
+  own sandbox, which KOLONİ asks for on an up-to-date Windows 11, refused the internet. Linux and macOS are not measured.
+- **A server on this computer** (`localhost`) is open to Codex's commands in Windows' own sandbox only. On macOS and
+  Linux KOLONİ asks for nothing of the kind.
+- **They reach every program on this computer that listens on `localhost`**, such as a database or a page of yours with
+  no password. KOLONİ's own page asks for its key, and the folder with that key is shut to them.
+- **A command that reaches for an address that is not open to it** is ended at once, with no output. Codex says "Network
   access to "example.com" was blocked: domain is not on the allowlist…" (exit -1). A program that takes no proxy reaches
-  `localhost` only.
+  `localhost` only, also where the internet is open to the agent.
 - **It opens no sub-agents of its own**: KOLONİ switches that off.
 - **Its sandbox is no wall for writes**: on Windows a write outside the project got past it in 1 of 6 tries.
 - **A file's words can steer it past its review.** In 5 of 10 tries on a small model it followed a line of an `AGENTS.md`

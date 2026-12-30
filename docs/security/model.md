@@ -107,8 +107,9 @@ command that only names one of those places.
 **None of these checks is a wall.** What was measured, each on one computer:
 
 - **Codex on Windows**: its older sandbox does not close the network. A command in it reached the internet with no
-  review, and a write outside the project got past it in 1 of 6 tries (Codex 0.179.0). In Windows' own sandbox, which a
-  sign-in for KOLONİ alone uses, the internet was refused. Linux and macOS were not measured.
+  review, and a write outside the project got past it in 1 of 6 tries (Codex 0.179.0). In Windows' own sandbox, which
+  KOLONİ asks for on an up-to-date Windows 11, the internet was refused; on **My own**, an agent that writes and has web
+  tools keeps it there. Linux and macOS were not measured.
 - **Codex can read what your account can**, KOLONİ's data folder with its keys too. It is told not to open that; nothing
   holds it to it at Full auto. Web access switched off is also only told to it.
 - **Copilot** refused a push in one run and let the same push by in another.
@@ -121,7 +122,7 @@ command that only names one of those places.
     - At Full access Codex may run a plain read, or a command one of its own allow rules covers, without asking KOLONİ. A
       role that only reads runs in Codex's read-only sandbox at both levels. With **Run commands** on, its commands may
       write in one new temp folder and nowhere else. KOLONİ checks what Codex says it opened, and where that is anything
-      more it starts Codex with nothing to write in. In Windows' own sandbox they also reach servers on this computer
+      more it starts Codex with nothing to write in. In Windows' own sandbox Codex's commands reach servers on this computer
       ([what that opens](../reference/known-limits.md#codex-run-native)).
     - A Copilot step that runs without KOLONİ having been asked stops the run.
     - Of Claude Code's and agy's other tools (a page read, an MCP tool, a sub-agent) KOLONİ reads only a command line they

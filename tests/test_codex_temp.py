@@ -11,6 +11,7 @@ import pytest
 
 from app.llm import codex_own
 from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import CodexNativeClient, CodexSessionClient
 from tests.test_codex_resume import FIRST, SECOND, TID, codex, run  # noqa: F401  (a fixture)
 from tests.turn_helpers import only_temp
 
@@ -18,6 +19,11 @@ SAYS = {"handshake": "", "profile": "permission profile", "sandbox": "its sandbo
 RUNS = ("read_only", "write")  # (withheld of a Reviewer: its Run commands is on)
 PROXY = "features.network_proxy=true"
 MXC = "features.prefer_mxc=true"
+
+
+def held(folder, page=None):
+    """The profile of one that only reads, `folder` its temp folder."""
+    return codex_own.Held(folder.name, ":read-only", (folder,), page)
 
 
 @pytest.fixture(autouse=True)
@@ -146,7 +152,7 @@ def test_its_folder_is_known_by_windows_long_spelling_too(tmp_path, left_out):
         },
     }
     root, folder = tmp_path / "project", tmp_path.resolve()
-    assert codex_own.not_as_asked(told, root, (), codex_own.READS, folder) is None
+    assert codex_own.not_as_asked(told, root, (), codex_own.READS, held(folder)) is None
     assert codex_own.not_as_asked(told, root, (), codex_own.READS)  # (never without the folder)
 
 
@@ -223,15 +229,15 @@ def test_localhost_is_never_open_without_the_page_keys_folder_shut(codex, tmp_pa
     assert PROXY not in seen["argv"] and "network" not in json.dumps(seen["thread"])
     assert codex.starts() == 1 and (kept["temp"], kept["local"]) == (True, False)
     for shut in (None, tmp_path / "page"):
-        config = codex_own.cage(codex_own.READS, tmp_path, shut)["config"]
+        config = codex_own.cage(codex_own.READS, held(tmp_path, shut))["config"]
         rights = config["permissions"][tmp_path.name]
         assert ("network" in rights) == ("deny" in rights["filesystem"].values()) == bool(shut)
 
 
-@pytest.mark.parametrize("way", ["elsewhere", "writes", "full", "no shell"])
+@pytest.mark.parametrize("way", ["elsewhere", "writes elsewhere", "full", "no shell"])
 def test_any_other_codex_is_asked_for_no_network(codex, tmp_path, monkeypatch, way):  # noqa: F811
-    monkeypatch.setattr(codex_own, "WINDOWS", way != "elsewhere")
-    withheld = {"writes": (), "full": (), "no shell": (*RUNS, "run")}.get(way, RUNS)
+    monkeypatch.setattr(codex_own, "WINDOWS", "elsewhere" not in way)
+    withheld = {"writes elsewhere": (), "full": (), "no shell": (*RUNS, "run")}.get(way, RUNS)
     run(
         codex(),
         tmp_path,
@@ -304,13 +310,128 @@ def test_a_network_is_taken_of_koloni_s_own_profile_alone_and_only_where_asked(t
         },
     }
     root, folder, reads = tmp_path / "project", tmp_path.resolve(), codex_own.READS
-    assert codex_own.not_as_asked(told, root, (), reads, folder, True) is None
-    assert codex_own.not_as_asked(told, root, (), reads, folder)
+    page = tmp_path / "page"
+    assert codex_own.not_as_asked(told, root, (), reads, held(folder, page)) is None
+    assert codex_own.not_as_asked(told, root, (), reads, held(folder))
     closed = {**told, "sandbox": {**told["sandbox"], "networkAccess": False}}
-    assert codex_own.not_as_asked(closed, root, (), reads, folder, True)  # (never answered so)
+    assert codex_own.not_as_asked(
+        closed, root, (), reads, held(folder, page)
+    )  # (never answered so)
     other = {**told, "activePermissionProfile": {"id": "mine", "extends": ":read-only"}}
-    assert "not KOLONİ's" in str(codex_own.not_as_asked(other, root, (), reads, folder, True))
+    assert "not KOLONİ's" in str(codex_own.not_as_asked(other, root, (), reads, held(folder, page)))
     writes = {**told, "approvalPolicy": "on-request", "approvalsReviewer": "auto_review"}
     assert "use the network" in str(
-        codex_own.not_as_asked(writes, root, (folder,), codex_own.OWN_REVIEW, None, True)
+        codex_own.not_as_asked(writes, root, (folder,), codex_own.OWN_REVIEW)
     )
+
+
+# --- one that writes, at Full auto (a Tester, a Coder, the Orchestrator) --------------------------
+
+HERE = {"localhost": "allow", "127.0.0.1": "allow"}
+
+
+@pytest.mark.parametrize("home", ["koloni", "user"])
+@pytest.mark.parametrize("web", [True, False])
+def test_one_that_writes_reaches_localhost_too_and_the_internet_only_where_it_did(
+    codex,  # noqa: F811
+    tmp_path,
+    windows,
+    home,
+    web,
+):
+    cli = codex(**({} if home == "koloni" else {"home": None}))
+    kept = run(cli, tmp_path, FIRST, withheld=() if web else ("fetch",))[0].session
+    seen = codex.record()
+    assert "sandbox" not in seen["thread"] and "sandboxPolicy" not in seen["turn"]
+    config = seen["thread"]["config"]
+    ((name, rights),) = config["permissions"].items()
+    # In a home of KOLONİ's its commands had no internet (Windows' own sandbox), and get none.
+    theirs = {"*": "allow"} if web and home == "user" else {}
+    assert config["default_permissions"] == name and rights == {
+        "extends": ":workspace",
+        "filesystem": {str((codex.runtime / "page").resolve()): "deny"},
+        "network": {"enabled": True, "allow_local_binding": True, "domains": HERE | theirs},
+    }
+    assert seen["argv"].count(MXC) == 1 and PROXY in seen["argv"] and codex.starts() == 1
+    assert (kept["temp"], kept["local"]) == (False, True)
+
+
+@pytest.mark.parametrize("way", ["session", "full"])
+def test_a_session_and_full_access_have_no_profile(codex, tmp_path, windows, way):  # noqa: F811
+    made = codex()
+    build = CodexSessionClient if way == "session" else CodexNativeClient
+    cli = build(None, None, timeout=30, launcher=made._launcher, env=made._env, home=made.home)
+    cli.key_folder = made.key_folder
+    run(cli, tmp_path, FIRST, level="full_access" if way == "full" else "full_auto")
+    seen = codex.record()
+    assert "config" not in seen["thread"] and PROXY not in seen["argv"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"proxy": "dies"},
+        {"proxy": {"error": {"code": -32600, "message": "unknown variant"}}},
+        {"handshake": "refused"},
+        {"handshake": "wider"},
+        {"profile": {"extends": ":danger-full-access"}},
+        {"sandbox": {"networkAccess": False}},
+        {"sandbox": {"excludeTmpdirEnvVar": True}},
+        {"sandbox": {"writableRoots": ["a\0b"]}},
+    ],
+    ids=lambda answer: str(answer),
+)
+def test_one_that_writes_and_is_not_as_asked_starts_as_before(
+    codex,  # noqa: F811
+    tmp_path,
+    windows,
+    caplog,
+    answer,
+):
+    if answer != {"handshake": "wider"}:  # (that one is wider without a profile too: stopped)
+        kept = run(codex(home=None, **answer), tmp_path, FIRST)[0].session
+        assert (kept["temp"], kept["local"]) == (False, False)
+    else:
+        with pytest.raises(ModelUnavailable, match="writable"):
+            run(codex(home=None, **answer), tmp_path, FIRST)
+    seen = codex.record()
+    assert seen["thread"]["sandbox"] == "workspace-write" and "config" not in seen["thread"]
+    assert not {MXC, PROXY} & set(seen["argv"]) and codex.starts() == 2  # (the user's own sandbox)
+    assert "started again with no way to this computer's servers" in caplog.text
+
+
+def test_the_folders_it_also_writes_in_are_in_its_profile_and_held_to(tmp_path, monkeypatch):
+    monkeypatch.setattr(codex_own, "WINDOWS", True)
+    root, other, page = tmp_path / "project", tmp_path / "other", tmp_path / "page"
+    also, asked = (str(other),), codex_own.OWN_REVIEW
+    held = codex_own.held_by(asked, None, also, page, False)
+    assert held and held.writes == (other.resolve(),)
+    assert codex_own.turn_sandbox(asked, also, held) == {}  # (Codex would pass the profile over)
+    assert (
+        codex_own.held_by(asked, None, also, page, False) != held
+    )  # (a name of its own, each run)
+
+    def said(*roots):
+        told = {
+            "approvalPolicy": "on-request",
+            "approvalsReviewer": "auto_review",
+            "activePermissionProfile": {"id": held.name, "extends": ":workspace"},
+            "sandbox": {
+                "type": "workspaceWrite",
+                "writableRoots": [str(one) for one in roots],
+                "networkAccess": True,
+            },
+        }
+        return codex_own.not_as_asked(told, root, also, asked, held)
+
+    assert said(other) is None and said(root, other) is None
+    assert said() and said(root) and said(other, tmp_path / "third")
+
+
+def test_one_that_writes_goes_on_in_its_thread_with_a_profile_named_anew(codex, tmp_path, windows):  # noqa: F811
+    kept = run(codex(), tmp_path, FIRST)[0].session
+    before = codex.record()["thread"]["config"]["default_permissions"]
+    run(codex(), tmp_path, SECOND, session=kept)
+    seen = codex.record()
+    assert seen["thread_method"] == "thread/resume" and codex.starts() == 2
+    assert before != seen["thread"]["config"]["default_permissions"]

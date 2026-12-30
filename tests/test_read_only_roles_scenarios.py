@@ -26,7 +26,7 @@ from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import HEADLESS, SERVER
 from tests.test_spawn import begin, reads_only, role_id, spawn
-from tests.turn_helpers import only_temp
+from tests.turn_helpers import cage_of, only_temp
 
 pytestmark = pytest.mark.usefixtures("kept_roles")
 
@@ -304,7 +304,7 @@ def test_a_codex_coder_still_works_in_its_writable_sandbox(clis, wait_run, proje
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     seen = clis.record("Codex")
-    assert seen["thread"]["sandbox"] == "workspace-write"
+    assert cage_of(seen["thread"]) == "workspace-write"
     assert "started you read-only" not in seen["stdin"]
 
 

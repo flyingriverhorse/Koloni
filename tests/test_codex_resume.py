@@ -17,6 +17,7 @@ import pytest
 from app.agent import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
+from app.llm import codex_own
 from app.llm.kept_sessions import (
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
@@ -146,7 +147,9 @@ def said(items: list[dict], tool: str) -> list[str]:
     ]
 
 
-def test_the_next_turn_goes_on_in_its_thread_given_all_a_new_one_is(codex, tmp_path):
+def test_the_next_turn_goes_on_in_its_thread_given_all_a_new_one_is(codex, tmp_path, monkeypatch):
+    # (on Windows its profile is named anew each run: `test_codex_temp.py`)
+    monkeypatch.setattr(codex_own, "WINDOWS", False)
     first, _ = run(codex(), tmp_path, FIRST)
     kept = first.session
     assert (kept["id"], kept["home"], kept["cli"]) == (TID, str(codex.home), "codex")

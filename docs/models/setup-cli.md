@@ -195,12 +195,13 @@ set it up. With **Its own for KOLONİ**, or on a model server of your own:
 | macOS | Nothing, it is built in. |
 | Linux | Install `bubblewrap` with your package manager. |
 
-**A server on this computer.** On an up-to-date Windows 11 a role that only reads, such as a Reviewer, runs in Windows'
-own sandbox whatever the sign-in, **My own** too. It can open `localhost` and `127.0.0.1` with its commands: it tries
-your program while it runs. The internet and your home network stay closed to them, and so does the folder with the key
-to KOLONİ's own page. KOLONİ asks for this only where Codex says that its network proxy, which keeps the rest closed, is
-on. Otherwise the role works in your sandbox, as before. An agent that writes cannot reach such a server from its
-sandbox ([limits](../reference/known-limits.md#codex-run-native)).
+**A server on this computer.** On an up-to-date Windows 11 Codex's commands can open `localhost` and `127.0.0.1`: a
+Tester or a Reviewer tries your program while it runs. For this KOLONİ starts Codex in Windows' own sandbox whatever the
+sign-in, **My own** too, but at Full access, where there is no sandbox. The folder with the key to KOLONİ's own page is
+shut to them. The internet and your home network stay closed to them, with one exception: on **My own**, the commands of
+an agent that writes and has web tools still reach the internet, through Codex's network proxy. KOLONİ asks for all this
+only where Codex says that proxy is on. Otherwise Codex starts in your sandbox, as before
+([limits](../reference/known-limits.md#codex-run-native)).
 
 To set up the older Windows sandbox, open PowerShell as administrator and paste the command from the message. It looks
 like this, with the account's folder filled in:

@@ -357,6 +357,26 @@ def without_limits(client, sent: str) -> str:
     return sent.replace(json.dumps(f"\n\n{limits}", ensure_ascii=False)[1:-1], "")
 
 
+def cage_of(thread: dict) -> str:
+    """The sandbox a Codex's thread was asked for with. One that may write in its temp folder alone
+    is given a profile in place of it; so is, on Windows, one that writes."""
+    if "config" not in thread:
+        return thread["sandbox"]
+    (rights,) = thread["config"]["permissions"].values()
+    return {":read-only": "read-only in", ":workspace": "workspace-write"}[rights["extends"]]
+
+
+def written_too(seen: dict) -> list[str]:
+    """The folders outside its project a Codex that writes was given to write in (its record): by
+    its turn's sandbox, or by its profile where it has one (on Windows)."""
+    if "config" not in seen["thread"]:
+        return seen["turn"].get("sandboxPolicy", {}).get("writableRoots", [])
+    assert "sandbox" not in seen["thread"] and "sandboxPolicy" not in seen["turn"], seen["turn"]
+    (rights,) = seen["thread"]["config"]["permissions"].values()
+    assert rights["extends"] == ":workspace", rights
+    return [folder for folder, how in rights["filesystem"].items() if how == "write"]
+
+
 def only_temp(seen: dict) -> Path:
     """The one folder a read-only Codex was given to write in (`fake_codex_app_server.py`'s
     record): its commands' temp folder, and nothing else asked for beside it but, where its line

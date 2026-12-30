@@ -34,7 +34,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: a Tester or a Reviewer, or a role of your own in **Check**, thinks at High where its level is **Auto** and the Orchestrator picks none. It was Medium, where a small model could stop with most of its cases untested. The Orchestrator is also told to pick High for checking work. Such a check takes longer and uses more of your plan: set the role's **most** lower to avoid that ([docs](agents/roles.md#how-hard-it-thinks)).
 - **Tools**: on Windows agents scroll a list or a page, and set a slider to a number, without your mouse where the program allows it. Setting a slider is judged as a press on a button is ([docs](tools/computer.md#behind-you)).
 - **Tools** › Skills: agents are told to open the skills that are for their work before they start, so you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](tools/skills.md)).
-- **CLIs**: on an up-to-date Windows 11, a Codex Reviewer, or another role that changes no files, can now open a program running on this computer (`localhost`) and try it, whichever sign-in Codex has; the internet stays closed to its commands ([docs](models/setup-cli.md#codex)).
+- **CLIs**: on an up-to-date Windows 11, a Codex run Native, such as a Tester or a Reviewer, can now open a program running on this computer (`localhost`) and try it, whichever sign-in it has; this opens no more of the internet to it than before ([docs](models/setup-cli.md#codex)).
 
 ### Fixed
 

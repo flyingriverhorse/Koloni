@@ -8,6 +8,7 @@ import contextlib
 import itertools
 import json
 import os
+import secrets
 import shutil
 import stat
 import sys
@@ -71,16 +72,11 @@ MXC = ("-c", "features.prefer_mxc=true")
 # shut to it, as KOLONİ's own page is on this computer too.
 PROXY = ("-c", "features.network_proxy=true")
 LIST = ("experimentalFeature/list", {"limit": 1000})  # (its features, and which are on)
-# This computer's own addresses, for a read-only one's commands to try a server on. Measured with
-# `codex sandbox` (0.179.0, 30 Dec 2026): both answer; the internet and the router do not, round
-# the proxy neither.
-# shortcut: only on Windows, in its own sandbox (`MXC`), as measured - not on macOS or Linux, nor
-# for one that writes (it has no profile of KOLONİ's); measure there, then widen `with_proxy`.
-LOCAL = {
-    "enabled": True,
-    "allow_local_binding": True,
-    "domains": {"localhost": "allow", "127.0.0.1": "allow"},
-}
+# This computer's own addresses, for its commands to try a server on. Measured with `codex sandbox`
+# (0.179.0, 30 Dec 2026): both answer; the internet and the router do not, round the proxy neither.
+# shortcut: only on Windows, in its own sandbox (`MXC`), as measured - not on macOS or Linux;
+# measure there, then widen `held_by`.
+HERE = ("localhost", "127.0.0.1")
 READ_ONLY = 'its sandbox would be "readOnly", not workspace-write'
 # (`home` between PowerShell's single quotes)
 NOT_SET_UP = (
@@ -152,12 +148,41 @@ def removed(temp: Path) -> None:
     shutil.rmtree(temp, onexc=writable)
 
 
-def with_proxy(argv: list[str], temp: Path | None, shut: bool) -> list[str]:
-    """Its line with its network proxy on, where it is to reach this computer's own addresses: one
-    held by a profile (`temp`), unless `shut` (refused so before, or no key folder of the page's to
-    shut to it). In Windows' own sandbox, on the user's own sign-in too: the older one they may
-    have set up there refused `localhost` and let the internet by (measured, 30 Dec 2026)."""
-    if temp is None or shut or not WINDOWS:
+class Held(NamedTuple):
+    """The permission profile of KOLONİ's own a thread is held by: named anew each run, so that no
+    config.toml has one to add to it. `writes`: the folders it may write in beside what `extends`
+    lets it. `key_folder`: with `domains` open to it, and that folder, which holds the page's key,
+    shut: a script of its could act as the user with it. None: no network."""
+
+    name: str
+    extends: str
+    writes: tuple[Path, ...]
+    key_folder: Path | None
+    domains: tuple[str, ...] = HERE
+
+
+def held_by(
+    asked: Thread, temp: Path | None, also: tuple[str, ...], key_folder: Path | None, web: bool
+) -> Held | None:
+    """The profile a thread is asked for with, or None: by its sandbox's name, as before. One that
+    only reads has it for its `temp`; one that writes, on its own sandbox, only to reach this
+    computer's own addresses (`key_folder`; None: not to). With `web` the internet too, by its
+    proxy: only where its commands reached it before - in the sandbox of the user's own sign-in,
+    for a role with the web - else it stays as closed as it was."""
+    key_folder = key_folder if WINDOWS else None
+    if temp:
+        return Held(temp.name, ":read-only", (temp,), key_folder)
+    if key_folder is None or asked is not OWN_REVIEW:
+        return None
+    folders, open_ = tuple(Path(one).resolve() for one in also), (*HERE, "*") if web else HERE
+    return Held(f"koloni_writes_{secrets.token_hex(4)}", ":workspace", folders, key_folder, open_)
+
+
+def with_proxy(argv: list[str], held: Held | None) -> list[str]:
+    """Its line with its network proxy on, where its profile has a network. In Windows' own sandbox,
+    on the user's own sign-in too: the older one they may have set up there refused `localhost` and
+    let the internet by (measured, 30 Dec 2026)."""
+    if held is None or held.key_folder is None:
         return argv
     return [*argv[:-1], *(() if MXC[1] in argv else MXC), *PROXY, argv[-1]]
 
@@ -186,21 +211,38 @@ def turn_input(text: str, pictures: list[str]) -> list[dict]:
     ]
 
 
-def cage(asked: Thread, temp: Path | None, key_folder: Path | None = None) -> dict:
-    """How `thread/start` and `thread/resume` are told its sandbox: with `temp` by a permission
-    profile, read-only but for that folder and named after it (new each run, so no config.toml has
-    one to add to it); never with `sandbox` beside it, which makes Codex pass it over (0.179.0).
-    `key_folder`: with this computer's own addresses open to it (its proxy is on: `no_proxy`), and
-    that folder, which holds the page's key, shut: a script of its could act as the user with it.
-    Measured with `codex sandbox` (0.179.0, 30 Dec 2026): denied; one that is not there does no
-    harm."""
-    if temp is None:
+def cage(asked: Thread, held: Held | None) -> dict:
+    """How `thread/start` and `thread/resume` are told its sandbox: by its permission profile where
+    it has one; never with `sandbox` beside it, which makes Codex pass it over (0.179.0). The key's
+    folder measured with `codex sandbox` (0.179.0, 30 Dec 2026): denied; one that is not there does
+    no harm."""
+    if held is None:
         return {"sandbox": asked.sandbox}
-    rights: dict = {"extends": ":read-only", "filesystem": {str(temp): "write"}}
-    if key_folder:
-        rights["filesystem"][str(key_folder.resolve())] = "deny"
-        rights["network"] = LOCAL
-    return {"config": {"default_permissions": temp.name, "permissions": {temp.name: rights}}}
+    files = {str(one): "write" for one in held.writes}
+    rights: dict = {"extends": held.extends, "filesystem": files}
+    if held.key_folder:
+        files[str(held.key_folder.resolve())] = "deny"
+        domains = dict.fromkeys(held.domains, "allow")
+        rights["network"] = {"enabled": True, "allow_local_binding": True, "domains": domains}
+    return {"config": {"default_permissions": held.name, "permissions": {held.name: rights}}}
+
+
+def turn_sandbox(asked: Thread, also: tuple[str, ...], held: Held | None) -> dict:
+    """The folders outside the project it also works in, as `turn/start` is told them; not beside a
+    profile, which names them itself (it would be passed over).
+    shortcut: as --add-dir was, not measured with the real CLI; check that a command writing there
+    is not refused by its sandbox."""
+    if held or not also or asked.tag != "workspaceWrite":
+        return {}
+    return {"sandboxPolicy": {"type": "workspaceWrite", "writableRoots": list(also)}}
+
+
+def kept_as(held: Held | None) -> dict:
+    """What a kept thread says of its profile, for its next turn to ask for no more than it had."""
+    return {
+        "temp": held is not None and held.extends == ":read-only",
+        "local": held is not None and held.key_folder is not None,
+    }
 
 
 def _repository(root: Path) -> tuple[Path, Path] | None:
@@ -269,22 +311,30 @@ def not_here(asked: Thread, why: str, home: Path | None) -> str:
     return asked.not_here
 
 
-def _not_only(temp: Path, thread: dict, sandbox: dict, local: bool) -> str | None:
-    """Why a thread is not held to reading, and writing in `temp` alone. Its sandbox calls itself
-    "workspaceWrite" then, as one with the whole project open does: its profile tells them apart
-    (measured on 0.179.0, 26 Dec 2026). `local`: that profile opens this computer's own addresses,
-    and its sandbox says it has a network then, and only then (30 Dec 2026). It names neither them
-    nor the folder shut to it: they rest on the profile being KOLONİ's."""
+def _not_only(held: Held, root: Path, thread: dict, sandbox: dict) -> str | None:
+    """Why a thread is not held by its profile. The sandbox of one that only reads calls itself
+    "workspaceWrite" too, as one with the whole project open does: its profile tells them apart
+    (measured on 0.179.0, 26 Dec 2026). It says it has a network where the profile opens one, and
+    only then (30 Dec 2026); it names neither the addresses nor the folder shut to it: they rest on
+    the profile being KOLONİ's.
+    shortcut: what it says of one that writes (":workspace") is taken to be as today's, by its
+    schema, not measured; another answer is started as before."""
     profile = _dict(thread.get("activePermissionProfile"))
-    if (profile.get("id"), profile.get("extends")) != (temp.name, ":read-only"):
+    if (profile.get("id"), profile.get("extends")) != (held.name, held.extends):
         return f"its permission profile would be {json.dumps(profile or None)}, not KOLONİ's"
     try:
         roots = {_spelt(Path(str(one)).resolve()) for one in sandbox.get("writableRoots") or []}
     except (TypeError, ValueError):  # (no list, or no path: a NUL in it)
-        roots = set()
-    # (`excludeTmpdirEnvVar` may be false: its own TMP is that folder and nothing else, `temp_env`)
-    held = sandbox.get("type") == "workspaceWrite" and sandbox.get("excludeSlashTmp") is True
-    if held and roots == {_spelt(temp)} and (sandbox.get("networkAccess") or False) is local:
+        return f"its sandbox would be {json.dumps(sandbox)}"
+    given = {_spelt(one.resolve()) for one in held.writes}
+    if held.extends == ":read-only":
+        # (`excludeTmpdirEnvVar` may be false: its own TMP is that folder and nothing else)
+        so = roots == given and sandbox.get("excludeSlashTmp") is True
+    else:
+        so = given <= roots | {_spelt(root.resolve())} and not sandbox.get("excludeTmpdirEnvVar")
+        so = so and roots <= given | {_spelt(root.resolve())}
+    network = (sandbox.get("networkAccess") or False) is bool(held.key_folder)
+    if so and network and sandbox.get("type") == "workspaceWrite":
         return None
     return f"its sandbox would be {json.dumps(sandbox)}"
 
@@ -294,12 +344,11 @@ def not_as_asked(
     root: Path,
     also: tuple[str, ...],
     asked: Thread,
-    temp: Path | None = None,
-    local: bool = False,
+    held: Held | None = None,
 ) -> str | None:
     """Why the thread Codex started, or went on in, is not the one KOLONİ asked for (the user's own
-    config.toml, an account or a model server can make another of it), or None. `temp`: the one
-    folder it was asked to write in, `local`: with this computer's addresses open (`cage`)."""
+    config.toml, an account or a model server can make another of it), or None. `held`: the profile
+    it was asked for with (`cage`)."""
     policy, reviewer = thread.get("approvalPolicy"), thread.get("approvalsReviewer")
     sandbox = _dict(thread.get("sandbox"))
     if policy != asked.policy:
@@ -308,8 +357,8 @@ def not_as_asked(
     if reviewer != asked.reviewer:
         whom = "KOLONİ" if asked.reviewer == "user" else "its own review"
         return f"its requests would go to {json.dumps(reviewer)}, not to {whom}"
-    if temp:
-        return _not_only(temp, thread, sandbox, local)
+    if held:
+        return _not_only(held, root, thread, sandbox)
     # (As a session it does nothing itself, KOLONİ's tools do: a narrower one takes nothing away.)
     narrower = asked is SESSION and sandbox.get("type") == READS.tag
     if sandbox.get("type") != asked.tag and not narrower:

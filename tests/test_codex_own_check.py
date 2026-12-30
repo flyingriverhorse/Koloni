@@ -47,7 +47,7 @@ from tests.test_native_copies import LEAD
 from tests.test_native_copies import begin as in_a_copy
 from tests.test_read_only_roles_scenarios import clis, on  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, spawn
-from tests.turn_helpers import judge_says, until
+from tests.turn_helpers import cage_of, judge_says, until, written_too
 
 FULL = "full_access"
 APPROVED = "mcp_servers.koloni.default_tools_approval_mode='approve'"
@@ -70,9 +70,7 @@ STARTS = ("initialize", "thread", "policy", "reviewer", "full")
 
 def thread_of(seen):
     thread = seen["thread"]
-    # (one that may write in its temp folder alone is given a profile in place of a sandbox)
-    cage = "read-only in" if "config" in thread else thread["sandbox"]
-    return thread["approvalPolicy"], thread["approvalsReviewer"], cage
+    return thread["approvalPolicy"], thread["approvalsReviewer"], cage_of(thread)
 
 
 def why_of(snap):
@@ -102,8 +100,7 @@ def test_each_level_starts_its_thread_its_own_way(native_app, wait_run, project_
     )
     assert seen["results"][0] is not None  # (it ran)
     # Its sandbox is told the folder it also works in - at Full access it is given none.
-    told = seen["turn"].get("sandboxPolicy")
-    assert (told is None) if level == FULL else told["writableRoots"] == [str(other)], told
+    assert written_too(seen) == ([] if level == FULL else [str(other)])
 
 
 @pytest.mark.parametrize("why", ["elevated", "not the user's answer"])
@@ -140,9 +137,12 @@ def test_a_thread_that_is_not_the_one_asked_is_stopped_before_it_acts(
     wait_run,
     project_dir,
     tmp_path,
+    monkeypatch,
     level,
     handshake,
 ):
+    # (on Windows it is first asked for with a profile, and then so: `test_codex_temp.py`)
+    monkeypatch.setattr(codex_own, "WINDOWS", False)
     starts = tmp_path / "starts.jsonl"
     client, provider, _ = native_app(
         [{"write": "hello.py", "content": "x"}], handshake=handshake, starts=str(starts)
