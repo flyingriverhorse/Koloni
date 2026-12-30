@@ -53,7 +53,15 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import as_json, masking, no_room, push_ask, push_judge, risk_judge
+from app.judge import (
+    as_json,
+    masking,
+    no_room,
+    older_steps,
+    push_ask,
+    push_judge,
+    risk_judge,
+)
 from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (named here too)
 from app.judge.risk_judge import NOT_RUN, RUN_AGAIN, as_seen, not_run
 from app.llm import raw
@@ -163,6 +171,21 @@ def _secret_step(head: str) -> bool:
     return any(
         is_secret(one) or outside_secret(one) for one in map(_unquoted, _PATH_IN.findall(head))
     )
+
+
+def _step(session, call_id: str, name: str, head: str) -> str:
+    """An earlier step as the judge may read it, by the `head` of its arguments, masked
+    (`_risk_earlier`)."""
+    if _secret_step(head):
+        said = risk_judge.unshown(name, session.get_one(ToolCall, call_id).arguments)
+    elif name in risk_judge.SENDS:
+        # (a request's headers, what was typed on a page, a key in a send: not shown again)
+        one = session.get_one(ToolCall, call_id)
+        said = commands.hide_keys(risk_judge.sent(name, one.arguments, one.why_asked))
+    else:
+        said = risk_judge.action(name, head)
+        said = commands.hide_keys(said) if "__" in name else said
+    return raw.hidden(said)
 
 
 def _unquoted(found: str) -> str:
@@ -907,7 +930,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if project is None:
                 return None
             own = project_map.own_test(project.test_commands, command, cwd) and not must
-            earlier = self._risk_earlier(session, ctx)
+            earlier = self._risk_earlier(session, ctx, read)
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
             measure = project.measure_command
@@ -1030,17 +1053,20 @@ class RiskJudgeMixin(JudgeRoomMixin):
         return (tree.said, led, tree.digest) if tree else ("", led, "")
 
     @staticmethod
-    def _risk_earlier(session, ctx: Ctx) -> list[str]:
+    def _risk_earlier(session, ctx: Ctx, line: str = "") -> list[str]:
         """What the same agent did before in the turn (as Claude Code's auto mode's classifier reads
         it): its calls that ended, succeeded or failed - not refused nor turned down - a command, a
         file written or read, a page opened, by name and arguments (`risk_judge.action`), never what
         it gave back -, at most `EARLIER`, oldest first, each's first `EARLIER_READ` characters
-        masked - one on a secret file by its path and its texts' lengths only (`_secret_step`)."""
+        masked - one on a secret file by its path and its texts' lengths only (`_secret_step`).
+        Of a `line` judged, before them up to `older_steps.OLDER` older ones that name what it
+        names, and a name cut off a long step is shown (`older_steps.around`)."""
+        last, read = risk_judge.EARLIER, risk_judge.EARLIER_READ
         done = session.execute(
             select(
                 ToolCall.id,
                 ToolCall.name,
-                func.substr(ToolCall.arguments, 1, risk_judge.EARLIER_READ),
+                func.substr(ToolCall.arguments, 1, older_steps.READ if line else read),
             )
             .where(
                 ToolCall.run_id == ctx.run_id,
@@ -1049,25 +1075,27 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 ~ToolCall.provider_call_id.startswith(proof.LISTED_CALL),  # (KOLONİ's)
             )
             .order_by(literal_column("tool_calls.rowid").desc())
-            .limit(risk_judge.EARLIER)
-        ).all()
-        return [
-            raw.hidden(
-                risk_judge.unshown(name, session.get_one(ToolCall, call_id).arguments)
-                if _secret_step(head)
-                # (a request's headers, what was typed on a page, a key in a send: not shown again)
-                else commands.hide_keys(
-                    risk_judge.sent(
-                        name, (one := session.get_one(ToolCall, call_id)).arguments, one.why_asked
-                    )
-                )
-                if name in risk_judge.SENDS
-                else commands.hide_keys(risk_judge.action(name, head))
-                if "__" in name
-                else risk_judge.action(name, head)
-            )
-            for call_id, name, head in reversed(done)
-        ]
+            .limit(last + (older_steps.MOST_STEPS if line else 0))
+        ).all()[::-1]
+        before = max(0, len(done) - last)
+        clues = older_steps.named(line, [(name, head) for _id, name, head in done]) if line else []
+
+        def round_name(at: int, clue: re.Pattern[str], word: str = "") -> str | None:
+            call_id, name, _head = done[at]
+            head = func.substr(ToolCall.arguments, 1, older_steps.SHOWN_READ)
+            more = session.scalar(select(head).where(ToolCall.id == call_id))
+            text = commands.hide_keys(_step(session, call_id, name, more))
+            return older_steps.around(text, clue, word)
+
+        # (None: the name is in what is not shown of it, a secret file's text)
+        picked = older_steps.picked(clues, before).items()
+        shown = [round_name(at, clue, older_steps.OLDER_STEP) for at, clue in picked]
+        for at, (call_id, name, head) in enumerate(done[before:], before):
+            text = _step(session, call_id, name, head[:read])
+            clue = next((one.name for one in clues if at in one.steps), None)
+            cut = clue and not clue.search(text[: risk_judge.EARLIER_CHARS])
+            shown.append(clue and cut and round_name(at, clue) or text)
+        return [one for one in shown if one]
 
     def _not_asked(self: "AgentRunner", ctx: Ctx, record: dict, capped: bool = True) -> dict | None:
         """A line settled before the judge is asked: a turn past the judge's refusal limits
