@@ -398,6 +398,14 @@ def test_a_cd_into_its_own_copy_changes_nothing(tmp_path, first):
         'cd "{own}" && cd ../../a2/tree && ',
         'cd "{own}x/../../a2/tree" && ',
         "cd ../../a2/tree; ",
+        # (sh reads an unquoted `.\\.` as `..`)
+        "cd {own}/.\\./.\\./a2/tree && ",
+        "cd {own}/.\\./.\\./a2/tree; ",
+        "cd {own}/.\\./.\\./a2/tree\n",
+        "cd {own}/\\.\\./\\.\\./a2/tree && ",
+        "cd {own}/web/.\\./.\\./.\\./a2/tree && ",
+        # (a brace in quotes is a name like any)
+        'cd "{{x}}/../../../a2/tree" && ',
     ],
 )
 def test_a_cd_into_another_copy_is_still_a_limit(tmp_path, first):
@@ -444,3 +452,52 @@ def test_a_look_at_a_working_copy_whatever_stands_beside_it(tmp_path, lines, why
     (root / TREE_2 / "web").mkdir(parents=True)
     read = {line: command_facts.limit_at(line, str(root), root=root) for line in lines}
     assert read == dict.fromkeys(lines, why)
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        # (a delimiter that is not read to its end)
+        "cat > x <<E:F\nhi\nE:F",
+        "cat > x <<E,F\nhi\nE,F",
+        "cat > x <<E/F\nhi\nE/F",
+        # (a `<<` that starts no here-document: in quotes, a comment, a sum, escaped)
+        "cat \"<<'Z'\" > y",
+        "cat '<<Z' > y",
+        "cat '\\' '<<Z' > y",
+        'cat \\" "<<Z" > y',
+        'cat "$(date) <<Z" > y',
+        "cat '$( <<Z' > y",
+        'cat "$(cat "<<Z" x)" > y',
+        "cat x #<<'Z'",
+        "cat x;#<<Z",
+        "cat $((1<<Z))",
+        "cat \\<<Z",
+        "cat ${x:-<<Z }",
+    ],
+)
+def test_a_command_under_what_is_no_here_document_is_still_a_limit(tmp_path, head):
+    for first in ("", "mkdir t && "):
+        line = f"{first}{head}\nrm -rf ../../a2/tree/web\nZ"
+        assert in_copy(tmp_path / (first and "t"), line) == command_facts.KOLONI_REACH
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        written("cat > 'a b.md'", "../x"),
+        written('cat > "$(date).md"', "../x"),
+        written('echo "it\'s #1" && cat > a.md', "../x"),
+        written("cat a.md $#", "../x"),
+        written("cat 2>/dev/null > a.md", "../x"),
+        "cat <<EOF>a.md\n../x\nEOF",
+        'git commit -m "fix #1" -m "$(cat <<\'EOF\'\nsee ../web\nEOF\n)"',
+    ],
+)
+def test_text_of_a_here_document_beside_quotes_is_no_path(tmp_path, line):
+    assert in_copy(tmp_path, line) == ""
+
+
+def test_a_cd_to_a_name_in_braces_is_read(tmp_path):
+    for line in ('cd "{x}" && ls', "cd {x}; ls", 'cd "" && ls'):
+        assert in_copy(tmp_path / str(len(line)), line) == "", line

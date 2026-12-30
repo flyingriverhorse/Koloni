@@ -194,7 +194,7 @@ MOST_GLOBBED = 2_000
 # `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
     r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|pushd|sl|set-location|push-location)"
-    r"(?:\s+(?:-\w+|/d))*\s+([^\s;&|()<>{}]+)"
+    r"(?:\s+(?:-\w+|/d))*\s+((?:\"[^\"]*\"|'[^']*'|[^\s;&|()<>{}])+)"
 )
 # A part that takes a folder whole: a recursive copy, read, search, archive, change or delete, a
 # move - of a folder that holds a runtime root, a fact for the judge (`holders`), never a limit:
@@ -430,7 +430,7 @@ def _places_of(
                     known = here is not None or os.path.isabs(path)
                     yield part, word, spelt, os.path.join(here or "", path) if known else None
         if heres[0] is not None and (moved := _CD.match(part)):
-            to = _spellings(moved[1], own)[0].translate(_UNMARKS)
+            to = (_spellings(moved[1], own) or [""])[0].translate(_UNMARKS)
             # (each as a shell reads `..` in it: by its words - `src/..` is the folder itself -, and
             # where it really lands, the link first - POSIX's `cd -P r/..` is the target's parent)
             joined = [os.path.join(here or "", to) for here in heres]
@@ -992,10 +992,11 @@ def _from_own(line: str, root: Path) -> str:
     by its path from there: a full path's `\\` would leave the line's quotes unread."""
     at = ""
     while found := _BEGINS_IN.match(line):
-        path = (found[1] or found[2] or found[3]).strip().replace("\\", "/").rstrip("/")
+        raw = found[1] or found[2] or found[3]
+        path = raw.strip().replace("\\", "/").rstrip("/")
         folded = path.casefold()
         top = next((one for one in _tops(root) if f"{folded}/".startswith(f"{one}/")), None)
-        if top is None or ".." in path.split("/"):
+        if top is None or ".." in raw.replace("\\", ""):  # (sh's unquoted `.\\.` is `..` too)
             break
         below = "/".join(path.split("/")[top.count("/") + 1 :])
         at, line = f'cd "{below}"; ' if below else "", line[found.end() :]
@@ -1065,9 +1066,7 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     it (`_listed_alone`)."""
     line = _done(line, root)
     line = "".join(
-        " "
-        if _looks(one.split("|")[0]) and not _CD.match(one) and _listed_alone(line, one)
-        else one
+        " " if _looks(one.split("|")[0]) and not _CD.match(one) and _alone(line, one) else one
         for one in re.split(f"({_CHAIN.pattern})", line)
     )
     text = as_own(line, root)
@@ -1154,10 +1153,14 @@ def _listed_alone(line: str, part: str) -> bool:
     between two joins, in a line with no group, no shell (`_GROUPED`, `_TAKES_UP`) and no last word
     (`; rm $_`) that may take it up."""
     own = [one for one in _CHAIN.split(line) if part.strip() in one]
+    return bool(own) and all(_alone(line, one) for one in own)
+
+
+def _alone(line: str, piece: str) -> bool:
+    """`_listed_alone` of a whole piece of a line, between two joins."""
     return (
-        bool(own)
-        and all(re.fullmatch(r"[\w\s./|-]+", one) for one in own)
-        and all(_filters(stage) for one in own for stage in one.split("|")[1:])
+        bool(re.fullmatch(r"[\w\s./|-]+", piece))
+        and all(map(_filters, piece.split("|")[1:]))
         and not _takes_up(line)
     )
 
