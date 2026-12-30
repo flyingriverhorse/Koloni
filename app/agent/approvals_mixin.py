@@ -999,12 +999,12 @@ class ApprovalsMixin:
             # write or run anything. A role that may not do both gets none of them.
             lack = " nor ".join(lacks)
             why = f"the {title_of(ctx.role)} role has no {lack}"
+            told = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack)
             if tool == "Skill":
                 why = ONLY_ITS_SKILLS.format(role=title_of(ctx.role), lacks=lack)
+                told = f"{why}. {CARRY_ON}"
             self._note(ctx, transcript, its, given, "denied", why, parent=under)
-            if tool == "Skill":
-                return deny(f"{why}. {CARRY_ON}")
-            return deny(ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack))
+            return deny(told)
         named: list[str] = []
         globbed: list[str] = []
         if tool in CLAUDE_READS:
