@@ -27,7 +27,6 @@ from app.shell.commands import (
     is_wrapped,
     only_reads,
 )
-from app.shell.own_data import _HOLDS_WORDS, QUOTED
 from app.shell.quoting import flat, hidden, shown
 from app.workspace import MAX_WRITE_BYTES, far_or_device, is_secret
 
@@ -299,14 +298,15 @@ MOST_SHOWN = 3
 _THROWN = re.compile(
     r"[\d*]?>\s*(?:\$null|/dev/null)(?![\w/\\.])|[\d*]?>&\d(?![\w.])", re.IGNORECASE
 )
-# A part after which which file a later name is is not known: one that goes to another folder
-# (`\cd x`, `CI=1 cd x`; not words in quotes: `git commit -m 'cd x'`). Anything else that may
-# change what runs marks it.
+# A part after which which file a later name is is not known: one that goes to another folder,
+# wherever it says so (`\cd x`, `eval 'cd x'`). Anything else that may change what runs marks it.
 _ELSEWHERE = re.compile(
     r"(?i)(?<![\w./-])(?:cd|chdir|sl|pushd|popd|(?:set|push|pop)-location)(?![\w-])"
 )
 # What may stand before a program on its part of the line: variables set for it, `time`, `env`.
 _BEFORE = re.compile(r"\s*(?:(?:(?:time|env)|\w+=(?:[^\s'\"]|'[^']*'|\"[^\"]*\")*)\s+)+")
+# A part that is git's alone: it moves no shell, whatever it says (`git commit -m 'cd x'`).
+_GITS = re.compile(r"\s*git\s[^|(){}`]*")
 # A part that goes on over its line's end: sh's `\` there, a pipe that begins the next line.
 _GOES_ON = re.compile(r"\\[\r\n]|[\r\n][ \t]*\|")
 
@@ -348,8 +348,7 @@ def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, boo
             if path in found or len(found) < MOST_SHOWN:
                 found[path] = (words, marked or beside)
         reads = only_reads(whole)
-        said = QUOTED.sub(lambda text: "" if _HOLDS_WORDS.search(text[0]) else text[0], whole)
-        if not reads and _ELSEWHERE.search(said):
+        if not reads and _ELSEWHERE.search(whole) and not _GITS.fullmatch(whole):
             break
         changed = changed or not reads
     return [(words, path, may) for path, (words, may) in found.items()]
