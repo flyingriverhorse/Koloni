@@ -1,5 +1,5 @@
 """Candidates from the chat, through the real runner with the fake model: only the wish field of
-the app's own page (`MessageIn.candidates`) starts them, never words; the chat's teams sit out the
+the app's own page (`MessageIn.best`) starts them, never words; the chat's teams sit out the
 wish's turn. The runs themselves: `tests/test_best_way.py` and, with Plan first on,
 `tests/test_best_way_plans.py`; the helpers here are shared by the suite's tests of a recipe's
 pick."""
