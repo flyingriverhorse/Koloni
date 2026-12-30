@@ -150,7 +150,7 @@ function read(state: Read): HandOn[] {
     const back = sendsBack(row.kind, to)
     if (by.id !== to.parent_agent_id || !(back || row.kind === 'task')) continue
     for (const { from, found } of openOf(to))
-      if (looked.has(from.id) && from.id !== to.id && from.id !== to.continues_id)
+      if (looked.has(from.id) && !isApart(rows, row.kind, from, to))
         hand(
           from,
           to,
@@ -299,6 +299,13 @@ function namedIn({ findings }: Agent, { role_name }: Agent): Finding[] {
 
 /** A message to an agent that is over sends it back to work; so does the task of one that goes on with an earlier answer's. */
 const sendsBack = (kind: string, to: Agent) => kind === 'message' || (kind === 'task' && !!to.continues_id)
+
+/** What this one found is not what that row sends `to`: it is its own look, or one it goes on from - or it is handed over in a
+ *  row of its own, which comes after the task's. */
+const isApart = (rows: Read['channelMessages'], kind: string, from: Agent, to: Agent) =>
+  [to.id, to.continues_id].includes(from.id) ||
+  (kind === 'task' &&
+    rows.some(one => one.kind === 'findings' && one.from_agent_id === from.id && one.to_agent_id === to.id))
 
 /** Of the lines handed with a task, those that must change. */
 const carried = (content: string): number =>

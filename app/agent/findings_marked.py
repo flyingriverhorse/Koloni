@@ -64,11 +64,13 @@ def numbered(session: Session, cid: str, agent_id: str, marks: bool) -> str:
         for n, one in enumerate(looks[newest].findings or (), first)
     ]
     said = NUMBERED.format(lines="\n".join(lines))
-    return said + (SAY_IT.format(name=name) if marks else "")
+    return said + (SAY_IT.format(name=title_of(name)) if marks else "")
 
 
 def framed(said: str, what: str, name: str) -> str:
-    """An agent's report as data, KOLONİ's own sentence about its findings (`SAY_IT`) after it."""
+    """An agent's report as data, KOLONİ's own sentence about its findings (`SAY_IT`) after it.
+    shortcut: found by its words: a report that holds that very sentence has it moved out too, and
+    nothing else of it; keep it apart on the message if that sentence ever does more than ask."""
     before, own, after = said.rpartition(SAY_IT.format(name=name))
     return web.framed(before + after, what) + own
 

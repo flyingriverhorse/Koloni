@@ -277,13 +277,13 @@ test('what the Orchestrator said became of a finding goes before what the record
 
 test('handed on with a task, or opened for it without: only what that agent mended is on its line', () => {
   const lineOf = (one: HandOn) => [one.to, countOf([one]).said ?? one.found]
-  // (Two lines handed to the Coder, and one of them mended by the Orchestrator after all.)
+  // (Its task is written first. Two lines handed to the Coder, and one of them mended by the Orchestrator after all.)
   const two = '- x | kind: code | role: Coder\n- x | kind: code | role: Coder'
   const handedOn = (...found: ReturnType<typeof finding>[]) =>
     handOns(
       base(found, [
-        ['Tester', 'Coder', 'findings', two],
         ['w', 'Coder', 'task'],
+        ['Tester', 'Coder', 'findings', two],
       ]),
     ).map(lineOf)
   expect(handedOn(finding(), mended())).toEqual([
