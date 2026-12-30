@@ -98,12 +98,6 @@ def test_each_fact_names_its_files_by_name_alone():
     assert facts(Change("conftest.py", False, False, None, "x = 1\n")) == [
         "it changed a file that steers the tests: conftest.py"
     ]
-    # A file the measure names: the Orchestrator's to weigh, no news to the user.
-    found = way_evidence.evidence_of([Change("a.py", True, False, "", "x\n")], measured=("a.py",))
-    assert way_evidence.said(found) == "1 file, +1 −0"
-    assert way_evidence.said(found, told=True) == (
-        "1 file, +1 −0; it changed a file the measure names: a.py"
-    )
     assert facts(Change(".env", True, False, None, None)) == [
         "it changed a file named like a secret: .env"
     ]

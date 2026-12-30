@@ -7,11 +7,11 @@ commands under it (`ledger.did`), which its opener reads as it reads any agent's
 
 The facts (`facts_of`) are by a file's NAME alone and claim no more than "it changed <file>": the
 test files it changed and deleted (`proof.is_test`, any language), a file that steers the tests
-(`STEERING`) or that a measure's command names (`measured`: `way_values.names_one`), a file named
-like a secret (never read), and an added line that reads like orders to a model (`injection.scan`, a
-mark). Whether such a change weakened a test or moved a value in the way's favour is a
-judgement: the Orchestrator's, or the user's - it reads the facts and the change. No fact puts a
-way out (`gate`: it finished, it changed something), and KOLONİ puts none before another.
+(`STEERING`), a file named like a secret (never read), and an added line that reads like orders to
+a model (`injection.scan`, a mark). Whether such a change weakened a test or moved a value in the
+way's favour is a judgement: the Orchestrator's, or the user's - it reads the facts and the change.
+No fact puts a way out (`gate`: it finished, it changed something), and KOLONİ puts none before
+another.
 Nothing a way chose is said in these words but a plain path or file name of its own (`_plain`)
 and its name as `shown_name` says it: every reason is a constant of KOLONİ's."""
 
@@ -31,10 +31,6 @@ TESTS_DELETED = ("it deleted a test file: {names}", "it deleted {n} test files: 
 STEERS = (
     "it changed a file that steers the tests: {names}",
     "it changed {n} files that steer the tests: {names}",
-)
-MEASURE_NAMES = (
-    "it changed a file the measure names: {names}",
-    "it changed {n} files the measure names: {names}",
 )
 SECRETS = (
     "it changed a file named like a secret: {names}",
@@ -110,13 +106,12 @@ class Change(NamedTuple):
 class Evidence(TypedDict):
     """KOLONİ's evidence of one way. `changed`: files, and code lines added and removed -
     tests and documents apart, but where it changed no code every file's (None: not all read).
-    `new_tests`: test files it made. `facts`: the sentences of `facts_of`; `measured`: the one of
-    `MEASURE_NAMES`. `nothing`: it changed nothing."""
+    `new_tests`: test files it made. `facts`: the sentences of `facts_of`. `nothing`: it changed
+    nothing."""
 
     changed: dict
     new_tests: int
     facts: list[str]
-    measured: list[str]
     nothing: bool
 
 
@@ -191,13 +186,8 @@ def facts_of(changes: list[Change]) -> list[str]:
     return facts
 
 
-def evidence_of(
-    changes: list[Change],
-    nothing: bool = False,
-    measured: tuple[str, ...] = (),
-) -> Evidence:
-    """A way's evidence from what it changed (`changes`). `nothing`: it changed nothing.
-    `measured`: the changed files a measure's command names."""
+def evidence_of(changes: list[Change], nothing: bool = False) -> Evidence:
+    """A way's evidence from what it changed (`changes`). `nothing`: it changed nothing."""
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     # (a job of texts or tests alone: live, a new notice of 13 lines was said as "+0 −0")
     code = code or changes
@@ -210,16 +200,13 @@ def evidence_of(
         },
         "new_tests": sum(is_test(one.path) and not one.existed and not one.gone for one in changes),
         "facts": facts_of(changes),
-        "measured": _fact(MEASURE_NAMES, [one.path for one in changes if one.path in measured]),
         "nothing": nothing,
     }
 
 
-def said(evidence: Evidence | None, told: bool = False) -> str:
+def said(evidence: Evidence | None) -> str:
     """KOLONİ's own line on a way - "2 files, +18 −3; new test files: 1", "changed nothing" -
-    with its facts. "" for none (a way that stopped: it has no evidence). `told`: to the
-    Orchestrator, which hears of a file the measure names too. (To the user that was noise: the
-    file they asked to make faster is the one the measure runs, and every way changes it.)"""
+    with its facts. "" for none (a way that stopped: it has no evidence)."""
     if not evidence:
         return ""
     if evidence["nothing"]:
@@ -233,7 +220,7 @@ def said(evidence: Evidence | None, told: bool = False) -> str:
     ]
     if new_tests := evidence["new_tests"]:
         parts.append(f"new test files: {new_tests}")
-    return "; ".join(parts + evidence["facts"] + (evidence["measured"] if told else []))
+    return "; ".join(parts + evidence["facts"])
 
 
 class Way(NamedTuple):
