@@ -4,8 +4,8 @@ import { isKept } from './copies'
 /** Why a file an agent changed in its working copy is not in the project. */
 function whyNot(merge: Merge, file: MergeFile): string {
   // Whatever stood on the card: what keeps it out of the project is your no.
-  if (merge.status === 'rejected') return 'you discarded it'
-  if (merge.status === 'discarded' && merge.taken?.by === 'orchestrator') return 'the Orchestrator discarded it'
+  if (merge.status === 'rejected') return 'you threw it away'
+  if (merge.status === 'discarded' && merge.taken?.by === 'orchestrator') return 'the Orchestrator threw it away'
   if (file.note) return file.note
   return file.state === 'conflict' ? 'changed in the project meanwhile' : 'not taken'
 }

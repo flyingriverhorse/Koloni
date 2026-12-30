@@ -960,7 +960,7 @@ class TakeInMixin(TakeInWaysMixin):
         branch = record["branch"]
         tip, known = await asyncio.to_thread(_tip_known, root, branch)
         if not known:
-            raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
+            raise git.Refused(f"git does not say what {branch} holds now: nothing was thrown away")
         if unseen and tip not in (None, record["tip"]):
             raise git.Refused(LOOK_FIRST)
         with self._factory() as session:
@@ -992,7 +992,7 @@ class TakeInMixin(TakeInWaysMixin):
         tip, known = await asyncio.to_thread(_tip_known, copy.project, branch)
         holds = await asyncio.to_thread(_unsaved_names, copy.root)  # (by name: never a count)
         if not known or holds == ["?"]:  # ("cannot look" never matches "looked, the same")
-            raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
+            raise git.Refused(f"git does not say what {branch} holds now: nothing was thrown away")
         if unseen and (holds or tip not in (None, state.get("tip"))):
             raise git.Refused(LOOK_FIRST)
         if tip is not None and tip == state.get("tip"):

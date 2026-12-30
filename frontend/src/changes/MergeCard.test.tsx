@@ -732,7 +732,7 @@ test('0.2.1: a discard or a pull request of the Orchestrator says which, and whe
   expect(hasCard(discarded)).toBe(true)
   render(<MergeCard merge={discarded} name="Coder" onDecide={vi.fn()} />)
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
-    'Discarded by the Orchestrator · its work was left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
+    'Thrown away by the Orchestrator · its work was left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
   )
   cleanup()
   const commit = { state: 'pull_request' as const, message: 'm', sha: 'abc', url: 'https://x/pull/7' }

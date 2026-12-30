@@ -82,7 +82,7 @@ as it opens the agent:
   the rest of the work goes in without it.
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree
-  when the work is taken in or discarded, so save it elsewhere first if you want it, a trained model say. The card says it too:
+  when the work is put in or thrown away, so save it elsewhere first if you want it, a trained model say. The card says it too:
   "Coder also made models/ - it does not go into your folder, and is deleted when you press Put it in or Throw it away." The
   worktree's folder, to copy it from, is under **Details**. If the agent made nothing else, the card has only **Throw it
   away** and says where the worktree is. An agent that only checks, such

@@ -941,7 +941,7 @@ test('K-devir-4: a file’s history, under More: the last agents on it - each a 
       .map(one => one.textContent),
   ).toEqual([
     expect.stringMatching(/^Coder \d\d:\d\d.*changed, taken in$/),
-    expect.stringMatching(/^Reviewer 2 \d\d:\d\d.*changed, discarded, in chat Other$/),
+    expect.stringMatching(/^Reviewer 2 \d\d:\d\d.*changed, thrown away, in chat Other$/),
   ])
   await userEvent.click(within(line).getByRole('button', { name: /^Coder/ }))
   expect(useApp.getState().selectedNodeId).toBe('agent:a1')
