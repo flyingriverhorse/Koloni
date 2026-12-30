@@ -131,30 +131,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The ways that were tried, under the sentence kept of them. */
-.ways h4 {
-  margin: 14px 0 4px;
-  color: var(--muted);
-  font-size: var(--text-note);
-  font-weight: var(--weight-strong);
-}
-
-.ways ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ways li {
-  padding: 4px 0;
-  overflow-wrap: anywhere;
-}
-
-.ways li .sentence-facts {
-  display: block;
-  margin: 0;
-}
-
 .memory-lines {
   display: flex;
   flex-direction: column;

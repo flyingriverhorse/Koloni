@@ -224,8 +224,9 @@ export function turnRows(state: ConvState): TurnRow[] {
 /**
  * The turn of the chat's last Best way, where it was open at `at`: something of it was at work then - a way, or an answer
  * that chooses or opens the next round. Null: none was.
- * shortcut: what is written between the last way's end and the answer its report wakes counts as after it; have the
- * server say that a round is open if that is seen.
+ * shortcut: what is written between the last way's end and the answer that chooses counts as after it - a moment, or
+ * longer where that answer is held back (a plan that waits, Stop everything); have the server say that a round is open
+ * if that is seen.
  */
 export function openWays(state: Pick<ConvState, 'agents' | 'runs'>, at: string): string | null {
   const run = state.runs.find(one => one.id === state.agents.findLast(agent => agent.try_round)?.run_id)
@@ -240,11 +241,19 @@ export function openWays(state: Pick<ConvState, 'agents' | 'runs'>, at: string):
 }
 
 /** The turns the canvas chooses from by itself: a message written while a Best way was open does not take the canvas from
- *  it, also once it is over - the user reads there what came out -, till the next message. */
+ *  it, also once it is over - the user reads there what came out -, till the next message; over, it does give way to one
+ *  written meanwhile that is at work or waits for the user. */
 export function rowsInFront(state: ConvState, rows: TurnRow[]): TurnRow[] {
   const last = rows.findLast(row => !row.unattended)
   const ways = last && openWays(state, last.at)
-  return ways ? rows.slice(0, rows.findIndex(row => row.runId === ways) + 1) : rows
+  if (!ways) return rows
+  const after = rows.findIndex(row => row.runId === ways) + 1
+  const over = overIn(
+    state,
+    state.runs.filter(run => turnOfRun(state, run) === ways),
+  )
+  const goesOn = rows.slice(after).some(row => !row.unattended && (row.waits || row.answering || row.atWork > 0))
+  return over && goesOn ? rows : rows.slice(0, after)
 }
 
 /**

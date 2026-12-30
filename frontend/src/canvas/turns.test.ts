@@ -294,6 +294,21 @@ test('the canvas stays on an open Best way: what is written meanwhile does not t
   expect(openWays(none, none.runs[1].created_at)).toBeNull()
 })
 
+test('once a Best way is over, what was written meanwhile comes in front where it is at work or waits for you', () => {
+  const meanwhile = (over: Partial<Run>, chose: Run['status'] = 'completed') => {
+    const state = written('completed', chose)
+    return { ...state, runs: state.runs.map(one => (one.id === 'readme' ? { ...one, ended_at: null, ...over } : one)) }
+  }
+  expect(inFront(meanwhile({ status: 'running' }))).toBe('readme')
+  expect(inFront(meanwhile({ status: 'waiting_approval' }))).toBe('readme')
+  // (the Best way is still open: it stays)
+  expect(inFront(meanwhile({ status: 'running' }, 'running'))).toBe('best')
+  // its answer is over, an agent of it works on
+  const works = written('completed', 'completed')
+  works.agents = [...works.agents, agent('readme', 'running', { id: 'kid', depth: 1 })]
+  expect(inFront(works)).toBe('readme')
+})
+
 test('slice 107: a plan to approve waits for you; one decided does not', () => {
   const plan = (status: 'proposed' | 'approved') => ({ text: '1. read', status, model_id: 'm', strongest: false })
   const rows = (status: 'proposed' | 'approved') =>
