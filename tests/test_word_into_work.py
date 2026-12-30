@@ -13,7 +13,7 @@ import pytest
 from app.agent import Ctx
 from app.agent.lead_questions import QUESTION_HEAD
 from app.agent.questions_mixin import LEAD_TOLD, USER_TOLD
-from app.agent.words import AGENT_TERMINAL, FROM, STEERED, USER_STOPPED
+from app.agent.words import AGENT_TERMINAL, FROM, LEAD_TOLD_ABOUT, STEERED, USER_STOPPED
 from app.judge import injection
 from app.teams.team import quoted
 from tests.conftest import TERMINAL, scaled
@@ -258,6 +258,8 @@ def test_the_users_word_about_an_agent_is_marked_and_no_result_or_note_holds_the
     own = {"Origin": "http://127.0.0.1:8790"}
     told = client.post(f"/api/agents/{coder}/tell", json={"words": "add a footer"}, headers=own)
     assert told.status_code == 204, told.text
+    about = {"words": "no tests", "to_lead": True}  # (of one that hears nothing while it works)
+    assert client.post(f"/api/agents/{coder}/tell", json=about, headers=own).status_code == 204
     assert client.post(f"/api/agents/{coder}/stop", headers=own).status_code == 204
     go.touch()
     until_true(lambda: len(session_app.record()["results"]) == 3, "its read", scaled(30))
@@ -266,11 +268,12 @@ def test_the_users_word_about_an_agent_is_marked_and_no_result_or_note_holds_the
     theirs, *marked = read.split(f"\n\n{mark} ")
     assert marked == [
         LEAD_TOLD.format(name="Coder", words='"add a footer"'),
+        LEAD_TOLD_ABOUT.format(name="Coder", words='"no tests"'),
         USER_STOPPED.format(name="Coder"),
     ], read
     # The agent's question stands before them, in quotes still, and says no mark of this run's.
     assert QUESTION_HEAD in theirs and 'Which?\\"\\n\\n[' in theirs, read
-    assert read.lower().count(mark[-9:-1]) == 2, read
+    assert read.lower().count(mark[-9:-1]) == 3, read
     # What the tool said is else as it was, to the byte.
     snap = client.get(f"/api/conversations/{cid}").json()
     ((_status, output),) = results(snap, "read_file")
