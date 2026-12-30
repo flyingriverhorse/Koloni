@@ -17,7 +17,7 @@ from app.shapes.serialize import merge_out
 from app.teams import way_values
 from app.teams.way_values import Value
 from app.workspace import copies
-from tests.conftest import Gate
+from tests.conftest import Gate, scaled
 from tests.kept_helpers import MEASURE
 from tests.test_best_way import OWN, back, cards, chat, coder, measured, opened, said, send
 from tests.test_chat_flow import text
@@ -183,24 +183,35 @@ def test_the_cards_have_why_one_was_taken_what_each_misses_and_the_values(
     assert all(one["required"] == ["agent"] for one in offers)
 
 
-def test_two_that_end_together_and_later_rounds_measure_it_once():
-    asked = []
+def test_two_that_end_together_are_measured_one_at_a_time_and_the_start_once():
+    """(Side by side, each slowed the other: a time measured so says nothing of either.)"""
+    asked, at_once, most = [], 0, 0
+
+    async def run(value):
+        nonlocal at_once, most
+        at_once, most = at_once + 1, max(most, at_once + 1)
+        try:
+            await asyncio.sleep(0)
+        finally:
+            at_once -= 1
+        return Value(value)
 
     async def start(child, _copy, _command):
         asked.append(child.agent_id)
-        await asyncio.sleep(0)
-        return Value("91")
+        return await run("91")
 
-    async def value(_child, _copy, _command):
-        return Value("80")
+    async def value(child, _copy, _command):
+        if child.agent_id == "d":
+            asyncio.current_task().cancel()  # (Stop, as its command runs)
+        return await run("80")
 
-    async def none(_child, _commands):
+    async def none(_child):
         return None
 
-    wish = best_way.Wish("chat", None, opened=["a", "b", "c"], measure=[("Length", "by")])
+    wish = best_way.Wish("chat", None, opened=[*"abcd"], measure=[("Length", "by")])
     copy = SimpleNamespace(names={}, base={})
     runner = SimpleNamespace(
-        _copies=dict.fromkeys("abc", copy),
+        _copies=dict.fromkeys("abcd", copy),
         _seeded={},
         _measure_in=value,
         _measure_start=start,
@@ -209,12 +220,18 @@ def test_two_that_end_together_and_later_rounds_measure_it_once():
 
     async def ends(*agents):
         children = [SimpleNamespace(agent_id=one) for one in agents]
-        await asyncio.gather(*(best_way.measured(runner, one, wish) for one in children))
+        ended = [asyncio.ensure_future(best_way.measured(runner, one, wish)) for one in children]
+        await asyncio.wait(ended, timeout=scaled(10))
+        return [one.cancelled() or one.result()["evidence"] for one in ended]
 
-    asyncio.run(ends("a", "b"))
-    assert asked == ["a"] and wish.before == {"by": Value("91")}
-    wish.round = 2
-    asyncio.run(ends("c"))
+    async def rounds():
+        assert await ends("a", "b") == [None, None]
+        assert asked == ["a"] and wish.before == {"by": Value("91")}
+        wish.round = 2  # (one stopped as it is measured holds up no other)
+        assert await ends("d", "c") == [True, None]
+
+    asyncio.run(rounds())
+    assert most == 1
     assert asked == ["a"] and wish.values == dict.fromkeys("abc", {"by": Value("80")})
 
 

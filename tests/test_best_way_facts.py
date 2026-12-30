@@ -59,7 +59,7 @@ class _Session:
 def round_of(ways, rounds=3, before=None, now=(), **more):
     """`_order` of a round whose candidates all finished with `ways`: each one's changes by its
     name, in the order opened ([]: none, None: no evidence). `before`: the Search time measured
-    before them, `now`: of each. What was said to the Orchestrator and in the chat, the notes
+    before them, `now`: of each (none: it ended before that was to be measured). What was said to the Orchestrator and in the chat, the notes
     written, the wish (`more`: of the wish)."""
     lines, notes = [], []
     runner = SimpleNamespace(
@@ -78,8 +78,10 @@ def round_of(ways, rounds=3, before=None, now=(), **more):
     wish = best_way.Wish("c", 2, rounds=rounds, **more)
     wish.opened, wish.done = list(ways), dict.fromkeys(ways, True)
     if before is not None:
-        wish.measure, wish.before = [("Search time", "bench")], {"bench": before}
-        wish.values = {name: {"bench": one} for name, one in zip(ways, now, strict=True)}
+        wish.measure, wish.before = [("Search time", "bench")], {"bench": before} if before else {}
+        wish.values = {
+            name: {"bench": one} if one else {} for name, one in zip(ways, now, strict=True)
+        }
     best_way._wishes(runner)["r"] = wish
     said = best_way._order(runner, wish, "r")
     (line,) = lines
@@ -141,6 +143,24 @@ def test_why_a_value_is_missing_is_said_and_the_value_stays_empty():
         "was stopped)."
     ) in line, line
     assert best_way._tried(wish, "Coder 2")["values"][0]["now"] is None
+
+
+LATE = "not measured (the work was done before this was measured)"
+
+
+def test_a_way_done_before_the_measure_was_named_says_just_that():
+    """(What is measured changed midway: "it has no copy of its own" was said of one that had.)"""
+    ways = {"Coder": PLAIN, "Coder 2": PLAIN}
+    said, line, _notes, wish = round_of(ways, 3, Value("1.8 s"), [None, Value("0.2 s")])
+    assert f"Search time: 1.8 s before; Coder {LATE}, Coder 2 0.2 s." in line, line
+    assert wish.ways[0]["values"] == [f"Search time {LATE}, 1.8 s before"], wish.ways
+    # All of them were: nothing was left to measure before them either.
+    said, line, _notes, wish = round_of(ways, 3, (), [None, None])
+    assert f"Search time: {LATE} before; Coder {LATE}, Coder 2 {LATE}." in line, line
+    assert "no copy" not in said + str(wish.ways), said
+    none = Value(why="it has no copy of its own")
+    _said, line, _notes, _wish = round_of(ways, 3, (), [none, none])
+    assert "work was done" not in line and line.count("it has no copy of its own") == 3, line
 
 
 def test_a_way_worse_than_before_is_no_gate():

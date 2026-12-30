@@ -156,7 +156,7 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
     for name, card in found.items():
         assert card.branch and card.branch["name"].startswith("koloni/coder-"), (name, card.branch)
         assert card.taken.get("waits"), (name, card.taken)
-        assert card.taken["measured"].startswith(f"KOLONİ looked at {name}'s work"), card.taken
+        assert card.taken["tried"]["values"], card.taken
     lines = said(client, cid)
     for name, size in (("Coder", 5), ("Coder 2", 30), ("Coder 3", 12)):
         line = f"KOLONİ looked at {name}'s work on its branch: Length {size}; 1 file, "
@@ -203,8 +203,6 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
         assert git(project_dir, "branch", "--list", found[name].branch["name"])
     # KOLONİ's measure stays on the winner's card as take_in writes its record.
     until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 20)
-    kept = cards(client, cid)["Coder 2"].taken["measured"]
-    assert kept.startswith("KOLONİ looked at Coder 2's work on its branch: Length 30;"), kept
     assert cards(client, cid)["Coder 2"].taken["tried"]["values"][0]["now"] == "30"
     lines = "\n".join(said(client, cid))
     assert "three ways tried. Length: 1 before; Coder 5, Coder 2 30, Coder 3 12. As" in lines
@@ -378,7 +376,7 @@ def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_d
     assert sorted(found) == ["Coder", "Coder 2"], found
     for name, card in found.items():
         assert card.branch and card.branch["name"].startswith("koloni/coder-"), (name, card.branch)
-        assert card.taken["measured"].startswith(f"KOLONİ looked at {name}'s work"), card.taken
+        assert card.taken["tried"]["values"], card.taken
     told = str(model.calls_of["Coder"][0][0]["content"])
     assert 'You work in the project\'s part "core/"' in told
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"  # (nothing in by itself)
@@ -400,8 +398,8 @@ def test_the_order_comes_however_many_the_orchestrator_measured(make_client, wai
         gate.wait_partial()
         back(client, cid, gate, at)
     assert "Best way: round 1, two ways tried" in lead_saw(model)
-    kept = cards(client, cid)["Coder 2"].taken["measured"]  # (on record beside its card)
-    assert kept.startswith("KOLONİ looked at Coder 2's work on its branch: Length 30;"), kept
+    kept = cards(client, cid)["Coder 2"].taken["tried"]["values"]  # (on record beside its card)
+    assert [one["now"] for one in kept] == ["30"], kept
 
 
 def with_tests(client, project_dir):

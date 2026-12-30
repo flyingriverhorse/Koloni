@@ -16,7 +16,6 @@ def ev(facts=(), nothing=False):
         "changed": {"files": 1, "plus": 3, "minus": 0},
         "new_tests": 0,
         "facts": list(facts),
-        "measured": [],
         "nothing": nothing,
     }
 

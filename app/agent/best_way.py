@@ -323,7 +323,8 @@ class Wish:
     # Each command's value before this round: on the project it began from, or of the way taken in.
     before: dict[str, Value] = field(default_factory=dict)
     values: dict[str, dict[str, Value]] = field(default_factory=dict)  # (each way's)
-    starting: asyncio.Lock = field(default_factory=asyncio.Lock)  # (two that end together)
+    # (One run at a time: two that end together would slow each other.)
+    measuring: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property
     def over(self) -> bool:
@@ -664,12 +665,13 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
 
 
 def _from_the_taken(runner: "AgentRunner", wish: Wish) -> None:
-    """Another round: what was measured of the way taken in is the project's value before it."""
+    """Another round: what was measured of the way taken in is the project's value before it,
+    and what was not is measured anew."""
     query = select(Merge).where(Merge.agent_id.in_(wish.values), Merge.status == "applied")
     with runner._factory() as session:
         for merge in session.scalars(query):
             if (merge.taken or {}).get("tried", {}).get("round") == wish.round:
-                wish.before.update(wish.values[merge.agent_id])
+                wish.before = dict(wish.values[merge.agent_id])
 
 
 def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
@@ -777,8 +779,7 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
             tried = {**was, "values": [{**one, "now": None} for one in was.get("values", ())]}
             for judged in ("looked_for", "misses"):
                 tried.pop(judged, None)
-            rest = {key: said for key, said in (merge.taken or {}).items() if key != "measured"}
-            merge.taken = {**rest, "tried": tried}
+            merge.taken = {**(merge.taken or {}), "tried": tried}
             session.commit()
             runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
     if wish is not None and not wish.deciding:
@@ -818,18 +819,20 @@ async def measured(runner: "AgentRunner", child: "Ctx", wish: Wish | None) -> di
     copy = runner._copies.get(child.agent_id)
     if copy is None:  # (None on record: it wrote in the project itself - not known)
         wrote = child.agent_id in runner._copies
+        if wish is not None and wrote:
+            wish.values[child.agent_id] = dict.fromkeys(commands, Value(why=way_values.NO_COPY))
         return {"evidence": None if wrote else evidence_of([], nothing=True)}
     start = {copy.names.get(key, key): digest for key, digest in copy.base.items()}
     runner._seeded.setdefault(child.agent_id, start)
-    evidence = await runner._evidence(child, commands)
+    evidence = await runner._evidence(child)
     if wish is not None and not (evidence and evidence["nothing"]):
-        async with wish.starting:
+        async with wish.measuring:
             for one in commands:
                 if one not in wish.before:
                     wish.before[one] = await runner._measure_start(child, copy, one)
-        wish.values[child.agent_id] = {
-            one: await runner._measure_in(child, copy, one) for one in commands
-        }
+            wish.values[child.agent_id] = {
+                one: await runner._measure_in(child, copy, one) for one in commands
+            }
     return {"evidence": evidence}
 
 
@@ -839,23 +842,23 @@ def _shown(runner: "AgentRunner", wish: Wish, agent: str) -> str:
     return way_evidence.shown_name(runner._name_of(agent), wish.opened.index(agent))
 
 
-def _change(scored: dict, say: Callable[[str], str] = str) -> str:
+def _change(scored: dict) -> str:
     """What a way that finished changed, or that KOLONİ has no evidence of it."""
     found = scored.get("evidence")
-    return NO_EVIDENCE if found is None else way_evidence.said(found, told=say is quoted)
+    return NO_EVIDENCE if found is None else way_evidence.said(found)
 
 
 def _value(one: Value | None, say: Callable[[str], str]) -> str:
     """A value as it was printed (`say`: `quoted` to a model, whose data it is), or why there is
-    none."""
+    none. None: the way ended before that was to be measured."""
     if one is None or one.value is None:
-        return NOT_MEASURED.format(why=(one and one.why) or way_values.NO_COPY)
+        return NOT_MEASURED.format(why=(one and one.why) or way_values.TOO_LATE)
     return say(one.value)
 
 
 def _values(runner: "AgentRunner", wish: Wish, say: Callable[[str], str]) -> str:
     """What was measured, before and of each way that finished with a change: facts, side by
-    side."""
+    side. Before is known wherever one way is: else it is unknown for the reason they are."""
     ways = [
         (one.name, wish.values.get(agent, {}))
         for agent, one in zip(wish.opened, _cands(runner, wish), strict=True)
@@ -864,7 +867,7 @@ def _values(runner: "AgentRunner", wish: Wish, say: Callable[[str], str]) -> str
     return "".join(
         VALUES.format(
             what=what,
-            before=_value(wish.before.get(command), say),
+            before=_value(wish.before.get(command) or ways[0][1].get(command), say),
             ways=", ".join(f"{name} {_value(its.get(command), say)}" for name, its in ways),
         )
         for what, command in (wish.measure if ways else ())
@@ -891,7 +894,7 @@ def _said(runner: "AgentRunner", wish: Wish | None, agent: str, say: Callable[[s
     values = [
         f"{what} {_value(its[by], say)}" for what, by in (wish.measure if wish else ()) if by in its
     ]
-    return "; ".join([*values, _change(runner._scored.get(agent) or {}, say)])
+    return "; ".join([*values, _change(runner._scored.get(agent) or {})])
 
 
 def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = False) -> str:
@@ -908,7 +911,7 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
         if finished:
             now = {one["what"]: one["now"] for one in _tried(wish, agent)["values"]} if wish else {}
             values = [{**one, "now": now.get(one["what"])} for one in tried["values"]]
-            _on_card(runner, child, chat, {**tried, "values": values})
+            _on_card(runner, child, {**tried, "values": values})
         runner._scored.pop(agent, None)
         runner._koloni_line(child.cid, child.run_id, chat)
         return f"\n\n{told}"
@@ -922,7 +925,7 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     chat, told = _looked_at(runner, wish, agent, _shown(runner, wish, agent), finished)
     runner._koloni_line(wish.cid, child.run_id, chat)
     if finished:
-        _on_card(runner, child, chat, _tried(wish, agent))
+        _on_card(runner, child, _tried(wish, agent))
     told = f"\n\n{told}"
     # (However many the Orchestrator opened - no gate on the user's number. One alone ends the round
     # too, but not while the answer that opened it may open the others: `settles`, if it does not.)
@@ -972,11 +975,9 @@ def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     return f"\n\n{said}"
 
 
-def _on_card(runner: "AgentRunner", child: "Ctx", line: str, tried: dict) -> None:
-    """What KOLONİ saw kept on the way's card (`Merge.taken["measured"]`), beside its
-    take_in's record: there after a reload, as the chat's line is. Its values and round apart
-    (`_tried`): the canvas shows them.
-    shortcut: kept, not drawn on the card yet; draw it there if the chat's line is missed."""
+def _on_card(runner: "AgentRunner", child: "Ctx", tried: dict) -> None:
+    """A way's values and round (`_tried`) kept on its card, beside its take_in's record: the canvas
+    shows them."""
     with runner._factory() as session:
         merge = session.scalar(
             select(Merge)
@@ -985,7 +986,7 @@ def _on_card(runner: "AgentRunner", child: "Ctx", line: str, tried: dict) -> Non
             .limit(1)
         )
         if merge is not None:
-            merge.taken = {**(merge.taken or {}), "measured": line, "tried": tried}
+            merge.taken = {**(merge.taken or {}), "tried": tried}
             session.commit()
             runner.bus.emit(child.cid, merge.run_id, "merge.updated", merge_out(merge))
 
@@ -1018,7 +1019,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         ways = WAYS.get(len(cands), f"{len(cands)} ways")
         said = ROUND.format(n=wish.round, ways=ways, note=note) + _values(runner, wish, say)
         changes = [
-            f"{cands[at].name} ({_change(runner._scored.get(wish.opened[at]) or {}, say)})"
+            f"{cands[at].name} ({_change(runner._scored.get(wish.opened[at]) or {})})"
             for at in passed
         ]
         said += LISTED.format(listed="; ".join(changes)) if passed else ""
@@ -1091,7 +1092,8 @@ def _ways(runner: "AgentRunner", wish: Wish, cands: list[Way]) -> list[dict]:
         if not one.finished:
             why = FAILED if agent in failed else STOPPED_WAY
         values = [
-            f"{what} {_value(its.get(by), str)}, {_value(wish.before.get(by), str)} before"
+            f"{what} {_value(its.get(by), str)}, "
+            f"{_value(wish.before.get(by) or its.get(by), str)} before"
             for what, by in (() if why else wish.measure)
         ]
         ways.append(

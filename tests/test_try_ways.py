@@ -82,7 +82,7 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     lines = said(client, cid)
     assert lines.count("Best way started by the Orchestrator.") == (by == "words")
     assert any(line.startswith("Best way: round 1, two ways tried.") for line in lines), lines
-    assert all(card.taken["measured"] for card in cards(client, cid).values())
+    assert all(card.taken["tried"] for card in cards(client, cid).values())
     until_true(lambda: not best_way._wishes(client.app.state.runner))
 
 

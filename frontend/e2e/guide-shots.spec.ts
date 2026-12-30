@@ -1000,18 +1000,6 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- Best way from the chat (docs/use/best-way.md) -------------------------------------------------
-test.describe('Best way from the chat', () => {
-  test('the / menu offers best', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 766 }) // (the menu is half as high: it ends under a whole row)
-    await openFreshConversation(page, { leadWrites: false, root: (await shop(page)).root })
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await page.getByLabel('Message', { exact: true }).fill('/')
-    await expect(chat.getByRole('option', { name: /^\/best/ })).toBeVisible()
-    await cropped(page, 'candidates-chat', [chat.getByRole('listbox'), chat.locator('.composer')])
-  })
-})
-
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
   // (0.2.0, as 92: the Coder goes on after the answer, on a git branch of its own)
   const id = await openChat(page)
@@ -1156,7 +1144,7 @@ test('a branch’s card', async ({ page }) => {
   }
 })
 
-test('the candidates of one round, with KOLONİ’s order', async ({ page }) => {
+test('the ways of one round, with KOLONİ’s facts', async ({ page }) => {
   test.setTimeout(120_000)
   const own = await newShop(page.request)
   try {
@@ -1173,7 +1161,7 @@ test('the candidates of one round, with KOLONİ’s order', async ({ page }) => 
     const order = chatOf(page).getByText(/^Best way: round 1, three ways tried/)
     await expect(order).toBeVisible()
     // (One card at a time stands over the message box, "1 of 2".)
-    await cropped(page, 'candidates-order', [chatOf(page)], 0)
+    await cropped(page, 'best-way-chat', [chatOf(page)], 0)
   } finally {
     await own.drop()
   }

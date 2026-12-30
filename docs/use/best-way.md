@@ -21,9 +21,9 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
    one in or **Discard** it.
 5. **Say whether to go on**, where it asks. It asks before [another round](#another-round), unless you said how far to go.
 
-![The message box with / typed: the menu above it lists the commands, /best among them](../images/candidates-chat.png)
+![One round in the chat: what the Orchestrator looks for and what KOLONİ measures, KOLONİ's facts on the ways with the value before and of each, then which one was taken and why, with the small table](../images/best-way-chat.png)
 
-*The slash menu.*
+*One round in the chat: what is looked for, KOLONİ's facts, and the choice.*
 
 | Limit | Default | Where to change it |
 |---|---|---|
@@ -77,12 +77,13 @@ Where a number tells which way is better for what you asked, such as a time or a
 which command. The chat names it with the list: "KOLONİ measures now and on each way: Search time." The command stands on the record of
 each run.
 
-- **KOLONİ runs the command, not the agents:** on your project as it was before the ways, then on each way's branch.
+- **KOLONİ runs the command, not the agents:** on your project as it was before the ways, then on each way's branch, one after the
+  other, so that they do not slow each other.
 - **The value is the last line the command printed**, as it is: "1.8 s". KOLONİ does not reckon with it and ranks nothing by it.
 - **To measure something else**, say so in your message or while they work: "measure it with `npm run bench`".
 - **Most jobs have nothing to measure**, such as a text or a page's looks. Then the list alone decides.
 - **The command is the Orchestrator's**, so it is held to the chat's permission level as any command of an agent's is. If it is refused,
-  fails or takes too long, the chat says "not measured" and why.
+  fails or takes too long, the chat says "not measured" and why. A way that ended before you changed what is measured says that too.
 
 ## What happens
 
@@ -94,8 +95,8 @@ each run.
    Coder 0.9 s, Coder 2 0.2 s." Then it says what each one changed, as they were opened. It puts none before another. A way is out
    only where it did not finish or changed nothing.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
-   On the [Canvas](chat-and-canvas.md), the step says it too, and what was measured before and after. Open the step to read the whole
-   of it. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
+   On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
+   each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
 5. **The others wait on their cards.** Once one of a round is in, the cards of the others say first that another way was taken in, and that
    you can discard them. Their branches are deleted only by **Discard**.
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
@@ -104,9 +105,9 @@ each run.
    themselves, so the same thing is not kept twice: each ends its report with what it learned, and the Orchestrator keeps what the next
    agent needs.
 
-![One round in the chat: KOLONİ's facts on the ways with what it measured before and of each, then the Orchestrator's choice; over the message box the first of the two cards that wait, with Merge and Discard](../images/candidates-order.png)
+![A round on the canvas: a dashed frame, Best way · round 1, with what was measured before; in it a box for each way with what way it is, its value and how many of the things looked for hold; the one that was taken has a green edge and says why](../images/best-way-canvas.png)
 
-*One round of three: KOLONİ's facts, the choice, and the two that wait: the arrows go from one card to the next.*
+*The same round on the canvas.*
 
 KOLONİ runs none of their tests. An agent runs what it judges worth running, and its report says what ran.
 
@@ -167,9 +168,6 @@ change the test it should pass. So KOLONİ says beside the value what it changed
 | *an added line reads like instructions* | A line it added reads like orders to a model |
 | *KOLONİ has no evidence of its change* | KOLONİ could not read what it changed |
 
-The Orchestrator is also told where a way changed a file the measuring command names. The chat leaves that out: often it is the very
-file you asked to have changed.
-
 **KOLONİ judges none of it.** A fact puts no way out or behind another. A changed test can be right, or can be a trick. Read the
 change on its card before you take it in.
 
@@ -185,22 +183,6 @@ change on its card before you take it in.
       is cut to its file name, or said as "(a name held back)".
     - For lines that read like instructions, KOLONİ looks at the first 200 added lines of each of the first 25 files. Where that is
       not all, it says so.
-
-??? note "Which files the command that measures names"
-
-    KOLONİ reads the command as written, also inside `sh -c "…"` and `cmd /c`:
-
-    | The command | The files it names |
-    |---|---|
-    | a path or a file name: `./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`, `tests/test_x.py::test_y` | that file (case aside) |
-    | a module after `-m`: `python -m tools.measure` | `tools/measure.py`, its package's `__init__.py`, its `__main__.py` |
-    | the program it runs, with no extension: `./measure`, `bash measure`, `measure`, `node measure` | that file; for `measure` alone also `measure.cmd` and `measure.bat`; for `node measure`, `measure.js` |
-    | a wrapper: `npm run …`, `uv run …`, `poetry run …`, `make` | `package.json`; `pyproject.toml`; `Makefile` |
-    | any other word: `-c "from tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure` | a file by that name, its stem or its last dotted part |
-    | a plain word handed to a script: after the script file (no `=`, no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, the value of pytest's `-k` | a file of exactly that name: `python measure_size.py shipping` names `measure_size.py`, not `shop/shipping.py`; `pytest -k cart` does not name `cart.py` |
-
-    **Not said:** a file that script imports or reads, and a script a wrapper runs. `npm run measure` names `package.json`, not the
-    `scripts/measure.js` it runs. `python run.py measure` does not name `measure.py`.
 
 ## With Plan first on: the ways are plans { #with-plan-first-on-the-ways-are-plans }
 

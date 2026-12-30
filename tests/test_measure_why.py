@@ -15,6 +15,7 @@ from app.executors.host import HostExecutor
 from app.judge import risk_judge
 from app.shell import foreground
 from app.shell.command_runner import CommandRunner
+from app.teams.way_values import Value
 from tests.conftest import Gate
 from tests.test_best_way import back, chat, coder, measured, said, send
 from tests.test_chat_flow import text
@@ -96,7 +97,8 @@ def test_a_candidate_with_no_copy_is_not_measured(copies, known):
     wish = best_way.Wish("c", 2, measure=[("Length", MEASURE)])
     evidence = asyncio.run(best_way.measured(runner, child, wish))["evidence"]
     assert (evidence is not None and evidence["nothing"]) == known
-    assert not wish.values and not wish.before
+    none = {"a": {MEASURE: Value(why="it has no copy of its own")}}
+    assert wish.values == ({} if known else none) and not wish.before
 
 
 def test_every_end_of_a_run_that_gave_no_value_has_its_own_words():

@@ -120,8 +120,8 @@ class BestWayMixin:
         it writes there is put back (`Copy.put_back`). Returns the value it printed
         (`way_values.value_of`), or why there is none.
         shortcut: a way may change in its copy what the command reads, and so what it prints:
-        said beside it as a fact (`way_evidence.MEASURE_NAMES`), not undone - what is measured is
-        often the very file it was to change.
+        the Orchestrator is told so (`best_way.VALUE_IS`), and it is not undone - what is measured
+        is often the very file it was to change.
         shortcut: `Command.output` keeps the first 1 MiB - a measure that prints more loses its
         last line, and so its value."""
         with self._factory() as session:
@@ -177,16 +177,13 @@ class BestWayMixin:
             else Value(why=way_values.FAILED.format(code=code))
         )
 
-    async def _evidence(
-        self: "AgentRunner", child: Ctx, commands: list[str] | None = None
-    ) -> Evidence | None:
+    async def _evidence(self: "AgentRunner", child: Ctx) -> Evidence | None:
         """KOLONİ's evidence of a way that finished (`way_evidence.evidence_of`): what it
         changed in its copy since that was seeded (`_seeded`) - read from disk, never from its
-        records nor its words - and the facts read from that change (`commands`: those of what is
-        measured, a file they name among them). KOLONİ runs none of its tests: what it ran is its
-        report's and its record's (`ledger.did`). Kept with its values (`_scored`): KOLONİ's record,
-        no file of a copy. None where it has no copy of its own,
-        or its evidence failed (logged): none made up."""
+        records nor its words - and the facts read from that change. KOLONİ runs none of its tests:
+        what it ran is its report's and its record's (`ledger.did`). Kept with its values
+        (`_scored`): KOLONİ's record, no file of a copy. None where it has no copy of its own, or
+        its evidence failed (logged): none made up."""
         copy, seeded = self._copies.get(child.agent_id), self._seeded.get(child.agent_id)
         if copy is None or seeded is None:
             return None
@@ -197,9 +194,7 @@ class BestWayMixin:
             changes = await asyncio.to_thread(
                 self._changes_of, child.run_id, child.agent_id, copy, seeded, moved
             )
-            by = commands or []
-            measured = tuple(p for p in moved if any(way_values.names_one(one, [p]) for one in by))
-            return await asyncio.to_thread(evidence_of, changes, False, measured)
+            return await asyncio.to_thread(evidence_of, changes)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # (no evidence is no reason to lose the way's work)

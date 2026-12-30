@@ -44,7 +44,7 @@ R1_OF_2 = "Best way: round 1, two ways tried."
 
 
 def cheat(gate):
-    """A Coder that makes the measure print 99 (a fact: it changed a file the measure names)."""
+    """A Coder that makes the measure print 99."""
     return [*over("measure.py", "print(99)\n", id="m"), gate.step(text("built"))]
 
 
@@ -89,8 +89,6 @@ def test_a_gamed_value_ends_nothing_and_the_orchestrator_runs_another_round(
     assert first.startswith(f"{R1_OF_2} Length: 1 before; Coder 12, Coder 2 99. As they were"), (
         first
     )
-    named = "it changed a file the measure names: measure.py"
-    assert named not in lines(client, cid) and named in str(model.calls_of["Lead"]), first
     assert "1 round left. The Orchestrator decides" in first, first
     assert f"Best way: round 2 of 2 opened by the Orchestrator - {why}." in said(client, cid)
     # Round 2 starts from the project as it is: nothing of round 1 was taken in - its measure.py
