@@ -303,8 +303,8 @@ have a [Tester](../agents/roles.md) use as you would; a small edit needs none. T
 
 ## Taking work in { #take-in }
 
-An agent opened in a chat works on a branch of its own. Its finished work waits on a card, **Merge koloni/coder-3f2a91
-into main?** You can press the card's buttons, or leave it to the Orchestrator. It takes work in with `take_in` when it
+An agent opened in a chat works on a branch of its own. Its finished work waits on a card, **Put README.md into
+your folder?** You can press the card's buttons, or leave it to the Orchestrator. It takes work in with `take_in` when it
 judges it ready, unless you said you want to look first ([Sub-agents](../use/permissions.md#sub-agents)).
 
 | You say | What `take_in` does |
