@@ -684,7 +684,6 @@ from app.git.copies import (  # noqa: E402, F401
     _addable,
     _cut,
     _gone_under,
-    _in_tree,
     _left_staged,
     _merge_brings,
     _merge_without,

@@ -81,8 +81,8 @@ as it opens the agent:
 - **A `.env` the agent wrote itself** to try the app stays in its worktree too, where git ignores it. Your own is not touched, and
   the rest of the work goes in without it.
 - **A file in `dist` or `build`** goes in with the work once git has it: your git tracks it already, or the agent added it on
-  purpose (`git add -f`). Where your git tracks files in that folder, new ones a build makes there go in too, unless git
-  ignores them. In any other such folder, a file the agent did not add stays out. Installed packages (`node_modules`,
+  purpose (`git add -f`). Where the work changed or deleted a file your git tracks there, new files right beside it go in
+  too, unless git ignores them. Any other file the agent did not add stays out. Installed packages (`node_modules`,
   `.venv`) and caches never go in.
 - **Anything else the agent made that git ignores**, by a rule it added itself too, stays out the same way. The report names
   it, a whole folder by its name (`models/`, `dist/`), but not caches or installed packages. It is deleted with the worktree

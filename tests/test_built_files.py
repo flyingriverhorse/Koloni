@@ -20,6 +20,7 @@ from tests.test_bring_files import (
     none_known,  # noqa: F401  (a fixture)
     opens,
     ran,
+    rules,
     shop,  # noqa: F401  (a fixture)
     tree,
 )
@@ -150,22 +151,34 @@ def test_a_kept_worktree_outlives_its_project_and_its_chat(make_client, wait_run
 
 
 def test_a_rebuilt_tracked_folder_goes_in_whole(make_client, wait_run, shop):
-    """Its new names too, which nobody added: without them its page is broken. Not in a build
-    folder git has nothing of, nor one git ignores, a dependency's or a cache."""
-    (shop / "web" / "dist").mkdir(parents=True)
+    """Its new names too, which nobody added: without them its page is broken (Vite's folders).
+    Only beside a file git had that the build changed or took away - not all below a `dist` or
+    `build` git has one file of -, nor one git ignores, a dependency's or a cache."""
+    (shop / "web" / "dist" / "assets").mkdir(parents=True)
     (shop / "web" / "dist" / "index.html").write_text("app.111.js", encoding="utf-8")
-    (shop / "web" / "dist" / "app.111.js").write_text("old", encoding="utf-8")
+    (shop / "web" / "dist" / "assets" / "app.111.js").write_text("old", encoding="utf-8")
+    (shop / "build").mkdir()
+    (shop / "build" / "make.py").write_text("pass", encoding="utf-8")
     (shop / ".gitignore").write_text(".env\n*.map\n", encoding="utf-8")
     git(shop, "add", "-A")
     git(shop, "commit", "-qm", "dist")
-    build = "import pathlib as p; d = p.Path('web/dist'); (d / 'app.111.js').unlink(); "
+    build = "import pathlib as p; d = p.Path('web/dist'); (d / 'assets/app.111.js').unlink(); "
     build += "(d / 'index.html').write_text('app.222.js')"
-    new = ["web/dist/app.222.js", "web/dist/app.222.js.map", "web/dist/node_modules/x/y.js"]
-    coder = [runs(f'python -c "{build}"', "b"), makes([*new, "build/other.js"])]
-    _client, _card, said, _root = merged(make_client, wait_run, shop, coder)
-    assert git(shop, "ls-files", "web").split() == ["web/dist/app.222.js", "web/dist/index.html"]
+    new, js = ["assets/app.222.js", "assets/app.222.js.map", "node_modules/x/y.js"], "web/dist/"
+    stay = ["build/huge.bin", "build/tmp/junk.log", "web/dist/.vite/deps.json"]
+    coder = [runs(f'python -c "{build}"', "b"), makes([*(js + one for one in new), *stay])]
+    # (one added by force says nothing of what is beside it)
+    coder += [makes(["dist/a.js", "dist/b.js"], "n"), runs("git add -f dist/a.js", "g")]
+    _client, _card, said, root = merged(make_client, wait_run, shop, coder)
+    assert git(shop, "ls-files", "web", "build", "dist").split() == [
+        "build/make.py",
+        "dist/a.js",
+        "web/dist/assets/app.222.js",
+        "web/dist/index.html",
+    ], said
     assert (shop / "web/dist/index.html").read_text(encoding="utf-8") == "app.222.js"
-    assert (shop / "web/dist/app.222.js").exists() and not (shop / "build").exists(), said
+    assert (shop / "web/dist/assets/app.222.js").exists() and not (shop / "build/tmp").exists()
+    assert "worktree is kept" in said and all((root / one).exists() for one in stay), said
 
 
 @pytest.mark.parametrize("own", ["ignored", "committed"])
