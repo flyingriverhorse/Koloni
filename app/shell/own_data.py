@@ -930,7 +930,7 @@ _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 # group's or a substitution's output; what may stand before a program.
 _TAKES_UP = re.compile(
     r"(?i)(?<![\w.-])(?:(?:ba|z|da|k|mk|c|tc|fi|a)?sh|busybox|wsl|pwsh|powershell|cmd|eval|source"
-    r"|exec|xargs|alias)"
+    r"|-?exec|-execdir|-ok|-okdir|xargs|alias)"
     r"(?:\.exe)?(?![\w./-])|(?:^|[;&|\n])\s*\.\s"
 )
 _GROUPED = re.compile(r"[(){}`]|(?:^|[;&|\n])\s*(?:done|fi|esac)(?![\w-])")
@@ -958,7 +958,13 @@ def _without_calls(text: str, said: list[str]) -> str:
 def _runs_one(part: str, line: str, names: set[str]) -> bool:
     """Whether a part of a line runs a file of `names`, or what is not known: a variable, unless
     the line sets it once, to a plain word (`PY=.venv/bin/python; $PY t.py`)."""
-    led = next(itertools.dropwhile(_LEADS.fullmatch, _words(part.strip())), "").strip("'\"")
+    words = [word.strip("'\"") for word in _words(part.strip())]
+    leads = list(itertools.takewhile(_LEADS.fullmatch, words))
+    led = " ".join(words[len(leads) :][:1])
+    # (what a lead's option takes is not known, `sudo -u me ./x`; these run what they are handed)
+    hands_on = any(one.startswith("-") for one in leads) or led in ("make", "watch", "start")
+    if hands_on and (names - {""}) & {re.split(r"[\\/]", word)[-1] for word in words}:
+        return True
     if found := re.fullmatch(r"\$(\w+)", led):
         name = found[1]
         plain = re.findall(rf"(?:^|[;&\n])\s*{name}=([\w.:/-]+)(?=\s*(?:[;&\n]|$))", line)
