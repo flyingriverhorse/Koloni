@@ -1,10 +1,10 @@
 """Source Control's requests and answers (`app.api.git`), and Discard all's, of the kept copies
-(`app.api.merges`)."""
+(`app.api.merges`); and the branch a merge's card shows."""
 
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 # One path of the project, as git names it; what it may be is the engine's to say (`git._rel`).
 GitPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
@@ -258,3 +258,52 @@ class DiscardedAllOut(BaseModel):
 
     discarded: int
     left: list[NotDiscardedOut]
+
+
+class MergeBranchOut(BaseModel):
+    """A line's work on its own git branch, on its way into the project's: the branch, the one it
+    merges into (None where git did not say), the files both changed that git does not put
+    together, the user's files in the way (uncommitted where the branch changes them, or any
+    staged), and why git did not say or merge. Merge waits while any. `pr_offered`: the project's
+    origin is on GitHub (git's config): the card offers Open pull request beside Merge - a card
+    stored before 0.2.0 with `ask_way` or `way` "pull_request" reads so (`way_is_gone`).
+    `taken_in`: whose Take in, in the folder and not committed, is among what is in
+    the way; `started`: that the branch began from the user's last commit, not their folder as it
+    was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
+    said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
+    changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
+    `taken_out`: that they were in so, and Undo took them out. `cut_short`: how its agent did not
+    finish - "by_user" stopped by the user, "cut_off" as KOLONİ closed or died, "unfinished"
+    otherwise; left out where it finished."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def how_cut_short(cls, data):
+        if isinstance(data, dict):
+            ways = ("by_user", "cut_off", "unfinished")
+            if way := next((one for one in ways if data.get(one)), None):
+                return {**data, "cut_short": way}
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def way_is_gone(cls, data):
+        if isinstance(data, dict) and (data.get("ask_way") or data.get("way") == "pull_request"):
+            return {**data, "pr_offered": True}
+        return data
+
+    name: str
+    into: str | None = None
+    conflicts: list[str] = Field(default_factory=list)
+    dirty: list[str] = Field(default_factory=list)
+    note: str | None = None
+    # The project's origin is on GitHub: the card offers Open pull request.
+    pr_offered: bool | None = Field(None, exclude_if=lambda value: not value)
+    taken_in: str | None = Field(None, exclude_if=lambda value: value is None)
+    started: str | None = Field(None, exclude_if=lambda value: value is None)
+    not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
+    on_top: str | None = Field(None, exclude_if=lambda value: value is None)
+    taken_out: str | None = Field(None, exclude_if=lambda value: value is None)
+    cut_short: Literal["by_user", "cut_off", "unfinished"] | None = Field(
+        None, exclude_if=lambda value: value is None
+    )

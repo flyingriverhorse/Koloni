@@ -8896,11 +8896,15 @@ export interface components {
          *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
          *     said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
          *     changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
-         *     `taken_out`: that they were in so, and Undo took them out.
+         *     `taken_out`: that they were in so, and Undo took them out. `cut_short`: how its agent did not
+         *     finish - "by_user" stopped by the user, "cut_off" as KOLONİ closed or died, "unfinished"
+         *     otherwise; left out where it finished.
          */
         MergeBranchOut: {
             /** Conflicts */
             conflicts?: string[];
+            /** Cut Short */
+            cut_short?: ("by_user" | "cut_off" | "unfinished") | null;
             /** Dirty */
             dirty?: string[];
             /** Into */

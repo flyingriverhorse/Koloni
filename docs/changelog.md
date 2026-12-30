@@ -49,6 +49,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
 - **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
+- **Chat**: when KOLONİ was closed while agents worked, or you stopped an answer, a line meant for the Orchestrator ("WAITS: Coder #163462's work is not in the project …") no longer shows in the chat. After a close, the line under the answer says it plainly: who was at work, that it may be half done, and that "go on" has it finished ([docs](use/workspace.md#when-an-agent-stops)).
 
 ### Removed
 

@@ -387,9 +387,9 @@ KOLONİ does not stop a model's own git command on such a branch: `git merge kol
 ### When an agent stops
 
 An agent that stops before it finishes leaves its work committed on its branch, on the card. That holds for its own end, an
-error, **Stop**, **Stop everything**, and KOLONİ closing or crashing. After a close or a crash the chat says "its agent was cut off
-as KOLONİ closed: the work so far may be half done". No agent starts again by itself. Tell the Orchestrator to go on, or
-decide the card.
+error, **Stop**, **Stop everything**, and KOLONİ closing or crashing. After a close or a crash the line under the answer
+also says so: "KOLONİ closed while Coder was at work: what it had written may be half done. Write "go on" to have it
+finished." No agent starts again by itself. Tell the Orchestrator to go on, or decide the card.
 
 - **Told to go on**, the agent goes on on the same branch, on top of its earlier commits. Its card is withdrawn until it
   is done.
