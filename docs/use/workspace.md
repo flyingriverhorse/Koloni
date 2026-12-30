@@ -10,8 +10,8 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
 
 1. **The agent works on its branch.** It gets a branch such as `koloni/coder-3f2a91` and a folder of its own, made from
    your folder as it is, your uncommitted work too. Its window says "It works on branch koloni/coder-3f2a91".
-2. **Its work waits on a card.** KOLONİ commits what the agent changed on that branch. The card asks **Merge
-   koloni/coder-3f2a91 into main?** and shows each file's diff.
+2. **Its work waits on a card.** KOLONİ commits what the agent changed on that branch. The card asks **Put
+   README.md into your folder?**, and **Look at it** shows each file's diff.
 3. **The work goes in.** The Orchestrator takes it in when it judges it ready, or you press **Put it in**. It arrives as one
    commit on the branch your project is on. The Orchestrator runs your project's
    tests after that, where it judges them worth running.
@@ -21,7 +21,7 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
 5. **KOLONİ watches GitHub's checks** when the Orchestrator asks it to after a push. When they end, a new answer tells you the
    result ([Waiting for GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks)).
 
-[![From an agent's branch to GitHub, in two parts. On your computer: 1, an agent works on a git branch of its own; 2, its work waits on a card. From the card, a clash sends the agent on to put the files together, Discard deletes the branch, Open pull request goes to GitHub, and take_in or Merge brings the work in; 3, it is one commit in your project, which a revert takes back. On GitHub: 4, your push and a pull request; where it conflicts with main, the Orchestrator merges main in, settles it and pushes; 5, KOLONİ watches GitHub's checks; on red the Orchestrator finds out why, and fixes and pushes again where you asked for that; on green the pull request is ready, and merging it is your word](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
+[![From an agent's branch to GitHub, in two parts. On your computer: 1, an agent works on a git branch of its own; 2, its work waits on a card. From the card, a clash sends the agent on to put the files together, Throw it away deletes the branch, Open pull request goes to GitHub, and take_in or Put it in brings the work in; 3, it is one commit in your project, which a revert takes back. On GitHub: 4, your push and a pull request; where it conflicts with main, the Orchestrator merges main in, settles it and pushes; 5, KOLONİ watches GitHub's checks; on red the Orchestrator finds out why, and fixes and pushes again where you asked for that; on green the pull request is ready, and merging it is your word](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
 
 *From an agent's branch to GitHub. ([full size](../diagrams/working-copy.svg))*
 
@@ -35,7 +35,7 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
 | Decide later | Nothing. The card waits, also after a restart. |
 | Take in one file only | Ask the Orchestrator. A branch's card is merged whole. |
 | Throw the work away | **Throw it away** on the card. It deletes the branch. |
-| Take merged work back out | Say "take that back". The Orchestrator reverts its commit ([Taking work back](chat-and-canvas.md#taking-work-back)). |
+| Take merged work back out | **Undo** on [the line that says it is in](#once-it-is-in), or say "take that back" and the Orchestrator reverts its commit ([Taking work back](chat-and-canvas.md#taking-work-back)). |
 
 KOLONİ takes nothing in by itself. It runs no test before the card either: the agent's report says which tests it ran.
 
@@ -229,7 +229,7 @@ you want to look first or that the work should not go in yet. Two things differ:
 goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
 [take_in](../tools/built-in.md#take-in).
 
-### When Merge waits
+### When Put it in waits { #when-merge-waits }
 
 Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
 when you come back to KOLONİ's window, so a commit you made in a terminal takes the line off the card. It also
@@ -475,7 +475,7 @@ There is no commit step after **Put it in** or `take_in`: the line that says the
 **Details** ("Committed 2 files of Coder's as 0123456789: …"). You commit only what a kept card's **Put it in** wrote, and your own work: with git,
 [Source Control](source-control.md) or the Orchestrator.
 
-Work goes into your folder one way at a time: a Take in waits while a branch is merged, and the other way round. A file
+Work goes into your folder one way at a time: a kept card's **Put it in** waits while a branch is merged, and the other way round. A file
 whose line ends alone differ (`core.autocrlf` on Windows) counts as no change of yours.
 
 ## The Workspace

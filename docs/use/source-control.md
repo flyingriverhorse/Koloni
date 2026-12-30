@@ -194,7 +194,7 @@ Click the branch in either place, or **Branch** in [the project's panel](chat-an
 - **+ New branch…** makes one where the project stands, and switches to it.
 
 The picker lists your local branches, of the 50 committed to most recently, local and remote together. It says "Can't switch branches now" and why while an answer or an agent works in the
-project, a Take in waits, or files are not committed. A branch that is "open in its own folder" (a worktree) can only be switched to
+project, a kept card waits, or files are not committed. A branch that is "open in its own folder" (a worktree) can only be switched to
 there.
 
 ### Where the work is
