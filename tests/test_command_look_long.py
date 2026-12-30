@@ -63,6 +63,18 @@ def test_an_ordinary_long_script_is_shown_whole(judging, wait_run, project_dir):
     assert risk_judge.GUIDANCE["cut"] not in prompt
 
 
+@pytest.mark.parametrize("chars", [7000, 17_000])
+@pytest.mark.parametrize("first", [said("risky"), text('Mine: {"verdict": "risky"}')])
+def test_a_long_one_refused_is_not_asked_of_again(judging, wait_run, project_dir, chars, first):
+    """A "fine" on less of the line would undo the "risky" on more of it."""
+    client, _lead, judge, executor = judging(
+        [cmd(script(chars), id="k1"), text("left")], [first, said("fine")], []
+    )
+    _, cid, run_id = go(client, project_dir)
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    assert len(judge.calls) == 1 and row["status"] == "refused" and not executor.started
+
+
 def test_a_judge_that_gives_no_verdict_on_the_long_one_is_asked_of_a_cut_one(
     judging, wait_run, project_dir
 ):

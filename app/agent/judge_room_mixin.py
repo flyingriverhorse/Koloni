@@ -7,6 +7,7 @@ class of the provider's answer to that request (`no_room.refused_for_room`)."""
 
 import asyncio
 import math
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -40,7 +41,7 @@ class JudgeRoomMixin:
         ctx: Ctx,
         judges: list[tuple[Ctx, str | None, str]],
         asked: str,
-        shorter: str = "",
+        shorter: Callable[[], str] | None = None,
     ) -> tuple[dict | None, str, dict, list[str]]:
         """`asked` put to `judges` (`_judges_now`) in turn - the next only where one's provider
         refused it for want of room (each in this turn, or remembered from a refusal of the last
@@ -70,13 +71,19 @@ class JudgeRoomMixin:
         return None, "", {}, refused
 
     async def _judge_twice(
-        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str, shorter: str = ""
+        self: "AgentRunner",
+        ctx: Ctx,
+        asking: Ctx,
+        mode: str | None,
+        asked: str,
+        shorter: Callable[[], str] | None = None,
     ) -> tuple[dict | None, str, dict]:
         """One judge asked (`_risk_asks`) - and, where it gave no verdict for any reason but its
-        provider's refusal for want of room, asked once more: `shorter` where one is given (a
-        request too long for its window fails), else and after a wait the same request (the wait
-        its provider named, `retry_in`: a moment's throttle is no want of room): its verdict, why
-        the first try gave none, and what its provider said of its room (`_judge_once`)."""
+        provider's refusal for want of room, asked once more: `shorter`, made only then,
+        where one is given (a request too long for its window fails), else and after a wait the
+        same request (the wait its provider named, `retry_in`: a moment's throttle is no want of
+        room): its verdict (a first one stands, "risky" too: nothing is asked after it), why the
+        first try gave none, and what its provider said of its room (`_judge_once`)."""
         room: dict = {}
         got, why = await self._risk_asks(ctx, asking, mode, asked, room)
         if got is not None or "refused" in room:
@@ -86,7 +93,7 @@ class JudgeRoomMixin:
             wait = min(max(wait, 0.0), no_room.MOST_WAIT) if math.isfinite(wait) else 0.0
             await asyncio.sleep(wait)
         elif shorter:
-            asked, room["shorter"] = shorter, True
+            asked, room["shorter"] = shorter(), True
         got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
         return got, why, room
 

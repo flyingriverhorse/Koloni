@@ -13,7 +13,7 @@ import json
 import logging
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -307,16 +307,17 @@ def _shorter(
     seen: _Seen,
     facts: Sequence[tuple[str, str]],
     files: Sequence[risk_judge.Shown],
-) -> tuple[str, Sequence[tuple[str, str]]]:
-    """`_asked` of a line longer than SHORT_CHARS cut there, and the facts as they then are (what
-    KOLONİ did not read of it is not shown either: `CUT` alone says so); "" for a line no longer."""
+) -> tuple[Callable[[], str] | None, Sequence[tuple[str, str]]]:
+    """What makes `_asked` of a line longer than SHORT_CHARS cut there, and the facts as they then
+    are (what KOLONİ did not read of it is not shown either: `CUT` alone says so); None for a line
+    no longer."""
     most = risk_judge.SHORT_CHARS
     if len(command) <= most:
-        return "", facts
+        return None, facts
     cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
     told = command_facts.too_long(command)
     less = [cut, *(one for one in facts if one[0] != "cut" and tuple(one) not in told)]
-    return _asked(said, command, most, cwd, by, seen, less, files), less
+    return partial(_asked, said, command, most, cwd, by, seen, less, files), less
 
 
 def _pinned(digest: str, links: str) -> str:

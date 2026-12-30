@@ -262,6 +262,8 @@ def test_a_script_handed_arguments_is_judged_as_any_command_whatever_the_box_say
 ):
     # (the review of 0.2.1: the user's tick is for the script - a ticked one was handed `.env` with
     # its judge asked 0 times, and padding took a path past what the limits read)
+    from app.judge.risk_judge import MOST_COMMAND_CHARS
+    from app.shell.command_facts import MOST_READ
     from tests.turn_helpers import judge_says
 
     asked = judge_says(monkeypatch, "refuse")
@@ -281,7 +283,9 @@ def test_a_script_handed_arguments_is_judged_as_any_command_whatever_the_box_say
     assert len(asked) == 1 and ran["command"].startswith(asked[0][:3000]), asked  # (cut: padded)
     kinds = asked.kinds(asked[0])
     assert ("skill_args" if ticked else "skill_look") in kinds, asked.facts
-    assert ("unread" in kinds) is (len(ran["command"]) > 4000), kinds  # (told it is cut)
+    # (told what KOLONİ itself did not read, and what the judge is not shown)
+    assert ("unread" in kinds) is (len(ran["command"]) > MOST_READ), kinds
+    assert ("cut" in kinds) is (len(ran["command"]) > MOST_COMMAND_CHARS), kinds
 
 
 def test_an_argument_s_line_breaks_and_unseen_marks_are_written_out_on_its_row(tmp_path):
