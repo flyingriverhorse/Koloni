@@ -51,6 +51,9 @@ took back is left out.
 **`/candidates` and `/evolve` are gone: use [`/best`](../use/best-way.md).** A message that still begins with one of them is sent as
 plain text. Change your own commands that use them. For what `/evolve` did, say how far to go: "until it takes under a second".
 
+**A slash command of your own named `/best`** comes after the built-in one now, and `/best` with words after it is always the
+built-in's: rename yours in Settings.
+
 **The project's Measure command is gone**, and is no longer run. What is measured is said with each `/best`, and the Orchestrator
 picks the command. To have it use yours, name it in the message, or put it into the project's rules. Over the API, a `PATCH` of a
 project with `measure_command` is refused, and a way's `taken.tried` carries `values` in place of `score`.

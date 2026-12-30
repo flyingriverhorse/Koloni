@@ -7,8 +7,8 @@ Have several agents do the same job, each its own way on a branch of its own, an
     > `/best 3 make the search faster`
 
 2. **Read what it looks for.** The Orchestrator writes two to four things it will judge them by, such as "a search takes under
-   a second" and "it finds the same as before", and what KOLONİ measures: "Search time" by `python bench.py`. To add or change one,
-   write it in the chat.
+   a second" and "it finds the same as before", and what KOLONİ measures: "Search time". To add or change one, write it in the
+   chat.
 3. **Go on.** The Orchestrator opens three agents of the role it picks, and its answer ends. You can write on.
 4. **Read KOLONİ's lines.** As each one ends, the chat says what was measured of it, and what it changed that may touch that:
    "it changed a test file: tests/test_search.py". After the last one they stand side by side: "Best way: round 1, three ways
