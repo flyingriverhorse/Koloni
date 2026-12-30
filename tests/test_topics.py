@@ -673,6 +673,9 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # (0.2.4: OWN_TESTS says to mend what one finds and look again: two more phrases, and the
         # budget with them: 300 to 700 pass)
         + 500
+        # (0.2.5: who opens agents is told to go on until all that was found is mended, 168
+        # characters more, counted twice like the rest: 300 to 600 pass)
+        + 450
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     # The screenshot instructions in OWN_TESTS raise each shortened link's share by about one phrase.
