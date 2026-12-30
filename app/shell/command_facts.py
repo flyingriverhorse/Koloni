@@ -339,20 +339,20 @@ _GIT_TOLD = re.compile(
 )
 
 
-# The name and e-mail a commit is told for itself alone, as `git_words.GIT_NAMELESS` has it: right
-# before `commit`, no other key among them, a space only in quotes, no mark a shell reads.
-_COMMITS_AS = re.compile(
-    r"""(?ix) (\bgit(?:\.exe)?) (?:\s{1,4}-c\s{1,4} (?:
-        (['"]) user\.(?: name=\w[\w .-]{0,63} | email=[\w.+-]{1,64}@[\w.-]{1,253} ) \2
-      | user\.name= (?: (['"]) \w[\w .-]{0,63} \3 | \w[\w.-]{0,63} )
-      | user\.email= (['"]?) [\w.+-]{1,64}@[\w.-]{1,253} \4
-    )){1,2} (?=\s+commit(?:\s|$))"""
+# KOLONİ's own name and e-mail (`git.KOLONI_ID`) told a commit for itself alone, as
+# `git_words.GIT_NAMELESS` has it: these two right before `commit`, no other key among them. Any
+# other name stays a fact: it is the user's to say, never an account's.
+_AS_KOLONI = re.compile(
+    r"(\bgit(?:\.exe)?)"
+    r"\s{1,4}-c\s{1,4}(?:(['\"]?)user\.name=KOLONİ\2|user\.name=(['\"])KOLONİ\3)"
+    r"\s{1,4}-c\s{1,4}(?:(['\"]?)user\.email=koloni@localhost\4"
+    r"|user\.email=(['\"])koloni@localhost\5)(?=\s+commit(?:\s|$))"
 )
 
 
 def commits_as(line: str) -> str:
-    """A line with those taken out: such a commit is looked at as a plain `git commit`."""
-    return _COMMITS_AS.sub(r"\1", line)
+    """A line with those two taken out: such a commit is looked at as a plain `git commit`."""
+    return _AS_KOLONI.sub(r"\1", line)
 
 
 def _steering(plain: str) -> list[tuple[str, str]]:

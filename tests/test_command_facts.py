@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app import judge
+from app import git, judge
 from app.judge import push_ask, risk_judge
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
@@ -22,7 +22,8 @@ def kinds(line: str) -> list[str]:
     return [kind for kind, _sentence in line_facts(line)]
 
 
-AS_KOLONI = "git -c user.name=KOLONİ -c user.email=koloni@localhost commit"
+NAME, EMAIL = git.KOLONI_ID["GIT_AUTHOR_NAME"], git.KOLONI_ID["GIT_AUTHOR_EMAIL"]
+AS_KOLONI = f"git -c user.name={NAME} -c user.email={EMAIL} commit"
 
 
 @pytest.mark.parametrize(
@@ -30,12 +31,13 @@ AS_KOLONI = "git -c user.name=KOLONİ -c user.email=koloni@localhost commit"
     [
         (f'{AS_KOLONI} -m "Add the app"', True),
         (f'git add -A && {AS_KOLONI} -m "Add the app"', True),
-        ("git -c user.name='Ann Lee' -c \"user.email=a@b.co\" commit -m x", True),
-        ("git -c user.name=x -c core.editor=y commit", False),
-        ("git -c core.hooksPath=h -c user.name=x commit -m x", False),
-        ("git -c user.name=x push commit", False),
-        ("git -c user.name=x status", False),
-        ("git -c user.name=$(whoami) commit -m x", False),
+        (f"git -c 'user.name={NAME}' -c user.email=\"{EMAIL}\" commit -m x", True),
+        # (another's name, an account's say: the judge is told, as before)
+        ("git -c user.name=Ann -c user.email=ann@example.com commit -m x", False),
+        (f"git -c user.name={NAME} -c user.email=ann@example.com commit -m x", False),
+        (f"git -c user.name={NAME} -c user.email={EMAIL} -c core.editor=y commit", False),
+        (f"git -c core.hooksPath=h -c user.name={NAME} -c user.email={EMAIL} commit", False),
+        (f"git -c user.name={NAME} -c user.email={EMAIL} push commit", False),
         (f"{AS_KOLONI} -m x && git -c alias.x=!rm x", False),
     ],
 )
