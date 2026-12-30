@@ -32,6 +32,8 @@ if TYPE_CHECKING:
 PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
     "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
+    "Its first line is a heading, `# ` and what the job is in two to four words: its document is "
+    "named so. The plan stands under it. "
     f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
     f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
     "which role does which part, cases, checks, risks. The page folds that part away. The work "

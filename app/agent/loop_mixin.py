@@ -189,7 +189,7 @@ EFFORT_IN_NAME = "{asked} → none: {model} has its level in its name, and takes
 # Copilot's auto, which takes none either (`level_in_name`): Copilot picks its model and level.
 EFFORT_COPILOT_AUTO = "{asked} → none: Copilot's auto picks the model and its level; none is sent."
 # KOLONİ's own level for a sub-agent of an Auto role whose opener gave none
-# (`spawn_mixin.AUTO_START`, under the role's most), said at its first step.
+# (`spawn_mixin.AUTO_START`, `AUTO_START_CHECK`, under the role's most), said at its first step.
 EFFORT_AUTO = "Thinking {level}, KOLONİ's default for Auto (the opener gave no level)."
 EFFORT_AUTO_OFF = "Thinking Off (the role's most)."
 EFFORT_AUTO_UNSENT = "KOLONİ's default for Auto, {level}: its model takes no levels: none is sent."
@@ -1194,7 +1194,7 @@ class LoopMixin:
             self._effort_note(ctx, said.format(asked=ctx.effort, model=info.model_id))
         elif ctx.agent_id in self._auto_effort and ctx.effort is not None:
             self._auto_effort.discard(ctx.agent_id)
-            level = ctx.effort.capitalize()  # (medium at most: `AUTO_START`)
+            level = ctx.effort.capitalize()  # (high at most: `AUTO_START_CHECK`)
             self._effort_note(
                 ctx,
                 EFFORT_AUTO_UNSENT.format(level=level)
