@@ -1095,11 +1095,26 @@ def takes_koloni(
         return True
     root, piped = root or _NOWHERE, _piped_on(line)
     for part, word, landed in _koloni_words(line, root, runtime):
-        if taken_whole(part, word, landed, root, piped):
+        if taken_whole(part, word, landed, root, piped and not _listed_alone(line, part)):
             return True
         if searched and _WHOLE.search(part) and any(map(_all_of, _in_koloni(landed, root))):
             return True
     return False
+
+
+def _listed_alone(line: str, part: str) -> bool:
+    """Whether what a part of a line lists goes no further than its own pipeline of filters,
+    whatever the others pipe (`node a.js | node b.js; ls .koloni`): wherever it stands, plain words
+    between two joins, in a line with no group and no shell (`_GROUPED`, `_TAKES_UP`) that may take
+    it up."""
+    own = [one for one in _CHAIN.split(line) if part.strip() in one]
+    return (
+        bool(own)
+        and all(re.fullmatch(r"[\w\s./|-]+", one) for one in own)
+        and all(_filters(stage) for one in own for stage in one.split("|")[1:])
+        and not any(one.lstrip().startswith("|") for one in line.splitlines())
+        and not (_TAKES_UP.search(line) or _GROUPED.search(QUOTED.sub("", line)))
+    )
 
 
 def _all_of(after: list[str]) -> bool:
