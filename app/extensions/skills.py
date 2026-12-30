@@ -31,10 +31,18 @@ MAX_SKILL_MD = 256 * 1024
 MAX_LINE = 400
 # How every list of them starts, whoever is told it (`skills_mixin`, `claude_skills`).
 LISTED = "Skills - ready instructions for kinds of work"
+# What an agent does with them, opened by {how}. (Told only to read one "before work of
+# a kind on this list", haiku opened none in 5 jobs of 5, 29 Dec 2026.)
+FIRST = (
+    "The user put them here to be used. The first step of a job, before you write or change "
+    "anything: go down this list, open each skill that is for this kind of work with {how}, and "
+    "work as it says instead of as you usually would, also where you could do without it. Leave "
+    "the others alone."
+)
 # Told after the list of its skills to an agent that may open others.
 HANDED_ON = (
-    " An agent you hand work to sees those it can use: name a skill in its task only where the "
-    "user named it, and leave what a skill is for to the skill - no form of your own in the task. "
+    " An agent you hand work to has them too: name in its task each one that is for its part, and "
+    "leave what a skill is for to the skill - no form of your own in the task. "
     "Give a skill's text only to an agent that said it could not open it."
 )
 # An upload's base64 (`skill_upload`): 4 characters for 3 bytes, with room for padding

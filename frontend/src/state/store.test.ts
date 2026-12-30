@@ -763,7 +763,6 @@ test('a note written on the shared notebook reaches the open conversation', asyn
     content: 'Leave the tests alone.',
     seq: 1,
     created_at: 't',
-    read_by: [],
   }
   source.emit('board.posted', written, '4')
   expect(useApp.getState().conv?.boardPosts).toEqual([written])

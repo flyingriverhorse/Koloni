@@ -102,7 +102,7 @@ interface Props {
 /**
  * What the empty box says. While the Orchestrator's question is open in the open chat, on its Chat tab, that words sent
  * now answer it, as its card does (the server's: `_as_answer`); closed, the chat's line says what it asks, and the Talk
- * and Notes tabs, over which the same box stands, do not show it.
+ * tab, over which the same box stands, does not show it.
  */
 function placeholderOf(
   conv: ConvState | null,

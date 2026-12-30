@@ -51,6 +51,7 @@ from app.computer.windows_reading import (  # noqa: E402
     NO_READING,
     Listed,
     Reader,
+    Refused,
     in_front,
     short,
 )
@@ -1030,10 +1031,12 @@ class Windows(base.Backend):
         if top != window:
             self.onward(top, self.reader.at(top, x, y).get("kind", ""))
 
-    def _middle(self, window: int, element: int) -> tuple[int, int]:
+    def _middle(
+        self, window: int, element: int, then: str = "scroll to it first"
+    ) -> tuple[int, int]:
         rect = self._item(window, element).CurrentBoundingRectangle
         if rect.right <= rect.left or rect.bottom <= rect.top:
-            raise ComputerError("that element is not on the screen: scroll to it first")
+            raise ComputerError(f"that element is not on the screen: {then}")
         return (rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2
 
     def press(
@@ -1063,7 +1066,7 @@ class Windows(base.Backend):
             pressed = False
             try:
                 pressed = item is not None and self.reader.pressed(item)
-            except ComputerError:
+            except Refused:
                 # (at a point the mouse may still do it, but for a row: nobody was asked. The next
                 # press there is the mouse's, and asked about)
                 row = self.reader.chooses(item)
@@ -1128,6 +1131,9 @@ class Windows(base.Backend):
             if self.way == "front":
                 self._leads(window)
             front, worked = in_front(), _draws(window)
+            if self.reader.slid(item, text):
+                self._pressed_in(front, worked)
+                return f"set element {element} to {text.strip()}, the user's mouse left alone"
             if self.reader.written(item, text):
                 self._pressed_in(front, worked)
                 return f"{said} into element {element}, the user's keyboard left alone"
@@ -1167,12 +1173,27 @@ class Windows(base.Backend):
             self._nap(0.1)
         return f"pressed {keys}{f' {times} times' if times > 1 else ''}"
 
-    def scroll(self, window: int, x: float | None, y: float | None, dy: int) -> str:
-        if x is not None and y is not None:
+    def scroll(
+        self, window: int, x: float | None, y: float | None, dy: int, element: int | None = None
+    ) -> str:
+        said = f"scrolled {'down' if dy > 0 else 'up'} {abs(dy)}"
+        if x is not None and y is not None:  # (the wheel's own: over a map, say, it zooms)
             at = self._frame(window).point(x, y)
         else:
+            item = None if element is None else self._item(window, element)
+            if self.way == "front":
+                self._leads(window)
+            front, worked = in_front(), _draws(window)
+            if self.reader.scrolled(window, item, dy):
+                self._nap(0.15)
+                self._pressed_in(front, worked)
+                return f"{said}, the user's mouse left alone"
             place = self._place(window)
             at = (place.left + place.width // 2, place.top + place.height // 2)
+            if element is not None:
+                if self.reader.wheeled(item):
+                    raise ComputerError(base.WHEEL_SETS)
+                at = self._middle(window, element, base.ONE_SHOWN)
         with self._borrowed(window):
             self._reach(window, *at)
             self.hands.move(*at)
@@ -1181,7 +1202,7 @@ class Windows(base.Backend):
                 self.hands.send(self.hands.mouse(0x800, -120 if dy > 0 else 120))
                 time.sleep(0.015)
             self._nap(0.15)
-        return f"scrolled {'down' if dy > 0 else 'up'} {abs(dy)}"
+        return said
 
     def window(self, window: int, action: str, place: dict[str, int]) -> str:
         front, worked = in_front(), _draws(window)

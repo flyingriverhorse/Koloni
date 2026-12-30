@@ -75,3 +75,51 @@ def test_a_pressed_key_reads_a_buttons_own_words_and_a_fields_forms_submit(tmp_p
     # (each button-like one is a stop: judged, Pay ones told so)
     for name in ("button input, no form", "submit input, no form", "image input, no form"):
         assert browser.stop({"host": "shop.test", "words": got[name]}, "press") is not None, name
+
+
+FIND = """
+const fs = require('fs');
+const { JSDOM } = require(process.argv[2]);
+const [script, cases] = [fs.readFileSync(process.argv[3], 'utf8'), JSON.parse(fs.readFileSync(process.argv[4], 'utf8'))];
+const out = {};
+for (const [name, html] of Object.entries(cases)) {
+  const { window } = new JSDOM('<!doctype html><body>' + html + '</body>', { runScripts: 'outside-only' });
+  const page = window.HTMLElement.prototype;
+  Object.defineProperty(page, 'innerText', { get() {
+    return [...this.childNodes].map(n => n.nodeType === 3 ? n.data : n.hidden ? '' : n.innerText).join('');
+  } });
+  page.scrollIntoView = () => {};
+  // (jsdom lays nothing out: a box is as wide as the element's place among all, a hidden one has none)
+  page.getClientRects = function () { return this.hidden ? [] : [1]; };
+  const all = [...window.document.querySelectorAll('*')];
+  page.getBoundingClientRect = function () { return { x: 0, y: 0, width: all.indexOf(this), height: 1 }; };
+  const box = JSON.parse(window.eval(script));
+  out[name] = box && (all[box.width].id || all[box.width].localName);
+}
+console.log(JSON.stringify(out));
+"""
+
+
+def test_a_press_by_words_goes_to_the_button_not_to_the_paragraph_around_it(tmp_path):
+    cases = {
+        "a button in a paragraph": "<p><button id=t>Send</button></p>",
+        "a plain element that listens": "<div><div><span id=t>Send</span></div></div>",
+        "a hidden twin": "<p id=t>Send<span hidden>Send</span></p>",
+        "a paragraph of its own": "<p id=t>Send</p>",
+        "a button with a mark in it": "<p>x</p><button id=t><b>Send</b></button>",
+        "nothing": "<p>Other</p>",
+    }
+    script, given, runner = tmp_path / "find.js", tmp_path / "cases.json", tmp_path / "run.cjs"
+    script.write_text(browser._find_js("Send"), encoding="utf-8")
+    given.write_text(json.dumps(cases), encoding="utf-8")
+    runner.write_text(FIND, encoding="utf-8")
+    done = subprocess.run(
+        [str(NODE), str(runner), str(JSDOM), str(script), str(given)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=Path(tmp_path),
+    )
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout)
+    assert got == {name: None if name == "nothing" else "t" for name in got}, got

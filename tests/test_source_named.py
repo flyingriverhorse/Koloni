@@ -60,7 +60,6 @@ def test_what_was_typed_is_told_apart(root, typed, source, topic):
     [
         ("Repo: https://github.com/o/fast", "repo: https://github.com/o/fast"),
         ("RESEARCH: card fees", "research: card fees"),
-        ("Code:", "code:"),
         ("Koloni-Guide:", "koloni-guide:"),
         ("HTTPS://github.com/o/fast.git", "repo: https://github.com/o/fast"),
         ("HTTP://docs.test/Pay", "http://docs.test/Pay"),
@@ -109,7 +108,7 @@ def test_a_knowledge_is_added_by_its_source_alone(client, project_dir, root):
     assert named.json()["knowledge"]["sources"] == ["webhooks"]
 
 
-KINDS = {"code:": "code", "koloni-guide:": "guide", "repo:": "repo", "folder:": "folder"}
+KINDS = {"koloni-guide:": "guide", "repo:": "repo", "folder:": "folder"}
 KINDS |= {"research:": "topic", "https:": "site", "http:": "site"}
 KINDS |= {"notes:": None}  # (refused: the page says no kind of it)
 TYPED = json.loads(Path(__file__).with_name("typed_sources.json").read_text(encoding="utf-8"))
@@ -155,7 +154,6 @@ def _typed(client, pid, text):
             "https://www.docs.test/api",
         ],
         ["stripe webhooks", "Stripe  webhooks", "research: stripe webhooks"],
-        ["code:", "Code:"],
     ],
 )
 def test_one_source_in_another_form_is_the_one_that_is_there(client, project_dir, root, forms):
@@ -228,7 +226,7 @@ def test_a_name_that_is_taken_is_numbered_not_refused(client, project_dir, root)
         return made.json()["knowledge"]["topic"]
 
     assert [topic(f"github.com/{who}/click") for who in "abc"] == ["click", "click 2", "click 3"]
-    # (The folder of the scan of the project's code, and of the Project notes.)
+    # (The folder a scan of the project's code was kept in, and that of the Project notes.)
     assert topic("github.com/o/code") == "code 2"
     assert topic("project notes") == "project notes 2"
     assert topic("量子计算") == "量子计算"

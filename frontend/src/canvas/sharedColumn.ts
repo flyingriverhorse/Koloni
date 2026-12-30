@@ -1,6 +1,6 @@
 import type { Agent, BoardPost, Run, ToolCall, View } from '../api/types'
 import { titleOf } from '../agents/agentStatus'
-import { writerOf } from '../notes/notesText'
+import { writerOf } from '../chat/talk'
 import type { ConvState } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 
@@ -83,7 +83,7 @@ export function sharedColumn(
   const calls = state.toolCalls.filter(t => t.run_id === run.id).sort((a, b) => a.seq - b.seq)
 
   const notes = new Map<string, BoardPost[]>()
-  // The notebook: each note by whoever wrote it (KOLONİ's own are on the Notes tab).
+  // The notebook: each note by whoever wrote it (KOLONİ's own are in Talk alone).
   for (const post of state.boardPosts.filter(p => p.run_id === run.id && !p.koloni).sort((a, b) => a.seq - b.seq))
     add(notes, anchorOf(post.agent_id), post)
   const used: Used = { state, run, turn, notes, memory: memoryUsed(state, run, calls, anchorOf) }

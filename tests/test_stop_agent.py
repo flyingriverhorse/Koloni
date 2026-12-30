@@ -63,6 +63,7 @@ def test_the_users_stop_ends_one_background_child_and_keeps_its_copy(
             "Coder": [step(write("a.txt", "A")), a.step(text("A done"))],
             "Tester": [b.step(text("B done"))],
         },
+        spawn_max_parallel=2,
     )
     # (each worktree is made before its agent starts: git's own time, past the gates' 5 s)
     began(client, cid, "write_file")

@@ -942,6 +942,7 @@ def test_stop_lets_go_of_what_is_down_and_nothing_more_is_pressed():
     mac.mouse = stopped
     with pytest.raises(base.Stopped):
         one.press(1, None, 5, 5, "left", False, [900, 500])
+    stops[0].join(10)  # (the press may be over before it has told)
     kinds = [one[1] for one in mac.did("mouse")]
     # (let go of by Stop, and once more by the press itself)
     assert kinds.count(1) == 1 and kinds[-1] == 2 and told == [{"event": "stop"}]

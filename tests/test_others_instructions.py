@@ -87,7 +87,8 @@ def test_too_deep_is_not_looked_in(project_dir, monkeypatch):
     ]
 
 
-def test_many_are_counted_past_the_first_ten(project_dir):
+def test_many_are_counted_past_the_first_ten(project_dir, monkeypatch):
+    monkeypatch.setattr(project_files, "MOST_SECONDS", 60.0)  # (a slow machine: none was found)
     _put(project_dir, *(f"repo{n:02}/CLAUDE.md" for n in range(13)))
     found = project_files.others_instructions(str(project_dir))
     assert found["paths"] == [f"repo{n:02}/CLAUDE.md" for n in range(10)]

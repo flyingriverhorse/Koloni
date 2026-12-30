@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
-import type { FileChange, Message } from '../api/types'
+import type { FileChange, Message, Run } from '../api/types'
 import { type AgentData, deriveGraph } from './deriveGraph'
 import { filesOf } from './stepRecord'
 import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnRows, type TurnRow, when, workOf, workText } from './turns'
@@ -255,6 +255,22 @@ test('slice 107: a plan to approve waits for you; one decided does not', () => {
     )
   expect(rows('proposed')[0].waits).toBe(true)
   expect(rows('approved')[0].waits).toBe(false)
+  // Only the newest plan waits: one asked for anew stays "proposed" on record, and the canvas goes on to the work.
+  const told = (second: 'proposed' | 'approved', more: Run[] = []) =>
+    turnRows(
+      convState({
+        runs: [
+          run('p', 'completed', { plan: plan('proposed') }),
+          run('q', 'completed', { plan: plan(second) }),
+          ...more,
+        ],
+      }),
+    ).map(row => row.waits)
+  expect(told('proposed')).toEqual([false, true])
+  expect(told('approved', [run('w', 'completed')])).toEqual([false, false, false])
+  // One goes on waiting while an answer after it is written, and is left behind by one that is over.
+  expect(told('proposed', [run('w', 'running')])).toEqual([false, true, false])
+  expect(told('proposed', [run('w', 'completed')])).toEqual([false, false, false])
   // (its time is its message's, as the chat says it)
   expect(
     turnRows(

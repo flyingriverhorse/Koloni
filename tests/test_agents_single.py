@@ -63,7 +63,7 @@ def test_a_plain_turn_has_one_lead_agent_that_owns_its_records(make_client, wait
     assert snap["file_changes"][0]["agent_id"] == agent["id"]
     assert snap["channel_messages"] == []
     own = client.get("/api/settings").json()
-    assert (own["spawn_max_depth"], own["spawn_max_agents"]) == (2, 6)
+    assert (own["spawn_max_depth"], own["spawn_max_agents"]) == (2, None)
 
 
 def test_agent_events_tell_its_life(make_client, wait_run, project_dir):
@@ -208,7 +208,7 @@ def test_slice_2_data_is_carried_onto_lead_agents(tmp_path):
     assert agents["r2"][3] == "failed"
     assert owner == {"ur1": None, "ur2": None, "ur3": None, "a1": lead[0]}
     assert others == [lead[0]] * 3
-    assert spawn == (2, 6)
+    assert spawn == (2, None)
     # an old turn's agent had the six tools of its day, not the ones added since
     assert lead_tools == [
         "list_dir",

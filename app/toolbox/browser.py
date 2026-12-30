@@ -340,7 +340,9 @@ def _tag(name: str, arg: object = None) -> str:
 
 def _find_js(text: str) -> str:
     """Finds the first element that reads as `text` (a button's, link's or label's words, a
-    field's placeholder or title) and gives its box, scrolled into view; null if none."""
+    field's placeholder or title) and gives its box, scrolled into view; null if none. Of a plain
+    element (a paragraph as wide as the page) it is what in it holds the words: its middle is not
+    the button's (a Tester's press missed one so, and it blamed the page: 30 Dec 2026)."""
     return (
         _tag("find", text)
         + """
@@ -348,11 +350,15 @@ def _find_js(text: str) -> str:
   const norm = s => (s || '').replace(/\\s+/g, ' ').trim();
   const all = document.querySelectorAll('button, a, [role], input, select, textarea, label, '
     + 'summary, option, li, td, th, h1, h2, h3, h4, span, div, p');
-  for (const el of all) {
+  for (let el of all) {
     const words = [el.innerText, el.value, el.getAttribute('aria-label'), el.placeholder,
       el.title, el.alt].map(norm).filter(Boolean);
     const acts = el.matches('button, a, input, select, textarea, label, summary, option, [role]');
     if (words.some(w => w === want) || (acts && words.some(w => w.includes(want)))) {
+      if (!acts) {
+        el = [...el.querySelectorAll('*')].filter(e => norm(e.innerText) === want
+          && e.getClientRects().length).pop() || el;
+      }
       el.scrollIntoView({ block: 'center', behavior: 'instant' });
       const r = el.getBoundingClientRect();
       if (r.width || r.height) {
@@ -513,6 +519,14 @@ delete globalThis.RTCDataChannel;
 # What reaches nothing and is never paused for a judge (Chrome's own extensions' scripts too, and
 # the files of its own that its PDF viewer is made of: without them a PDF stood empty).
 LOCAL = ("data:", "blob:", "about:", "chrome-extension:", "chrome://resources/")
+# The schemes that are the browser's own; an address of any other (mailto:, tel:, ms-settings:) it
+# hands to the program the computer has for it - mailto: unasked. No load, so Fetch never sees it.
+# Held by Chrome's own list of blocked addresses, which its policy fills and the profile may too
+# (`Browser.start`): read before every navigation, a frame's, a new window's and a redirect's
+# included (Chromium's PolicyBlocklistNavigationThrottle; measured, Chrome and Edge 159).
+# shortcut: on a computer whose administrator sets URLBlocklist that list counts, not this one.
+OWN = ("http:", "https:", "file:", "data:", "blob:", "about:", "chrome-extension:")
+HELD = {"policy": {"url_blocklist": ["*"], "url_allowlist": [f"{own}*" for own in OWN]}}
 MAX_REFUSED = 8
 # The largest message from Chrome the driver reads (a screenshot, a page's text); a larger one
 # (a page logging 70 MB) ends the browser.
@@ -703,7 +717,8 @@ class Browser:
         names resolve, but not this machine's nor its network's (`resolver`, rules before
         those: a test's own name for a local server)."""
         shutil.rmtree(self.profile, ignore_errors=True)
-        self.profile.mkdir(parents=True, exist_ok=True)
+        (self.profile / "Default").mkdir(parents=True, exist_ok=True)
+        (self.profile / "Default" / "Preferences").write_text(json.dumps(HELD), encoding="utf-8")
         # Nothing outside this machine resolves - a page's own links and assets included.
         # Measured (Chrome 156): the rule reaches IP literals too, so loopback's are excluded
         # by name; every other name or address ends in ERR_NAME_NOT_RESOLVED.
@@ -877,6 +892,8 @@ class Browser:
         elif message.get("method") == "Page.javascriptDialogOpening":
             answer = self._answer(message)
             await self._tell("Page.handleJavaScriptDialog", answer, message.get("sessionId"))
+        elif message.get("method") in ("Page.frameNavigated", "Page.windowOpen"):
+            self._led(message.get("params", {}))
         elif message.get("method") == "Page.frameStartedLoading":
             self._loading.set()
         elif message.get("method") == "Page.loadEventFired":
@@ -888,6 +905,21 @@ class Browser:
                 self._console.pop(0)
                 self._dropped += 1
             self._console.append(line)
+
+    def _led(self, params: dict) -> None:
+        """Tell it where a frame's error page, a new window or a frame is for an address Chrome was
+        kept from (`OWN`)."""
+        frame = params.get("frame", {})
+        url = str(frame.get("unreachableUrl") or params.get("url") or "")
+        if not url or url.startswith((*OWN, "javascript:")):  # (a window's script: no program's)
+            return
+        scheme, shown = url.split(":")[0][:40], " ".join(unquote(url).split())[:MAX_DIALOG]
+        page = frame.get("id") == self._page
+        gone = "; an error page stands in the page's place: open it again" if page else ""
+        self._note(
+            f"the page tried to open a {scheme}: address, which is for another program of the "
+            f"computer; KOLONİ did not open it{gone}. The address, as the page wrote it: {shown!r}"
+        )
 
     @contextlib.contextmanager
     def saying(self, ok: str | None, host: str | None = None) -> Generator[None]:
@@ -1031,6 +1063,10 @@ class Browser:
         out-of-process frame) is given the guard first."""
         params = message.get("params", {})
         info, child = params.get("targetInfo", {}), params.get("sessionId")
+        if info.get("type") == "iframe":
+            # (Chrome's error page for a held address comes running, and so ends the browser: given
+            # the guard only then, the page such a frame goes on to was faster, measured.)
+            self._led(info)
         if not params.get("waitingForDebugger"):
             # A frame of the page's that runs already was not guarded: the browser ends. A
             # backstop behind --disable-features=IsolateSandboxedIframes (honoured on Chrome and
@@ -1131,6 +1167,9 @@ class Browser:
         self.crashed = False  # (a load is what brings a crashed tab back - one it crashes says so)
         gone = await self._call("Page.navigate", {"url": url})
         if gone.get("errorText"):
+            if "ADMINISTRATOR" in gone["errorText"]:  # (`OWN`: where a redirect led is told first)
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._loaded.wait(), LOAD_WAIT)
             raise BrowserError(f"{url}: {gone['errorText']}")
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(self._loaded.wait(), LOAD_WAIT)

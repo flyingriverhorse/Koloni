@@ -522,7 +522,9 @@ class SpawnMixin(OpenHereMixin):
         if waiting:
             self._set_agent(ctx.cid, ctx.agent_id, status="running")
 
-    async def _stopped_in_copy(self: "AgentRunner", child: Ctx) -> None:
+    async def _stopped_in_copy(
+        self: "AgentRunner", child: Ctx, look: Callable[[], None] = lambda: None
+    ) -> None:
         """Stop - the turn's, Stop everything's, its budget's - while an agent works on a branch of
         its own: what it changed is committed there and its branch waits on its card, as where it
         stops unfinished by itself (`_into_project`; one holding a secret given in the turn is
@@ -532,14 +534,15 @@ class SpawnMixin(OpenHereMixin):
         candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
         app closes: its copy is kept on disk then (`_drop_copy`) - but a branch that waits for the
         Orchestrator's take_in, committed and on its card. The turn's end waits for it before its
-        copies go (`_saved`), however many Stops come meanwhile."""
+        copies go (`_saved`), however many Stops come meanwhile. `look`: called just before the
+        worktree is put away, which it leaves with the agent where it raises."""
         copy = self._copies.get(child.agent_id)
         owner = self._ctxs.get(child.agent_id, child)
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
             ended = "interrupted" if self._closing else "cancelled"
-            said = await self._into_project(owner, copy, ended, lambda: None)
+            said = await self._into_project(owner, copy, ended, look)
             if said:
                 self._koloni_line(child.cid, child.run_id, said)
 
@@ -1084,18 +1087,13 @@ class SpawnMixin(OpenHereMixin):
             conversation = session.get_one(Conversation, ctx.cid)
             own = app_settings(session)
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
-            # The turn's allowance (`_opened_this_turn`).
-            opened, most, over = (
-                self._opened_this_turn(session, ctx.run_id),
-                max_agents,
-                f"limit of {max_agents} sub-agents per turn reached. Do the rest yourself.",
-            )
+            opened = self._opened_this_turn(session, ctx.run_id)
             caps = self._caps(ctx)
             tools = effective_tools(role.tools, caps)
             # PAID_SWITCH: KOLONİ's move of it, or its opener's pick, onto a provider paid per
             # token - a fact on its record and told, nobody asked.
             paid = self._paid_for(session, ctx, role, conversation, provider, tools, tier)
-        self._propose_within(ctx, role, tools, max_depth, opened, most, over, not_to_be_had)
+        self._propose_within(ctx, role, tools, max_depth, opened, max_agents, not_to_be_had)
         # (By the same rule as the table of who uses what says a pick cannot be had now.)
         cannot = chosen and cannot_pick(
             _needs_its_tools(model, tools), provider.name, tools, role.name
@@ -1142,8 +1140,9 @@ class SpawnMixin(OpenHereMixin):
         return child, paid
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
-        """The sub-agents a turn's allowance (`spawn_max_agents`) counts. (One declined on its card
-        before 0.2.1 is of an earlier turn: a restart ended every turn it could be in.)"""
+        """The sub-agents a turn's limit (`spawn_max_agents`, where set) counts. (One declined on
+        its card before 0.2.1 is of an earlier turn: a restart ended every turn it could be
+        in.)"""
         return (
             session.scalar(
                 select(func.count())
@@ -1160,8 +1159,7 @@ class SpawnMixin(OpenHereMixin):
         tools: list[str],
         max_depth: int,
         opened: int,
-        most: int,
-        over: str,
+        max_agents: int | None,
         not_to_be_had: str | None,
     ) -> None:
         """`_propose`'s limits: how deep, how many, with what tools - and what cannot be had."""
@@ -1170,8 +1168,10 @@ class SpawnMixin(OpenHereMixin):
                 f"depth limit reached: sub-agents may be at most {max_depth} level(s) below "
                 "the Orchestrator. Do this part yourself."
             )
-        if opened >= most:
-            raise ToolError(over)
+        if max_agents is not None and opened >= max_agents:
+            raise ToolError(
+                f"limit of {max_agents} sub-agents per turn reached. Do the rest yourself."
+            )
         if not set(tools) - NOT_WORK:
             raise ToolError(
                 f"the {title_of(role.name)} role would have no tools here: none of its tools are "
@@ -1289,9 +1289,9 @@ class SpawnMixin(OpenHereMixin):
             counted += "\n\n" + "\n".join(said)
         self._did[child.agent_id] = did  # (and as data for a note left for it: `_comes_later`)
         if status == "completed":
-            report = self._said_unchanged(ctx, child, report, left_out)
+            before = self._said_unchanged(ctx, child, left_out)
             return self._see_through_finished(
-                ctx, child, report, counted, left_out, found, looked, did
+                ctx, child, before, report, counted, left_out, found, looked, did
             )
         return self._see_through_failed(ctx, child, error, report, counted, left_out, looked, did)
 
@@ -1331,23 +1331,22 @@ class SpawnMixin(OpenHereMixin):
             now_on = session.get_one(Agent, child.agent_id).provider_name
         return PAID_TOLD.format(name=child.name, said=paid) if now_on == opened_on.name else ""
 
-    def _said_unchanged(
-        self: "AgentRunner", ctx: Ctx, child: Ctx, report: str, left_out: str | None
-    ) -> str:
+    def _said_unchanged(self: "AgentRunner", ctx: Ctx, child: Ctx, left_out: str | None) -> str:
         """A sub-agent whose role writes that finished with no file changed on
         record (`ledger.changed_nothing`), nothing of it left out either, is marked so on its card,
-        and its report goes to its opener after KOLONİ's word of it (`ledger.NO_CHANGE`). A role
-        that only reads is never marked. One that worked in the project itself, git holding no
-        branch for it, left nothing out: what it is told besides is only where it worked."""
+        and its report goes to its opener after KOLONİ's word of it (`ledger.NO_CHANGE`), returned
+        ("": none). A role that only reads is never marked. One that worked in the project itself,
+        git holding no branch for it, left nothing out: what it is told besides is only where it
+        worked."""
         if not WRITE_TOOLS & set(child.tools):
-            return report
+            return ""
         with self._factory() as session:
             copy = session.get_one(Agent, child.agent_id).copy or {}
             in_project = copy.get("state") in ("no_branch", *NO_PLACE_WHY)
             if left_out and not in_project or not ledger.changed_nothing(session, child.agent_id):
-                return report
+                return ""
         self._set_agent(ctx.cid, child.agent_id, changed_nothing=True)
-        return f"{ledger.NO_CHANGE}\n\n{report or '(it ended without a report)'}"
+        return f"{ledger.NO_CHANGE}\n\n"
 
     async def _see_through_told(self: "AgentRunner", ctx: Ctx, child: Ctx) -> asyncio.Future | None:
         """`_see_through`: the answer a CLI's call over MCP waits for (`_run_from_cli`) where
@@ -1378,6 +1377,7 @@ class SpawnMixin(OpenHereMixin):
         self: "AgentRunner",
         ctx: Ctx,
         child: Ctx,
+        before: str,
         report: str,
         counted: str,
         left_out: str | None,
@@ -1385,11 +1385,12 @@ class SpawnMixin(OpenHereMixin):
         looked: str,
         did: str | None,
     ) -> tuple[str, str]:
-        """`_see_through`'s result for a sub-agent that finished: its report, to its opener."""
-        said = (report or "(it ended without a report)") + counted
-        if left_out:
-            said += f"\n\n{left_out}"
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did)
+        """`_see_through`'s result for a sub-agent that finished: its report, to its opener, between
+        what KOLONİ says `before` it and after it."""
+        after = counted + (f"\n\n{left_out}" if left_out else "")
+        before += "" if report else "(it ended without a report)"
+        said = before + report + after
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, (before, after))
         on = _hand_on(found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
 
@@ -1407,14 +1408,13 @@ class SpawnMixin(OpenHereMixin):
         """`_see_through`'s result for a sub-agent that did not finish: why, to its opener."""
         # A halt (`_halt`: a Stop of it with its helpers) is no failure: no try-again advice.
         halted = child.agent_id in self._halted
-        result = f"{child.name} failed: {self._told(child.agent_id, error)}"
+        before = f"{child.name} failed: {self._told(child.agent_id, error)}"
         if report:
-            result += f"\n\nWhat it said last:\n{report}"
-        result += counted
-        if left_out:
-            result += f"\n\n{left_out}"
-        result += ("" if halted else self._room(child, looked) + self._one_tier_up(child)) + looked
-        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
+            before += "\n\nWhat it said last:\n"
+        after = counted + (f"\n\n{left_out}" if left_out else "")
+        after += ("" if halted else self._room(child, looked) + self._one_tier_up(child)) + looked
+        result = before + report + after
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did, (before, after))
         return "failed", result
 
     def _paid_for(

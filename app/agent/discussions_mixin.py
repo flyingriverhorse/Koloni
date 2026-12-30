@@ -369,7 +369,7 @@ class DiscussionsMixin:
         new: int,
         opened: int,
         max_depth: int,
-        max_agents: int,
+        max_agents: int | None,
     ) -> None:
         """`_discuss`: a new member is within the turn's limits - how deep, how many."""
         if ctx.depth + 1 > max_depth:
@@ -377,7 +377,7 @@ class DiscussionsMixin:
                 f"depth limit reached: no {role.name} can be opened below you. "
                 "Invite agents that already exist."
             )
-        if opened + new >= max_agents:
+        if max_agents is not None and opened + new >= max_agents:
             raise ToolError(
                 f"limit of {max_agents} sub-agents per turn reached: no {role.name} "
                 "can be opened. Invite agents that already exist."

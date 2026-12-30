@@ -24,7 +24,7 @@ from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut
+from app.shapes.schemas_notes import ChannelMessageOut, CiWatchOut, LearningOut, QuestionNoteOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -361,6 +361,7 @@ class PlanOut(BaseModel):
     strongest: bool
     why: str | None = None  # Why the user turned it down, in their words, if they said.
     design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
+    of: str | None = None  # The turn that wrote it, where it went on waiting on a later answer.
 
 
 class RunOut(Out):
@@ -401,7 +402,6 @@ class RunOut(Out):
 class PlanApproveIn(BaseModel):
     """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 
-    # The plan as the user edited it; left out or empty: as it was proposed.
     # (Longer than a model's answer: a plan turn's plan has no other limit, and what the user
     # left out and added stands under it.)
     text: str | None = Field(default=None, max_length=200_000)
@@ -1491,18 +1491,6 @@ class BoardOut(BaseModel):
     decided: int | None = None  # decisions not OK'd yet: Not seen's (`decisions.unseen_count`)
 
 
-class ChannelMessageOut(Out):
-    id: str
-    run_id: str
-    from_agent_id: str
-    to_agent_id: str
-    kind: Literal["task", "report", "message", "reply", "note", "findings"]
-    content: str
-    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
-    record: str | None = None
-    created_at: datetime
-
-
 class LearnWith(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider_id: str = Field(max_length=32)
@@ -1512,7 +1500,7 @@ class LearnWith(BaseModel):
 class Knowledge(BaseModel):
     """What a project learns - each source an http(s) address, a path in the project
     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-    `app.memory.knowledge.checked`; or only "code:", the project's code, scanned."""
+    `app.memory.knowledge.checked`."""
 
     model_config = ConfigDict(extra="forbid")
     # Its folder's name, one line (agents are told it); "" as it is added: `learning.topic_of`.
@@ -1740,8 +1728,9 @@ class ViewOut(BaseModel):
     at: datetime
 
 
-class BoardPostOut(BaseModel):
-    """A note on a turn's shared notebook; `agent_id` is None for the user's."""
+class BoardPostOut(Out):
+    """A note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and for the user's from
+    before 0.2.5."""
 
     id: str
     run_id: str
@@ -1749,16 +1738,8 @@ class BoardPostOut(BaseModel):
     content: str
     seq: int
     created_at: datetime
-    # The agents that were handed it, in the order they were.
-    read_by: list[str]
-    # KOLONİ's continuation note, written as the turn ended.
+    # KOLONİ's own: a round's result (`/evolve`), or where the work stood as the turn ended.
     koloni: bool
-
-
-class BoardPostIn(BaseModel):
-    """A note the user adds to a turn's shared notebook."""
-
-    content: str = Field(max_length=1500)
 
 
 class QuestionOut(Out):
@@ -1945,8 +1926,6 @@ class Learned(BaseModel):
     labels: dict[str, int] | None = None
     # What it found while answering and was told to keep, in the guide as a single source.
     added: list[LearnedAdded] = []
-    # Names a scan of the project's code found (its files: `guide_from`); None: no scan.
-    symbols: int | None = None
     # How many of its pages or files changed since the learning before (read again,
     # gone); None: not known (its first learning, or one before this was counted).
     changed: int | None = None
@@ -1976,8 +1955,8 @@ class KnowledgeStateOut(BaseModel):
     # None: not known (a CLI, a plan, a model with no price).
     estimate: float | None = None
     # What a question is answered on ("<provider> · <model>"), found without asking a model, and
-    # whether that provider is paid per token; or why none can answer. All None: no model
-    # answers it (a scan of the code), or not said here.
+    # whether that provider is paid per token; or why none can answer. All None: not
+    # said here.
     answers_on: str | None = None
     per_token: bool | None = None
     answers_refused: str | None = None

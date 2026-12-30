@@ -12,6 +12,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **First steps**: **Make me an empty one** makes a new, empty folder to start in, and shows where before you press ([docs](getting-started/quick-start.md#3-choose-a-folder)).
 - **First steps**: three small first jobs fill the message box; you send them yourself ([docs](getting-started/quick-start.md#4-write-your-first-message)).
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
+- **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](use/plan-first.md#on-the-canvas)).
+- **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](tools/skills.md#the-ready-skills)).
 
 ### Changed
 
@@ -23,13 +25,18 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Models**: adding a service asks only for its name, address, key and model; the rest is under **More settings (optional)**, and so are the values of the model server on this computer where you set none. Once a model is ready, a button there leads on to the first steps.
 - **Chat**: "is ready" over the message box is said only when the model is ready; otherwise it says what is missing and leads there. Until your first answer, a plain sentence says what Full auto means, in place of the red mark.
 - **On a phone**: the first steps stand in the chat, not behind the Canvas tab.
+- **Agents**: sub-agents have no limit unless you set one. The Orchestrator decides how many a job needs, and whoever wants a limit sets it in Settings › Limits and money. The update takes off a limit of exactly the old default (6 per request, 2 at the same time); any other number stays. Where agents wait for a provider with no free place, an Orchestrator goes before the sub-agents ([upgrade notes](reference/upgrade-notes.md#025)).
 - **Agents**: when the Orchestrator picks a role, for a plan or to open an agent, it now reads what each role can do, as the sides of its cell on the Agents page show it. What you switch there, or on the Tools page, it reads in its next answer, for your own roles too ([docs](agents/roles.md#the-page)).
 - **Agents**: a page or two is now for a Tester to try as well, not only big work that shows on the screen. A small edit needs nobody else ([docs](agents/roles.md#the-roles)).
 - **Agents**: whoever checks a piece of work now goes through everything it was asked to check and gives each its result: holds, fails, or could not be tried and why. The Orchestrator says in its answer what was found and what it did about it ([docs](agents/roles.md#the-roles)).
 - **Chat**: a step that used a skill names it, such as "Used the skill letters", and a script of a skill by its name. The line an answer's steps fold into, an agent's window and its box on the canvas say it too ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: agents can read a script you attach (`.ps1`, `.sh`, `.bat`) as they read other text, and put it into the project when you ask. Before, KOLONİ kept only its name and size. KOLONİ does not run it ([docs](use/attachments.md)).
+- **Chat** › Talk and an agent's window show the short of what agents write to each other: a task's job and a report's opening, with whatever it says went wrong. **Show all** opens the whole in the same place. What KOLONİ wrote for the Orchestrator stands there under a heading of its own, no longer as if the agent had said it. The panel of a step on the map does the same. In Talk, reports from before this version stay as they were ([docs](use/chat-and-canvas.md#the-chat)).
+- **Agents**: a report begins with two or three plain sentences: what came out, and what is missing or failed. The technical part follows ([docs](agents/roles.md)).
 - **Chat**: the two sides of an old comparison show as two ordinary answers. Work of a side you had not decided waits on that side's own card, to take in or discard ([docs](use/candidates.md#compare-is-gone)).
 - **CLIs**: a CLI you install while KOLONİ runs is found without a restart: press **Check again** in its Setup box, and it runs ([docs](models/setup-cli.md#the-setup-box)).
+- **Tools**: on Windows agents scroll a list or a page, and set a slider to a number, without your mouse where the program allows it. Setting a slider is judged as a press on a button is ([docs](tools/computer.md#behind-you)).
+- **Tools** › Skills: agents are told to open the skills that are for their work before they start, so you need not name one. The Orchestrator also names them to the agent it hands work to. Claude Code run as Session has the tool that opens a skill in view from the start; small models had left it unopened ([docs](tools/skills.md)).
 
 ### Fixed
 
@@ -37,6 +44,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: a message that failed because no model answered has the button **Set up an AI model**.
 - **Open a folder**: your home folder, which KOLONİ never opens, is no longer offered on its button.
 - **Install guide**: what to do when Windows refuses `npm` or the update script ([docs](getting-started/install.md)).
+- **Agents**: work an agent was sent back to at the very moment it had finished is no longer lost. KOLONİ had put its worktree away while it worked.
+- **Agents**: when you write while a Native agent works on after its answer ended, the new answer can pass your words on to it. Before, it was told there was no such agent. The agent reads them as the Orchestrator's instruction, and where both answers have an agent of one name, the name means the new answer's, also while the older one waits for an answer to its question: that one is named with its id. Where the agent's CLI takes no message at that moment, the answer is told that it is at work ([docs](use/talk-while-agents-work.md#messages-between-agents-reply-leave-now)).
+- **Agents**: when the Orchestrator opens agent after agent for the same task and each fails the same way, KOLONİ counts it, tells the Orchestrator and shows it on its box, as for any repeated failure. Before, each agent's name made it look like a new failure ([docs](agents/step-limits.md)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](agents/roles.md#the-roles)).
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
@@ -50,6 +60,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Source Control**: a pull with rebase is no longer refused over a file it would not touch, when there is nothing new to pull.
 - **Canvas**: on the map of the steps, what was found is drawn on its way to an agent that was gone on with more than once. The line stands still where your system asks for less motion.
 - **Canvas**: on the map of a plan's steps, an agent that another agent opened has a box of its own under that agent. Before, only the timeline showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: on the map of the steps, a step keeps its number and its agents when the Orchestrator writes it in other words and sends no numbers, as Claude Code does with haiku. Before, it became a new step and its agents fell off it.
+- **Canvas**: on the map of the steps, you see when the Orchestrator itself mends what an agent found: a line with how many findings goes to its box, and the agent's box says when it looks again, such as "Looks again at 3 findings". Before, nothing showed it ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: once a newer plan has taken the place of one you did not approve, the canvas goes on to the newer plan and its work. Before, it stayed on the old one.
+- **Canvas**: on the map of the steps, up to three steps that wait for nothing between them stand side by side on a narrow canvas too. Before, they stood one under the other and read as a series ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Chat**: steps listed for a plan you have not approved are no longer shown as "0 of 6 done" before its card is there, or after it was stopped or turned down.
 - **Agents**: on a busy computer git can be slow to answer as a message starts. The Orchestrator no longer takes that for a project without git, or asks you whether to install it: it keeps its git tool, and KOLONİ asks git again when an agent is to work on a branch. If git is still slow, the Orchestrator is told just that. In such an answer nothing goes out by a push command or its git tool, as before: ask for the push in a new message.
 - **Canvas**: a trial page an agent made and deleted again in the same answer is no longer counted as an output or a changed file, there or under the answer ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: the document of an approved plan is named by the plan's own title or first heading, not by the first words of your request. Documents already written keep their names ([docs](use/plan-first.md#the-document)).
@@ -57,15 +72,23 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Memory** › Sources: when you give the address of one page, that page is read first, then the others of its section. The line under the box and the guide say that the section is read too ([docs](knowledge.md#a-site)).
 - **Memory** › Sources: when an address now leads to another site or section, the refusal says where, and to write that address instead ([docs](knowledge.md#a-site)).
 - **Memory**: lines of a file that go past its end, such as 1-30 of a file with 23 lines, are cut to the file's last line when a sentence is kept with them. They were refused before.
+- **Browser**: an agent that presses a button by its words presses the button itself. Where the button stood in a paragraph as wide as the page, the press went to the paragraph's middle and missed it, and a Tester could report a fault the page did not have.
+- **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
 
 ### Removed
 
+- **Memory** › Sources: **Breaking:** **This project's code** and **Scan the code** are gone. Agents hardly looked at the scan, and answered as well without it. A project you had scanned no longer shows it, and its agents are told nothing of it. Its files are still in the project's `.koloni/knowledge/code/` folder: you can delete that folder. Documents, folders, websites and repositories are learned as before, and a learned repository's code can still be looked up. To have a model learn the project itself, write `docs/`, another folder or `.` for all of it, or ask for it in the chat ([docs](knowledge.md#this-project)).
+- **Chat**: the Notes tab. The notes agents leave for each other are on the **Talk** tab now, among their tasks and reports, and the notes of older chats too, yours with them. You no longer write a note yourself: what you write in the chat reaches the Orchestrator, which passes it on ([docs](use/chat-and-canvas.md#the-chat)).
 - **Chat**: what was left of Compare, rooms and ☾ Away is deleted with its records: which side you chose, what was said in a room only, and the old nights. The chats still open. A command a night had parked shows as rejected, a question as not answered ([upgrade notes](reference/upgrade-notes.md#025)).
 - **Work**: **Change and redo** on an answer an earlier version gave for you is gone. The row keeps **OK**; to change it, write what you want in its chat ([docs](use/decisions.md#ok-and-change)).
 - **Agents**: a role's record no longer says how often it was chosen in comparisons.
 - **API**: **Breaking:** `/api/compares/…` and the two `…/decisions/{id}/redo` routes are gone, with `compare_id` on a run, `room_post_id` on a message, `compared` on a role's record and `options` on a decision.
 - **Chat**: a waiting card from before 0.2.0 no longer shows the result of the test KOLONİ ran for it then. Its files, **Take in** and **Discard** are as before.
 - **Canvas** and **Chat**: in chats from before 0.2.1, a Reviewer KOLONİ opened itself to check an answer is now drawn and named like any other agent, and a test KOLONİ ran in a temporary copy is a plain `run_command` row.
+
+### Security
+
+- **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](tools/built-in.md#browser)).
 
 ## [0.2.4] - 2026-12-29
 

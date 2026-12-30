@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from app.computer.base import ComputerError
+from app.computer.base import WHEELED, ComputerError
 from app.computer.macos_calls import Rect
 
 # Menus that are left out: they name the program's other windows and pages, and bring them up.
@@ -236,6 +236,12 @@ class Reader:
         if self.mac.get(item, "AXSelected"):  # (the mouse's: choosing it does nothing)
             return False
         return self.mac.can_put(item, "AXSelected") and self.mac.put(item, "AXSelected", True)
+
+    def wheeled(self, item: Any) -> bool:
+        """Whether the wheel over an element may set it, or what it is a part of."""
+        ones = (item, self.mac.get(item, "AXParent"))
+        roles = [self.mac.get(one, "AXRole") for one in ones if one is not None]
+        return any(one == "AXIncrementor" or KINDS.get(str(one)) in WHEELED for one in roles)
 
     def outside(self, item: Any) -> bool:
         """Whether an element of a browser's is in none of its pages, and is no field (the address

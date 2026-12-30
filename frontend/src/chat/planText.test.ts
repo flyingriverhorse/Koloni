@@ -29,8 +29,10 @@ test('a block fenced with four backticks holds shorter fences: nothing in it is 
 // The page's half of one fixture the server's reading is held to too (tests/test_plan_list.py): it lists what these boxes say.
 const { cases } = JSON.parse(
   readFileSync('../tests/data/plan_steps.json', 'utf-8'), // (run from frontend/)
-) as { cases: { note: string; text: string; lines: string[] | null }[] }
+) as { cases: { note: string; text: string; lines: string[] | null; words: string[] }[] }
 
-test.each(cases)('the boxes of a plan are its steps: $note', ({ text, lines }) => {
-  expect(planSteps(planParts(text).plain)?.map(step => step.line) ?? null).toEqual(lines)
+test.each(cases)('the boxes of a plan are its steps: $note', ({ text, lines, words }) => {
+  const steps = planSteps(planParts(text).plain)
+  expect(steps?.map(step => step.line) ?? null).toEqual(lines)
+  expect(steps?.map(step => step.words) ?? []).toEqual(words)
 })

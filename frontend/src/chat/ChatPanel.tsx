@@ -21,10 +21,9 @@ import { cannotRead, useVoice } from '../voice/voice'
 import { ModelPicker } from '../models/ModelPicker'
 import { switchedOff } from '../agents/roleTools'
 import { modelName } from '../shell/modelName'
-import { NotesPanel } from '../notes/NotesPanel'
-import { notebookRun } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
+import { talkOf } from './talk'
 import { NARROWEST, WIDEST, WIDTH_KEY, heldCards, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
 import { drawn } from './checked'
 import { openWork } from '../ready/ready'
@@ -44,11 +43,10 @@ import { keepChatOpen, setChatOpen, useChatIsOpen } from './chatOpen'
 import { PreferenceAsk } from './PreferenceAsk'
 import { DecidedChip } from './DecidedChip'
 
-/** What each tab is, said on hover: the user found Talk and Notes easy to forget. */
+/** What each tab is, said on hover: the user found Talk easy to forget. */
 const TAB_HINTS = {
   Chat: 'Your conversation with the Orchestrator',
-  Talk: 'What the agents say to each other, to hand work on or ask one another',
-  Notes: 'A shared notebook: you and the agents leave notes here, kept from message to message and given to new agents',
+  Talk: 'What the agents say to each other: the work they hand on, their questions, the notes they leave for everyone',
 } as const
 /** How much an arrow key moves the open chat's right edge, in px. */
 const STEP = 20
@@ -222,14 +220,12 @@ function ClosedLine({
 function ChatTabs({
   tab,
   handoffs,
-  notes,
   count,
   onHide,
   children,
 }: {
   tab: ChatTab
   handoffs: number
-  notes: number
   count: number
   onHide: () => void
   /** At the row's right, before the count: what was decided for you. */
@@ -239,7 +235,7 @@ function ChatTabs({
   return (
     <div className="chat-top">
       <div className="tabs chat-tabs" role="tablist">
-        {(['Chat', 'Talk', 'Notes'] as const).map(name => (
+        {(['Chat', 'Talk'] as const).map(name => (
           <button
             key={name}
             type="button"
@@ -253,7 +249,6 @@ function ChatTabs({
           >
             {name}
             {name === 'Talk' && handoffs > 0 && <span className="mono muted"> {handoffs}</span>}
-            {name === 'Notes' && notes > 0 && <span className="mono muted"> {notes}</span>}
           </button>
         ))}
       </div>
@@ -291,7 +286,7 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   const at = useApp(s => s.chatAt)
   useEffect(() => {
     if (!at) return
-    // (Drawn a frame from now, its tab's turn picked first.)
+    // (Drawn a frame from now.)
     // (A place made to take the focus - tabindex -1 - takes it too: a keyboard's user is there.)
     const frame = requestAnimationFrame(() => {
       const place = document.getElementById(at)
@@ -325,10 +320,10 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   return { open, toggle, onKeyDown, box }
 }
 
-/** What the chat holds, counted for its top and its closed line: its messages, those unread, Talk's and Notes', the latest. */
+/** What the chat holds, counted for its top and its closed line: its messages, those unread, Talk's, the latest. */
 function useCounts(conv: ConvState | null, open: boolean) {
   const subAgents = new Set(conv?.agents.filter(a => a.depth > 0).map(a => a.id))
-  // A note the lead was handed from the notebook is counted with the notes, not here; nor what the chat does not draw.
+  // A note the lead was handed from the notebook is counted in Talk, not here; nor what the chat does not draw.
   const inChat =
     conv?.messages.filter(
       m => m.content && !m.board_post_id && !(m.agent_id && subAgents.has(m.agent_id)) && drawn(m),
@@ -341,13 +336,10 @@ function useCounts(conv: ConvState | null, open: boolean) {
   const known = convId ? seen[convId] : undefined
   if (convId && (!known || (open && inChat.some(m => !known.has(m.id)))))
     setSeen({ ...seen, [convId]: new Set(inChat.map(m => m.id)) })
-  // The notebook the Notes tab shows: the turn at work, or the last one.
-  const notebook = conv && notebookRun(conv)
   return {
     count: inChat.length,
     unread: known ? unreadOf(inChat, known) : 0,
-    handoffs: conv?.channelMessages.length ?? 0,
-    notes: conv?.boardPosts.filter(p => p.run_id === notebook?.id).length ?? 0,
+    handoffs: conv ? talkOf(conv).length : 0,
     latest: conv ? latestOf(conv, inChat) : '',
   }
 }
@@ -370,7 +362,7 @@ interface PanelProps {
   stepsIn?: Ref<HTMLDivElement>
 }
 
-/** Show Notes, Talk or the conversation. */
+/** Show Talk or the conversation. */
 function ChatPane({
   conv,
   tab,
@@ -381,7 +373,6 @@ function ChatPane({
   const providers = useApp(s => s.providers)
   const prices = useApp(s => s.prices)
   const app = useApp.getState()
-  if (tab === 'Notes') return <NotesPanel state={conv} onWrite={app.writeNote} />
   if (!conv) return <div className="msg-list msg-empty muted">Send a message to start.</div>
   if (tab === 'Talk') return <ChannelPanel state={conv} />
   return (
@@ -461,7 +452,7 @@ export function ChatPanel(panel: PanelProps) {
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   // (0.1.11: Full auto's judge is the app's, every project's)
   const appSettings = useSettings(s => s.settings)
-  const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
+  const { count, unread, handoffs, latest } = useCounts(conv, open)
   // Its level, Plan first and model; before the first chat, what Settings say a new one starts with (slice 4).
   const start = startOf(conv?.conversation, appSettings, providers)
   const { chosen } = chosenOf(providers, start)
@@ -478,7 +469,7 @@ export function ChatPanel(panel: PanelProps) {
       {/* Hidden, not gone, while closed: an answer, a draft or a choice half made in it stays. */}
       <div className="chat-body" hidden={!open}>
         <WidthEdge open={open} />
-        <ChatTabs tab={tab} handoffs={handoffs} notes={notes} count={count} onHide={toggle}>
+        <ChatTabs tab={tab} handoffs={handoffs} count={count} onHide={toggle}>
           {/* Decided for you, beside the tabs: the Work page says each (karar defteri). */}
           <DecidedChip conv={conv} />
         </ChatTabs>

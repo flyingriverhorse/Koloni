@@ -690,7 +690,7 @@ class Line:
         self.runner._limits = lambda ctxs: (most, providers)
         self.runner._set_agent = lambda *args, **fields: None
 
-    def one(self, cid, provider, run="r"):
+    def one(self, cid, provider, run="r", depth=1):
         ctx = SimpleNamespace(
             agent_id=f"n{next(self.ids)}",
             run_id=run,
@@ -698,13 +698,16 @@ class Line:
             root=cid.upper(),
             provider_id=provider,
             name="",
+            depth=depth,
         )
         self.runner._ctxs[ctx.agent_id] = ctx
         return ctx
 
-    def arrive(self, cid, provider):
-        ctx = self.one(cid, provider)
-        self.runner._line_up.append((ctx, asyncio.get_running_loop().create_future()))
+    def arrive(self, cid, provider, depth=1):
+        ctx = self.one(cid, provider, depth=depth)
+        line = self.runner._line_up
+        at = slots_mixin._stands([one for one, _came in line], ctx)
+        line.insert(at, (ctx, asyncio.get_running_loop().create_future()))
         self.runner.let_in()
         return ctx
 
@@ -750,6 +753,26 @@ def test_an_agent_that_stands_under_two_limits_is_not_passed_by_for_good(told):
             line.leave(a)
             assert line.placed(after)  # and then the next, in its order
             assert len(line.runner._placed) == 2
+        finally:
+            line.away()
+
+    on_loop(client, work)
+
+
+def test_orchestrators_stand_before_sub_agents_each_in_the_order_they_came(told):
+    client, _model = told()
+
+    def work():
+        line = Line(client, 1, {})
+        try:
+            at_work = line.arrive("x", "p")
+            subs = [line.arrive("x", "p") for _ in range(2)]
+            leads = [line.arrive(cid, "p", depth=0) for cid in ("y", "z")]
+            for one in (*leads, *subs):
+                assert not line.placed(one)
+                line.leave(at_work)
+                assert line.placed(one)
+                at_work = one
         finally:
             line.away()
 

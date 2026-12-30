@@ -193,7 +193,8 @@ def skill_schemas(skills, run: bool) -> list[dict]:
     schemas = [
         _fn(
             "use_skill",
-            "Read the whole of one of your skills before you follow it - or another of its files.",
+            "Read one of your skills whole: the first step of any job one is for, a small one "
+            "too - or another of its files.",
             {
                 "name": {"type": "string", "description": "The skill's name."},
                 "file": {
