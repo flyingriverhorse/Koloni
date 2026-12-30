@@ -435,7 +435,10 @@ class LivingMixin:
         stopped, nor one of a turn its limit or its canary stopped (`_over`)."""
         if child_id in self._given_back and (known := self._ctxs.get(child_id)) is not None:
             with contextlib.suppress(Exception):
-                await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known))
+                with self._factory() as session:
+                    over = session.get_one(Agent, child_id).status in AGENT_TERMINAL
+                if over:  # (else gone on with since it ended: its worktree is at work again)
+                    await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known))
         stopped = self._stopped_one.pop(child_id, None)
         self._ended_living(ctx.run_id, child_id, ctx.cid)
         if stopped is None and ctx.run_id not in self._over:

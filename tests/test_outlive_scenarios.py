@@ -27,7 +27,7 @@ from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
-from tests.test_take_in_scenarios import ready
+from tests.test_take_in_scenarios import edit, git, ready
 from tests.test_woken_chain import _agent, _chat, _turns
 
 
@@ -100,6 +100,45 @@ def test_the_answer_ends_while_a_background_coder_works(make_client, wait_run, p
     # (its report woke one answer - S3, `test_wake_scenarios` - which read it)
     until(client, cid, lambda s: len(s["runs"]) == 2 and s["runs"][-1]["status"] == "completed")
     assert len(model.calls_of["Lead"]) == 3
+
+
+def test_a_go_on_sent_as_its_agent_has_just_ended_keeps_its_worktree(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """K287: its end's own look (`_living_over`) came after the go-on had its worktree back, and
+    put it away under it: "changed nothing"."""
+    real, hold, again, over = AgentRunner._living_over, Gate(), Gate(), Gate()
+
+    async def late(self, ctx, child_id):
+        while not again._partial_seen.is_set():
+            await asyncio.sleep(0.01)
+        await real(self, ctx, child_id)
+        over._partial_seen.set()
+
+    monkeypatch.setattr(AgentRunner, "_living_over", late)
+    go_on = call("message_agent", {"to": "Coder", "message": "change three too"}, "m1")
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), hold.step(step(go_on)), *[text("ok")] * 4],
+            "Coder": [
+                step(edit("two", "TWO-agent")),
+                text("A done"),
+                again.step(step(edit("three", "THREE-agent", "e2"))),
+                text("B done"),
+            ],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed")
+    hold.release()
+    again.wait_partial()
+    over.wait_partial()
+    again.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (waits,) = [one for one in snap["merges"] if one["status"] == "kept"]
+    held = git(project_dir, "show", f"{waits['branch']['name']}:lines.txt")
+    assert "TWO-agent" in held and "THREE-agent" in held, (held, snap["tool_calls"])
 
 
 def test_its_slot_holds_until_it_ends(make_client, wait_run, project_dir):
