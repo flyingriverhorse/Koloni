@@ -263,8 +263,9 @@ def _consoles(window: int) -> list[tuple[int, int]]:
     """The process each console was made for that a Windows Terminal's window shows: it is handed
     the console of a program opened, which then stands nowhere in its `_line`. A console's own
     hidden window says that process as its own, and belongs to the window that shows it.
-    shortcut: Terminal's way, not documented (measured 30 Dec 2026, Windows 11 26300); where it
-    says nothing, such a window is the user's, as before."""
+    shortcut: Terminal's way, not documented (measured 30 Dec 2026, Windows 11 26300), and whether
+    every tab is seen so (a cloud shell, one dragged in) is not measured: told to the judge, never
+    a leave; measure those before anything goes unasked by it."""
     found, one = [], None
     while one := user32.FindWindowExW(None, one, "PseudoConsoleWindow", None):
         if user32.GetAncestor(one, 3) == window:  # GA_ROOTOWNER

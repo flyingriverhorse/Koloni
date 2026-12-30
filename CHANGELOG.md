@@ -87,7 +87,7 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent still at work when the answer ended no longer stops because of KOLONİ's own note that the answer is done. It is not given that note any more.
 - **Source Control**: where git knows no name and the project has no remote, the Orchestrator commits as KOLONİ and tells you where to set your own name. Before, it could stop its work to ask you for a name and an e-mail ([docs](docs/use/source-control.md#commit)).
 - **Agents**: the Orchestrator commits a project it built from nothing when it is done, and says so where finished work is left uncommitted. Before, a finished app could be missing from git without a word.
-- **Tools** › Use this computer: on Windows an agent can close the terminal window of a program it opened itself. Before, Full auto could refuse it as a window of yours, and the program stayed open ([docs](docs/tools/computer.md)).
+- **Tools** › Use this computer: when an agent is about to close a Windows Terminal window, Full auto's judge is told whether an agent of this chat opened all that KOLONİ sees running in it. Before, it was told only that the window was yours, and could refuse the close of a program the agent had opened itself ([docs](docs/tools/computer.md)).
 - **Agents**: agents are told which port KOLONİ itself uses, so that a server they start or write for you does not take it.
 
 ### Removed

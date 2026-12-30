@@ -282,8 +282,12 @@ def test_mail_a_command_opened_is_sent_only_past_the_judge(
     assert [one["window"] for one in computer.did("press")] == [1]
 
 
+ALL = "every console KOLONİ sees in that window was started by what an agent of this chat opened"
+SOME = f"not {ALL}"
+
+
 @pytest.mark.parametrize("beside", [False, True])
-def test_a_terminals_window_the_agent_opened_it_closes_unasked(
+def test_the_judge_is_told_whose_consoles_a_terminals_window_shows_as_it_is_closed(
     judging,  # noqa: F811
     project_dir,
     wait_run,
@@ -291,8 +295,7 @@ def test_a_terminals_window_the_agent_opened_it_closes_unasked(
     beside,
 ):
     """Windows hands a .bat's console to Windows Terminal, a program the agent did not start: the
-    close was refused as one of the user's (live, 30 Dec 2026). With a tab of theirs in it, it is
-    asked about."""
+    close was refused as one of the user's (live, 30 Dec 2026). Asked about still; the judge knows."""
     (project_dir / "app.bat").write_text("pause")
     shown = {**TERMINAL, "program": "WindowsTerminal.exe", "line": [[900, 1]]}
     shown["consoles"] = [[777, 5], *([[50, 2]] if beside else [])]
@@ -303,12 +306,31 @@ def test_a_terminals_window_the_agent_opened_it_closes_unasked(
         wait_run,
         [
             call("computer_open", {"program": "app.bat"}, "a"),
-            call("computer_window", {"window": 3, "action": "close"}, "b"),
+            call("computer_window", {"window": 3, "action": "front"}, "b"),
+            call("computer_window", {"window": 3, "action": "close"}, "c"),
         ],
-        [said("fine"), said("risky")],
+        [said("fine")] * 3,
     )
-    assert [one[1] for one in calls(snap)] == ["succeeded", "denied" if beside else "succeeded"]
-    assert len(prompts(held)) == (2 if beside else 1)
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 3
+    *before, close = prompts(held)
+    assert (SOME in close) is beside and (f'{ALL}: ["app.bat"]' in close) is not beside
+    assert not any(ALL in one for one in before)
+
+
+def test_a_terminals_window_is_closed_only_with_the_consoles_the_judge_was_told_of():
+    mine, theirs, close = [777, 5], [50, 2], ("window", {"action": "close"})
+    one, two = {"consoles": [tuple(mine)]}, {"consoles": [mine, theirs]}
+    assert "not what it was" in held(*close, one, two)[0]
+    assert held(*close, one, {"consoles": [mine]})[0] == ""
+    assert held(*close, two, {"consoles": [theirs, mine]})[0] == ""  # (their order is no matter)
+    # (nor are they for any other step, nor where nobody was asked)
+    assert held(*close, one, two, free=True)[0] == ""
+    for step in (
+        ("window", {"action": "front"}),
+        ("type", {"text": "a"}),
+        ("keys", {"keys": "f2"}),
+    ):
+        assert held(*step, one, two)[0] == "", step
 
 
 # --- a browser's page with no site ------------------------------------------------------------------
