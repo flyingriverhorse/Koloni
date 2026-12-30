@@ -543,6 +543,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             with contextlib.suppress(git.NotInTime):  # (the turn goes on without pr_comments)
                 self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
+        seen["nameless"] = await asyncio.to_thread(git.nameless, Path(ctx.root))  # (`git_prompt`)
 
     def _git_unread(self: "AgentRunner", run_id: str) -> bool:
         """Whether the project has a `.git` and git has not answered in this turn yet: it is not

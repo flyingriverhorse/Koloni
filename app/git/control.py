@@ -158,6 +158,19 @@ def identity(project: Path) -> dict | None:
     return found
 
 
+def nameless(project: Path) -> bool:
+    """Whether git has no name to commit with here and the repository has no remote: a commit is
+    KOLONİ's then, unasked, as nothing goes out under its name. False where git does not say."""
+    try:
+        if core.identity(project) is not None:
+            return False
+        git, _folder = core.repository(project)
+        code, out, _said = core._in(project, git, "remote")
+    except core.Refused:
+        return False
+    return code == 0 and not out.strip()
+
+
 def set_identity(project: Path, name: str, email: str) -> dict:
     """Set the user's name and e-mail for this repository alone (`git config --local`); return them.
     Each is stripped, then one line of 1 to `IDENTITY_CHARS` characters with no `<`, `>` or control
@@ -815,12 +828,14 @@ def _pushed(project: Path, git: str) -> bool:
     return code != 0 or bool(out.strip())
 
 
-def _may_commit(project: Path, git: str, folder: Path, amend: str | None) -> None:
+def _may_commit(
+    project: Path, git: str, folder: Path, amend: str | None, as_koloni: bool = False
+) -> None:
     """Refused, with why, where `commit_own` would make no commit worth the name."""
     under_way = core._under_way(folder)
     if under_way and under_way != "a merge":
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
-    if core.identity(project) is None:
+    if not as_koloni and core.identity(project) is None:
         raise core.Refused(core.NO_IDENTITY)
     code, head, _said = core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")
     has_head = code == 0
@@ -845,9 +860,11 @@ def commit_own(
     amend: str | None = None,
     signoff: bool = False,
     no_hooks: Path | None = None,
+    as_koloni: bool = False,
 ) -> str:
-    """The user's own commit of what is staged, as themselves, with their hooks: the new commit's
-    id. `amend` changes the last commit instead (its message, and whatever is staged into it): the
+    """The user's own commit of what is staged, as themselves (`as_koloni`: an agent's, where git is
+    `nameless`), with their hooks: the new commit's id.
+    `amend` changes the last commit instead (its message, and whatever is staged into it): the
     id the user was shown, whole or its start - Refused where another one is the last by now
     (`A_NEWER_ONE`), and only while it is on no remote. `no_hooks`: the user's
     choice to commit without the repository's hooks - git's hooks folder is then an empty one, made
@@ -860,7 +877,7 @@ def commit_own(
     if not message.strip():
         raise core.Refused(core.NO_MESSAGE)
     git, folder = core.repository(project)
-    core._may_commit(project, git, folder, amend)
+    core._may_commit(project, git, folder, amend, as_koloni)
     if no_hooks is not None:
         no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
@@ -875,6 +892,7 @@ def commit_own(
             *(["--signoff"] if signoff else []),
             seconds=core.COMMIT_SECONDS,
             GIT_TERMINAL_PROMPT="0",
+            **(core.KOLONI_ID if as_koloni else {}),
         )
     if code != 0:
         raise core.Refused(f"git commit failed: {core._text(out, said)[-core.TAIL :]}")

@@ -105,6 +105,14 @@ OWN_STEP = "read it in a step of its own (computer_read)"
 NO_WINDOW = "No new window yet: it may still be starting, or it was open already (computer_windows)"
 OPEN_ALREADY = "No new window came: it was open already, in this one:"
 OPENED = "an agent of this chat opened that program"
+CONSOLES = (
+    "every console KOLONİ sees in that window was started by what an agent of this chat opened: "
+    "{names}"
+)
+CONSOLES_OTHER = (
+    "that window also holds a console KOLONİ did not see an agent of this chat open: closing it "
+    "ends that one too"
+)
 FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
 TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
 BEHIND = (
@@ -191,8 +199,9 @@ class Desk:
     way: dict[int, str] = field(default_factory=dict)
     # window -> its terminal's line, not yet run - whoever wrote it.
     typed: dict[int, Line] = field(default_factory=dict)
-    # conversation id -> the processes computer_open started for it (id, when it started).
-    opened: dict[str, set[tuple[int, int]]] = field(default_factory=dict)
+    # conversation id -> the processes computer_open started for it (id, when it started), each
+    # with the name of what was opened.
+    opened: dict[str, dict[tuple[int, int], str]] = field(default_factory=dict)
     # conversation id -> the commands and CLIs started for it (`host.STARTED`).
     started: dict[str, list[asyncio.subprocess.Process]] = field(default_factory=dict)
     ending: set[asyncio.Task] = field(default_factory=set)
@@ -1030,8 +1039,19 @@ class ComputerMixin:
 
     def _opened_here(self: "AgentRunner", ctx: Ctx, one: base.Target) -> bool:
         """Whether a computer_open of this chat started the program."""
-        mine = self._desk.opened.get(ctx.cid, set())
+        mine = self._desk.opened.get(ctx.cid, {})
         return any((pid, started) in mine for pid, started in one.line)
+
+    def _consoles_of(self: "AgentRunner", ctx: Ctx, one: base.Target) -> list[Shown]:
+        """What the judge is told of a terminal's window that would be closed: whose consoles KOLONİ
+        sees in it. A fact, no leave: whether it sees each tab is not measured."""
+        if not one.consoles:
+            return []
+        mine = self._desk.opened.get(ctx.cid, {})
+        names = [mine.get((pid, started)) for pid, started in one.consoles]
+        if None in names:
+            return [("button", CONSOLES_OTHER)]
+        return [context_fact("button", CONSOLES, names=[*dict.fromkeys(filter(None, names))])]
 
     async def _let(
         self: "AgentRunner",
@@ -1063,7 +1083,8 @@ class ComputerMixin:
             return line
         ours = self._opened_here(ctx, one)
         # (closed by who opened it, as `stop_command` is: a program asks first what it would lose)
-        closes = ours and op == "window" and step.get("action") == "close"
+        closing = op == "window" and step.get("action") == "close"
+        closes = ours and closing
         weighed = None if closes else base.weighs(op, step, one)
         self._words_heard(ctx)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
@@ -1077,14 +1098,18 @@ class ComputerMixin:
         if place and await self._program_free(ctx, call_id, does, one, place, facts):
             allowed.add(one.path)
             return line
-        if not known:
+        told = self._consoles_of(ctx, one) if closing else []
+        # (all in a terminal's window is the agents': "the user's own" beside it misled the judge)
+        if not known and told in ([], [("button", CONSOLES_OTHER)]):
             facts.append(("program", WHOLE_SCREEN) if one.path == SCREEN else self._whose(ctx, one))
         if weighed is not None:
             facts.append(context_fact("button", ACT, weighed, [one.program]))
+        facts += told
         if op == "keys" and not one.front:
             facts.append(("button", BEHIND))
         await self._screen_judged(ctx, call_id, does, one, facts)
-        allowed.add(one.path)
+        if not closing:  # (a yes to one window's close is none to work in the program's others)
+            allowed.add(one.path)
         return line
 
     def _words_heard(self: "AgentRunner", ctx: Ctx) -> None:
@@ -1309,7 +1334,7 @@ class ComputerMixin:
             )
             if said["process"]:
                 pid, started = said["process"]
-                self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
+                self._desk.opened.setdefault(ctx.cid, {})[pid, started] = name
             for one in said["windows"]:
                 self._settled(ctx, _target(one), let.get("work"))
             told = held_to + self._idle_said(ctx, said, always=True)

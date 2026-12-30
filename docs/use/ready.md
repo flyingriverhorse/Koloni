@@ -118,7 +118,7 @@ answered".
 
     - A card titled **Allow this?** is KOLONİ's own: it says **KOLONİ asks**. Its **Deny** is shown as **Reject**.
     - "Wanted to ask: … · not asked" in the chat is a question KOLONİ did not put to you, because your message was waiting or the
-      question offered **Take in**. Open the row for why.
+      question started with "Ready for you", the words of KOLONİ's own card. Open the row for why.
 
 ### A secret { #a-secret }
 

@@ -101,7 +101,6 @@ from app.agent.context_mixin import TEAM_PROMPT as TEAM_PROMPT
 from app.agent.context_mixin import TRUST_RECORD as TRUST_RECORD
 from app.agent.context_mixin import ContextMixin
 from app.agent.context_mixin import _taken_from as _taken_from
-from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
     ASKED_OUTSIDE,
