@@ -277,6 +277,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows the steps of a job and tells the Orchestrator how many are done and which went back to waiting |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
+| **start_plan** | Starts the work of a plan that waits, where [your message approves it](../use/plan-first.md#approve-in-words). Only there with Plan first on |
 | **try_ways** * | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |

@@ -2,13 +2,15 @@
 agree_first tool of the Orchestrator at its own work. The model reads what the user wants, in any
 language; its plan - a design, where the chat has Spec and plan on - then waits on the card a plan
 turn's does (`Run.plan`), or the chat's Spec and plan goes on (`Conversation.plan_first`). It turns
-nothing off: that is the user's. And which model writes a plan turn's plan (`_lead_model`)."""
+nothing off: that is the user's. And their yes in words to a plan turn's plan (start_plan), and
+which model writes that plan (`_lead_model`)."""
 
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
+from fastapi import HTTPException
 from sqlalchemy import literal_column, select
 
 from app.agent import asks_open, candidates_plans, plan_document
@@ -16,9 +18,11 @@ from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
+from app.api.usage import over_budget
 from app.db.models import Agent, Conversation, FileChange, Message, Provider, Run
 from app.llm.limits import ACCOUNT_LIMITS
 from app.llm.providers import mode_of, window_said
+from app.shapes.schemas import PlanApproveIn
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name, title_of, tools_off
 from app.teams.team import Would, quoted, would_run
@@ -28,8 +32,7 @@ from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, PLAN_SHAPE, T
 if TYPE_CHECKING:
     from app.agent import AgentRunner, _LeadTurn
 
-# What a plan turn's Orchestrator is told. Its last part: measured 28 Dec 2026 with haiku and
-# gpt-6-luna, which took "make it ten" for the word to begin, and could write nothing.
+# What a plan turn's Orchestrator is told.
 PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
     "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
@@ -38,12 +41,13 @@ PLAN_TURN = (
     f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
     f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
     "which role does which part, cases, checks, risks. The page folds that part away. The work "
-    "itself starts in a later turn, once the user has pressed Approve on the plan's card. No "
-    "message approves it: none is their word to begin now, and you need no tool that writes. Where "
-    "a plan of yours waits already, what they write is about that plan. If it changes what will be "
-    "done, also by one word, answer with the whole plan anew, that change in it, and its "
-    f"`{DETAILS}`. If it changes nothing (a question, a word sent by mistake), answer only that, "
-    f"with no `{DETAILS}` line: the plan that waits stays on its card."
+    "itself starts in a later turn, once the user approves the plan. Where a plan of yours waits "
+    "already, what they write is about that plan. If they approve it, call start_plan and end your "
+    'answer; where their yes changes it too ("leave the last step out, then go ahead"), send the '
+    "whole changed plan with the call. Where you have no start_plan, say that Approve on its card "
+    "starts it. If they change it without a yes, answer with the whole plan anew, that change in "
+    f"it, and its `{DETAILS}`. If they do neither (a question, a word sent by mistake), answer "
+    f"only that, with no `{DETAILS}` line: the plan that waits stays on its card."
 )
 PLAN_MOST = 20_000  # characters
 CHATS_OWN = "this chat's own model"  # (where a plan is written with no strongest model to be had)
@@ -72,6 +76,26 @@ NOT_ASKED = (
     "{tool} is not for this answer: it is for the user's own message, and they wrote none now. Go "
     "on without it."
 )
+# start_plan, answered. STARTED_BY: KOLONİ's line in the chat, over the work.
+STARTED = (
+    "The plan is approved, and its work starts as a new answer once this one ends. End your answer "
+    "now, in one short sentence: change nothing."
+)
+STARTED_BY = (
+    "The Orchestrator took your message {words} as your yes to the {what}, so its work starts. If "
+    "you did not mean that, press Stop."
+)
+STARTED_ALREADY = (
+    "refused: the work of this plan starts once this answer ends. End your answer now."
+)
+NOT_STARTED = (
+    "not started: {why}. Nothing is lost: tell the user so in a sentence. Where the plan still "
+    "waits, Approve on its card starts it."
+)
+WORDS_MOST = 200  # (characters of their message in that line)
+NONE_WAITS = "no plan of yours waits: the user decided on it on its card, or wrote again since"
+NOT_SEEN = "the user wrote this message before your plan was on its card"
+OVER = "KOLONİ is {over}, and going on over it is asked only as they press Approve"
 # Said to the chat's next answer, as the user's own decision (`_plans_refused`).
 TURNED_DOWN = "The user turned down the {what} you put on its card{why}"
 TURNED_DOWN_TOO = "The user turned down an earlier {what} of yours too{why}"
@@ -107,8 +131,8 @@ def _own(would: Would) -> str:
 
 
 class PlanningMixin:
-    """The agree_first tool of `AgentRunner`, what holds an answer whose plan waits, and a plan
-    turn's model."""
+    """The agree_first and start_plan tools of `AgentRunner`, what holds an answer whose plan
+    waits, and a plan turn's model."""
 
     def _planning_init(self: "AgentRunner") -> None:
         """`_lead_tools_init`'s part."""
@@ -137,6 +161,84 @@ class PlanningMixin:
         plan is on, and this is no approved work's answer."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
         return on and self._agree_open(session, ctx) and not plan_work(session, ctx.run_id)
+
+    @staticmethod
+    def _plan_before(session, run: Run) -> Run | None:
+        """The chat's newest turn but `run`, of its topic, where its plan waits on the card."""
+        before = session.scalar(
+            select(Run)
+            .where(Run.conversation_id == run.conversation_id, Run.id != run.id)
+            .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+            .limit(1)
+        )
+        waits = before and before.topic_id == run.topic_id and before.plan
+        return before if waits and before.plan["status"] == "proposed" else None
+
+    @staticmethod
+    def _plan_moved(before: Run, run: Run, **more) -> None:
+        """The plan that waited on `before` is `run`'s. `of`: the turn that wrote it, whose request
+        it is for (`api.runs.start_work`)."""
+        plan = before.plan or {}
+        run.plan, before.plan = {**plan, "of": plan.get("of") or before.id, **more}, None
+
+    def _users_plan_turn(self: "AgentRunner", session, ctx: Ctx) -> Run | None:
+        """The turn, where it is a plan turn that answers the user's own message, for the
+        Orchestrator alone: never one that a report, a click, a task or a trigger started, nor one
+        whose candidates write plans."""
+        run = session.get_one(Run, ctx.run_id)
+        others = run.woken or run.users_click or run.task_id or run.unattended
+        own = self._plans(ctx) and run.by_user and not others
+        return run if own and not candidates_plans.of(self, run.id) else None
+
+    def _start_open(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether start_plan is offered: a plan waits for the user's word in their own plan turn
+        - and on after it was started, the tools being the same all through a turn."""
+        with self._factory() as session:
+            run = self._users_plan_turn(session, ctx)
+            return bool(run and (run.plan or self._plan_before(session, run)))
+
+    async def _start_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The start_plan tool: the user's message approves the plan that waits - so the model reads
+        it - and KOLONİ does what the card's Approve does (`api.runs.approved`), with `plan` as its
+        edit. Only a plan that was on its card before they wrote, and once: of this and a click the
+        first counts. Over a budget the card asks, so only the card starts it. The chat says which
+        message it was (`STARTED_BY`), and so does the plan's record (`by_message`)."""
+        from app.api.runs import approved, typed_of  # (it imports this package)
+
+        plan = args.get("plan")
+        if plan is not None and (not isinstance(plan, str) or len(plan) > 2 * PLAN_MOST):
+            raise ToolError(f"plan: the whole plan anew, at most {2 * PLAN_MOST} characters")
+        with self._factory() as session:
+            if (run := self._users_plan_turn(session, ctx)) is None:
+                raise ToolError(NOT_ASKED.format(tool="start_plan"))
+
+            def put() -> None:
+                if run.plan:
+                    raise ToolError(STARTED_ALREADY)
+                before = self._plan_before(session, run)
+                if before is None:
+                    raise ToolError(NOT_STARTED.format(why=NONE_WAITS))
+                wrote = session.get(Run, (before.plan or {}).get("of") or before.id)
+                said = session.scalars(
+                    select(Message)
+                    .where(Message.run_id == run.id, Message.role == "user")
+                    .order_by(Message.created_at, literal_column("messages.rowid"))
+                    .limit(1)
+                ).one()
+                if not wrote or not wrote.ended_at or said.created_at < wrote.ended_at:
+                    raise ToolError(NOT_STARTED.format(why=NOT_SEEN))
+                self._plan_moved(before, run, by_message=said.id)
+
+            if over := over_budget(session, session.get_one(Conversation, ctx.cid)):
+                raise ToolError(NOT_STARTED.format(why=OVER.format(over=over)))
+            try:
+                work = await approved(self, session, run.id, PlanApproveIn(text=plan), put)
+            except HTTPException as no:
+                raise ToolError(NOT_STARTED.format(why=no.detail)) from None
+            words = quoted(" ".join(typed_of(session, run.id).split())[:WORDS_MOST])
+            what = "design" if (run.plan or {}).get("design") else "plan"
+        self._koloni_line(ctx.cid, work, STARTED_BY.format(words=words, what=what))
+        return STARTED
 
     def _by_words(self: "AgentRunner", session, ctx: Ctx) -> bool:
         """Whether agree_first and try_ways, and when to call them, are told in this answer: the
@@ -327,21 +429,13 @@ class PlanningMixin:
         """The plan that waited when the user wrote again goes on waiting, on this answer's card,
         where the answer is neither work nor another plan: seen live (28 Dec 2026), half a sentence
         sent by mistake was answered "Go on, I'm listening", that stood as the plan to approve, and
-        the plan itself could only be rejected. `of`: the turn that wrote it, whose request it is
-        for (`api.runs.start_work`)."""
+        the plan itself could only be rejected."""
         with self._factory() as session:
             run = session.get(Run, run_id)
-            before = run and session.scalar(
-                select(Run)
-                .where(Run.conversation_id == run.conversation_id, Run.id != run_id)
-                .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
-                .limit(1)
-            )
-            if not run or not before or before.topic_id != run.topic_id:
+            before = run and self._plan_before(session, run)
+            if not run or not before:
                 return
-            plan = before.plan
-            if not plan or plan["status"] != "proposed":
-                return
+            plan = before.plan or {}
             if run.plan and (
                 not run.plan_turn
                 or plan_document.is_plan(run.plan["text"])
@@ -352,7 +446,7 @@ class PlanningMixin:
             opened = select(Agent.id).where(Agent.run_id == run_id, Agent.depth > 0)
             if session.scalar(changed.limit(1)) or session.scalar(opened.limit(1)):
                 return
-            run.plan, before.plan = {**plan, "of": plan.get("of") or before.id}, None
+            self._plan_moved(before, run)
             session.commit()
             for one in (before, run):
                 self.bus.emit(one.conversation_id, one.id, "run.updated", run_out(one))

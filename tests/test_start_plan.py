@@ -1,0 +1,325 @@
+"""The user's yes in words to a plan that waits, with Plan first on (K313): the Orchestrator reads it
+and calls start_plan, and KOLONİ does what the card's Approve does. Seen live: "Yes, but take the
+double-click start out. Then go ahead." only made the plan anew, and "Go ahead." was told to press
+Approve. Whether a message is a yes is the model's to judge; the limits are held here."""
+
+import threading
+from types import SimpleNamespace
+
+import pytest
+
+from app.agent import plan_document
+from app.agent.planning_mixin import (
+    NONE_WAITS,
+    NOT_ASKED,
+    NOT_SEEN,
+    PLAN_TURN,
+    STARTED,
+    STARTED_ALREADY,
+    STARTED_BY,
+)
+from app.db.models import Message, Run
+from tests.conftest import Gate, scaled
+from tests.fakes import ScriptedModel
+from tests.test_agree_first import said_by
+from tests.test_budget import over
+from tests.test_chat_flow import text
+from tests.test_loaded_first import listed  # noqa: F401  (a fixture)
+from tests.test_plain_chat_scenarios import OWN, say
+from tests.test_plan_document import approve, documents, lines_of
+from tests.test_plan_list import SIX, calling
+from tests.test_plan_waits import plans
+from tests.test_session_resume import (
+    EVERY,
+    chat,  # noqa: F401  (a fixture)
+    native,  # noqa: F401  (a fixture)
+    users_home,  # noqa: F401  (a fixture)
+)
+from tests.test_spawn import begin, call, step
+from tests.test_spec_and_plan import switch
+from tests.test_team import team  # noqa: F401  (a fixture)
+
+PLAN = "The shop exports.\n\n1. Add the export\n2. Start it by a double click\n3. Test it"
+SMALLER = "The shop exports.\n\n1. Add the export\n2. Test it\n\n## Details\n\nexport.py"
+YES = "Yes, but take the double-click start out. Then go ahead."
+
+
+def start(**args):
+    return step(call("start_plan", args, "s"))
+
+
+def first_plan(make_client, wait_run, project_dir, *then, plan=PLAN):
+    """A chat on Plan first whose plan waits on its card: what `then` answers comes after."""
+    client, model = make_client({"Lead": [text(plan), *then]})
+    cid, first = begin(client, project_dir, content="add an export", plan_first="plan")
+    wait_run(client, cid, first)
+    return client, model, cid, first
+
+
+def offered(model, at):
+    return "start_plan" in {one["function"]["name"] for one in model.tool_args[at]}
+
+
+def started(snap):
+    return [one for one in snap["runs"] if not one["plan_turn"]]
+
+
+def answered(client, wait_run, cid, words):
+    """The user's next message, answered - and the work it started, if any."""
+    wait_run(client, cid, say(client, cid, words))
+    last = client.get(f"/api/conversations/{cid}").json()["runs"][-1]["id"]
+    return wait_run(client, cid, last)
+
+
+@pytest.mark.parametrize("args", [{}, {"plan": SMALLER}], ids=["a yes", "a yes with a change"])
+def test_a_yes_in_words_does_what_the_button_does(make_client, wait_run, project_dir, args):
+    write = step(call("write_file", {"path": "made.txt", "content": "x"}, "w"))
+    then = [start(**args), text("It starts."), write, text("Exported.")]
+    client, model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
+    snap = answered(client, wait_run, cid, YES)
+    assert said_by(snap, "start_plan") == [("succeeded", STARTED)]
+    (_old, yes, work), wanted = snap["runs"], args.get("plan", PLAN)
+    old, kept, none = plans(client, cid)
+    assert (old, none) == (None, None)  # (its plan is the answer's whose message approved it)
+    assert (kept["status"], kept["text"], kept["proposed"]) == ("approved", wanted, PLAN)
+    assert kept["of"] == first and yes["plan"]["status"] == "approved"
+    asked = next(one for one in snap["messages"] if one["run_id"] == yes["id"])
+    assert (kept["by_message"], asked["content"]) == (asked["id"], YES)
+    # The work: a turn of its own, once that answer is over, that carries the plan and may write.
+    assert work["status"] == "completed" and (project_dir / "made.txt").exists()
+    assert (work["plan_turn"], work["by_user"]) == (False, False)
+    with client.app.state.session_factory() as session:
+        told = session.query(Message).filter_by(run_id=work["id"], role="user").one()
+        assert told.content.endswith(wanted) and told.typed == "add an export"
+    # Its document, its steps and KOLONİ's line, with the user's own words.
+    ((name, document),) = documents(project_dir).items()
+    assert name.startswith("plans/") and "1. Add the export" in document
+    assert ("double click" in document) is not bool(args)
+    line = STARTED_BY.format(words=f'"{YES}"', what="plan")
+    assert line in lines_of(snap)
+    # Offered only to that answer, all through it: not to the first, which had no plan yet.
+    assert [offered(model, at) for at in range(5)] == [False, True, True, False, False]
+    assert PLAN_TURN in model.calls[1][0]["content"]
+
+
+@pytest.mark.parametrize("answer", [SMALLER, "Two days, I think."], ids=["a change", "a question"])
+def test_without_a_yes_it_stays_as_it_was(make_client, wait_run, project_dir, answer):
+    client, model, cid, first = first_plan(make_client, wait_run, project_dir, text(answer))
+    snap = answered(client, wait_run, cid, "how long will it take?")
+    assert started(snap) == [] and offered(model, 1)
+    old, now = plans(client, cid)
+    assert now["status"] == "proposed" and "by_message" not in now
+    wanted = (None, PLAN, first) if answer != SMALLER else (old, SMALLER, None)
+    assert (old, now["text"], now.get("of")) == wanted
+    assert approve(client, snap["runs"][-1]["id"]) and documents(project_dir)
+
+
+def test_a_plan_that_went_on_waiting_past_a_question_starts_too(make_client, wait_run, project_dir):
+    then = [text("Two days."), start(), text("It starts."), text("Exported.")]
+    client, _model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
+    answered(client, wait_run, cid, "how long will it take?")
+    snap = answered(client, wait_run, cid, "go ahead")
+    assert len(started(snap)) == 1 and plans(client, cid)[2]["of"] == first
+
+
+def test_a_yes_written_before_the_plan_was_on_its_card_starts_nothing(
+    make_client, wait_run, project_dir
+):
+    gate = Gate()
+    client, _model = make_client({"Lead": [gate.step(text(PLAN)), start(), text("Look first.")]})
+    cid, first = begin(client, project_dir, content="add an export", plan_first="plan")
+    gate.wait_partial()
+    early = say(client, cid, "go ahead")
+    gate.release()
+    wait_run(client, cid, first)
+    snap = wait_run(client, cid, early)
+    ((status, why),) = said_by(snap, "start_plan")
+    assert status == "failed" and NOT_SEEN in why and started(snap) == []
+    assert plans(client, cid)[-1]["status"] == "proposed" and documents(project_dir) == {}
+
+
+def test_it_starts_once(make_client, wait_run, project_dir):
+    twice = step(call("start_plan", {}, "a"), call("start_plan", {"plan": SMALLER}, "b"))
+    then = [twice, start(), text("It starts."), text("Exported.")]
+    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    snap = answered(client, wait_run, cid, "go ahead")
+    done, *again = said_by(snap, "start_plan")
+    assert done[0] == "succeeded" and len(again) == 2
+    assert all(one == "failed" and STARTED_ALREADY in why for one, why in again)
+    assert len(started(snap)) == 1 and len(documents(project_dir)) == 1
+
+
+def test_with_no_plan_waiting_there_is_nothing_to_start(make_client, wait_run, project_dir):
+    client, model = make_client({"Lead": [start(), text(PLAN)]})
+    cid, first = begin(client, project_dir, content="add an export", plan_first="plan")
+    snap = wait_run(client, cid, first)
+    ((status, why),) = said_by(snap, "start_plan")
+    assert status == "failed" and NONE_WAITS in why and not offered(model, 0)
+    assert plans(client, cid)[0]["status"] == "proposed" and started(snap) == []
+
+
+def test_rejected_on_the_card_meanwhile_the_click_stands(make_client, wait_run, project_dir):
+    gate = Gate()
+    then = [gate.step(start()), text("You turned it down.")]
+    client, _model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead")
+    gate.wait_partial()
+    no = client.post(f"/api/runs/{first}/plan/reject", json={}, headers=OWN)
+    assert no.status_code == 200, no.text
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    ((status, why),) = said_by(snap, "start_plan")
+    assert status == "failed" and NONE_WAITS in why and started(snap) == []
+    assert plans(client, cid)[0]["status"] == "rejected"
+
+
+def test_a_click_as_the_document_is_written_wins_and_none_stays(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """The one moment between the tool's look and its commit."""
+    writing, go = threading.Event(), threading.Event()
+    real = plan_document.written
+
+    def written(*args):
+        done = real(*args)
+        writing.set()
+        assert go.wait(scaled(10))
+        return done
+
+    monkeypatch.setattr(plan_document, "written", written)
+    then = [start(), text("You turned it down.")]
+    client, _model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead")
+    assert writing.wait(scaled(10))
+    # (Approve is held back as ever while a later answer is at work; Reject is not.)
+    yes = client.post(f"/api/runs/{first}/plan/approve", json={}, headers=OWN)
+    no = client.post(f"/api/runs/{first}/plan/reject", json={}, headers=OWN)
+    go.set()
+    assert (yes.status_code, no.status_code) == (409, 200)
+    snap = wait_run(client, cid, run_id)
+    ((status, why),) = said_by(snap, "start_plan")
+    assert status == "failed" and NONE_WAITS in why
+    assert started(snap) == [] and documents(project_dir) == {}
+
+
+def test_after_the_word_the_card_has_nothing_to_decide(make_client, wait_run, project_dir):
+    gate = Gate()
+    then = [start(), gate.step(text("It starts.")), text("Exported.")]
+    client, _model, cid, first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead")
+    gate.wait_partial()
+    for one in (first, run_id):
+        for decided in ("approve", "reject"):
+            late = client.post(f"/api/runs/{one}/plan/{decided}", json={}, headers=OWN)
+            assert late.status_code == 409, (one == first, decided)
+    gate.release()
+    wait_run(client, cid, run_id)
+    assert len(client.get(f"/api/conversations/{cid}").json()["runs"]) == 3
+
+
+@pytest.mark.parametrize("how", ["its own", "everything"])
+def test_stop_on_that_answer_stops_the_work_it_started(make_client, wait_run, project_dir, how):
+    gate = Gate()
+    then = [start(), gate.step(text("It starts."))]
+    client, _model, cid, _first = first_plan(make_client, wait_run, project_dir, *then)
+    run_id = say(client, cid, "go ahead?")
+    gate.wait_partial()
+    url = f"/api/runs/{run_id}/cancel" if how == "its own" else "/api/hold"
+    assert client.post(url, headers=OWN).status_code in (200, 202)
+    wait_run(client, cid, run_id)
+    (work,) = started(client.get(f"/api/conversations/{cid}").json())
+    assert (work["status"], work["started_at"]) == ("cancelled", None)
+
+
+def test_over_the_budget_the_card_asks_so_it_starts_nothing(make_client, wait_run, project_dir):
+    lead = [text(PLAN, 1, 1), start(), text("Press Approve.", 1, 1), text("done", 1, 1)]
+    client, _pid, cid, _run = over(make_client, wait_run, project_dir, lead)
+    assert switch(client, cid, "plan").status_code == 200
+    for words in ("add an export", "go ahead"):
+        sent = {"content": words, "over_budget": True}  # (their word for this message alone)
+        posted = client.post(f"/api/conversations/{cid}/messages", json=sent, headers=OWN)
+        snap = wait_run(client, cid, posted.json()["run"]["id"])
+    ((status, why),) = said_by(snap, "start_plan")
+    assert status == "failed" and "month's budget" in why and "Approve on its card" in why
+    assert plans(client, cid)[-1]["status"] == "proposed" and len(snap["runs"]) == 3
+    refused = client.post(f"/api/runs/{snap['runs'][-1]['id']}/plan/approve", json={}, headers=OWN)
+    assert refused.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("turn", "its"),
+    [
+        ({"by_user": True, "plan_turn": True}, True),
+        ({"plan_turn": True}, False),
+        ({"by_user": True}, False),
+        ({"by_user": True, "plan_turn": True, "woken": True}, False),
+        ({"by_user": True, "plan_turn": True, "users_click": True}, False),
+        ({"by_user": True, "plan_turn": True, "task_id": "t"}, False),
+        ({"by_user": True, "plan_turn": True, "unattended": True}, False),
+    ],
+    ids=lambda one: " ".join(one) if isinstance(one, dict) else "",
+)
+def test_only_an_answer_to_the_users_own_message_may(make_client, wait_run, project_dir, turn, its):
+    """Whatever it was offered - and never a sub-agent, an answer to one or a discussion."""
+    client, _model, cid, first = first_plan(make_client, wait_run, project_dir)
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        topic = session.get_one(Run, first).topic_id
+        run = Run(conversation_id=cid, topic_id=topic, status="completed", **turn)
+        session.add(run)
+        session.commit()
+        lead = {"run_id": run.id, "cid": cid, "root": "/p", "answering": False, "discussion": None}
+        ctx = SimpleNamespace(**lead, depth=0)
+        assert runner._start_open(ctx) is its
+        others = [{"depth": 1}, {"depth": 0, "answering": True}, {"depth": 0, "discussion": "d"}]
+        for other in others:
+            assert runner._start_open(SimpleNamespace(**{**lead, **other})) is False
+        if not its:
+            tool = runner._start_plan(ctx, {})
+            with pytest.raises(Exception, match=NOT_ASKED.format(tool="start_plan")[:40]):
+                tool.send(None)
+
+
+@EVERY
+@pytest.mark.parametrize("native", [True, False])
+def test_whatever_cli_plans_it_can_start_the_plan(
+    chat,  # noqa: F811
+    listed,  # noqa: F811
+    kind,
+    native,  # noqa: F811
+    wait_run,
+):
+    if (kind, native) == ("codex", True):
+        pytest.skip("it plans a step at a time, as an API model does: the test below")
+    assert switch(chat.client, chat.cid, "plan").status_code == 200
+    chat.stand.plan([{"say": SIX}])
+    chat("do six things")
+    calls = (kind, native) != ("claude", True)  # (that stand-in makes no call to KOLONİ's server)
+    chat.stand.plan([*([calling(kind, "start_plan")] if calls else []), {"say": "It starts."}])
+    del listed[:]
+    snap = chat("go ahead") if not calls else None
+    if snap is None:
+        run_id = say(chat.client, chat.cid, "go ahead")
+        snap = wait_run(chat.client, chat.cid, run_id, 30.0)
+        assert said_by(snap, "start_plan") == [("succeeded", STARTED)]
+        work = snap["runs"][-1]["id"]
+        assert work != run_id
+        snap = wait_run(chat.client, chat.cid, work, 30.0)
+        assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    given = [{one["function"]["name"] for one in tools} for _answer, tools in listed]
+    assert given and "start_plan" in given[0]
+
+
+def test_codex_native_which_plans_a_step_at_a_time_is_offered_it(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, _default, _fast = team([])
+    codex = team.providers["Codex"]["id"]
+    talker = ScriptedModel([text(PLAN), start(), text("It starts.")], model_id="codex-talk")
+    team.stubs["Codex"].talker = lambda: talker
+    cid, first = begin(client, project_dir, "full_auto", plan_first=True, provider_id=codex)
+    wait_run(client, cid, first)
+    snap = wait_run(client, cid, say(client, cid, "go ahead"))
+    assert said_by(snap, "start_plan") == [("succeeded", STARTED)], offered(talker, 1)

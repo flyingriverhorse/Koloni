@@ -3,13 +3,14 @@ approving or rejecting its plan, and what it spent."""
 
 import asyncio
 import contextlib
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app.agent import TERMINAL, plan_document
+from app.agent import TERMINAL, AgentRunner, plan_document
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
 from app.agent.words import approved_work
@@ -45,8 +46,14 @@ async def cancel_run(run_id: str, request: Request, session: Session = Depends(g
 
 
 def stop(session: Session, request: Request, run: Run) -> None:
-    """The user's Stop on a turn that has not ended (also Stop everything's, `app.api.hold`)."""
+    """The user's Stop on a turn that has not ended (also Stop everything's, `app.api.hold`) - with
+    the work its start_plan queued behind it, which its end would start."""
     runner = request.app.state.runner
+    if (run.plan or {}).get("by_message"):
+        queued = select(Run).where(Run.users_click, Run.status == "queued")
+        work = session.scalar(queued.where(Run.conversation_id == run.conversation_id).limit(1))
+        if work is not None:
+            stop(session, request, work)
     if run.status != "queued" and runner.cancel(run.id):
         return
     # Never started, or its task is gone (the server restarted): settle it here.
@@ -146,7 +153,7 @@ def later_turn(session: Session, run: Run) -> bool:
 
 
 def start_work(session: Session, run: Run, plan: str, document: str | None) -> tuple[Run, Message]:
-    """An approved plan's work (`approve_plan`): `run`'s plan approved as `plan`, and the work in a
+    """An approved plan's work (`approved`): `run`'s plan approved as `plan`, and the work in a
     new turn of the same topic that carries it, with its `document`'s full path - running, or
     queued behind a turn not over. Not committed."""
     proposed = run.plan or {}
@@ -203,11 +210,25 @@ def _may_approve(session: Session, run_id: str, body: PlanApproveIn) -> tuple[Ru
 async def approve_plan(
     run_id: str, body: PlanApproveIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The plan, as it was or as the user edited it, is approved: it is kept as a document of the
-    project (`plan_document`), and the work starts in a new turn of the same topic that carries
-    it, with the conversation's own model and tools."""
+    """The plan, as it was or as the user edited it, is approved (`approved`)."""
+    return {"run_id": await approved(request.app.state.runner, session, run_id, body)}
+
+
+async def approved(
+    runner: AgentRunner,
+    session: Session,
+    run_id: str,
+    body: PlanApproveIn,
+    put: Callable[[], None] = lambda: None,
+) -> str:
+    """The plan of `run_id` is approved, by its card's button or by the user's message
+    (`PlanningMixin._start_plan`): it is kept as a document of the project (`plan_document`), and
+    the work starts in a new turn of the same topic that carries it, with the conversation's own
+    model and tools. The work's id; HTTPException where it may not be. `put`: called before each
+    look at whether it may - the message's plan, moved onto its answer in the same commit."""
+    put()
     run, conversation = _may_approve(session, run_id, body)
-    runner, proposed = request.app.state.runner, run.plan or {}  # (never empty: `_proposed`)
+    proposed = run.plan or {}  # (never empty: `_proposed`)
     plan = (body.text or "").strip() or proposed["text"]
     project = project_of(session, conversation)
     path, line, root = None, None, project.root_path if project else ""
@@ -220,6 +241,7 @@ async def approve_plan(
         )
     try:
         if root:  # (a second click, a Reject or a message may have come meanwhile)
+            put()
             run, conversation = _may_approve(session, run_id, body)
         document = str(Path(root) / path) if path else None
         work, message = start_work(session, run, plan, document)
@@ -229,7 +251,7 @@ async def approve_plan(
             with contextlib.suppress(Refused, OSError):
                 await asyncio.to_thread(plan_document.take_back, root, path)
         raise
-    bus = request.app.state.bus
+    bus = runner.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     bus.emit(run.conversation_id, work.id, "run.started", run_out(work))
     bus.emit(run.conversation_id, work.id, "message.created", message_out(message))
@@ -238,7 +260,7 @@ async def approve_plan(
         runner._koloni_line(run.conversation_id, work.id, line)
     if work.status == "running":
         runner.start(work.id)
-    return {"run_id": work.id}
+    return work.id
 
 
 @router.post("/{run_id}/plan/reject", dependencies=[Depends(require_own_origin)])

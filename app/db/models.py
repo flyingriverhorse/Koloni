@@ -237,7 +237,8 @@ class Run(Base):
     # A plan turn: set from the conversation's plan_first ("plan") as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}, and
-    # `decided_at` once turned down, `proposed` (its text as the card had it) once approved.
+    # `decided_at` once turned down, `proposed` (its text as the card had it) once approved, and
+    # `by_message` (the message's id) where the user's words approved it, not the card's button.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The Scout's request after the turn: no longer read or written since 0.2.0 (no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
