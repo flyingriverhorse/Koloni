@@ -282,7 +282,7 @@ def native() -> None:  # noqa: C901
     expect("initialized")
     say({"method": "account/updated", "params": ACCOUNT})
     while (thread := heard()).get("method") not in ("thread/start", "thread/resume"):
-        # (its fields read off 0.179.0's own names, its answer not measured)
+        # (as measured on 0.179.0, 30 Dec 2026)
         if thread.get("method") == "experimentalFeature/list":
             on = {"name": "network_proxy", "stage": "beta", "enabled": proxy}
             listed = plan.get("proxy", {"result": {"data": [{"name": "apps"}, on]}})
@@ -337,7 +337,7 @@ def native() -> None:  # noqa: C901
         profile = {"id": its_own, "extends": rights["extends"]}
         opened = [at for at, how in rights["filesystem"].items() if how == "write"]
         sandbox |= {
-            "networkAccess": "network" in rights,  # (assumed, not measured)
+            "networkAccess": "network" in rights,  # (as measured, 30 Dec 2026)
             "writableRoots": opened,
             # (not left out where its own TMP is the folder it may write in: 3 of 3)
             "excludeTmpdirEnvVar": not set(record["temp"]) <= set(opened),

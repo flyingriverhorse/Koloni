@@ -717,6 +717,7 @@ class CodexNativeClient(CliStepClient):
     )
     # Why the run stops where a command of its own comes though it has no shell.
     no_shell_ran = codex_own.NO_SHELL_RAN
+    key_folder: Path | None = None  # the page key's (`NativeMixin`): shut to it, `codex_own.cage`
 
     @property
     def own_check(self) -> bool:
@@ -807,8 +808,7 @@ class CodexNativeClient(CliStepClient):
                     **({"home": str(self.home)} if self.home else {}),
                     "spent": totals,
                     "cli": "codex",
-                    "temp": result.session.get("temp"),  # (False: it goes on with none)
-                    "local": result.session.get("local"),  # (as `temp`: `codex_own.with_proxy`)
+                    **{one: result.session.get(one) for one in ("temp", "local")},  # (False: none)
                 },
             )
         self._drop_thread(number)
@@ -1161,7 +1161,7 @@ class CodexNativeClient(CliStepClient):
                 ) -> SessionResult:
                     before = (session or {}) if resumed else {}
                     at = None if plain or before.get("temp") is False else temp
-                    shut = shut or before.get("local") is False
+                    shut = shut or before.get("local") is False or not self.key_folder
                     line = codex_own.with_proxy(argv, at, shut)
                     its_env = env | codex_own.temp_env(at)
                     its_env |= {"COPILOT_HOME": str(home)} if home else {}
@@ -1772,7 +1772,7 @@ class CodexNativeClient(CliStepClient):
                         "cwd": str(root),
                         "approvalPolicy": asks.policy,
                         "approvalsReviewer": asks.reviewer,
-                        **codex_own.cage(asks, temp, local),
+                        **codex_own.cage(asks, temp, self.key_folder if local else None),
                         **({"model": self._model} if self._model else {}),
                     }
                     if resume is not None:

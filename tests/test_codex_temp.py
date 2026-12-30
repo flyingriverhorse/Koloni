@@ -191,12 +191,25 @@ def test_on_windows_own_sandbox_it_reaches_this_computers_servers(codex, tmp_pat
     kept = run(codex(), tmp_path, FIRST, withheld=RUNS)[0].session
     seen = codex.record()
     assert PROXY in seen["argv"] and seen["argv"][-1] == "app-server"
-    only_temp(seen)  # (the addresses with it, and no other)
+    only_temp(seen)  # (the addresses with it and no other, and the page key's folder shut)
     assert codex.starts() == 1 and kept["temp"] is True and kept["local"] is True
     run(codex(), tmp_path, SECOND, session=kept, withheld=RUNS)
     seen = codex.record()
     assert seen["thread_method"] == "thread/resume" and codex.starts() == 2
     assert PROXY in seen["argv"] and only_temp(seen)
+
+
+def test_localhost_is_never_open_without_the_page_keys_folder_shut(codex, tmp_path, windows):  # noqa: F811
+    cli = codex()
+    cli.key_folder = None
+    kept = run(cli, tmp_path, FIRST, withheld=RUNS)[0].session
+    seen = codex.record()
+    assert PROXY not in seen["argv"] and "network" not in json.dumps(seen["thread"])
+    assert codex.starts() == 1 and (kept["temp"], kept["local"]) == (True, False)
+    for shut in (None, tmp_path / "page"):
+        config = codex_own.cage(codex_own.READS, tmp_path, shut)["config"]
+        rights = config["permissions"][tmp_path.name]
+        assert ("network" in rights) == ("deny" in rights["filesystem"].values()) == bool(shut)
 
 
 @pytest.mark.parametrize("way", ["elsewhere", "their sign-in", "writes", "full", "no shell"])
@@ -244,6 +257,7 @@ def test_with_its_proxy_not_on_no_network_is_asked_for(codex, tmp_path, windows,
         {"profile": {"extends": ":workspace"}},
         {"handshake": "wider"},
         {"handshake": "refused"},
+        {"sandbox": {"networkAccess": "some"}},
     ],
     ids=lambda answer: "-".join(map(str, answer.values())),
 )
@@ -277,6 +291,8 @@ def test_a_network_is_taken_of_koloni_s_own_profile_alone_and_only_where_asked(t
     root, folder, reads = tmp_path / "project", tmp_path.resolve(), codex_own.READS
     assert codex_own.not_as_asked(told, root, (), reads, folder, True) is None
     assert codex_own.not_as_asked(told, root, (), reads, folder)
+    closed = {**told, "sandbox": {**told["sandbox"], "networkAccess": False}}
+    assert codex_own.not_as_asked(closed, root, (), reads, folder, True)  # (never answered so)
     other = {**told, "activePermissionProfile": {"id": "mine", "extends": ":read-only"}}
     assert "not KOLONİ's" in str(codex_own.not_as_asked(other, root, (), reads, folder, True))
     writes = {**told, "approvalPolicy": "on-request", "approvalsReviewer": "auto_review"}

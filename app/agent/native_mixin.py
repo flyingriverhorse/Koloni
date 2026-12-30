@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, select
 
-from app import levels
+from app import levels, page_key
 from app.agent import asks_open
 from app.agent.approvals_mixin import claude_off
 from app.agent.cards import (
@@ -522,6 +522,7 @@ class NativeMixin:
             # Code's, Copilot's and agy's are not (not measured how each reports one at work).
             most = self.commands.longest(ctx.cid)  # (a command of its own, at work longest)
             model.command_most = None if most is None else most + OVER_LONGEST
+            model.key_folder = self.settings.runtime_root / page_key.FOLDER
             usage = await model.run_native(
                 info.model_id,
                 history,

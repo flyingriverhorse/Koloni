@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm import codex_own
 from app.llm.codex_own import READ_ONLY_RUNS
 from app.main import create_app
 from tests.fakes import ScriptedModel
@@ -217,6 +218,25 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
     assert not set(pairwise(seen["argv"])) & NO_SHELL
     assert READ_ONLY_RUNS in seen["stdin"]  # (G138: it said it could run no test)
     assert Path(seen["thread"]["cwd"]).resolve() == project_dir.resolve()  # (no copy of its own)
+
+
+def test_a_codex_reviewer_that_reaches_localhost_has_the_pages_key_shut_to_it(
+    clis, wait_run, project_dir, monkeypatch
+):
+    # (its line as in a home of KOLONİ's on Windows: this computer's servers open to it, K322)
+    from app.llm.model_native import CodexNativeClient
+
+    monkeypatch.setattr(CodexNativeClient, "_server_settings", lambda _self: codex_own.MXC)
+    client, providers = clis(
+        [spawn("Reviewer", "try it", "r0"), text("done")], codex=[{"say": "tried"}]
+    )
+    on(client, providers, "Codex", "Reviewer")
+    wait_run(client, *begin(client, project_dir, mode="full_auto"))
+    seen = clis.record("Codex")
+    (profile,) = seen["thread"]["config"]["permissions"].values()
+    page = (client.app.state.settings.runtime_root / "page").resolve()
+    assert only_temp(seen) and "network" in profile
+    assert profile["filesystem"][str(page)] == "deny" and (page / "koloni.key").is_file()
 
 
 def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_judged_as_koloni_s_own(

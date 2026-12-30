@@ -70,7 +70,8 @@ WINDOWS = sys.platform == "win32"
 MXC = ("-c", "features.prefer_mxc=true")
 # Its network proxy, which alone holds a sandbox to the addresses its profile names: with a network
 # and no proxy it has the whole of it (Codex's docs). So the two are asked for together (`cage`,
-# `with_proxy`), and only once Codex says its proxy is on (`proxied`).
+# `with_proxy`), and only once Codex says its proxy is on (`proxied`); never without the page's key
+# shut to it, as KOLONİ's own page is on this computer too.
 PROXY = ("-c", "features.network_proxy=true")
 # This computer's own addresses, for a read-only one's commands to try a server on. Measured with
 # `codex sandbox` (0.179.0, 30 Dec 2026): both answer; the internet and the router do not, round
@@ -155,7 +156,8 @@ def removed(temp: Path) -> None:
 
 def with_proxy(argv: list[str], temp: Path | None, shut: bool) -> list[str]:
     """Its line with its network proxy on, where it is to reach this computer's own addresses: one
-    held by a profile (`temp`) in Windows' own sandbox, unless `shut` (refused so before)."""
+    held by a profile (`temp`) in Windows' own sandbox, unless `shut` (refused so before, or no key
+    folder of the page's to shut to it)."""
     if temp is None or shut or MXC[1] not in argv:
         return argv
     return [*argv[:-1], *PROXY, argv[-1]]
@@ -163,9 +165,9 @@ def with_proxy(argv: list[str], temp: Path | None, shut: bool) -> list[str]:
 
 def proxied(told: dict) -> bool:
     """Whether its proxy is on, by its own list of features (`experimentalFeature/list`): one that
-    does not know it, or whose administrator keeps it off, would open the whole network.
-    shortcut: that list's shape is read off 0.179.0's own names, not measured; another shape reads
-    as off, and the log says so."""
+    does not know it, or whose administrator keeps it off, would open the whole network. Measured on
+    0.179.0 (30 Dec 2026): enabled with `PROXY` on its line, not without. Another shape reads as
+    off, and the log says so."""
     listed = told.get("data")
     named = [
         one
@@ -186,15 +188,20 @@ def turn_input(text: str, pictures: list[str]) -> list[dict]:
     ]
 
 
-def cage(asked: Thread, temp: Path | None, local: bool = False) -> dict:
+def cage(asked: Thread, temp: Path | None, key_folder: Path | None = None) -> dict:
     """How `thread/start` and `thread/resume` are told its sandbox: with `temp` by a permission
     profile, read-only but for that folder and named after it (new each run, so no config.toml has
     one to add to it); never with `sandbox` beside it, which makes Codex pass it over (0.179.0).
-    `local`: with this computer's own addresses open to it (its proxy is on: `proxied`)."""
+    `key_folder`: with this computer's own addresses open to it (its proxy is on: `proxied`), and
+    that folder, which holds the page's key, shut: a script of its could act as the user with it.
+    Measured with `codex sandbox` (0.179.0, 30 Dec 2026): denied; one that is not there does no
+    harm."""
     if temp is None:
         return {"sandbox": asked.sandbox}
-    network = {"network": LOCAL} if local else {}
-    rights = {"extends": ":read-only", "filesystem": {str(temp): "write"}, **network}
+    rights: dict = {"extends": ":read-only", "filesystem": {str(temp): "write"}}
+    if key_folder:
+        rights["filesystem"][str(key_folder.resolve())] = "deny"
+        rights["network"] = LOCAL
     return {"config": {"default_permissions": temp.name, "permissions": {temp.name: rights}}}
 
 
@@ -268,8 +275,8 @@ def _not_only(temp: Path, thread: dict, sandbox: dict, local: bool) -> str | Non
     """Why a thread is not held to reading, and writing in `temp` alone. Its sandbox calls itself
     "workspaceWrite" then, as one with the whole project open does: its profile tells them apart
     (measured on 0.179.0, 26 Dec 2026). `local`: that profile opens this computer's own addresses,
-    so it may say it has a network (shortcut: what it says then is not measured, and names no
-    address; hold it to more once it is)."""
+    and its sandbox says it has a network then, and only then (30 Dec 2026). It names neither them
+    nor the folder shut to it: they rest on the profile being KOLONİ's."""
     profile = _dict(thread.get("activePermissionProfile"))
     if (profile.get("id"), profile.get("extends")) != (temp.name, ":read-only"):
         return f"its permission profile would be {json.dumps(profile or None)}, not KOLONİ's"
@@ -279,7 +286,7 @@ def _not_only(temp: Path, thread: dict, sandbox: dict, local: bool) -> str | Non
         roots = set()
     # (`excludeTmpdirEnvVar` may be false: its own TMP is that folder and nothing else, `temp_env`)
     held = sandbox.get("type") == "workspaceWrite" and sandbox.get("excludeSlashTmp") is True
-    if held and roots == {_spelt(temp)} and (local or not sandbox.get("networkAccess")):
+    if held and roots == {_spelt(temp)} and (sandbox.get("networkAccess") or False) is local:
         return None
     return f"its sandbox would be {json.dumps(sandbox)}"
 

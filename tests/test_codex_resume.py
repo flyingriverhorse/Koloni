@@ -77,9 +77,11 @@ def codex(tmp_path):
             ),
             encoding="utf-8",
         )
-        return CodexNativeClient(
+        cli = CodexNativeClient(
             None, None, timeout=30, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)}, home=home
         )
+        cli.key_folder = runtime / "page"  # (as `NativeMixin` says it)
+        return cli
 
     make.home, make.runtime = own, runtime
     make.record = lambda: read_record(record)
