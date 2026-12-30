@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent.risk_judge_mixin import _agents, _named_file, _no_local_code
+from app.agent.line_files import _agents, _named_file, _no_local_code
 from app.db.models import Agent, Conversation, FileChange, Project
 from app.db.models import Run as RunRow
 from app.db.session import make_engine, make_session_factory
@@ -266,3 +266,50 @@ def test_the_lines_that_run_none_of_the_folders_code(project, line, none):
     (root / "cfg").write_text("x\n", encoding="utf-8")
     (root / "hooks").mkdir()
     assert _no_local_code(root, line, ".") is none
+
+
+@pytest.mark.parametrize(
+    "line, names",
+    [
+        # (which runs hangs on the shell: PowerShell, cmd and sh each look in another order)
+        (".\\y", ["y.cmd", "y.bat"]),
+        (".\\y", ["y.cmd", "y.exe"]),
+        (".\\y", ["y.ps1", "y.com"]),
+        ("cmd /c .\\y", ["y.cmd", "y.bat"]),
+        ("python -m m", ["m.py", "m/__main__.py"]),
+        ("python -m m", ["m.py", "m/__init__.py"]),
+        ("python -m m", ["m.py", "m.pyd"]),
+        ("python -m m", ["m.py", "m.cp312-win_amd64.pyd"]),
+        ("python -m m", ["m.py", "m.abi3.so"]),
+        ("python -m m", ["m.pyd"]),
+        ("node y", ["y.js", "y.mjs"]),
+        ("node y", ["y/index.js", "y/package.json"]),
+    ],
+)
+def test_no_file_where_another_may_be_the_one_that_runs(project, line, names):
+    _factory, root, _wrote = project
+    for name in names:
+        (root / name).parent.mkdir(exist_ok=True)
+        (root / name).write_text("x\n", encoding="utf-8")
+    assert _named_file(root, line, ".") == (None, False)
+
+
+def test_a_backslash_in_a_name_is_a_folder_on_windows_alone(project):
+    # (sh takes it out of the name everywhere; PowerShell on Windows reads a folder: either may run)
+    _factory, root, _wrote = project
+    (root / "ev").mkdir()
+    for name in ("ev/il.sh", "evil.sh"):
+        (root / name).write_text("x\n", encoding="utf-8")
+    one = (None, False) if sys.platform == "win32" else ((root / "evil.sh").resolve(), True)
+    assert _named_file(root, "bash ev\\il.sh", ".") == one
+
+
+@pytest.mark.parametrize(
+    "name", ["ev`il.py", "ev^il.py", "ev[i]l.py", "~evil.py", "$x.py", "{a}.py"]
+)
+def test_no_file_by_a_name_a_shell_reads_as_another(project, name):
+    _factory, root, _wrote = project
+    for one in (name, "evil.py"):
+        (root / one).write_text("x\n", encoding="utf-8")
+    assert _named_file(root, f"python {name}", ".") == (None, False)
+    assert _named_file(root, f'python "{name}"', ".") == (None, False)

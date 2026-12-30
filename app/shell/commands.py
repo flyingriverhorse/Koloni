@@ -18,7 +18,7 @@ from app.db.models import AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, git_reads, quoting, read_edges, recall_held
 from app.shell.push_forms import unread_push
-from app.shell.quoting import PS_SPACES, hidden, shown
+from app.shell.quoting import PS_SPACES, _joined_words, flat, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
     SEARCH_DOES,
@@ -4575,24 +4575,6 @@ def only_looks(command: str) -> bool:
     )
 
 
-def _joined_words(command: str) -> list[str]:
-    """A line's words as a shell splits them: at whitespace outside quotes - a word's quoted
-    pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two)."""
-    words: list[str] = []
-    word, quote = "", ""
-    for char in command:
-        if quote:
-            word += char
-            quote = "" if char == quote else quote
-        elif char in "'\"":
-            word, quote = word + char, char
-        elif char.isspace():
-            words, word = (words + [word]) if word else words, ""
-        else:
-            word += char
-    return [*words, word] if word else words
-
-
 def _dequoted(word: str) -> str:
     """A word as the shell hands it on: pwsh and sh both join quoted pieces in one word
     (`.e'nv'`, `".e"nv`, `out/'secret.txt'` are `.env`, `.env`, `out/secret.txt`)."""
@@ -5297,12 +5279,26 @@ def runs_another(command: str) -> str:
     readings do not follow is split blind to quotes, as before.
     shortcut: `reg add` is in no rule (`taskkill` is a stop by name, `py -m pip` an install), and a
     name renamed and run outside a pipe (`Set-Alias` splicing) is not seen; add them when met."""
-    renames = bool(_RENAMES.search(command))
-    if _CALLED.search(_JOINED.sub(" ", command)):
-        return ANOTHER
+    return ANOTHER if any(True for _part in hands_on(command)) else ""
+
+
+def hands_on(command: str, texts: bool = False) -> Iterator[str]:
+    """Each part of a line that `runs_another` says so of - the line itself where a value worked
+    out on it is called. `texts`: a filter's pattern in quotes is text, its brackets too
+    (`quoting.flat`): for what the judge is told alone, no limit of KOLONİ's goes by it."""
     joined = _JOINED.sub(" ", command)
-    for part in _CHAIN.split(joined if renames else hidden(joined)):  # (as before)
-        first, *stages = map(shown, part.split("|"))
+    if _CALLED.search(joined):
+        yield command
+        return
+    renames = bool(_RENAMES.search(command))
+    read = joined if renames else hidden(joined, texts)
+    pieces = _CHAIN.split(read)
+    bare = hidden(flat(joined, True), True) if texts and not renames else read
+    # (`flat` changes no quote and no join: the same parts, else as before)
+    flat_pieces = cut if len(cut := _CHAIN.split(bare)) == len(pieces) else pieces
+    for part, bare_part in zip(pieces, flat_pieces, strict=True):
+        first = shown(part.split("|")[0])
+        stages = [shown(stage) for stage in bare_part.split("|")[1:]]
         part = shown(part)  # (its blocks read blind to quotes: `(cmd /c x)`, as before)
         if (
             is_wrapped(first)
@@ -5314,8 +5310,7 @@ def runs_another(command: str) -> str:
                 for piece in _BLOCKS.split(part)
             )
         ):
-            return ANOTHER
-    return ""
+            yield part
 
 
 def _runs_a_shell(piece: str) -> bool:

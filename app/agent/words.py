@@ -428,7 +428,8 @@ REVIEW_YOURS = (
     "finds is mended too. You are through when nothing is left to mend or to check, not after a "
     f"number of looks. {LEAVE_ONLY}. A wish for something new beside the request goes in your "
     "answer or on the To-do list and starts no new look. A fault that comes back twice, tell the "
-    "user of. Say in your answer what they "
+    "user of. One you stop before its report has checked nothing: open it again once what it looks "
+    "at is ready. Say in your answer what they "
     "found and what you did about it, in a sentence, and each thing still open by name: with a "
     "suggestion among it, never that they found no problems. Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "
@@ -811,5 +812,7 @@ TEAM_PROMPT = (
 )
 AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
     " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
-    "stronger model, and say why. Important work may be checked by a different model than wrote it."
+    "stronger model, and say why. Who tests or reviews gets a strong model, no weaker than the "
+    "one that wrote it, for what it misses nobody sees: a light one only for a check with an "
+    "obvious result. Important work may be checked by a different model than wrote it."
 )

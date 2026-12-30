@@ -631,7 +631,8 @@ function ThinkingCard({ lead, values, set, takes, known, levelsFrom, named, reti
       {!lead && <SetEarlier values={values} set={set} />}
       {!effort && !lead && (
         <span className="choice-note">
-          It picks Low for reading or summarizing, Medium for normal code, High for hard bugs or design.
+          It picks Low for reading or summarizing, Medium for normal code, High for hard bugs, design, testing or
+          checking.
         </span>
       )}
       <span className="choice-note">
@@ -647,8 +648,8 @@ function ThinkingCard({ lead, values, set, takes, known, levelsFrom, named, reti
               cheaper.
             </p>
             <p>
-              If the Orchestrator picks no level, the fixed level runs; with Auto, Medium (or the most, where that is
-              lower).
+              If the Orchestrator picks no level, the fixed level runs; with Auto, High for a role in Check, Medium for
+              the others (or the most, where that is lower).
             </p>
             <p>Auto never picks Off: only you set Off, as a fixed level.</p>
           </>
