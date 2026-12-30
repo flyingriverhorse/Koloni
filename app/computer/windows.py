@@ -259,6 +259,20 @@ def _line(pid: int, parents: dict[int, int]) -> list[tuple[int, int]]:
     return line
 
 
+def _consoles(window: int) -> list[tuple[int, int]]:
+    """The process each console was made for that a Windows Terminal's window shows: it is handed
+    the console of a program opened, which then stands nowhere in its `_line`. A console's own
+    hidden window says that process as its own, and belongs to the window that shows it.
+    shortcut: Terminal's way, not documented (measured 30 Dec 2026, Windows 11 26300); where it
+    says nothing, such a window is the user's, as before."""
+    found, one = [], None
+    while one := user32.FindWindowExW(None, one, "PseudoConsoleWindow", None):
+        if user32.GetAncestor(one, 3) == window:  # GA_ROOTOWNER
+            pid = _pid(one)[0]
+            found.append((pid, _process(pid)[1]))
+    return found
+
+
 def _own(process: int, before: dict[int, int]) -> tuple[int, int] | None:
     """The process a program was opened as; None for one that ran `before` or starts others."""
     pid = kernel32.GetProcessId(process)
@@ -579,6 +593,7 @@ class Windows(base.Backend):
             program=name or "a program run as administrator",
             path=path,
             line=_line(pid, _parents() if parents is None else parents),
+            consoles=_consoles(window) if stem == "windowsterminal" else [],
             # shortcut: a terminal inside a program (an editor's) is not known for one: Enter there
             # is the judge's in a program of the user's, nobody's in one the chat opened; ask UI
             # Automation what has the keyboard if one is seen misused.

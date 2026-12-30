@@ -282,6 +282,35 @@ def test_mail_a_command_opened_is_sent_only_past_the_judge(
     assert [one["window"] for one in computer.did("press")] == [1]
 
 
+@pytest.mark.parametrize("beside", [False, True])
+def test_a_terminals_window_the_agent_opened_it_closes_unasked(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    beside,
+):
+    """Windows hands a .bat's console to Windows Terminal, a program the agent did not start: the
+    close was refused as one of the user's (live, 30 Dec 2026). With a tab of theirs in it, it is
+    asked about."""
+    (project_dir / "app.bat").write_text("pause")
+    shown = {**TERMINAL, "program": "WindowsTerminal.exe", "line": [[900, 1]]}
+    shown["consoles"] = [[777, 5], *([[50, 2]] if beside else [])]
+    computer.set(started=[777, 5], windows=[shown])
+    _client, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_open", {"program": "app.bat"}, "a"),
+            call("computer_window", {"window": 3, "action": "close"}, "b"),
+        ],
+        [said("fine"), said("risky")],
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded", "denied" if beside else "succeeded"]
+    assert len(prompts(held)) == (2 if beside else 1)
+
+
 # --- a browser's page with no site ------------------------------------------------------------------
 
 

@@ -1029,9 +1029,12 @@ class ComputerMixin:
         return context_fact("program", words, names=[one.program])
 
     def _opened_here(self: "AgentRunner", ctx: Ctx, one: base.Target) -> bool:
-        """Whether a computer_open of this chat started the program."""
+        """Whether a computer_open of this chat started the program: in a terminal that was handed
+        its console, all that runs there (a tab of the user's beside it: not)."""
         mine = self._desk.opened.get(ctx.cid, set())
-        return any((pid, started) in mine for pid, started in one.line)
+        if any((pid, started) in mine for pid, started in one.line):
+            return True
+        return bool(one.consoles) and all((pid, at) in mine for pid, at in one.consoles)
 
     async def _let(
         self: "AgentRunner",
