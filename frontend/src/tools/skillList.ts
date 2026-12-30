@@ -51,12 +51,15 @@ export const addressOf = (ready: ReadySkill) => `https://github.com/${ready.from
 const ANTHROPIC = 'anthropics/claude-plugins-official/tree/main/plugins/frontend-design/skills' // Apache 2.0
 const PONYTAIL = 'DietrichGebert/ponytail/tree/main/skills' // MIT
 const SUPERPOWERS = 'obra/superpowers/tree/main/skills' // MIT
+const OURS = 'flyingriverhorse/Koloni/tree/main/skills' // superpowers' (MIT), changed to go by KOLONİ's cards and agents
 
-/** None that plans or decides: the Orchestrator reads them too, and would do so in your place. */
+/** One that plans or decides only as changed for KOLONİ: the Orchestrator reads it too, and the card stays yours. */
 export const READY_SKILLS: ReadySkill[] = [
   { name: 'frontend-design', want: 'Gives a page a look of its own, not one like every other', from: ANTHROPIC },
   { name: 'ponytail', want: 'Makes the smallest change that does the whole job', from: PONYTAIL },
   { name: 'ponytail-review', want: 'Finds what a change got wrong, and what it could do without', from: PONYTAIL },
+  { name: 'brainstorming', want: 'Asks how it goes today before it designs anything', from: OURS },
+  { name: 'writing-plans', want: 'Writes plans that several agents can work from side by side', from: OURS },
   { name: 'test-driven-development', want: 'Writes the test first, then the code', from: SUPERPOWERS },
   { name: 'requesting-code-review', want: 'Has its work looked at before calling it done', from: SUPERPOWERS },
   { name: 'receiving-code-review', want: 'Checks whether a remark is right before acting on it', from: SUPERPOWERS },

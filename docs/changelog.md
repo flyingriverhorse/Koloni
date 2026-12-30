@@ -10,6 +10,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](use/project-page.md#onboarding)).
 - **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](use/plan-first.md#on-the-canvas)).
+- **Tools** › Skills: `brainstorming` and `writing-plans` are ready to add, changed for KOLONİ. The first asks how things go today before it designs anything, and draws a page two or three ways for you to choose from; the second writes plans whose parts can go side by side. You still approve on the card. Both are after superpowers by Jesse Vincent, MIT ([docs](tools/skills.md#the-ready-skills)).
 - **Tools** › Skills: three more ready skills. `frontend-design` gives a page a look of its own, `ponytail` keeps a change as small as the job allows, `ponytail-review` finds what a change got wrong and what it could do without ([docs](tools/skills.md#the-ready-skills)).
 
 ### Changed
@@ -37,6 +38,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: when the Orchestrator opens agent after agent for the same task and each fails the same way, KOLONİ counts it, tells the Orchestrator and shows it on its box, as for any repeated failure. Before, each agent's name made it look like a new failure ([docs](agents/step-limits.md)).
 - **Agents**: an agent that starts a local preview is told to open it to this computer only. Full auto had refused one open to the whole network, and the page then went untried.
 - **Agents**: the Orchestrator no longer plans for a Reviewer, who has no browser, to try web pages: a plan is now written with the roles and what each can do in view. What an agent says it could not check stays open: another role does it, the Orchestrator does, or you are told ([docs](agents/roles.md#the-roles)).
+- **Questions**: with **Spec and plan** on, a question you did not answer in its minutes is no longer taken as a yes. The Orchestrator had taken its own pick and changed the project with no card. Now it is told to put the design on its card, where it waits for you.
 - **Web**: a page no longer waits for one CLI after another. When the first takes too long, KOLONİ fetches the page itself.
 - **Chat**: a step a CLI took with its own tool says what it did, such as "read example.com/news" or "searched the web for …", not only the tool's name.
 - **Browser**: where a page is too long to be read at once, the agent is told how much of it it has and how to read the rest. Before, a model could say it had read a whole article of which it had seen the beginning.
