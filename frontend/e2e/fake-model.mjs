@@ -6,6 +6,7 @@ import path from 'node:path'
 import { guide, guideHolds } from './guide-shop.mjs'
 import { learnHolds } from './learn-gate.mjs'
 import { MODEL_NAME, OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
+import { plainWords } from './plain-words.mjs'
 import { planMap, planMapHolds } from './plan-map.mjs'
 
 // A command that names a secret file: it waited on its card until 0.2.1; now that is a fact told to Full auto's judge,
@@ -445,7 +446,7 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   // The guide's pictures: a small shop's sentences (guide-shop.mjs).
-  const pictured = guide(messages) ?? planMap(messages)
+  const pictured = guide(messages) ?? planMap(messages) ?? plainWords(messages)
   if (pictured)
     return typeof pictured === 'string'
       ? say(pictured)

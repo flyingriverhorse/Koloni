@@ -15,7 +15,7 @@ import { type GraphNode, findingsOf } from './deriveGraph'
 import { holdsOf, stood } from './bestWay'
 import { type StepDetails, stepDetails } from './planMap'
 import { Took } from './PlanNodes'
-import { Bubble, SAID_LINES } from './Said'
+import { Bubble, SAID_LINES } from './SaidBox'
 import { SharedRows } from './SharedNode'
 import type { SharedData } from './sharedColumn'
 import { decisionWords, filesOf, nameOf, soFar, sourceName } from './stepRecord'
@@ -219,7 +219,9 @@ function Said({ state, details: { agents } }: Details) {
           <Bubble
             key={m.id}
             message={m}
-            who={`${name(m.from_agent_id)} → ${name(m.to_agent_id)}`}
+            from={name(m.from_agent_id)}
+            to={name(m.to_agent_id)}
+            both
             colour="var(--accent)"
             right={!its.has(m.from_agent_id)}
           />

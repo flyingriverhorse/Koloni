@@ -61,8 +61,8 @@ test('while the Orchestrator asks, the message box says to answer above - open, 
   // (Closed, nothing above the box asks: its line says what the Orchestrator asks.)
   rerender(<Composer {...props} running scope="c" compact />)
   expect(screen.getByLabelText('Message')).not.toHaveAttribute('placeholder', 'Answer the question above…')
-  // Nor on the Talk or Notes tab, over which the same box stands: the question is on the Chat tab.
-  act(() => useApp.getState().showChatTab('Notes'))
+  // Nor on the Talk tab, over which the same box stands: the question is on the Chat tab.
+  act(() => useApp.getState().showChatTab('Talk'))
   rerender(<Composer {...props} running scope="c" />)
   expect(screen.getByLabelText('Message')).not.toHaveAttribute('placeholder', 'Answer the question above…')
 })

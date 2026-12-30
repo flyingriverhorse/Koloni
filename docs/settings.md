@@ -198,8 +198,8 @@ its [Limits](models/limits.md) tab.
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Agents at the same time** | In one answer. 1 to 32. Above 8, the page warns that it may strain this machine and your subscription. | 2 |
-| **Sub-agents per request** | How many sub-agents one answer may open in all. 1 to 20. | 6 |
+| **Agents at the same time** | In one answer. 1 to 32, or empty for no limit. Above 8, the page warns that it may strain this machine and your subscription. | No limit |
+| **Sub-agents per request** | How many sub-agents one answer may open in all. 1 to 20, or empty for no limit: the Orchestrator then decides how many the job needs. | No limit |
 | **Sub-agent levels** | How deep sub-agents may open their own. 1 to 4. | 2 |
 
 ### Rarely needed { #more-limits }
@@ -214,7 +214,9 @@ its [Limits](models/limits.md) tab.
 | **A background agent runs at most** | A last resort: a background agent is stopped after this long however it goes. Its work is kept. 1 to 72 hours. Empty: no limit. | 8 |
 
 - Messages you send with **Send now** count in **Agents at the same time** and **Sub-agents per request**. Each provider
-  has its own limit on agents too.
+  has its own limit on agents too, which holds with these two empty, in all chats together
+  ([At most this many agents at once](models/providers.md#the-provider-window)). Where agents wait for it, an
+  Orchestrator goes before the sub-agents.
 - A background agent is one that works on after the Orchestrator's answer, such as work you
   [leave running](automation/overnight.md).
 - **Stuck after** does not run out while a command or model step is under way. For a CLI run Native, the hours are the only clock.

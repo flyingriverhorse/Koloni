@@ -71,7 +71,7 @@ What limits the spending of one answer is yours to set:
 
 | Limit | Where |
 |---|---|
-| **Sub-agents per request** (6 at first) and **Sub-agent levels** (2 at first) | Settings › Limits and money, under The team |
+| **Sub-agents per request** (no limit at first) and **Sub-agent levels** (2 at first) | Settings › Limits and money, under The team |
 | **Tokens one message's work may take** (none at first) | Settings › Limits and money. The only one that stops a whole answer in its middle. |
 | **At most this many tokens** | A role. It stops that agent alone. |
 | Dollars a day or a month | A provider's **Limits** tab. No agent opens on a provider past it. |
@@ -82,7 +82,7 @@ Two things to know:
 - **The monthly budget is checked before a new message and before a woken answer**, not in the middle of one, and counts
   only models with a price.
 
-With no budget and no token limit, a chain of answers is held only by **Sub-agents per request**, a provider's limit, and
-each agent's time limits (**Stuck after**, **A background agent runs at most**).
+At first only the levels are set: then nothing here limits how many agents one answer opens or what they spend, and only
+each agent's time limits hold a chain of answers (**Stuck after**, **A background agent runs at most**).
 
 See also [Usage and budgets](../money/usage.md).

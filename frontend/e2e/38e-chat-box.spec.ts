@@ -54,7 +54,6 @@ test.describe('at the size of the user’s window', () => {
     test.setTimeout(120_000)
     await openFreshConversation(page)
     const chat = chatOf(page)
-    // Two turns: the Notes tab has its turn to pick, and a notebook closed.
     await say(page, 'hello, everything at once', 'Hello! Ask me to read or change a file.')
     await say(page, 'review the greeting', 'The reviewer found no problems.')
     for (const [width, kept] of [
@@ -66,13 +65,8 @@ test.describe('at the size of the user’s window', () => {
         kept,
       )
       await page.reload()
-      for (const tab of ['Chat', 'Talk', 'Notes']) {
+      for (const tab of ['Chat', 'Talk']) {
         await chat.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
-        // (an earlier turn picked: its notebook closed, a line more over the list)
-        if (tab === 'Notes') {
-          await chat.getByRole('combobox', { name: 'Whose notes', exact: true }).selectOption({ index: 0 })
-          await expect(chat.getByText(/its notebook is closed/)).toBeVisible()
-        }
         // (0.1.5: the model is on the line over the box while the chat is ready.)
         const [around, send, line, message] = await Promise.all([
           box(chat),
@@ -245,9 +239,9 @@ for (const theme of ['light', 'dark'] as const)
       expect(inside(at, stage) && apart(at, await box(chat))).toBe(true)
     }
     await page.setViewportSize({ width: 1017, height: 672 })
-    await chat.getByRole('tab', { name: 'Notes' }).click()
+    await chat.getByRole('tab', { name: /^Talk/ }).click()
     await settled(page)
-    await snap('notes-small')
+    await snap('talk-small')
   })
 
 // 0.1.5, "Kovan konsolu": the box's line over the message, its own row under it, and the quiet row under the box - each

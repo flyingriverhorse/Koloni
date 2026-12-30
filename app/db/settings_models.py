@@ -46,10 +46,10 @@ class AppSettings(Base):
     # `queued` until there is room. None: no limit.
     max_agents: Mapped[int | None] = mapped_column(Integer, default=None)
     # A turn's sub-agents: how many at work at once, how far the tree may grow, how many a request
-    # opens; and a discussion's tokens (None: no limit).
-    spawn_max_parallel: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    # opens; and a discussion's tokens. None: no limit (whoever needs one sets it).
+    spawn_max_parallel: Mapped[int | None] = mapped_column(Integer, default=None)
     spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
+    spawn_max_agents: Mapped[int | None] = mapped_column(Integer, default=None)
     discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
     # Of a chat's Best way (`best_way`): the most ways the Orchestrator may open (2 to 5), and its
     # rounds in all, at most (1 to 6).

@@ -24,7 +24,14 @@ from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_notes import CiWatchOut, LearningOut, QuestionNoteOut, TriedOut
+from app.shapes.schemas_notes import (
+    ChannelMessageOut,
+    CiWatchOut,
+    FindingOut,
+    LearningOut,
+    QuestionNoteOut,
+    TriedOut,
+)
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -1221,17 +1228,6 @@ class AskedModel(BaseModel):
     kept_in: Literal["project", "all"] | None = None
 
 
-class FindingOut(BaseModel):
-    """One line of a report's Findings section, for the role that should take it."""
-
-    what: str
-    kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
-    # An existing role's name, as the role spells it; None where none was named or known.
-    role: str | None
-    # False for a suggestion, which sends no work back (one kept before this was said is blocking).
-    blocking: bool = True
-
-
 class AgentSkills(BaseModel):
     given: list[str]
     left_out: dict[str, str]
@@ -1499,18 +1495,6 @@ class BoardOut(BaseModel):
     decided: int | None = None  # decisions not OK'd yet: Not seen's (`decisions.unseen_count`)
 
 
-class ChannelMessageOut(Out):
-    id: str
-    run_id: str
-    from_agent_id: str
-    to_agent_id: str
-    kind: Literal["task", "report", "message", "reply", "note", "findings"]
-    content: str
-    record: str | None = None  # KOLONİ's, of what the one that reports did (`MessageOut`'s)
-    findings: list[FindingOut] | None = None  # what this look found; null: it said nothing of it
-    created_at: datetime
-
-
 class LearnWith(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider_id: str = Field(max_length=32)
@@ -1748,8 +1732,9 @@ class ViewOut(BaseModel):
     at: datetime
 
 
-class BoardPostOut(BaseModel):
-    """A note on a turn's shared notebook; `agent_id` is None for the user's."""
+class BoardPostOut(Out):
+    """A note on a turn's shared notebook; `agent_id` is None for KOLONİ's, and for the user's from
+    before 0.2.5."""
 
     id: str
     run_id: str
@@ -1757,16 +1742,8 @@ class BoardPostOut(BaseModel):
     content: str
     seq: int
     created_at: datetime
-    # The agents that were handed it, in the order they were.
-    read_by: list[str]
-    # KOLONİ's continuation note, written as the turn ended.
+    # KOLONİ's own: a round's result (`/best`), or where the work stood as the turn ended.
     koloni: bool
-
-
-class BoardPostIn(BaseModel):
-    """A note the user adds to a turn's shared notebook."""
-
-    content: str = Field(max_length=1500)
 
 
 class QuestionOut(Out):

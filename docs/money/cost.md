@@ -9,8 +9,8 @@ What makes a job cost more, and what you can do about it. To see what was spent,
 - **Turn off Agents may use** for an expensive model you want to pick only by hand.
 - **Set limits**: a **Monthly budget** and **Tokens one message's work may take**
   (Settings › Limits and money), and dollar limits on an API key (its **Limits** tab).
-- **Keep few agents**: lower **Agents at the same time** and **Sub-agents per request**
-  (Settings › Limits and money).
+- **Keep few agents**: set **Agents at the same time** and **Sub-agents per request**
+  (Settings › Limits and money). Neither has a limit at first.
 - **Press New topic for other work.** It starts fresh, and costs less.
 - **Switch off tools you do not use**, and give an MCP server only to the roles that need it. Every tool's description is
   sent at every model step.

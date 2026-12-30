@@ -706,7 +706,7 @@ export function MessageList({
   // themselves is on the canvas and in Talk.
   const subAgents = new Set(state.agents.filter(a => a.depth > 0).map(a => a.id))
   // What the lead said in a discussion is in the shared place, not in the chat; a note it
-  // was handed from the notebook is in the Notes tab. KOLONİ's frame of a report is its model's (K-r152).
+  // was handed from the notebook is on the Talk tab. KOLONİ's frame of a report is its model's (K-r152).
   // (What KOLONİ checked at a turn's end before Checked was removed - an old chat's `checked` row - is not drawn.)
   const shown = chatMessages(state)
   // Turn by turn: a message queued during an earlier turn arrived before that turn's

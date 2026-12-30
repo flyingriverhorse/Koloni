@@ -1,5 +1,6 @@
 """What the chat's page draws of KOLONİ's own notes: a sub-agent's question to the Orchestrator,
-GitHub's checks it watches, and its measure of a way."""
+GitHub's checks it watches, and its measure of a way; and what agents write to each other, KOLONİ's
+part of it apart."""
 
 from datetime import datetime
 from typing import Literal
@@ -82,3 +83,39 @@ class TriedOut(BaseModel):
     why: str | None = Field(None, exclude_if=lambda value: value is None)
     looked_for: int | None = Field(None, exclude_if=lambda value: value is None)
     misses: list[MissOut] | None = Field(None, exclude_if=lambda value: value is None)
+
+
+class FindingOut(BaseModel):
+    """One line of a report's Findings section, for the role that should take it."""
+
+    what: str
+    kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
+    # An existing role's name, as the role spells it; None where none was named or known.
+    role: str | None
+    # False for a suggestion, which sends no work back (one kept before this was said is blocking).
+    blocking: bool = True
+
+
+class AddedOut(BaseModel):
+    """What KOLONİ wrote for the reader before and after an agent's words in a message's text."""
+
+    before: str
+    after: str
+
+
+class ChannelMessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    run_id: str
+    from_agent_id: str
+    to_agent_id: str
+    kind: Literal["task", "report", "message", "reply", "note", "findings"]
+    content: str
+    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
+    record: str | None = None
+    # What of `content` is KOLONİ's, not the agent's; None: not on record.
+    koloni_added: AddedOut | None = None
+    # What the look it reports on found; None: it said nothing of findings.
+    findings: list[FindingOut] | None = None
+    created_at: datetime

@@ -123,8 +123,8 @@ KOLONİ's own words, as they appear on screen.
   runs](#how-a-cli-runs).
 
 **Notebook**
-: On To-do, a story's short notes, for you to read. In a chat, the **Notes** tab: what the agents of one answer wrote
-  for each other. See [The story's notebook](../automation/todo.md#the-storys-notebook).
+: On To-do, a story's short notes, for you to read. In a chat, what the agents of one answer
+  wrote for all of them; you read it on the **Talk** tab. See [The story's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, does small jobs itself, and hands parts of the work to

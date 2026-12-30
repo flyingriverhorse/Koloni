@@ -410,10 +410,10 @@ const LIMITS: Setting[] = [
     says: () => 'In one answer. Agents on a CLI spend your subscription together.',
     // (Above 8 it is said, not refused: the user may take the risk, 25 Oct.)
     note: value => Number(value) > 8 && 'This may strain this computer and your subscription.',
-    more: 'In one answer. Each provider has its own limit too, in its window; this is the most over all of them.',
+    more: 'In one answer, over all providers. Empty, only each provider’s own limit holds, set in its window.',
     doc: GUIDE.settingsLimits,
     control: 'number',
-    numbers: { low: 1, high: 32, step: 1 },
+    numbers: { low: 1, high: 32, empty: 'No limit' },
     find: 'parallel once simultaneous team',
   },
   {
@@ -423,11 +423,14 @@ const LIMITS: Setting[] = [
     group: 'The team',
     name: 'Sub-agents per request',
     find: 'subagents team limit',
-    says: () => 'The most the Orchestrator opens in one answer, in all.',
-    more: 'In one answer the Orchestrator opens at most this many in all.',
+    says: value =>
+      value === null
+        ? 'The Orchestrator opens as many as the job needs.'
+        : 'The most the Orchestrator opens in one answer, in all.',
+    more: 'Counted over one answer, the sub-agents of sub-agents too. Empty, the Orchestrator decides how many a job needs. Each spends tokens: Tokens one message’s work may take holds them all together.',
     doc: GUIDE.settingsLimits,
     control: 'number',
-    numbers: { low: 1, high: 20, step: 1 },
+    numbers: { low: 1, high: 20, empty: 'No limit' },
   },
   {
     ...ofApp('spawn_max_depth'),

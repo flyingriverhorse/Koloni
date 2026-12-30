@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { ReactFlowProvider } from '@xyflow/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { ChannelMessage } from '../api/types'
-import { SaidBox } from './Said'
+import { Bubble, SaidBox } from './SaidBox'
 import { saidSide } from './saidSide'
 
 const said = (id: string, from: string, kind: ChannelMessage['kind'], content: string): ChannelMessage => ({
@@ -16,9 +16,8 @@ const said = (id: string, from: string, kind: ChannelMessage['kind'], content: s
   created_at: '2026-11-05T10:00:00Z',
 })
 
-test('the user’s (5 Nov): who said what reads as a conversation - a bubble each, the two sides apart, a reply and findings tagged, a long one cut with “more”', async () => {
+test('the user’s (5 Nov): who said what reads as a conversation - a bubble each, the two sides apart, a reply and findings tagged', async () => {
   const onClose = vi.fn()
-  const long = 'x'.repeat(260)
   render(
     <ReactFlowProvider>
       <SaidBox
@@ -26,7 +25,7 @@ test('the user’s (5 Nov): who said what reads as a conversation - a bubble eac
         title="Web app lead ↔ Data lead"
         said={[
           said('1', 'wl', 'message', 'Which table?'),
-          said('2', 'dl', 'reply', long),
+          said('2', 'dl', 'reply', 'The `items` one.'),
           said(
             '3',
             'dl',
@@ -57,18 +56,36 @@ test('the user’s (5 Nov): who said what reads as a conversation - a bubble eac
     ['Data lead', true, 'reply'],
     ['Data lead', true, 'findings'],
   ])
-  // findings a list; a long message cut, and whole on "more"
+  // findings a list; a message as Talk draws it
   expect(
     within(bubbles[2])
       .getAllByRole('listitem')
       .map(li => li.textContent),
   ).toEqual(['no index on items', 'slow join'])
-  expect(bubbles[1]).toHaveTextContent(`${'x'.repeat(200)}…`)
-  await userEvent.click(within(bubbles[1]).getByRole('button', { name: 'more' }))
-  expect(bubbles[1]).toHaveTextContent(long)
-  expect(within(bubbles[1]).getByRole('button', { name: 'less' })).toHaveAttribute('aria-expanded', 'true')
+  expect(within(bubbles[1]).getByText('items').tagName).toBe('CODE')
   await userEvent.click(within(box).getByRole('button', { name: 'Close what was said' }))
   expect(onClose).toHaveBeenCalled()
+})
+
+test('a report in a bubble is folded as in Talk, KOLONİ’s part apart: what it says first is never under it', async () => {
+  const report = {
+    ...said(
+      '1',
+      'wl',
+      'report',
+      `KOLONİ: this agent changed no file.\n\nIt is there.\n\n## Done\n${'a line more. '.repeat(60)}\n\nWAITS: the work`,
+    ),
+    koloni_added: { before: 'KOLONİ: this agent changed no file.\n\n', after: '\n\nWAITS: the work' },
+  }
+  render(<Bubble message={report} from="Coder" to="Orchestrator" both colour="red" right={false} />)
+  const bubble = screen.getByRole('listitem')
+  expect(bubble).toHaveTextContent(/^Coder → Orchestrator/)
+  expect(screen.getByRole('group')).toHaveTextContent('KOLONİ: this agent changed no file.')
+  expect(screen.getByText('It is there.')).toBeInTheDocument()
+  expect(bubble).not.toHaveTextContent(/WAITS|Done/)
+  await userEvent.click(screen.getByRole('button', { name: 'Show all of Coder’s report' }))
+  expect(screen.getByRole('heading', { name: 'Done' })).toBeInTheDocument()
+  expect(screen.getAllByRole('group')[1]).toHaveTextContent('WAITS: the work')
 })
 
 // --- where it opens, and moved (the user's, 6 Nov) ------------------------------------------------

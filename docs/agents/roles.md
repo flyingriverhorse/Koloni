@@ -80,6 +80,7 @@ for it, such as **Always strongest**. Its switch turns the role on and off and o
 - Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools. A line
   at the foot of the page says where it is now, with **Undo**.
   A role in **Check** ends its report with findings for the other roles; the others report in their own words.
+  Each is asked to begin with two or three plain sentences: what came out, and what is missing.
   When one looks again, its row shows what it found last.
 - A frame's **⋯** renames, colours, moves or deletes the category (one you made, once it is empty) and folds the others.
 

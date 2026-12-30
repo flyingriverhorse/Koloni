@@ -125,7 +125,7 @@ from app.agent.judge_mixin import JudgeMixin
 from app.agent.lead_tools_mixin import LeadToolsMixin
 from app.agent.limits_mixin import BUDGET_NEAR as BUDGET_NEAR
 from app.agent.limits_mixin import OVER_LIMIT as OVER_LIMIT
-from app.agent.limits_mixin import LimitsMixin
+from app.agent.limits_mixin import LimitsMixin, by_role
 from app.agent.living_mixin import LivingMixin
 from app.agent.long_command_mixin import LongCommandMixin
 from app.agent.loop_mixin import CODEX_TOOLS_OFF as CODEX_TOOLS_OFF
@@ -177,7 +177,7 @@ from app.agent.review_mixin import ReviewMixin
 from app.agent.risk_judge_mixin import RiskJudgeMixin
 from app.agent.rooms_mixin import RoomsMixin
 from app.agent.skills_mixin import Script, SkillsMixin
-from app.agent.slots_mixin import SlotsMixin
+from app.agent.slots_mixin import SlotsMixin, turn_places
 from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
@@ -765,7 +765,7 @@ class AgentRunner(
         # run id -> the places for agents at work at the same time; who holds one
         self._slots: dict[str, asyncio.Semaphore] = {}
         self._placed: set[str] = set()
-        # The agents waiting for room, in the order they came: their project, or their
+        # The agents waiting for room, in the order they stand: their project, or their
         # provider, has as many at work as the user lets it (`max_agents`, `max_running`).
         self._line_up: list[tuple[Ctx, asyncio.Future[None]]] = []
         # agent id -> how many words of the user's (a decision, an answer) it waits for
@@ -1276,7 +1276,7 @@ class AgentRunner(
             # task's turn too, which is its chat's.
             would = would_run(session, lead, conversation, tools=t.lead_tools)
             wanted, moved = self._lead_model(session, t, would)
-            self._slots[run_id] = asyncio.Semaphore(app_settings(session).spawn_max_parallel)
+            self._slots[run_id] = turn_places(session)
             # The lead of a topic's later turn goes on from the lead before it.
             before = topics.previous_lead(session, run)
             self._forget_other_topics(run)  # (Copilot's and Codex's of other topics)
@@ -3377,8 +3377,8 @@ class AgentRunner(
                 if name == "run_command" and status == "succeeded"
                 else None
             )
-            call = session.get(ToolCall, call_id)
-            step = call.message_id if call else None
+            step = session.scalar(select(ToolCall.message_id).where(ToolCall.id == call_id))
+            said = by_role(session, call_id, output) if name == "spawn_agent" else output
         earlier = None
         if stamp != counts.stamp:
             if counts.stamp is not None and stamp[0] > counts.stamp[0]:
@@ -3390,10 +3390,10 @@ class AgentRunner(
         failed = status == "failed" or (
             name == "run_command" and status == "succeeded" and code not in (0, None)
         )
-        self._idle_counted(ctx, counts, request, status == "succeeded", failed, output, step)
+        self._idle_counted(ctx, counts, request, status == "succeeded", failed, said, step)
         found = None
         if failed:
-            found = counts.failed(name, arguments, output)
+            found = counts.failed(name, arguments, said)
             if name == "edit_file":
                 output += counts.missed_edit(arguments)
         elif status == "succeeded" and (
