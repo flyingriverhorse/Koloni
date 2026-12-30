@@ -6,7 +6,7 @@ import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
-import { approvedPlan, isMeanwhile, unlisted } from './planText'
+import { approvedPlan, isMeanwhile, isReplaced, unlisted } from './planText'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -1128,6 +1128,7 @@ export function MessageList({
             key="plan"
             run={run}
             stale={state.runs.at(-1)?.id !== run.id}
+            replaced={isReplaced(state.runs, run)}
             meanwhile={isMeanwhile(state.runs, run)}
             onDecide={(...decision) => onDecidePlan(run.id, ...decision)}
           />
