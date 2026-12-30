@@ -195,6 +195,12 @@ set it up. With **Its own for KOLONİ**, or on a model server of your own:
 | macOS | Nothing, it is built in. |
 | Linux | Install `bubblewrap` with your package manager. |
 
+**A server on this computer.** In Windows' own sandbox a role that only reads, such as a Reviewer, can open
+`localhost` and `127.0.0.1` with its commands: it tries your program while it runs. The internet and your home network
+stay closed to them. KOLONİ asks for this only where Codex says that its network proxy, which keeps the rest closed, is
+on. Otherwise the role works without it, as before. An agent that writes cannot reach such a server from its sandbox
+([limits](../reference/known-limits.md#codex-run-native)).
+
 To set up the older Windows sandbox, open PowerShell as administrator and paste the command from the message. It looks
 like this, with the account's folder filled in:
 

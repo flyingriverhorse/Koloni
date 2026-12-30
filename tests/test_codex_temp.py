@@ -1,7 +1,9 @@
 """A read-only role's Codex has one folder it may write in, for its commands' temporary files (K92:
 a project's tests fell on `mkdtemp`, and were told of as not passing). The project stays closed:
-what Codex answers is held to that one folder, else it is started with nothing writable, as before."""
+what Codex answers is held to that one folder, else it is started with nothing writable, as before.
+On Windows' own sandbox it reaches this computer's own servers too, and nothing else (K322)."""
 
+import json
 import os
 import stat
 
@@ -14,6 +16,19 @@ from tests.turn_helpers import only_temp
 
 SAYS = {"handshake": "", "profile": "permission profile", "sandbox": "its sandbox would be"}
 RUNS = ("read_only", "write")  # (withheld of a Reviewer: its Run commands is on)
+PROXY = "features.network_proxy=true"
+
+
+@pytest.fixture(autouse=True)
+def _elsewhere(request, monkeypatch):
+    """A run is not on Windows, on every system, unless its test says so: it asks for no network."""
+    if "codex" in request.fixturenames:
+        monkeypatch.setattr(codex_own, "WINDOWS", False)
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    monkeypatch.setattr(codex_own, "WINDOWS", True)
 
 
 def test_its_commands_have_one_temp_folder_which_is_gone_with_its_run(
@@ -170,3 +185,100 @@ def test_a_client_with_a_temp_folder_of_its_own_is_given_none(codex, tmp_path, n
     run(cli, tmp_path, FIRST, withheld=RUNS)
     seen = codex.record()
     assert seen["thread"]["sandbox"] == "read-only" and codex.starts() == 1
+
+
+def test_on_windows_own_sandbox_it_reaches_this_computers_servers(codex, tmp_path, windows):  # noqa: F811
+    kept = run(codex(), tmp_path, FIRST, withheld=RUNS)[0].session
+    seen = codex.record()
+    assert PROXY in seen["argv"] and seen["argv"][-1] == "app-server"
+    only_temp(seen)  # (the addresses with it, and no other)
+    assert codex.starts() == 1 and kept["temp"] is True and kept["local"] is True
+    run(codex(), tmp_path, SECOND, session=kept, withheld=RUNS)
+    seen = codex.record()
+    assert seen["thread_method"] == "thread/resume" and codex.starts() == 2
+    assert PROXY in seen["argv"] and only_temp(seen)
+
+
+@pytest.mark.parametrize("way", ["elsewhere", "their sign-in", "writes", "full", "no shell"])
+def test_any_other_codex_is_asked_for_no_network(codex, tmp_path, monkeypatch, way):  # noqa: F811
+    monkeypatch.setattr(codex_own, "WINDOWS", way != "elsewhere")
+    withheld = {"writes": (), "full": (), "no shell": (*RUNS, "run")}.get(way, RUNS)
+    cli = codex(home=None) if way == "their sign-in" else codex()
+    run(
+        cli,
+        tmp_path,
+        FIRST,
+        withheld=withheld,
+        level="full_access" if way == "full" else "full_auto",
+    )
+    seen = codex.record()
+    assert codex.starts() == 1 and not [one for one in seen["argv"] if "network_proxy" in one]
+    assert "network" not in json.dumps(seen["thread"])
+
+
+@pytest.mark.parametrize(
+    "proxy",
+    [
+        {"error": {"code": -32600, "message": "unknown variant"}},  # (an older Codex)
+        {"result": {"data": [{"name": "apps", "enabled": True}]}},
+        {"result": {"data": [{"name": "network_proxy", "enabled": False}]}},  # (kept off)
+        {"result": {"data": [{"name": "network_proxy", "enabled": "yes"}]}},
+        {"result": {"data": 1}},
+        {"result": None},
+    ],
+)
+def test_with_its_proxy_not_on_no_network_is_asked_for(codex, tmp_path, windows, proxy):  # noqa: F811
+    kept = run(codex(proxy=proxy), tmp_path, FIRST, withheld=RUNS)[0].session
+    seen = codex.record()
+    assert "network" not in json.dumps(seen["thread"]) and "turn" in seen
+    assert seen["thread"]["config"]["default_permissions"].startswith("koloni_reads_")
+    assert codex.starts() == 1 and (kept["temp"], kept["local"]) == (True, False)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"proxy": "dies"},
+        {"profile": {"id": "koloni_reads"}},
+        {"profile": {"extends": ":workspace"}},
+        {"handshake": "wider"},
+        {"handshake": "refused"},
+    ],
+    ids=lambda answer: "-".join(map(str, answer.values())),
+)
+def test_one_not_as_asked_is_started_again_without_the_network(codex, tmp_path, windows, answer):  # noqa: F811
+    kept = run(codex(**answer), tmp_path, FIRST, withheld=RUNS)[0].session
+    seen = codex.record()
+    assert PROXY not in seen["argv"] and "network" not in json.dumps(seen["thread"])
+    # Its temp folder stays where the network alone was in the way.
+    only = "proxy" in answer
+    assert codex.starts() == (2 if only else 3) and "turn" in seen
+    assert (kept["temp"], kept["local"]) == (only, False)
+    # Its next turn goes on in that thread, asked for as it was.
+    run(codex(**answer), tmp_path, SECOND, session=kept, withheld=RUNS)
+    seen = codex.record()
+    assert seen["thread_method"] == "thread/resume" and PROXY not in seen["argv"]
+    assert codex.starts() == (3 if only else 4)
+
+
+def test_a_network_is_taken_of_koloni_s_own_profile_alone_and_only_where_asked(tmp_path):
+    told = {
+        "approvalPolicy": "untrusted",
+        "approvalsReviewer": "user",
+        "activePermissionProfile": {"id": tmp_path.name, "extends": ":read-only"},
+        "sandbox": {
+            "type": "workspaceWrite",
+            "writableRoots": [str(tmp_path)],
+            "networkAccess": True,
+            "excludeSlashTmp": True,
+        },
+    }
+    root, folder, reads = tmp_path / "project", tmp_path.resolve(), codex_own.READS
+    assert codex_own.not_as_asked(told, root, (), reads, folder, True) is None
+    assert codex_own.not_as_asked(told, root, (), reads, folder)
+    other = {**told, "activePermissionProfile": {"id": "mine", "extends": ":read-only"}}
+    assert "not KOLONİ's" in str(codex_own.not_as_asked(other, root, (), reads, folder, True))
+    writes = {**told, "approvalPolicy": "on-request", "approvalsReviewer": "auto_review"}
+    assert "use the network" in str(
+        codex_own.not_as_asked(writes, root, (folder,), codex_own.OWN_REVIEW, None, True)
+    )

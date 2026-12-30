@@ -63,7 +63,8 @@ def native() -> None:  # noqa: C901
     "thread", "policy", "gone"; "reviewer", "wider", "network", "full", "writable": its thread is
     not what was asked for; "old", "refused": no permission profile taken) makes the start go wrong;
     "profile" and "sandbox": what it answers otherwise of a profile it took, "profile_thread": the
-    id of a thread started with one. 0.1.8: "thread_id" names its new thread; one
+    id of a thread started with one, "proxy": what it lists of its network proxy, asked to turn
+    it on ("dies": it does not start with it). 0.1.8: "thread_id" names its new thread; one
     started not ephemeral is kept in its CODEX_HOME, and thread/resume goes on in it only there
     ("resume": "refuse" refuses it all the same, "other" answers another thread); "last_input"
     and "window" are its size and window at its end; "not_on_plan": the models it refuses as not
@@ -274,11 +275,18 @@ def native() -> None:  # noqa: C901
     if plan.get("handshake") == "initialize":
         say({"id": started["id"], "error": {"code": -32600, "message": "unknown client"}})
         sys.exit(0)
+    proxy = "features.network_proxy=true" in argv
+    if proxy and plan.get("proxy") == "dies":
+        sys.exit(1)
     say({"id": started["id"], "result": {"userAgent": "codex_cli_rs/0.164.0-fake"}})
     expect("initialized")
     say({"method": "account/updated", "params": ACCOUNT})
     while (thread := heard()).get("method") not in ("thread/start", "thread/resume"):
-        pass
+        # (its fields read off 0.179.0's own names, its answer not measured)
+        if thread.get("method") == "experimentalFeature/list":
+            on = {"name": "network_proxy", "stage": "beta", "enabled": proxy}
+            listed = plan.get("proxy", {"result": {"data": [{"name": "apps"}, on]}})
+            say({"id": thread["id"], **listed})
     record["thread"], record["thread_method"] = thread["params"], thread["method"]
     record["codex_home"] = os.environ.get("CODEX_HOME")
     save()
@@ -329,6 +337,7 @@ def native() -> None:  # noqa: C901
         profile = {"id": its_own, "extends": rights["extends"]}
         opened = [at for at, how in rights["filesystem"].items() if how == "write"]
         sandbox |= {
+            "networkAccess": "network" in rights,  # (assumed, not measured)
             "writableRoots": opened,
             # (not left out where its own TMP is the folder it may write in: 3 of 3)
             "excludeTmpdirEnvVar": not set(record["temp"]) <= set(opened),

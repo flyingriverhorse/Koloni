@@ -359,11 +359,15 @@ def without_limits(client, sent: str) -> str:
 
 def only_temp(seen: dict) -> Path:
     """The one folder a read-only Codex was given to write in (`fake_codex_app_server.py`'s
-    record): its commands' temp folder, and nothing else asked for beside it."""
+    record): its commands' temp folder, and nothing else asked for beside it but, where its line
+    turns its network proxy on, this computer's own addresses."""
     thread = seen["thread"]
     assert "sandbox" not in thread, thread  # (Codex would pass the profile over)
     config = thread["config"]
     name, (folder,) = config["default_permissions"], set(seen["temp"])
     rights = {"extends": ":read-only", "filesystem": {folder: "write"}}
+    if "features.network_proxy=true" in seen["argv"]:
+        opened = {"localhost": "allow", "127.0.0.1": "allow"}
+        rights["network"] = {"enabled": True, "allow_local_binding": True, "domains": opened}
     assert config == {"default_permissions": name, "permissions": {name: rights}}, config
     return Path(folder)

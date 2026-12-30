@@ -65,6 +65,20 @@ WINDOWS = sys.platform == "win32"
 # shortcut: not measured on an older Codex that does not know the setting, nor with two accounts at
 # work at once; look at both if one is seen to fail.
 MXC = ("-c", "features.prefer_mxc=true")
+# Its network proxy, which alone holds a sandbox to the addresses its profile names: with a network
+# and no proxy it has the whole of it (Codex's docs). So the two are asked for together (`cage`,
+# `with_proxy`), and only once Codex says its proxy is on (`proxied`).
+PROXY = ("-c", "features.network_proxy=true")
+# This computer's own addresses, for a read-only one's commands to try a server on. Measured with
+# `codex sandbox` (0.179.0, 30 Dec 2026): both answer; the internet and the router do not, round
+# the proxy neither.
+# shortcut: only where `MXC` is given, as measured - not on macOS, Linux or the user's own sign-in,
+# nor for one that writes (it has no profile of KOLONİ's); measure there, then widen `with_proxy`.
+LOCAL = {
+    "enabled": True,
+    "allow_local_binding": True,
+    "domains": {"localhost": "allow", "127.0.0.1": "allow"},
+}
 READ_ONLY = 'its sandbox would be "readOnly", not workspace-write'
 # (`home` between PowerShell's single quotes)
 NOT_SET_UP = (
@@ -136,13 +150,41 @@ def removed(temp: Path) -> None:
     shutil.rmtree(temp, onexc=writable)
 
 
-def cage(asked: Thread, temp: Path | None) -> dict:
+def with_proxy(argv: list[str], temp: Path | None, shut: bool) -> list[str]:
+    """Its line with its network proxy on, where it is to reach this computer's own addresses: one
+    held by a profile (`temp`) in Windows' own sandbox, unless `shut` (refused so before)."""
+    if temp is None or shut or MXC[1] not in argv:
+        return argv
+    return [*argv[:-1], *PROXY, argv[-1]]
+
+
+def proxied(told: dict) -> bool:
+    """Whether its proxy is on, by its own list of features (`experimentalFeature/list`): one that
+    does not know it, or whose administrator keeps it off, would open the whole network."""
+    listed = told.get("data")
+    return any(
+        _dict(one).get("name") == "network_proxy" and _dict(one).get("enabled") is True
+        for one in (listed if isinstance(listed, list) else ())
+    )
+
+
+def turn_input(text: str, pictures: list[str]) -> list[dict]:
+    """What its turn is sent: the words, and each picture as it is."""
+    return [
+        {"type": "text", "text": text, "text_elements": []},
+        *({"type": "localImage", "path": one} for one in pictures),
+    ]
+
+
+def cage(asked: Thread, temp: Path | None, local: bool = False) -> dict:
     """How `thread/start` and `thread/resume` are told its sandbox: with `temp` by a permission
     profile, read-only but for that folder and named after it (new each run, so no config.toml has
-    one to add to it); never with `sandbox` beside it, which makes Codex pass it over (0.179.0)."""
+    one to add to it); never with `sandbox` beside it, which makes Codex pass it over (0.179.0).
+    `local`: with this computer's own addresses open to it (its proxy is on: `proxied`)."""
     if temp is None:
         return {"sandbox": asked.sandbox}
-    rights = {"extends": ":read-only", "filesystem": {str(temp): "write"}}
+    network = {"network": LOCAL} if local else {}
+    rights = {"extends": ":read-only", "filesystem": {str(temp): "write"}, **network}
     return {"config": {"default_permissions": temp.name, "permissions": {temp.name: rights}}}
 
 
@@ -212,10 +254,12 @@ def not_here(asked: Thread, why: str, home: Path | None) -> str:
     return asked.not_here
 
 
-def _not_only(temp: Path, thread: dict, sandbox: dict) -> str | None:
+def _not_only(temp: Path, thread: dict, sandbox: dict, local: bool) -> str | None:
     """Why a thread is not held to reading, and writing in `temp` alone. Its sandbox calls itself
     "workspaceWrite" then, as one with the whole project open does: its profile tells them apart
-    (measured on 0.179.0, 26 Dec 2026)."""
+    (measured on 0.179.0, 26 Dec 2026). `local`: that profile opens this computer's own addresses,
+    so it may say it has a network (shortcut: what it says then is not measured, and names no
+    address; hold it to more once it is)."""
     profile = _dict(thread.get("activePermissionProfile"))
     if (profile.get("id"), profile.get("extends")) != (temp.name, ":read-only"):
         return f"its permission profile would be {json.dumps(profile or None)}, not KOLONİ's"
@@ -225,17 +269,22 @@ def _not_only(temp: Path, thread: dict, sandbox: dict) -> str | None:
         roots = set()
     # (`excludeTmpdirEnvVar` may be false: its own TMP is that folder and nothing else, `temp_env`)
     held = sandbox.get("type") == "workspaceWrite" and sandbox.get("excludeSlashTmp") is True
-    if held and roots == {_spelt(temp)} and not sandbox.get("networkAccess"):
+    if held and roots == {_spelt(temp)} and (local or not sandbox.get("networkAccess")):
         return None
     return f"its sandbox would be {json.dumps(sandbox)}"
 
 
 def not_as_asked(
-    thread: dict, root: Path, also: tuple[str, ...], asked: Thread, temp: Path | None = None
+    thread: dict,
+    root: Path,
+    also: tuple[str, ...],
+    asked: Thread,
+    temp: Path | None = None,
+    local: bool = False,
 ) -> str | None:
     """Why the thread Codex started, or went on in, is not the one KOLONİ asked for (the user's own
     config.toml, an account or a model server can make another of it), or None. `temp`: the one
-    folder it was asked to write in (`cage`)."""
+    folder it was asked to write in, `local`: with this computer's addresses open (`cage`)."""
     policy, reviewer = thread.get("approvalPolicy"), thread.get("approvalsReviewer")
     sandbox = _dict(thread.get("sandbox"))
     if policy != asked.policy:
@@ -245,7 +294,7 @@ def not_as_asked(
         whom = "KOLONİ" if asked.reviewer == "user" else "its own review"
         return f"its requests would go to {json.dumps(reviewer)}, not to {whom}"
     if temp:
-        return _not_only(temp, thread, sandbox)
+        return _not_only(temp, thread, sandbox, local)
     # (As a session it does nothing itself, KOLONİ's tools do: a narrower one takes nothing away.)
     narrower = asked is SESSION and sandbox.get("type") == READS.tag
     if sandbox.get("type") != asked.tag and not narrower:

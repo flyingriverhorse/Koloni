@@ -808,6 +808,7 @@ class CodexNativeClient(CliStepClient):
                     "spent": totals,
                     "cli": "codex",
                     "temp": result.session.get("temp"),  # (False: it goes on with none)
+                    "local": result.session.get("local"),  # (as `temp`: `codex_own.with_proxy`)
                 },
             )
         self._drop_thread(number)
@@ -1148,14 +1149,7 @@ class CodexNativeClient(CliStepClient):
             if conversing:
                 # Codex's turn takes the prompt, and each picture as it is.
                 copies = await asyncio.to_thread(image_copies, messages, workdir) if codex else []
-                given = (
-                    [
-                        {"type": "text", "text": prompt, "text_elements": []},
-                        *({"type": "localImage", "path": copy} for copy in copies),
-                    ]
-                    if codex
-                    else prompt
-                )
+                given = codex_own.turn_input(prompt, copies) if codex else prompt
 
                 async def conversed(
                     sent: object,
@@ -1163,14 +1157,17 @@ class CodexNativeClient(CliStepClient):
                     resumed: str | None = None,
                     kept: bool = False,
                     plain: bool = False,
+                    shut: bool = False,
                 ) -> SessionResult:
-                    plain = plain or bool(resumed and session and session.get("temp") is False)
-                    at = None if plain else temp
+                    before = (session or {}) if resumed else {}
+                    at = None if plain or before.get("temp") is False else temp
+                    shut = shut or before.get("local") is False
+                    line = codex_own.with_proxy(argv, at, shut)
                     its_env = env | codex_own.temp_env(at)
                     its_env |= {"COPILOT_HOME": str(home)} if home else {}
                     try:
                         return await self._converse(
-                            argv,
+                            line,
                             shim,
                             sent,
                             Path(root),
@@ -1199,9 +1196,10 @@ class CodexNativeClient(CliStepClient):
                     except NotResumed as exc:
                         if resumed or at is None:
                             raise
-                        log.warning("Codex is started again with no temp folder: %s", exc)
+                        less = "temp folder" if line is argv else "way to this computer's servers"
+                        log.warning("Codex is started again with no %s: %s", less, exc)
                     await anew()
-                    return await conversed(sent, home, None, kept, plain=True)
+                    return await conversed(sent, home, None, kept, line is argv, shut=True)
 
                 if isinstance(self, CopilotNativeClient) and under:
                     return await self._session._kept_turn(
@@ -1210,15 +1208,11 @@ class CodexNativeClient(CliStepClient):
                 if codex and under:
                     # (What is new, and the pictures of only that, as its turn's input.)
                     fresh = await asyncio.to_thread(image_copies, new, workdir) if told else []
-                    told_given = [
-                        {"type": "text", "text": told, "text_elements": []},
-                        *({"type": "localImage", "path": copy} for copy in fresh),
-                    ]
                     return await self._kept_thread(
                         conversed,
                         anew,
                         given,
-                        told_given if told else None,
+                        codex_own.turn_input(told, fresh) if told else None,
                         resume,
                         session,
                         under,
@@ -1569,6 +1563,7 @@ class CodexNativeClient(CliStepClient):
         window: object = None  # the window its thread says it is held to
         marks = {"outran": False}
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
+        local = codex_own.PROXY[1] in argv  # (it is to reach this computer's own servers)
 
         def end_now() -> None:
             if job:
@@ -1758,10 +1753,10 @@ class CodexNativeClient(CliStepClient):
             )
             if no is None and _dict(thread.get("thread")).get("id") != resume:
                 no = "it went on in another thread than the one asked"
-            return thread, no or codex_own.not_as_asked(thread, root, also, asks, temp)
+            return thread, no or codex_own.not_as_asked(thread, root, also, asks, temp, local)
 
         async def talk() -> None:
-            nonlocal unasked, started, failure, thread_id, turn_id, not_resumed
+            nonlocal unasked, started, failure, thread_id, turn_id, not_resumed, local
             reading = asyncio.ensure_future(read())
             thread: dict = {}
             try:
@@ -1770,11 +1765,14 @@ class CodexNativeClient(CliStepClient):
                 )
                 if no is None:
                     await send({"method": "initialized"})
+                    if local:
+                        listed = ask(next(numbers), "experimentalFeature/list", {"limit": 1000})
+                        local = codex_own.proxied((await listed)[0])
                     given = {
                         "cwd": str(root),
                         "approvalPolicy": asks.policy,
                         "approvalsReviewer": asks.reviewer,
-                        **codex_own.cage(asks, temp),
+                        **codex_own.cage(asks, temp, local),
                         **({"model": self._model} if self._model else {}),
                     }
                     if resume is not None:
@@ -1784,7 +1782,7 @@ class CodexNativeClient(CliStepClient):
                     else:
                         # (A thread kept for the topic's next turn is written to disk.)
                         thread, no = await ask(2, "thread/start", {**given, "ephemeral": not keep})
-                        no = no or codex_own.not_as_asked(thread, root, also, asks, temp)
+                        no = no or codex_own.not_as_asked(thread, root, also, asks, temp, local)
                         if no is not None and temp:
                             not_resumed, thread_id = no, _dict(thread.get("thread")).get("id")
                             return
@@ -1889,6 +1887,8 @@ class CodexNativeClient(CliStepClient):
                 with contextlib.suppress(Exception):
                     complaint = await asyncio.wait_for(asyncio.shield(stderr), 2)
                 stderr.cancel()
+            if not started and codex_own.PROXY[1] in argv:  # (its proxy may be why: again without)
+                not_resumed = not_resumed or unasked or "it ended before its thread started"
             if not_resumed is not None and broke is None and not server.ended:
                 raise NotResumed(not_resumed)
 
@@ -1911,7 +1911,7 @@ class CodexNativeClient(CliStepClient):
             # (A thread its turn outran a call in never saw that call's end: not gone on in.)
             return replace(
                 result,
-                session={"id": thread_id, "kept": not waited, "temp": temp is not None}
+                session={"id": thread_id, "kept": not waited, "temp": bool(temp), "local": local}
                 if isinstance(thread_id, str)
                 else None,
                 context_window=count_of(window),

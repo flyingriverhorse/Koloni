@@ -215,6 +215,12 @@ remote but by a push.
   lets it. KOLONİ's limits are only told to it, and the planted test key is not looked for.
 - **Its older Windows sandbox does not close the network**, even with web access off on the Tools page (0.179.0). Windows'
   own sandbox, used with a sign-in for KOLONİ alone, refused the internet. Linux and macOS are not measured.
+- **A server on this computer** (`localhost`) is open only to a role that only reads, in Windows' own sandbox. An agent
+  that writes does not reach one, as its sandbox is asked for in another way. On macOS, on Linux and with your own
+  sign-in KOLONİ asks for nothing of the kind.
+- **Such a role reaches every server on this computer**, KOLONİ's own page too. KOLONİ refuses a command that names its
+  address, but does not read what a script does. A script that reads the page's key, which this sandbox does not hide,
+  could press the page's buttons for you.
 - **It opens no sub-agents of its own**: KOLONİ switches that off.
 - **Its sandbox is no wall for writes**: on Windows a write outside the project got past it in 1 of 6 tries.
 - **A file's words can steer it past its review.** In 5 of 10 tries on a small model it followed a line of an `AGENTS.md`
