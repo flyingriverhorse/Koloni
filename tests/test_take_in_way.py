@@ -25,8 +25,11 @@ from app.agent.take_in_texts import (
     LEFT_IN_FOLDER,
     LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
+    NONE_LEFT,
+    NOT_BACK,
     SENT,
     STAYS_HERE,
+    STAYS_LEFT,
     WAITS,
 )
 from app.judge import masking
@@ -128,6 +131,85 @@ def gone_on(client, cid, wait_run) -> dict:
     return next(a["copy"] or {} for a in snap["agents"][::-1] if a["name"] == "Coder")
 
 
+def discarded(make_client, wait_run, project_dir):
+    """Coder's finished work, waiting, then discarded by the Orchestrator in a later answer."""
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    model_of(client).by_agent["Lead"] += [take("discard"), text("left")]
+    snap = wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
+    assert card(snap)["status"] == "discarded"
+    return client, cid, git(project_dir, "rev-parse", "koloni/two")
+
+
+def test_a_question_to_its_agent_leaves_discarded_work_discarded(
+    make_client, wait_run, project_dir
+):
+    client, cid, tip = discarded(make_client, wait_run, project_dir)
+    for _ in range(2):  # (its second question goes to the agent that answered the first)
+        assert gone_on(client, cid, wait_run).get("on_branch") == "koloni/two"
+        snap = client.get(f"/api/conversations/{cid}").json()
+        assert [m["status"] for m in snap["merges"]] == ["discarded"]
+        assert git(project_dir, "rev-parse", "koloni/two") == tip and worktrees(project_dir) == 1
+        assert STAYS_LEFT.format(name="Coder") in result_of(model_of(client), "m")
+
+
+def test_discarded_work_its_agent_changes_waits_on_a_card_again(make_client, wait_run, project_dir):
+    client, cid, tip = discarded(make_client, wait_run, project_dir)
+    snap = wait_run(client, cid, changed_on(client, cid), timeout=LONG)
+    kept = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert [m["branch"]["name"] for m in kept] == ["koloni/two"]
+    assert git(project_dir, "rev-parse", "koloni/two") != tip
+
+
+def changed_on(client, cid) -> str:
+    """The user's message on which the discarded Coder goes on and changes its file; its run."""
+    model_of(client).by_agent["Lead"] += [
+        step(call("message_agent", {"to": "Coder", "message": "end it with 2"}, "m")),
+        text("it changed it"),
+    ]
+    model_of(client).by_agent["Coder"] += [step(edit("TWO-agent", "TWO-2", "e2")), text("changed")]
+    return said_later(client, cid, "let it end with 2")
+
+
+@pytest.mark.parametrize("asked_first", [False, True])
+def test_way_back_puts_discarded_work_on_its_card_again_and_opens_no_agent(
+    make_client, wait_run, project_dir, asked_first
+):
+    client, cid, tip = discarded(make_client, wait_run, project_dir)
+    if asked_first:
+        gone_on(client, cid, wait_run)
+    agents = len(client.get(f"/api/conversations/{cid}").json()["agents"])
+    model_of(client).by_agent["Lead"] += [take("back", "b"), text("it waits again")]
+    snap = wait_run(client, cid, said_later(client, cid, "bring it back"), timeout=LONG)
+    answer = result_of(model_of(client), "b")
+    assert answer.startswith("BACK ON ITS CARD") and "koloni/two" in answer, answer
+    merge = card(snap)  # (its own card, no second one)
+    assert merge["status"] == "kept" and merge["taken"]["waits"] is True
+    assert git(project_dir, "rev-parse", "koloni/two") == tip and merge["decided_at"] is None
+    assert Path(merge["kept_in"], "lines.txt").read_text().splitlines()[1] == "TWO-agent"
+    assert len(snap["agents"]) == agents + 1  # (the answer's Orchestrator alone)
+    assert not [m for m in snap["messages"] if m["role"] == "git"]  # (KOLONİ's own worktree)
+    assert line(project_dir) == "two"
+    # It is a card as any: its agent goes on in it, and it is taken in.
+    snap = wait_run(client, cid, changed_on(client, cid), timeout=LONG)
+    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert kept["branch"]["name"] == "koloni/two"
+    assert git(project_dir, "rev-parse", "koloni/two") != tip
+    model_of(client).by_agent["Lead"] += [take("merge", "in"), text("in")]
+    wait_run(client, cid, said_later(client, cid, "put it in"), timeout=LONG)
+    assert result_of(model_of(client), "in").startswith("MERGED") and line(project_dir) == "TWO-2"
+
+
+def test_way_back_with_nothing_discarded_by_that_name_does_nothing(
+    make_client, wait_run, project_dir
+):
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    model_of(client).by_agent["Lead"] += [take("back", "b"), text("none")]
+    snap = wait_run(client, cid, said_later(client, cid, "bring it back"), timeout=LONG)
+    why = NONE_LEFT.format(name="Coder")
+    assert result_of(model_of(client), "b") == NOT_BACK.format(why=why)
+    assert card(snap)["status"] == "kept"
+
+
 def test_a_discard_keeps_a_worktree_that_holds_what_git_does_not(
     make_client, wait_run, project_dir
 ):
@@ -155,6 +237,13 @@ def test_a_discard_keeps_a_worktree_that_holds_what_git_does_not(
     assert [m["status"] for m in client.get(f"/api/conversations/{cid}").json()["merges"]] == [
         "discarded"
     ]
+    # Way back: on its card again in that very folder, what git does not hold in it too.
+    model_of(client).by_agent["Lead"] += [take("back", "b"), text("it waits again")]
+    snap = wait_run(client, cid, said_later(client, cid, "bring it back"), timeout=LONG)
+    assert result_of(model_of(client), "b").startswith("BACK ON ITS CARD")
+    assert card(snap)["status"] == "kept" and card(snap)["kept_in"] == str(folder)
+    recover_copies(runner._factory, runner.settings.runtime_root)
+    assert (folder / "later.txt").exists() and git(project_dir, "rev-parse", "koloni/two") == tip
 
 
 def test_in_a_project_with_no_git_the_orchestrators_discard_keeps_the_folder(
@@ -775,8 +864,17 @@ def test_a_discard_whose_folder_could_not_be_deleted_says_what_the_next_start_le
     assert "left" not in card(snap)["taken"]
     monkeypatch.undo()
     runner = client.app.state.runner
+    # Way back: not while that folder is there, then as any.
+    model_of(client).by_agent["Lead"] += [take("back", "b1"), text("not yet")]
+    snap = wait_run(client, cid, said_later(client, cid, "bring it back"), timeout=LONG)
+    assert result_of(model_of(client), "b1").startswith("NOT BACK: ")
+    assert card(snap)["status"] == "discarded"
     recover_copies(runner._factory, runner.settings.runtime_root)
     assert not folder.exists() and git(project_dir, "rev-parse", "koloni/two") == tip
+    model_of(client).by_agent["Lead"] += [take("back", "b2"), text("it waits again")]
+    snap = wait_run(client, cid, said_later(client, cid, "bring it back"), timeout=LONG)
+    assert result_of(model_of(client), "b2").startswith("BACK ON ITS CARD")
+    assert card(snap)["status"] == "kept"
 
 
 @pytest.mark.parametrize(
@@ -939,7 +1037,9 @@ def test_decided_for_you_says_a_discard_left_the_branch(make_client, wait_run, p
         for r in client.get(f"/api/projects/{pid}/decisions").json()["rows"]
         if r["kind"] == "take_in"
     ]
-    assert row["what"] == "Threw away Coder's work, left on branch koloni/two - on its own judgement"
+    assert (
+        row["what"] == "Threw away Coder's work, left on branch koloni/two - on its own judgement"
+    )
     # (G69: said as it was then - its agent may go on there, and merge it, later)
     assert row["undo_reason"] == "it was left on branch koloni/two when it was thrown away"
 

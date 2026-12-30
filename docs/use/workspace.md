@@ -225,7 +225,7 @@ Each button acts only on what the card showed. Where the branch moved since, not
 shown again as it is now, and your next click decides.
 
 **The Orchestrator has the same ways** in its tool `take_in`. It uses them on its own judgement, unless you said that
-you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, and its pull request
+you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, so you can ask for the work back, and its pull request
 goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
 [take_in](../tools/built-in.md#take-in).
 

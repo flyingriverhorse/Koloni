@@ -236,13 +236,11 @@ def test_a_way_it_discards_keeps_its_branch_and_values_and_comes_back_when_asked
         assert kept["by"] == "orchestrator" and kept["tried"]["values"][0]["now"] == size
         assert kept["tried"]["misses"] == [] and rounds_of(client, cid)[name] == [1]
     assert any('Coder "5", Coder 2 "30", Coder 3 "12"' in one for one in said(client, cid))
-    # The user asks for one back: its agent goes on on that branch, and a card waits for it again.
+    # The user asks for one back: its card waits again, with what was measured of it.
     model.by_agent["Lead"] += [
-        step(call("message_agent", {"to": "Coder", "message": "end here: nothing to do"}, "m")),
+        step(call("take_in", {"agent": "Coder", "way": "back"}, "b")),
         text("Coder's work is back"),
-        text("it waits on its card"),
     ]
-    model.by_agent["Coder"] += [text("as it was")]
     again = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "bring Coder's back"}, headers=OWN
     )
@@ -256,6 +254,7 @@ def test_a_way_it_discards_keeps_its_branch_and_values_and_comes_back_when_asked
     (card,) = waits()
     assert card.branch["name"] == found["Coder"].branch["name"]
     assert [one["path"] for one in card.files] == ["a.py"] and card.taken.get("waits")
+    assert card.taken["tried"]["values"][0]["now"] == "5"
 
 
 def test_it_opens_rounds_through_the_orchestrator(make_client, wait_run, project_dir):
@@ -642,4 +641,4 @@ def test_with_spec_and_plan_on_the_design_comes_first(make_client, wait_run, pro
     assert first < then and "open none before the user's yes" in asked, asked
     began = "Best way has not begun: with Spec and plan on, the design is agreed on first."
     until_true(lambda: began in said(client, cid), 20)
-    assert not best_way._wishes(client.app.state.runner)
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)  # (let go after it)

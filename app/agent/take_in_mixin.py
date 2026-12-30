@@ -42,8 +42,6 @@ from app.agent.take_in_texts import (
     FROM_HEAD_FACT,
     HELD_BACK,
     HELD_CARD,
-    HELD_NAMED,
-    HELD_THEIRS,
     KEPT_TITLE,
     LOOK_FIRST,
     MARKED,
@@ -58,7 +56,6 @@ from app.agent.take_in_texts import (
     NOT_ON_GITHUB,
     OWN_ENV,
     SECRET_CARD,
-    SECRET_THEIRS,
     SENT,
     SENT_STAYS,
     STAYS_HERE,
@@ -75,6 +72,7 @@ from app.agent.take_in_ways import (
     _measured,
     _message,
     _told_once,
+    _users_why,
     already,
     pr_shown,
 )
@@ -302,7 +300,9 @@ class TakeInMixin(TakeInWaysMixin):
         takes work in (`_held_for_lead`) - since K3b-2 no plain copy waits on a card."""
         if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
-        said = await self._branch_waits(owner, copy, ended, status)
+        said = await self._still_left(owner, copy, ended)
+        if said is None:
+            said = await self._branch_waits(owner, copy, ended, status)
         # (G110: after its answer - where it said none, its first write came after it ended)
         self._say_landed(owner.cid, owner.run_id, True, again=True, late=True)
         return said
@@ -1057,9 +1057,10 @@ class TakeInMixin(TakeInWaysMixin):
     async def _take_in_call(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
-        discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
-        ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`);
-        `why`, `judged`: `best_way.chosen`'s. ToolError where not offered, no `agent`, bad `way`."""
+        discard; back: `_way_back`), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED,
+        WAITS: <why> or ALREADY IN. `said`: the words it quotes, kept where they are the user's
+        (`_said_theirs`); `why`, `judged`: `best_way.chosen`'s. ToolError where not offered, no
+        `agent`, bad `way`."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")
@@ -1071,6 +1072,8 @@ class TakeInMixin(TakeInWaysMixin):
         said = args.get("said") if isinstance(args.get("said"), str) else None
         message = _message(args.get("message"), way)
         async with self._take_in_locks.setdefault(ctx.run_id, asyncio.Lock()):
+            if way == "back":
+                return await to_its_end(self._way_back(ctx, " ".join(name.split())))
             merge_id, answer = self._card(ctx, " ".join(name.split()))
             if merge_id is None:
                 return answer
@@ -1379,15 +1382,6 @@ def own_branch(name: str, agent_id: str) -> str:
     """An agent's own branch's short name: its role's, cut so that 6 characters of its id always
     end it (`koloni/coder-3f2a91`) - a long role's name would lose them to git's 40 characters."""
     return git.branch_name(f"{name[: git.BRANCH_CHARS - 7]} {agent_id[:6]}")
-
-
-def _users_why(state: dict) -> str | None:
-    """Why a waiting branch's card is the user's alone, never take_in's (`_gone_said`)."""
-    if held := state.get("held") or {}:
-        theirs = state.get("theirs")
-        named = HELD_NAMED.format(files=waiting.paths_said(theirs)) if theirs else ""
-        return HELD_THEIRS.format(n=len(held), files=named)
-    return SECRET_THEIRS if state.get("secrets") else None
 
 
 def _named_in(files: dict[str, str]) -> list[str]:

@@ -128,9 +128,9 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
 
 ### The ways that were not taken { #the-others }
 
-- **To get one back**, say so in the chat: "bring Coder 2's work back", and which round's where two had one. Git kept its branch.
-  Its agent goes on there, and a card waits for its work again. Where KOLONİ had to leave the way's folder, because it holds files
-  not committed or Windows could not delete it, its agent begins on a new branch instead: the old work stays on the old one.
+- **To get one back**, say so in the chat: "bring Coder 2's work back", and which round's where two had one. Git kept its branch,
+  so its card waits for you again with the work as it was. If something in it should change, say that too: its agent goes on with
+  it, and a card waits when it is done. A question about it brings nothing back: the work stays thrown away.
 - **To keep them all**, say it with the task: "I want to compare them myself". They wait on their cards, and you put one in or
   throw it away.
 - **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before

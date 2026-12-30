@@ -24,10 +24,10 @@ TAKE_IN_SCHEMA = _fn(
     "discard. pull_request: its branch pushed to origin as one commit, and a pull request opened; "
     "only where the user's words in this chat ask for that or for a push of this work. discard: "
     "left out of the project; its branch stays in git, its folder goes with what git ignores "
-    "there.\n"
+    "there. back: work you discarded waits on its card again as it was; its agent is not opened.\n"
     "The result, for you and not for the user, begins with MERGED, PUT IN, PULL REQUEST, PUSHED "
-    "(no pull request yet), DISCARDED, ALREADY IN, ALREADY DONE, DECIDED, or WAITS: <why> - then "
-    "nothing was done with it: tell the user so.",
+    "(no pull request yet), DISCARDED, BACK ON ITS CARD, ALREADY IN, ALREADY DONE, DECIDED, or "
+    "WAITS: <why> or NOT BACK: <why> - then nothing was done with it: tell the user so.",
     {
         "agent": {
             "type": "string",
@@ -41,7 +41,7 @@ TAKE_IN_SCHEMA = _fn(
         },
         "way": {
             "type": "string",
-            "enum": ["merge", "uncommitted", "pull_request", "discard"],
+            "enum": ["merge", "uncommitted", "pull_request", "discard", "back"],
             "description": "merge if left out.",
         },
         "message": {
@@ -255,8 +255,8 @@ PUSHED_ROW = "Pushed {branch} to origin as one commit {sha}."
 DISCARDED = "DISCARDED: {name}'s work is not in the project. {where}"
 LEFT_ON_BRANCH = (
     "It is left on branch {branch} at commit {tip}: git keeps it; only its worktree folder was "
-    "removed, with what git ignores there. If you tell its agent to go on (message_agent), it "
-    "works on that branch again."
+    "removed, with what git ignores there. take_in with way back puts it on its card again as it "
+    "was; if you tell its agent to go on (message_agent), it works on that branch again."
 )
 # ...where its folder stays: git does not check the branch out a second time.
 LEFT_ANEW = (
@@ -271,11 +271,22 @@ LEFT_OFF_BRANCH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
     "was - its HEAD is a commit the branch does not hold: {folder}"
 )
+# ...its agent opened again, which changed nothing of it (`_still_left`: a question is no decision).
+STAYS_LEFT = (
+    "{name}'s work stays discarded: nothing of it changed. take_in with way back puts it on its "
+    "card again."
+)
+# way back (`_way_back`).
+BACK = "BACK ON ITS CARD. {facts}"
+NOT_BACK = "NOT BACK: {why}. Nothing was done."
+NONE_LEFT = 'no work you discarded in this chat goes by "{name}"'
+MORE_LEFT = '"{name}" names more than one discarded piece: {handles} - call take_in with one'
 # ...where the user decided its card meanwhile, by their own click (`_not_decided`).
 DECIDED = "DECIDED: {name}'s work was {how} on its card meanwhile; nothing more to do."
 LEFT_BOTH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
-    "was, in {folder}: it holds files not committed. " + LEFT_ANEW
+    "was, in {folder}: it holds files not committed. " + LEFT_ANEW + " take_in with way back puts "
+    "it on its card again as it was: its agent goes on in that folder then."
 )
 # ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
 # by an error, or from before - take_in takes none): where it is and how much (G56, live: the model

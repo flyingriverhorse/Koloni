@@ -130,11 +130,14 @@ from app.agent.take_in_texts import (  # noqa: E402
     ALREADY_DISCARDED,
     ALREADY_IN,
     ALREADY_SENT,
+    BACK,
     DISCARDED,
     FILES_MANY,
     FILES_ONE,
     LEFT_ON_BRANCH,
     MERGED,
+    NONE_LEFT,
+    NOT_BACK,
     NOTHING_WAITS,
     ON_BRANCH,
     SENT,
@@ -575,6 +578,13 @@ class Play:
         piece, _ = self.pieces().get(key, (None, False))
         if way not in WAYS:
             answer = f"error: way: one of {', '.join(WAYS)}"
+        elif way == "back":
+            out = self.ways.get(key) == "discard"
+            where = f"{agent}'s work waits on branch {branch_of(piece, agent)}." if out else ""
+            none = NONE_LEFT.format(name=agent)
+            answer = BACK.format(facts=where) if out else NOT_BACK.format(why=none)
+            if out:
+                del self.ways[key]
         elif key in self.ways:
             answer = ALREADY[self.ways[key]].format(name=agent, url=URL)
         elif piece is None:

@@ -493,20 +493,28 @@ def test_a_way_of_an_earlier_round_comes_back_by_its_handle_though_a_later_one_h
     second = next(one for one in of("discarded") if written(one) == 20)
 
     def back_on(to, id):
-        return step(call("message_agent", {"to": to, "message": "end here: nothing to do"}, id))
+        return step(call("take_in", {"agent": to, "way": "back"}, id))
 
-    # (the name is the later round's; the second one back in one answer has another name)
+    # (the later round's is changed on the way: its agent goes on, and its card comes of that)
+    more = {"to": f"Coder 2 #{second.id[:6]}", "message": "make it 25"}
     model.by_agent["Lead"] += [
-        back_on("Coder 2", "m1"),
-        back_on(f"Coder 2 #{first.id[:6]}", "m2"),
-        *[text("they are back")] * 3,
+        back_on("Coder 2", "b1"),
+        back_on(f"Coder 2 #{first.id[:6]}", "b2"),
+        step(call("message_agent", more, "m")),
+        *[text("they are back")] * 2,
     ]
-    model.by_agent["Coder 2"] += [text("as it was")]
-    model.by_agent["Coder"] += [text("as it was")]
+    model.by_agent["Coder 2"] += [
+        *over("a.py", "x" * 25),
+        text("25 now"),
+    ]
     wait_run(client, cid, say(client, cid, "bring both of the Coder 2s back"), 30)
     until_true(lambda: len(of("interrupted")) == 2, 30)
     kept = {one.branch["name"] for one in of("interrupted")}
     assert kept == {first.branch["name"], second.branch["name"]}
+    assert sorted(written(one) for one in of("interrupted")) == [12, 25]
+    # (the name alone is both rounds': it is told the two handles)
+    asked = str(model.calls)
+    assert "names more than one discarded piece" in asked and f"Coder 2 #{second.id[:6]}" in asked
 
 
 def looks_only(client, cid, model) -> None:
