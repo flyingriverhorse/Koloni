@@ -38,7 +38,6 @@ from app.agent.line_files import (
     _program_read,
     _said,
     _sees_python_path,
-    _texts,
     _told,
 )
 from app.checked import proof
@@ -194,8 +193,8 @@ def _older_step(session, call_id: str, name: str) -> str:
     names a secret file anywhere (a patch, `echo … > .env`) is shown by its texts' lengths only."""
     arguments = session.get_one(ToolCall, call_id).arguments
     head = arguments[: older_steps.SHOWN_READ]
-    texts = _texts(arguments) or [head]
-    if any(commands.names_secret(one[: older_steps.SHOWN_READ]) for one in texts):
+    # (its escapes read and its JSON's signs out: a name in a list of changes, or in a bare text)
+    if commands.names_secret(re.sub(r'["{}\[\]]', " ", risk_judge.action(name, head))):
         return raw.hidden(risk_judge.unshown(name, arguments))
     return commands.hide_keys(_step(session, call_id, name, head))
 

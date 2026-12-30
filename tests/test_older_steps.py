@@ -82,7 +82,8 @@ def earlier(line, steps, agent="me"):
                         tool_call_id=f"t{n}",
                         command="x",
                         cwd=".",
-                        shell="sh",
+                        location="host",
+                        timeout_seconds=60,
                         status="exited",
                         exit_code=end[0],
                     )
@@ -209,8 +210,9 @@ def test_secrets_of_an_older_step_are_masked_and_a_secret_files_text_is_not_show
         (ran(f"echo {'z ' * 900}; echo PASS=hunter2 serve.py > {TMP}/.env"), '"command_chars": '),
         (("apply_patch", {"input": "*** Add File: .env\n+PASS=hunter2 # serve.py"}), "input_chars"),
         (("apply_patch", '"*** Add File: .env\\n+PASS=hunter2 # serve.py"'), "are not shown"),
+        (("edit", {"files": [{"name": ".env", "text": "PASS=hunter2 serve.py"}]}), "edit {}"),
     ],
-    ids=["file", "command", "patch", "patch-text"],
+    ids=["file", "command", "patch", "patch-text", "changes"],
 )
 def test_a_step_that_names_a_secret_file_shows_none_of_its_text(step, said):
     older, *_last = earlier(SERVE, [step, *between(20)])
