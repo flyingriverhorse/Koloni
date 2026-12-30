@@ -723,6 +723,33 @@ def soon(is_so) -> bool:
     return True
 
 
+def test_a_terminals_window_says_whose_consoles_it_shows(monkeypatch):
+    """Windows Terminal's window owns the hidden window of each console it shows."""
+    monkeypatch.setattr(windows, "_process", lambda pid: ("cmd.exe", pid + 1))
+    user32, kind = glow_windows.user32, "PseudoConsoleWindow"
+
+    def shown():
+        module = glow_windows.kernel32.GetModuleHandleW(None)
+        hears = glow_windows.WINDOW_PROC(lambda *said: user32.DefWindowProcW(*said))
+        as_one = glow_windows.WindowClass(lpfnWndProc=hears, hInstance=module, lpszClassName=kind)
+        assert user32.RegisterClassW(ctypes.byref(as_one))
+
+        def made(of, owner=None):  # (a popup: only its owner is an ancestor)
+            size = (0, 0, 9, 9)
+            return user32.CreateWindowExW(0, of, "t", 0x80000000, *size, owner, None, module, None)
+
+        one, other = made("STATIC"), made("STATIC")
+        made(kind, one)
+        try:
+            return windows._consoles(one), windows._consoles(other)
+        finally:  # (its owned one goes with it)
+            for window in (one, other):
+                user32.DestroyWindow(window)
+            user32.UnregisterClassW(kind, ctypes.c_void_p(module))
+
+    assert unseen(shown) == ([(os.getpid(), os.getpid() + 1)], [])
+
+
 def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
     """A classic window of this process, on a desktop of its own: found, told apart, looked at."""
     monkeypatch.setattr(windows.user32, "SetProcessDpiAwarenessContext", lambda _how: True)
