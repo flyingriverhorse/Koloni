@@ -126,6 +126,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Memory**: agents are told not to keep what KOLONİ or their own tools refused them as something learned about your project. A Tester had kept one refused command as a rule for all.
 - **Chat**: when one command makes or deletes many files, such as a browser's profile, its steps are one line, "made 130 files in check.tmp/prof", which opens to their names. Before, each file had a row of its own ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Canvas**: a screenshot an agent takes to look at a page itself no longer comes in front of the Canvas. It waits in its tab, with a mark. What an agent shows you still comes to the front ([docs](use/workspace.md)).
+- **Source Control**: a branch that had come into your project and been deleted is no longer listed as "said, not seen in git" when its agent names it again in a later answer, nor its worktree. The chat's git line says "seen: merged", and says it once.
 
 ### Removed
 

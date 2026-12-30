@@ -313,6 +313,29 @@ def test_the_git_line_knows_the_branch_take_in_merged(make_client, wait_run, pro
     assert merged == {"koloni/two": git(project_dir, "rev-parse", "HEAD")}, merged
 
 
+def test_a_branch_merged_in_an_earlier_answer_is_no_branch_not_seen(
+    make_client, wait_run, project_dir
+):
+    """K357 (live, 30 Dec 2026): the finished job said "Coder said branch …: said, not seen in git."
+    twice, of a branch that had come into main and was deleted long before."""
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [take(), text("merged")])
+    sha = git(project_dir, "rev-parse", "HEAD")[:12]
+    model = model_of(client)
+    model.command = "claude"  # (taken for a CLI: only those are offered report_git)
+    # (its worktree was deleted with it)
+    said = {"branch": "koloni/two", "worktree": ".koloni/worktrees/two", "why": "my work"}
+    calls = [call("report_git", said, "r1"), call("report_git", {**said, "why": "again"}, "r2")]
+    model.by_agent["Lead"] += [step(*calls), text("done")]
+    again(client, cid, "and now?", wait_run)
+
+    snap = until(client, cid, lambda now: any(m["role"] == "git" for m in now["messages"]))
+    told = [m["content"] for m in snap["messages"] if m["role"] == "git"]
+    assert told == [f"Lead said branch koloni/two: seen: merged ({sha})."]
+    pid = snap["conversation"]["project_id"]
+    (report,) = client.get(f"/api/projects/{pid}/git").json()["reports"]
+    assert report["branch"] == "koloni/two" and report["seen"], report
+
+
 def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
     # (no Undo turn since 0.2.0: what takes the merge out is git's revert of its commit, which
     # the git tool's revert does - the model is told which commit)
