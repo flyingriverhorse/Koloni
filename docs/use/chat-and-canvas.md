@@ -7,7 +7,7 @@ agents, their tools, commands and the files they changed. Nothing on it is simul
 
 *One request on the canvas, with the chat beside it.*
 
-[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Put it in into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
+[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your click on Put it in bringing it into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
 *From your message to the work in your folder. Each agent works on a branch of its own, and its finished work waits on a card until the Orchestrator takes it in or you press **Put it in** ([Talking while agents work](talk-while-agents-work.md#agents-in-the-background)).*
 

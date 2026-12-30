@@ -386,7 +386,7 @@ A pull request that conflicts with `main` is settled in the project, by the Orch
 - **For a file named as a secret, the Orchestrator decides too.** `take_in`'s first call tells it the names and takes nothing in; its
   next call takes the work in as it is. Nothing rewrites the agent's commits.
 - **A held-back file** stays in the worktree. The card says it "holds a secret KOLONİ knows, or could not be read to look for
-  one: written in the copy only, not committed". There is no **Take in anyway**.
+  one: written in the copy only, not committed". There is no **Put it in anyway**.
 - **A branch that would be left unmerged with a given secret on it** (its agent stopped first, say) is deleted whole, and the
   Orchestrator is told. **Keep this branch after merging** is refused for such a branch too.
 
