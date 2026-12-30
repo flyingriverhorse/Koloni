@@ -437,12 +437,17 @@ REVIEW_YOURS = (
     "not done when its tests pass. The next step is always spawn_agent with the role Security "
     "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
-    "as a user would, also where the user only asks that somebody else look: tell it what was "
+    "as a user would, also where the user only asks that somebody else look: tell each what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "
-    "where both are worth it, open them in one reply. Then mend what they found and see that it is "
-    "in the project before one looks again (message_agent: it knows what it saw), unless the user "
-    "wants it quick. A later look is at what was mended and what that touched. You are through "
-    "when a look finds nothing blocking and nothing is left to check, not after a number of looks. "
+    "where both are worth it, open them in one reply. A report that comes while another look is "
+    "still open starts no mending yet, unless what it found blocks all the rest and waiting gains "
+    "nothing. Once all have reported, make one list of what they found and have it mended in one "
+    "go, never report by report: a few small ones yourself, then run the tests and use the thing "
+    "itself; bigger ones by who wrote it, each told all of their part in one message, two writers "
+    "in one reply. Where something blocking was mended, have one look taken, once it is in the "
+    "project, at what was mended and what that touched (message_agent: who found it knows what it "
+    "saw), unless the user wants it quick. You are through when a look finds nothing blocking and "
+    "nothing is left to check, not after a number of looks. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
     "it (a security problem is mended all the same). A wish for something new beside the request "
@@ -451,8 +456,7 @@ REVIEW_YOURS = (
     "your answer what they found and what you did about it, in a sentence, and each thing "
     "still open by name: with a suggestion among it, never that they found no problems. Either "
     "reviewer is told not to change files, and its commands are judged as any agent's: name the "
-    "branch the work is on in its task, and what was asked for, not what you think of the "
-    "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
+    "branch the work is on in its task, not what you think of the work. " + REVIEW_TESTS_WHERE
 )
 # ...and which of its roles can open a page, named by what each has: spawn_agent's list says it too,
 # but Codex run Native opened a Reviewer to try web pages 3 times of 3 (29 Dec 2026).

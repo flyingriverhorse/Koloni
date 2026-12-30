@@ -43,11 +43,16 @@ from start to end, as the person it is made for would. A Reviewer reads any othe
 neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
 does it itself, or tells you that it was not checked.
 
+A Tester is told to write down numbered cases first, to play each in as few turns as it takes, and to look at a picture of the whole
+screen at the end of each, wide and narrow. Many rows or values it may fill in with a script.
+
 The Orchestrator is told to have everything a Tester or Reviewer finds mended, suggestions too, each by the smallest change. There is
 no limit on the rounds:
 
-- After something that must change was mended, the one who found it looks again, until a look finds nothing more that must change. A
-  later look keeps to what was mended and what that touched. Mended suggestions alone open no new look.
+- It waits until all who look have reported, then has everything they found mended in one go: a few small things itself, more by who
+  wrote it. It need not wait where one thing blocks all the rest.
+- After something that must change was mended, there is a new look at what was mended and what that touched, until a look finds
+  nothing more that must change. Mended suggestions alone open no new look.
 - A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. The
   wording of a message, or anything else cosmetic, is a suggestion. Code, options or limits nobody asked for are something to find
   too, with the lines that can go.

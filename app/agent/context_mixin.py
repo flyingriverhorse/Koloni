@@ -217,10 +217,11 @@ NO_CHANGE_TOLD = (
 # Told to an agent that opens sub-agents. (Live, a finished Coder was said to wait for an answer.)
 HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings. Where the work was asked for, mend all, "
-    "suggestions too, each by the smallest change: a few lines yourself where you may write, more "
-    "by the one who made it (message_agent) or the role named there (spawn_agent, findings_from "
-    "set to who found it). Once something blocking was mended, that one looks again, until a look "
-    f"finds nothing blocking; suggestions alone open no new look. {LEAVE_ONLY}, each by name and "
+    "suggestions too, in one go and not report by report, each by the smallest change: a few lines "
+    "yourself where you may write, more by the one who made it (message_agent) or the role named "
+    "there (spawn_agent, findings_from set to who found it). Once something blocking was mended, "
+    "have that looked at again, until a look finds nothing blocking; suggestions alone open no "
+    f"new look. {LEAVE_ONLY}, each by name and "
     "with why, never summed up (mark_findings, your answer). Where only a look was asked for, "
     "change nothing. One that reported has finished: never tell the user it waits for them unless "
     "its ask_user question is open. A question in its report is yours: "

@@ -20,7 +20,7 @@ from app.agent.words import (
 )
 from app.computer import base as computer
 from app.memory import knows
-from app.teams.roles import RAN
+from app.teams.roles import BUILTIN_ROLES, RAN
 from app.workspace import project_map
 from tests.kept_helpers import names, offered_to
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -193,6 +193,15 @@ def test_when_the_looks_end_is_said_the_same_way_everywhere_and_what_is_left_onc
     assert told.count(LEAVE_ONLY) == 1 and HAND_ON_PROMPT in told and REVIEW_YOURS in told
 
 
+def test_what_all_looks_found_is_mended_in_one_go_and_the_tester_still_looks_at_the_screen():
+    assert "while another look is still open starts no mending yet" in REVIEW_YOURS
+    assert "in one go, never report by report" in REVIEW_YOURS
+    assert "in one go and not report by report" in HAND_ON_PROMPT
+    tester = BUILTIN_ROLES["Tester"].instructions
+    assert "in a wide and a narrow window" in tester and "numbered cases" in tester
+    assert "with your own eyes, the whole screen" in tester and "After each step" not in tester
+
+
 @pytest.mark.parametrize("role", ["Coder", "Lead"])
 def test_who_has_no_browser_is_told_to_look_but_not_with_which_tool(
     make_client, wait_run, project_dir, role
@@ -309,8 +318,6 @@ def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
 
 
 def test_only_a_role_that_runs_commands_is_asked_to_list_them():
-    from app.teams.roles import BUILTIN_ROLES
-
     for name, spec in BUILTIN_ROLES.items():
         assert "run_command" in spec.tools or '"ran:"' not in spec.instructions, name
     assert RAN in BUILTIN_ROLES["Reviewer"].instructions
