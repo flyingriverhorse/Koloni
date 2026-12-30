@@ -747,7 +747,7 @@ class SpawnMixin(OpenHereMixin):
         moved = _then((would.moved if not chosen else None) or "", took) or fell
         said = kept.one_line(why) if why else ""
         said = _then(said, moved)[:MAX_WHY] if moved else said
-        best_way.held(self, ctx, role)
+        best_way.held(self, ctx, role, args)
         child, paid = self._propose(
             ctx,
             call_id,

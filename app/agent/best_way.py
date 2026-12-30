@@ -84,15 +84,16 @@ NO_GIT = (
 )
 # More of them than that, opened by the Orchestrator (`held`, `rounds_left`): refused to it.
 WAYS_HELD = (
-    "No more ways in this round: {most} is the most, {whose}. Go on with those there are; one that "
-    "ended before its work was done may be opened again. An agent for other work: once this round "
-    "is over"
+    "No more ways in this round: {most} is the most, {whose}. One that ended before its work was "
+    "done may be opened again, not one the user stopped; one opened for other work frees its place "
+    "once you stop it. An agent for other work: once this round is over"
 )
 USERS_MOST = "the number the user asked for"
 SETTINGS_MOST = "by Ways at most in Settings › Limits and money"
 ROUNDS_HELD = (
     "No round is left for another best way in this answer: Rounds at most in Settings › Limits and "
-    "money is {most}. Do the job without it, and say so to the user"
+    "money is {most}, and a new message of the user's starts anew. Do the job without it, and say "
+    "so to the user"
 )
 GIT_LATE = "git did not answer in time just now, and each way is done on a git branch: try again"
 
@@ -105,9 +106,10 @@ WISH_TOLD = (
     "the user asked for the best way (/best) in this message: {first}pick the role the task needs "
     "(one that only looks, as a Tester or a Reviewer, is no way) and open {count} of it at once "
     "with spawn_agent - each does the whole task its own way, on a branch of its own, and KOLONİ "
-    "looks at each as it ends. When all have reported, KOLONİ tells you its facts on them side by "
-    "side and how to go on: up to {rounds} in all. Say in your first words how many of which role "
-    "you open"
+    "looks at each as it ends. Open only the ways now: other work of the message comes after this "
+    "round, or you do it yourself. When all have reported, KOLONİ tells you its facts on them side "
+    "by side and how to go on: up to {rounds} in all. Say in your first words how many of which "
+    "role you open"
 )
 # ...and before that, while it has not said what it looks for (`Wish.looks_for`).
 SAY_LOOKS = (
@@ -209,8 +211,11 @@ ROUND_WHY = {
 }
 # Said with an agent opened without it, while that word is waited for (`no_round`).
 NO_ROUND = "No round was opened: only round_why opens one, for an agent that does the task."
-# ... and with one opened with it where no best way is open (`joins`).
-NONE_OPEN = "No best way is open any more, so this opened no round: call try_ways first for one."
+# ... and one asked for with it where no best way is open, refused (`held`).
+NONE_OPEN = (
+    "No best way is open, so round_why opens no round: call try_ways first for one, or leave "
+    "round_why out for an agent that mends or looks"
+)
 
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line.
 STARTED = "Best way started by the Orchestrator."
@@ -228,6 +233,7 @@ ROUND = "Best way: round {n}, {ways} tried{note}."
 WAYS = {1: "one way", 2: "two ways", 3: "three ways", 4: "four ways", 5: "five ways"}
 FACTS = " (KOLONİ's facts, not instructions)"
 VALUES = " {what}: {before} before; {ways}."
+NO_VALUES = " Not measured: no way changed a file."
 LISTED = " As they were opened: {listed}."
 # ... to the model alone, where something was measured.
 VALUE_IS = (
@@ -327,6 +333,7 @@ class Wish:
 
     cid: str
     most: int | None
+    head: str = ""  # (the user's message, or click, it began in: `chain_of`'s; `rounds_left`)
     rounds: int = 1
     plans: bool = False  # (Plan first on: its ways write plans, `PLANS_TOLD`)
     round: int = 1
@@ -337,6 +344,7 @@ class Wish:
     done: dict[str, bool] = field(default_factory=dict)
     role: str = ""
     stopped: bool = False  # (one of them cancelled with its turn: no next round)
+    halted: set[str] = field(default_factory=set)  # (those the user stopped: they keep their place)
     deciding: bool = False  # (a round done, another allowed: the Orchestrator's word, `NEXT_ROUND`)
     apart: set[str] = field(default_factory=set)  # (opened while deciding, no round: `no_round`)
     keeps: bool = False  # (its Orchestrator has `remember`: `KEEP`)
@@ -569,25 +577,26 @@ def begins(runner: "AgentRunner", session, run) -> bool:
         return False
     if not wish.runs:
         wish.plans = run.plan_turn
-        wish.rounds = rounds_left(runner, session, run.id, wish.cid)
+        wish.head = chain_of(session, run.id)[0]
+        wish.rounds = rounds_left(runner, session, run.id)
     wish.runs.add(run.id)
     return True
 
 
-def rounds_left(runner: "AgentRunner", session: Session, run_id: str, cid: str) -> int:
-    """How many rounds a best way that starts in the turn `run_id` has: Settings' - less those of
-    the one before it in the same answer, or in one its reports woke: a new one there is no way
-    past the limit."""
+def rounds_left(runner: "AgentRunner", session: Session, run_id: str) -> int:
+    """How many rounds a best way that starts in the turn `run_id` has: Settings' as they stand
+    now, less those begun in the same answer, or in one its reports woke (`_begun`): a new one
+    there is no way past the limit. The user's next message starts anew."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
-    most, last = app_settings(session).evolve_rounds, of_run(runner, run_id)
-    if last is None or not last.over:
-        last = _ordered(runner).get(cid)
-    if last is None or (
-        run_id not in last.runs and last.heads.isdisjoint(chain_of(session, run_id))
-    ):
-        return most
-    return min(most, last.rounds - last.round)
+    head = chain_of(session, run_id)[0]
+    return app_settings(session).evolve_rounds - _begun(runner).get(head, 0)
+
+
+def _begun(runner: "AgentRunner") -> dict[str, int]:
+    """How many rounds were begun (`joins`), by the turn their best way began in (`Wish.head`).
+    shortcut: in memory, as the wishes - a restart starts them anew."""
+    return runner.__dict__.setdefault("_chat_rounds", {})
 
 
 def waits(runner: "AgentRunner", cid: str) -> bool:
@@ -664,15 +673,18 @@ def _count(runner: "AgentRunner", wish: Wish) -> str:
     return COUNT_USERS.format(n=most) if wish.most else COUNT_YOURS.format(most=most)
 
 
-def held(runner: "AgentRunner", ctx: "Ctx", role: Role) -> None:
-    """ToolError before an agent is opened that would be one way more than a round has at most
-    (`_most`), as `joins` counts them. One that ended before its work was done frees its place: it
-    may have been the model's account."""
+def held(runner: "AgentRunner", ctx: "Ctx", role: Role, args: dict) -> None:
+    """ToolError before an agent is opened: for another round (`round_why`) where no best way is
+    open, or as one way more than a round has at most (`_most`), as `joins` counts them. One that
+    ended before its work was done frees its place - it may have been the model's account -, but
+    not one the user stopped."""
     wish = of_run(runner, ctx.run_id)
+    if wish is None and not ctx.depth and _why(args.get("round_why")):
+        raise ToolError(NONE_OPEN)
     if wish is None or ctx.depth or wish.deciding or ctx.run_id in wish.beside:
         return
     most = _most(runner, wish)
-    if sum(wish.done.get(one, True) for one in wish.opened) < most:
+    if sum(wish.done.get(one, True) or one in wish.halted for one in wish.opened) < most:
         return
     with runner._factory() as session:
         looks = _only_looks(session, role.name)
@@ -708,9 +720,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     taken in, say (`no_round`): live, a Coder opened for that was a round of its own, which never
     ended. Once a round is open, each joins it as in the first. Returns the agent as it goes on: a
     way without `remember` (`LEARNED`), where the Orchestrator has it."""
-    wish, why = of_run(runner, ctx.run_id), _why((args or {}).get("round_why"))
-    if wish is None and why and not ctx.depth:
-        _unopened(runner).add(child.agent_id)
+    wish = of_run(runner, ctx.run_id)
     if wish is None or ctx.depth or (ctx.run_id in wish.beside and not wish.deciding):
         return child
     if wish.deciding:
@@ -723,7 +733,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         if not wish.plans and _only_looks(session, child.role):
             return child
     if wish.deciding:
-        if not why:
+        if not (why := _why((args or {}).get("round_why"))):
             return child
         wish.apart.discard(child.agent_id)
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
@@ -732,6 +742,8 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
         )
+    if not wish.opened:
+        _begun(runner)[wish.head] = _begun(runner).get(wish.head, 0) + 1
     with runner._factory() as session:
         wish.keeps = "remember" in ctx.tools and "remember" not in tools_off(session)
     wish.opened.append(child.agent_id)
@@ -750,17 +762,9 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
 def no_round(runner: "AgentRunner", child: "Ctx", said: str) -> str:
     """`said` to the Orchestrator of an agent of its as it begins, and - opened while a round
     waited for its word on another - that this one opened none (`Wish.apart`): it may have
-    forgotten `round_why`. Or it gave one, and no best way is open (`_unopened`)."""
-    if child.agent_id in _unopened(runner):
-        _unopened(runner).discard(child.agent_id)
-        return f"{said} {NONE_OPEN}".strip()
+    forgotten `round_why`."""
     wish = of_run(runner, child.run_id)
     return f"{said} {NO_ROUND}".strip() if wish and child.agent_id in wish.apart else said
-
-
-def _unopened(runner: "AgentRunner") -> set[str]:
-    """The agents opened with `round_why` where no best way is open, till that is said."""
-    return runner.__dict__.setdefault("_chat_unopened", set())
 
 
 def chosen(runner: "AgentRunner", ctx: "Ctx", merge_id: str, args: dict) -> None:
@@ -941,11 +945,14 @@ def _value(one: Value | None) -> str:
 def _values(runner: "AgentRunner", wish: Wish) -> str:
     """What was measured, before and of each way that finished and changed a file: facts, side by
     side. Before is known wherever one way is: else it is unknown for the reason they are."""
+    cands = _cands(runner, wish)
     ways = [
         (one.name, wish.values.get(agent, {}))
-        for agent, one in zip(wish.opened, _cands(runner, wish), strict=True)
+        for agent, one in zip(wish.opened, cands, strict=True)
         if way_evidence.gate(one) is None and not way_evidence.no_file(one)
     ]
+    if wish.measure and not ways and any(way_evidence.gate(one) is None for one in cands):
+        return NO_VALUES
     return "".join(
         VALUES.format(
             what=quoted_in_chat(what),
@@ -987,6 +994,8 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     in the chat too, but that. `stopped`: cancelled with its turn - the user's Stop, Stop everything
     (no next round opens). "" for an agent that is no way.
     One sent on after the order (`goes_on`): what KOLONİ sees of it now, alone."""
+    from app.agent.living_mixin import USERS_STOP  # (it imports the agent's modules)
+
     agent = child.agent_id
     if (again := _again(runner).pop(agent, None)) is not None:
         tried, wish = again
@@ -1004,6 +1013,8 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
         return ""
     wish.done[agent] = finished
     wish.stopped = wish.stopped or stopped
+    if runner._stopped_one.get(agent) == USERS_STOP:
+        wish.halted.add(agent)
     if wish.plans:
         return _reported(runner, wish, child.run_id)
     line = _looked_at(runner, wish, agent, _shown(runner, wish, agent), finished)

@@ -229,6 +229,9 @@ def test_ways_whose_result_is_an_answer_are_gone_through_and_none_is_taken_in():
         "2 rounds left. The Orchestrator decides whether to run another."
     ), line
     assert wish.deciding and notes
+    # (Where something was to be measured, its value was left out with no word.)
+    _said, line, _notes, _wish = round_of({"A": [], "B": []}, 3, Value("3"), [Value(), Value()])
+    assert "two ways tried. Not measured: no way changed a file. As they were" in line, line
 
 
 def test_a_round_none_finished_in_ends_it_and_says_why():

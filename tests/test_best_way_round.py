@@ -172,10 +172,13 @@ def test_a_round_begins_from_the_project_as_it_is_then_mended_by_the_orchestrato
     assert '"Length": "50" before; Coder "60", Coder 2 "70".' in second, second
 
 
-NONE_OPEN = "No best way is open any more, so this opened no round: call try_ways first for one."
+NONE_OPEN = (
+    "No best way is open, so round_why opens no round: call try_ways first for one, or leave "
+    "round_why out for an agent that mends or looks"
+)
 
 
-def test_a_yes_to_a_question_asked_in_words_opens_no_round_and_is_said_so(
+def test_a_yes_to_a_question_asked_in_words_opens_no_round_and_no_agent_for_one(
     make_client, wait_run, project_dir
 ):
     # (Its answer was over, and the best way with it: the agents it then opened were ordinary ones.)
@@ -186,8 +189,8 @@ def test_a_yes_to_a_question_asked_in_words_opens_no_round_and_is_said_so(
         project_dir,
         [
             text("Another round, to make it longer?"),
-            step(*spawns(1, 2, round_why="you said yes")),
-            *(text("at work"), text("done")),
+            step(*spawns(2, 2, round_why="you said yes")),
+            *(step(*spawns(1, 4)), text("at work"), text("done")),
         ],
         {
             "Coder": coder(5, gates[0]) + coder(40, gates[2]),
@@ -196,11 +199,12 @@ def test_a_yes_to_a_question_asked_in_words_opens_no_round_and_is_said_so(
         gates[:2],
     )
     wait_run(client, cid, say(client, cid, "yes"), 30)
-    assert NONE_OPEN in told_at_once(client, cid, "s2"), told_at_once(client, cid, "s2")
+    for refused in ("s2", "s3"):
+        assert NONE_OPEN in told_at_once(client, cid, refused), told_at_once(client, cid, refused)
     gates[2].wait_partial()
     back(client, cid, gates[2], 3)
-    assert rounds_of(client, cid)["Coder"] == [1, None]
-    assert not client.app.state.runner.__dict__["_chat_unopened"]
+    rounds = rounds_of(client, cid)
+    assert (rounds["Coder"], rounds["Coder 2"]) == ([1, None], [1]), rounds
 
 
 def test_a_round_has_no_more_ways_than_the_users_number(make_client, wait_run, project_dir):
@@ -240,6 +244,46 @@ def test_a_round_has_no_more_ways_than_the_users_number(make_client, wait_run, p
     assert (rounds["Coder"], rounds["Coder 2"]) == ([1, 1], [1]), rounds
 
 
+@pytest.mark.parametrize("who", ["the Orchestrator", "the user"])
+def test_the_place_of_a_way_the_orchestrator_stops_is_free_and_of_one_the_user_stops_is_not(
+    make_client, wait_run, project_dir, who
+):
+    # (At "/best 2" an agent for other work, opened first, had taken a way's place.)
+    held, *gates = [Gate() for _ in range(4)]
+    other = call("spawn_agent", {"role": "Worker", "task": "the docs", "background": True}, "o")
+    stop = [step(call("stop_agent", {"name": "Worker"}, "x"))] if who != "the user" else []
+    client, model = make_client(
+        {
+            "Lead": [
+                *(step(other, *spawns(2)), *stop, held.step(step(*spawns(1, 3)))),
+                *[text("on")] * 4,
+            ],
+            "Worker": coder(3, gates[0]),
+            "Coder": coder(5, gates[1]),
+            "Coder 2": coder(12, gates[2]),
+        }
+    )
+    cid = chat(client, project_dir)
+    run_id = send(client, cid, 2)
+    held.wait_partial()
+    assert "Open only the ways now: other work of the message" in str(model.calls_of["Lead"][0])
+    full = told_at_once(client, cid, "s1")
+    assert "one opened for other work frees its place once you stop it" in full, full
+    if who == "the user":
+        agents = client.get(f"/api/conversations/{cid}").json()["agents"]
+        (its,) = [one["id"] for one in agents if one["name"] == "Worker"]
+        assert client.post(f"/api/agents/{its}/stop", headers=OWN).status_code == 204
+    until_true(lambda: OVER["fails"].replace("Coder", "Worker") in lines(client, cid), 30)
+    held.release()
+    wait_run(client, cid, run_id, 30)
+    said_ = told_at_once(client, cid, "s3")
+    assert ("No more ways in this round: 2" in said_) == (who == "the user"), said_
+    for gate in gates[1 : 2 if who == "the user" else 3]:
+        gate.wait_partial()
+        gate.release()
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 60)
+
+
 def called(client, cid) -> set[str]:
     """The calls that have a result."""
     calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
@@ -268,12 +312,12 @@ def test_ways_at_most_in_settings_holds_a_round_too(make_client, wait_run, proje
 def test_a_new_best_way_in_the_same_answer_is_no_way_past_rounds_at_most(
     make_client, wait_run, project_dir
 ):
-    gates = [Gate(), Gate()]
-    again = step(call("try_ways", {}, "w2"))
+    held, *gates = [Gate() for _ in range(3)]
+    again = step(call("try_ways", {}, "w2")), held.step(step(call("try_ways", {}, "w3")))
     client, _model = make_client(
         {
             "Lead": [
-                *(measured(2), text("at work"), text("one back"), step(*spawns(1, 2)), again),
+                *(measured(2), text("at work"), text("one back"), step(*spawns(1, 2)), *again),
                 *[text("done")] * 3,
             ],
             "Coder": [*coder(5, gates[0]), text("the README is right")],
@@ -283,22 +327,53 @@ def test_a_new_best_way_in_the_same_answer_is_no_way_past_rounds_at_most(
     cid = chat(client, project_dir)
     set_settings(client, evolve_rounds=1)
     wait_run(client, cid, send(client, cid, 2), 30)
-    for at, gate in enumerate(gates, 1):
-        gate.wait_partial()
-        back(client, cid, gate, at)
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    gates[1].wait_partial()
+    gates[1].release()
+    held.wait_partial()
     # (No round is left, and nothing holds an agent for other work any more, a Coder too.)
     assert told_at_once(client, cid, "s2").startswith("started: Coder"), lines(client, cid)
-    held = "No round is left for another best way in this answer: Rounds at most in Settings"
-    assert held in told_at_once(client, cid, "w2"), told_at_once(client, cid, "w2")
-    until_true(lambda: not best_way._wishes(client.app.state.runner), 20)
-    # The user's next message begins anew.
-    assert best_way.rounds_left(*fresh(client, cid)) == 1
+    none = "No round is left for another best way in this answer: Rounds at most in Settings"
+    assert none in told_at_once(client, cid, "w2"), told_at_once(client, cid, "w2")
+    assert "a new message of the user's starts anew" in told_at_once(client, cid, "w2")
+    # Raised in Settings meanwhile, it is the new number less the round there was.
+    set_settings(client, evolve_rounds=6)
+    held.release()
+    until_true(lambda: "w3" in called(client, cid), 30)
+    assert "up to 5 rounds in all" in told_at_once(client, cid, "w3")
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
 
 
-def fresh(client, cid):
-    """What `rounds_left` is asked of the first answer of the user's next message."""
-    runner = client.app.state.runner
-    return runner, client.app.state.session_factory(), "another", cid
+def test_a_new_message_has_rounds_of_its_own_also_where_its_answer_reads_the_last_ones_order(
+    make_client, wait_run, project_dir
+):
+    held, *gates = [Gate() for _ in range(3)]
+    looks = held.step(step(call("list_files", {"path": "."}, "l")))
+    client, model = make_client(
+        {
+            "Lead": [
+                *(measured(2), text("at work"), text("one back")),
+                *(looks, step(call("try_ways", {}, "w2")), *[text("done")] * 3),
+            ],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(12, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=1)
+    wait_run(client, cid, send(client, cid, 2), 30)
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    later = say(client, cid, "try the title two ways too")
+    held.wait_partial()
+    gates[1].wait_partial()
+    gates[1].release()
+    until_true(lambda: R1_OF_2 in lines(client, cid), 30)
+    held.release()
+    wait_run(client, cid, later, 30)
+    told = told_at_once(client, cid, "w2")
+    assert "up to 1 round in all" in told, (told, lines(client, cid))
 
 
 def test_an_honest_best_is_taken_in_and_it_ends_with_one_call(make_client, wait_run, project_dir):

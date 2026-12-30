@@ -33,7 +33,8 @@ taken and why.*
 
 Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models. Both limits hold: beyond them, or
 beyond your own number, the next agent is refused and the Orchestrator is told which limit it is. One that ended before its work was done
-may be opened again. An agent for other work of the same message can be opened once the round is over.
+may be opened again, but not one you stopped. Other work of the same message waits until the round is over, or the Orchestrator does it
+itself.
 
 ## Say it in words { #in-words }
 
@@ -48,13 +49,13 @@ You do not need the command. The Orchestrator reads what you ask for, in any lan
 | A small job, or one with a clear way | No question. It is just done |
 
 It is the same as the command, held to the same numbers in Settings. The chat says "Best way started by the Orchestrator", and what it
-looks for. One is open at a time. If the Orchestrator starts another while a round waits for its word, the first ends there. All that start in one answer share its
-**Rounds at most**: a long list of jobs has no more rounds than one job.
+looks for. One is open at a time. If the Orchestrator starts another while a round waits for its word, the first ends there. All that start in the work on one message
+share its **Rounds at most**: a long list of jobs has no more rounds than one job. Your next message starts anew.
 
 - **It costs about as many times the quota as there are ways**, and that does not come back. KOLONİ does not check that you
   asked: a model may misread you. **Stop** on a card ends that one.
 - **Only the work on a message of yours starts it**, or the work of a plan you approved, also in the answers its agents' reports
-  start: the third job of a long list can have its own ways. A sub-agent and a To-do task's work do not.
+  start: a later job of a long list can have its own ways while a round is left. A sub-agent and a To-do task's work do not.
 - **With Plan first on**, words start nothing before you approve the plan. For several plans, write `/best`
   ([below](#with-plan-first-on-the-ways-are-plans)).
 - **With [Spec and plan](plan-first.md#spec-and-plan) on**, the design comes first, with `/best` too: the ways are opened in the work you approved.
@@ -161,7 +162,7 @@ instead, that Best way is over: your yes starts a new one.
     - After the last round, an agent the Orchestrator opens is an ordinary one again.
     - No sentence for Memory is asked for after **Stop everything**, or for plans.
     - KOLONİ's line on each way stays with its card.
-    - One that changed no file is not measured.
+    - One that changed no file is not measured. Where none did, KOLONİ's line says so: "Not measured: no way changed a file."
     - "Not measured" says why: the command printed nothing or something that reads like instructions, failed, did not end in
       time, could not be started, was stopped, needs the web while web access is off, was refused by KOLONİ's judge as risky, or could not be
       looked at by it.

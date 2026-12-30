@@ -149,7 +149,7 @@ class ChatRowsMixin:
                 if not self._ways_open(session, ctx):
                     return NOT_ASKED.format(tool="try_ways")
                 conversation = session.get_one(Conversation, ctx.cid)
-                if best_way.rounds_left(self, session, ctx.run_id, ctx.cid) < 1:
+                if best_way.rounds_left(self, session, ctx.run_id) < 1:
                     most = app_settings(session).evolve_rounds
                     return best_way.ROUNDS_HELD.format(most=most)
                 return best_way.refused(session, conversation, count)
