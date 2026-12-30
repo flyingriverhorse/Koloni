@@ -203,6 +203,10 @@ def held_by(
         shut = ()
     if temp:
         return Held(temp.name, ":read-only", folders, shut)
+    if older:
+        # (Codex makes a folder of each that is not there: KOLONİ could then keep no
+        # local-server.json; measured, 30 Dec 2026. One made later is shut from the next answer.)
+        shut = tuple(one for one in shut if one.exists())
     if not shut or asked is not OWN_REVIEW or not (older or MXC[1] in argv):
         return None
     return Held(f"koloni_writes_{secrets.token_hex(4)}", ":workspace", folders, shut, older)

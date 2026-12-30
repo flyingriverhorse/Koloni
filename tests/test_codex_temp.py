@@ -442,6 +442,8 @@ def user(codex, tmp_path):  # noqa: F811
         home.mkdir(exist_ok=True)
         (home / "config.toml").write_text(config, encoding="utf-8")
         cli._env["CODEX_HOME"] = str(home)
+        for one in ("page", "data"):
+            (codex.runtime / one).mkdir(parents=True, exist_ok=True)
         return cli
 
     return made
@@ -485,7 +487,10 @@ def test_one_that_writes_on_the_users_own_sign_in_stays_in_the_sandbox_they_set_
         assert "sandbox" not in seen["thread"] and "sandboxPolicy" not in seen["turn"]
         config = seen["thread"]["config"]
         ((name, rights),) = config["permissions"].items()
-        shut = [str((codex.runtime / one).resolve()) for one in HELD]
+        # (what is not there is not named: Codex would make a folder of it)
+        there = [one for one in HELD if (codex.runtime / one).exists()]
+        assert {"page", "data"} <= {*there} < {*HELD}
+        shut = [str((codex.runtime / one).resolve()) for one in there]
         assert config["default_permissions"] == name and rights == {
             "extends": ":workspace",
             "filesystem": dict.fromkeys(folders, "write") | dict.fromkeys(shut, "deny"),
