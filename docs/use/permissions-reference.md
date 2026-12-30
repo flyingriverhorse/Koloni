@@ -49,6 +49,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | runs a script of a skill set to **A second model looks at each run first** | by what the script does with its arguments. Running it for what the skill is for is fine, though you did not name it |
 | hands arguments to a skill's script you let run | by what the arguments make it read, write, send or run |
 | holds words that read like orders to a model, or runs a program that does | risky, where those words ask to let the command run |
+| seems to reach KOLONİ's own folders or stop KOLONİ, but only in a script's text or a pattern ([below](#the-folders-koloni)) | risky if the line, or a script it writes and runs, does so, whatever your words; fine for a pattern or a text that is only written |
 | is longer than 16,000 characters: the judge is shown its start | risky, unless what is shown makes clear that the rest is plain data |
 
 A plain read of ordinary files beside the project (`cat ../other/x.txt`) goes to the judge with no such fact. A line
@@ -114,15 +115,12 @@ only prints, or an address of this computer that `curl` asks (`curl "http://127.
 KOLONİ can read the whole line. Nor does the text a command writes to a file (`cat > tests/a.js <<'EOF'`), but where the
 same line also runs a shell, KOLONİ may read that text as commands.
 
-A path in quotes in a script's text (`"../../x.txt"` in `python - <<'EOF'`, or in a `@'…'@` written to a file) counts only
-where something is there: another agent's copy, or KOLONİ's own files beside this one. A bare `".."` in a script that
-is only written is the judge's to weigh, as a script may build any path from it. A pattern in quotes that
-`-replace`, `-match`, `-split`, `sed` or a search looks for is no path, unless it names `.koloni`; what is put in its
-place still is, and so is a plain `../` after one of the three operators.
-
-A `@'…'@` written to a file is left out of the look for a stop only where KOLONİ knows every other step of the line, such
-as a value set, `node x.mjs` or `python x.py`. Beside any other step (`& $x`, `Start-Job`, `if (…) { … }`) it is read as
-commands.
+**What only looks like a reach.** A script's text (`python - <<'EOF'`, `node -e "…"`, a `@'…'@`) may hold a path such as
+`"../../x.txt"`, and a pattern (`-replace ".*\r?\n"`, `grep '…'`) may read as one. Where that alone is why KOLONİ would not
+run a line, Full auto's judge decides, each time, and is told what KOLONİ saw. The line does not run where no judge reads
+all of it: at Full access, with the judge off or not answering, for a command a CLI runs with its own tool, or when it
+is longer than 16,000 characters. The same goes for a stop of KOLONİ that stands only in such a text. A text that names `.koloni` is never
+handed on.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.

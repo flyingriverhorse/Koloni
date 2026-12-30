@@ -38,7 +38,6 @@ import re
 import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import NamedTuple
 
 from app.config import REPO_ROOT
 from app.shell import taken
@@ -46,7 +45,6 @@ from app.shell.commands import (
     _CHAIN,
     _ENCODED,
     _PARTS,
-    _QUOTED_VALUE,
     _RENAMES,
     _as_read,
     _blanked,
@@ -61,9 +59,7 @@ from app.shell.commands import (
     runs_another,
 )
 from app.shell.heredocs import heredocs
-from app.shell.only_writes import KEEPERS, only_writes
 from app.shell.quoting import followed, hidden
-from app.shell.read_edges import pattern_seen
 from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
 from app.workspace.homes import CLI_FOLDERS, HOMES_OF_A_USER
@@ -824,12 +820,8 @@ _BUILT_SHUT = [
 ]
 _CODE_SHUT = re.compile(rf"(?i)[\"'\\/]{_SHUT_NAMES}")
 # A PowerShell literal here-string written to a file: text, whatever it speaks of.
-_WRITTEN = re.compile(rf"(?is)@'\r?\n.*?\n'@(?=\s*\|\s*{KEEPERS})")
-# For the looks for a stop, a here-string or a quoted text piped into one of them, or into a `tee`
-# (what stands after that is read on): `without_written`.
-_PIPED_TO_FILE = re.compile(
-    r"(?i)(?:(?P<here>\n['\"]@)|(?P<lead>^|[;\n])[ \t]*(?P<text>\"[^\"\n]*\"|'[^'\n]*'))"
-    rf"[ \t]*\|[ \t]*(?:{KEEPERS}|tee(?:-object)?(?![\w-]))"
+_WRITTEN = re.compile(
+    r"(?is)@'\r?\n.*?\n'@(?=\s*\|\s*(?:set-content|add-content|out-file|sc|ac)\b)"
 )
 # What keeps a here-document as text: a file, a message. Not `git apply`: it writes.
 _KEEPS_TEXT = re.compile(r"\s*(?:cat|tee|gh|git\s+(?:commit|tag|notes))\s")
@@ -958,14 +950,7 @@ def without_written(line: str, root: Path | None) -> str:
     read, as in `node -e`); a body a shell runs, or may later in the line, or that is not read
     surely stays (`_written_later`).
     shortcut: a file handed on by its name to what is no shell there (`make -f x`, `find -exec`,
-    `fish x`) is the judge's. A here-string that is only written is blank too (`_no_command`: K345);
-    any other piped into what writes it is read as one sent there by `>`, and a quoted text as one
-    an `echo` sends there, where nothing in the line may run it later."""
-    line = _blanked(line, _no_command(line))
-    if _PIPED_TO_FILE.search(line) and only_writes(line):
-        line = _PIPED_TO_FILE.sub(
-            lambda found: f"{found['here'] or found['lead'] + 'echo ' + found['text']} > ", line
-        )
+    `fish x`) is the judge's; a here-string (`Set-Content x.mjs @'...'@`) is read as before."""
     own = _from_own(line, root) if root else line
     text = own  # (each such call a variable of its length: the quotes' readings follow none)
     while (less := _PLACE_CALL.sub(lambda one: "$" + "_" * (len(one[0]) - 1), text)) != text:
@@ -1010,7 +995,7 @@ def _written_later(
             (keeps or fed)
             and followed(read)
             # (an interpreter's output is not the text: what stands after its `<<` is `rest`'s)
-            and not re.search(r"[|&()`]|\\$", bare[first : mark[0] if fed else last])
+            and not re.search(r"(?:[|&()`]|\\$)", bare[first : mark[0] if fed else last])
             and (quoted or not _RUNS_IN.search(line[start:end]))
         ):
             spans.append((start, end))
@@ -1089,60 +1074,6 @@ def _done(line: str, root: Path | None) -> str:
     return _blanked(line, [*bodies, *(found.span() for found in _WRITTEN.finditer(line))])
 
 
-# sh's escape of a name's letter (`.k\\oloni`).
-_UNESCAPED = re.compile(r"\\(?=[\w.])")
-
-
-# What PowerShell's `-replace`, `-match` or `-split` looks for, with nothing glued to its quotes,
-# and what sed's `s/a/b/` does; what stands before such an operator: a value, or `Where-Object`'s
-# name.
-_OPERAND = re.compile(
-    r"(?i)(?<=[\s)\]'\"])-[ci]?(?:replace|(?:not)?match|split)\s+(['\"])((?:(?!\1)[^\n])*)\1"
-    r"(?=[\s,;|)}]|$)"
-)
-_VALUE_FIRST = re.compile(r"(?i)\s*(?:return\s+)?[$_\[]|\s*(?:where(?:-object)?|\?)\s")
-_SED_SCRIPT = re.compile(
-    r"(?<![\w./-])sed(?:\s+-[nErsize]+)*\s+(['\"])s([/|#,@])((?:(?!\1|\2)[^\n\\]|\\[^\n'\"])*)\2"
-)
-# A variable set as sh does (`x='rm -r --'`): there `$x -match 'a'` runs what it holds.
-_SETS_IN_SH = re.compile(r"(?:^|[\s;&|(])\w+=")
-
-
-def _unpatterned(line: str) -> str:
-    """A line with the quoted patterns it looks for by made one word each: a regular expression is
-    no path (K348: `$t -replace ".*\\r?\\n", ""` was read as a wildcard for `.koloni`). A search's
-    (`read_edges.pattern_seen`'s sure ones), an operator's, sed's; never one that names `.koloni` or
-    runs something, nor what is put in its place, which may be a path. An operator's may be a plain
-    word to sh: none with a `..` or a variable in it, and none where sh sets one."""
-
-    def word(found: re.Match[str], start: int, end: int) -> str:
-        said, first = found.string[start:end], found.start()
-        if _RUNS_IN.search(said) or re.search(f"(?i){_KOLONI}", said):
-            return found[0]
-        return f"{found[0][: start - first]}p{found[0][end - first :]}"
-
-    def operand(found: re.Match[str]) -> str:
-        before = QUOTED.sub("_", found.string[: found.start()])
-        while (less := re.sub(r"(?<!\$)\([^()]*\)", "_", before)) != before:
-            before = less
-        said = re.split(r"&&|[;|\n(){}=]", before)[-1]
-        if not _VALUE_FIRST.match(said) or re.search(r"[\"']", said):
-            return found[0]
-        varied = found[1] == '"' and re.search(r"\$[\w{]", found[2])
-        return found[0] if varied or ".." in found[2] else word(found, *found.span(2))
-
-    line = _QUOTED_VALUE.sub(
-        lambda found: (
-            word(found, found.start(2) + 1, found.end(2) - 1)
-            if pattern_seen(found)[1:-1] == "p"
-            else found[0]
-        ),
-        line,
-    )
-    line = _SED_SCRIPT.sub(lambda found: word(found, *found.span(3)), line)
-    return line if _SETS_IN_SH.search(QUOTED.sub("", line)) else _OPERAND.sub(operand, line)
-
-
 def _koloni_words(
     line: str, root: Path | None, runtime: Path | None
 ) -> Iterator[tuple[str, str, str]]:
@@ -1150,11 +1081,11 @@ def _koloni_words(
     `.k\\oloni` too, and what a shell is handed in quotes, `_opened`): (its part, the word, where it
     lands). A `cd`'s own, and what an echo only says and hands to nothing, are none; nor is what is
     only printed, or an address of this machine that is asked (`_plain_said`)."""
-    line = _plain_said(_unpatterned(line))
+    line = _plain_said(line)
     root, really = root or _NOWHERE, {}
     own = _configured(runtime) or str(REPO_ROOT / "runtime")
     seen: set[tuple[str, str, str]] = set()
-    for read in dict.fromkeys((line, _UNESCAPED.sub("", line), _opened(line))):
+    for read in dict.fromkeys((line, re.sub(r"\\(?=[\w.])", "", line), _opened(line))):
         says = not _piped_on(read)
         for part, word, spelt, landed in _places(read, root, own, really):
             if not spelt or landed is None or (part, word, landed) in seen or _CD.match(part):
@@ -1180,139 +1111,25 @@ def _looks(part: str) -> bool:
     return _looks_only(part) or bool(_CHECKS.fullmatch(part))
 
 
-# A PowerShell literal here-string (`@'...'@`), what takes one as a file's text right before it (or
-# before the variable it was set to), by a pipe or a `>`.
-_HERE_TEXT = re.compile(r"(?s)@'\r?\n.*?\n'@")
-_KEPT_BY = re.compile(
-    r"(?i)(?:\[(?:system\.)?io\.file\]::(?:write|append)alltext\([^;\n]{0,400},"
-    rf"|(?<![\w.-]){KEEPERS}[^;|\n]{{0,400}})\s*\"?$"
+# A quoted text right after what looks by a pattern: an operator of PowerShell's, sed, a searcher.
+_PATTERN = re.compile(
+    r"(?i)(?<![\w-])(?:-[ci]?(?:replace|(?:not)?match|split)|-pattern"
+    r"|(?:sed|rg|grep|egrep|fgrep|sls|select-string|findstr)(?:\s+-[\w-]+)*)"
+    r"\s+('[^'\n]*'|\"[^\"\n]*\")"
 )
-_KEPT_AFTER = re.compile(rf"(?i)\"?\s*(?:\|\s*{KEEPERS}|>>?\s*[^\s&(<>])")
-_NAMES_TEXT = re.compile(r"(?:^|[;\n])\s*\$(\w+)\s*=\s*$")
+_HERE_TEXT = re.compile(r"(?s)@'\r?\n.*?\n'@")
 
 
-class _Texts(NamedTuple):
-    """What of a line is a script's text (`_scripts`): what it only writes to a file, the code it
-    hands an interpreter, the rest - each also with sh's escapes out (`_koloni_words`)."""
-
-    written: str
-    fed: str
-    rest: str
-
-
-def _scripts(line: str) -> _Texts:
-    """The scripts' texts a line writes to a file (a here-string: `Set-Content x.py -Value @'...'@`;
-    `$c = @'...'@; [IO.File]::WriteAllText(x, $c)`; none where a shell may run one), and the code it
-    hands an interpreter - for `_led_nowhere` alone: any other look reads them as the line's."""
-    kept = _kept_texts(line)
-    fed = [found.span(1) for found in CODE.finditer(line)]
-    fed += [(one.start, one.end) for one in heredocs(line) if _FED.search(one.head)]
-    fed += [span for span, _before, after in _here_texts(line) if _PIPED.match(after.lstrip())]
-    said = ("\n".join(line[a:b] for a, b in spans) for spans in (kept, fed))
-    rest = _blanked(line, [*kept, *fed]) if kept or fed else line
-    return _Texts(*(f"{one}\n{_UNESCAPED.sub('', one)}" for one in (*said, rest)))
-
-
-def _here_texts(line: str) -> Iterator[tuple[tuple[int, int], str, str]]:
-    """Where each literal here-string of a line stands, and the line before and after it with all
-    of them blank; none that may stand in a quote or a comment."""
-    bare = _HERE_TEXT.sub(lambda text: " " * len(text[0]), line)
-    for text in _HERE_TEXT.finditer(line):
-        before = bare[: text.start()]
-        if not re.search(r"[\"'`#]", QUOTED.sub("", before)):
-            yield text.span(), before, bare[text.end() :]
-
-
-def _kept_texts(line: str) -> list[tuple[int, int]]:
-    """Where the here-strings stand that a line only writes to a file: `Set-Content x -Value
-    @'...'@`, `@'...'@ | Out-File x`, `$c = @'...'@; [IO.File]::WriteAllText(x, $c)`; none where the
-    line may run one (`only_writes`)."""
-    kept: list[tuple[int, int]] = []
-    if not _HERE_TEXT.search(line) or not only_writes(line):
-        return []
-    for span, before, after in _here_texts(line):
-        name = _NAMES_TEXT.search(before[-500:])
-        written = _KEPT_BY.search(before[-500:]) or _KEPT_AFTER.match(after)
-        if written or name and _only_kept(before, after, name[1]):
-            kept.append(span)
-    return kept
-
-
-def _no_command(line: str) -> list[tuple[int, int]]:
-    """The insides of the here-strings a line only writes (`_kept_texts`), for the looks for a stop:
-    none in which sh, to which `@'` begins a plain quote, may find a command between a text's own
-    quotes."""
-    return [
-        (start + 2, end - 2)
-        for start, end in _kept_texts(line)
-        if not re.search(r"[;&|<>\n`$()]", QUOTED.sub("", line[start:end]))
-    ]
-
-
-def _only_kept(before: str, after: str, name: str) -> bool:
-    """Whether a line hands a variable, set between `before` and `after`, whole to what writes a
-    file, and names it nowhere else (`before` ends as it is set)."""
-    named = re.compile(rf"(?i)\$\{{?(?:\w+:)?{name}(?!\w)\}}?")
-    uses = list(named.finditer(after))
-    return (
-        len(named.findall(before)) == 1
-        and bool(uses)
-        and all(
-            after[one.end() : one.end() + 1] not in tuple(".[")
-            and (
-                _KEPT_BY.search(after[max(0, one.start() - 500) : one.start()])
-                or _KEPT_AFTER.match(after, one.end())
-            )
-            for one in uses
-        )
-    )
-
-
-def _led_nowhere(word: str, landed: str, root: Path, texts: _Texts) -> bool:
-    """Whether a word that lands in KOLONİ's own of a `.koloni` is only a script's quoted text that
-    reaches nothing (`"../../x.txt"`, the name of a file it uploads to try an app): a path up by
-    `..`, whose first plain name off the way to `root` is not there. A folder on that way itself
-    (`".."`, the start of any path a script builds) only where the script is written, not run by
-    this line. One that names `.koloni`, or what is there (another copy, KOLONİ's own notes beside
-    this one, the browser's profile), is no such word. Blocking."""
-    said = word.translate(_UNMARKS)
-    script = f"{texts.written}\n{texts.fed}"
-    if ".." not in said or said not in script or re.search(f"(?i){_KOLONI}", said):
-        return False
-    # (a text a shell is handed is read without its quotes: `_opened`)
-    bare = re.search(r"[\"']", said) is None
-    if said in texts.rest or bare and re.search(rf"(?<![\"']){re.escape(said)}", script):
-        return False
-    # (a script's quotes seldom pair as a shell's: one word may hold a whole piece of it)
-    pieces = [one for one in _PIECE.findall(said) if ".." in one]
-    places = [landed]
-    if pieces != [said.strip("\"',")]:
-        if any(map(_CD.match, _PARTS.split(texts.rest))):  # (from where, is not known here)
-            return False
-        places = [os.path.join(root, one) for one in pieces]
-    fed = said in texts.fed
-    return all(_nothing_there(place, root, fed) for place in places)
-
-
-# A piece of code between its marks: what one quoted path is.
-_PIECE = re.compile(r"[^\s\"'(),;]+")
-
-
-def _nothing_there(place: str, root: Path, fed: bool) -> bool:
-    """`_led_nowhere` of one path, `fed`: in code that the line itself runs."""
-    try:
-        tops = [str(root), os.path.realpath(root)]
-        ways = [(top, Path(os.path.relpath(place, top)).parts) for top in tops]
-    except ValueError:  # (another drive)
-        return False
-    top, way = min(ways, key=lambda one: len(one[1]))
-    off = next((at for at, part in enumerate(way) if part != ".."), None)
-    if off is None:
-        return not fed
-    # (`../../x/tree/a.txt` names a copy by its shape, there or not)
-    copy = "tree" in map(str.casefold, way[off:])
-    plain = not copy and not re.search(r"[*?\[\]{}$%:]", way[off])
-    return plain and not os.path.lexists(os.path.join(top, *way[: off + 1]))
+def past_texts(line: str) -> str:
+    """A line with what looks like a script's text or a pattern in it blank - a here-string, the
+    code an interpreter is handed, `_PATTERN` -, but one that names `.koloni`. Never a reason to
+    run a line, only to have the judge read one a limit holds (`RiskJudgeMixin._limit_read`): what
+    a shell makes of such a text no look at its words can tell."""
+    spans = [found.span() for found in _HERE_TEXT.finditer(line)]
+    spans += [found.span(1) for look in (CODE, _PATTERN) for found in look.finditer(line)]
+    spans += [(one.start, one.end) for one in heredocs(line) if _FED.search(one.head)]
+    named = re.compile(f"(?i){_KOLONI}")
+    return _blanked(line, [(a, b) for a, b in spans if not named.search(line[a:b])])
 
 
 def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
@@ -1321,7 +1138,7 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     copy neither), or the line hands on what it read; or, where it names
     `.koloni` and does more than look, one of those there by a path it builds (`_BUILT_SHUT`: a
     quoted text of words is none, a commit's message). A look that goes no further is no part of
-    it (`_listed_alone`), nor a script's text that leads nowhere (`_led_nowhere`). Blocking."""
+    it (`_listed_alone`)."""
     line = _done(line, root)
     line = "".join(
         " " if _looks(one.split("|")[0]) and not _CD.match(one) and _alone(line, one) else one
@@ -1339,13 +1156,10 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
         and not _looks_only(line)
     ):
         return True
-    here = root or _NOWHERE
-    found = [one for one in _koloni_words(line, root, runtime) if shut(one[2], here)]
-    texts = _scripts(line) if found else None
     parts = {
         part
-        for part, word, landed in found
-        if not (texts and _led_nowhere(word, landed, here, texts))
+        for part, _w, landed in _koloni_words(line, root, runtime)
+        if shut(landed, root or _NOWHERE)
     }
     return any(not _looks(part) for part in parts) or bool(parts) and _hands_on(line)
 

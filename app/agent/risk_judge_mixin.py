@@ -13,7 +13,7 @@ import json
 import logging
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -68,7 +68,7 @@ from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (
 from app.judge.risk_judge import NOT_RUN, RUN_AGAIN, as_seen, not_run
 from app.llm import raw
 from app.llm.providers import ask_once
-from app.shell import command_facts, commands, link_reads, secret_set
+from app.shell import command_facts, commands, link_reads, own_data, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _program,
@@ -350,8 +350,8 @@ def _shorter(
     are (what KOLONİ did not read of it is not shown either: `CUT` alone says so); None for a line
     no longer."""
     most = risk_judge.SHORT_CHARS
-    if len(command) <= most:
-        return None, facts
+    if len(command) <= most or any(kind == "text" for kind, _said in facts):
+        return None, facts  # (one a limit holds is read whole, or not run: `_limit_read`)
     cut = ("cut", risk_judge.CUT.format(length=len(command), most=most))
     told = command_facts.too_long(command)
     less = [cut, *(one for one in facts if one[0] != "cut" and tuple(one) not in told)]
@@ -500,6 +500,34 @@ class RiskJudgeMixin(JudgeRoomMixin):
             log.warning("run %s: Full auto's judge failed", ctx.run_id, exc_info=True)
             record = {"kind": "risk", "verdict": "unasked", "why": "", "model": "", "looked": False}
             return self._unlooked(ctx, {**record, **_facts_of(facts)}, NOT_LOOKED)
+
+    async def _limit_read(
+        self: "AgentRunner",
+        ctx: Ctx,
+        held: dict,
+        place: tuple[str, str | None, Path],
+        context: Sequence[tuple[str, str]],
+        ask: Callable[[Sequence[tuple[str, str]]], Awaitable[dict | None]],
+    ) -> dict:
+        """A line (`place`: it, where it runs) a code limit holds, by the limit's record (`held`) -
+        or, where only a text or a pattern in it is why the limit saw a reach of KOLONİ's own in
+        `.koloni` or a stop of KOLONİ (`own_data.past_texts`), the judge's: asked each time
+        (`ask`), told what the limit saw. The limit stands where no judge read all of the line."""
+        line, cwd, root = place
+        if (
+            held["why"] not in (command_facts.KOLONI_REACH, command_facts.STOPS_KOLONI)
+            or len(line) > risk_judge.MOST_COMMAND_CHARS
+            or push_judge.pushes(line)
+            or self._not_judged(ctx)
+        ):
+            return held
+        past = await asyncio.to_thread(own_data.past_texts, line)
+        if past == line or await self._limited(ctx, past, cwd, root=root) is not None:
+            return held
+        saw = command_facts.IN_TEXT.format(why=held["why"])
+        judged = await ask([("text", saw), *context])
+        read = judged and (judged["verdict"] == "refuse" or judged.get("looked"))
+        return judged if judged and read else held
 
     def _unlooked(self: "AgentRunner", ctx: Ctx, record: dict, why: str, say: bool = True) -> dict:
         """A line the judge could not look at (`why`), as it runs: on its agent's own reading, its
@@ -940,6 +968,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         stage = risk_judge.tool_stage(command) if tool else ""
         read = stage if stage.startswith("git commit ") else command
         below, harm, reads = await asyncio.to_thread(_first_look, read, cwd, root, known, unread)
+        # (a "fine" on one a limit holds is kept no more than a harm's: `_limit_read`)
+        harm = harm or any(kind == "text" for kind, _said in facts)
         must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)

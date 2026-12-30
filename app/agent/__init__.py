@@ -45,6 +45,7 @@ A test that patches a module-level name patches the module whose code reads it.
 
 import asyncio
 import contextlib
+import functools
 import logging
 import os
 import re
@@ -3074,20 +3075,15 @@ class AgentRunner(
         prints, brought = self._names_brought(ctx, planned.command, planned.cwd_rel)
         context += brought
         read = self._limits_read(request.name, planned.command)
-        judged = None
-        if not unasked:  # (never so with arguments: those are the agent's, `_skill_script`)
-            judged = await self._limited(ctx, read, planned.cwd_rel, root=place or ws.root)
+        at = (planned.cwd_rel, place or ws.root)
+        ask = functools.partial(self._risk_judged, ctx, planned.command, *at, read=read)
+        ask = functools.partial(ask, exempt=unasked or prints, program=script.program)
+        # (never so with arguments: those are the agent's, `_skill_script`)
+        judged = None if unasked else await self._limited(ctx, read, at[0], root=at[1])
         if judged is None:
-            judged = await self._risk_judged(
-                ctx,
-                planned.command,
-                planned.cwd_rel,
-                place or ws.root,
-                context,
-                exempt=unasked or prints,
-                program=script.program,
-                read=read,
-            )
+            judged = await ask(context)
+        else:
+            judged = await self._limit_read(ctx, judged, (read, *at), context, ask)
         judged = script.on(judged)
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 

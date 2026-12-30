@@ -5,13 +5,11 @@
 All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
-- **Permissions**: an agent in its own copy may write or run a trial script whose text holds a name such as `"../../x.txt"`, to see that an app does not let a file out of its folder. That was refused as a reach of KOLONİ's own folders. A path in a script that leads to something there, such as another agent's copy, still is ([docs](use/permissions-reference.md#the-folders-koloni)).
+- **Permissions**: a line is no longer refused outright because a script's text or a search pattern in it looks like a reach of KOLONİ's own folders or a stop of KOLONİ, such as `"../../x.txt"` in a trial of an upload page, `p.kill()` in a file written with `@'…'@ | Set-Content x.mjs`, or `-replace ".*\r?\n"`. Full auto's judge now reads such a line each time and is told what KOLONİ saw. Where no judge reads it, at Full access for one, it is refused as before ([docs](use/permissions-reference.md#the-folders-koloni)).
 - **Full auto's judge**: when an agent deletes a file its own program had just made in your project, the judge is told that no file of that name was there as the answer began to work. Before, it could refuse the line because the file "was there before", and a commit on the same line went with it ([docs](use/permissions-judge.md#what-it-finds-risky)).
 - **Full auto's judge**: an agent whose line was refused is told to run the harmless parts of it on their own, such as the commit of finished work.
 - **Full auto's judge** is no longer told that a line goes through a link where it does not: a single space between a quote and a bracket, as in `('left: ' + (Test-Path x))`, was taken for a path on Windows.
 - **Full auto's judge** is also shown a script that is called through a variable (`& $ps5 -File .\x.ps1`) or in the later part of a pipe (`echo. | cmd /c .\x.bat`). Before, it had to judge such a line without seeing what it runs ([docs](use/permissions-judge.md#what-the-judge-is-shown)).
-- **Permissions**: a script whose text stops the program it starts (`p.kill()`) can also be written with `@'…'@ | Set-Content x.mjs` or `| Out-File x.mjs`. That was refused as a stop of KOLONİ, while the same text written with `>` was not. Where the line also does something KOLONİ does not know, such as `& $x`, it still is ([docs](use/permissions-reference.md#the-folders-koloni)).
-- **Permissions**: a line that searches or replaces by a pattern such as `".*\r?\n"` (`-replace`, `-match`, `-split`, `Select-String`, `grep`, `rg`, `sed`) and writes a file is no longer refused as a reach of KOLONİ's own folders ([docs](use/permissions-reference.md#the-folders-koloni)).
 
 ### Added
 
