@@ -32,9 +32,11 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - the first 4 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
   agent wrote it: one an agent wrote, one git has in the project, or that of your
   [measure](candidates.md). Any other, such as one that was downloaded, is not shown. On a line of several commands
-  the first three are shown, in whichever part they stand. One that an earlier part may change (`tsc; node x.js`) is
-  marked so, and the judge weighs it. After a `cd`, an alias, a sourced file or a `git switch` KOLONİ cannot tell which
-  file runs, and shows none. Where only the first 4 KB are shown, the judge is told that the rest is not known.
+  the first three are shown, in whichever part they stand. One that another part may change, or run otherwise, is marked
+  so, and the judge weighs it: `tsc; node x.js`, `git switch dev; node x.js`, `CI=1 ./x.sh`. After a `cd` KOLONİ cannot
+  tell which file runs, and shows none. It shows none either where two files may be the one (`.\y` with `y.cmd` and
+  `y.bat`), or by a name a shell may read otherwise (``ev`il.py``, `x*.py`). Where only the first 4 KB are shown, the
+  judge is told that the rest is not known.
 
 Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
 what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
@@ -138,6 +140,8 @@ Stopping only an agent that works on after its answer leaves your message's word
   inside a script or a program, by an alias kept in git's settings (`git p`) or in an encoded line, and a `gh pr create`
   typed as a command. Only the judge looks at these. With the judge off, or where it cannot look, they run.
   `npm run <script>` is ordinary work and not judged, unless an agent wrote its `package.json`.
+- **A key written in a script reaches the judge's provider** with the script's text, where KOLONİ does not know the
+  value as a secret.
 - **A script is read only in part**: its first 4 KB, not what it imports, not a tool an agent changed but did not write,
   not a new file an agent made by copying (`cp x.txt x.py`). Of a script git has that an agent changed by a command the
   judge sees the text, but not that an agent changed it. An ordinary `pytest -q` runs an agent's test and settings code

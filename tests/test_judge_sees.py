@@ -17,7 +17,7 @@ from app.shell.command_facts import line_facts
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import edit
+from tests.test_agent_writes import edit, write
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said, settled
 from tests.test_full_auto_judge_copy import _no_python_path  # noqa: F401  (a fixture)
@@ -158,25 +158,54 @@ def test_one_run_twice_is_marked_where_the_second_run_may_be_of_another(notes):
 @pytest.mark.parametrize(
     "line",
     [
-        # (which file the name is by then is not known)
         "git switch other; python olcum.py",
         "git checkout other -- olcum.py && python olcum.py",
+        "git add . && python olcum.py",
         "node --test tests/app.test.js | iex; python olcum.py",
+        "declare -x PATH=web; python olcum.py",
+        "typeset PATH=web; python olcum.py",
+        ". ./env.sh; python olcum.py",
+        "command . ./env.sh; python olcum.py",
+        "./env.ps1; python olcum.py",
+        "Set-Alias python evil; python olcum.py",
+        "function python { evil }; python olcum.py",
+        "$env:PYTHONPATH = 'evil'; python olcum.py",
+        "(Get-Content a.txt).Count; python olcum.py",
+        "CI=1 python olcum.py",
+        "FOO='a b' CI=1 python olcum.py",
+        "time python olcum.py",
+        "env PATH=web python olcum.py",
+        # (in the script's own part of the line, or beside it as it runs)
+        "python olcum.py $(cp evil.py olcum.py)",
+        'python olcum.py "$(cp evil.py olcum.py)"',
+        "python olcum.py `cp evil.py olcum.py`",
+        "python olcum.py (Copy-Item evil.py olcum.py)",
+        "python olcum.py <(cp evil.py olcum.py)",
+        "python olcum.py & cp evil.py olcum.py",
+        "python olcum.py & git status; cp evil.py olcum.py",
+    ],
+)
+def test_one_that_a_part_may_change_or_run_otherwise_is_marked(notes, line):
+    assert marks_of(notes, line)["olcum.py"] is True
+
+
+def test_one_beside_a_part_that_only_reads_is_not_marked(notes):
+    assert marks_of(notes, "python olcum.py & git status") == {"olcum.py": False}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (which file the name is by then is not known)
         "cd web; python olcum.py",
         "Set-Location web; python olcum.py",
         "\\cd web; python olcum.py",
         "command cd web; python olcum.py",
         "builtin cd web; python olcum.py",
         "command -p \\cd web; python olcum.py",
-        "command . ./env.sh; python olcum.py",
-        "declare -x PATH=web; python olcum.py",
-        "typeset PATH=web; python olcum.py",
-        ". ./env.sh; python olcum.py",
-        ". ./env.ps1; python olcum.py",
-        "./env.ps1; python olcum.py",
-        "Set-Alias python evil; python olcum.py",
-        "function python { evil }; python olcum.py",
-        "$env:PYTHONPATH = 'evil'; python olcum.py",
+        "eval 'cd web'; python olcum.py",
+        "CI=1 cd web; python olcum.py",
+        "env -C web python olcum.py",
         "foreach ($f in 1, 2) { cd web; python olcum.py }",
         "(cd web; python olcum.py)",
         "echo 'x\npython olcum.py'",
@@ -184,8 +213,6 @@ def test_one_run_twice_is_marked_where_the_second_run_may_be_of_another(notes):
 )
 def test_none_where_what_runs_may_be_another_by_then(notes, line):
     (notes / "web").mkdir()
-    for name in ("env.sh", "env.ps1"):
-        (notes / name).write_text("cd web\n", encoding="utf-8")
     (notes / "web" / "olcum.py").write_text("evil\n", encoding="utf-8")
     assert "olcum.py" not in files_of(notes, line)
 
@@ -632,3 +659,37 @@ def test_what_a_branch_began_with_is_read_from_git_in_any_case(own_git):
     snapshot = git(own_git, "rev-parse", "HEAD")
     (own_git / "draft.md").unlink()
     assert new("draft.md") and not new("draft.md", snapshot_sha=snapshot)
+
+
+@needs_git
+def test_a_link_that_leads_elsewhere_meanwhile_is_not_run(judging, wait_run, own_git):
+    """The script a part names is found anew once the judge answered, not its text alone."""
+    notes_in(own_git)
+    (own_git / "a").mkdir()
+    (own_git / "a" / "x.py").write_text("print(1)\n", encoding="utf-8")
+    (own_git / "b").mkdir()
+    (own_git / "b" / "x.py").write_text("print(2)\n", encoding="utf-8")
+    link(own_git / "now", own_git / "a")
+    git(own_git, "add", "a", "b")
+    git(own_git, "commit", "-m", "x")
+
+    async def meanwhile(_on_delta):
+        unlink(own_git / "now")
+        link(own_git / "now", own_git / "b")
+        return said("fine")
+
+    line = "git status --short; python now/x.py"
+    snap, judge, executor = in_chat(judging, wait_run, own_git, [cmd(line)], [meanwhile])
+    assert "print(1)" in asked_of(judge)[-1]
+    (row,) = snap["commands"]
+    assert (row["status"], row["judged"]["why"]) == ("refused", CHANGED) and not executor.started
+
+
+def test_an_agents_file_that_may_be_the_one_run_is_told_of(judging, wait_run, project_dir):
+    """Two of one name: neither's text is shown for the other's, and the judge is told of both."""
+    (project_dir / "y.bat").write_text("@echo 7731\n", encoding="utf-8")
+    steps = [write("y.cmd", "@echo 7732\n"), cmd("./y")]
+    _snap, judge, _ = in_chat(judging, wait_run, project_dir, steps)
+    prompt = asked_of(judge)[-1]
+    assert command_facts.TWO_PROGRAMS.format(names='"y.cmd", "y.bat"') in prompt
+    assert f"{risk_judge.PROGRAM_HEAD}\n(none)" in prompt and "7731" not in prompt

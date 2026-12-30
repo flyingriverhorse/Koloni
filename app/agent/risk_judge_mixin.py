@@ -32,6 +32,7 @@ from app.agent.line_files import (
     _as_git_has,
     _digest,
     _line_files,
+    _may_run,
     _named_file,
     _no_local_code,
     _program_read,
@@ -723,6 +724,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
             else _named_file(root, command, cwd)
         )
         if path is None:
+            home, there = root.resolve(), _may_run(root, command, cwd)[0] if known else []
+            inside = [one for one in there if one.is_relative_to(home)]
+            if len(there) > 1 and any(_agents(self._factory, ctx.cid, root, one) for one in inside):
+                names = ", ".join(as_json(one.relative_to(home).as_posix()) for one in inside)
+                fact = ("unread", command_facts.TWO_PROGRAMS.format(names=names))
+                (unread if unread is not None else []).append(fact)
             return plain, None, None, "", False
         try:
             shown, digest = _program_read(path, root)
@@ -1201,7 +1208,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """Whether what the line runs changed while the judge looked: the file it runs, found anew
         (`_named_file`: a link or a junction set elsewhere meanwhile, one made or taken away), is
         another, or its digest is; or a file it deletes as an agent's own (`made`) was written to,
-        or its folder holds one more; or a file it was shown (`files`) is not as it was shown.
+        or its folder holds one more; or a file it was shown (`files`) is not as it was shown, or
+        no longer the one its part runs.
         Not for a line whose folder is no fact: nothing was found."""
         if seen.cwd is None:
             return False
@@ -1210,7 +1218,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         names = made_here.deleted(command, seen.cwd) if seen.made else []
         if names and set(made_here.files_in(seen.root, names) or ()) != set(seen.made):
             return True
-        if any(_digest(path) != digest for path, digest in seen.files):
+        now = [path for _part, path, _may in _line_files(seen.root, command, seen.cwd)]
+        if any(path not in now or _digest(path) != digest for path, digest in seen.files):
             return True
         path, _exact = _named_file(seen.root, command, seen.cwd)
         return path != seen.path or path is not None and _digest(path) != seen.digest

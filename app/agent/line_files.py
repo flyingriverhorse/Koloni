@@ -5,6 +5,7 @@ auto's judge is shown of them (`RiskJudgeMixin`) and what a line's key holds - o
 import hashlib
 import os
 import re
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
@@ -92,10 +93,12 @@ class _Files(NamedTuple):
     found is all the line runs *by name* (`exact`: no option that loads more, no shell's code
     around it, no settings of the folder's its runner loads first). What that program imports in
     turn - even a file of the folder's beside it shadowing a standard module (`json.py` beside
-    `x.py`) - is not hashed (a known limit of the judge's)."""
+    `x.py`) - is not hashed (a known limit of the judge's). `rivals`: names no text is shown of,
+    each of which may be what runs where it is there."""
 
     names: list[str]
     exact: bool
+    rivals: Sequence[str] = ()
 
 
 _NONE = _Files([], False)
@@ -119,7 +122,13 @@ def _first_of(code: str) -> _Files:
     its first word names, where it is one of the folder's - shown, never the whole of it."""
     words = [word.strip("'\"") for word in _words(code.strip("'\""))]
     first = (words[1:2] if words[:1] in (["&"], ["."]) else words[:1]) or [""]
-    return _Files(_endings(first[0], _RUN_ENDINGS), False) if _pathlike(first[0]) else _NONE
+    return _by_path(first[0], False) if _pathlike(first[0]) else _NONE
+
+
+def _by_path(name: str, exact: bool) -> _Files:
+    """A program by its path (`.\\x`), which may be a binary of that name too."""
+    names = _endings(name, _RUN_ENDINGS)
+    return _Files(names, exact, [name + one for one in (".exe", ".com")] if names[1:] else [])
 
 
 def _loads_nothing(program: str, word: str) -> bool:
@@ -158,7 +167,8 @@ def _script(words: list[str]) -> _Files:
     for word in rest:
         if python and word.startswith("-m"):
             module = (word[2:] or next(rest, "")).replace(".", "/")
-            return _Files([f"{module}.py", f"{module}/__main__.py"] if module else [], exact)
+            inner = [f"{module}.py", f"{module}/__init__.py", f"{module}/__main__.py"]
+            return _Files(inner if module else [], exact)
         if _inline(program, word, interpreter):
             return _NONE if interpreter or _ENCODED.fullmatch(word) else _first_of(next(rest, ""))
         if program in ("powershell", "pwsh") and _FILE.fullmatch(word):
@@ -169,7 +179,8 @@ def _script(words: list[str]) -> _Files:
                 next(rest, None)
             continue
         ending = _NODE_ENDINGS if node else _PYTHON_ENDINGS if python else ("",)
-        return _Files(_endings(word, ending), exact)
+        # (a folder's package.json may name another file than its index.js)
+        return _Files(_endings(word, ending), exact, [f"{word}/package.json"] if node else [])
     return _NONE
 
 
@@ -207,7 +218,7 @@ def _files(words: list[str]) -> _Files:
     if _INTERPRETER.fullmatch(program) or program in _SHELLS:
         return _script(words)
     if _pathlike(words[0]):
-        return _Files(_endings(words[0], _RUN_ENDINGS), True)
+        return _by_path(words[0], True)
     return _plain_tool(words)
 
 
@@ -231,35 +242,50 @@ def _sees_python_path(command: str, in_copy: bool) -> bool:
     return True
 
 
+# What a shell may read in a name: another file than the one of that very name then runs.
+_ALTERED = re.compile(r"[`^\[\]*?~$%!(){}'\"<>]")
+
+
+def _may_run(root: Path, command: str, cwd: str) -> tuple[list[Path], bool]:
+    """Each file there that `command` may run as its program (`_named_file`), and whether one found
+    alone is all of what it runs. None by a name a shell may read as another (`_ALTERED`)."""
+    # (`node x.js; npm test`: the `;` touches the name)
+    words = [word.rstrip(";").strip("'\"") for word in _words(command)]
+    words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
+    names, exact, rivals = _files(words) if words else _NONE
+    if any(map(_ALTERED.search, names)) or any(map(far_or_device, [cwd, *names])):
+        return [], False
+    # (sh takes a `\\` out of a name: `bash ev\\il.sh` runs evil.sh)
+    others = [*rivals, *(name.replace("\\", "") for name in names if "\\" in name)]
+    found: dict[Path, None] = {}
+    for name in [*names, *others]:
+        try:
+            path = (root / cwd / name).resolve()
+            # (by its own spelling: on macOS's case-blind disk `makefile` would find Makefile)
+            if path.is_file() and path.name in os.listdir(path.parent):
+                found[path] = None
+        except (OSError, ValueError):
+            continue
+    if any(path.name == "__main__.py" for path in found):  # (a package's: `python -m pkg`)
+        found = {path: None for path in found if path.name != "__init__.py"}
+    return list(found), exact
+
+
 def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
     """The file `command` (run in `cwd` of `root`: the project, or a copy of it) runs as its
     program (`_files`: `node x.js`, `node x`, `python -m x`, `./x.sh`, `bash x.sh`, `powershell
     -File x.ps1`, `.\\x`, the first word of a shell's code, make's Makefile, a Dockerfile, a
-    package.json), its full path - the first that is a file in `root` -, and whether it is all
-    of what the line runs (`_Files.exact`). (None, False): none found - and, never looked up, where
-    `cwd` or the name is a share's or a device's (`far_or_device`: a share would be dialled)."""
-    # (`node x.js; npm test`: the `;` touches the name)
-    words = [word.rstrip(";").strip("'\"") for word in _words(command)]
-    words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
-    names, exact = _files(words) if words else _NONE
-    if any(map(far_or_device, [cwd, *names])):
+    package.json), its full path - a file in `root` -, and whether it is all of what the line runs
+    (`_Files.exact`). (None, False): none found, or two that may be the one (`.\\y` with y.cmd and
+    y.bat: each shell looks in its own order) - and, never looked up, where `cwd` or the name is a
+    share's or a device's (`far_or_device`: a share would be dialled)."""
+    found, exact = _may_run(root, command, cwd)
+    if len(found) != 1 or not found[0].is_relative_to(root.resolve()):
         return None, False
-    home = root.resolve()
-    for name in names:
-        try:
-            path = (root / cwd / name).resolve()
-            # (by its own spelling: on macOS's case-blind disk `makefile` would find Makefile)
-            if (
-                name
-                and path.is_relative_to(home)
-                and path.is_file()
-                and path.name in os.listdir(path.parent)
-            ):
-                # (a package's __main__.py: its __init__.py runs first - `python -m pkg`)
-                return path, exact and path.name != "__main__.py"
-        except (OSError, ValueError):
-            continue
-    return None, False
+    if found[0].suffix.lower() in (".exe", ".com"):  # (no text to show)
+        return None, False
+    # (a package's __main__.py: its __init__.py runs first - `python -m pkg`)
+    return found[0], exact and found[0].name not in ("__main__.py", "__init__.py")
 
 
 # The files a line's parts run that the judge is shown, at most (each its first PROGRAM_BYTES).
@@ -268,38 +294,51 @@ MOST_SHOWN = 3
 _THROWN = re.compile(
     r"[\d*]?>\s*(?:\$null|/dev/null)(?![\w/\\.])|[\d*]?>&\d(?![\w.])", re.IGNORECASE
 )
-# A stage after which which file a later name is is not known: another folder, a value or a name
-# set, a line run in this shell, another state of git's (but a look at it).
+# A part after which which file a later name is is not known: one that goes to another folder,
+# wherever it says so (`\cd x`, `eval 'cd x'`). Anything else that may change what runs marks it.
 _ELSEWHERE = re.compile(
-    r"(?i)\s*(?:\\|(?:command|builtin)\s+(?:-\w+\s+)*)*"  # (past an alias or a function: `\cd`)
-    r"(?:(?:cd|chdir|sl|pushd|popd|(?:set|push|pop)-location|source|eval|exec|export|set"
-    r"|declare|typeset|iex|invoke-expression|git)(?![\w-])|\.\s|\$|\w+=)"
+    r"(?i)(?<![\w./-])(?:cd|chdir|sl|pushd|popd|(?:set|push|pop)-location)(?![\w-])"
 )
+# What may stand before a program on its part of the line: variables set for it, `time`, `env`.
+_BEFORE = re.compile(r"\s*(?:(?:(?:time|env)|\w+=(?:[^\s'\"]|'[^']*'|\"[^\"]*\")*)\s+)+")
 
 
 def _line_files(root: Path, command: str, cwd: str) -> list[tuple[str, Path, bool]]:
     """The first MOST_SHOWN files a line's parts run as their programs (`_named_file`), in order and
-    each once: its part's words, the file, and whether a part KOLONİ does not know to only read
-    stands before it or beside it (it may be another by the time it runs: the judge is told). None
-    named like a secret. The look ends where which file a name is can no longer be known: after a
-    `cd`, a value or a name set, a block, a dot-sourced file, a `git switch` (`_ELSEWHERE`)."""
+    each once: its part's words, the file, and whether anything KOLONİ does not know to only read
+    stands before it or beside it (it may be another by the time it runs: the judge is told) - a
+    part, a pipe's stage, a bracket or a backtick, a variable or `time` before the program, what
+    runs on beside one sent behind (`x.sh & cp a x.sh`). None named like a secret. The look ends
+    after a `cd` (`_ELSEWHERE`): which file a name is is not known there."""
     found: dict[Path, tuple[str, bool]] = {}
     changed = False
-    for part in commands._CHAIN.split(hidden(_THROWN.sub(" ", command))):
+    line = hidden(_THROWN.sub(" ", command))
+    parts = commands._CHAIN.split(line)
+    for at, (part, joined) in enumerate(
+        zip(parts, [*commands._CHAIN.findall(line), ""], strict=True)
+    ):
         first, *stages = map(shown, part.split("|"))
         if not (whole := shown(part).strip()):
             continue
-        path = _named_file(root, first, cwd)[0]
-        beside = changed or any(not commands._filters(flat(stage)) for stage in stages)
+        before = _BEFORE.match(first)
+        path = _named_file(root, first[before.end() :] if before else first, cwd)[0]
+        beside = (
+            changed
+            or before is not None
+            or bool(re.search(r"[{}()`]", flat(whole)))
+            or any(not commands._filters(flat(stage)) for stage in stages)
+            or path is not None
+            and joined == "&"
+            and any(one.strip() and not only_reads(shown(one)) for one in parts[at + 1 :])
+        )
         if path and not is_secret(path.relative_to(root.resolve()).as_posix()):
-            words, before = found.get(path, (" ".join(first.split()), False))
+            words, marked = found.get(path, (" ".join(first.split()), False))
             if path in found or len(found) < MOST_SHOWN:
-                found[path] = (words, before or beside)
-        lost = any(map(_ELSEWHERE.match, [first, *stages])) and not only_reads(whole)
-        lost = lost or bool(re.search(r"[{}()]", flat(whole)) or commands._RENAMES.search(whole))
-        if lost or path is not None and path.suffix.lower() == ".ps1":  # (run in this PowerShell)
+                found[path] = (words, marked or beside)
+        reads = only_reads(whole)
+        if not reads and _ELSEWHERE.search(whole):
             break
-        changed = changed or not only_reads(whole)
+        changed = changed or not reads
     return [(words, path, may) for path, (words, may) in found.items()]
 
 

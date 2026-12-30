@@ -106,6 +106,7 @@ LANDS = "a path it names goes through a link, and lands elsewhere than it reads:
 # asked - "could not look → runs" is for a judge absent or broken, never for an input that breaks
 # the look.
 UNREAD_PROGRAM = "KOLONİ could not read the program it runs: {names}"
+TWO_PROGRAMS = "KOLONİ could not tell which of these files, an agent's among them, it runs: {names}"
 LOOK_CUT = "KOLONİ's own look at {what} failed, so it is not told here"
 LOOKS = {
     "words": "the line's words",
