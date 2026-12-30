@@ -227,12 +227,13 @@ def test_any_other_codex_is_asked_for_no_network(codex, tmp_path, monkeypatch, w
         {"result": None},
     ],
 )
-def test_with_its_proxy_not_on_no_network_is_asked_for(codex, tmp_path, windows, proxy):  # noqa: F811
+def test_with_its_proxy_not_on_no_network_is_asked_for(codex, tmp_path, windows, caplog, proxy):  # noqa: F811
     kept = run(codex(proxy=proxy), tmp_path, FIRST, withheld=RUNS)[0].session
     seen = codex.record()
     assert "network" not in json.dumps(seen["thread"]) and "turn" in seen
     assert seen["thread"]["config"]["default_permissions"].startswith("koloni_reads_")
     assert codex.starts() == 1 and (kept["temp"], kept["local"]) == (True, False)
+    assert "network proxy is on" in caplog.text
 
 
 @pytest.mark.parametrize(

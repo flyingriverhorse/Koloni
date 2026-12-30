@@ -7,6 +7,7 @@ patch is asked of KOLONİ, which refuses what its code limits keep alone."""
 import contextlib
 import itertools
 import json
+import logging
 import os
 import shutil
 import stat
@@ -24,6 +25,8 @@ from app.levels import FULL_ACCESS
 from app.llm import own_check
 from app.llm.model_cli import CMD_ACTS_ON, _dict
 from app.shell.own_data import HELD
+
+log = logging.getLogger(__name__)
 
 
 class Thread(NamedTuple):
@@ -160,12 +163,19 @@ def with_proxy(argv: list[str], temp: Path | None, shut: bool) -> list[str]:
 
 def proxied(told: dict) -> bool:
     """Whether its proxy is on, by its own list of features (`experimentalFeature/list`): one that
-    does not know it, or whose administrator keeps it off, would open the whole network."""
+    does not know it, or whose administrator keeps it off, would open the whole network.
+    shortcut: that list's shape is read off 0.179.0's own names, not measured; another shape reads
+    as off, and the log says so."""
     listed = told.get("data")
-    return any(
-        _dict(one).get("name") == "network_proxy" and _dict(one).get("enabled") is True
+    named = [
+        one
         for one in (listed if isinstance(listed, list) else ())
-    )
+        if _dict(one).get("name") == "network_proxy"
+    ]
+    on = any(one.get("enabled") is True for one in named)
+    if not on:
+        log.warning("Codex does not say its network proxy is on (%s): no network", named)
+    return on
 
 
 def turn_input(text: str, pictures: list[str]) -> list[dict]:
