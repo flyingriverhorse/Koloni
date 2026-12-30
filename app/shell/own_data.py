@@ -1013,9 +1013,9 @@ def _written_later(
         led = " ".join(words[len(leads) :][:1]).strip("'\"")
         if re.split(r"[\\/]", led)[-1] in names - {""}:
             return []
-        # (after a lead's option, the word may be its value: `sudo -u me ./x`)
+        # (after a lead's option, the word may be its value: `sudo -u me ./x`; `! ./x`, `> log ./x`)
         runs = part if any(lead.startswith("-") for lead in leads) else led
-        if every and re.search(r"[\\/$*?\[]", runs) and not _INTERPRETS.fullmatch(led):
+        if every and re.search(r"[\\/$*?\[!<>]", runs) and not _INTERPRETS.fullmatch(led):
             return []
     return spans
 

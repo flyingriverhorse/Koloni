@@ -49,6 +49,8 @@ RUN = [
     f"{WRITTEN}source x",
     f"{WRITTEN}nohup ./x &",
     f"{WRITTEN}time ./x",
+    f"{WRITTEN}! ./x",
+    f"{WRITTEN}> log ./x",
     f"{WRITTEN}env A=1 ./x",
     f"{WRITTEN}timeout 5 ./x",
     f"{WRITTEN}(cd t; ./x)",
