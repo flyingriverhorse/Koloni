@@ -675,7 +675,7 @@ test('what is typed in the chat is still there after Esc closed it and it is ope
 
 test('opened from its line while a card waits, the chat shows the tab the card is on', async () => {
   closed()
-  useApp.setState({ conv: asking, projectId: 'p', chatTab: 'Notes' })
+  useApp.setState({ conv: asking, projectId: 'p', chatTab: 'Talk' })
   render(<ChatPanel />)
   await userEvent.click(opener())
   expect(screen.getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
@@ -685,7 +685,7 @@ test('opened from its line while a card waits, the chat shows the tab the card i
 test('tek-ev §1: no Ready for you tab - its cards stay in the chat, and the Work page has the list', () => {
   useApp.setState({ conv: asking, projectId: 'p' })
   render(<ChatPanel />)
-  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Chat', 'Talk', 'Notes'])
+  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Chat', 'Talk'])
   expect(screen.getByLabelText('Your answer')).toBeVisible()
 })
 
