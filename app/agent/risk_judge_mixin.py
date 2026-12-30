@@ -38,6 +38,7 @@ from app.agent.line_files import (
     _program_read,
     _said,
     _sees_python_path,
+    _texts,
     _told,
 )
 from app.checked import proof
@@ -186,6 +187,17 @@ def _step(session, call_id: str, name: str, head: str) -> str:
         said = risk_judge.action(name, head)
         said = commands.hide_keys(said) if "__" in name else said
     return raw.hidden(said)
+
+
+def _older_step(session, call_id: str, name: str) -> str:
+    """An older step as the judge may read it: more of it than of a last one is read, so one that
+    names a secret file anywhere (a patch, `echo … > .env`) is shown by its texts' lengths only."""
+    arguments = session.get_one(ToolCall, call_id).arguments
+    head = arguments[: older_steps.SHOWN_READ]
+    texts = _texts(arguments) or [head]
+    if any(commands.names_secret(one[: older_steps.SHOWN_READ]) for one in texts):
+        return raw.hidden(risk_judge.unshown(name, arguments))
+    return commands.hide_keys(_step(session, call_id, name, head))
 
 
 def _unquoted(found: str) -> str:
@@ -1059,14 +1071,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
         file written or read, a page opened, by name and arguments (`risk_judge.action`), never what
         it gave back -, at most `EARLIER`, oldest first, each's first `EARLIER_READ` characters
         masked - one on a secret file by its path and its texts' lengths only (`_secret_step`).
-        Of a `line` judged, before them up to `older_steps.OLDER` older ones that name what it
-        names, and a name cut off a long step is shown (`older_steps.around`)."""
+        Of a `line` judged, before them up to `older_steps.OLDER` older ones with a name in them
+        that it has too, and how many more there are. A step that failed says so."""
         last, read = risk_judge.EARLIER, risk_judge.EARLIER_READ
         done = session.execute(
             select(
                 ToolCall.id,
                 ToolCall.name,
                 func.substr(ToolCall.arguments, 1, older_steps.READ if line else read),
+                ToolCall.status,
             )
             .where(
                 ToolCall.run_id == ctx.run_id,
@@ -1077,25 +1090,32 @@ class RiskJudgeMixin(JudgeRoomMixin):
             .order_by(literal_column("tool_calls.rowid").desc())
             .limit(last + (older_steps.MOST_STEPS if line else 0))
         ).all()[::-1]
+        # (a command that ran to its end is a step that succeeded, whatever its exit code)
+        ended = select(Command.tool_call_id, Command.exit_code).where(
+            Command.run_id == ctx.run_id, Command.status == "exited", Command.exit_code != 0
+        )
+        failed = {call_id: f"(exit code {code}) " for call_id, code in session.execute(ended)}
+        failed |= {call_id: "(failed) " for call_id, _, _, status in done if status == "failed"}
         before = max(0, len(done) - last)
-        clues = older_steps.named(line, [(name, head) for _id, name, head in done]) if line else []
-
-        def round_name(at: int, clue: re.Pattern[str], word: str = "") -> str | None:
-            call_id, name, _head = done[at]
-            head = func.substr(ToolCall.arguments, 1, older_steps.SHOWN_READ)
-            more = session.scalar(select(head).where(ToolCall.id == call_id))
-            text = commands.hide_keys(_step(session, call_id, name, more))
-            return older_steps.around(text, clue, word)
-
-        # (None: the name is in what is not shown of it, a secret file's text)
-        picked = older_steps.picked(clues, before).items()
-        shown = [round_name(at, clue, older_steps.OLDER_STEP) for at, clue in picked]
-        for at, (call_id, name, head) in enumerate(done[before:], before):
-            text = _step(session, call_id, name, head[:read])
-            clue = next((one.name for one in clues if at in one.steps), None)
-            cut = clue and not clue.search(text[: risk_judge.EARLIER_CHARS])
-            shown.append(clue and cut and round_name(at, clue) or text)
-        return [one for one in shown if one]
+        steps = [(name, head) for _id, name, head, _status in done[:before]]
+        older, more = older_steps.picked(line, steps) if line else ({}, 0)
+        shown = [
+            older_steps.around(
+                older_steps.OLDER_STEP
+                + failed.get(done[at][0], "")
+                + _older_step(session, *done[at][:2]),
+                name,
+            )
+            for at, name in older.items()
+        ]
+        return [
+            *shown,
+            *([older_steps.MORE.format(more=more)] if more else []),
+            *(
+                failed.get(call_id, "") + _step(session, call_id, name, head[:read])
+                for call_id, name, head, _status in done[before:]
+            ),
+        ]
 
     def _not_asked(self: "AgentRunner", ctx: Ctx, record: dict, capped: bool = True) -> dict | None:
         """A line settled before the judge is asked: a turn past the judge's refusal limits

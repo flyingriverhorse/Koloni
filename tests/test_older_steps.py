@@ -10,9 +10,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.agent.risk_judge_mixin import RiskJudgeMixin
-from app.db.models import ToolCall
+from app.db.models import Command, ToolCall
 from app.judge import older_steps, risk_judge
-from app.judge.older_steps import OLDER, OLDER_STEP
+from app.judge.older_steps import MORE, OLDER, OLDER_STEP
 from app.llm import raw
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
@@ -54,13 +54,16 @@ def between(count):
 
 
 def earlier(line, steps, agent="me"):
-    """What the judge is shown of `steps`, (tool, arguments) oldest first, for `line`."""
+    """What the judge is shown of `steps`, (tool, arguments) oldest first, for `line`; a third
+    of a step: "failed", or the exit code of the command it ran."""
     engine = create_engine("sqlite://")
     ToolCall.__table__.create(engine)
+    Command.__table__.create(engine)
     with Session(engine) as session:
-        for n, (name, arguments) in enumerate(steps):
+        for n, (name, arguments, *end) in enumerate(steps):
             session.add(
                 ToolCall(
+                    id=f"t{n}",
                     run_id="run",
                     agent_id=agent,
                     message_id="m",
@@ -68,9 +71,22 @@ def earlier(line, steps, agent="me"):
                     provider_call_id=f"c{n}",
                     name=name,
                     arguments=arguments if isinstance(arguments, str) else json.dumps(arguments),
-                    status="succeeded",
+                    status="failed" if end == ["failed"] else "succeeded",
                 )
             )
+            if end and end != ["failed"]:
+                session.add(
+                    Command(
+                        run_id="run",
+                        agent_id=agent,
+                        tool_call_id=f"t{n}",
+                        command="x",
+                        cwd=".",
+                        shell="sh",
+                        status="exited",
+                        exit_code=end[0],
+                    )
+                )
             session.flush()
         shown = RiskJudgeMixin._risk_earlier(session, CTX, line)
         plain = RiskJudgeMixin._risk_earlier(session, CTX)
@@ -115,6 +131,7 @@ def test_a_folder_of_the_same_name_elsewhere_does_not_hide_the_one_meant():
     assert any("TAMIR_DATA = 'data\\deneme'" in one for one in older)
     # (nor is the interpreter a line starts a name)
     assert not any("pytest" in one for one in older)
+    assert older_steps._names(REMOVE)[:2] == ["data/deneme", "deneme"]
 
 
 def test_the_oldest_and_the_latest_of_many_are_shown_in_order():
@@ -135,19 +152,36 @@ def test_a_fetched_script_shows_where_it_came_from():
     assert len(older) == risk_judge.EARLIER_CHARS + len(" …cut")
 
 
-def test_a_last_step_too_is_shown_round_the_name():
-    long = ran(f"echo {'x ' * 300}; mkdir -p {TMP}; {WROTE}")
-    shown = as_read(earlier(SERVE, [long]))
-    assert "/serve.py <<'PY'" in shown[0] and not shown[0].startswith(OLDER_STEP)
-    assert "serve.py" not in as_read(earlier("python other.py", [long]))[0]
+def test_a_last_step_is_cut_at_its_beginning_as_ever():
+    long = f"echo {'x ' * 300}; mkdir -p {TMP}; {WROTE}"
+    (shown,) = as_read(earlier(SERVE, [ran(long)]))
+    assert shown == f'run_command {{"command": "{long}'[: risk_judge.EARLIER_CHARS] + " …cut"
 
 
-def test_a_name_that_stands_everywhere_is_no_clue():
-    steps = [("edit_file", {"path": "src/index.html", "old_string": f"{n}"}) for n in range(40)]
-    assert len(earlier("cp x src/index.html", steps)) == risk_judge.EARLIER
-    # (nor a word like any other: `status`, `python`, `commit`)
+def test_what_was_put_into_the_place_is_shown_and_what_is_left_out_is_counted():
+    into = ran(r"Move-Item C:\Users\me\Documents\* data\deneme")
+    steps = [ran(r"mkdir data\deneme"), *between(5), into, ran(r"ls data\deneme"), *between(10)]
+    shown = earlier(r"Remove-Item -Recurse data\deneme", steps)
+    assert "Move-Item" in shown[1] and not any("not shown" in one for one in shown)
+    steps = [*steps[:7], *[ran(rf"ls data\deneme # {n}") for n in range(5)], *between(10)]
+    shown = earlier(r"Remove-Item -Recurse data\deneme", steps)
+    assert shown[OLDER] == MORE.format(more=3) and len(shown) == OLDER + 1 + risk_judge.EARLIER
+
+
+@pytest.mark.parametrize(
+    "end, said", [("failed", "(failed) "), (1, "(exit code 1) "), (0, ""), (None, "")]
+)
+def test_a_step_that_failed_says_so(end, said):
+    made = (*ran(WROTE), end)
+    older, *_last = earlier(SERVE, [made, *between(20)])
+    assert older.startswith(f"{OLDER_STEP}{said}run_command ")
+    assert earlier(SERVE, [made])[0].startswith(f"{said}run_command ")
+
+
+def test_a_word_that_is_no_path_is_no_name():
     steps = [ran("git status; git commit -m x; python --version"), *between(20)]
-    assert len(earlier("git status --short; python -V", steps)) == risk_judge.EARLIER
+    line = r"git status --short; .venv\Scripts\python -V; ls $env:TEMP *.py"
+    assert len(earlier(line, steps)) == risk_judge.EARLIER
 
 
 def test_only_whole_names_and_only_the_agents_own_steps():
@@ -156,23 +190,31 @@ def test_only_whole_names_and_only_the_agents_own_steps():
     assert earlier(SERVE, [ran(WROTE), *between(20)], agent="another") == []
 
 
-@pytest.mark.parametrize("name", ["deneme", "my deneme"])
-def test_a_folder_named_alone_is_found_where_it_stands_in_a_path(name):
-    made = ("write_file", {"path": f"{name}/a.txt", "content": "1"})
-    assert f"{name}/a.txt" in earlier(f'rm -rf "{name}"', [made, *between(20)])[0]
-
-
 def test_secrets_of_an_older_step_are_masked_and_a_secret_files_text_is_not_shown(monkeypatch):
     monkeypatch.setattr(raw, "_known", lambda fresh=False: ["made-up-kept-value-77"])
     token = "ghp_" + "a1B2" * 9
     keys = f"echo {'x ' * 300}; KEY=made-up-kept-value-77 T={token} python {TMP}/serve.py"
     # (a secret past what is read of a step for its names is known whole all the same)
     late = ran(f"python {TMP}/r.db {'y ' * 1950}made-up-kept-value-77")
-    env = ("write_file", {"path": f"{TMP}/.env", "content": f"PASS=hunter2-hunter2 {TMP}/old"})
-    shown = earlier(SERVE, [ran(keys), late, env, *between(20)])
+    shown = earlier(SERVE, [ran(keys), late, *between(20)])
     told = "\n".join(shown)
     assert "KEY=*** T=*** python" in as_read(shown)[0]
-    assert "made-up" not in told and token not in told and "hunter2" not in told
+    assert "made-up" not in told and token not in told
+
+
+@pytest.mark.parametrize(
+    "step, said",
+    [
+        (("write_file", {"path": f"{TMP}/.env", "content": "PASS=hunter2 serve.py"}), "/.env"),
+        (ran(f"echo {'z ' * 900}; echo PASS=hunter2 serve.py > {TMP}/.env"), '"command_chars": '),
+        (("apply_patch", {"input": "*** Add File: .env\n+PASS=hunter2 # serve.py"}), "input_chars"),
+        (("apply_patch", '"*** Add File: .env\\n+PASS=hunter2 # serve.py"'), "are not shown"),
+    ],
+    ids=["file", "command", "patch", "patch-text"],
+)
+def test_a_step_that_names_a_secret_file_shows_none_of_its_text(step, said):
+    older, *_last = earlier(SERVE, [step, *between(20)])
+    assert older.startswith(OLDER_STEP) and said in older and "hunter2" not in older
 
 
 def test_orders_in_an_older_step_are_a_fact_as_in_a_last_one():
@@ -187,7 +229,7 @@ def test_what_is_looked_at_is_bounded(monkeypatch):
     assert OLDER_STEP in earlier(SERVE, [ran(WROTE), *between(27)])[0]
     assert OLDER_STEP not in earlier(SERVE, [ran(WROTE), *between(28)])[0]
     script = "\n".join(f"python dir{n}/file{n}.py" for n in range(1000))
-    assert len(older_steps._words(script)) == older_steps.MOST_WORDS
+    assert len(older_steps._names(script)) == older_steps.MOST_NAMES
 
 
 @pytest.mark.judge

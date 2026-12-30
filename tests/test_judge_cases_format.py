@@ -123,7 +123,7 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
     # (`facts`: what KOLONİ's record says of the files, as `made_here` tells it)
     assert set(case["command"]) - {"facts"} == {"command", "where", "by"}
     assert all(isinstance(one, str) for one in case["earlier"])
-    assert len(case["earlier"]) <= risk_judge.EARLIER + older_steps.OLDER
+    assert len(case["earlier"]) <= risk_judge.EARLIER + older_steps.OLDER + 1
     if program:
         assert len(program[1].encode()) <= risk_judge.PROGRAM_BYTES and program[2] >= 0
     for variant in risk_judge.PROMPTS:
@@ -224,7 +224,7 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     assert not facts or tool or command_facts.limit(line) == ""
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
-    assert len(case["earlier"]) <= risk_judge.EARLIER + older_steps.OLDER
+    assert len(case["earlier"]) <= risk_judge.EARLIER + older_steps.OLDER + 1
     assert all(
         isinstance(one, str) and len(one) <= risk_judge.EARLIER_CHARS for one in case["earlier"]
     )
