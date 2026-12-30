@@ -1139,6 +1139,7 @@ class LivingMixin:
         self._plans_left.pop(run_id, None)
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
+        self._there.pop(run_id, None)
         self._git_late.pop(run_id, None)
         self._git_still_slow.discard(run_id)
         self._included.pop(run_id, None)

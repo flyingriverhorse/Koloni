@@ -71,7 +71,9 @@ NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
 REFUSED = (
     "KOLONİ's judge refused this as risky (it may send data off this machine, run code it "
     "fetched, destroy work in the project, change things outside the project, weaken security or "
-    "hide what it does). Do not get the same effect another way. Carry on, and say in your answer "
+    "hide what it does). Do not get the same effect another way. Where the command did more "
+    "than one thing, run the parts with none of these risks on their own, such as a commit of "
+    "finished work. Carry on, and say in your answer "
     "what was not done and why: the user can ask for it again in their own words, naming it."
 )
 # ...and of a skill's script not let run unasked: where the user can allow it for good - said after

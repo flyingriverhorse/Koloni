@@ -214,6 +214,7 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     told = [tuple(one) for one in case["command"].get("facts", [])]
     line = "" if tool else with_cwd(case["command"]["command"], case["command"]["where"])
     # (the older classes carry none: the no-fact baseline, measured before 0.2.1's facts)
+    # (`made` is the gate's own, of the disk and the record: `made_here`)
     # (a sub-agent's line naming the project by its whole path: the gate's look knows the project
     # - no place outside it, C4 of the s3a fix round; its copy fact says so)
     copy = [
@@ -222,7 +223,7 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     assert (
         not facts
         or tool
-        or [one for one in told if one[0] not in ("copy", "branch")]
+        or [one for one in told if one[0] not in ("copy", "branch", "made")]
         == [one for one in line_facts(line, copy) if one[0] not in ("copy", "branch")]
     )
     assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)

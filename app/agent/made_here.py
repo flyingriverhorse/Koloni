@@ -6,9 +6,11 @@ fact that is wrong would let the user's work go); else the judge decides as befo
 import os
 import re
 import stat
+import time
 import unicodedata
+from collections.abc import Collection
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -22,6 +24,8 @@ from app.shell.commands import only_reads
 from app.toolbox.tools import WRITE_TOOLS
 from app.workspace import MAX_WRITE_BYTES, sha256_text
 from app.workspace.copies import _is_link
+from app.workspace.project_view import UNREAD_FOLDERS
+from app.workspace.views import MOST_WALKED
 
 if TYPE_CHECKING:
     from app.agent.ctx import Ctx
@@ -44,6 +48,14 @@ SINCE_BRANCH = (
     "file of these names was in the project as that branch began, and the user's folder has none "
     "now (whether one was renamed to it is not looked at): {names}"
 )
+# ...and, in the project itself, of names no file had as the answer began to work (30 Dec 2026,
+# live: a list the agent's own program had just made was "there before this turn", and the commit
+# on the same line went with it). By KOLONİ's own list of then: an agent can set a file's times.
+SINCE_BEGAN = (
+    "KOLONİ looked: no file of these names was in the project as this answer began to work, so "
+    "they are new since. Who made them it did not see (what an agent ran, or the user meanwhile), "
+    "nor whether an older file was renamed or copied to such a name: {names}"
+)
 # ...and of any line that deletes there, also where its names cannot be read (29 Dec 2026, live: a
 # Coder's own upload was refused as "the user's files"): where it is, never that it is safe.
 IN_OWN = (
@@ -52,6 +64,8 @@ IN_OWN = (
     "folder has (what git ignores is not listed): {names}. A path KOLONİ could not read may lead "
     "out of that copy, and so may a link in it (.venv, node_modules): into the user's folder too"
 )
+# How far before that list a new file's time may be: a disk's clock is coarse (FAT's: 2 s).
+CLOCK_NS = 2_000_000_000
 MOST_FILES = 10
 MOST_HELD = 100  # (files in the folders a line deletes: a folder of more is not vouched for)
 # A name as it is written and as it is read: no wildcard, variable or sign a shell takes out, and
@@ -161,11 +175,64 @@ def since_branch(copy: "Copy | None", root: Path, names: list[str]) -> bool:
         had = {_as_one(path) for path in (*git.paths_at(copy.project, commit), *copy.brought)}
     except (git.Refused, OSError, ValueError, RuntimeError):
         return False
-    return not any(
+    return not _any_had(names, had)
+
+
+def _any_had(names: list[str], had: Collection[str]) -> bool:
+    """Whether one of `names` is a path of `had` (`_as_one`'s), holds one or is in one."""
+    return any(
         path == name or path.startswith(f"{name}/") or name.startswith(f"{path}/")
         for name in map(_as_one, names)
         for path in had
     )
+
+
+class There(NamedTuple):
+    """What a project held at a moment (`there`): when, and its files by name (`_as_one`), with each
+    folder that was not looked into (a link, `UNREAD_FOLDERS`, `.koloni`) by its own."""
+
+    at: int
+    names: frozenset[str]
+
+
+def there(root: Path) -> There | None:
+    """The files of a project now, by name; None where it cannot be read whole or holds over
+    MOST_WALKED. Blocking."""
+    at, walked, held = time.time_ns(), 0, set[str]()
+
+    def failed(exc: OSError) -> None:
+        raise exc
+
+    try:
+        for folder, folders, files in os.walk(root, onerror=failed):
+            here = Path(folder)
+            shut = [
+                name
+                for name in folders
+                if name.casefold() in (*UNREAD_FOLDERS, ".koloni") or _is_link(here / name)
+            ]
+            walked += len(folders) + len(files)
+            if walked > MOST_WALKED:
+                return None
+            folders[:] = [name for name in folders if name not in shut]
+            held.update(
+                _as_one((here / name).relative_to(root).as_posix()) for name in (*shut, *files)
+            )
+    except (OSError, ValueError):
+        return None
+    return There(at, frozenset(held))
+
+
+def since_began(had: There | None, root: Path, names: list[str], files: list[str]) -> bool:
+    """Whether `names` of the project `root` (`files`: `files_in`'s of them) are new since `had` was
+    read: none was there, nor holds what was last written before (an older file under a new name -
+    its time only ever takes the fact back, as an agent can set it)."""
+    if had is None or not files or _any_had(names, had.names):
+        return False
+    try:
+        return all((root / one).stat().st_mtime_ns >= had.at - CLOCK_NS for one in files)
+    except (OSError, ValueError):
+        return False
 
 
 def in_own(copy: "Copy | None", root: Path, command: str, cwd: str) -> list[tuple[str, str]]:
@@ -202,8 +269,8 @@ def on_record(
     it works; in the project also what came in with a branch. Not another agent's "applied": a
     Take in from a copy of files writes its rows' "before" anew (`_apply_text`). `came`: also what
     a command made that came in with a branch (`branch_rows`: no such file was in the project then).
-    shortcut: a file a CLI's own tool or a command made in the project itself is not told of: the
-    user may have made it meanwhile."""
+    shortcut: a file a CLI's own tool or a command made in the project itself is not told of here:
+    the user may have made it meanwhile (`since_began` says when, never who)."""
     if not files:
         return {}
     said = (

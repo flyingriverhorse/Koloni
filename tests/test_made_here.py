@@ -3,6 +3,7 @@ same work, and nobody else since - told to Full auto's judge as a fact (`app.age
 refused an agent three times the deletion of a page that agent had written only to look at. Told
 only where there is no doubt: a wrong one lets the user's work go (the review of 28 Dec 2026)."""
 
+import os
 import time
 from types import SimpleNamespace
 
@@ -12,6 +13,7 @@ from app.agent import made_here
 from app.agent.risk_judge_mixin import CHANGED
 from app.db.models import FileChange
 from app.judge import risk_judge
+from app.shell.command_runner import SAME_EFFECT
 from app.workspace import sha256_text
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
@@ -210,3 +212,79 @@ def test_not_of_a_file_that_was_there(judging, wait_run, project_dir):
 def test_nor_of_one_an_earlier_message_asked_for(judging, wait_run, project_dir):
     steps = [write("look.html", PAGE), text("done"), *GONE]
     assert RECORD not in asked_of(judging, wait_run, project_dir, steps, more="tidy up")[0]
+
+
+# (the shape of the live line, 30 Dec 2026)
+GONE_THEN_KEPT = (
+    "Remove-Item look.html; python -m unittest -q; "
+    "if ($LASTEXITCODE -eq 0) { git add make.py; git commit -m 'x' }"
+)
+NEW = "no file of these names was in the project as this answer began to work"
+
+
+def ran_then_gone(judging, wait_run, project_dir, writes, line=GONE_THEN_KEPT):  # noqa: F811
+    """The judge's question on `line`, after a command of the agent's that wrote `writes`."""
+    client, _lead, judge, _executor = judging(
+        [cmd("python make.py", id="m1"), cmd(line, id="k1"), text("done")],
+        [said("fine", "x")] * 4,
+        [Script([], writes=writes), Script([]), Script([])],
+    )
+    _, cid, run_id = go(client, project_dir, "make the page")
+    wait_run(client, cid, run_id)
+    return judge.calls[-1][0]["content"]
+
+
+def test_a_file_that_came_since_the_answer_began_is_told_of(judging, wait_run, project_dir):  # noqa: F811
+    asked = ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
+    assert NEW in asked
+    assert "Who made them it did not see" in asked  # (never that it was the agent)
+
+
+def test_the_users_file_written_over_by_a_command_is_not(judging, wait_run, project_dir):  # noqa: F811
+    (project_dir / "look.html").write_text("the user's\n", encoding="utf-8")
+    assert NEW not in ran_then_gone(judging, wait_run, project_dir, {"look.html": PAGE})
+
+
+def test_nor_a_folder_that_held_one_of_the_users(judging, wait_run, project_dir):  # noqa: F811
+    (project_dir / "out").mkdir()
+    (project_dir / "out" / "notes.md").write_text("the user's\n", encoding="utf-8")
+    writes = {"out/look.html": PAGE}
+    assert NEW not in ran_then_gone(judging, wait_run, project_dir, writes, "rm -r out")
+
+
+def test_what_a_project_held(tmp_path):
+    for name in ("a.txt", "Out/b.txt", "node_modules/x/i.js", ".koloni/rules.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    had = made_here.there(tmp_path)
+    assert had is not None
+    (tmp_path / "new.txt").write_text("x")
+    # (a folder not looked into holds what it holds: nothing in it is called new)
+    (tmp_path / "node_modules/x/new.js").write_text("x")
+
+    def new(*names):
+        return made_here.since_began(had, tmp_path, list(names), list(names))
+
+    assert new("new.txt")
+    assert not new("new.txt", "a.txt")
+    assert not new("node_modules/x/new.js")
+    assert not new("out")  # (one name to Windows and macOS)
+    assert not made_here.since_began(None, tmp_path, ["new.txt"], ["new.txt"])
+    # An older file under a new name keeps its time.
+    old = had.at - 60_000_000_000
+    os.utime(tmp_path / "a.txt", ns=(old, old))
+    (tmp_path / "a.txt").rename(tmp_path / "moved.txt")
+    assert not new("moved.txt")
+
+
+def test_a_project_too_large_to_list_is_not_known(tmp_path, monkeypatch):
+    (tmp_path / "a.txt").write_text("x")
+    (tmp_path / "b.txt").write_text("x")
+    monkeypatch.setattr(made_here, "MOST_WALKED", 1)
+    assert made_here.there(tmp_path) is None
+    assert made_here.there(tmp_path / "none") is None
+
+
+def test_a_refusal_says_the_harmless_parts_can_run_on_their_own():
+    assert "run the parts with none of these risks on their own" in risk_judge.REFUSED
+    assert SAME_EFFECT in risk_judge.REFUSED  # (`refused_by_rule` puts others in its place)

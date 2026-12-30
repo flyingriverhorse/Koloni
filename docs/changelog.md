@@ -6,6 +6,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 - **Permissions**: an agent in its own copy may write or run a trial script whose text holds a name such as `"../../x.txt"`, to see that an app does not let a file out of its folder. That was refused as a reach of KOLONİ's own folders. A path in a script that leads to something there, such as another agent's copy, still is ([docs](use/permissions-reference.md#the-folders-koloni)).
+- **Full auto's judge**: when an agent deletes a file its own program had just made in your project, the judge is told that no file of that name was there as the answer began to work. Before, it could refuse the line because the file "was there before", and a commit on the same line went with it ([docs](use/permissions-judge.md#what-it-finds-risky)).
+- **Full auto's judge**: an agent whose line was refused is told to run the harmless parts of it on their own, such as the commit of finished work.
 
 ### Added
 

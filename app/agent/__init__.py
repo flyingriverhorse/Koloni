@@ -135,13 +135,13 @@ from app.agent.loop_mixin import SET_WINDOW_LARGER as SET_WINDOW_LARGER
 from app.agent.loop_mixin import STARTED_AGAIN as STARTED_AGAIN
 from app.agent.loop_mixin import SUMMARISED_FOR_NEXT as SUMMARISED_FOR_NEXT
 from app.agent.loop_mixin import LoopMixin
+from app.agent.made_here import There
 from app.agent.memory_mixin import MemoryMixin
 from app.agent.merge import (
     _as_branch,
     _digest_now,
     _few,
     _forget_secrets,
-    _git_parts,
     _kept_as,
     _kept_branch,
     _kept_files,
@@ -345,7 +345,6 @@ from app.workspace import (
 )
 from app.workspace.changes import DELETED_SHA, apply_change, made_by
 from app.workspace.claims import Claims, place
-from app.workspace.project_view import standing as standing_files
 
 log = logging.getLogger(__name__)
 
@@ -906,6 +905,8 @@ class AgentRunner(
         # shortcut: one small entry per turn, never dropped; and none after a restart (that
         # turn's commit then asks nothing); keep it on the run if that matters.
         self._git_at_start: dict[str, dict[str, str]] = {}
+        # run id -> the project's files as the turn began to work in it (`_there_read`)
+        self._there: dict[str, There | None] = {}
         # run id -> the turns stopped for going over their budget, with the reason (a number:
         # the limit on tokens it went over - `_why_over` says it in words when the
         # turn has ended)
@@ -1565,10 +1566,7 @@ class AgentRunner(
                 where["tip"] = left["tip"] or left["start"][1]
             # (git's config as its work begins, if no watch took it yet: a pull
             # request's push asks where it changed - `_pr_held`.)
-            if ctx.run_id not in self._git_at_start:
-                self._git_at_start[ctx.run_id] = _git_parts(
-                    await asyncio.to_thread(standing_files, str(made.project)), made.project
-                )
+            await self._git_read(ctx.run_id, made.project)
             # (...in every scope: a global one, a worktree's)
             mine = await asyncio.to_thread(push_judge.config_digest, made.project)
             self._git_at_start[ctx.run_id].setdefault("all", mine or "")
@@ -2920,6 +2918,8 @@ class AgentRunner(
             args = self._refuse_call(ctx, call_id, request)
             odd = unknown_arguments(request.name, args, ctx.arguments)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
+            if request.name in (*WRITE_TOOLS, "run_command", "run_skill_script"):
+                await self._there_read(ctx)
             if request.name in READ_TOOLS:
                 output = _kept_framed(
                     ws, request.name, args, await self._read(ctx, call_id, ws, request.name, args)
@@ -3098,9 +3098,8 @@ class AgentRunner(
 
         # git's hooks and config as the turn's first command finds them (a pull request's push
         # asks where they changed: `_pr_held`).
-        if ctx.root and run_id not in self._git_at_start:
-            held = await asyncio.to_thread(standing_files, ctx.root)
-            self._git_at_start.setdefault(run_id, _git_parts(held, Path(ctx.root)))
+        if ctx.root:
+            await self._git_read(run_id, Path(ctx.root))
         started_ns = time.time_ns()
         status, output = await self.commands.run(
             run_id,

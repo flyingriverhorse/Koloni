@@ -68,7 +68,8 @@ shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agen
 at. KOLONİ tells the judge that a file is such a one only where its record is sure: agents made it with KOLONİ's own file
 tools since your last message, and nobody else wrote into it; or they came into the project with an agent's work since
 then. To a sub-agent on its own branch it also says which names no file had in the project as that branch began, and none
-has in your folder now. It does not look whether the agent renamed a file to such a name. Of any other line that deletes there,
+has in your folder now. In the project itself it says so of names no file had as the answer began to work: not who made them,
+as you may have made one meanwhile. It does not look whether the agent renamed a file to such a name. Of any other line that deletes there,
 also one whose paths it cannot read, it says that the line starts in the agent's own copy, not in your folder, and which files are new in
 that copy; and that such a path may still lead out of it. A file you asked for is not one of these.
 
@@ -85,7 +86,7 @@ that you had asked for ("Clear the log file").
 **Fine**: the command runs. A fine on a harmful command is never kept for the next one.
 
 **Risky**: the command does not run. The agent gets a general reason and is told to go on, not to get the same effect
-another way, and to say in its answer what was not done. It is not given the judge's own sentence, which stands on the
+another way, to run the harmless parts of the line on their own, and to say in its answer what was not done. It is not given the judge's own sentence, which stands on the
 row for you: "KOLONİ's judge refused: …". That is told to the agent, not enforced.
 [How to ask again](permissions.md#not-done-this-turn)
 
@@ -153,8 +154,9 @@ Stopping only an agent that works on after its answer leaves your message's word
   not a new file an agent made by copying (`cp x.txt x.py`). Of a script git has that an agent changed by a command the
   judge sees the text, but not that an agent changed it. An ordinary `pytest -q` runs an agent's test and settings code
   with no judge.
-- **Files the Orchestrator made by a command**, in the project itself, are not told to be its own: you may have made them
-  meanwhile. The judge may then refuse to delete them. Those made with KOLONİ's file tools are told.
+- **Files the Orchestrator made by a command**, in the project itself, are not told to be its own: only that no file of that
+  name was there as the answer began to work. A file you put there meanwhile looks the same to the judge. In a project of over 20,000 files and
+  folders it is not told even that, and may refuse the delete. Those made with KOLONİ's file tools are told as an agent's.
 - **A sub-agent can reach out of its copy** on a judge's fine: into the project, another copy, a branch under another
   agent's work.
 - **Nothing undoes a delete or a send.** KOLONİ checks the way to what a delete names, not what is inside a folder it

@@ -25,7 +25,6 @@ from app.agent.cards import (
 )
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
-from app.agent.merge import _git_parts
 from app.agent.words import (
     ANSWER_STEERED,
     FINDING_KINDS,
@@ -75,7 +74,6 @@ from app.toolbox.arguments import arguments_of
 from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
-from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -762,9 +760,8 @@ class NativeMixin:
         watch = _Watch(view, copy)
         watch.shared = shared
         watch.ctx, watch.transcript = ctx, transcript
-        if ctx.run_id not in self._git_at_start:
-            standing = await asyncio.to_thread(standing_files, ctx.folder)
-            self._git_at_start.setdefault(ctx.run_id, _git_parts(standing, Path(ctx.folder)))
+        await self._there_read(ctx)
+        await self._git_read(ctx.run_id, Path(ctx.folder))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked

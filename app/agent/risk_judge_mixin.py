@@ -41,6 +41,7 @@ from app.agent.line_files import (
     _told,
     without_handed,
 )
+from app.agent.merge import _git_parts
 from app.checked import proof
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
@@ -81,6 +82,7 @@ from app.shell.commands import (
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
 from app.workspace import homes, project_map
+from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -831,7 +833,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> tuple[dict[str, str], list[tuple[str, str]]]:
         """What KOLONİ knows of the files a line deletes, where it is sure of them all
         (`made_here`): those on record as an agent's, held to their digests till the judge
-        answered, and the fact; or, in a branch's worktree, that it began without them. Blocking."""
+        answered, and the fact; or that a branch's worktree, or in the project itself this answer,
+        began without them. Blocking."""
         names = made_here.deleted(command, cwd)
         files = (made_here.files_in(root, names) if names else None) or []
         for said, came in ((made_here.MADE, False), (made_here.CAME, True)):
@@ -841,7 +844,23 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 return made, [command_facts.context_fact("made", said, names=list(made))]
         if files and made_here.since_branch(self._copy_of(ctx), root, names):
             return {}, [command_facts.context_fact("made", made_here.SINCE_BRANCH, names=names)]
+        if not in_copy and made_here.since_began(self._there.get(ctx.run_id), root, names, files):
+            return {}, [command_facts.context_fact("made", made_here.SINCE_BEGAN, names=names)]
         return {}, []
+
+    async def _there_read(self: "AgentRunner", ctx: Ctx) -> None:
+        """The project's files as an answer begins to work in it (`made_here.there`), read once:
+        before the first change or command of any agent of it."""
+        if ctx.root is None or ctx.run_id in self._there:
+            return
+        self._there[ctx.run_id] = None  # (not known: while it is read, and where it cannot be)
+        self._there[ctx.run_id] = await asyncio.to_thread(made_here.there, Path(ctx.root))
+
+    async def _git_read(self: "AgentRunner", run_id: str, project: Path) -> None:
+        """git's hooks and config as they are now (`_git_at_start`), read once a turn."""
+        if run_id not in self._git_at_start:
+            held = await asyncio.to_thread(standing_files, str(project))
+            self._git_at_start.setdefault(run_id, _git_parts(held, project))
 
     def _shown_files(
         self: "AgentRunner",
