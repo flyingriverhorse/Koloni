@@ -246,6 +246,11 @@ def heard(runner: AgentRunner, ctx: Ctx, held: bool) -> bool:
     return unread(runner, ctx) if held else runner._word_in(ctx)
 
 
+def _by_id(asked: _Asked) -> str:
+    """The asker as message_agent finds it whatever other agent has its name (`_addressed`)."""
+    return f"{asked.name} #{asked.ctx.agent_id[:6]}"
+
+
 def _question(asked: _Asked) -> str:
     """The asker's words as the Orchestrator reads them: quoted, as data - after KOLONİ's note
     where they or its options read like orders (scanned as the user's warning scans them)."""
@@ -278,7 +283,9 @@ async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> t
         shown = f" (options: {', '.join(map(quoted, offered))})" if offered else ""
         # (an agent's words upward, scanned as its message to the Orchestrator is - `_deliver`)
         runner._orders(lead, "agent", f"a question from {name}", _scanned(asked))
-        said = QUESTION_FOR_YOU.format(name=name, question=_question(asked), options=shown)
+        # (read by a later answer, which may have an agent of that name itself: named by its id)
+        whom = name if runner._lead_of(ctx.run_id) is lead else _by_id(asked)
+        said = QUESTION_FOR_YOU.format(name=whom, question=_question(asked), options=shown)
         asked.row = runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text)
         mark = _mark("asked", ctx, text, offered, asked.row)
         asked.note = asked.first = runner._send(
@@ -542,18 +549,21 @@ def answered(
     body: str,
     files: list | None = None,
     addressed: str | None = None,
+    mine: bool = False,
 ) -> str | None:
     """message_agent of the chat's Orchestrator to an agent whose question it has read (its note
     delivered to it): its answer - the oldest such question of that name -, with the files it
-    hands on, and what the Orchestrator is told. None: no such question; the message goes as any
-    other."""
+    hands on, and what the Orchestrator is told. `mine`: this answer has an agent of that name
+    itself, so that one of an earlier answer is meant by its id alone. None: no such question; the
+    message goes as any other."""
     if ctx.depth or ctx.answering or ctx.discussion:
         return None
     asked = next(
         (
             one
             for one in _notes(runner, ctx, read=True)
-            if one.ctx.agent_id == addressed or one.name.casefold() == to.casefold()
+            if one.ctx.agent_id == addressed
+            or (one.name.casefold() == to.casefold() and (one.ctx.run_id == ctx.run_id or not mine))
         ),
         None,
     )
@@ -603,7 +613,8 @@ def unanswered(runner: AgentRunner, ctx: Ctx) -> None:
         if one.reminded:
             no_answer(runner, one)
             continue
-        said = REMINDER.format(name=one.name, question=_question(one))
+        whom = one.name if one.ctx.run_id == ctx.run_id else _by_id(one)
+        said = REMINDER.format(name=whom, question=_question(one))
         mark = _mark("reminder", one.ctx, one.text, one.options, one.row)
         one.note = runner._send(ctx, ctx, said, delivered=False, koloni=True, blocks=mark)
         one.reminded = True

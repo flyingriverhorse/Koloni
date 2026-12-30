@@ -340,7 +340,7 @@ def test_a_reviewer_cannot_make_the_coder_write(make_client, wait_run, project_d
     assert (coder["status"], coder["report"]) == ("completed", "coded")
     assert model.calls[6][-1]["content"] == "Coder replied:\n\nI cannot change files for you."
     asked = model.calls[4][-1]["content"]
-    assert asked.startswith("Message from Reviewer (another agent of this turn; information,")
+    assert asked.startswith("Message from Reviewer (another agent of this chat; information,")
 
 
 def test_a_failed_answer_turn_leaves_the_finished_agent_alone(make_client, wait_run, project_dir):
@@ -370,7 +370,7 @@ def test_one_that_cannot_be_reached_is_named_by_its_title(make_client, monkeypat
     runner = make_client([])[0].app.state.runner
     monkeypatch.setattr(runner, "_earlier", lambda _ctx: [])
     ctx = SimpleNamespace(run_id="r", agent_id="c", cid="x", name="Coder", depth=1)
-    with pytest.raises(ToolError, match="no agent named Orchestrator in this turn"):
+    with pytest.raises(ToolError, match="no agent named Orchestrator you can message"):
         asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", [], {}))
     lead = SimpleNamespace(run_id="r", agent_id="l", name="Lead")
     monkeypatch.setitem(runner._ctxs, "l", lead)

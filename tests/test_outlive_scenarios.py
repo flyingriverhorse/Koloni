@@ -102,20 +102,32 @@ def test_the_answer_ends_while_a_background_coder_works(make_client, wait_run, p
     assert len(model.calls_of["Lead"]) == 3
 
 
+@pytest.mark.parametrize("as_it_saves", [False, True])
 def test_a_go_on_sent_as_its_agent_has_just_ended_keeps_its_worktree(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir, monkeypatch, as_it_saves
 ):
-    """K287: its end's own look (`_living_over`) came after the go-on had its worktree back, and
-    put it away under it: "changed nothing"."""
+    """K287: its end's own look (`_living_over`) came after the go-on had its worktree back - or
+    the go-on came as that look saved it -, and put it away under it: two cards."""
     real, hold, again, over = AgentRunner._living_over, Gate(), Gate(), Gate()
+    ready_at, saving = AgentRunner._branch_ready, []
 
     async def late(self, ctx, child_id):
         while not again._partial_seen.is_set():
             await asyncio.sleep(0.01)
+        if as_it_saves:  # (over at its first look, gone on with by the time it is committed)
+            saving.append(child_id)
+            self._set_agent(ctx.cid, child_id, status="completed")
         await real(self, ctx, child_id)
         over._partial_seen.set()
 
+    async def looked(self, owner, copy):
+        found = await ready_at(self, owner, copy)
+        if saving and saving.pop():
+            self._set_agent(owner.cid, owner.agent_id, status="running")
+        return found
+
     monkeypatch.setattr(AgentRunner, "_living_over", late)
+    monkeypatch.setattr(AgentRunner, "_branch_ready", looked)
     go_on = call("message_agent", {"to": "Coder", "message": "change three too"}, "m1")
     client, _model = make_client(
         {
@@ -129,7 +141,7 @@ def test_a_go_on_sent_as_its_agent_has_just_ended_keeps_its_worktree(
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    until(client, cid, lambda s: statuses(s).get("Coder") == "completed")
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed", 20)
     hold.release()
     again.wait_partial()
     over.wait_partial()
