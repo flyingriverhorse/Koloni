@@ -505,7 +505,10 @@ def test_the_other_waiting_card_learns_what_went_in_and_came_out(
         step(edit("two", "B", "e2"), edit("as it was", "the agent's", "e3", "mine.txt")),
         text("ok"),
     ]
-    first, second = merges(wait_run(client, cid, run_id, timeout=LONG))
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    names = {agent["id"]: agent["name"] for agent in snap["agents"]}
+    by = {names[merge["agent_id"]]: merge for merge in merges(snap)}
+    first, second = by["Coder"], by["Coder 2"]
     assert not first["branch"]["dirty"] and not second["branch"]["dirty"]
     in_the_way = "conflicts" if way == "committed" else "dirty"
     own = ["mine.txt"] if users_own else []
