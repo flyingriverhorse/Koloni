@@ -222,6 +222,32 @@ export function turnRows(state: ConvState): TurnRow[] {
 }
 
 /**
+ * The turn of the chat's last Best way, where it was open at `at`: something of it was at work then - a way, or an answer
+ * that chooses or opens the next round. Null: none was.
+ * shortcut: what is written between the last way's end and the answer its report wakes counts as after it; have the
+ * server say that a round is open if that is seen.
+ */
+export function openWays(state: Pick<ConvState, 'agents' | 'runs'>, at: string): string | null {
+  const run = state.runs.find(one => one.id === state.agents.findLast(agent => agent.try_round)?.run_id)
+  if (!run) return null
+  const runs = answersOf(state, run)
+  const ids = new Set(runs.map(one => one.id))
+  const ends = [...runs, ...state.agents.filter(agent => ids.has(agent.run_id))].map(one =>
+    Date.parse(one.ended_at ?? ''),
+  )
+  const open = !overIn(state, runs) || ends.some(end => end > Date.parse(at))
+  return open ? turnOfRun(state, run) : null
+}
+
+/** The turns the canvas chooses from by itself: a message written while a Best way was open does not take the canvas from
+ *  it, also once it is over - the user reads there what came out -, till the next message. */
+export function rowsInFront(state: ConvState, rows: TurnRow[]): TurnRow[] {
+  const last = rows.findLast(row => !row.unattended)
+  const ways = last && openWays(state, last.at)
+  return ways ? rows.slice(0, rows.findIndex(row => row.runId === ways) + 1) : rows
+}
+
+/**
  * What the canvas has in front while nothing is picked (slice 107): the newest message of the
  * user's that waits for them (a plan to approve too), else the newest being answered (an answer a
  * report wakes takes nothing from the one looked at), else the newest whose work opened sub-agents or

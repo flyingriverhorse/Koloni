@@ -87,7 +87,7 @@ import {
   keepWork,
   newestEnd,
 } from './viewport'
-import { answersOf, currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './turns'
+import { answersOf, currentTurn, frontTurn, oneTurn, rowsInFront, turnOf, turnRows } from './turns'
 
 // A line round its right between two cards one over the other, or with talk on it; an agent's line to its card (K-shared-bagli).
 // (`round`: into a later row, with no arrow, as any line of the work.)
@@ -442,7 +442,7 @@ export function CanvasView({
   const conversationId = state?.conversation.id
   const rows = useMemo(() => (state ? turnRows(state) : []), [state])
   // (An answer a report woke is picked as the turn it is drawn in.)
-  const current = currentTurn(rows, state && turnId ? turnOf(state, turnId) : frontTurn(rows))
+  const current = currentTurn(rows, state && (turnId ? turnOf(state, turnId) : frontTurn(rowsInFront(state, rows))))
   // The topic of the message drawn: of the user's own, it is renamed from Recent.
   const topicId = state?.runs.find(run => run.id === current)?.topic_id
   const topic = state?.topics.find(one => one.id === topicId && one.trigger_id === null) ?? null

@@ -109,6 +109,7 @@ record of each run.
 4. **The Orchestrator chooses.** It takes in the one it judges best, or none, and says why.
    On the [Canvas](chat-and-canvas.md#the-map-of-the-steps) the ways of a round stand side by side in one frame: what was measured of
    each, how many of the things looked for hold, and why the one was taken. A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
+   The Canvas stays on them when you write something else meanwhile, until your first message after the Best way is over; that other work is under **Recent**.
 5. **It discards the others** once one is in, also those of an earlier round, and says which
    ([what stays, and how to get one back](#the-others)).
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, with
