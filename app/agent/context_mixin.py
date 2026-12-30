@@ -184,11 +184,10 @@ FINDINGS_PROMPT = (
     f"of {', '.join(FINDING_KINDS)} and role is the one of these that should take it: "
     "{roles}. Mark blocking only what must change before the work is done - a bug, what was asked "
     "and not done, a security problem or a test or command that fails (both always blocking); a "
-    "nicety, style, idea or a case those it is made for would hardly meet is a suggestion: whether "
-    "it is done is the judgement of whoever opened you. With nothing found, end it with "
-    "`Findings: none`. A finding is about the work you were given to check; what was already "
-    "failing before it (an old broken test, say) is no finding: say it on a line of its own before "
-    "that section, `Already failing before: <what>`."
+    "nicety, style, idea or a case those it is made for would hardly meet is a suggestion. Nothing "
+    "found is a good result: end it with `Findings: none`. A finding is about the work you were "
+    "given to check; what was already failing before it (an old broken test, say) is no finding: "
+    "say it on a line of its own before that section, `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
@@ -196,9 +195,9 @@ SCHEMA_FINDINGS_PROMPT = (
     "with no finding in it: each finding goes in `findings` only - what it is, its kind (one of "
     f"{', '.join(FINDING_KINDS)}), the role of these that should take it: {{roles}}, and "
     "`blocking`: true only for what must change before the work is done - a bug, what was asked "
-    "and not done, a security problem or a test or command that fails (both always blocking); "
-    "a nicety, style, idea or a case those it is made for would hardly meet is not. With "
-    "nothing found, `findings` is empty. A finding is about the work you were given to check; what "
+    "and not done, a security problem or a test or command that fails (both always blocking); a "
+    "nicety, style, idea or a case those it is made for would hardly meet is not. Nothing found is "
+    "a good result: `findings` is empty. A finding is about the work you were given to check; what "
     "was already failing before it (an old broken test, say) is no finding: `failing_before`."
 )
 
@@ -216,10 +215,11 @@ NO_CHANGE_TOLD = (
 # Told to an agent that opens sub-agents (the Orchestrator among them).
 HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings, each for a role. Where the work was asked for, "
-    "see them mended before you end, suggestions worth it too: a few lines yourself where you may "
-    "write, more by the one who made it (message_agent) or by the role named there, opened with "
-    "spawn_agent and findings_from set to the agent that found it. Where only a look was asked "
-    "for, change nothing. Say which you leave, and why. "
+    "all found is mended, suggestions too: a few lines yourself where you may write, more by the "
+    "one who made it (message_agent) or by the role named there, opened with spawn_agent and "
+    "findings_from set to the agent that found it. Then that one looks again, what it finds is "
+    "mended as well, until nothing is left to mend. Leave only taste or the user's to decide: each "
+    "by name and why, never summed up (mark_findings, answer). Only a look asked: change nothing. "
     # Seen live: "Coder waits for your answer" of a Coder that had finished
     "A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "

@@ -17,6 +17,7 @@ import { AT_WORK, titleOf } from './agentStatus'
 import { stepsOf } from './AgentSteps'
 import { WentOn } from './EarlierWork'
 import { failureText, nextStep, planConsole } from './failure'
+import { Found } from './Found'
 import { homeOf, LET_THROUGH, letThrough, NOT_WATCHED, notWatched } from './ownWork'
 import { phaseLine, phasesOf } from './phases'
 
@@ -337,8 +338,8 @@ export function HowItRuns({ state, agent }: { state: ConvState; agent: Agent }) 
 }
 
 /**
- * Its report: its findings each with the role it went to, as its node counts them, then its words - in the panel cut to
- * a few lines (`short`), whole in its window. While it works, what it is on now.
+ * Its report: its findings each with the role it went to and what became of it, as the chat says it, then its words - in
+ * the panel cut to a few lines (`short`), whole in its window. While it works, what it is on now.
  */
 export function Report({ state, agent, short = false }: { state: ConvState; agent: Agent; short?: boolean }) {
   const unchanged = agent.changed_nothing && <NoChange />
@@ -354,20 +355,7 @@ export function Report({ state, agent, short = false }: { state: ConvState; agen
     <div className="agent-report">
       {unchanged}
       {found && <p className="mono agent-found">{found.line}</p>}
-      {agent.findings && agent.findings.length > 0 && (
-        <ul className="agent-findings">
-          {agent.findings.map((finding, i) => (
-            <li key={i}>
-              {finding.what}{' '}
-              <span className="muted">
-                ({finding.kind}
-                {finding.blocking === false && ', suggestion'})
-              </span>{' '}
-              <span className="mono">→ {finding.role ?? 'no role named'}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Found state={state} agent={agent} />
       <Clamped short={short} text={agent.findings?.length ? withoutFindings(agent.report) : agent.report} />
     </div>
   )

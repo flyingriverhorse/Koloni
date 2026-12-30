@@ -503,7 +503,8 @@ class MemoryMixin:
 
         status, result = self._reply_turn_result(ctx, target, kind, status, error, reply, found)
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
-        return status, result + became + _hand_on(found)
+        on = _hand_on(found) + self._numbered(ctx, target.agent_id, found)
+        return status, result + became + on
 
     def _reply_turn_send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, koloni: bool, inbound_id, left=None

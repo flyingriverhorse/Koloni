@@ -1,3 +1,5 @@
+import { ORCHESTRATOR } from '../agents/agentStatus'
+import { type Finding, foundWords, isMended } from '../agents/foundWords'
 import type { Agent, FileChange } from '../api/types'
 import { isBeside, withoutTrials } from '../changes/copies'
 import { MADE } from '../chat/toolRuns'
@@ -8,8 +10,10 @@ import { headsOf } from './turns'
 export interface HandOn {
   from: string
   to: string
-  /** How many: what must change, as the box of the one that found them counts it. */
+  /** How many must change, as the box of the one that found them counts them. */
   found: number
+  /** What went this way, suggestions too. */
+  which: Finding[]
   /** The one they went to is at work on them now. */
   active: boolean
   at: string
@@ -17,15 +21,14 @@ export interface HandOn {
   own?: boolean
   /** Which look found it: that report's place on the record. */
   look: number
-  /** It was looked at again since: only the map of the steps still shows it. */
+  /** It was looked at again since, or nothing of it is left to do: only the map of the steps still shows it. */
   over?: boolean
 }
 
 const ANSWERS = new Set<string>(['report', 'reply'])
 
 type Read = Pick<ConvState, 'agents' | 'channelMessages' | 'fileChanges' | 'runs'>
-type Finding = NonNullable<Agent['findings']>[number]
-/** What one agent found that must change: each with the agents it can be for. */
+/** What one agent found: each with the agents it can be for. */
 interface Open {
   from: Agent
   found: { one: Finding; to: Set<string> }[]
@@ -50,6 +53,18 @@ export function handOns({ agents, channelMessages, fileChanges, runs }: Read): H
 const nameOf = (one: HandOn) => [one.from, one.to, one.look].join('|')
 
 export const mustChange = (one: Finding) => one.blocking !== false
+/** A suggestion counts once it is mended: before that nobody has to take it up. */
+const counts = (one: Finding) => mustChange(one) || isMended(one)
+
+/** What the Orchestrator said became of them leaves nothing to be mended. */
+const isOver = (which: Finding[]) => which.some(one => one.became) && !which.some(one => mustChange(one) && !one.became)
+
+/** What a line says it carries: as many as the box of the one that found them, and once some are mended in its words. */
+export function countOf(all: HandOn[]): { found: number; said?: string } {
+  const which = all.flatMap(one => one.which)
+  if (which.some(isMended)) return { found: which.length, said: foundWords(which) }
+  return { found: all.reduce((sum, one) => sum + one.found, 0) }
+}
 
 /** What was on its way when it was looked at again: read from the record as it stood before each new look. */
 function past(state: Read): HandOn[] {
@@ -77,7 +92,7 @@ function past(state: Read): HandOn[] {
     }
     if (!row.findings) continue
     said.set(from.id, row.findings)
-    if (row.findings.some(mustChange)) open.add(what)
+    if (row.findings.some(counts)) open.add(what)
   }
   return [...all.values()]
 }
@@ -96,20 +111,31 @@ function read(state: Read): HandOn[] {
   const byId = new Map(agents.map(one => [one.id, one]))
   const { openOf, lookOf } = teams(state, byId)
   const { looked, anew, quiet } = looks(rows, byId, lookOf)
-  const all = new Map<string, HandOn & { row: number }>()
+  const all = new Map<string, Omit<HandOn, 'active'> & { row: number }>()
   /** By agent, the row that handed it something last: what it is at work on. */
   const latest = new Map<string, number>()
   // (What one agent was sent back with is not on its way to the next that hears a word.)
   const given = new Set<Finding>()
-  const hand = (from: Agent, to: Agent, row: number, which: Finding[], count = which.length) => {
-    if (!count || (looked.get(from.id) ?? -1) > row) return
+  const hand = (from: Agent, to: Agent, row: number, its: Finding[], handedOn = its.filter(mustChange).length) => {
+    if ((!handedOn && !its.some(isMended)) || (looked.get(from.id) ?? -1) > row) return
+    // (What it wrote down for its own role, such as what it could not try, is counted with the rest: nobody is sent it.)
+    const own = (from.findings ?? []).filter(
+      one =>
+        one.role === from.role_name && !given.has(one) && !its.includes(one) && (!isMended(one) || one.by === to.name),
+    )
+    const which = [...its, ...own]
+    const must = handedOn + own.filter(mustChange).length
     latest.set(to.id, row)
     for (const one of which) given.add(one)
     if ((anew.get(lookOf(from)) ?? -1) > row) return
     const pair = `${from.id}>${to.id}`
-    const found = count + (all.get(pair)?.found ?? 0)
+    const was = all.get(pair)
     const look = looked.get(from.id) ?? -1
-    all.set(pair, { from: from.id, to: to.id, found, active: false, at: rows[row].created_at, look, row })
+    all.set(pair, {
+      ...{ from: from.id, to: to.id, at: rows[row].created_at, look, row },
+      found: must + (was?.found ?? 0),
+      which: [...(was?.which ?? []), ...which],
+    })
   }
   for (const [i, row] of rows.entries()) {
     const [by, to] = [byId.get(row.from_agent_id), byId.get(row.to_agent_id)]
@@ -125,10 +151,11 @@ function read(state: Read): HandOn[] {
           found.filter(f => f.to.has(to.id) && !given.has(f.one)).map(f => f.one),
         )
   }
-  const mended = ownMends(state, byId, openOf, ({ from, found }) => {
-    const since = quiet.has(from.id) ? undefined : looked.get(from.id)
-    const left = found.filter(({ one }) => !given.has(one)).length
-    return since === undefined || !left ? null : { since, left, anew: anew.get(lookOf(from)) ?? -1 }
+  const mended = ownMends(state, byId, openOf, ({ from }) => {
+    const since = looked.get(from.id)
+    if (since === undefined) return null
+    const left = from.findings!.filter(one => !given.has(one) && !(isMended(one) && one.by !== ORCHESTRATOR))
+    return { since, left, quiet: quiet.has(from.id), anew: anew.get(lookOf(from)) ?? -1 }
   })
   /** Sent for another look since: the finder itself, or a new one of its role. */
   const sentAgain = (from: string, row: number) =>
@@ -137,45 +164,48 @@ function read(state: Read): HandOn[] {
       return ['message', 'task'].includes(kind) && !!to && lookOf(to) === lookOf(byId.get(from)!)
     })
   return [
-    ...[...all.values()].map(({ row, ...one }) => ({
-      ...one,
-      active: byId.get(one.to)?.status === 'running' && latest.get(one.to) === row,
-    })),
+    ...[...all.values()].map(({ row, ...one }) => {
+      const over = isOver(one.which)
+      const works = byId.get(one.to)?.status === 'running' && latest.get(one.to) === row
+      return { ...one, ...(over && { over }), active: !over && works }
+    }),
     ...mended.map(({ row, ...one }) => ({
       ...one,
-      active: byId.get(one.to)?.status === 'running' && !sentAgain(one.from, row),
+      active: !one.over && byId.get(one.to)?.status === 'running' && !sentAgain(one.from, row),
     })),
   ]
 }
 
-/** What the Orchestrator mends itself: it changed files after a report whose findings nobody else was given.
+/** What the Orchestrator mends itself: it changed files after a report whose findings nobody else was given, or says that it
+ *  mended one.
  *  shortcut: which finding a change is for is not on record; one for another step counts too, till the finder's is ticked. */
 function ownMends(
   { channelMessages: rows, fileChanges }: Read,
   byId: Map<string, Agent>,
   openOf: (to: Agent) => Open[],
-  standing: (one: Open) => { since: number; left: number; anew: number } | null,
+  standing: (one: Open) => { since: number; left: Finding[]; quiet: boolean; anew: number } | null,
 ) {
   const changes = new Map<Open[], FileChange[]>()
+  for (const one of byId.values()) if (!one.depth) changes.set(openOf(one), [])
   for (const change of withoutTrials(fileChanges)) {
     const by = byId.get(change.agent_id)
     if (!by || by.depth || !MADE.has(change.status) || isBeside(change)) continue
-    const open = openOf(by)
-    if (!changes.has(open)) changes.set(open, [])
-    changes.get(open)!.push(change)
+    changes.get(openOf(by))?.push(change)
   }
   return [...changes].flatMap(([open, its]) =>
     open.flatMap((one): (HandOn & { row: number })[] => {
       const stands = standing(one)
       if (!stands) return []
-      const after = its.filter(change => change.created_at > rows[stands.since].created_at)
-      if (!after.length) return []
-      const at = after[0].created_at
-      const row = rows.findLastIndex(said => said.created_at < at)
+      const { since, left, anew } = stands
+      const after = stands.quiet ? [] : its.filter(change => change.created_at > rows[since].created_at)
+      const at = after[0]?.created_at ?? rows[since].created_at
+      const row = after.length ? rows.findLastIndex(said => said.created_at < at) : since
       // (Looked at by a new one of its role before that: the changes are for something else.)
-      if (stands.anew > row) return []
-      const to = after[after.length - 1].agent_id
-      return [{ from: one.from.id, to, found: stands.left, active: false, at, own: true, look: stands.since, row }]
+      const must = after.length && anew <= row ? left.filter(mustChange).length : 0
+      if (!must && !left.some(isMended)) return []
+      const to = after.at(-1)?.agent_id ?? rows[since].to_agent_id
+      const mine = { from: one.from.id, to, found: must, which: left, own: true, look: since }
+      return [{ ...mine, active: false, at, row, ...(isOver(left) && { over: true }) }]
     }),
   )
 }
@@ -215,7 +245,15 @@ function teams({ agents, fileChanges, runs }: Read, byId: Map<string, Agent>) {
       opener,
       finders.map(from => ({
         from,
-        found: from.findings!.filter(mustChange).map(one => ({ one, to: isFor(one.role, stepOf(from)) })),
+        found: from.findings!.map(one => ({
+          one,
+          // (Said to be mended: by whom is said too.)
+          to: isMended(one)
+            ? new Set(here.filter(its => its.name === one.by).map(its => its.id))
+            : one.role === from.role_name
+              ? new Set<string>()
+              : isFor(one.role, stepOf(from)),
+        })),
       })),
     )
   }

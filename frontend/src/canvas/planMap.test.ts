@@ -11,7 +11,9 @@ import {
   finding,
   handed,
   mapOf,
+  mended,
   mendsItself,
+  notes,
   planWaits,
   planWork,
   row,
@@ -297,6 +299,16 @@ test('an agent’s question goes to the Orchestrator: it waits for you once that
   expect(mapOf(asked).said(1)).toEqual(['asks', 'Asks: May a guest keep one?'])
 })
 
+test('a report that is a heading alone is told by it', () => {
+  const said = (report: string) =>
+    mapOf(planWork([shows([row(1, 'completed'), row(2)])], [worker('Coder', 1, 1, 7, { report })])).box(1).line
+  expect(['## All 14 pass', '## All 14 pass\n\n', '## Done\nIt is in.'].map(said)).toEqual([
+    'All 14 pass',
+    'All 14 pass',
+    'It is in',
+  ])
+})
+
 test('done: its files, else its findings, else the first words of its report, else that the Orchestrator did it', () => {
   const idea = { what: 'x', kind: 'code' as const, role: 'Coder', blocking: false }
   const done = [1, 2, 3, 5, 6, 7, 8].map(n => row(n, 'completed'))
@@ -305,7 +317,7 @@ test('done: its files, else its findings, else the first words of its report, el
     [
       worker('Coder', 1, 1, 7),
       worker('Reviewer', 2, 1, 7, { findings: [] }),
-      worker('Tester', 3, 1, 7, { report: '## All 14 pass\n\nmore' }),
+      worker('Tester', 3, 1, 7, { report: '\n## Done\n\n### Checks\nran:\nAll 14 pass.\n\nmore' }),
       worker('Security reviewer', 5, 1, 7, { findings: [idea, idea] }),
       worker('Coder 2', 6, 1, 7, { status: 'failed', error: 'boom' }),
       worker('Coder 3', 7, 1, 7, { status: 'cancelled' }),
@@ -597,7 +609,7 @@ const recorded = (ticked = '22:27:10') => {
 const went = (state: ConvState) =>
   mapOf(state)
     .edges.filter(e => e.findings !== undefined)
-    .map(e => [e.source, e.target, e.past ?? e.findings, e.active])
+    .map(e => [e.source, e.target, e.past ?? e.said ?? e.findings, e.active])
 
 test('a round that is over stays on the finished map: a quiet line, round by round, and the finder’s box says its looks', () => {
   const { box } = mapOf(recorded())
@@ -608,6 +620,29 @@ test('a round that is over stays on the finished map: a quiet line, round by rou
   expect(went(recorded('22:26:20'))).toEqual([['step:w:4', 'agent:w', '2 findings', false]])
   // Without the map there is no line of what is over.
   expect(deriveGraph(recorded()).edges.filter(e => e.findings !== undefined)).toEqual([])
+})
+
+test('ideas the Orchestrator says it mended: a quiet line to its box, how many of all, and the finder’s box says it too', () => {
+  const four = ['step:w:2', 'agent:w', '4 findings, 3 mended', false]
+  expect(went(notes())).toEqual([four])
+  expect(mapOf(notes()).box(2).team[0].line).toBe('Looked 2 times: 4 findings, 3 mended, then 2 suggestions')
+  // Its word is enough: a change its CLI made is not always on record - nor is the step's tick in its way.
+  expect(went(notes(undefined, { fileChanges: [] }))).toEqual([four])
+  // Not said: suggestions have no line, and nothing is guessed.
+  const unsaid = notes([1, 2, 3].map(() => finding(null, false)))
+  expect(went(unsaid)).toEqual([])
+  expect(mapOf(unsaid).box(2).team[0].line).toBe('Looked 2 times: 4 suggestions, then 2 suggestions')
+})
+
+test('what must change is red till the Orchestrator says that it is done: then how many are mended, as the box says', () => {
+  const said = (...which: ReturnType<typeof finding>[]) => went(mendsItself([], { reviewer: { findings: which } }))
+  const [must, idea] = [finding(), finding('Coder', false)]
+  expect(said(must, must, idea)).toEqual([['step:w:2', 'agent:w', 2, true]])
+  expect(said(mended(must), must, idea)).toEqual([['step:w:2', 'agent:w', '3 findings, 1 mended', true]])
+  expect(said(mended(must), mended(must), idea)).toEqual([['step:w:2', 'agent:w', '3 findings, 2 mended', false]])
+  expect(mapOf(mendsItself([], { reviewer: { findings: [mended(must), idea] } })).box(2).team[0].line).toBe(
+    '2 findings, 1 mended',
+  )
 })
 
 test('a Coder sent back and looked at again: its line is quiet too, red again only while the next round is on its way', () => {

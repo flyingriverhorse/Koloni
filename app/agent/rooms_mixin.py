@@ -41,7 +41,12 @@ _DOTS = re.compile(r"(?:\*{0,2}Say:\*{0,2} *)?(?:[\"'`*]{0,3}(?:\.\.|…)[.…]*
 WAITS = "..."
 # The tools that only write a sentence down and give nothing back to work with (`_last_text`).
 # The page has the same (`answersOf`, frontend/src/chat/splitTurn.ts).
-KEEPS = frozenset({"post_note", "remember", "note_decision", "note_model", "suggest_preference"})
+KEEPS = frozenset(
+    {
+        *("post_note", "remember", "note_decision", "note_model", "suggest_preference"),
+        "mark_findings",
+    }
+)
 # The tools one of which it takes to read a guide where it is (`_knowledge_told`).
 OPENS_FILES = {"read_file", "search", "run_command"}
 _SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")

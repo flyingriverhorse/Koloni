@@ -17,6 +17,8 @@ export type LineData = {
   to?: string
   /** ...and done with: what is said on it in place of how many. */
   past?: string
+  /** ...or some of them mended: the same. */
+  said?: string
   /** A line drawn from the end it goes to: its arrow at its start. */
   turned?: boolean
   /** Another agent or line is picked: its label and doors fade with it. */
@@ -289,7 +291,7 @@ function FindingsLabel({ data, x, y, from, to }: { data: LineData; from: Positio
         className={`edge-arc nodrag nopan${data.past ? ' edge-arc-past' : ''}${data.faded ? ' edge-faded' : ''}`}
         style={{ transform: `translate(${by}) translate(${x}px, ${y}px)` }}
       >
-        {data.past ?? `${data.findings} finding${data.findings === 1 ? '' : 's'}`}
+        {data.past ?? data.said ?? `${data.findings} finding${data.findings === 1 ? '' : 's'}`}
       </div>
       {data.to && <span className="visually-hidden">back to {data.to}</span>}
     </EdgeLabelRenderer>

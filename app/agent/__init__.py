@@ -3288,7 +3288,7 @@ class AgentRunner(
             "use_skill",
             "read_attachment",
             "recall_output",
-            "close_role",
+            *("close_role", "mark_findings"),
             "note_decision",
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.

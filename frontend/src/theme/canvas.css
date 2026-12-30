@@ -465,7 +465,11 @@ button.shared-row:hover,
   background: var(--bg);
   color: var(--warn);
   font-size: var(--text-meta);
-  white-space: nowrap;
+  text-align: center;
+  /* (Its line runs near a box - `OUT`, planLayout.ts -: longer words go on a second line, not under it.) */
+  width: max-content;
+  max-width: 74px;
+  text-wrap: balance;
   pointer-events: none;
 }
 

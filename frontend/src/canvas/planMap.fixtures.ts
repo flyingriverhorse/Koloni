@@ -80,6 +80,34 @@ export const finding = (role: string | null = 'Coder', blocking = true) => ({
   role,
   blocking,
 })
+/** One the Orchestrator said is mended. */
+export const mended = (one = finding(), by = 'Orchestrator') => ({ ...one, became: 'mended' as const, by, why: null })
+
+/** The recorded case of 30 Dec, by its order (the design gives no times): a Tester's four ideas, three mended by the
+ *  Orchestrator itself, the same Tester again and two more, of which nothing was said. */
+export const notes = (
+  first: ReturnType<typeof finding>[] = [1, 2, 3].map(() => mended(finding(null, false))),
+  over: Partial<ConvState> = {},
+) => {
+  const idea = finding(null, false)
+  return planWork(
+    [shows([row(1, 'completed'), row(2, 'completed')])],
+    [worker('Coder', 1, 1, 5), worker('Tester', 2, 40, 43, { role_name: 'Tester', findings: [idea, idea] })],
+    {
+      fileChanges: [
+        fileChange('made', 'w', { agent_id: 'Coder', created_at: at(4) }),
+        fileChange('own', 'w', { created_at: at(41.5) }),
+      ],
+      channelMessages: handed(
+        ['w', 'Tester', 'task'],
+        ['Tester', 'w', 'report', 'Four.', [...first, idea]],
+        ['w', 'Tester', 'message', 'Look again'],
+        ['Tester', 'w', 'reply', 'Two more.', [idea, idea]],
+      ),
+      ...over,
+    },
+  )
+}
 
 /** The user's map of 28 Dec: one step, its Coder sent back by a message after each of three found something, and at work on
  *  what the last one found. */

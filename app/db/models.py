@@ -772,7 +772,8 @@ class ChannelMessage(Base):
     # to (`_see_through_*`): set by KOLONİ alone; None for every other message.
     record: Mapped[str | None] = mapped_column(Text, default=None)
     # On a report or reply of one that looks: what that look found (`Agent.findings` has the newest
-    # only); None where it said nothing of findings.
+    # only); None where it said nothing of findings. On each, once the Orchestrator says it, what
+    # became of it: "became", "by", "why" (`app.agent.findings_marked`).
     findings: Mapped[list | None] = mapped_column(JSON, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 

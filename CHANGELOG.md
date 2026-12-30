@@ -24,6 +24,7 @@ How to write an entry (every release looks the same):
 ### Added
 
 - **Chat**: `/onboarding` has the Orchestrator write `ONBOARDING.md`, a guide for someone new to your project: what it is, how to run it, how work goes there and a first job. Asking in your own words does the same ([docs](docs/use/project-page.md#onboarding)).
+- **Chat**: under an agent that looked at the work you see what it found, and what became of each: mended and by whom, left and why, or that nothing was said about it. The canvas counts it too, the same on the agent's box and on its line, such as "4 findings, 3 mended". The Orchestrator is now told to go on until everything found is mended, suggestions too, and to leave only a matter of taste or what is yours to decide ([docs](docs/use/chat-and-canvas.md#what-an-agent-found)).
 - **Canvas**: while a plan waits for your yes, its steps are drawn as a map, in dashed boxes: what goes side by side, what waits for what and who is meant for each. When you approve, the map stays as it was drawn until the Orchestrator changes it ([docs](docs/use/plan-first.md#on-the-canvas)).
 
 ### Changed
@@ -53,6 +54,7 @@ How to write an entry (every release looks the same):
 - **Canvas**: on the map of the steps, a step keeps its number and its agents when the Orchestrator writes it in other words and sends no numbers, as Claude Code does with haiku. Before, it became a new step and its agents fell off it.
 - **Canvas**: on the map of the steps, you see when the Orchestrator itself mends what an agent found: a line with how many findings goes to its box, and the agent's box says when it looks again, such as "Looks again at 3 findings". Before, nothing showed it ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas**: on a finished map of the steps you still see what was found and sent back: a thin grey line with what each round found, and "Looked 2 times: 2 findings, then 1" on the box of the agent that looked. Before, both were gone once the work was done. Chats from before this version do not have what the earlier looks found ([docs](docs/use/chat-and-canvas.md#the-canvas)).
+- **Agents**: the Orchestrator is given each finding of a report in words. From a Tester or Reviewer on Claude Code, run natively, it had been told only how many there were, and had to ask again which.
 - **Agents**: the Orchestrator is told not to plan mending into a step for a Tester or Reviewer. They only look: what they find goes back to whoever made it, or the Orchestrator mends it.
 - **Chat**: an agent's question to the Orchestrator stands on one line with who asked and how it ended. Before, each piece had a line of its own.
 - **Canvas**: once a newer plan has taken the place of one you did not approve, the canvas goes on to the newer plan and its work. Before, it stayed on the old one.

@@ -1138,7 +1138,7 @@ export function CanvasView({
             faded: !!lit && !lit.includes(e),
             ...(talkHue && { colour: talkHue }),
             ...(e.messages && { who: whoOn(e) }),
-            ...(e.findings !== undefined && { to: foundTo(e), past: e.past }),
+            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said }),
           },
         }),
         animated: e.active,

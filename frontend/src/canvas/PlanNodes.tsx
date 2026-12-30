@@ -93,8 +93,8 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
             </g>
           ))}
       </svg>
-      {lines.map(({ from, to, found, past, out }) => {
-        const said = past ?? `${found} finding${found === 1 ? '' : 's'}`
+      {lines.map(({ from, to, found, past, said: some, out }) => {
+        const said = past ?? some ?? `${found} finding${found === 1 ? '' : 's'}`
         const words = `${said.slice(`${found} `.length)} back to ${team[rowOf(to)].name}`
         return (
           <span

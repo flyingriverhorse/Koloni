@@ -171,8 +171,8 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
 FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
 FINDINGS_ANSWERED = (
     "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
-    "<why it is not to be fixed>`. Leave none out. A line marked suggestion is an idea, not a "
-    "finding: do it only where your task or whoever opened you asks for it; say which you left."
+    "<why it is not to be fixed>`. Leave none out, a line marked suggestion neither: only a matter "
+    "of taste, or what the user has to decide, is left as it is."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
@@ -1399,7 +1399,7 @@ class SpawnMixin(OpenHereMixin):
         if left_out:
             said += f"\n\n{left_out}"
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, found)
-        on = _hand_on(found)
+        on = _hand_on(found) + self._numbered(ctx, child.agent_id, found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
 
     def _see_through_failed(

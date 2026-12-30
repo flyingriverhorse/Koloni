@@ -181,6 +181,23 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - **On the canvas** the same steps are [a map](#the-map-of-the-steps).
 - **Two requests at work**: the line above the message box is the newest one's.
 
+#### What an agent found, and what became of it { #what-an-agent-found }
+
+Under the row of an agent that looked at the work (a Tester, a Reviewer, a Security reviewer) stands a short list of what it
+found, a line each. When it looks again, that look has a list of its own under the first. A look with more than five has the
+rest behind **Show more**. The agent's report, in the Inspector and in its window, says the same.
+
+| It says | It means |
+|---|---|
+| **suggestion** | The work is not wrong without it |
+| "mended by Orchestrator", "mended by Coder" | The Orchestrator says that this one is done, and by whom |
+| "left: …" | The Orchestrator left it as it is, and why |
+| "see its next look" | Nothing was said about it, and the agent looked again since: what is still open, it wrote down again there |
+| "nothing said about it" | The answer is over, and the Orchestrator did not say what became of it |
+
+This is the Orchestrator's own word. KOLONİ shows it as it was said, checks none of it and makes no guess. The Orchestrator is told to go on until
+[all of it is mended](../agents/roles.md#the-roles).
+
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
 
 Under a sub-agent's report KOLONİ counts what the agent did from its own record, not from the agent's words: "read 4 files
@@ -290,7 +307,8 @@ starts does not move the canvas away from what you look at.
   looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
   that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
   says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, with what each
-  round found: "2 findings, then 1". The box of the agent that looked says the same: "Looked 2 times: 2 findings, then 1".
+  round found: "2 findings, then 1". The box of the agent that looked says the same: "Looked 2 times: 2 findings, then 1". Once the
+  Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions too: "4 findings, 3 mended".
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.

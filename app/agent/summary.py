@@ -454,7 +454,7 @@ def _blocking(findings: list[dict] | None) -> list[dict]:
 def _hand_on(findings: list[dict] | None) -> str:
     """What its opener is told after a report with findings: which roles the blocking ones
     are for (not its own: with the Orchestrator named as one to hand on to, it opened a second one),
-    and how many suggestions there are (its to hand on or not)."""
+    and how many suggestions there are."""
     blocking = _blocking(findings)
     ideas = len(findings or ()) - len(blocking)
     counts = Counter(f["role"] for f in blocking if f["role"])
@@ -466,11 +466,7 @@ def _hand_on(findings: list[dict] | None) -> str:
     return (
         ("\n\nFindings to hand on: " + ", ".join(said) if said else "")
         + (f"\n\nFindings for you, to mend or to hand on in a task's words: {own}" if own else "")
-        + (
-            f"\n\nSuggestions, yours to mend, to hand on or to leave with a reason: {ideas}"
-            if ideas
-            else ""
-        )
+        + (f"\n\nSuggestions, to mend or to hand on like the rest: {ideas}" if ideas else "")
     )
 
 
@@ -479,8 +475,9 @@ def _hand_on(findings: list[dict] | None) -> str:
 LOOK_AGAIN = (
     "You reported on this work before. Where the message has you look at it again, look at what "
     "was mended and what that touched: a new thing beside what the user asked for is a "
-    "suggestion. That section holds all that is wrong now, also what you found before and is not "
-    "mended: it takes the place of your earlier findings. "
+    "suggestion, a new matter of taste is none, and nothing left to find is a good result. That "
+    "section holds all that is wrong now, also what you found before and is not mended: it takes "
+    "the place of your earlier findings. "
 )
 ONLY_ASKED = (
     "Where the message only asks you something, leave the section out, `Findings: none` too: what "
@@ -502,7 +499,9 @@ def _became(name: str, earlier: list[dict], found: list[dict] | None) -> str:
     if not earlier:
         return ""
     its = f"earlier findings ({len(earlier)})"
-    if found is None or all(one in found for one in earlier):
+    # (What became of one, said since, is no part of what was found.)
+    now = [(one["what"], one["role"]) for one in found or ()]
+    if found is None or all((one["what"], one["role"]) in now for one in earlier):
         return f"\n\n{name}'s {its} still stand: it said nothing that takes them back."
     if not found:
         return f"\n\n{name} found nothing any more: its {its} are off the record."

@@ -7322,11 +7322,15 @@ export interface components {
          * @description One line of a report's Findings section, for the role that should take it.
          */
         FindingOut: {
+            /** Became */
+            became?: ("mended" | "left") | null;
             /**
              * Blocking
              * @default true
              */
             blocking: boolean;
+            /** By */
+            by?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -7336,6 +7340,8 @@ export interface components {
             role: string | null;
             /** What */
             what: string;
+            /** Why */
+            why?: string | null;
         };
         /** FolderBrowseIn */
         FolderBrowseIn: {

@@ -19,6 +19,7 @@ from tests.test_attachment_agents import FAKE_CLAUDE, plan, record
 from tests.test_chat_flow import text
 from tests.test_claude_native import ORIGIN, claude_app, hooked, start  # noqa: F401  (a fixture)
 from tests.test_codex_app_server_scenarios import answered
+from tests.test_mark_findings import UNSAID
 from tests.test_spawn import role_id, spawn
 
 WORDS = {"say": "Reviewed hello.py; one problem."}
@@ -55,7 +56,7 @@ def test_a_check_role_hands_its_report_back_in_the_schema_and_its_fields_are_rea
     # told to put its findings in the schema, not in its words
     assert "Hand your report in with StructuredOutput" in seen["stdin"]
     assert "`## Findings`" not in seen["stdin"]
-    assert reviewer["findings"] == [FOUND]  # (a "|" in it is only a character)
+    assert reviewer["findings"] == [FOUND | UNSAID]  # (a "|" in it is only a character)
     assert reviewer["report"] == "Reviewed hello.py."  # its words, no findings written in
     assert notes == [
         ("succeeded", "its report came back in its schema: its findings are read from it")
@@ -77,6 +78,7 @@ def test_findings_in_its_words_with_none_in_findings_are_read_fail_closed(
     reviewer, _notes, _seen = run_as(claude_app, wait_run, project_dir, [said])
     assert reviewer["findings"] == [
         {"what": "the key is logged", "kind": "security", "role": "Coder", "blocking": True}
+        | UNSAID
     ]
 
 
@@ -92,7 +94,7 @@ def test_an_answer_off_the_schema_is_asked_for_once_more_with_its_errors_not_the
     said = again["message"]["content"]
     assert "report.findings[0].kind is not one of code" in said
     assert '"properties"' not in said and "additionalProperties" not in said
-    assert reviewer["findings"] == [FOUND] and reviewer["report"] == "Reviewed hello.py."
+    assert reviewer["findings"] == [FOUND | UNSAID] and reviewer["report"] == "Reviewed hello.py."
     assert [status for status, _ in notes] == ["failed", "succeeded"]
     assert "asked once more" in notes[0][1]
 

@@ -12,6 +12,7 @@ import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
 import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
+import { Found } from '../agents/Found'
 import { SpawnRow } from '../agents/SpawnRow'
 import { isReadyCard } from '../agents/teamRun'
 import type {
@@ -827,11 +828,12 @@ export function MessageList({
     )
   }
 
-  /** A call that opened an agent: its row, what it asks, and what the agents under it wait on you for. */
+  /** A call that opened an agent: its row, what it found, what it asks, and what the agents under it wait on you for. */
   const agentCall = (call: ToolCall, child: Agent, question: ReactNode) => {
     return (
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
+        <Found state={state} agent={child} short />
         {question}
         <SubtreeRequests held={held} root={child} state={state} on={on} />
       </Fragment>

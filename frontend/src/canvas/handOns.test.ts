@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
 import { agent, fileChange, run } from '../test-fixtures'
-import { handOns } from './handOns'
-import { at, finding, handed, mendsItself, sentBack, worker } from './planMap.fixtures'
+import { foundWords } from '../agents/foundWords'
+import { countOf, handOns } from './handOns'
+import { at, finding, handed, mended, mendsItself, sentBack, worker } from './planMap.fixtures'
 
 const lines = (state: ConvState) =>
   handOns(state).map(
@@ -255,4 +256,46 @@ test('mended by the Orchestrator itself, and looked at by a new one of that role
   // What it changes after that is for something else.
   const later = fileChange('later', 'w', { created_at: at(50) })
   expect(lines({ ...over, fileChanges: [...over.fileChanges, later] })).toEqual([])
+})
+
+test('what the Orchestrator said became of a finding goes before what the record lets one think', () => {
+  const [idea, left] = [finding('Coder', false), { ...finding(), became: 'left' as const }]
+  const back = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'message']]))
+  const [coder] = back(mended(finding(), 'Coder'), mended(idea, 'Coder'), finding(), idea)
+  expect(coder).toMatchObject({ to: 'Coder', active: true })
+  expect(countOf([coder]).said).toBe('4 findings, 2 mended')
+  // Nothing left to do: none of it is on its way.
+  expect(back(mended(finding(), 'Coder'), left)).toMatchObject([{ over: true, active: false }])
+  // Sent to the Coder, and mended by the Orchestrator all the same: each has its own.
+  expect(back(finding(), mended()).map(one => [one.to, countOf([one]).said ?? one.found])).toEqual([
+    ['Coder', 1],
+    ['w', '1 finding, 1 mended'],
+  ])
+  // Left alone, and nothing changed: no line.
+  expect(handOns(base([left], []))).toEqual([])
+})
+
+test('one the finder wrote down for its own role is counted on the line as in its box, and draws none itself', () => {
+  // (dosya-31, 30 Dec: a Tester's fault for the Coder, and what it could not try, for a Tester.)
+  const found = [finding(), finding('Tester')]
+  expect(foundWords(found)).toBe('2 findings')
+  const [sent, handedOn] = [
+    base(found, [['w', 'Coder', 'message']]),
+    base(found, [['Tester', 'Coder', 'findings', '- x | kind: code | role: Coder']]),
+  ]
+  for (const state of [sent, handedOn]) expect(lines(state)).toEqual(['Tester > Coder: 2, at work'])
+  expect(lines(mendsItself([], { reviewer: { findings: [finding(), finding('Reviewer')] } }))).toEqual([
+    'Reviewer > w: 2, at work',
+  ])
+  // Of two it goes to, counted once.
+  const two = base(
+    [finding(), finding('UI designer'), finding('Tester')],
+    [
+      ['w', 'Coder', 'message'],
+      ['w', 'UI designer', 'message'],
+    ],
+  )
+  expect(lines(two)).toEqual(['Tester > Coder: 2, at work', 'Tester > UI designer: 1'])
+  // Nothing in it for anybody else: nobody is sent back with it.
+  expect(lines(base([finding('Tester')], [['w', 'Coder', 'message']]))).toEqual([])
 })

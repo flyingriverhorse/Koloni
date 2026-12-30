@@ -1,0 +1,265 @@
+"""mark_findings (30 Dec 2026): what became of what an agent found, in the Orchestrator's word. It is
+told each finding by its number, wherever a report comes to it; its word is kept on the finding of
+the look that found it, and the page is told at once. Nothing checks it, asks for it or decides by
+it: what is not said stays unsaid."""
+
+import json
+
+import pytest
+
+from tests.conftest import Gate
+from tests.test_agent_talk import message, tool_named
+from tests.test_background_spawn import ORIGIN, bg, tool_result
+from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app, start  # noqa: F401  (a fixture)
+from tests.test_findings_scenarios import agent, run
+from tests.test_note_decision import KEY
+from tests.test_outlive_scenarios import ready
+from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
+from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_wake_scenarios import settled, woken_one
+
+UNSAID = {"became": None, "by": None, "why": None}
+
+
+def looks(*found):
+    """A report of ideas, one a line."""
+    ideas = "\n".join(f"- {one} | kind: ui | role: Coder | suggestion" for one in found)
+    return text(f"Tried it.\n\n## Findings\n{ideas}")
+
+
+def marks(name, *findings, id="k1"):
+    return step(call("mark_findings", {"name": name, "findings": list(findings)}, id))
+
+
+def mended(*numbers, **more):
+    return [{"number": n, "became": "mended", **more} for n in numbers]
+
+
+def said(snap):
+    """What became of each finding, look by look."""
+    return [
+        [(one["became"], one["by"], one["why"]) for one in row["findings"]]
+        for row in snap["channel_messages"]
+        if row["findings"]
+    ]
+
+
+NOTHING = (None, None, None)
+MINE = ("mended", "Orchestrator", None)
+
+
+def test_what_a_first_look_found_is_marked_after_the_second_came(
+    make_client, wait_run, project_dir
+):
+    # (The recorded case of 30 Dec 2026, as the design tells it: four ideas, three mended by the
+    # Orchestrator itself; the same Tester again, two more, and no word on those.)
+    first = ["the labels are small", "no way back", "the list jumps", "the date is cut"]
+    client, model, snap = run(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            spawn("Tester", "Try the notes"),
+            message("Tester", "Look again"),
+            marks("Tester", *mended(1, 2, 3)),
+            text("done"),
+        ],
+        Tester=[looks(*first), looks("the focus is lost", "the filter closes")],
+    )
+    assert said(snap) == [[MINE, MINE, MINE, NOTHING], [NOTHING, NOTHING]]
+    # Its newest look is on its own record, and nothing was said of that.
+    newest = agent(snap, "Tester")["findings"]
+    assert [one["what"] for one in newest] == ["the focus is lost", "the filter closes"]
+    assert all(one.items() >= UNSAID.items() for one in newest)
+    # Numbered on from look to look, each in quotes, and asked for once with each.
+    heard = [model.calls_of["Lead"][n][-1]["content"] for n in (1, 2)]
+    assert '1. "the labels are small" - ui, for Coder, a suggestion\n2. "no way back"' in heard[0]
+    assert (
+        '5. "the focus is lost" - ui, for Coder, a suggestion\n6. "the filter closes"' in heard[1]
+    )
+    assert [one.count("mark_findings (name: Tester)") for one in heard] == [1, 1]
+    answered = tool_result(model.calls_of["Lead"][3], "k1")
+    assert answered == "The user sees it beside what Tester found - mended: 1, 2, 3."
+    # The page is told of the row again, as it is now.
+    cid = snap["runs"][0]["conversation_id"]
+    with client.stream("GET", f"/api/conversations/{cid}/events?after=0&once=1") as sent:
+        data = [json.loads(x[6:]) for x in sent.iter_lines() if x.startswith("data: ")]
+    row = next(one["id"] for one in snap["channel_messages"] if one["findings"])
+    told = [one["findings"] for one in data if isinstance(one, dict) and one.get("id") == row]
+    assert [one[0]["became"] for one in told] == [None, "mended"]
+
+
+def test_who_mended_it_and_why_it_is_left_and_the_latest_word_stands(
+    make_client, wait_run, project_dir
+):
+    left = {"number": "3", "became": "left", "why": f"You decide:\nkeep {KEY}?", "by": "Coder"}
+    _, _, snap = run(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            spawn("Tester", "Try the notes"),
+            spawn("Coder", "Mend them", "s2"),
+            marks("tester", *mended(1, by="the coder", why="easy"), *mended(2, 3)),
+            marks("Tester", left, id="k2"),
+            text("done"),
+        ],
+        Tester=[looks("a", "b", "c")],
+        Coder=[text("mended")],
+    )
+    ((one, two, (became, by, why)),) = said(snap)
+    assert (one, two, became, by) == (("mended", "Coder", None), MINE, "left", None)
+    assert why.startswith("You decide: keep ") and KEY not in why
+    # The agent's own record is in step with the look's.
+    (row,) = (one["findings"] for one in snap["channel_messages"] if one["findings"])
+    assert agent(snap, "Tester")["findings"] == row
+
+
+@pytest.mark.parametrize(
+    ("name", "given", "why"),
+    [
+        ("Nobody", mended(1), 'named "Nobody" found anything. Those that did: Tester'),
+        ("Coder", mended(1), 'named "Coder" found anything. Those that did: Tester'),
+        ("Tester", mended(1, 3), 'Tester has no finding "3". It has 1 to 2'),
+        ("Tester", mended(1, by="Ada"), 'is named "Ada". There are: Coder, Tester'),
+        ("Tester", [{"number": 1, "became": "done"}], '"mended" or "left"'),
+        ("Tester", [], '"mended" or "left"'),
+    ],
+)
+def test_an_unknown_name_or_number_is_told_which_there_are_and_nothing_is_marked(
+    make_client, wait_run, project_dir, name, given, why
+):
+    _, model, snap = run(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            spawn("Tester", "Try the notes"),
+            spawn("Coder", "Mend them", "s2"),
+            marks(name, *given),
+            text("done"),
+        ],
+        Tester=[looks("a", "b")],
+        Coder=[text("mended")],
+    )
+    refused = tool_result(model.calls_of["Lead"][3], "k1")
+    assert refused.startswith("error: ") and why in refused, refused
+    assert said(snap) == [[NOTHING, NOTHING]]
+
+
+def test_a_later_answer_may_say_it_of_an_earlier_ones_agent(make_client, wait_run, project_dir):
+    lead = [spawn("Tester", "Try it"), text("two ideas"), marks("Tester", *mended(2)), text("ok")]
+    client, _ = make_client({"Lead": lead, "Tester": [looks("a", "b")]})
+    cid, run_id = begin(client, project_dir)
+    assert said(wait_run(client, cid, run_id)) == [[NOTHING, NOTHING]]
+    body = {"content": "mend the second too"}
+    later = client.post(f"/api/conversations/{cid}/messages", json=body, headers=ORIGIN).json()
+    assert said(wait_run(client, cid, later["run"]["id"])) == [[NOTHING, MINE]]
+
+
+def test_a_report_that_wakes_an_answer_has_the_numbers_too(make_client, wait_run, project_dir):
+    ready(project_dir)  # (a repository: it works on a branch of its own, so nobody waits for it)
+    gate = Gate()  # (it works till the answer that opened it is over)
+    client, model = make_client(
+        {
+            "Lead": [
+                step(bg("Tester", "Try it", "s1")),
+                text("The Tester looks at it."),
+                marks("Tester", *mended(1)),
+                text("mended"),
+            ],
+            "Tester": [gate.step(looks("a"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    gate.release()
+    assert woken_one(client, cid).status == "completed"
+    assert said(settled(client, cid)) == [[MINE]]
+    assert "mark_findings (name: Tester)" in str(model.calls_of["Lead"][2])
+
+
+def test_it_is_the_orchestrators_alone(make_client, wait_run, project_dir):
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder", "Build it"), text("done")],
+            "Coder": [spawn("Tester", "Try it", "s2"), marks("Tester", *mended(1)), text("ok")],
+            "Tester": [looks("a")],
+        }
+    )
+    opens = {"tools": ["read_file", "spawn_agent"]}
+    assert client.patch(f"/api/roles/{role_id(client, 'Coder')}", json=opens).status_code == 200
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert said(snap) == [[NOTHING]]
+    # Its opener has the tool not: it is not told of it, and refused where it calls it.
+    second, third = model.calls_of["Coder"][1:3]
+    assert "Suggestions, to mend or to hand on" in second[-1]["content"]
+    assert "mark_findings" not in second[-1]["content"]
+    assert "is not available" in tool_result(third, "k1")
+    offered = [{t["function"]["name"] for t in one} for one in model.tool_args if one]
+    assert tool_named(model.tool_args[0], "mark_findings")
+    assert sum("mark_findings" in one for one in offered) == len(model.calls_of["Lead"])
+
+
+LOOKED = [
+    {"what": "the total is wrong", "kind": "code", "role": "Coder", "blocking": True},
+    {"what": 'the "Add" button is pale', "kind": "ui", "role": "none", "blocking": False},
+]
+TOLD = (
+    '{0}. "the total is wrong" - code, for Coder, must change\n'
+    '{1}. "the \\"Add\\" button is pale" - ui, for no role named, a suggestion'
+)
+IN_WORDS = (
+    "Tried it.\n\n## Findings\n- the total is wrong | kind: code | role: Coder | blocking\n"
+    '- the "Add" button is pale | kind: ui | role: none | suggestion'
+)
+
+
+@pytest.mark.parametrize("way", ["spawn_agent", "message_agent", "woken", "a sub-agent's"])
+@pytest.mark.parametrize("mode", ["native", "session"])
+def test_each_finding_reaches_the_one_that_opened_its_agent_however_the_report_came(
+    claude_app,  # noqa: F811
+    session_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    mode,
+    way,
+):
+    # (Seen live, 30 Dec: a native Claude Code hands them in apart from its words, and the
+    # Orchestrator was told "Suggestions ...: 3" and not which. A reply is asked for in words.)
+    opened = [spawn("Tester", "Try it"), text("done")]
+    steps = {
+        "spawn_agent": {"Lead": opened},
+        "message_agent": {"Lead": [opened[0], message("Tester", "Look again"), opened[1]]},
+        "woken": {"Lead": [step(bg("Tester", "Try it", "s1")), text("It looks."), text("done")]},
+        "a sub-agent's": {"Lead": [spawn("Coder", "Build it"), text("done")], "Coder": opened},
+    }[way]
+    if way == "woken":
+        ready(project_dir)
+    if mode == "native":
+        client, provider, model = claude_app(
+            [{"say": IN_WORDS if way == "message_agent" else "I tried it."}],
+            default_steps=steps,
+            structured=[{"report": "Tried it.", "findings": LOOKED}],
+        )
+    else:
+        client, provider, model = session_app([{"say": IN_WORDS}], default_steps=steps)
+    client.patch(f"/api/roles/{role_id(client, 'Tester')}", json={"provider_id": provider["id"]})
+    if way == "a sub-agent's":
+        opens = {"tools": ["read_file", "spawn_agent"]}
+        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json=opens)
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    wait_run(client, cid, run_id)
+    if way == "woken":
+        assert woken_one(client, cid).status == "completed"
+        settled(client, cid)
+    opener = model.calls_of["Coder" if way == "a sub-agent's" else "Lead"]
+    heard = [str(one["content"]) for one in opener[-1]]
+    assert any(TOLD.format(1, 2) in one for one in heard), heard
+    if way == "message_agent":
+        assert any(TOLD.format(3, 4) in one for one in heard), heard
+    if mode == "native" and way != "message_agent":
+        assert "## Findings" not in "".join(heard)  # (its own words did not name them)
+    assert any("mark_findings (name: Tester)" in one for one in heard) == (way != "a sub-agent's")

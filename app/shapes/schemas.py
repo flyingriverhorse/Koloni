@@ -1267,10 +1267,11 @@ class FindingOut(BaseModel):
 
     what: str
     kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
-    # An existing role's name, as the role spells it; None where none was named or known.
-    role: str | None
-    # False for a suggestion, which sends no work back (one kept before this was said is blocking).
-    blocking: bool = True
+    role: str | None  # an existing role's name, as it spells it; None: none was named or known
+    blocking: bool = True  # False: a suggestion, which sends no work back
+    became: Literal["mended", "left"] | None = None  # the Orchestrator's word (mark_findings)
+    by: str | None = None  # who mended it, by name
+    why: str | None = None  # why it is left
 
 
 class AgentSkills(BaseModel):
@@ -1290,8 +1291,7 @@ class AgentOut(Out):
     model_from: str | None
     # How its provider ran when it was opened (a CLI's mode); None: an API's, or not on record.
     provider_mode: str | None
-    # Its CLI keeps what it is sent itself (`Agent.compacts_itself`): no Compact now for it.
-    compacts_itself: bool
+    compacts_itself: bool  # its CLI keeps what it is sent itself: no Compact now for it
     # Its opener picked its model (team guide); why, in its own words (shown as its words; on a
     # lead before 0.2.0 a guess "hard: ..."); KOLONİ's own fact where it runs on one paid per token.
     chosen: bool
