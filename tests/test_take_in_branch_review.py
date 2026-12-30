@@ -458,7 +458,7 @@ def test_discard_of_a_worktree_holding_more_than_its_card_is_said_first(
     tree = Path(merge["kept_in"])
     (tree / "late.txt").write_text("written after the card\n")
     one = client.post(f"/api/merges/{merge['id']}/reject")
-    assert one.status_code == 409 and "Discard again" in one.text
+    assert one.status_code == 409 and "Throw it away again" in one.text
     assert (tree / "late.txt").exists()
     assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
     assert branches(project_dir) == ""
@@ -1012,4 +1012,4 @@ def test_a_moved_tip_says_what_is_new_and_the_next_take_in_merges_it(
     assert went.startswith("MERGED "), went
     assert (project_dir / "zed_new.py").exists()
     (card,) = [m for m in snap_of(client, cid)["merges"] if m["id"] == merge["id"]]
-    assert set(card["taken"]) == {"waits", "by", "said"}, card
+    assert set(card["taken"]) == {"waits", "by", "said", "run"}, card

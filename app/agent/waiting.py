@@ -12,6 +12,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Collection
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
 
 from sqlalchemy import func, literal_column, or_, select
@@ -30,6 +31,7 @@ from app.agent.take_in_texts import (
     COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
+    GIT_IGNORES,
     IN_FOLDER,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
@@ -49,6 +51,7 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
+    ONLY_IGNORED,
     OWN_ENV,
     STEERS_FACT,
     STORED_WORD,
@@ -257,9 +260,18 @@ def tell_shut(files: list[dict]) -> list[str]:
     return [TELL_SHUT.format(files=paths_said(shut))] if shut else []
 
 
+def lost_with(tree: Path) -> str | None:
+    """What a merged, or sent, branch's worktree holds that would go with it: `git.unsaved`, or a
+    repository inside with files in it, of whose own edits git says nothing (`_unsaved_names`).
+    None: nothing but commits and what git ignores - or no worktree at all (C18's). Blocking."""
+    if not tree.exists():
+        return None
+    return git.unsaved(tree) or ", ".join(_unsaved_names(tree)) or None
+
+
 def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:
     """A merged, or sent, card's note of its worktree, kept for what git did not commit (`holds`:
-    `git.unsaved`), with those files by name - one that holds a secret by none; [] where nothing
+    `lost_with`), with those files by name - one that holds a secret by none; [] where nothing
     keeps it. Of `files`, one that waited to be opened (`copies.SHUT`) says that it stayed out:
     nothing looks at it again. Blocking."""
     for one in files.values():
@@ -839,10 +851,10 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
     under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
     judgement the model's. Before either, `BEGAN_FACT` where its branch began from the user's
-    uncommitted work (the state's "snapshot"), `OWN_ENV` where it wrote a .env. Blocking: a few
-    paths followed in the project."""
+    uncommitted work (the state's "snapshot"), what of its own stays out (`left_said`). Blocking: a
+    few paths followed in the project."""
     began = [BEGAN_FACT] if state.get("snapshot") else []
-    began += [OWN_ENV.format(files=paths_said(stays))] if (stays := state.get("stays")) else []
+    began += left_said(state)
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
@@ -852,6 +864,42 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
     said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
     return " ".join([*said, MAY])
+
+
+def left_said(state: dict) -> list[str]:
+    """What an agent wrote that git leaves out of its branch, as said: a .env to run the app with
+    (`OWN_ENV`), anything else (`ignored_said`)."""
+    stays = state.get("stays")
+    env = OWN_ENV.format(files=paths_said(stays)) if stays else ""
+    return [said for said in (env, state.get("ignored")) if said]
+
+
+def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
+    """What an agent made in its branch's worktree that git ignores there: a whole folder by its
+    name. Not `but`, what was brought in for it, nor installed packages and caches, which every
+    run makes. Where git does not say, "?": it counts as there. For a thread."""
+
+    def made(path: str) -> bool:
+        if path in but or PurePosixPath(path).name.casefold() in copies.NEVER_TAKEN:
+            return False
+        at = copy.root / path
+        files = (one for one in at.rglob("*") if not one.is_dir()) if at.is_dir() else [at]
+        return any(not copy.is_brought(one.relative_to(copy.root).as_posix()) for one in files)
+
+    found = git.listed(copy.root, "--others", "--ignored", "--directory")
+    # (A folder that holds only such ones is listed too, right before them.)
+    listed = ["?"] if found is None else found
+    holds = {
+        path for path, after in pairwise(listed) if path[-1:] == "/" and after.startswith(path)
+    }
+    return [path for path in listed if path not in holds and made(path)]
+
+
+def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:
+    """`ignored_made`, as said (`GIT_IGNORES`; `ONLY_IGNORED` where nothing `merges`)."""
+    said = GIT_IGNORES if merges else ONLY_IGNORED
+    folder = masking.masked(str(copy.root))
+    return said.format(files=paths_said(made), folder=folder) if made else ""
 
 
 def is_env(path: str) -> bool:
@@ -931,7 +979,8 @@ def said_kept(said: str | None) -> str | None:
 
 def _unsaved_names(tree: Path) -> list[str]:
     """What a worktree holds that is not committed, by name (`git status`, no filter run): a
-    file changed, or new. ["?"] where git does not say: it counts as holding."""
+    file changed, or new - and each repository inside with files in it (`git.gitlinks`), whose own
+    changes git is not asked for. ["?"] where git does not say: it counts as holding."""
     try:
         exe, _folder = git.repository(tree)
         code, out, _said = git._in(
@@ -942,17 +991,21 @@ def _unsaved_names(tree: Path) -> list[str]:
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
+            "--ignore-submodules=dirty",
             "--no-renames",
             seconds=git.SHORT_SECONDS,
             **git.UNASKED_ENV,
             **git._no_filters(tree, exe, git.SHORT_SECONDS),
         )
+        inside = git.gitlinks(tree) if code == 0 else None
+        if inside is None:
+            return ["?"]
+        # (an empty folder: a submodule nobody set up here)
+        kept = {path for path in inside if os.path.isdir(tree / path) and os.listdir(tree / path)}
     except (git.Refused, OSError):
         return ["?"]
-    if code != 0:
-        return ["?"]
     found = out.decode("utf-8", "surrogateescape").split("\0")
-    return sorted(entry[3:] for entry in found if len(entry) > 3)
+    return sorted({entry[3:] for entry in found if len(entry) > 3} | kept)
 
 
 def clashes_now(copy: copies.Copy, card: dict) -> bool:

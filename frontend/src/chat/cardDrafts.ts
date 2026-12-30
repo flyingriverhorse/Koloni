@@ -2,6 +2,7 @@ import { type ChangeEvent, useRef } from 'react'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { sentRanges, typedInput } from './pastedMarks'
+import { isReplaced } from './planText'
 
 /**
  * What is typed on a card that waits, kept as its chat's message box keeps its own draft: in the store's `drafts`, with
@@ -38,11 +39,11 @@ export function typedCards(): { chat: string; card: string }[] {
     .map(([, chat, card]) => ({ chat, card }))
 }
 
-/** Those of `state`'s chat no word can be given on any more: a question not asked, a plan decided. */
+/** Those of `state`'s chat no word can be given on any more: a question not asked, a plan decided or replaced. */
 export function overCards(state: ConvState): string[] {
   const open = new Set([
     ...state.questions.filter(question => question.status === 'pending').map(question => question.id),
-    ...state.runs.filter(run => run.plan?.status === 'proposed').map(run => run.id),
+    ...state.runs.filter(run => run.plan?.status === 'proposed' && !isReplaced(state.runs, run)).map(run => run.id),
   ])
   const over = typedCards().filter(({ chat, card }) => chat === state.conversation.id && !open.has(card))
   return [...new Set(over.map(({ card }) => card))]

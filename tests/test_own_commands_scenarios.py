@@ -65,7 +65,7 @@ def test_a_command_is_saved_for_a_project_or_for_all(client, pid, project_dir):
 
 @pytest.mark.parametrize(
     "name",
-    ["new", "stop", "model", "mode", "plan", "candidates", "evolve", "Stop", "has space", ""],
+    ["new", "stop", "model", "mode", "plan", "best", "Stop", "has space", ""],
 )
 def test_a_name_the_box_uses_or_no_name_is_refused(client, pid, name):
     assert make(client, name=name, description="x", template="x {args}").status_code == 422

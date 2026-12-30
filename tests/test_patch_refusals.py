@@ -12,6 +12,7 @@ from app.shapes.schemas_settings import (
     GONE_SAID,
     HIDE_SECRETS_GONE_SAID,
     JUDGE_RISKY_GONE_SAID,
+    MEASURE_GONE_SAID,
     NOT_OWN,
     SPAWN_ASK_GONE_SAID,
     TEAMS_GONE_SAID,
@@ -165,7 +166,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
     (tmp_path / "other").mkdir()
     sent = {
-        "measure_command": " score ",
         "memory_links": [],
         "also_in": [str(tmp_path / "other")],
         "read_in": [],
@@ -175,7 +175,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
     assert status == 200, out
     want = {
         **sent,
-        "measure_command": "score",
         "pass_env": "A_KEY",
         "also_in": [str((tmp_path / "other").resolve())],
     }
@@ -184,25 +183,14 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
     status, out = answer(
         client,
         f"/api/projects/{pid}",
-        {
-            "measure_command": " ",
-            "pass_env": "",
-        },
+        {"pass_env": ""},
     )
-    assert status == 200, out
-    assert [
-        out[name]
-        for name in (
-            "measure_command",
-            "pass_env",
-        )
-    ] == [None] * 2
+    assert status == 200 and out["pass_env"] is None, out
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"measure_command": ""},
         {"pass_env": ""},
         {"memory_links": []},
         {"also_in": []},
@@ -217,7 +205,7 @@ def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
 def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing):
     folder, not_there = missing
     url = f"/api/projects/{pid}"
-    measure = {"measure_command": "x"}
+    secret = {"pass_env": "X"}
     links = {"memory_links": [pid]}
     # An app setting is no project's, whoever sends it: refused before anything else is looked at.
     for app_wide in (
@@ -225,17 +213,17 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing)
         {"search_url": "ftp://x/"},
     ):
         name = next(iter(app_wide))
-        assert answer(client, url, {**measure, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)
+        assert answer(client, url, {**secret, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)
         assert not_own(answer(client, url, {**links, **app_wide}), name)
     # Where each of the rest is from is asked before it is looked at: what would be refused
     # from the app's own page is, from anywhere else, refused for that.
     for later in (links,):
         assert answer(client, url, later, own=False) == NO_ORIGIN, later
-        assert answer(client, url, {"measure_command": "x", **later}, own=False) == NO_ORIGIN, later
+        assert answer(client, url, {**secret, **later}, own=False) == NO_ORIGIN, later
     assert answer(client, url, {"also_in": [folder], "read_in": ["not absolute"]}) == not_there
     assert answer(client, url, {"read_in": [folder], **links}) == not_there
     assert answer(client, url, links) == LINKS
-    assert answer(client, "/api/projects/nope", measure) == (404, "project not found")
+    assert answer(client, "/api/projects/nope", secret) == (404, "project not found")
 
 
 @pytest.mark.parametrize("body", [{"judge_words": True}, {"full_auto_check": "judge"}])
@@ -258,9 +246,9 @@ def test_where_commands_run_gone_in_0_2_1_is_refused_by_name_never_dropped(clien
     # with a 200, that it set a container nothing runs in - nor is the rest of that PATCH saved.)
     (name,) = body
     url = f"/api/projects/{pid}"
-    status, detail = answer(client, url, {**body, "measure_command": "kept?"})
+    status, detail = answer(client, url, {**body, "pass_env": "KEPT"})
     assert status == 422 and f"{name}: {DOCKER_GONE_SAID}" in str(detail), detail
-    assert client.get(url).json()["measure_command"] is None
+    assert client.get(url).json()["pass_env"] is None
 
 
 @pytest.mark.parametrize(
@@ -292,6 +280,14 @@ def test_hide_secret_files_gone_in_0_2_1_is_refused_by_name_never_dropped(client
         assert status == 422 and f"hide_secrets: {HIDE_SECRETS_GONE_SAID}" in str(detail), detail
 
 
+def test_the_measure_command_gone_in_0_2_5_is_refused_by_name(client, pid):
+    # (What is measured is said with each /best: one kept here would be read by nothing.)
+    sent = {"measure_command": "python measure.py", "pass_env": "KEPT"}
+    status, detail = answer(client, f"/api/projects/{pid}", sent)
+    assert status == 422 and f"measure_command: {MEASURE_GONE_SAID}" in str(detail), detail
+    assert client.get(f"/api/projects/{pid}").json()["pass_env"] is None
+
+
 @pytest.mark.parametrize("value", ["auto", "always", "never", None])
 def test_opening_a_sub_agent_gone_in_0_2_1_is_refused_by_name_never_dropped(
     client, chat, pid, value
@@ -300,14 +296,14 @@ def test_opening_a_sub_agent_gone_in_0_2_1_is_refused_by_name_never_dropped(
     # setting - to Settings, a project or a chat - is told so, and nothing else of it is saved.)
     for url, other in (
         ("/api/settings", {"away_minutes": 9}),
-        (f"/api/projects/{pid}", {"measure_command": "kept?"}),
+        (f"/api/projects/{pid}", {"pass_env": "KEPT"}),
         (chat, {"title": "Kept?"}),
     ):
         status, detail = answer(client, url, {"spawn_approval": value, **other})
         assert status == 422 and f"spawn_approval: {SPAWN_ASK_GONE_SAID}" in str(detail), detail
     assert client.get("/api/settings").json()["away_minutes"] != 9
     assert "spawn_approval" not in client.get("/api/settings").json()
-    assert client.get(f"/api/projects/{pid}").json()["measure_command"] is None
+    assert client.get(f"/api/projects/{pid}").json()["pass_env"] is None
     assert client.get(chat).json()["conversation"]["title"] != "Kept?"
 
 
@@ -329,7 +325,7 @@ def test_finish_way_patch_is_refused_with_why(client, chat, pid, value):
     # Orchestrator merges, a card's Open pull request opens one. A page left open from before sends
     # it: a 422 naming it, and nothing else of that PATCH is saved.)
     for url in (f"/api/projects/{pid}", chat):
-        status, detail = answer(client, url, {"finish_way": value, "measure_command": "kept?"})
+        status, detail = answer(client, url, {"finish_way": value, "pass_env": "KEPT"})
         assert status == 422 and f"finish_way: {WAY_GONE_SAID}" in str(detail), detail
     project = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
-    assert project["measure_command"] != "kept?" and "finish_way" not in project
+    assert project["pass_env"] is None and "finish_way" not in project

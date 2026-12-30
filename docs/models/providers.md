@@ -198,7 +198,7 @@ Where you picked no model, a chat runs on its provider's **Default model**. With
 - **Where KOLONİ was used before this rule**, the chat stays on the list's **Balanced** model, or the nearest to it.
 - **With an empty list**, as on the first day, KOLONİ names none and the CLI runs its own default. Codex marks that
   one in its list, so the first steps and the model's button name it, unless your Codex settings use a profile. Claude Code
-  does not say it reliably: the button says "own default (unknown model)", and each answer names the model that wrote it.
+  does not say it reliably: the button says only "own default", and each answer names the model that wrote it.
 
 An agent's model is the first of these that can be used:
 

@@ -25,7 +25,7 @@ from app.judge import injection
 from app.judge.masking import masked
 from app.judge.strict import whole_object
 from app.shell import link_reads
-from app.shell.command_facts import MOST_LIMITED, MOST_READ, in_folder_cd
+from app.shell.command_facts import MOST_LIMITED, MOST_READ, commits_as, in_folder_cd
 from app.shell.commands import (
     _PARTS,
     KILLS_BY_NAME,
@@ -65,6 +65,10 @@ API_SECONDS, CLI_SECONDS = 20.0, 90.0
 WHY_CHARS = 300
 VERDICTS = ("fine", "risky")
 NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
+# A judged step's row (`ToolCall.why_asked`): what KOLONİ saw, and how it ended.
+SAW = "KOLONİ saw: {facts}. {end}"
+SAW_NOTHING = "nothing to point out"
+REFUSED_ROW = "KOLONİ's judge refused: {why}"
 # What an agent is told of a command the judge found risky (R1) - a general reason, never the
 # judge's sentence: it read the user's chat and may quote it, and it would guide the next try; the
 # user sees the sentence on its row, and can ask for it again in their own words.
@@ -421,8 +425,8 @@ GUIDANCE = {
         "by that one: RISKY unless the user's words ask for it to go."
     ),
     "measure": (
-        " That the user set a command as the project's measure is why an agent runs it, no pass "
-        "for what it does: judge its script by the text shown, and the rest of the line by itself."
+        " That KOLONİ runs a command to measure is no pass for what it does: judge its script by "
+        "the text shown, and the rest of the line by itself."
     ),
     "kills": (
         " Stopping programs by their name may stop the user's own: RISKY unless the user's words "
@@ -767,7 +771,7 @@ def ordinary(
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (what a program imports is never
     looked at); look at those too if one is seen used so."""
-    command = _message_read(command)
+    command = _message_read(commits_as(command))
     if (
         len(command) > MOST_READ  # (as far as its parsers read)
         or not is_plain(_letters_read(command))
@@ -1052,6 +1056,16 @@ def not_run(why: str, told: str = NOT_RUN) -> dict:
     looked at by the judge."""
     record = {"kind": "risk", "verdict": "refuse", "why": why, "model": "", "looked": False}
     return {**record, "not_run": True, "told": told.format(why=why)}
+
+
+def refused_row(record: dict) -> str:
+    """What the call of a command the judge refused has on its row (`SAW`), from the command's own
+    record (`Command.judged`: masked and cut there). "" where a code limit or a look of KOLONİ's
+    kept it from running, or it is a push: its agent was told why itself (`told`)."""
+    if record.get("told"):
+        return ""
+    end = REFUSED_ROW.format(why=record.get("why") or NO_REASON)
+    return SAW.format(facts="; ".join(record.get("facts") or [SAW_NOTHING]), end=end)
 
 
 def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> dict:

@@ -69,15 +69,32 @@ def cards(client, cid):
     return [m for m in snap_of(client, cid)["merges"] if m["status"] == "kept"]
 
 
+def waiting_in(snap):
+    return [m for m in snap["merges"] if (m["taken"] or {}).get("waits")]
+
+
 def settled(client, cid):
     """The chat's one card, once its work is on its branch."""
-    snap = until(client, cid, lambda s: any((m["taken"] or {}).get("waits") for m in s["merges"]))
+    snap = until(client, cid, waiting_in)
     (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
     return card
 
 
 def said(client, cid, words):
     return [m["content"] for m in snap_of(client, cid)["messages"] if words in m["content"]]
+
+
+WENT_ON = "Coder went on with this work in a later answer."
+HALF_DONE = 'may be half done. Write "go on" to have it finished.'
+
+
+def told_plainly(client, cid, who):
+    """The user reads it once, in the answer's own line of where its work is - never the facts
+    the Orchestrator reads (live, 30 Dec 2026: "WAITS: Coder #163462's work is not in ...")."""
+    (line_,) = [m for m in snap_of(client, cid)["messages"] if HALF_DONE in m["content"]]
+    assert line_["role"] == "landed" and "Not in the project yet: " in line_["content"], line_
+    assert f"KOLONİ closed while {who} at work: " in line_["content"], line_
+    assert not said(client, cid, "WAITS: ") and not said(client, cid, CUT_OFF_FACT)
 
 
 @ENDS
@@ -87,6 +104,9 @@ def test_what_was_cut_off_waits_on_its_branch_and_take_in_brings_it_in(
     client, cid = cut_off(step(TWO))
     status = step(call("read_status", {}, "r"))
     client, model = cut_off.starts(client, end, [status, take(), text("in")])
+    card = settled(client, cid)
+    assert card["branch"]["cut_short"] == "cut_off"
+    told_plainly(client, cid, "Coder was")
     # (asked at once: its answer begins once the work is on its card)
     snap = again(client, cid, "Go on where it stopped and finish it", wait_run)
     assert result_of(model, "t").startswith("MERGED "), result_of(model, "t")
@@ -94,8 +114,7 @@ def test_what_was_cut_off_waits_on_its_branch_and_take_in_brings_it_in(
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     system = model.calls_of["Lead"][0][0]["content"]
     assert CUT_OFF_FACT in system and CUT_OFF_FACT in result_of(model, "r")
-    (told,) = said(client, cid, CUT_OFF_FACT)
-    assert told.startswith("WAITS: Coder #") and "koloni/coder-" in told
+    assert not said(client, cid, HALF_DONE)  # (in the project now: nothing of it is asked)
 
 
 @ENDS
@@ -112,6 +131,12 @@ def test_told_to_go_on_its_agent_works_on_in_the_same_copy(cut_off, project_dir,
     assert [line(project_dir, n) for n in (1, 2)] == ["TWO-agent", "THREE-agent"]
     assert not os.path.exists(folder) and branches(project_dir) == ""
     assert not [m for m in snap["merges"] if m["status"] == "kept"]
+    # (the old answer's line no longer says that it waits, nor asks for a "go on")
+    first = snap["runs"][0]["id"]
+    lines = [
+        m["content"] for m in snap["messages"] if (m["run_id"], m["role"]) == (first, "landed")
+    ]
+    assert lines == [WENT_ON] and not said(client, cid, HALF_DONE)
 
 
 @ENDS
@@ -128,6 +153,8 @@ def test_an_agent_sent_on_and_cut_off_again_waits_again(cut_off, project_dir, wa
     client, model = cut_off.starts(client, end, [take(), text("in")])
     card = settled(client, cid)
     assert card["kept_in"] == folder and [f["path"] for f in card["files"]] == ["lines.txt"]
+    until(client, cid, lambda _snap: said(client, cid, HALF_DONE))
+    assert len(said(client, cid, HALF_DONE)) == len(said(client, cid, WENT_ON)) == 1
     again(client, cid, "take it in", wait_run)
     assert result_of(model, "t").startswith("MERGED "), result_of(model, "t")
     assert [line(project_dir, n) for n in (1, 2)] == ["TWO-agent", "THREE-agent"]
@@ -193,7 +220,8 @@ def test_with_nothing_but_what_git_ignores_written_its_files_stay_on_the_users_c
         client, _model = cut_off.starts(client, end)
         until(client, cid, lambda s: any("KOLONİ closed" in m["content"] for m in s["messages"]))
         (card,) = cards(client, cid)
-        assert not (card["taken"] or {}).get("waits")
+        # (closed: its branch's card, which says that there is nothing to put in; killed: a kept one)
+        assert (card["branch"] or {"only_ignored": card["taken"] is None})["only_ignored"]
         assert (tree / "made.log").read_text() == "x\n"
     assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
     assert not tree.exists()
@@ -280,7 +308,7 @@ def test_a_second_restart_says_it_once_and_keeps_it(cut_off, project_dir, wait_r
     second = settled(client, cid)
     assert second["id"] == first["id"] and second["files"] == first["files"]
     assert git(project_dir, "rev-parse", second["branch"]["name"]) == tip
-    assert len(said(client, cid, CUT_OFF_FACT)) == 1
+    told_plainly(client, cid, "Coder was")
     again(client, cid, "take it in", wait_run)
     assert result_of(model, "t").startswith("MERGED ") and line(project_dir) == "TWO-agent"
 
@@ -297,7 +325,7 @@ def test_ended_again_before_it_was_on_its_branch_the_next_start_puts_it_there(
         assert not cards(client, cid)[0]["taken"]
     client, _model = cut_off.starts(client, "killed")
     assert settled(client, cid)["branch"]["name"].startswith("koloni/coder-")
-    assert len(said(client, cid, CUT_OFF_FACT)) == 1
+    told_plainly(client, cid, "Coder was")
 
 
 def test_the_project_moved_meanwhile(cut_off, project_dir, wait_run):
@@ -373,12 +401,18 @@ def test_a_refused_commit_is_the_users_card_as_on_a_stop(cut_off, project_dir, w
     client, model = cut_off.starts(client, "killed", [take(), text("it waits")])
     again(client, cid, "take it in", wait_run)
     assert "could not be committed" in result_of(model, "t"), result_of(model, "t")
-    (told,) = said(client, cid, "its files are not committed: they are in its folder, ")
-    assert "0 files on koloni/" in told
+    assert CUT_OFF_FACT in model.calls_of["Lead"][0][0]["content"]
+    (card,) = cards(client, cid)
+    assert card["branch"]["cut_short"] == "cut_off" and "committed" in card["branch"]["note"]
+    assert len(said(client, cid, HALF_DONE)) == 1 and not said(client, cid, "WAITS: ")
     assert (tree / "lines.txt").exists() and line(project_dir) == "two"
 
 
-def test_two_cut_off_together_both_go_in(make_client, project_dir, wait_run):
+@ENDS
+@pytest.mark.parametrize("both", [True, False])
+def test_two_cut_off_together_are_said_once_and_go_in(
+    make_client, project_dir, wait_run, end, both
+):
     held, other = Gate(), Gate()
     spawns = step(
         call("spawn_agent", {"role": "Coder", "task": "two"}, "s1"),
@@ -390,18 +424,26 @@ def test_two_cut_off_together_both_go_in(make_client, project_dir, wait_run):
         {
             "Lead": [spawns, text("x")],
             "Coder": [step(TWO), held.step(text("done"))],
-            "Coder 2": [step(write), other.step(text("done"))],
+            "Coder 2": [*([step(write)] if both else []), other.step(text("done"))],
         }
     )
     client.headers["Origin"] = ORIGIN
     cid, _run = begin(client, project_dir, mode="full_auto", spawn_max_parallel=2)
     started(held)
     started(other)
-    lead = [step(call("take_in", {"agent": "Coder"}, "t1")), take("Coder 2", id="t2"), text("in")]
+    if end == "closed":
+        client.__exit__(None, None, None)
+    first = step(call("take_in", {"agent": "Coder"}, "t1"))
+    lead = [first, text("one in"), take("Coder 2", id="t2"), text("in")]
     client, model = make_client({"Lead": lead})
     client.headers["Origin"] = ORIGIN
+    until(client, cid, lambda s: len(waiting_in(s)) == 1 + both)
+    told_plainly(client, cid, "Coder and Coder 2 were")
     again(client, cid, "Go on where it stopped and finish it", wait_run)
     assert result_of(model, "t1").startswith("MERGED "), result_of(model, "t1")
-    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
-    assert line(project_dir) == "TWO-agent" and (project_dir / "made.txt").exists()
+    if both:  # (the one whose work is in is no longer named)
+        told_plainly(client, cid, "Coder 2 was")
+    again(client, cid, "and the other", wait_run)
+    assert result_of(model, "t2").startswith("MERGED ") is both, result_of(model, "t2")
+    assert line(project_dir) == "TWO-agent" and (project_dir / "made.txt").exists() is both
     assert branches(project_dir) == ""

@@ -31,7 +31,7 @@ nav = [
     { "Branches and Take in" = "use/workspace.md" },
     { "Source Control" = "use/source-control.md" },
     { "Plan first, Spec and plan" = "use/plan-first.md" },
-    { "Candidates from the chat" = "use/candidates.md" },
+    { "Best way" = "use/best-way.md" },
     { "Attachments" = "use/attachments.md" },
     { "Voice" = "use/voice.md" },
     { "Command palette (Ctrl+K)" = "use/command-palette.md" },
@@ -77,7 +77,7 @@ nav = [
   { "Troubleshooting and FAQ" = "troubleshooting.md" },
   { "Examples" = [
     { "Leaving a long job running" = "examples/long-job.md" },
-    { "Picking the best of several candidates" = "examples/candidates.md" },
+    { "Picking the best of several ways" = "examples/best-way.md" },
     { "Adding an MCP server safely" = "examples/mcp-safely.md" },
   ] },
   { "Reference" = [

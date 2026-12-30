@@ -20,7 +20,7 @@ Under each section's **Rarely needed**, closed until you open it:
 |---|---|
 | **How agents work** | Summarise a long context at · Advisor model · Advisor asks in one answer · New preferences from your words · Slash commands |
 | **When you're asked** | Longest command · Planted test key (canary) |
-| **Limits and money** | Agents at work, all chats together · Tokens of one discussion · Candidates at most · Evolve rounds · Stuck after · A background agent runs at most |
+| **Limits and money** | Agents at work, all chats together · Tokens of one discussion · Ways at most · Rounds at most · Stuck after · A background agent runs at most |
 | **Memory and web** | Knowledge reads at most, files · Knowledge reads at most, size |
 | **Voice** | Written down by · How the Orchestrator speaks |
 
@@ -40,7 +40,7 @@ The open chat's project alone. **Project page** in the project's panel, from its
 | Section | Settings |
 |---|---|
 | **Commands** | Secret variables commands may see |
-| **Tests and git** | Project map · Measure command |
+| **Tests and git** | Project map |
 | **New chats here start with** | Other folders |
 | **Memory** | Also look in the memory of |
 | **Runs without asking** | Sites agents open · Requests, by chat |

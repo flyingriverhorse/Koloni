@@ -17,11 +17,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, exists, func, literal_column, or_, select, update
+from sqlalchemy import Select, and_, exists, func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
-from app.agent import answers_out, candidates_plans, chat_candidates, secret_cards
+from app.agent import answers_out, best_way, best_way_plans, findings_marked, secret_cards
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of, plan_waits, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
@@ -244,7 +244,7 @@ class LivingMixin:
 
     def _line_on_branch(self: "AgentRunner", owner: str) -> None:
         """K3b-1: in a turn that takes work in (`_takes_in`) no line's copy is a plain one but a
-        candidate's. An owner its opener put on no branch - one that only reads (a Researcher),
+        way's. An owner its opener put on no branch - one that only reads (a Researcher),
         one opened by an agent that works in the project itself, one KOLONİ opened - gets a branch
         of its own here, at its line's first write or command (`_made_copy`: one that only reads
         costs no worktree), or keeps the one it goes on on (`_branch_again`); where git refuses it,
@@ -710,12 +710,12 @@ class LivingMixin:
             return []
         return [who_line(lead.name, lead.role, *facts[lead.agent_id], CAN["later"])]
 
-    def _framed_as(self: "AgentRunner", sender: str, name: str) -> str:
-        """How an earlier answer's agent's note is framed for the Orchestrator that reads it: its
+    def _framed(self: "AgentRunner", said: str, sender: str, name: str) -> str:
+        """An earlier answer's agent's note as the Orchestrator reads it, framed as data: its
         report - or, from one still at work (`_to_lead_later`), its message, never read as done."""
-        return (
-            f"message from {name}, still at work" if self._lives_on(sender) else f"report of {name}"
-        )
+        still = self._lives_on(sender)
+        what = f"message from {name}, still at work" if still else f"report of {name}"
+        return findings_marked.framed(said, what, name)
 
     def _to_lead_later(self: "AgentRunner", ctx: Ctx, lead: Ctx, body: str, files: list) -> str:
         """Leave the message for the Orchestrator as a report is left (`_waiting_notes`), on the
@@ -828,10 +828,10 @@ class LivingMixin:
                 .values(agent_id=ctx.agent_id, run_id=ctx.run_id)
             )
             session.commit()
-            # (nothing of theirs is due an answer any more: `chat_candidates.ends` goes by it)
+            # (nothing of theirs is due an answer any more: `best_way.ends` goes by it)
             left = {one.run_id for one in self._waiting_notes(session, ctx.cid, None)}
             self._wake_due -= {(ctx.cid, one) for one in came_from - left}
-            chat_candidates.reads(self, session, ctx, came_from)
+            best_way.reads(self, session, ctx, came_from)
             for one in notes:
                 session.refresh(one)
             moved = [message_out(one) for one in notes]
@@ -985,24 +985,28 @@ class LivingMixin:
         answer now. KOLONİ may have been restarted while it waited (`_wake_due` is empty then): the
         record says which wait - none of an agent the user stopped, nor one an answer they stopped
         left for their next message."""
-        sender = aliased(Agent)
         with self._factory() as session:
             cid = session.get_one(Run, run_id).conversation_id
-            came = session.scalars(
-                _waiting(select(Message.run_id))
-                .outerjoin(sender, sender.id == Message.from_agent_id)
-                .where(
-                    Message.conversation_id == cid,
-                    not_left(),
-                    # (KOLONİ's own word that the user stopped one has the Orchestrator as sender)
-                    or_(
-                        KOLONIS_END,
-                        (sender.id != Message.agent_id) & (sender.status != "cancelled"),
-                    ),
-                )
-            )
+            came = session.scalars(self._to_wake(cid).where(not_left()))
             self._wake_due |= {(cid, one) for one in came}
         self.wake_held(cid)
+
+    def _to_wake(self: "AgentRunner", cid: str) -> Select:
+        """The turns of the chat for which a report waits that may wake an answer: none of an agent
+        the user stopped."""
+        sender = aliased(Agent)
+        return (
+            _waiting(select(Message.run_id))
+            .outerjoin(sender, sender.id == Message.from_agent_id)
+            .where(
+                Message.conversation_id == cid,
+                # (KOLONİ's own word that the user stopped one has the Orchestrator as sender)
+                or_(
+                    KOLONIS_END,
+                    (sender.id != Message.agent_id) & (sender.status != "cancelled"),
+                ),
+            )
+        )
 
     def leave_held(self: "AgentRunner", cid: str, run_id: str) -> None:
         """`wake_held` at the end of an answer the user stopped (`run_id`): it starts none. What
@@ -1107,7 +1111,8 @@ class LivingMixin:
         self._touched.pop(agent_id, None)
         self._given.pop(agent_id, None)
         self._looked_up.pop(agent_id, None)
-        self._scored.pop(agent_id, None)
+        if best_way.of_agent(self, agent_id) is None:  # (else its round's order reads it)
+            self._scored.pop(agent_id, None)
         self._seeded.pop(agent_id, None)
         self._halted.discard(agent_id)
         self._halt_why.pop(agent_id, None)
@@ -1120,9 +1125,9 @@ class LivingMixin:
 
     def _forget_run(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`_forget_turn`'s part: what the turn itself held, once nothing of it is at work."""
-        self._wish_ends(run_id, cid)  # (its Candidates)
+        self._wish_ends(run_id, cid)  # (its ways)
         self._answered.discard(run_id)
-        candidates_plans.forget(self, run_id)  # (a plan turn's candidates)
+        best_way_plans.forget(self, run_id)  # (a plan turn's agents)
         answers_out.ended(self, run_id)
         # (Cancelled here, waited for last: a second Stop skips none of what follows.)
         ended_later = self._cancel_later(run_id)

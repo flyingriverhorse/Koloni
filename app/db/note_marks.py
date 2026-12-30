@@ -52,6 +52,12 @@ class NoteMarks:
         return self.role == "user" and bool((self.blocks or {}).get("by_voice"))
 
     @property
+    def again(self) -> str | None:
+        """On the user's message in its chat's new folder (`conversations.said_again`): the message
+        it is, sent before the chat moved there. None for every other."""
+        return (self.blocks or {}).get("again") if self.role == "user" else None
+
+    @property
     def goes_on(self) -> bool:
         """Whether the user said it before an answer to what they said last was read to them
         (`MessageIn.goes_on`)."""

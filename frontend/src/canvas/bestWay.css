@@ -1,0 +1,125 @@
+/* The ways of a round of "Best way", side by side in their frame (canvas/bestWay.ts places them).
+   (theme/canvas.css comes after this file: what differs from its `.step-agent` names one class more.) */
+.way-frame {
+  box-sizing: border-box;
+  border: 1.5px dashed var(--accent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+
+.way-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* (The fork leads to it: no line of its own from a step.) */
+.step-agent.step-agent-top::before {
+  content: none;
+}
+
+.way-badge,
+.way-note {
+  position: absolute;
+  top: -11px;
+  padding: 1px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 20px;
+  font-size: var(--text-meta);
+  line-height: 18px;
+}
+
+.way-badge {
+  left: 16px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.way-note {
+  right: 16px;
+  /* (Beside the round's name.) */
+  max-width: calc(100% - 156px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* (As high as the highest of its round, its words at the top.) */
+.step-agent.way {
+  display: flex;
+  flex-direction: column;
+}
+
+/* (Two ways differ by their names: the time gives way, then the model.) */
+.step-agent.way .step-agent-head > b {
+  flex: none;
+}
+
+.step-agent.way .step-time {
+  display: flex;
+  flex: 0 1000 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+}
+
+/* (All of it or none: "4m 30s" cut is another time. Beside this it has no room, and goes to the line below, unseen.) */
+.step-agent.way .step-time::before {
+  height: 1lh;
+  content: '';
+}
+
+.way-now {
+  flex: none;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: 2px;
+  font-weight: var(--weight-strong);
+}
+
+/* (Fainter than what was measured: it is the Orchestrator's judgement.) */
+.way-holds {
+  flex: none;
+  margin-left: 2px;
+  color: var(--muted);
+}
+
+/* (Green once it is over: at work again it is drawn at work.) */
+.step-agent.way-taken.step-agent-done {
+  border: 2px solid var(--ok);
+}
+
+.step-agent.way .way-what {
+  color: var(--text);
+}
+
+.way-taken .way-now,
+.step-agent.way .way-why {
+  color: var(--ok);
+}
+
+.step-agent.way .way-why {
+  -webkit-line-clamp: 2;
+}
+
+/* (Not see-through: what it says is still to be read.) */
+.step-agent.way-left {
+  background: var(--bg);
+}
+
+.step-agent.way-left,
+.step-agent.way-left .way-what,
+.way-left .step-agent-head > b,
+.way-left .step-agent-head > svg {
+  color: var(--muted);
+}

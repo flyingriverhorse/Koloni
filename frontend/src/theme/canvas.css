@@ -362,6 +362,17 @@
   background: var(--k);
 }
 
+/* (Where both have no room, the name is cut, not the count.) */
+.shared-whose {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shared-count {
+  flex: none;
+}
+
 .shared-row {
   display: flex;
   gap: 6px;
@@ -465,8 +476,18 @@ button.shared-row:hover,
   background: var(--bg);
   color: var(--warn);
   font-size: var(--text-meta);
-  white-space: nowrap;
+  text-align: center;
+  /* (Its line runs near a box - `OUT`, planLayout.ts -: longer words go on a second line, not under it.) */
+  width: max-content;
+  max-width: 74px;
+  text-wrap: balance;
   pointer-events: none;
+}
+
+/* (Looked at again since: done with.) */
+.edge-arc.edge-arc-past,
+.step-back-count.edge-arc-past {
+  color: var(--muted);
 }
 
 /* An agent or a talk line picked: only its lines stay; what is not its fades, the frames a little. */
@@ -1812,26 +1833,19 @@ button.plan-step:hover {
   text-wrap: balance;
 }
 
-.step-agent-head,
-.step-try {
+.step-agent-head {
   display: flex;
   gap: 6px;
   align-items: center;
   min-width: 0;
 }
 
-.step-try {
-  margin-top: 2px;
-}
-
-.step-agent-head > svg,
-.step-try > svg {
+.step-agent-head > svg {
   flex: none;
   color: var(--accent);
 }
 
-.step-agent-head > b,
-.step-try > span:not(.step-time) {
+.step-agent-head > b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1850,10 +1864,6 @@ button.plan-step:hover {
   margin-left: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.step-try-left {
-  color: var(--muted);
 }
 
 .step-said {
@@ -1914,6 +1924,16 @@ button.plan-step:hover {
 
 .step-back-tip {
   fill: var(--warn);
+  stroke: none;
+}
+
+.step-back-past path:not(.step-back-under) {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.step-back-past .step-back-tip {
+  fill: var(--border-strong);
   stroke: none;
 }
 

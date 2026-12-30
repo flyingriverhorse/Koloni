@@ -1,5 +1,6 @@
 import { SUMMARISING, titleOf } from '../agents/agentStatus'
 import { failureText } from '../agents/failure'
+import { foundWords } from '../agents/foundWords'
 import { isOwnSubAgent } from '../agents/ownWork'
 import type { Agent, Run, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
@@ -14,10 +15,11 @@ import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
 import { wokenFrom } from '../chat/woken'
 import { firstLine } from '../chat/chatLine'
-import { handOns } from './handOns'
+import { countOf, handOns } from './handOns'
 import { outputCards } from './outputs'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
+import type { CrewData } from './bestWay'
 import type { GoalData, StepData } from './planMap'
 
 export type NodeKind =
@@ -34,6 +36,8 @@ export type NodeKind =
   // A step of the request's list, and when all of it is done (planMap.ts).
   | 'step'
   | 'goal'
+  // Those opened side by side for a step or for none: the ways of a round (bestWay.ts).
+  | 'crew'
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
 export const FOLD_FILES = 4
@@ -146,6 +150,7 @@ export interface GraphNode {
   size?: { width: number; height: number }
   data:
     | StepData
+    | CrewData
     | GoalData
     | RequestData
     | AgentData
@@ -183,8 +188,14 @@ export interface GraphEdge {
   waits?: boolean
   /** From the agent whose report had findings to the one that mends them (handOns.ts): how many. */
   findings?: number
+  /** ...on a map of steps, once looked at again or ticked: how many, round by round ("2 findings, then 1"). */
+  past?: string
+  /** ...or once some of them are mended: "3 findings, 1 mended". */
+  said?: string
   /** On a map of steps: whether what is waited for is done. */
   step?: 'done' | 'waits'
+  /** Findings to or from one of those side by side (`crew`): the two agents' own nodes. */
+  ends?: readonly [from: string, to: string]
   /** K-shared-bagli: an agent's line to its card, in its colour. */
   shared?: { colour: string; dotted?: boolean }
   /**
@@ -205,11 +216,8 @@ export function findingsLine(findings: Agent['findings']): { line: string; detai
   for (const f of findings) byRole.set(f.role ?? 'no role', (byRole.get(f.role ?? 'no role') ?? 0) + 1)
   const roles = [...byRole].map(([role, n]) => (n > 1 ? `${role} ×${n}` : role)).join(', ')
   // B-192: a suggestion sends no work back - said apart. (What it found, not what is left: a later look may say so.)
-  const faults = findings.filter(f => f.blocking !== false).length
-  const ideas = findings.length - faults
-  const said = [faults && plural(faults, 'finding'), ideas && plural(ideas, 'suggestion')].filter(Boolean).join(', ')
   return {
-    line: `${said} → ${roles}`,
+    line: `${foundWords(findings)} → ${roles}`,
     detail: findings
       .map(f => `${f.what} (${f.kind}${f.blocking === false ? ', suggestion' : ''}) → ${f.role ?? 'no role named'}`)
       .join('\n'),
@@ -327,7 +335,7 @@ export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const full = agent.status === 'queued' ? agent.queued_on : null
   if (full) return `queued · ${full.provider} full (${full.at_work}/${full.most})`
   // Only so many agents work at once; this one is next.
-  if (agent.status === 'queued') return 'Waiting for a slot'
+  if (agent.status === 'queued') return 'Waiting for its turn'
   // For a file another agent holds, until that one's work is done.
   if (status === 'blocked') return waitLine(agent, state.conversation.id) ?? 'waits for a file'
   if (status === 'waiting') return waitingFor(agent, run, state)
@@ -714,11 +722,13 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
 function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   const drawn = new Set(nodes.map(n => n.id))
   talkLines(state, drawn, edges)
-  for (const { from, to, found, active, own } of handOns(state)) {
-    if (own) continue
+  for (const one of handOns(state)) {
+    const { from, to, active } = one
+    if (one.own || one.over) continue
+    const { found, said } = countOf([one])
     const [source, target] = [`agent:${from}`, `agent:${to}`]
     if (drawn.has(source) && drawn.has(target))
-      edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found })
+      edges.push({ id: `findings:${from}>${to}`, source, target, active, findings: found, said })
   }
   waitLines(state, drawn, edges)
 }

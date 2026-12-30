@@ -27,6 +27,7 @@ from app.agent.words import (
     GOES_ON_HERE,
     LEAD_TOLD_ABOUT,
     MAY_GO_ON,
+    OF_THE_USER,
     READY_FOR_YOU,
     SAY_AS_ASKED,
     SAY_IN,
@@ -51,7 +52,7 @@ from app.shapes.serialize import file_change_out, question_out
 from app.teams.roles import list_roles, title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, plan_question
-from app.toolbox.tools_at_work import ROLE_JUST_OPENED
+from app.toolbox.tools_at_work import ROLE_JUST_OPENED, SAID_AGAIN
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -83,6 +84,14 @@ AWAY_LEFT = (
     "can be undone and record each such decision {record}; leave what is outward or cannot be "
     "undone (a push, a send, a delete, spending) for them; go on with the rest, and say in your "
     "answer what you decided for them and what still waits for their word."
+)
+# ...and after it, where the chat's design is agreed on first (`_design_waits`). Live, 30 Dec 2026:
+# asked which of three drafts, unanswered, Opus took its own pick and changed the page with no card.
+AWAY_DESIGN = (
+    " This is not their yes to a design: Spec and plan is on in this chat. For a job whose design "
+    "they have not approved, take the answer you recommended, say in the design's details that you "
+    "chose it, and put the design on its card with agree_first. The card waits for them: change "
+    "nothing before they approve it."
 )
 RECORDED = "with note_decision"
 RECORDED_IN_ANSWER = "in your answer (not with note_decision here)"
@@ -223,7 +232,9 @@ class QuestionsMixin:
             self._update_run(ctx.run_id, ctx.cid, status="running")
         if went:  # (its card and the chat's line said so as the minutes ended: `_question_went_on`)
             said = f"{went[0]} minute" + ("" if went[0] == 1 else "s")
-            return "succeeded", AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
+            left = AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
+            with self._factory() as session:
+                return "succeeded", left + (AWAY_DESIGN if self._design_waits(session, ctx) else "")
         await self._answer_steered(ctx, answer)
         note = f"\n\n{ANSWERED_BY_VOICE}" if isinstance(answer, ByVoice) else ""
         return "succeeded", ANSWER_PREFIX + answer + note
@@ -394,11 +405,13 @@ class QuestionsMixin:
 
     @staticmethod
     def _said_how(word: Message, into: bool) -> str:
-        """What goes after words of the user's that a speech model wrote down; "" for others.
+        """What goes after words of the user's that a speech model wrote down, or that are said
+        again in the folder their chat moved to; "" for others.
         `into`: they came into a turn at work, they did not start it."""
         goes_on = GOES_ON_HERE if into else GOES_ON
         notes = [BY_VOICE, MAY_GO_ON] if word.by_voice else []
         notes += [goes_on] if word.goes_on else []
+        notes += [SAID_AGAIN] if word.again else []
         return "".join(f"\n\n{note}" for note in notes)
 
     @staticmethod
@@ -434,7 +447,8 @@ class QuestionsMixin:
                 return "the Orchestrator is not at work"
             name = ctx.name or ctx.role
             said = LEAD_TOLD_ABOUT.format(name=name, words=quoted(words))
-            note = self._send(lead, lead, said, False, True, blocks={USER_TELL: words})
+            mark = {USER_TELL: words, OF_THE_USER: True}
+            note = self._send(lead, lead, said, False, True, blocks=mark)
             unread = TOLD_UNREAD.format(name=name, words=quoted(words))
             self._told_lead_word(lead, note, unread)
             return None
@@ -453,6 +467,7 @@ class QuestionsMixin:
                 LEAD_TOLD.format(name=ctx.name or ctx.role, words=quoted(words)),
                 delivered=False,
                 koloni=True,
+                blocks={OF_THE_USER: True},
             )
         return None
 

@@ -271,7 +271,7 @@ def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
     over = BRANCH_OVER_USERS_LEAD.format(files="lines.txt")
     assert second_take.startswith("WAITS: ") and over in second_take, second_take
     (merge,) = snap["merges"]  # (the card keeps its own words)
-    assert merge["status"] == "kept" and "Merge" in (merge["branch"]["note"] or ""), merge
+    assert merge["status"] == "kept" and "put it in" in (merge["branch"]["note"] or ""), merge
 
 
 def test_a_users_save_the_watcher_took_for_a_cli_s_write_is_merged_over_not_silently(
@@ -800,7 +800,7 @@ def test_names_beside_a_wait_for_the_users_merge_tell_no_next_call_of_take_in():
         "is only where it is meant to be there (an example file, a test fixture); and the agent "
         "changed a.txt where there were changes not committed when the agent began that KOLONİ has "
         "no record of you making - the user's, or a command's of yours: this waits for the user on "
-        "its card (Merge) - say so in your answer"
+        "its card (Put it in) - say so in your answer"
     ), joined
     yours = waiting.and_lead(named, BRANCH_YOURS_LEAD.format(files="a.txt"))
     assert "call take_in again to take it in as it is" in yours  # (its own: its next call goes in)

@@ -510,15 +510,15 @@ def test_a_file_of_the_users_git_ignores_is_never_merged_over(repo, runtime):
 
 
 def test_a_new_file_where_the_project_has_its_own_is_not_committed(make_client, wait_run, repo):
-    """Finding 1b: a new file the project has, which git ignores there, is not taken."""
+    """Finding 1b: a new file the project has, ignored there, given to git by force (else: K325)."""
     (repo / ".gitignore").write_text(".venv/\nlocal.cfg\n")
     (repo / "local.cfg").write_text("the user's\n")
     client, cid, run_id = on_branch(
         make_client,
         repo,
         [
-            step(write("local.cfg", "agent's\n")),
-            step(edit("two", "TWO-agent", "e2")),
+            step(write("local.cfg", "agent's\n"), edit("two", "TWO-agent", "e2")),
+            step(call("run_command", {"command": "git add -f local.cfg"}, "g")),
             own_test("TWO-agent"),
             text("A done"),
         ],
@@ -2274,8 +2274,8 @@ def test_stop_everything_mid_work_keeps_the_branch_with_its_work_and_a_later_go_
     assert run(repo, "branch", "--list", "koloni/*").strip() == "+ koloni/fix"
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
     assert len(worktrees(repo)) == 2 and lines(repo)[1] == "two"
-    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert any("1 file on koloni/fix" in one for one in said), said
+    said = str([m["content"] for m in snap["messages"] if m["role"] in ("koloni", "landed")])
+    assert "Not in the project yet: lines.txt" in said and "WAITS: " not in said, said
     gate.release()
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"

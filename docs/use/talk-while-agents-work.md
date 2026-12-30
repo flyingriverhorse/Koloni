@@ -64,7 +64,7 @@ A sub-agent's question goes to the Orchestrator, not to you
 
 ??? note "What does not answer a question"
     - These stay messages of their own, and the question stays open: a message with files, with a role picked for it, with
-      `/candidates` or `/evolve`, for a new or another topic, sent on over the budget, or longer than 4,000 characters.
+      `/best`, for a new or another topic, sent on over the budget, or longer than 4,000 characters.
     - Pasted text answers too, but is marked as pasted. A line with any pasted text in it never counts as your word for a
       push: type that on a line of its own.
     - A role you switched off is not opened because its name stands in a paste. Its name typed by you counts.
@@ -155,7 +155,7 @@ wakes either while **Stop everything** holds, in an archived chat, or after a re
 just before KOLONİ closed.
 
 ??? note "When an answer still waits for its agents"
-    - an answer that writes a plan (its candidates, with `/candidates`),
+    - an answer that writes a plan (its agents, with `/best`),
     - an agent that works in the project itself: git can hold no branch for it, or it is a Reviewer that looks at the
       work there,
     - an agy Orchestrator that only reads.
@@ -272,8 +272,10 @@ data, with secrets masked.
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
+| **mark_findings** | Says what became of what an agent found: mended, or left and why ([more](chat-and-canvas.md#what-an-agent-found)) |
 | **agree_first** | Puts its plan or design on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
-| **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
+| **start_plan** | Starts the work of a plan that waits, where [your message approves it](plan-first.md#approve-in-words) |
+| **try_ways** | Starts a Best way, where [you asked for it](best-way.md#in-words) |
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |

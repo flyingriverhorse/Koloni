@@ -17,6 +17,7 @@ from sqlalchemy import or_, select
 from app.db.models import AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, git_reads, quoting, read_edges, recall_held
+from app.shell.heredocs import heredocs
 from app.shell.push_forms import unread_push
 from app.shell.quoting import PS_SPACES, _joined_words, flat, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
@@ -3496,7 +3497,6 @@ def _handed(line: str) -> list[str]:
 # it - a file it writes, a message, a count: its brackets pair nothing (`1) first`),
 # and where its delimiter is quoted its `$(...)` runs nothing either. Handed to anything else
 # (`bash <<EOF`, `python - <<'EOF'`, `make -f -`, a pipe or a chain on its line) it is code.
-_HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*((?:'[^'\n]*'|\"[^\"\n]*\"|\\?[\w.@%+-])+)")
 _DATA_READERS = frozenset(
     {
         "cat",
@@ -3539,31 +3539,15 @@ _DATA_READERS = frozenset(
 
 def _data_bodies(line: str) -> list[tuple[int, int, bool]]:
     """Where each heredoc body handed to a data reader (`_DATA_READERS`, alone on its line: no
-    pipe, no chain) starts and ends in a line, and whether its delimiter is quoted. Two on one
-    line follow each other; one with no closing line runs to the line's end."""
-    bodies: list[tuple[int, int, bool]] = []
-    after: dict[int, int] = {}  # (a head line's next body: `cat <<A <<B`)
-    for found in _HEREDOC.finditer(line):
-        head_start = line.rfind("\n", 0, found.start()) + 1
-        head_end = line.find("\n", found.end())
-        if head_end < 0:
-            break
-        word = found[2]
-        delimiter = re.sub(r"['\"\\]", "", word)
-        start = after.get(head_start, head_end + 1)
-        tabs = r"\t*" if found[1] else ""
-        close = re.compile(rf"^{tabs}{re.escape(delimiter)}\r?$", re.M).search(line, start)
-        end = close.start() if close else len(line)
-        after[head_start] = close.end() + 1 if close else len(line)
-        head = line[head_start:head_end]
-        words = _words(head.strip())
-        if (
-            words
-            and _program(words[0]) in _DATA_READERS
-            and not re.search(r"[|;&]", re.sub(r"\d?>&\d|&>", "", head))
-        ):
-            bodies.append((start, end, word != delimiter))
-    return bodies
+    pipe, no chain) starts and ends in a line, and whether its delimiter is quoted
+    (`heredocs`)."""
+    return [
+        (one.start, one.end, one.quoted)
+        for one in heredocs(line)
+        if (words := _words(one.head.strip()))
+        and _program(words[0]) in _DATA_READERS
+        and not re.search(r"[|;&]", re.sub(r"\d?>&\d|&>", "", one.head))
+    ]
 
 
 def _blanked(line: str, spans: Iterable[tuple[int, int]]) -> str:

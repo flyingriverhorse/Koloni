@@ -16,7 +16,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, true
 
 from app import git
-from app.agent import asks_open, secret_cards, waiting
+from app.agent import asks_open, open_folder, secret_cards, waiting
+from app.agent.best_way_mixin import START_IN
+from app.agent.chain import work_let_go
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.take_in_texts import COMMITTED_NOT_YOURS, COMMITTED_UNSEEN
@@ -492,15 +494,16 @@ class RecordMixin:
     def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
         """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
         of its agents (`Agent.copy`'s tree) and of any other chat's agent of the project at work
-        since it began, and the branches it merged - a card of the conversation applied during the
-        turn, by take_in or a click - each with its commit."""
+        since it began, with the one the start of `/best` is measured in (beside a way's), and the
+        branches it merged - a card of the conversation applied during the turn, by take_in or a
+        click - each with its commit."""
         try:
             with self._factory() as session:
                 run = session.get_one(Run, run_id)
                 trees = [
-                    str(copy["tree"])
-                    for copy in session.scalars(
-                        select(Agent.copy)
+                    str(tree)
+                    for one, copy in session.execute(
+                        select(Agent.id, Agent.copy)
                         .join(Run, Run.id == Agent.run_id)
                         .join(Conversation, Conversation.id == Run.conversation_id)
                         .where(
@@ -514,6 +517,8 @@ class RecordMixin:
                         )
                     )
                     if isinstance(copy, dict) and copy.get("tree")
+                    for own in [Path(copy["tree"])]
+                    for tree in (own, own.parents[1] / (START_IN + one) / own.name)
                 ]
                 cards = session.scalars(
                     select(Merge)
@@ -574,12 +579,14 @@ class RecordMixin:
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
+            work = work_let_go(session, run)  # (never begun: its plan waits again)
             conversation = session.get(Conversation, cid)
             conversation.updated_at = now()
             if self.bus.looking(cid):  # (herdr: on screen as it ends - not "done, not seen")
                 conversation.seen_at = now()
             session.commit()
             payload, conversation_payload = run_out(run), conversation_out(conversation)
+            work_payload = run_out(work) if work else None
         # What was said in it is found from here on (`app.memory.earlier`). If that cannot be
         # written the turn ends all the same: it is indexed when the app next starts.
         if self._living.get(run_id):  # (agents of it at work past it: once they end)
@@ -595,6 +602,11 @@ class RecordMixin:
             log.warning("run %s: no continuation note: %r", run_id, exc)
         self.bus.emit(cid, None, "conversation.updated", conversation_payload)
         self.bus.emit(cid, run_id, "run.finished", payload)
+        if work_payload:
+            self.bus.emit(cid, work_payload["id"], "run.finished", work_payload)
+        if status == "cancelled":
+            with contextlib.suppress(Exception):  # (never the answer's end)
+                open_folder.dropped(self, run_id)
         # The user's own message queued behind the turn goes next (`start_next`). None raises.
         self.start_next(cid)
         try:  # (a report that came while it worked wakes an answer now: `_wake`)
@@ -641,10 +653,10 @@ class RecordMixin:
                 .where(Run.conversation_id == cid, Run.plan.is_not(None), other)
                 .order_by(Run.created_at)
             )
-            if plan.get("status") == "proposed"
+            if plan and plan.get("status") == "proposed"  # (one carried on left JSON null here)
         ]
         waits += [
-            f"{names.get(kept.agent_id, 'an agent')}'s work, kept for Take in or Discard "
+            f"{names.get(kept.agent_id, 'an agent')}'s work, kept on its card for the user "
             f"({len(kept.files)} {'file' if len(kept.files) == 1 else 'files'})"
             for kept in session.scalars(
                 select(Merge)

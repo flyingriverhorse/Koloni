@@ -23,7 +23,7 @@ OWN = [Depends(require_own_origin)]
 RESERVED = frozenset(
     {
         *("new", "stop", "model", "mode", "plan", "spec"),
-        *("grill", "explain", "onboarding", "candidates", "evolve"),
+        *("grill", "explain", "onboarding", "best"),
     }
 )
 NAME = re.compile(r"[^\s/]{1,40}")

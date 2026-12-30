@@ -40,7 +40,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | harms, and names a path that leads elsewhere through a link | by where it lands |
 | names a file named like a secret (`.env`, a key), or sends the whole folder | risky if it opens, prints, copies or sends the file, unless your words ask for that file. Adding it to git or committing it where you asked for a commit is not opening it |
 | cannot be read by KOLONİ (see below) | by what the judge can read; risky where it cannot tell what the line does |
-| runs the command you set as the project's [measure](candidates.md) | by what its script does. It is told that you set the command, and where the script is not as git had it when the answer began, also after an agent's own commit. In a sub-agent's own branch it is told too where the script is as the branch began, unless an earlier part of the line may change it |
+| is run by KOLONİ to [measure a way](best-way.md#what-is-measured) of a Best way | by what its script does, which is shown whoever wrote it. It is told that KOLONİ runs it, and on what: your project as it was before the ways, or a way, whose own the script may be. For a way it is also told where the script is not as it was in the commit that way's branch began from, or was not in it |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook), sets git's config, tells git what to run, or applies a patch | risky, unless your words ask for it |
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
@@ -103,7 +103,7 @@ is there to ask, a program an agent wrote is not run on a leave you gave before.
 
 | In `.koloni/` | A command |
 |---|---|
-| `worktrees/`, `copies/`: the agents' working copies ([where](workspace.md#where-copies-and-worktrees-are)) | May look. A write, a delete or a program run there does not run |
+| `worktrees/`, `copies/`: the agents' working copies ([where](workspace.md#where-copies-and-worktrees-are)) | May look. A write, a delete or a program run there, git too, does not run |
 | `browser/`: KOLONİ's browser | May look at its screenshots (`shots/`). The profile with its cookies and logins is not opened |
 | Everything else: `rules.md`, `specs/`, `plans/`, `knowledge/` | As any file of the project |
 | All of it at once (`rm -rf .koloni`, `tar cf x.tar .koloni`) | Judged. Not run at Full access or for a CLI run Native, where no judge of KOLONİ's is told. A look (`ls .koloni`) runs |
@@ -111,7 +111,8 @@ is there to ask, a program an agent wrote is not run on a leave you gave before.
 The same holds for KOLONİ's file tools and for a CLI's own file tools, however the path is spelt. An agent works in its
 own worktree or copy as in its own folder. A search told to pass `.koloni` by does not name it. Nor does text a command
 only prints, or an address of this computer that `curl` asks (`curl "http://127.0.0.1:5000/file?name=../x"`), where
-KOLONİ can read the whole line.
+KOLONİ can read the whole line. Nor does the text a command writes to a file (`cat > tests/a.js <<'EOF'`), but where the
+same line also runs a shell, KOLONİ may read that text as commands.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.
@@ -272,10 +273,11 @@ Whether you said to wait is the Orchestrator's reading. Measured on 11-12 Decemb
 haiku took nothing in against a stated wish in two runs of 80 cases; Codex's gpt-6-luna sometimes did. Today's text is
 not measured.
 
-**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
+**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `mark_findings`, `agree_first`, `start_plan`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
-([the git tool](source-control.md#the-orchestrators-git-tool)). No tool makes a role: you do, on **Agents**.
+([the git tool](source-control.md#the-orchestrators-git-tool)). `open_folder` asks you for a folder that holds
+anything, or lies in a project, in a repository or among programs' own files, at every level ([A folder by asking](chat-and-canvas.md#a-folder-by-asking)). No tool makes a role: you do, on **Agents**.
 
 ### What limits sub-agents { #what-limits-sub-agents }
 

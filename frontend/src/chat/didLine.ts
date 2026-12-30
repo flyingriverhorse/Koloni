@@ -23,7 +23,7 @@ export function recordOf(content: string, record: string | null | undefined): { 
  */
 export type TestRun = {
   verdict: 'passed' | 'picked' | 'plain' | 'failed' | 'none'
-  /** "exit 1", "no exit code reported", "its exit was masked"; null where a pass says nothing more. */
+  /** "exit 1", "no exit code reported", "timed out", "its exit was masked", "it timed out"; null where a pass says nothing more. */
   how: string | null
   /** The command, unquoted - only where a pass says it ran it. */
   command: string | null
@@ -57,8 +57,8 @@ const PASSED = new RegExp(
   String.raw`last test run passed(?:, (exit 0|${PICKED}): (${QUOTED})(?: \((checked already - no need to run it again)\))?)?`,
   'y',
 )
-const FAILED = /last test run failed \((exit -?\d+|no exit code reported)\)/y
-const NO_VERDICT = /last test run: (?:no verdict \((its exit was masked)\)|(no exit code reported))/y
+const FAILED = /last test run failed \((exit -?\d+|no exit code reported|timed out)\)/y
+const NO_VERDICT = /last test run: (?:no verdict \((its exit was masked|it timed out)\)|(no exit code reported))/y
 const WEB = /(\d+) web/y
 
 /** A JSON string's text; throws where it is none. */

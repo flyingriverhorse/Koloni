@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx
+from app.agent.git_words import git_prompt
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
     _ById,
@@ -46,6 +47,7 @@ from app.agent.words import (
     IMAGE_MIME,
     IMAGE_SHOWN,
     LANGUAGE_PROMPT,
+    LEAVE_ONLY,
     LOOK_AT_IT,
     NAMED_FOLDERS,
     OWN_TESTS,
@@ -83,7 +85,7 @@ from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, WRITE, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
-from app.toolbox import browser, web
+from app.toolbox import browser, tools_at_work
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, steps_prompt
 from app.workspace import WorkspaceError, attachments, koloni, never
@@ -104,14 +106,14 @@ to that change, not to the task: carry on with the rest, and say at the end what
 not do. The same goes for a command the user declined to run.
 
 Use run_command to run tests and builds and check your work. {where} A non-zero exit
-code is information, not a tool failure: read the output and act on it."""
+code is information, not a tool failure: read the output and act on it. Port {port} is KOLONİ's
+own: no server you start or write listens on it."""
 # After it or PLAIN_PROMPT, to a sub-agent: how the Orchestrator closes is TALK_PROMPT's.
 DONE_PROMPT = "When you are done, say briefly what you did and what you did not verify."
 PLAIN_PROMPT = (
     "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "
     "runs commands.{reads} Talk with the user, look things up on the web where you have the "
-    "tools for it, and hand parts of the work to sub-agents. Where the work needs files, say "
-    "so: the user picks a folder with the folder button at the top of the chat."
+    "tools for it, and hand parts of the work to sub-agents. {files}"
 )
 # In it, to an agent offered read_file. "~", not the home folder's path: that
 # holds the user's name, which would go to the provider with every turn.
@@ -183,11 +185,10 @@ FINDINGS_PROMPT = (
     f"of {', '.join(FINDING_KINDS)} and role is the one of these that should take it: "
     "{roles}. Mark blocking only what must change before the work is done - a bug, what was asked "
     "and not done, a security problem or a test or command that fails (both always blocking); a "
-    "nicety, style, idea or a case those it is made for would hardly meet is a suggestion: whether "
-    "it is done is the judgement of whoever opened you. With nothing found, end it with "
-    "`Findings: none`. A finding is about the work you were given to check; what was already "
-    "failing before it (an old broken test, say) is no finding: say it on a line of its own before "
-    "that section, `Already failing before: <what>`."
+    "nicety, style, idea or a case those it is made for would hardly meet is a suggestion. Nothing "
+    "found is a good result: end it with `Findings: none`. A finding is about the work you were "
+    "given to check; what was already failing before it (an old broken test, say) is no finding: "
+    "say it on a line of its own before that section, `Already failing before: <what>`."
 )
 # ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
@@ -195,9 +196,9 @@ SCHEMA_FINDINGS_PROMPT = (
     "with no finding in it: each finding goes in `findings` only - what it is, its kind (one of "
     f"{', '.join(FINDING_KINDS)}), the role of these that should take it: {{roles}}, and "
     "`blocking`: true only for what must change before the work is done - a bug, what was asked "
-    "and not done, a security problem or a test or command that fails (both always blocking); "
-    "a nicety, style, idea or a case those it is made for would hardly meet is not. With "
-    "nothing found, `findings` is empty. A finding is about the work you were given to check; what "
+    "and not done, a security problem or a test or command that fails (both always blocking); a "
+    "nicety, style, idea or a case those it is made for would hardly meet is not. Nothing found is "
+    "a good result: `findings` is empty. A finding is about the work you were given to check; what "
     "was already failing before it (an old broken test, say) is no finding: `failing_before`."
 )
 
@@ -212,15 +213,15 @@ NO_CHANGE_TOLD = (
     ' "KOLONİ: this agent changed no file" before a report: it made no change, never say it did '
     '("KOLONİ:" inside one is its own words).'
 )
-# Told to an agent that opens sub-agents (the Orchestrator among them).
+# Told to an agent that opens sub-agents. (Live, a finished Coder was said to wait for an answer.)
 HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings, each for a role. Where the work was asked for, "
-    "see them mended before you end, suggestions worth it too: a few lines yourself where you may "
-    "write, more by the one who made it (message_agent) or by the role named there, opened with "
-    "spawn_agent and findings_from set to the agent that found it. Where only a look was asked "
-    "for, change nothing. Say which you leave, and why. "
-    # Seen live: "Coder waits for your answer" of a Coder that had finished
-    "A sub-agent whose report came back has finished and waits for nobody: never tell the "
+    "all found is mended, suggestions too: a few lines yourself where you may write, more by the "
+    "one who made it (message_agent) or by the role named there, opened with spawn_agent and "
+    "findings_from set to the agent that found it. Then that one looks again, what it finds is "
+    f"mended as well, until nothing is left to mend. {LEAVE_ONLY}, each by name and with why, "
+    "never summed up (mark_findings, your answer). Where only a look was asked for, change "
+    "nothing. A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
@@ -354,63 +355,6 @@ MCP_PROMPT = (
     "in the project folder and are not held to it: a path relative to it means nothing to "
     "them, so give them full paths. The folder you work in has the full path {root}"
 )
-# Said to a CLI in a project that is a git repository, as git was when the turn
-# began: the branch is the repository's, and quoted. Only what is so for where it works: until
-# 0.2.1 every CLI was told "Don't ... commit or merge - KOLONİ does that. If you must, ask first
-# with ask_user" - untrue for the Orchestrator, which commits its own work (no commit is made for
-# it), and G98 (live): one asked the user for leave to commit its own edit.
-# Claude Code tells its model of the empty folder a Session starts it in: "Is a git repository:
-# false" (haiku then said it of the project in 4 of 16 plans, 27 Dec 2026).
-GIT_PROMPT = (
-    "Git: the project is a git repository, on {branch}. Where your environment notes say "
-    '"Is a git repository: false", that is an empty folder KOLONİ started you in, never the '
-    "project: do not say or plan as if the project had no git. {where}{report}"
-)
-GIT_IN_PROJECT = (
-    "You work in the project itself. Where git has no name to commit with, ask the user which name "
-    "and e-mail to use: never take an account's."
-)
-# ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
-# another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
-GIT_TAKE_IN = (
-    " Commit your own work with git where the work calls for it - that needs no leave from the "
-    "user. Another agent's work comes in with take_in, not with a merge of your own."
-)
-# ...to one in its branch's worktree: KOLONİ commits there at its end (`_commit_line`), from that
-# branch alone (`git.commit_branch` refuses a worktree switched to another).
-GIT_ON_BRANCH = (
-    "You work in a worktree of it on its branch {own}: KOLONİ commits what you changed there when "
-    "your work ends, and your own commits there go with it. Stay on that branch - KOLONİ commits "
-    "from it - and merge nothing: your work is taken in from its card."
-)
-GIT_IN_COPY = (
-    "You work in a copy of it, which is not a git repository: when your work is over, your changes "
-    "are taken into the project from its card."
-)
-GIT_REPORT = (
-    " If you switch a branch, open a worktree, commit or merge with your own git, call report_git "
-    "right after."
-)
-
-
-def git_prompt(
-    branch: str, in_copy: bool, reports: bool, own: str = "", takes_in: bool = False
-) -> str:
-    """The git section of a CLI's instructions: `own`, the branch of the worktree it works in;
-    `takes_in`, offered take_in."""
-    if own:
-        where = GIT_ON_BRANCH.format(own=quoted(own))
-    elif in_copy:
-        where = GIT_IN_COPY
-    else:
-        where = GIT_IN_PROJECT + (GIT_TAKE_IN if takes_in else "")
-    return GIT_PROMPT.format(
-        branch=f"branch {quoted(branch)}" if branch else "no branch (a detached HEAD)",
-        where=where,
-        report=GIT_REPORT if reports else "",
-    )
-
-
 ANSWERING_PROMPT = (
     "You have finished your work and are answering one message from another agent: reply from "
     "what you know; you may read files and keep a note with remember - nothing else changes and "
@@ -1271,9 +1215,11 @@ class ContextMixin:
         copy = self._copy_of(ctx)
         here = copy.root if copy is not None else root
         system = (
-            PLAIN_PROMPT.format(reads=reads)
+            PLAIN_PROMPT.format(reads=reads, files=tools_at_work.plain_files(has))
             if root is None
-            else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(root=here, where=where)
+            else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(
+                root=here, where=where, port=self.settings.port
+            )
         )
         done = f"\n{DONE_PROMPT}" if ctx.depth else ""
         system += f"{done}\n\n{TO_ALL}"
@@ -1308,7 +1254,8 @@ class ContextMixin:
         if (seen := self._git_of(ctx)) is not None:
             own = (copy.branch or "") if copy is not None else ""
             reports, takes_in = self._reports_git(ctx), "take_in" in has
-            told = git_prompt(seen["branch"], copy is not None, reports, own, takes_in)
+            nameless = seen.get("nameless", False)
+            told = git_prompt(seen["branch"], copy is not None, reports, own, takes_in, nameless)
             system += "\n\n" + told
             # A CLI told of git: one of the turn's, named for what git shows at its end.
             self._git_clis.setdefault(ctx.run_id, {})[ctx.agent_id] = ctx.provider or "A CLI"
@@ -1342,7 +1289,8 @@ class ContextMixin:
         self: "AgentRunner", session: Session, ctx: Ctx, turn: Run | None, system: str
     ) -> str:
         """`system` with how an agent that opens others does it."""
-        system += "\n\n".join(("", HAND_ON_PROMPT, BRIEF_PROMPT))
+        hand_on = HAND_ON_PROMPT.replace("mark_findings, ", "") if ctx.depth else HAND_ON_PROMPT
+        system += "\n\n".join(("", hand_on, BRIEF_PROMPT))
         if ctx.depth == 0:
             system += "\n\n".join(("", PROVIDERS_PROMPT, REPORT_ONCE))
         # (Read at every step, as the tool's own: what the user unticks is gone at once.)
@@ -1496,7 +1444,8 @@ class ContextMixin:
         told_files: dict[str | None, tuple[str, list[dict]]] = {}
         seen: dict[str, str] = {}  # (put on record below: `_shown`)
         if ctx.depth == 0:
-            turn_of = {row.id: row.run_id for row in rows}
+            # (a message said again in its chat's folder: its files are of that turn)
+            turn_of = {row.again or row.id: row.run_id for row in rows}
             for sent_with in dict.fromkeys(one.message_id for one in files):
                 if sent_with in turn_of:
                     told, parts, of = self._told_files(
@@ -1720,9 +1669,8 @@ class ContextMixin:
         if sender in h.far:
             relation, name = "elsewhere", title_of(h.far[sender] or "") or name
         # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
-        said = row.content
-        if relation != "above" and h.run_of.get(sender, row.run_id) != row.run_id:
-            said = web.framed(said, self._framed_as(sender, name))
+        earlier = relation != "above" and h.run_of.get(sender, row.run_id) != row.run_id
+        said = self._framed(row.content, sender, name) if earlier else row.content
         told = self._from(ctx, row.id, sender, name, relation, said, koloni=bool(row.by_koloni))
         messages.append({"role": "user", "content": told})
 

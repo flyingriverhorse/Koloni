@@ -1015,19 +1015,6 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- 0.1.12, Candidates and Evolve from the chat (docs/use/candidates.md) -------------------------------------------------
-test.describe('Candidates from the chat (0.1.12)', () => {
-  test('the / menu offers candidates and evolve', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 766 }) // (the menu is half as high: it ends under a whole row)
-    await openFreshConversation(page, { leadWrites: false, root: (await shop(page)).root })
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await page.getByLabel('Message', { exact: true }).fill('/')
-    await expect(chat.getByRole('option', { name: /^\/candidates/ })).toBeVisible()
-    await expect(chat.getByRole('option', { name: /^\/evolve/ })).toBeVisible()
-    await cropped(page, 'candidates-chat', [chat.getByRole('listbox'), chat.locator('.composer')])
-  })
-})
-
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
   // (0.2.0, as 92: the Coder goes on after the answer, on a git branch of its own)
   const id = await openChat(page)
@@ -1060,7 +1047,7 @@ const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat', exact: t
 const mergeCards = (page: Page) =>
   chatOf(page)
     .locator('.cmd-approval')
-    .filter({ hasText: /Merge koloni\// })
+    .filter({ hasText: /into your folder\?/ })
 
 test('the permission level’s menu', async ({ page }) => {
   await openChat(page)
@@ -1113,7 +1100,7 @@ test('a first piece of work: the README’s card, its diff open', async ({ page 
       'It waits on its card for you to look at.',
     )
     const card = mergeCards(page)
-    await card.locator('summary', { hasText: 'README.md' }).click()
+    await card.getByRole('button', { name: 'Look at it' }).click()
     await expect(card.getByText('python shop.py')).toBeVisible()
     await page.getByRole('tab', { name: 'Canvas', exact: true }).click()
     await card.evaluate(el => el.scrollIntoView({ block: 'end' }))
@@ -1164,6 +1151,7 @@ test('a branch’s card', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1300 })
     await say(page, 'Add discount codes to the cart, with a test. I want to look first.', 'The work waits on its card.')
     const card = mergeCards(page)
+    await card.getByRole('button', { name: 'Look at it' }).click()
     await card.locator('summary', { hasText: 'test_cart.py' }).click()
     await expect(card.getByText('test_a_discount_code')).toBeVisible()
     await picture(card, 'branch-card')
@@ -1172,26 +1160,24 @@ test('a branch’s card', async ({ page }) => {
   }
 })
 
-test('the candidates of one round, with KOLONİ’s order', async ({ page }) => {
+test('the ways of one round, with KOLONİ’s facts', async ({ page }) => {
   test.setTimeout(120_000)
   const own = await newShop(page.request)
   try {
-    const measured = { measure_command: 'python measure.py' }
-    expect((await page.request.patch(`/api/projects/${own.id}`, { headers: OWN, data: measured })).ok()).toBe(true)
     const id = await openFreshConversation(page, { root: own.root })
     await setProject(page, { spawn_max_parallel: 3 }, own.root)
     await page.setViewportSize({ width: 1280, height: 1000 })
     const box = page.getByLabel('Message', { exact: true })
-    await box.fill('/candidates 3 make the search faster')
+    await box.fill('/best 3 make the search faster')
     await box.press('Enter')
     await expect(chatOf(page).getByText('I took in Coder 2’s')).toBeVisible({ timeout: 90_000 })
     await nameChat(page, id, 'Make the search faster')
     await expect(mergeCards(page)).toHaveCount(2)
     await settled(page)
-    const order = chatOf(page).getByText(/^KOLONİ.s order of the 3 candidates/)
+    const order = chatOf(page).getByText(/^Best way: round 1, three ways tried/)
     await expect(order).toBeVisible()
     // (One card at a time stands over the message box, "1 of 2".)
-    await cropped(page, 'candidates-order', [chatOf(page)], 0)
+    await cropped(page, 'best-way-chat', [chatOf(page)], 0)
   } finally {
     await own.drop()
   }

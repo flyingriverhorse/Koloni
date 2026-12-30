@@ -14,8 +14,10 @@ from app.agent.ctx import Ctx
 from app.llm.model_agy import REACH_KOLONI
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 from tests.keyed import OWN
+from tests.test_chat_flow import begin, text
 from tests.test_claude_native import claude_app, start  # noqa: F401  (a fixture)
 from tests.test_keep_running import SERVER, snap, until
+from tests.test_spawn import call, step
 
 THREE = {"start_server", "command_output", "stop_command"}
 
@@ -60,6 +62,27 @@ def test_a_server_a_native_cli_starts_outlives_its_answer_and_is_yours_to_stop(
         for row in done["commands"]:
             client.post(f"/api/commands/{row['id']}/stop", headers=OWN)
     until(lambda: {c["status"] for c in snap(client, cid)["commands"]} == {"killed"}, 30)
+
+
+def test_who_runs_commands_is_told_kolonis_own_port(
+    claude_app,  # noqa: F811
+    make_client,
+    wait_run,
+    project_dir,
+):
+    """Live, 30 Dec 2026: a Native agent put the server of the app it wrote on port 8790."""
+    client, provider, _ = claude_app([{"say": "Done."}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    wait_run(client, cid, run_id, timeout=60)
+    assert "Port 8790 is KOLON" in claude_app.record()["stdin"]
+    # (the port it runs on, and the same at each step: the prompt cache)
+    client, model = make_client([step(call("list_dir", {"path": "."})), text("done")])
+    runner = client.app.state.runner
+    runner.settings = replace(runner.settings, port=9123)
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    first, second = (one[0]["content"] for one in model.calls[:2])
+    assert first == second and "Port 9123 is KOLONİ's\nown: no server" in first
 
 
 def test_a_fourth_is_refused(claude_app, wait_run, project_dir):  # noqa: F811

@@ -41,10 +41,11 @@ such as a translator that knows your words, press [**New role**](#a-new-role). T
 What you can see on the screen, be it only a page or two, is for a Tester: the Orchestrator is told to have it tried
 from start to end, as the person it is made for would. A Reviewer reads any other big change. A small edit needs
 neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
-does it itself, or tells you that it was not checked. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
-nothing is wrong that the people it is made for, or someone misusing it, could meet. An unlikely case is left, and named
-in the answer or on the To-do list. A later look keeps to what was mended: what it finds new beside what you asked for is
-named the same way. What is only a matter of taste may stay. All this takes longer: say so where you want it quick.
+does it itself, or tells you that it was not checked. The Orchestrator is told to have everything a Tester or Reviewer finds mended, suggestions too, and to
+have it looked at again by the one who found it, until nothing is left to mend. A later look keeps to what was mended and what that
+touched. Only a matter of taste, what goes beyond what you asked for, or what is yours to decide is left: the answer says which and why, and the chat says it
+[beside the finding](../use/chat-and-canvas.md#what-an-agent-found). Where you asked only for a look, nothing is changed. All this takes
+longer: say so where you want it quick.
 
 A role of your own that already had the name of a new one of KOLONİ's keeps it. KOLONİ's is then not added until you give
 yours another name. Where both were there before, KOLONİ's has "(built-in)" after its name.
@@ -159,7 +160,7 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
 - **A role with Run commands** can reach the web by a command, on every model. Switch the web off on the [Tools
   page](../tools/built-in.md#the-switches) to have such a command refused.
 - **While the Orchestrator plans** it has no web tools, on a CLI run Native either. Only where you asked for [several
-  plans](../use/candidates.md#with-plan-first-on-the-candidates-write-plans) does a CLI run Native keep its own.
+  plans](../use/best-way.md#with-plan-first-on-the-ways-are-plans) does a CLI run Native keep its own.
 - **Codex** leaves its connected apps off too where the role has not both, the search and a tile that opens pages. That it leaves
   its search and its apps off is not measured for Native.
 - **An agy provider saved to only read** does not ask KOLONİ about its own tools: there the web tiles take nothing from it.
@@ -180,8 +181,9 @@ On **Overview** each question about the model is one line with its answer. Click
 **Try first** lists up to 5 models that are tried before that choice. The Orchestrator itself has no **Orchestrator**
 choice.
 
-An agent runs only on a model you allowed for agents ([Agents may use](../models/tiers.md#agents-may-use)). Where none
-is left for it, it does not open, and the Orchestrator is told what you can do.
+An agent runs only on a model you allowed for agents ([Agents may use](../models/tiers.md#agents-may-use)). Where the
+chat's own model is not allowed and nothing else is named, the agent runs on an allowed model of the same provider. Where
+none is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ??? note "What this limit does not cover"
     A role run inside a CLI by the CLI itself on a model your list does not name, a CLI's web search or page read, and a

@@ -678,18 +678,40 @@ def would_run(
         # which the user had closed to agents. Never: it is not opened, and says why.
         # shortcut: no move onto another provider open to agents here (it may be paid per
         # token, which `_paid_for` does not ask about); add one, asked, if a refusal is felt.
+        entry = by_entry.get(would.provider.id)
+        if entry is not None and entry.models:
+            # (The provider has others open: no model is named, so the gate takes one of them,
+            # `for_agent`. Seen live: the user opened one in the middle of an answer, whose tools
+            # had no field to pick it with.)
+            if moved:
+                would = replace(would, moved=f"{moved}, closed to agents: one that is open")
+            return replace(would, model_id=None, cannot_open=cannot)
         shown = shown_name(would.provider.name)
         said = CLOSED_TO_AGENTS.format(
             role=shown_name(role.name),
             what=(
-                f"no model of {shown} is"
-                if would.provider.id not in by_entry
-                else f"{shown}'s {would.model_id} is not"
+                f"no model of {shown} is" if entry is None else f"{shown}'s {would.model_id} is not"
             ),
         )
         # (An agent that picks may still pick one that is open: it is told so, the user not.)
         refused = ClosedToAgents(said, said + (PICK_AN_OPEN_ONE if would.pick_from else ""))
     return replace(would, refused=refused, cannot_open=cannot)
+
+
+def plans_itself(session: Session, would: Would, tier: str) -> bool:
+    """Whether the model the chat runs on (`would`) writes its plan itself: the user gave it this
+    `tier`, and it can be had now. As their pick for the chat, also where agents may not use it, or
+    past the share of its plan from which picks step down; not held back, refused, past a limit or
+    down."""
+    one, model = would.provider, would.model_id
+    if tier_of(one, model) != tier or would.refused or would.cannot_open:
+        return False
+    return not (
+        over_limit(session, one)
+        or used_up(one.name, plan_known(session, one), model)
+        or one.id in down_now(session)
+        or any(entry.provider_id == one.id for entry in would.spent)
+    )
 
 
 def on_list(provider: Provider, model: str | None) -> bool:
@@ -861,9 +883,19 @@ def settled(
     return provider, first, f"{entry.name}'s {tier} model was taken: {first}."
 
 
+# (the line ends json leaves as they are)
+_LINE_ENDS = {ord(one): f"\\u{ord(one):04x}" for one in "\x85\u2028\u2029"}
+
+
 def quoted(text: str) -> str:
-    """The user's words as data: in quotes, so they cannot pass for KOLONİ's own."""
-    return json.dumps(text, ensure_ascii=False)
+    """The user's words as data: in quotes and on one line, so they cannot pass for KOLONİ's own."""
+    return json.dumps(text, ensure_ascii=False).translate(_LINE_ENDS)
+
+
+def quoted_in_chat(text: str) -> str:
+    """`quoted()` for a line of KOLONİ's in the chat, which is plain text: no backslash of JSON's
+    is added - a quote mark of the text is `'`, so that it still cannot end KOLONİ's own."""
+    return quoted(text.replace('"', "'")).replace("\\\\", "\\")
 
 
 # Of what `models.md` says of a model: beside the user's notes, never in their place.

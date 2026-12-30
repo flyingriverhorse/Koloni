@@ -2334,8 +2334,9 @@ export interface paths {
         put?: never;
         /**
          * Undo
-         * @description Take work put in with no commit back out: every file as it was before, only where each is
-         *     still as it was put in; else 409, naming the one that is not.
+         * @description Take work back out of the folder. Put in with no commit: every file as it was before, only
+         *     where each is still as it was put in. Committed: by a commit that reverts that one. Else 409,
+         *     saying why, nothing changed.
          */
         post: operations["undo_api_merges__merge_id__undo_post"];
         delete?: never;
@@ -2818,8 +2819,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Project
-         * @description Change a project's settings - the command that scores an agent's work, its secret
-         *     variables, its folders. Every field is the user's to
+         * @description Change a project's settings - its secret variables, its folders. Every field is the user's to
          *     say, from the app's own page: not a command's that an agent runs against the app's address. On
          *     the event loop, as everything that reaches the runner is.
          */
@@ -4772,9 +4772,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Plan
-         * @description The plan, as it was or as the user edited it, is approved: it is kept as a document of the
-         *     project (`plan_document`), and the work starts in a new turn of the same topic that carries
-         *     it, with the conversation's own model and tools.
+         * @description The plan, as it was or as the user edited it, is approved (`approved`).
          */
         post: operations["approve_plan_api_runs__run_id__plan_approve_post"];
         delete?: never;
@@ -5959,6 +5957,16 @@ export interface components {
             refused?: ("changed" | "not_sound") | null;
         };
         /**
+         * BestWish
+         * @description The user's wish for the best way (`/best`): the Orchestrator picks the role
+         *     and the models, and how many unless `most` - the user's own number, never changed by it.
+         *     Unknown fields are refused.
+         */
+        BestWish: {
+            /** Most */
+            most?: number | null;
+        };
+        /**
          * BoardAgent
          * @description An agent whose work is going on, as the project's board shows it.
          */
@@ -6137,21 +6145,6 @@ export interface components {
             on: boolean;
         };
         /**
-         * CandidatesWish
-         * @description The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
-         *     and the models, and how many unless `most` - the user's own number, never changed by it.
-         *     Unknown fields are refused.
-         */
-        CandidatesWish: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "candidates" | "evolve";
-            /** Most */
-            most?: number | null;
-        };
-        /**
          * CatalogueFillIn
          * @description A provider not added yet, as the form has it so far.
          */
@@ -6276,6 +6269,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Findings */
+            findings?: components["schemas"]["FindingOut"][] | null;
             /** From Agent Id */
             from_agent_id: string;
             /** Id */
@@ -7207,11 +7202,15 @@ export interface components {
          * @description One line of a report's Findings section, for the role that should take it.
          */
         FindingOut: {
+            /** Became */
+            became?: ("mended" | "left") | null;
             /**
              * Blocking
              * @default true
              */
             blocking: boolean;
+            /** By */
+            by?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -7221,6 +7220,8 @@ export interface components {
             role: string | null;
             /** What */
             what: string;
+            /** Why */
+            why?: string | null;
         };
         /** FirstStepsOut */
         FirstStepsOut: {
@@ -8711,6 +8712,19 @@ export interface components {
             unusable: string | null;
         };
         /**
+         * MeasuredOut
+         * @description One thing measured of a way: its name, and the last line its command printed on the project
+         *     before this round and on the way's branch - as it is, masked and cut; None: not measured.
+         */
+        MeasuredOut: {
+            /** Before */
+            before?: string | null;
+            /** Now */
+            now?: string | null;
+            /** What */
+            what: string;
+        };
+        /**
          * MemoryConnection
          * @description Another sentence in effect that shares something with one (`learned.connected`): they rest on
          *     the same file, were learned in the same chat, or were checked with the same test command.
@@ -8939,7 +8953,7 @@ export interface components {
         };
         /**
          * MemoryWay
-         * @description One way candidates tried a job, as KOLONİ measured it (`chat_candidates._ways`): under the
+         * @description One way a job was tried, as KOLONİ saw it (`best_way._ways`): under the
          *     sentence the Orchestrator kept of them, and none of it in the model's words.
          */
         MemoryWay: {
@@ -8949,14 +8963,13 @@ export interface components {
             change: string | null;
             /** Name */
             name: string;
-            /** Place */
-            place: number | null;
             /** Round */
             round: number;
-            /** Score */
-            score: number | null;
-            /** Tied */
-            tied: boolean;
+            /**
+             * Values
+             * @default []
+             */
+            values: string[];
             /** Why */
             why: string | null;
         };
@@ -8973,15 +8986,23 @@ export interface components {
          *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
          *     said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
          *     changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
-         *     `taken_out`: that they were in so, and Undo took them out.
+         *     `taken_out`: that they were in so, and Undo took them out. `cut_short`: how its agent did not
+         *     finish - "by_user" stopped by the user, "cut_off" as KOLONİ closed or died, "unfinished"
+         *     otherwise; left out where it finished. `made_ignored`: what it made that git ignores, the first
+         *     of them by name ("?": git did not say) - it goes with its worktree. `only_ignored`: it made
+         *     nothing else, so nothing can be put in (the note, which says that, is left out).
          */
         MergeBranchOut: {
             /** Conflicts */
             conflicts?: string[];
+            /** Cut Short */
+            cut_short?: ("by_user" | "cut_off" | "unfinished") | null;
             /** Dirty */
             dirty?: string[];
             /** Into */
             into?: string | null;
+            /** Made Ignored */
+            made_ignored?: string[];
             /** Name */
             name: string;
             /** Not Taken */
@@ -8990,6 +9011,8 @@ export interface components {
             note?: string | null;
             /** On Top */
             on_top?: string | null;
+            /** Only Ignored */
+            only_ignored?: boolean | null;
             /** Pr Offered */
             pr_offered?: boolean | null;
             /** Started */
@@ -9028,9 +9051,9 @@ export interface components {
          *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
-         *     into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`).
+         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's "offered" reads as
+         *     "not_offered" (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): put into the folder with no commit; its
+         *     card offers Undo (`POST /api/merges/{id}/undo`). `undone`: so was a commit, by its revert.
          */
         MergeCommitOut: {
             /** Asks */
@@ -9054,6 +9077,8 @@ export interface components {
              * @enum {string}
              */
             state: "offered" | "committed" | "not_offered" | "pull_request" | "put_in";
+            /** Undone */
+            undone?: boolean | null;
             /** Url */
             url?: string | null;
         };
@@ -9130,17 +9155,18 @@ export interface components {
          * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
          *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
          *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-         *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-         *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
-         *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
-         *     of its discard, the folder it kept on disk - one holding what git does not. `tried`: the work
-         *     of a candidate.
+         *     No word on tests and no reason: a development build's stored `tests` / `although` / `moved` are
+         *     not read. Which way it went is the card's status and commit (0.2.1: take_in also sends a pull
+         *     request or discards); `left`: of its discard, the folder it kept on disk - one holding what git
+         *     does not. `tried`: the work of a way. `run`: the answer that decided it.
          */
         MergeTakenOut: {
             /** By */
             by?: "orchestrator" | null;
             /** Left */
             left?: string | null;
+            /** Run */
+            run?: string | null;
             /** Said */
             said?: string | null;
             tried?: components["schemas"]["TriedOut"] | null;
@@ -9154,7 +9180,7 @@ export interface components {
          * MessageIn
          * @description A message the user sends to a chat: its `content` (empty only with attachments) and,
          *     optionally, a spoken answer, the topic it goes on in, attachments, whether to send it
-         *     into the turn at work (`now`), and the user's wish for candidates (`candidates`).
+         *     into the turn at work (`now`), and the user's wish for the best way (`best`).
          */
         MessageIn: {
             /**
@@ -9162,12 +9188,12 @@ export interface components {
              * @default []
              */
             attachments: string[];
+            best?: components["schemas"]["BestWish"] | null;
             /**
              * By Voice
              * @default false
              */
             by_voice: boolean;
-            candidates?: components["schemas"]["CandidatesWish"] | null;
             /** Content */
             content: string;
             /**
@@ -9205,6 +9231,8 @@ export interface components {
          * @description One message of a chat as the API gives it; `role` says whose it is.
          */
         MessageOut: {
+            /** Again */
+            again?: string | null;
             /** Agent Id */
             agent_id: string | null;
             /** Board Post Id */
@@ -9259,6 +9287,19 @@ export interface components {
              * @enum {string}
              */
             status: "streaming" | "complete";
+        };
+        /**
+         * MissOut
+         * @description One thing looked for that does not hold in a way, as the Orchestrator judged: its number,
+         *     what it is, and why in its own words (model text, never markup).
+         */
+        MissOut: {
+            /** Number */
+            number: number;
+            /** What */
+            what: string;
+            /** Why */
+            why?: string | null;
         };
         /**
          * ModelFactsOut
@@ -9796,6 +9837,8 @@ export interface components {
         };
         /** PlanOut */
         PlanOut: {
+            /** Changed */
+            changed?: boolean | null;
             /** Design */
             design?: boolean | null;
             /** Model Id */
@@ -10057,8 +10100,6 @@ export interface components {
             id: string;
             /** @description What the folder's `.koloni/` holds, read now. */
             readonly koloni: components["schemas"]["KoloniOut"];
-            /** Measure Command */
-            measure_command: string | null;
             /** Memory Links */
             memory_links: string[];
             /** Name */
@@ -10102,8 +10143,6 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Measure Command */
-            measure_command?: string | null;
             /** Memory Links */
             memory_links?: string[] | null;
             /** Pass Env */
@@ -11730,10 +11769,17 @@ export interface components {
         };
         /**
          * TriedOut
-         * @description One way of the user's /candidates or /evolve, as KOLONİ measured it: the score its measure
-         *     command printed (None: none), and its round of how many there may be.
+         * @description One way of the user's /best: what KOLONİ measured of it ([]: nothing is measured), and its
+         *     round of how many there may be. The rest is the Orchestrator's own word, never KOLONİ's measure:
+         *     `why` it took this one in - masked, on one line, cut: model text, never markup -, how many
+         *     things it looked for as it chose, and which of them this way misses ([]: all hold; None: it did
+         *     not say).
          */
         TriedOut: {
+            /** Looked For */
+            looked_for?: number | null;
+            /** Misses */
+            misses?: components["schemas"]["MissOut"][] | null;
             /**
              * Round
              * @default 1
@@ -11744,8 +11790,13 @@ export interface components {
              * @default 1
              */
             rounds: number;
-            /** Score */
-            score?: number | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: components["schemas"]["MeasuredOut"][];
+            /** Why */
+            why?: string | null;
         };
         /**
          * TryIn

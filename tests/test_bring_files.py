@@ -26,7 +26,7 @@ from app.agent.bring_mixin import (
 )
 from app.agent.merge import _as_branch, _kept_branch
 from app.agent.take_in_mixin import waiting_branch
-from app.agent.take_in_texts import OWN_ENV
+from app.agent.take_in_texts import GIT_IGNORES, ONLY_IGNORED, OWN_ENV
 from app.db.models import Agent, FileChange
 from app.llm import raw
 from app.toolbox.tools import PlannedChange, ToolError
@@ -834,12 +834,177 @@ def test_an_env_the_agent_wrote_to_run_the_app_holds_no_take_in(make_client, wai
     assert "only-a-test-key" not in git(shop, "log", "-p", "--all")
 
 
+def test_a_file_the_branchs_own_new_rule_ignores_holds_no_take_in(make_client, wait_run, shop):
+    """Seen live (29 Dec 2026): "git add failed", and the whole work was left to the user's click."""
+    ignore = ".env\nlocal.json\nmore/\ngizli/\n.env.test\n"
+    coder = [
+        does("write_file", {"path": "gizli/anahtar.txt", "content": "only-a-test-key\n"}, "w"),
+        does("write_file", {"path": ".env.test", "content": "A=only-a-test-key\n"}, "e"),
+        does("read_file", {"path": ".gitignore"}, "r"),
+        does("write_file", {"path": ".gitignore", "content": ignore}, "i"),
+        step(edit("two", "TWO-agent")),
+        text("Done."),
+    ]
+    lead = [opens(), take(id="t"), text("done")]
+    client, cid, _run_id = ran(make_client, wait_run, shop, coder, lead=lead)
+    said = result_of(model_of(client), "t")
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied", said
+    assert [one["path"] for one in merge["files"]] == [".gitignore", "lines.txt"]
+    told = GIT_IGNORES.format(files=".env.test, gizli/")
+    assert told in result_of(model_of(client), "s")
+    assert (shop / ".gitignore").read_text(encoding="utf-8") == ignore
+    assert "TWO-agent" in (shop / "lines.txt").read_text(encoding="utf-8")
+    assert not (shop / "gizli").exists()
+    assert "only-a-test-key" not in git(shop, "log", "-p", "--all")
+
+
+def test_a_file_its_agent_took_out_of_git_under_its_own_new_rule_goes_out_of_the_project(
+    make_client, wait_run, shop
+):
+    """A review's: `git rm` and a rule over its folder - the rule alone came in, unsaid."""
+    (shop / "conf").mkdir()
+    (shop / "conf/db.json").write_text("{}\n", encoding="utf-8")
+    git(shop, "add", "conf")
+    git(shop, "commit", "-qm", "conf")
+    ignore = ".env\nlocal.json\nmore/\nconf/\n"
+    coder = [
+        does("run_command", {"command": "git rm -q conf/db.json"}, "g"),
+        does("read_file", {"path": ".gitignore"}, "r"),
+        does("write_file", {"path": ".gitignore", "content": ignore}, "i"),
+        text("Done."),
+    ]
+    lead = [opens(), take(id="t"), text("done")]
+    client, cid, _run_id = ran(make_client, wait_run, shop, coder, lead=lead)
+    said = result_of(model_of(client), "t")
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied", said
+    assert [one["path"] for one in merge["files"]] == [".gitignore", "conf/db.json"]
+    assert "conf" not in result_of(model_of(client), "s").partition("Not taken in")[2]
+    assert git(shop, "ls-files", "conf") == "" and not (shop / "conf/db.json").exists()
+
+
+def makes(files, id="m"):
+    """A command of the agent's that writes these files, as a build or a training does."""
+    code = (
+        "import pathlib as p; [(p.Path(f).parent.mkdir(parents=True, exist_ok=True), "
+        f"p.Path(f).write_text('x')) for f in {files}]"
+    )
+    return does("run_command", {"command": f'python -c "{code}"'}, id)
+
+
+def rules(shop, *more):
+    (shop / ".gitignore").write_text("\n".join([".env", *more, ""]), encoding="utf-8")
+    git(shop, "commit", "-qam", "rules")
+
+
+def test_what_git_ignores_of_an_agents_work_is_named_by_its_folder(make_client, wait_run, shop):
+    """A review's: 19,000 files of `.next/` pushed the trained model out of the list, and all their
+    names went on the card; `dist/` went unsaid."""
+    rules(shop, ".next/", "dist/", "models/", "__pycache__/", "net", "net.bin")
+    made = [f".next/{n}.js" for n in range(40)] + ["net", "net.bin"]  # (one the other's beginning)
+    made += ["dist/app.whl", "models/m.pt", "__pycache__/x.pyc", "sub/__pycache__/y.pyc"]
+    coder = [makes(made), step(edit("two", "TWO-agent")), text("Done.")]
+    client, cid, run_id = ran(make_client, wait_run, shop, coder)
+    told = GIT_IGNORES.format(files=".next/, dist/, models/, net, net.bin")
+    assert told in result_of(model_of(client), "s")
+    assert waiting_card(client, run_id).branch["ignored"] == told
+    # (the card: their names, the sentence its own; its worktree, to copy them from)
+    (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert card["branch"]["made_ignored"] == [".next/", "dist/", "models/", "net", "net.bin"]
+    assert "only_ignored" not in card["branch"] and (Path(card["kept_in"]) / "models").is_dir()
+
+
+@pytest.mark.parametrize("made", ["models/m.pt", "dist/app.whl", "__pycache__/x.pyc"])
+def test_a_worktree_with_nothing_but_what_git_ignores_is_kept(make_client, wait_run, shop, made):
+    """A review's: a trained model went with its worktree, and then it was said to save it."""
+    rules(shop, "dist/", "models/", "__pycache__/")
+    lead = [opens(), take(id="t"), text("done")]  # (taken in unlooked: it stays all the same)
+    client, cid, _run_id = ran(
+        make_client, wait_run, shop, [makes([made]), text("Done.")], lead=lead
+    )
+    said = result_of(model_of(client), "s")
+    root, _record = tree(client)
+    held = client.get(f"/api/conversations/{cid}").json()["merges"]
+    if "pycache" in made:  # (every run makes them)
+        assert not held and not root.exists() and "git ignores" not in said
+        return
+    told = result_of(model_of(client), "t")
+    assert (root / made).exists() and [one["status"] for one in held] == ["kept"], told
+    folder = made.partition("/")[0] + "/"
+    assert ONLY_IGNORED.format(files=folder, folder=root) in said, said
+    # (Its card asks nothing: there is nothing to put in, and a press says so.)
+    assert held[0]["files"] == [] and held[0]["branch"]["note"] is None
+    assert held[0]["branch"]["made_ignored"] == [folder] and held[0]["branch"]["only_ignored"]
+    assert client.post(f"/api/merges/{held[0]['id']}/approve").status_code == 409
+    # (Its discard is the Orchestrator's still, as any card's.)
+    drop = does("take_in", {"agent": "Coder", "way": "discard"}, "d")
+    model_of(client).by_agent["Lead"] += [drop, text("gone")]
+    again(client, cid, "not needed", wait_run)
+    gone = result_of(model_of(client), "d")
+    assert gone.startswith("DISCARDED") and not root.exists(), gone
+
+
+def test_an_agent_that_only_looks_leaves_no_card_for_what_git_ignores(make_client, wait_run, shop):
+    """A Tester's build or test run leaves such files: its report is its work."""
+    rules(shop, "dist/")
+    client, cid, _run_id = ran(make_client, wait_run, shop, [], lead=[text("hello")])
+    by = model_of(client).by_agent
+    by["Tester"] = [makes(["dist/app.whl"]), text("They pass.")]
+    by["Lead"] += [opens(role="Tester"), text("done")]
+    again(client, cid, "test it", wait_run)
+    root, _record = tree(client, "Tester")
+    assert "They pass." in result_of(model_of(client), "s")
+    assert not client.get(f"/api/conversations/{cid}").json()["merges"] and not root.exists()
+
+
+def test_a_file_its_agent_took_out_of_git_alone_stays_in_the_project(make_client, wait_run, shop):
+    """A review's: `git rm --cached` and a rule for it, taken in, deleted the user's own file."""
+    (shop / "cfg.json").write_text("{}\n", encoding="utf-8")
+    git(shop, "add", "cfg.json")
+    git(shop, "commit", "-qm", "cfg")
+    ignore = ".env\nlocal.json\nmore/\ncfg.json\n"
+    coder = [
+        does("run_command", {"command": "git rm -q --cached cfg.json"}, "g"),
+        makes(["cfg.json"]),
+        does("read_file", {"path": ".gitignore"}, "r"),
+        does("write_file", {"path": ".gitignore", "content": ignore}, "i"),
+        text("Done."),
+    ]
+    lead = [opens(), take(id="t"), text("done")]
+    client, cid, _run_id = ran(make_client, wait_run, shop, coder, lead=lead)
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied", result_of(model_of(client), "t")
+    assert [one["path"] for one in merge["files"]] == [".gitignore"]
+    assert (shop / "cfg.json").read_text(encoding="utf-8") == "{}\n"
+
+
+def test_the_worktrees_own_rules_say_what_is_ignored(make_client, wait_run, shop):
+    """A review's: a rule its agent took out still held its file back; and a file it committed,
+    then took out of git and ignored, went unsaid."""
+    coder = [
+        does("write_file", {"path": "k.txt", "content": "k\n"}, "k"),
+        does("run_command", {"command": "git add k.txt"}, "g1"),
+        does("run_command", {"command": "git commit -qm k"}, "g2"),
+        does("run_command", {"command": "git rm -q --cached k.txt"}, "g3"),
+        does("write_file", {"path": "more/card.md", "content": "a card\n"}, "w"),
+        does("read_file", {"path": ".gitignore"}, "r"),
+        does("write_file", {"path": ".gitignore", "content": ".env\nk.txt\n"}, "i"),
+        text("Done."),
+    ]
+    client, _cid, run_id = ran(make_client, wait_run, shop, coder)
+    merge = waiting_card(client, run_id)
+    assert [one["path"] for one in merge.files] == [".gitignore", "more/card.md"]
+    assert GIT_IGNORES.format(files="k.txt") in result_of(model_of(client), "s")
+
+
 @pytest.mark.parametrize("name", [".env", ".npmrc"])
-def test_an_agents_own_env_alone_is_said_and_a_key_file_still_holds(
+def test_an_agents_own_env_alone_is_said_and_no_ignored_file_holds(
     make_client, wait_run, shop, name
 ):
     """The review of the rule above: an agent asked for a line in the user's .env writes just that
-    - its copy went, and nobody heard of it. Another file of keys is held, as before."""
+    - its copy went, and nobody heard of it. Another file of keys git ignores is said as any such
+    file, and holds nothing back (K325): it reaches no branch."""
     (shop / ".gitignore").write_text(".env\n.npmrc\n", encoding="utf-8")
     git(shop, "commit", "-qam", "ignore")
     (shop / ".npmrc").write_text("the user's\n", encoding="utf-8")
@@ -851,3 +1016,6 @@ def test_an_agents_own_env_alone_is_said_and_a_key_file_still_holds(
     held = client.get(f"/api/conversations/{cid}").json()["merges"]
     assert (OWN_ENV.format(files=name) in said) == (name == ".env"), said
     assert bool(held) == (name == ".npmrc"), said
+    assert (GIT_IGNORES.format(files=name) in said) == (name == ".npmrc"), said
+    assert not held or [one["path"] for one in held[0]["files"]] == ["lines.txt"]
+    assert name == ".env" or (shop / name).read_text(encoding="utf-8") == "the user's\n"

@@ -1,3 +1,5 @@
+import { type CrewData, placesOf } from './bestWay'
+import type { Box as Stood } from './chipPlaces'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { CARD_STEP, type Direction, type Layout, blockSize } from './layout'
 import type { GoalData, StepData } from './planMap'
@@ -24,8 +26,9 @@ export const LEAST_ROW = 3
 export const TWO_STEPS = 2 * STEP_W + BESIDE
 /** How far in an agent stands under the one that opened it. */
 const IN = 28
-/** How far a line going back runs outside the boxes: what it says, half on each side of it, stands clear of them. */
-const OUT = 32
+/** How far a line going back runs outside the boxes: what it says (74 px wide at most, half on each side of it) stands
+ *  clear of them. */
+const OUT = 42
 /** From one agent's box under a step to the next (canvas.css `.step-crew`); how far right of them what one found goes back to
  *  another of them, and to a second one (PlanNodes.tsx `Back`). */
 export const CREW = 58
@@ -59,7 +62,9 @@ interface Box {
 /** A corner of a line: along the work, and across it. */
 type Corner = [main: number, cross: number]
 
-export const isMap = (nodes: GraphNode[]) => nodes.some(node => node.kind === 'step')
+/** One that stands in a row of the map: a step, or those opened side by side for one. */
+export const inRow = ({ kind }: GraphNode) => kind === 'step' || kind === 'crew'
+export const isMap = (nodes: GraphNode[]) => nodes.some(inRow)
 
 /** How big the box of a step, or of when it is done, is: as measured (`size`), before that by its words. */
 export function mapSize(node: GraphNode): Size {
@@ -67,12 +72,11 @@ export function mapSize(node: GraphNode): Size {
   if (node.kind === 'goal') {
     return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
   }
-  const { name, said, tries, more } = node.data as StepData
+  const { name, said, more } = node.data as StepData
   const lines = (text: string, most: number, at = 2) => Math.min(at, Math.ceil(text.length / most))
-  const rows = tries.length + (more ? 1 : 0)
   return {
     width: STEP_W,
-    height: 24 + lines(name, 32, 4) * 19 + rows * 20 + lines(said, 38) * 18 + crewOf(node),
+    height: 24 + lines(name, 32, 4) * 19 + (more ? 20 : 0) + lines(said, 38) * 18 + crewOf(node),
   }
 }
 
@@ -82,6 +86,16 @@ const crewOf = (node: GraphNode) => (node.kind === 'step' ? (node.data as StepDa
 export function backRoom(node: GraphNode): number {
   const to = new Set(node.kind === 'step' ? (node.data as StepData).back.map(one => one.to) : [])
   return to.size && BACK + (to.size - 1) * BACK_NEXT + 6
+}
+
+/** What no line's words may cover on a map: its boxes, each with the lines back beside a step's agents. */
+export function stoodOn(nodes: GraphNode[], positions: Layout['positions'], sizeOf: (id: string) => Size): Stood[] {
+  if (!isMap(nodes)) return []
+  return nodes.flatMap(node => {
+    const [at, { width, height }] = [positions[node.id], sizeOf(node.id)]
+    const wide = width + backRoom(node)
+    return at && !node.parent ? [{ x: at.x + wide / 2, y: at.y + height / 2, width: wide, height }] : []
+  })
 }
 
 /** `all` in rows of at most `most`, as even as they come. */
@@ -142,6 +156,12 @@ export function planLayout(
   const all = [...rows.flat(), ...before, ...behind]
   const around = [[top, ...behind], ...rows.slice(1)]
   const at = new Map(all.map(box => [box.id, box]))
+  const within = new Map(nodes.map(node => [node.id, boxesIn(node, at.get(node.id), down)]))
+  const each = around.map(row => row.flatMap(box => within.get(box.id) ?? [box]))
+  const endAt = (box: Box, agent?: string) => {
+    const boxes = within.get(box.id) ?? [box]
+    return boxes.find(one => `agent:${one.id}` === agent) ?? boxes[0]
+  }
   const start = Math.min(...all.map(box => box.cross))
   const point = ([along, across]: Corner): Point =>
     down ? { x: across - start, y: along + head } : { x: along, y: across - start }
@@ -151,7 +171,7 @@ export function planLayout(
     if (!from || !to) continue
     const way =
       edge.findings !== undefined
-        ? wayBack(around, from, to)
+        ? wayBack(each, endAt(from, edge.ends?.[0]), endAt(to, edge.ends?.[1]))
         : edge.step
           ? wayOn(rows, inGap, railOf(edges, edge), from, to)
           : from.main < 0
@@ -173,6 +193,20 @@ export function planLayout(
     groups: [],
     trunks,
   }
+}
+
+/** The boxes of those side by side, each for itself: a line back leads to one of them. */
+function boxesIn(node: GraphNode, place: Box | undefined, down: boolean): Box[] | undefined {
+  if (node.kind !== 'crew' || !place) return undefined
+  const { boxes } = placesOf(node.data as CrewData, down)
+  const last = Math.max(...boxes.map(box => (down ? box.x : box.y)))
+  return boxes.map(({ id, x, y, width, height }) => {
+    const [main, cross, long, wide] = down ? [y, x, height, width] : [x, y, width, height]
+    // (To the edge of their frame, for the last of them.)
+    const back = cross === last ? place.wide - cross - wide : 0
+    const at = { main: place.main + main, cross: place.cross + cross }
+    return { id, ...at, long, wide, own: long, foot: 0, aside: 0, back, past: 0 }
+  })
 }
 
 interface Card {
@@ -201,8 +235,8 @@ function hang(
 
 /** The steps' rows, each broken where more would stand side by side than have room, and in the order of what they wait for. */
 function rowsOf(nodes: GraphNode[], edges: GraphEdge[], most: number, boxOf: (node: GraphNode) => Box): Box[][] {
-  const steps = nodes.filter(node => node.kind === 'step')
-  const rowOf = (node: GraphNode) => (node.data as StepData).row
+  const steps = nodes.filter(inRow)
+  const rowOf = (node: GraphNode) => (node.data as StepData | CrewData).row
   const place = new Map<string, number>()
   const rows: Box[][] = []
   for (const row of [...new Set(steps.map(rowOf))].sort((a, b) => a - b)) {

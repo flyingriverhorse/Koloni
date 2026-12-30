@@ -84,6 +84,21 @@ def list_projects(session: Session = Depends(get_session)):
 FIRST_ON_ADD = True
 
 
+def folder_to_open(path: str) -> Path:
+    """The existing folder a path names, as it really is, that may be a project; ValueError with why
+    not - `create_project`'s 422s, and open_folder's (`app.agent.open_folder`)."""
+    root = Path(path).expanduser()
+    # (A share or a device is refused before it is looked at on disk: a share is dialled.)
+    if far_or_device(str(root)) or not root.is_absolute() or not root.is_dir():
+        raise ValueError(f"{path} is not an existing folder")
+    root = root.resolve()
+    if far_or_device(str(root)):  # (led there by a link)
+        raise ValueError(f"{path} leads to a network or device path")
+    if why := not_a_project(root):
+        raise ValueError(f"{path} cannot be opened as a folder: {why}")
+    return root
+
+
 # Any existing folder made a project - one its agents then work in: the user's to open, from the
 # app's own page.
 @router.post(
@@ -100,22 +115,17 @@ def create_project(
     or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
     project. A folder in no git repository is made one, with its first commit (`git_start` says
     what was done, or why not: it is added all the same)."""
-    root = Path(body.root_path).expanduser()
-    # (A share or a device is refused before it is looked at on disk: a share is dialled.)
-    if far_or_device(str(root)) or not root.is_absolute() or not root.is_dir():
-        raise HTTPException(422, f"{body.root_path} is not an existing folder")
-    root = root.resolve()
-    if far_or_device(str(root)):  # (led there by a link)
-        raise HTTPException(422, f"{body.root_path} leads to a network or device path")
-    if why := not_a_project(root):
-        raise HTTPException(422, f"{body.root_path} cannot be opened as a folder: {why}")
+    try:
+        root = folder_to_open(body.root_path)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
     existing = session.scalar(select(Project).where(Project.root_path == str(root)))
     if existing:
         response.status_code = 200
         return existing
     project = Project(name=body.name or root.name, root_path=str(root))
     if FIRST_ON_ADD:
-        _first_commit(project, request)
+        first_commit(project, request.app.state.settings.runtime_root)
     session.add(project)
     session.commit()
     return project
@@ -131,11 +141,11 @@ TRY_AGAIN = (
 )
 
 
-def _first_commit(project: Project, request: Request) -> None:
+def first_commit(project: Project, runtime_root: Path) -> None:
     """Make the project's folder a git repository with its first commit, where it is in none (or
     has no `.git` at all), and keep on it what was done or why not. 409 where
     another click is making it already: what that one says is kept."""
-    no_hooks = request.app.state.settings.runtime_root / "no-hooks"
+    no_hooks = runtime_root / "no-hooks"
     root = Path(project.root_path)
     try:
         said = git.first_commit(root, no_hooks)
@@ -196,7 +206,7 @@ def make_git_start(project_id: str, request: Request, session: Session = Depends
         .limit(1)
     ):
         raise HTTPException(409, "an answer in this project is running — wait for it to end")
-    _first_commit(project, request)
+    first_commit(project, request.app.state.settings.runtime_root)
     session.commit()
     return project
 
@@ -765,9 +775,7 @@ def _change_folders(
 
 
 def _change_commands(project: Project, body: ProjectPatch) -> None:
-    """Apply the measure command and the variables passed on."""
-    if body.measure_command is not None:
-        project.measure_command = body.measure_command.strip() or None
+    """Apply the variables passed on."""
     if body.pass_env is not None:
         project.pass_env = body.pass_env.strip() or None
 
@@ -784,8 +792,8 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
         project.memory_links = others
 
 
-# On the event loop, as everything that reaches the runner is. A project's settings - the command
-# that scores an agent's work, its secret variables, its folders - are the user's to say,
+# On the event loop, as everything that reaches the runner is. A project's settings - its secret
+# variables, its folders - are the user's to say,
 # from the app's own page: not a command's that an agent runs against the app's address (the
 # whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
 # all but that page too).
@@ -795,8 +803,7 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a project's settings - the command that scores an agent's work, its secret
-    variables, its folders. Every field is the user's to
+    """Change a project's settings - its secret variables, its folders. Every field is the user's to
     say, from the app's own page: not a command's that an agent runs against the app's address. On
     the event loop, as everything that reaches the runner is."""
     project = session.get(Project, project_id)

@@ -1,17 +1,18 @@
 import { ArrowDown, ChatsCircle, Clock, Copy, DotsThree, Graph } from '@phosphor-icons/react'
-import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
+import { AT_WORK, endedShort, SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { goesOnFrom, wokeBy } from './woken'
 import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
-import { approvedPlan, isMeanwhile, unlisted } from './planText'
+import { approvedPlan, isMeanwhile, isReplaced, unlisted } from './planText'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
 import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
+import { Found } from '../agents/Found'
 import { SpawnRow } from '../agents/SpawnRow'
 import type {
   Agent,
@@ -35,6 +36,7 @@ import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
 import { linksIn } from './attachments'
 import { ChangeActions } from '../changes/ChangeActions'
+import { broughtBy, cameIn, saidInFull } from '../changes/cameIn'
 import { hasCard } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
@@ -121,8 +123,9 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has no record of the Orchestrator
 // making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
 // sent after (`push_ask.NOT_PUSHED`), a force push that dropped commits of the remote's branch (`push_ask.DROPPED_LINE`,
-// `DROPPED_REACHED`) - and the Orchestrator's word on an /evolve: another round, or its end
-// (`chat_candidates.ROUND_OPENED`, `EVOLVE_ENDED`, `EVOLVE_CUT`). (An old chat's "…recipe was not used…" line is
+// `DROPPED_REACHED`) - and every line of a Best way (`best_way`: started, a round's
+// facts, another round or its end, or that it did not begin) and what it is compared by, which the user may change
+// while they work (`LOOKS`, `LOOKS_NOW`). (An old chat's "…recipe was not used…" line is
 // folded as any other.)
 const UNFOLDED = [
   /^Not pushed: /,
@@ -133,10 +136,14 @@ const UNFOLDED = [
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
-  /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
-  /^Evolve ended after round \d+ of \d+/,
+  /^Best way\b/,
+  /^(The Orchestrator looks for|What it looks for now): /,
+  /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
+// Your message read as your yes to a plan (`planning_mixin.STARTED_BY`): if it was none you must see it at once, so it
+// stands under "Approved the plan", before the turn's steps and never folded with them, while the work runs and after it.
+const TAKEN_AS_YES = /^The Orchestrator took your message .+ as your yes to the (plan|design), so its work starts/s
 const staysInSight = ({ learning, content }: Message) => !!learning || UNFOLDED.some(line => line.test(content))
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
@@ -326,9 +333,9 @@ export function SubtreeRequests({
               </Fragment>
             ),
         )}
-      {/* What a sub-agent changed in its working copy: asked about once, for all of it. */}
+      {/* What a sub-agent changed in its working copy: asked about once, for all of it (in the project: `cameWith`). */}
       {state.merges
-        .filter(m => hasCard(m) && inside.has(m.agent_id))
+        .filter(m => hasCard(m) && !cameIn(m) && inside.has(m.agent_id))
         .map(
           m =>
             heldLine(held, m.id) ?? (
@@ -336,7 +343,7 @@ export function SubtreeRequests({
                 key={m.id}
                 merge={m}
                 name={inside.get(m.agent_id)?.name || 'Agent'}
-                unfinished={inside.get(m.agent_id)?.status === 'failed'}
+                unfinished={endedShort(inside.get(m.agent_id)?.status)}
                 onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
               />
             ),
@@ -377,7 +384,7 @@ export function QueuedNote({ state, asks }: { state: ConvState; asks: (question:
 /** A merge's card's words on its agent, as the inspector gives them: its name, and whether it finished. */
 function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: boolean } {
   const agent = state.agents.find(a => a.id === merge.agent_id)
-  return { name: agent?.name || agent?.role_name || 'Agent', unfinished: agent?.status === 'failed' }
+  return { name: agent?.name || agent?.role_name || 'Agent', unfinished: endedShort(agent?.status) }
 }
 
 type WaitingProps = {
@@ -651,6 +658,10 @@ function turnsOf(
   return out
 }
 
+/** Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent. */
+const saidBefore = (state: ConvState, message: Message, run: Run | undefined) =>
+  state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || !!run.started_at)
+
 export function MessageList({
   held,
   state,
@@ -712,6 +723,7 @@ export function MessageList({
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   // The chat is the conversation with the lead agent; what sub-agents say among
   // themselves is on the canvas and in Talk.
+  const firstAgent = state.agents.find(a => a.depth > 0)
   const subAgents = new Set(state.agents.filter(a => a.depth > 0).map(a => a.id))
   // What the lead said in a discussion is in the shared place, not in the chat; a note it
   // was handed from the notebook is on the Talk tab. KOLONİ's frame of a report is its model's (K-r152).
@@ -751,11 +763,17 @@ export function MessageList({
     )
   }
 
-  /** A call that opened an agent: its row, what it asks, and what the agents under it wait on you for. */
+  /** A call that opened an agent: its row, what it found, what it asks, and what the agents under it wait on you for. */
   const agentCall = (call: ToolCall, child: Agent, question: ReactNode) => {
     return (
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} />
+        {child === firstAgent && child.copy?.state === 'own' && AT_WORK.has(child.status) && (
+          <p className="msg-from muted">
+            An agent works on a copy of its own. The Orchestrator puts the work into your folder when it is ready.
+          </p>
+        )}
+        <Found state={state} agent={child} short />
         {question}
         <SubtreeRequests held={held} root={child} state={state} on={on} />
       </Fragment>
@@ -943,7 +961,18 @@ export function MessageList({
         />
       ) : null
     const queued = <QueuedNote key={`queued:${runId}`} state={state} asks={q => q.run_id === runId} />
-    if (inside.length === 0 || !lead) return [...inside.map(drawGroup), queued, summary]
+    // The work this answer brought into the project, under its words.
+    const cameWith = state.merges
+      .filter(m => cameIn(m) && broughtBy(state, m) === runId)
+      .map(m => (
+        <MergeCard
+          key={`in:${m.id}`}
+          merge={m}
+          name={nameOf(m.agent_id)}
+          onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
+        />
+      ))
+    if (inside.length === 0 || !lead) return [...inside.map(drawGroup), ...cameWith, queued, summary]
     return [
       // (It waits while the server says the turn does - for a question, a card, a role: as the canvas has it.)
       <TurnCard
@@ -957,9 +986,10 @@ export function MessageList({
         latest={runId === latestRun}
         canAsk={runId === lastAnswer?.id}
         goesOn={goesOn.has(runId) ? wokeLine(runId, run.status === 'waiting_approval') : null}
-        wordsEnd={endsInWords(inside, answer)}
+        wordsEnd={!cameWith.length && endsInWords(inside, answer)}
       >
         {turnBody(run, parts, inside)}
+        {cameWith}
         {queued}
       </TurnCard>,
     ]
@@ -1015,7 +1045,7 @@ export function MessageList({
   const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
     switch (message.role) {
       case 'user':
-        return { folds: false, node: userBody(message, run) }
+        return saidBefore(state, message, run) ? null : { folds: false, node: userBody(message, run) }
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
       case 'trigger':
@@ -1035,9 +1065,11 @@ export function MessageList({
           ),
         }
     }
-    if (KOLONI_LINES.has(message.role))
+    if (KOLONI_LINES.has(message.role)) {
+      const leads = TAKEN_AS_YES.test(message.content)
       return {
-        folds: !staysInSight(message),
+        folds: !leads && !staysInSight(message),
+        leads,
         node: (
           <KoloniLine
             {...{ message, onShowGit, onModels, onSource, onRevert }}
@@ -1047,6 +1079,7 @@ export function MessageList({
           />
         ),
       }
+    }
     if (!message.content) return null
     return {
       folds: true,
@@ -1062,7 +1095,8 @@ export function MessageList({
   /** Where the topic changes, its line; then what the message says. */
   const bodyOf = (message: Message, run: Run | undefined, count: number): Piece[] => {
     const divider = dividers.get(message.id)
-    const body = messageBody(message, run, count)
+    const inFull = message.role === 'landed' && saidInFull(state, message.run_id)
+    const body = inFull ? null : messageBody(message, run, count)
     const line = (
       <div role="separator" className="topic-divider">
         <span>{divider}</span>
@@ -1136,6 +1170,7 @@ export function MessageList({
             key="plan"
             run={run}
             stale={state.runs.at(-1)?.id !== run.id}
+            replaced={isReplaced(state.runs, run)}
             meanwhile={isMeanwhile(state.runs, run)}
             onDecide={(...decision) => onDecidePlan(run.id, ...decision)}
           />

@@ -282,7 +282,7 @@ test('B-193: a CLI given no model shows the one KOLONİ names for it, else that 
   )
   expect(screen.getByRole('button', { name: 'Model: Claude Code · claude-haiku' })).toBeInTheDocument()
   rerender(<ModelPicker providers={[{ ...cli, models: [] }]} providerId={null} modelId={null} onSave={vi.fn()} />)
-  expect(screen.getByRole('button', { name: 'Model: Claude Code’s own default (unknown model)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Model: Claude Code’s own default' })).toBeInTheDocument()
   // (a server's own default is its own: not said so)
   rerender(<ModelPicker providers={[provider({})]} providerId={null} modelId={null} onSave={vi.fn()} />)
   expect(screen.getByRole('button', { name: 'Model: Local' })).toBeInTheDocument()

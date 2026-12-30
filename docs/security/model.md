@@ -207,10 +207,10 @@ An agent that runs commands with KOLONİ's own tool can ask you for a key by its
   goes only into the environment of the commands that work starts after you gave it. KOLONİ does not send it to the model or
   write it to the chat, and shows it as `***` where a command prints it. **A command that has it can still send it, or print it in another form**,
   which the model then reads. When the work ends, KOLONİ's own copy is gone.
-- **It does not come into your project.** **Take in** refuses a file that holds it, or that has it in its name. The card
+- **It does not come into your project.** **Put it in** refuses a file that holds it, or that has it in its name. The card
   names the file and shows none of it. Make that file yourself, or ask the agent to read the key from its variable.
 - **KOLONİ lets no branch out with it.** A branch with a file that holds it is not merged and no pull request opens, even on
-  your click. Take it off the branch, or **Discard** the branch. If the agent stops before that, the branch is deleted whole
+  your click. Take it off the branch, or press **Throw it away**. If the agent stops before that, the branch is deleted whole
   and the Orchestrator is told.
 
 What can slip through: the value written another way (base64, UTF-16 big-endian, UTF-32) is not found, nor a push inside a
@@ -220,7 +220,7 @@ deleted branch stay in git's reflog until git prunes them.
 ??? note "Values of several lines"
 
     Each line of 8 characters or more is looked for on its own. A key file's `-----BEGIN PRIVATE KEY-----` line makes
-    **Take in** refuse any other file of the copy with that same line. A refused file stays refused, because the value is
+    **Put it in** refuse any other file of the copy with that same line. A refused file stays refused, because the value is
     gone from memory by then.
 
 ## Outside content
@@ -323,7 +323,7 @@ role, a project, a setting.
 - **The judge is a model.** Its "fine" can be wrong, and then the command runs: a delete outside the project, a read of
   `.env` whose text reaches the model's provider. Text written to steer it can sway it. It reads your words and what the
   agent did, never what came back from a file or a page, so text planted there does not reach it that way. The one
-  exception is a script git has in your project, or your measure's, that a command runs: its text is shown, marked as
+  exception is a script git has in your project, that a command runs: its text is shown, marked as
   data.
 - **It reads only part of a program.** It sees the first 4 KB of a script, not what the script imports, not a file made by
   copying. Test runners and build tools run an agent's `conftest.py`, test files or `build.rs` on an ordinary line that

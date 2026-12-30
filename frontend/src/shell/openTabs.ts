@@ -1,5 +1,5 @@
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
-import type { Board, ListedConversation, Project } from '../api/types'
+import type { Board, Conversation, ListedConversation, Project } from '../api/types'
 import { standingOf } from '../board/waiting'
 
 /**
@@ -86,6 +86,22 @@ export function kept(tabs: string[], conversations: ListedConversation[], projec
     return id === 'none' || projects.some(p => p.id === id) || conversations.some(c => c.project_id === id) ? id : null
   }
   return [...new Set(tabs.map(tabFor).filter(tab => tab !== null))]
+}
+
+/** The tabs with the one of the open `chat`'s folder, remembered with it. It was in that folder, or came there from `was`:
+ *  then the tab it left becomes the folder's where no other chat is there (a new chat's "No folder"). */
+export function tabsWith(
+  open: { tabs: string[]; conversations: ListedConversation[]; projects: Project[] },
+  chat: Pick<Conversation, 'id' | 'project_id'>,
+  was = chat.project_id,
+): string[] {
+  const [from, tab] = [tabOf(was), tabOf(chat.project_id)]
+  const alone = !open.conversations.some(c => c.id !== chat.id && !c.archived_at && tabOf(c.project_id) === from)
+  const left = kept(open.tabs, open.conversations, open.projects)
+  const tabs = [...new Set(opened(alone ? left.map(one => (one === from ? tab : one)) : left, tab))]
+  remember(tabs)
+  rememberChat(tab, chat.id)
+  return tabs
 }
 
 /** Its tab closed: the tab to open in its place - its right neighbour, else its left - only when it was the open one. */

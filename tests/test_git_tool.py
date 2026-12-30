@@ -515,6 +515,33 @@ def test_in_a_turn_that_works_in_a_copy_the_tool_is_not_the_project_s(
     assert commands(client) == []
 
 
+@pytest.mark.parametrize("remote", [False, True])
+def test_with_no_name_its_commit_is_kolonis_but_where_a_remote_is(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    remote,
+):
+    """The one way a Codex Orchestrator commits: its sandbox keeps `.git` closed."""
+    for key in ("name", "email"):
+        run(repo, "config", "--unset", f"user.{key}")
+    if remote:
+        run(repo, "remote", "add", "origin", "https://example.com/x.git")
+    (repo / "a.txt").write_text("built\n")
+    run(repo, "add", "a.txt")
+    steps = acts({"action": "commit", "message": "The app"})
+    client, model, cid, run_id = setup(make_client, repo, steps)
+    wait_run(client, cid, run_id)
+    said = told(model, 1)
+    if remote:
+        assert git.NO_IDENTITY in said and run(repo, "rev-list", "--count", "HEAD") == "1"
+    else:
+        assert run(repo, "log", "-1", "--format=%ae %ce %s") == (
+            "koloni@localhost koloni@localhost The app"
+        )
+        assert "their own in Source Control" in said and git.identity(repo) is None
+
+
 def test_what_a_hook_prints_is_masked_and_it_is_not_given_the_withheld_variables(
     make_client,
     wait_run,

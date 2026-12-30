@@ -18,7 +18,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import plan_document, plan_list
+from app.agent import findings_marked, open_folder, plan_document, plan_list
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -56,7 +56,7 @@ from app.llm import model_notes
 from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
-from app.shapes.serialize import message_out
+from app.shapes.serialize import channel_message_out, message_out
 from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
@@ -74,6 +74,7 @@ from app.toolbox.tools_at_work import (
     KEPT_HERE_TOLD,
     LEARN_SOURCE_SCHEMA,
     LINE_MOST,
+    MARK_FINDINGS_SCHEMA,
     MODEL_NOTED,
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
@@ -86,6 +87,7 @@ from app.toolbox.tools_at_work import (
     NOTE_MODEL_SCHEMA,
     NOTED,
     OF_AGENTS,
+    OPEN_FOLDER_SCHEMA,
     OWN_SENTENCE,
     OWN_WORDS,
     PLAN_OPEN,
@@ -98,6 +100,7 @@ from app.toolbox.tools_at_work import (
     STANDING_MOST,
     STANDING_NOTED,
     STANDING_SCOPE,
+    START_PLAN_SCHEMA,
     STEP_PROPERTY,
     STEPS_SO_FAR,
     STOP_AGENT_SCHEMA,
@@ -182,6 +185,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         """`_at_work_init`'s part for the Orchestrator's own tools."""
         # The Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
         self._planned: dict[str, Ctx] = {}
+        # The turn a chat's request goes on in, by the turn that opened its folder (`open_folder`).
+        self._folder_run: dict[str, str] = {}
         # How many times an advisor paid per token was asked, by the turn (`advisor.asks_most`).
         self._advised: dict[str, int] = {}
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
@@ -203,6 +208,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         self._advised.pop(run_id, None)
         self._on_github.pop(run_id, None)
         self._plan_waits.discard(run_id)
+        self._folder_run.pop(run_id, None)
         self._take_in_forget(run_id)
         if (planned := self._planned.pop(run_id, None)) is not None:
             self._end_live(planned)
@@ -210,7 +216,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     def _at_work_open(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the tools beside the turn's agents are this agent's - offered
         (`_at_work_offered`) and taken (`_at_work_call`) alike: the Orchestrator at its own work -
-        not a sub-agent, an answer, a discussion or a plan turn (but one that opens candidates).
+        not a sub-agent, an answer, a discussion or a plan turn (but one that opens ways).
         Those about agents (`OF_AGENTS`) go by `_opens_agents` too; update_plan and git's
         pr_comments hold to more where they are called."""
         if ctx.depth or ctx.answering or ctx.discussion:
@@ -232,7 +238,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _as_offered(self: "AgentRunner", ctx: Ctx, name: str) -> None:
         """ToolError where one of the tools beside the turn's agents is not this agent's now."""
-        if name == "update_plan" and self._plans(ctx):
+        if name in ("update_plan", "start_plan") and self._plans(ctx):
             return
         if not self._at_work_open(ctx):
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
@@ -242,17 +248,20 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (in a plan turn
-        update_plan alone, for the map its plan waits as), those about agents (`OF_AGENTS`) where it
-        may open them - each where it is this one's. The same all through a turn: the tools are the
-        prompt cache's first part."""
+        update_plan, for the map its plan waits as, and start_plan where one waits), those about
+        agents (`OF_AGENTS`) where it may open them - each where it is this one's. The same all
+        through a turn: the tools are the prompt cache's first part."""
         if not self._at_work_open(ctx):
             schemas += [UPDATE_PLAN_SCHEMA] if self._plans(ctx) else []
+            schemas += [START_PLAN_SCHEMA] if self._start_open(ctx) else []
             return
         schemas += [STOP_AGENT_SCHEMA, AGENTS_AT_WORK_SCHEMA, UPDATE_PLAN_SCHEMA]
+        schemas += [MARK_FINDINGS_SCHEMA] if self._opens_agents(ctx) else []
         for one in (s["function"] for s in schemas):
             if one["name"] in ("spawn_agent", "message_agent"):
                 one["parameters"]["properties"]["step"] = STEP_PROPERTY
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
+        schemas += [OPEN_FOLDER_SCHEMA] if open_folder.offered(self, ctx) else []
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
         with self._factory() as session:
@@ -281,6 +290,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
         if name == "update_plan":
             return await self._update_plan(ctx, call_id, args)
         alone = {
+            "start_plan": self._start_plan,
             "try_ways": self._try_ways,
             "ask_advisor": self._ask_advisor,
             "watch_ci": self._watch_ci,
@@ -289,6 +299,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return await alone[name](ctx, args)
         if name == "agree_first":
             return self._agree_first(ctx, args)
+        if name == "open_folder":
+            return await open_folder.open_folder(self, ctx, call_id, args)
         if name == "close_role":
             return self._close_role(ctx, call_id, args)
         if name == "note_decision":
@@ -297,6 +309,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return self._suggest_preference(ctx, args)
         if name == "note_model":
             return self._note_model(ctx, args)
+        if name == "mark_findings":
+            return self._mark_findings(ctx, args)
         if name == "learn_source":
             return await self._learn_source(ctx, call_id, args)
         if name == "take_in":
@@ -539,6 +553,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             with contextlib.suppress(git.NotInTime):  # (the turn goes on without pr_comments)
                 self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
+        seen["nameless"] = await asyncio.to_thread(git.nameless, Path(ctx.root))  # (`git_prompt`)
 
     def _git_unread(self: "AgentRunner", run_id: str) -> bool:
         """Whether the project has a `.git` and git has not answered in this turn yet: it is not
@@ -711,6 +726,32 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             log.warning("run %s: the advisor was not answered", ctx.run_id, exc_info=True)
             return None
         return _answer(said)
+
+    # --- mark_findings --------------------------------------------------------------
+
+    def _numbered(self: "AgentRunner", ctx: Ctx, agent_id: str, found: list[dict] | None) -> str:
+        """What the opener of `agent_id` is told of what it just found, each by its number, and to
+        say what became of it where `mark_findings` is the opener's. None: it was no look."""
+        if found is None:
+            return ""
+        marks = self._at_work_open(ctx) and self._opens_agents(ctx)
+        with self._factory() as session:
+            return findings_marked.numbered(session, ctx.cid, agent_id, found, marks)
+
+    def _mark_findings(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The mark_findings tool: what became of an agent's findings, kept on each of them and
+        shown to the user as the Orchestrator's word. KOLONİ checks none of it, and asks for none
+        that is not said."""
+        with self._factory() as session:
+            said, rows, newest = findings_marked.mark(session, ctx.cid, args, _line)
+            session.commit()
+            changed = [(row.run_id, channel_message_out(row)) for row in rows]
+        for run_id, payload in changed:
+            # (The page puts it in the place of the one it has.)
+            self.bus.emit(ctx.cid, run_id, "channel.created", payload)
+        for agent_id, findings in newest.items():
+            self._set_agent(ctx.cid, agent_id, findings=findings)
+        return said
 
     # --- note_decision --------------------------------------------------------------
 

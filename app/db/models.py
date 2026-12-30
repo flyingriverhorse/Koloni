@@ -72,9 +72,6 @@ class Project(Base):
     # Read by nothing since 0.2.0 (the step limit is gone; no migration): the steps a stopped
     # agent got on top from Continue.
     continue_steps: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
-    # The command that scores a candidate's work - the last line of its output, a
-    # number from 0 to 100 (`evolve.score_of`). None: nothing is measured.
-    measure_command: Mapped[str | None] = mapped_column(String(500), default=None)
     # How a team's finished branch reached the user's, as the Project page's row (gone in 0.2.0)
     # set it: "merge", "pull_request" or None. Nothing sets it nor reads it any more (0.2.1: the
     # sentence it told the Orchestrator went - no screen showed it).
@@ -238,7 +235,9 @@ class Run(Base):
     # A plan turn: set from the conversation's plan_first ("plan") as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}, and
-    # `decided_at` once turned down, `proposed` (its text as the card had it) once approved.
+    # `decided_at` once turned down, `proposed` (its text as the card had it) once approved, and
+    # `by_message` (the message's id) and `changed` (its text is new: the model's, by those words)
+    # where the user's words approved it, not the card's button.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The Scout's request after the turn: no longer read or written since 0.2.0 (no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
@@ -532,7 +531,7 @@ class Agent(Base):
     job: Mapped[str | None] = mapped_column(String(60), default=None)
     # The number of the step it works on, as the Orchestrator said it last; None: it said none.
     step: Mapped[int | None] = mapped_column(Integer, default=None)
-    # The round of candidates it was opened in (`chat_candidates.joins`); None: it is none.
+    # The round of ways it was opened in (`best_way.joins`); None: it is none.
     try_round: Mapped[int | None] = mapped_column(Integer, default=None)
     depth: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(12), default="running")
@@ -748,6 +747,10 @@ class ChannelMessage(Base):
     # KOLONİ's record of what the sub-agent did (`ledger.did`'s line) on a report it appended it
     # to (`_see_through_*`): set by KOLONİ alone; None for every other message.
     record: Mapped[str | None] = mapped_column(Text, default=None)
+    # On a report or reply of one that looks: what that look found (`Agent.findings` has the newest
+    # only); None where it said nothing of findings. On each, once the Orchestrator says it, what
+    # became of it: "became", "by", "why" (`app.agent.findings_marked`).
+    findings: Mapped[list | None] = mapped_column(JSON, default=None)
     # {"before", "after"}: what KOLONİ wrote around the agent's words in `content`, exactly as it
     # stands there (`record`'s line in it), on a report and the reply of one gone on with. Set by
     # KOLONİ alone; None for every other message, and for one from before 0.2.5.

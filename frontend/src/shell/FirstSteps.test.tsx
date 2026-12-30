@@ -117,7 +117,8 @@ test.each<[string, Parameters<typeof leadOn>[1], Parameters<typeof leadOn>[2]]>(
 test('a CLI that nobody has named a model of is asked for it, and said without one until then', () => {
   const availability = vi.fn(async () => ({}) as never)
   useApp.setState({ health: READY, availability, loadProviders: vi.fn(async () => {}) })
-  steps({ health: reads('ready', { model_id: 'claude default' }) })
+  const codex = provider('p-cli', 'Codex', { kind: 'codex_cli' })
+  steps({ health: reads('ready', { model_id: 'codex default' }), on: leadOn([codex], CHAT, null) })
   expect(availability).toHaveBeenCalledWith('p-cli')
   expect(first()).toHaveTextContent('New chats run on its own default model, with your own plan.')
 })

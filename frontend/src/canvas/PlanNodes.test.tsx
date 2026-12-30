@@ -17,7 +17,6 @@ const step = (over: Partial<StepData>) => {
     line: 'Not begun',
     said: over.line ?? 'Not begun',
     lost: false,
-    tries: [],
     more: 0,
     running: false,
     ...over,
@@ -106,23 +105,28 @@ test('one an agent opened stands further in, on a line from that one’s foot; t
 
 test('what one of a step’s agents found and to whom it went back is said at its box, moving while it is mended', () => {
   const mate = (id: string) => ({ ...coder, id, name: id })
-  const back = (from: string, found: number, active: boolean) => ({ from, to: 'Coder', found, active, at: '' })
+  const back = (from: string, found: number, active: boolean, past?: string) => ({
+    from,
+    to: 'Coder',
+    found,
+    active,
+    past,
+  })
   const { container } = shown({
-    team: ['Coder', 'Tester', 'Reviewer'].map(mate),
-    back: [back('Tester', 3, false), back('Reviewer', 1, true)],
+    team: ['Coder', 'Tester', 'Reviewer', 'Tester 2'].map(mate),
+    back: [back('Tester', 3, false), back('Reviewer', 1, true), back('Tester 2', 2, false, '2 findings, then 1')],
   })
   expect(Array.from(container.querySelectorAll('.step-back-count'), one => one.textContent)).toEqual([
     '3 findings back to Coder',
     '1 finding back to Coder',
+    '2 findings, then 1 back to Coder',
   ])
-  expect(container.querySelectorAll('.step-back-tip')).toHaveLength(2)
+  expect(container.querySelectorAll('.step-back-past')).toHaveLength(1)
+  expect(container.querySelectorAll('.step-back-tip')).toHaveLength(3)
   expect(container.querySelectorAll('.step-back-run')).toHaveLength(1)
 })
 
-test('a score is said in two places at most, and what went wrong under a tick is not green', () => {
-  const way = { name: 'Coder', atWork: false, taken: true }
-  shown({ look: 'done', tries: [{ ...way, score: 0.8333333333333334 }], line: 'Coder taken, 0.83' })
-  expect(screen.getByText('0.83')).toBeVisible()
+test('what went wrong under a tick is not green', () => {
   shown({ look: 'done', lost: true, line: 'Failed: boom' })
   expect(screen.getByText('Failed: boom').parentElement).toHaveClass('plan-step-lost')
 })

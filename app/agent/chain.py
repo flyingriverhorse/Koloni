@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.agent.ctx import TERMINAL
 from app.agent.words import AGENT_TERMINAL, PLAN_GO
-from app.db.models import Agent, Conversation, Merge, Message, Run
+from app.db.models import Agent, Conversation, Merge, Message, Run, now
 from app.teams.roles import title_of
 
 
@@ -73,6 +73,30 @@ def work_message(session: Session, run_id: str) -> str | None:
         .limit(1)
     )
     return first if first and first.startswith(PLAN_GO) else None
+
+
+def work_let_go(session: Session, run: Run) -> Run | None:
+    """The work `run`'s start_plan queued behind it, where it never begins, as `run` ends: stopped,
+    a restart before its end, or the user took that work out of the queue. It is cancelled, and the
+    plan waits for the user's word again, as its card had it - on that work's card, the chat's
+    newest turn. None: there is no such work. Not committed."""
+    plan = run.plan or {}
+    if not plan.get("by_message"):
+        return None
+    work = session.scalar(
+        select(Run)
+        .where(Run.conversation_id == run.conversation_id, Run.created_at >= run.created_at)
+        .where(Run.users_click, Run.started_at.is_(None))
+        .order_by(Run.created_at, literal_column("runs.rowid"))
+        .limit(1)
+    )
+    if work is None or work.status == "queued" and run.status not in ("cancelled", "interrupted"):
+        return None
+    if work.status == "queued":
+        work.status, work.ended_at = "cancelled", now()
+    was = {k: v for k, v in plan.items() if k not in ("proposed", "by_message", "changed")}
+    work.plan, run.plan = {**was, "text": plan["proposed"], "status": "proposed"}, None
+    return work
 
 
 def plan_waits(session: Session, cid: str) -> str | None:
@@ -201,7 +225,9 @@ def branch_held(
         # copied by hand is finished by Discard alone.)
         ready = any(one.get("state") == "ready" for one in merge[0].files or [])
         act = (
-            "Take in or Discard it first" if ready else "copy what you want from it, or Discard it"
+            "Put it in or Throw it away first"
+            if ready
+            else "copy what you want from it, or Throw it away"
         )
         return whose, f"{whose}'s work is kept in its copy — {act}"
     return None
