@@ -228,7 +228,7 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     )
     assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)
     # (a facts case reaches the judge: no code limit of KOLONİ's takes it first)
-    held = own_data.past_texts(line) if any(kind == "text" for kind, _ in told) else line
+    held = own_data.past_texts(line, True) if any(kind == "text" for kind, _ in told) else line
     assert not facts or tool or command_facts.limit(held) == ""
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)

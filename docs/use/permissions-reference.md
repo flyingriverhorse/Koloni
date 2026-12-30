@@ -118,9 +118,9 @@ same line also runs a shell, KOLONİ may read that text as commands.
 **What only looks like a reach.** A script's text (`python - <<'EOF'`, `node -e "…"`, a `@'…'@`) may hold a path such as
 `"../../x.txt"`, and a pattern (`-replace ".*\r?\n"`, `grep '…'`) may read as one. Where that alone is why KOLONİ would not
 run a line, Full auto's judge decides, each time, and is told what KOLONİ saw. The line does not run where no judge reads
-all of it: at Full access, with the judge off or not answering, for a command a CLI runs with its own tool, or when it
-is longer than 16,000 characters. The same goes for a stop of KOLONİ that stands only in such a text. A text that names `.koloni` is never
-handed on.
+all of it: at Full access, with the judge off or not answering, or when it is
+longer than 16,000 characters. The same goes for a stop of KOLONİ that stands only in such a text. A text that names `.koloni` is never
+handed on. For a CLI run Native the CLI's own check still looks at the line after the judge.
 
 What an agent writes into `rules.md` is given to the next agents as the folder's rules, in quotes, and never as your
 words. The judge goes only by the rules you saved on the [Memory](../memory.md) page.

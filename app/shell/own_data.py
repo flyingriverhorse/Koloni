@@ -1111,22 +1111,27 @@ def _looks(part: str) -> bool:
     return _looks_only(part) or bool(_CHECKS.fullmatch(part))
 
 
-# A quoted text right after what looks by a pattern: an operator of PowerShell's, sed, a searcher.
+# A quoted text right after what looks by a pattern: sed, a searcher, an operator of PowerShell's.
+_QUOTED = r"\s+('[^'\n]*'|\"[^\"\n]*\")"
 _PATTERN = re.compile(
-    r"(?i)(?<![\w-])(?:-[ci]?(?:replace|(?:not)?match|split)|-pattern"
-    r"|(?:sed|rg|grep|egrep|fgrep|sls|select-string|findstr)(?:\s+-[\w-]+)*)"
-    r"\s+('[^'\n]*'|\"[^\"\n]*\")"
+    r"(?i)(?<![\w-])(?:sed|rg|grep|egrep|fgrep|sls|select-string|findstr)(?:\s+-[\w-]+)*" + _QUOTED
 )
-_HERE_TEXT = re.compile(r"(?s)@'\r?\n.*?\n'@")
+_OPERATOR = re.compile(
+    r"(?i)(?<![\w-])(?:-[ci]?(?:replace|(?:not)?match|split)|-pattern)" + _QUOTED
+)
+# (PowerShell ends one at a curly quote too: with one in it, what stands after may run)
+_HERE_TEXT = re.compile("@'\r?\n[^\u2018-\u201b]*?\n'@")
 
 
-def past_texts(line: str) -> str:
+def past_texts(line: str, powershell: bool) -> str:
     """A line with what looks like a script's text or a pattern in it blank - a here-string, the
     code an interpreter is handed, `_PATTERN` -, but one that names `.koloni`. Never a reason to
     run a line, only to have the judge read one a limit holds (`RiskJudgeMixin._limit_read`): what
-    a shell makes of such a text no look at its words can tell."""
-    spans = [found.span() for found in _HERE_TEXT.finditer(line)]
-    spans += [found.span(1) for look in (CODE, _PATTERN) for found in look.finditer(line)]
+    a shell makes of such a text no look at its words can tell. `powershell`: it runs the line; to
+    sh its here-strings and operators are none, but words of the command before them."""
+    spans = [found.span() for found in _HERE_TEXT.finditer(line) if powershell]
+    looks = (CODE, _PATTERN, _OPERATOR) if powershell else (CODE, _PATTERN)
+    spans += [found.span(1) for look in looks for found in look.finditer(line)]
     spans += [(one.start, one.end) for one in heredocs(line) if _FED.search(one.head)]
     named = re.compile(f"(?i){_KOLONI}")
     return _blanked(line, [(a, b) for a, b in spans if not named.search(line[a:b])])

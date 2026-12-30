@@ -71,7 +71,10 @@ GIT_IDENTITY = "it sets this project's git name / e-mail (.git/config)"
 GIT_TOLD = "git is told what to run for this line (-c, --config-env)"
 # A line a limit holds for what stands in a text or a pattern of it (`own_data.past_texts`): the
 # judge's to read, told so.
-IN_TEXT = "{why}, as KOLONİ's look at its words read what stands in a text or a pattern of the line"
+IN_TEXT = (
+    "{why}, as KOLONİ's look at its words read what stands in a text or a pattern of the line. "
+    "The line runs in {shell}"
+)
 # All of `.koloni` at once, or KOLONİ's own in it by a name it cannot read surely.
 KOLONI_ALL = (
     "it names all of .koloni (the project's specs, plans and rules with it), or KOLONİ's own in "

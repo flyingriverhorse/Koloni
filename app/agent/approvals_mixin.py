@@ -9,6 +9,7 @@ import json
 import os
 import re
 from collections.abc import Callable, Collection
+from functools import partial
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
@@ -673,6 +674,13 @@ class ApprovalsMixin:
         # own check decides (on its own push too).
         seen = copy.root if copy is not None else root
         judged = await self._limited(ctx, command, at, urls, seen)
+        if judged is not None and not web_off:
+            # (held for a text in it alone: KOLONİ's judge reads that one, then its own check)
+            ask = partial(self._risk_judged, ctx, command, at, seen, exempt=False)
+            ask = partial(ask, known=at is not None)
+            # (Claude Code's Bash and Monitor run bash on Windows too)
+            shell = "bash" if kind == "root" and tool != "PowerShell" else ""
+            judged = await self._limit_read(ctx, judged, (command, at, seen), (), ask, shell)
         if judged is None:
             # (as it runs: one started before the chat was raised is on its own check still)
             full = self._full_access(ctx) and not checked

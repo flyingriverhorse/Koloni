@@ -55,6 +55,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
+from app.executors.host import shell_name
 from app.judge import (
     as_json,
     masking,
@@ -508,11 +509,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         place: tuple[str, str | None, Path],
         context: Sequence[tuple[str, str]],
         ask: Callable[[Sequence[tuple[str, str]]], Awaitable[dict | None]],
+        shell: str = "",
     ) -> dict:
         """A line (`place`: it, where it runs) a code limit holds, by the limit's record (`held`) -
         or, where only a text or a pattern in it is why the limit saw a reach of KOLONİ's own in
         `.koloni` or a stop of KOLONİ (`own_data.past_texts`), the judge's: asked each time
-        (`ask`), told what the limit saw. The limit stands where no judge read all of the line."""
+        (`ask`), told what the limit saw and the shell that runs it (`shell`; "":
+        KOLONİ's own). The limit stands where no judge read all of the line."""
         line, cwd, root = place
         if (
             held["why"] not in (command_facts.KOLONI_REACH, command_facts.STOPS_KOLONI)
@@ -521,10 +524,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
             or self._not_judged(ctx)
         ):
             return held
-        past = await asyncio.to_thread(own_data.past_texts, line)
+        shell = shell or shell_name()
+        past = await asyncio.to_thread(own_data.past_texts, line, "PowerShell" in shell)
         if past == line or await self._limited(ctx, past, cwd, root=root) is not None:
             return held
-        saw = command_facts.IN_TEXT.format(why=held["why"])
+        saw = command_facts.IN_TEXT.format(why=held["why"], shell=shell)
         judged = await ask([("text", saw), *context])
         read = judged and (judged["verdict"] == "refuse" or judged.get("looked"))
         return judged if judged and read else held
