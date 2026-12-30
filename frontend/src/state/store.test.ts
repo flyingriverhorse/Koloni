@@ -308,6 +308,33 @@ test('switching the main folder of a chat that has a turn opens a new chat there
   localStorage.clear()
 })
 
+test('a chat its Orchestrator moved to a folder takes the page along: its tab, its board and the projects', async () => {
+  localStorage.clear()
+  readsFolders()
+  useApp.setState({ conversations: inFolders(['a', 'b']) })
+  await useApp.getState().openConversation('a')
+  await useApp.getState().openConversation('b')
+  expect(useApp.getState()).toMatchObject({ projectId: null, tabs: ['p', 'none'] })
+  const turn = { conversation_id: 'b', status: 'queued', started_at: null }
+  const at = (ms: string) => `2026-12-30T10:00:00.${ms}Z`
+  const [source] = FakeEventSource.open()
+  source.emit('run.started', { ...turn, id: 'r1', status: 'running', created_at: at('100000') }, '11')
+  source.emit('run.started', { ...turn, id: 'later', created_at: at('900000') }, '12')
+  vi.mocked(fetch).mockClear()
+
+  source.emit('conversation.updated', { ...conversation, id: 'b', project_id: 'new' }, '13')
+  source.emit('run.started', { ...turn, id: 'r2', created_at: at('100001') }, '14')
+
+  expect(useApp.getState()).toMatchObject({ projectId: 'new', tabs: ['p', 'new'] })
+  expect(JSON.parse(localStorage.getItem('koloni-open-chats')!)).toEqual(['p', 'new'])
+  expect(useApp.getState().conv?.conversation).toMatchObject({ id: 'b', project_id: 'new' })
+  // The message said again there goes before the one queued behind the answer that moved it.
+  expect(useApp.getState().conv?.runs.map(one => one.id)).toEqual(['r1', 'r2', 'later'])
+  const read = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+  expect(read).toContain('/api/projects')
+  localStorage.clear()
+})
+
 test('a chat deleted for good gives way to the next chat of its tab', async () => {
   localStorage.clear()
   readsFolders()

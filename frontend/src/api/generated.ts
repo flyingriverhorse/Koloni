@@ -9125,6 +9125,8 @@ export interface components {
          * @description One message of a chat as the API gives it; `role` says whose it is.
          */
         MessageOut: {
+            /** Again */
+            again?: string | null;
             /** Agent Id */
             agent_id: string | null;
             /** Board Post Id */

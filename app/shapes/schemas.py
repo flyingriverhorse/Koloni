@@ -526,8 +526,8 @@ class MessageOut(Out):
     content: str
     # What the lead said to be read aloud, taken off the end of its written answer.
     spoken: str | None = None
-    # The user said it aloud: a speech model wrote it down.
-    by_voice: bool = False
+    by_voice: bool = False  # (the user said it aloud: a speech model wrote it down)
+    again: str | None = None  # (said again in the folder its chat moved to: the message it is)
     # KOLONİ's record of what a sub-agent did (`ledger.did`'s line), at the end of this report.
     record: str | None = None
     # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set

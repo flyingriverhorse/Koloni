@@ -131,6 +131,7 @@ const UNFOLDED = [
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
   /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
+  /^KOLONİ (made|opened) .+ and moved this chat there\.$/, // (`open_folder.MADE_LINE`)
   /^Evolve ended after round \d+ of \d+/,
   /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
@@ -1006,6 +1007,9 @@ export function MessageList({
   const messageBody = (message: Message, run: Run | undefined, count: number): Omit<Piece, 'key'> | null => {
     switch (message.role) {
       case 'user':
+        // (Said again in the folder its chat moved to: once, where the first is on the page - but one a restart left unsent.)
+        if (state.messages.some(m => m.id === message.again) && (run?.status !== 'interrupted' || run.started_at))
+          return null
         return { folds: false, node: userBody(message, run) }
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }

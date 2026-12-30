@@ -83,7 +83,7 @@ from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, WRITE, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
-from app.toolbox import browser, web
+from app.toolbox import browser, tools_at_work, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, steps_prompt
 from app.workspace import WorkspaceError, attachments, koloni, never
@@ -110,8 +110,7 @@ DONE_PROMPT = "When you are done, say briefly what you did and what you did not 
 PLAIN_PROMPT = (
     "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "
     "runs commands.{reads} Talk with the user, look things up on the web where you have the "
-    "tools for it, and hand parts of the work to sub-agents. Where the work needs files, say "
-    "so: the user picks a folder with the folder button at the top of the chat."
+    "tools for it, and hand parts of the work to sub-agents. {files}"
 )
 # In it, to an agent offered read_file. "~", not the home folder's path: that
 # holds the user's name, which would go to the provider with every turn.
@@ -1271,7 +1270,7 @@ class ContextMixin:
         copy = self._copy_of(ctx)
         here = copy.root if copy is not None else root
         system = (
-            PLAIN_PROMPT.format(reads=reads)
+            PLAIN_PROMPT.format(reads=reads, files=tools_at_work.plain_files(has))
             if root is None
             else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(root=here, where=where)
         )
@@ -1496,7 +1495,8 @@ class ContextMixin:
         told_files: dict[str | None, tuple[str, list[dict]]] = {}
         seen: dict[str, str] = {}  # (put on record below: `_shown`)
         if ctx.depth == 0:
-            turn_of = {row.id: row.run_id for row in rows}
+            # (a message said again in its chat's folder: its files are of that turn)
+            turn_of = {row.again or row.id: row.run_id for row in rows}
             for sent_with in dict.fromkeys(one.message_id for one in files):
                 if sent_with in turn_of:
                     told, parts, of = self._told_files(

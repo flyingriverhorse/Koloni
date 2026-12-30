@@ -3230,11 +3230,8 @@ class AgentRunner(
         run_id, cid = ctx.run_id, ctx.cid
         if ctx.root is None and request.name not in (
             *PLAIN_TOOLS,
-            "use_skill",
-            "read_attachment",
-            "recall_output",
-            "close_role",
-            "note_decision",
+            *("use_skill", "read_attachment", "recall_output"),
+            *("close_role", "note_decision", "open_folder"),
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.
             raise ToolError(f"{request.name} is not available: {NO_FOLDER}")
