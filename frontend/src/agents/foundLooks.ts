@@ -40,17 +40,22 @@ export function looksOf(state: ConvState, agent: Agent): Look[] {
   })
 }
 
+/** What is counted of all its looks: all that something was said of; the rest of an earlier look stands at the newest. While
+ *  there is still work on that, it alone. */
+export function countedIn(looks: Look[]): Finding[] {
+  const newest = looks.at(-1)!
+  const before = looks.slice(0, -1).flatMap(one => one.findings)
+  const isTotal = newest.over || [...before, ...newest.findings].every(one => one.became)
+  return [...(isTotal ? before.filter(one => one.became) : []), ...newest.findings]
+}
+
 /** All its looks in one line, how all of it stands first: "3 findings, all mended", "All 8 mended · looked 3 times". */
 export function looksSaid(looks: Look[]): ReturnType<typeof foundState> {
   const newest = looks.at(-1)!
-  if (looks.length < 2) return foundState(newest.findings, newest)
-  const before = looks.slice(0, -1).flatMap(one => one.findings)
-  // (All that something was said of; the rest of an earlier look stands at the newest. While there is still work on that, it
-  // alone.)
-  const isTotal = newest.over || [...before, ...newest.findings].every(one => one.became)
-  const all = [...(isTotal ? before.filter(one => one.became) : []), ...newest.findings]
+  const all = countedIn(looks)
   const state = foundState(all, newest)
-  const isAll = all.length > 1 && all.length === before.length + newest.findings.length
+  if (looks.length < 2) return state
+  const isAll = all.length > 1 && all.length === looks.reduce((sum, one) => sum + one.findings.length, 0)
   const words = state.look === 'done' && all.length ? `${isAll ? 'All ' : ''}${foundShort(all)}` : state.words
   return { ...state, words: `${words} · looked ${looks.length} times` }
 }
