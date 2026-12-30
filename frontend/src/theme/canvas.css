@@ -465,8 +465,18 @@ button.shared-row:hover,
   background: var(--bg);
   color: var(--warn);
   font-size: var(--text-meta);
-  white-space: nowrap;
+  text-align: center;
+  /* (Its line runs near a box - `OUT`, planLayout.ts -: longer words go on a second line, not under it.) */
+  width: max-content;
+  max-width: 74px;
+  text-wrap: balance;
   pointer-events: none;
+}
+
+/* (Looked at again since: done with.) */
+.edge-arc.edge-arc-past,
+.step-back-count.edge-arc-past {
+  color: var(--muted);
 }
 
 /* An agent or a talk line picked: only its lines stay; what is not its fades, the frames a little. */
@@ -1914,6 +1924,16 @@ button.plan-step:hover {
 
 .step-back-tip {
   fill: var(--warn);
+  stroke: none;
+}
+
+.step-back-past path:not(.step-back-under) {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.step-back-past .step-back-tip {
+  fill: var(--border-strong);
   stroke: none;
 }
 

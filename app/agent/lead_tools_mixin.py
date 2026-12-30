@@ -18,7 +18,7 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import plan_document, plan_list
+from app.agent import findings_marked, plan_document, plan_list
 from app.agent.cards import _answer
 from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
@@ -56,7 +56,7 @@ from app.llm import model_notes
 from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
-from app.shapes.serialize import message_out
+from app.shapes.serialize import channel_message_out, message_out
 from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
@@ -74,6 +74,7 @@ from app.toolbox.tools_at_work import (
     KEPT_HERE_TOLD,
     LEARN_SOURCE_SCHEMA,
     LINE_MOST,
+    MARK_FINDINGS_SCHEMA,
     MODEL_NOTED,
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
@@ -249,6 +250,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             schemas += [UPDATE_PLAN_SCHEMA] if self._plans(ctx) else []
             return
         schemas += [STOP_AGENT_SCHEMA, AGENTS_AT_WORK_SCHEMA, UPDATE_PLAN_SCHEMA]
+        schemas += [MARK_FINDINGS_SCHEMA] if self._opens_agents(ctx) else []
         for one in (s["function"] for s in schemas):
             if one["name"] in ("spawn_agent", "message_agent"):
                 one["parameters"]["properties"]["step"] = STEP_PROPERTY
@@ -297,6 +299,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             return self._suggest_preference(ctx, args)
         if name == "note_model":
             return self._note_model(ctx, args)
+        if name == "mark_findings":
+            return self._mark_findings(ctx, args)
         if name == "learn_source":
             return await self._learn_source(ctx, call_id, args)
         if name == "take_in":
@@ -711,6 +715,32 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             log.warning("run %s: the advisor was not answered", ctx.run_id, exc_info=True)
             return None
         return _answer(said)
+
+    # --- mark_findings --------------------------------------------------------------
+
+    def _numbered(self: "AgentRunner", ctx: Ctx, agent_id: str, found: list[dict] | None) -> str:
+        """What the opener of `agent_id` is told of what it just found, each by its number, and to
+        say what became of it where `mark_findings` is the opener's. None: it was no look."""
+        if found is None:
+            return ""
+        marks = self._at_work_open(ctx) and self._opens_agents(ctx)
+        with self._factory() as session:
+            return findings_marked.numbered(session, ctx.cid, agent_id, found, marks)
+
+    def _mark_findings(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The mark_findings tool: what became of an agent's findings, kept on each of them and
+        shown to the user as the Orchestrator's word. KOLONİ checks none of it, and asks for none
+        that is not said."""
+        with self._factory() as session:
+            said, rows, newest = findings_marked.mark(session, ctx.cid, args, _line)
+            session.commit()
+            changed = [(row.run_id, channel_message_out(row)) for row in rows]
+        for run_id, payload in changed:
+            # (The page puts it in the place of the one it has.)
+            self.bus.emit(ctx.cid, run_id, "channel.created", payload)
+        for agent_id, findings in newest.items():
+            self._set_agent(ctx.cid, agent_id, findings=findings)
+        return said
 
     # --- note_decision --------------------------------------------------------------
 

@@ -903,7 +903,7 @@ class CommandRunner:
         if lead and (where is not None or ws.root != Path(project.root_path).resolve()):
             raise ToolError(
                 "keep_running does not run in the copy you work in: start it once the work is "
-                "taken into the project (the user's Take in), or run the server and its test in "
+                "taken into the project (the user's Put it in), or run the server and its test in "
                 "one command without keep_running"
             )
         if not ask:

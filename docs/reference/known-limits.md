@@ -186,7 +186,7 @@ model's reading.
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
 A branch that holds a file named as a secret is the Orchestrator's to decide: `take_in` first tells it the names, and takes
-the work in when asked again. Your **Merge** and **Open pull request** say it too. No code keeps such work on its card, but for a
+the work in when asked again. Your **Put it in** and **Open pull request** say it too. No code keeps such work on its card, but for a
 file KOLONİ itself copied in for the agent.
 
 KOLONİ does not stop a model's own git command on the branch. `git merge koloni/coder-3f2a91` puts the file on your local
@@ -371,8 +371,8 @@ offered these tools.
 
 **What you may notice:**
 
-- **A window comes to the front for a moment**, once you pause, for a right or double click, a drag, the wheel, keys, and
-  text a program does not take otherwise. Some programs come to the front by themselves; your window is put back.
+- **A window comes to the front for a moment**, once you pause, for a right or double click, a drag, keys, and for the
+  wheel and text where a program does not take them otherwise. Some programs come to the front by themselves; your window is put back.
 - **You wait for your keyboard** while text is typed letter by letter: up to 19 seconds for 400 characters.
 - **Your clipboard** is replaced by an agent's Ctrl+C.
 - **A press of yours** that falls between two looks (a fifth of a second) can reach the agent's window.

@@ -41,7 +41,12 @@ _DOTS = re.compile(r"(?:\*{0,2}Say:\*{0,2} *)?(?:[\"'`*]{0,3}(?:\.\.|…)[.…]*
 WAITS = "..."
 # The tools that only write a sentence down and give nothing back to work with (`_last_text`).
 # The page has the same (`answersOf`, frontend/src/chat/splitTurn.ts).
-KEEPS = frozenset({"post_note", "remember", "note_decision", "note_model", "suggest_preference"})
+KEEPS = frozenset(
+    {
+        *("post_note", "remember", "note_decision", "note_model", "suggest_preference"),
+        "mark_findings",
+    }
+)
 # The tools one of which it takes to read a guide where it is (`_knowledge_told`).
 OPENS_FILES = {"read_file", "search", "run_command"}
 _SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")
@@ -162,11 +167,13 @@ class RoomsMixin:
         content: str,
         record: str | None = None,
         added: tuple[str, str] | None = None,
+        findings: list[dict] | None = None,
     ) -> str:
         """Put a message on the channel between agents (from `sender` to `receiver`, of `kind`) and
         tell the chat; its id. `record`: `ledger.did`'s line, where KOLONİ appended it to `content`
         - its own word, drawn as its record (`ChannelMessage.record`); never an agent's. `added`:
-        what KOLONİ wrote around the sender's words in it (`ChannelMessage.koloni_added`)."""
+        what KOLONİ wrote around the sender's words in it (`ChannelMessage.koloni_added`).
+        `findings`: what the look it reports on found."""
         with self._factory() as session:
             message = ChannelMessage(
                 run_id=ctx.run_id,
@@ -176,6 +183,7 @@ class RoomsMixin:
                 content=content,
                 record=record,
                 koloni_added=added and {"before": added[0], "after": added[1]},
+                findings=findings,
             )
             session.add(message)
             session.commit()

@@ -274,8 +274,12 @@ def _keys_step(args: dict) -> dict:
 
 
 def _scroll_step(args: dict) -> dict:
+    element = None if args.get("element") is None else _whole(args, "element")
     at = _point(args) or [None, None]
-    return {"dy": min(max(_whole(args, "dy"), -100), 100), "x": at[0], "y": at[1]}
+    if element is not None and at[0] is not None:
+        raise ToolError("give an element's number, or a point as x and y: not both")
+    dy = min(max(_whole(args, "dy"), -100), 100)
+    return {"dy": dy, "element": element, "x": at[0], "y": at[1]}
 
 
 def _window_step(args: dict) -> dict:
@@ -324,7 +328,7 @@ def _several(tools: Collection[str], args: dict) -> list[tuple[str, dict, str | 
             if f"computer_{op}" not in tools:
                 raise ToolError(f"you have no computer_{op}")
             name = _words_given(one, "name") if one.get("name") is not None else None
-            if name is not None and (op in ("keys", "scroll") or one.get("element") is not None):
+            if name is not None and (op == "keys" or one.get("element") is not None):
                 raise ToolError("a name is given in place of an element's number")
             step = STEPS[op]({**one, "element": 0} if name is not None else one)
             found.append((op, {"window": _whole(args, "window"), **step}, name))

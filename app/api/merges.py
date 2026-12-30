@@ -122,12 +122,13 @@ async def approve(
 
 @router.post("/{merge_id}/undo", response_model=MergeOut)
 async def undo(merge_id: str, request: Request, session: Session = Depends(get_session)):
-    """Take work put in with no commit back out: every file as it was before, only where each is
-    still as it was put in; else 409, naming the one that is not."""
+    """Take work back out of the folder. Put in with no commit: every file as it was before, only
+    where each is still as it was put in. Committed: by a commit that reverts that one. Else 409,
+    saying why, nothing changed."""
     if (merge := session.get(Merge, merge_id)) is None:
         raise HTTPException(404, "merge not found")
     try:
-        await request.app.state.runner.undo_put_in(merge_id)
+        await request.app.state.runner.undo_work(merge_id)
     except git.Refused as exc:
         raise HTTPException(409, str(exc)) from None
     session.refresh(merge)

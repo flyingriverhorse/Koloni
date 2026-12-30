@@ -51,6 +51,7 @@ import {
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
+import { stoodOn } from './planLayout'
 import { type StepData, withPlanMaps } from './planMap'
 import { GoalNode, StepNode } from './PlanNodes'
 import { StepPanel } from './StepPanel'
@@ -281,7 +282,9 @@ const edgeColour = (e: GraphEdge, talkHue: string | undefined, talking: boolean)
   e.shared
     ? e.shared.colour
     : e.findings !== undefined
-      ? 'var(--warn)'
+      ? e.past
+        ? 'var(--border-strong)'
+        : 'var(--warn)'
       : (talkHue ??
         (talking
           ? 'var(--tool-team)'
@@ -296,6 +299,7 @@ const edgeClass = (e: GraphEdge, lit: GraphEdge[] | null): string | undefined =>
   [
     e.waits && 'edge-waits',
     e.findings !== undefined && 'edge-findings',
+    e.past && 'edge-past',
     e.handed && 'edge-handed',
     lit && (lit.includes(e) ? 'edge-lit' : 'edge-faded'),
   ]
@@ -317,7 +321,7 @@ const edgeLabel = (e: GraphEdge): string | undefined =>
 
 /** How thick a line is: lit, at work or talk or to a card, waiting, or any other. */
 const edgeWidth = (e: GraphEdge, lit: GraphEdge[] | null, talking: boolean): number =>
-  lit?.includes(e) ? 3 : e.active || talking || e.shared || e.step ? 2 : e.waits ? 1 : 1.5
+  lit?.includes(e) ? 3 : e.active || talking || e.shared || e.step ? 2 : e.waits || e.past ? 1 : 1.5
 
 /** How a line is dashed, by what it is (`DASH`); undefined, a solid line. */
 const edgeDash = (e: GraphEdge, talking: boolean): string | undefined =>
@@ -1066,6 +1070,7 @@ export function CanvasView({
   }
   // A box is as big as the layout made it; any other node is what was measured, or about a node's.
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
+  useLayoutEffect(() => chips.stand(stoodOn(graph.nodes, laid.positions, sizeOf)))
   const nodes: Node[] = graph.nodes.map(n => {
     const sized = auto.sizes[n.id]
     const placed = laid.positions[n.id] ?? { x: 0, y: 0 }
@@ -1112,7 +1117,8 @@ export function CanvasView({
     return to?.kind === 'step' ? `step ${(to.data as StepData).n}` : whoOf(e.target)
   }
   // (On a trunk many run on each other: those at work, and lit, over the rest.)
-  const onTop = (e: GraphEdge) => (laid.trunks[e.id] ? Number(!!lit?.includes(e)) * 2 + Number(e.active) : 0)
+  const onTop = (e: GraphEdge) =>
+    laid.trunks[e.id] ? Number(!!lit?.includes(e)) * 2 + Number(e.active) - Number(!!e.past) : 0
   const edges: Edge[] = graph.edges
     .filter(e => !e.plan)
     .sort((a, b) => onTop(a) - onTop(b))
@@ -1134,7 +1140,7 @@ export function CanvasView({
             faded: !!lit && !lit.includes(e),
             ...(talkHue && { colour: talkHue }),
             ...(e.messages && { who: whoOn(e) }),
-            ...(e.findings !== undefined && { to: foundTo(e) }),
+            ...(e.findings !== undefined && { to: foundTo(e), past: e.past, said: e.said }),
           },
         }),
         animated: e.active,

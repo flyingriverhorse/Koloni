@@ -1,4 +1,4 @@
-import { titleOf } from './agents/agentStatus'
+import { endedShort, titleOf } from './agents/agentStatus'
 import { groupsHere, switchedOff } from './agents/roleTools'
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, download, keyRefused } from './api/client'
@@ -537,7 +537,7 @@ export function App() {
             key={merge.id}
             merge={merge}
             name={agent.name || agent.role_name}
-            unfinished={agent.status === 'failed'}
+            unfinished={endedShort(agent.status)}
             onDecide={(...said) => useApp.getState().decideMerge(merge.id, ...said)}
           />
         ),

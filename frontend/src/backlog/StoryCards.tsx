@@ -17,7 +17,7 @@ const doneOf = (card: Card) => card.all.filter(isDone).length
 function whyOf(task: BacklogTask): string | null {
   const said = [
     agentDone(task) ? 'An agent says it is done' : asksDone(task) && 'It waits for your Done',
-    task.not_in && 'Its work is not in the project yet: take it in or discard it in its chat',
+    task.not_in && 'Its work is not in the project yet: put it in or throw it away in its chat',
     task.status === 'blocked' && task.assessment,
     task.po?.injection?.length && ordersSaid(task.po.injection),
   ].filter(Boolean)

@@ -13,7 +13,7 @@ Have several agents try the same job, each on a branch of its own, and keep the 
 4. **Read KOLONİ's lines.** As each candidate ends, the chat says its score, and what it changed that may touch the score:
    "it changed a test file: tests/test_search.py". After the last one comes KOLONİ's order of them all.
 5. **The Orchestrator takes one in** and says why. It judges whether a high score was earned or came from a change to the
-   tests. The others wait on their cards: merge one, or **Discard** it.
+   tests. The others wait on their cards: put one in, or **Throw it away**.
 
 **Round after round:** `/evolve make the search faster` does the same again from the best result so far, until the
 Orchestrator ends it or the rounds run out. A score at the target (80) ends nothing by itself: a candidate can make the

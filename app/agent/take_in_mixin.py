@@ -86,7 +86,7 @@ from app.agent.words import AGENT_TERMINAL, STOPPED_BY
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.git import pr_words
 from app.shapes.serialize import merge_out
-from app.teams.roles import can_change_things, title_of
+from app.teams.roles import WRITE, can_change_things, find_role, title_of
 from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_branch, secret_in_push
@@ -95,7 +95,7 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 # Why a waiting piece's copy is kept (`_keep_live`'s `why`).
-WAITS_KEPT = "it waits for the Orchestrator's take_in or your Take in"
+WAITS_KEPT = "it waits for the Orchestrator's take_in or for you"
 HANDLE_LEN = 6
 # "Coder #3f2a91": a card's handle - its id's first `HANDLE_LEN` characters, whole or not at all.
 HANDLE = re.compile(r"^(.*?)\s*#([0-9a-f]{6})$")
@@ -353,6 +353,19 @@ class TakeInMixin(TakeInWaysMixin):
             facts += " " + FROM_HEAD_FACT.format(branch=copy.branch, why=copy.from_head)
         return " ".join(filter(None, [facts, waiting.unopened(copy)]))
 
+    def _cut_short(self: "AgentRunner", owner: Ctx, status: str) -> dict:
+        """How a waiting branch's agent did not finish, for its card's branch - a fact in its
+        facts, not a lock: the user's own Stop, or the one of an agent it works for, or Stop
+        everything said as theirs (`by_user`); KOLONİ's end (`cut_off`); any other - the answer's
+        Stop, an error, a limit, KOLONİ's - as its agent's stop (`unfinished`). {} where it
+        finished its work."""
+        if status == "completed":
+            return {}
+        stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
+        if STOPPED_BY.format(who="the user") in stops:
+            return {"by_user": True}
+        return {"cut_off" if status == "interrupted" else "unfinished": True}
+
     async def _branch_waits(
         self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended, status: str = "completed"
     ) -> str | None:
@@ -368,12 +381,13 @@ class TakeInMixin(TakeInWaysMixin):
         (`_refused_card`, C19); its worktree not read: kept whole as 0.1.13 kept it, taken only by
         the user's click (`_branch_unread`). Nothing to merge and nothing unsaved: the branch goes
         as 0.1.13's did - never merged by KOLONİ (K3b-1)."""
+        short = self._cut_short(owner, status)
         try:
             ready = await to_its_end(self._branch_ready(owner, copy))
         except git.Refused as exc:  # (KOLONİ's commit refused: a waiting branch card all the same)
             ended()
             why = f"its branch {copy.branch} could not be committed: {exc}"
-            return await _landed(await to_its_end(self._refused_card(owner, copy, why)))
+            return await _landed(await to_its_end(self._refused_card(owner, copy, why, short)))
         except Exception as exc:  # (its worktree not read, or else: kept whole, for a click alone)
             ended()
             why = f"its branch {copy.branch} could not be read: {exc}"
@@ -381,7 +395,8 @@ class TakeInMixin(TakeInWaysMixin):
         if not isinstance(ready, tuple):  # (no start, nothing to merge, a secret given this turn)
             ended()
             if ready is None:
-                return await _landed(await to_its_end(self._refused_card(owner, copy, NO_START)))
+                refused = self._refused_card(owner, copy, NO_START, short)
+                return await _landed(await to_its_end(refused))
             if ready.startswith(NOTHING_TO_MERGE):  # (nothing on it, nor in its worktree)
                 self._drop_copy(owner.agent_id, "merged")
                 left = ready.removeprefix(NOTHING_TO_MERGE).strip()  # (its own .env, said)
@@ -389,15 +404,7 @@ class TakeInMixin(TakeInWaysMixin):
             return await _landed(ready)
         files, state, why = ready
         cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
-        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, or the
-        # one of an agent it works for, or Stop everything said as theirs; any other - the answer's
-        # Stop, an error, a limit, KOLONİ's - as its agent's stop. Neither where it finished its
-        # work.)
-        users = STOPPED_BY.format(who="the user")
-        stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
-        if status != "completed":
-            otherwise = "cut_off" if status == "interrupted" else "unfinished"
-            state["by_user" if users in stops else otherwise] = True
+        state.update(short)
         ended()
         if not cut:
             self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
@@ -421,6 +428,7 @@ class TakeInMixin(TakeInWaysMixin):
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             project_id = conversation.project_id
+            role = find_role(session, owner.role)
         if copy.start is None:
             return None
         first = self._first_line(owner, copy)
@@ -431,8 +439,10 @@ class TakeInMixin(TakeInWaysMixin):
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
         stays = sorted(path for path, why in held.items() if why == OWN_ENV)
-        held = {path: why for path, why in held.items() if why != OWN_ENV}
         look = await self._branch_look(copy)
+        made = await asyncio.to_thread(waiting.ignored_made, copy, set(held))
+        ignored = waiting.ignored_said(copy, made, look["files"])
+        held = {path: why for path, why in held.items() if why != OWN_ENV}
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
         # (Named as a secret in its agent's own commits: the card says so - not held back, which
@@ -445,13 +455,17 @@ class TakeInMixin(TakeInWaysMixin):
         }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:
-        # nothing is removed that was not looked at. KOLONİ's own links in it are no work.)
+        # nothing is removed that was not looked at, nor what git ignores (`ignored_said`), but
+        # of a Check role that writes no files, a Tester: its report is its work. KOLONİ's own links
+        # in it are no work.)
+        looks = role is not None and role.kind == "check" and not {*WRITE} & {*role.tools}
         holds = look["note"] or (
-            None if look["files"] else await asyncio.to_thread(waiting.unsaved_work, copy)
+            None
+            if look["files"]
+            else await asyncio.to_thread(waiting.unsaved_work, copy) or (not looks and ignored)
         )
         if not look["files"] and not holds:
-            env = OWN_ENV.format(files=waiting.paths_said(stays)) if stays else ""
-            return f"{NOTHING_TO_MERGE} {env}".strip()
+            return " ".join([NOTHING_TO_MERGE, *waiting.left_said({"stays": stays})])
         files = await asyncio.to_thread(_branch_files, copy, look, held)
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
@@ -474,6 +488,9 @@ class TakeInMixin(TakeInWaysMixin):
             "secrets": secrets,
             "named": named,
             "stays": stays,
+            "ignored": ignored,
+            # (The card's own: the first of them, by name.)
+            "made_ignored": [waiting.cleaned(path, waiting.NAME_MOST) for path in made[:20]],
             **said_too,
         }
         state["on_top"] = None if holds or marks or blocked else await self._top_look(copy, look)
@@ -576,6 +593,8 @@ class TakeInMixin(TakeInWaysMixin):
                 if busy or ctx.agent_id in self._copies
                 else back or await self._marked(copy, look)  # (git's marks: never merged)
             )
+            # (Nothing to merge, and its worktree would go with what git ignores there.)
+            why = why or (None if look["files"] else (state.get("ignored") or "").rstrip("."))
             why = why or self._gone_said(state, unasked)
             before = state.get("named_told")
             if pr is None and unasked and not why:  # (names told once, with its edits)
@@ -867,12 +886,15 @@ class TakeInMixin(TakeInWaysMixin):
                     continue
                 card = merge.branch or {}
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
+                was = run.conversation_id, run.id
+                if run.id != target.run_id:  # (its own answer's line says so: `landed`)
+                    merge.branch = {**card, "went_on": True}
                 merge.decided_at = now()
                 where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
                 where |= {"brought": [*copy.brought]} if copy.brought else {}
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
                 # its card's, else its agent's record of them)
-                copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
+                copy.config_at = card.get("config") or where.get("config") or None
                 # (what a push from it goes by, read in it as a new copy's is - k-push-4 G119: none
                 # read it as "a copy of the files, not a git worktree", `_push_held`)
                 copy.push_at = at_start(copy.root)
@@ -881,6 +903,7 @@ class TakeInMixin(TakeInWaysMixin):
                 break
             else:
                 return False
+        self._say_landed(*was, True, again=True)
         if target.agent_id != earlier:
             self._set_agent(target.cid, target.agent_id, copy={**where, "state": "own"})
         copy.secrets = lambda run_id=target.run_id: self.given_spellings(run_id)

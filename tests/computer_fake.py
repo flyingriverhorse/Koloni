@@ -133,8 +133,8 @@ class FakeBackend(base.Backend):
             self._act("keys", window=window, keys=keys)
         return "did keys"
 
-    def scroll(self, window, x, y, dy):
-        return self._act("scroll", window=window, dy=dy)
+    def scroll(self, window, x, y, dy, element=None):
+        return self._act("scroll", window=window, element=element, dy=dy)
 
     def window(self, window, action, place):
         return self._act("window", window=window, action=action, place=place)

@@ -162,7 +162,7 @@ def test_a_foreground_agents_work_is_not_said_to_wait_while_its_answer_still_run
     repo,  # noqa: F811
 ):
     # (review of G110's late line: in every chat with a sub-agent, its work came to wait as the
-    # Coder ended, and "Not in the project yet: a.py waits on its card ... Merge puts it in." stood
+    # Coder ended, and "Not in the project yet: a.py waits on its card ..." stood
     # under an answer still running - while the Orchestrator was about to take it in)
     from tests.conftest import Gate
 
@@ -233,8 +233,8 @@ def test_files_waiting_are_named_up_to_three_and_the_rest_counted():
     assert _named(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more"
 
 
-def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
-    """F636: the line said "Take in to apply them" of a branch's card, whose button is Merge."""
+def test_work_waiting_on_a_card_is_said_with_no_button_of_it():
+    """F636: the line named another button than its card showed."""
     from types import SimpleNamespace
 
     from app.agent.merge import landed
@@ -265,17 +265,12 @@ def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
     branch = {"name": "koloni/coder-3f2a91"}
     waits = {"waits": True}
     assert said(card("a.py", branch, waits)) == (
-        "Not in the project yet: a.py waits on its card on Work - Merge puts it in."
+        "Not in the project yet: a.py waits on its card on Work."
     )
     assert said(card("a.py", branch, waits), card("b.py", branch, waits)) == (
-        "Not in the project yet: a.py and b.py wait on their card on Work - Merge puts them in."
+        "Not in the project yet: a.py and b.py wait on their card on Work."
     )
-    assert said(card("a.py")) == (
-        "Not in the project yet: a.py waits on Work - Take in to apply it."
-    )
-    # (a kept branch's card shows Take in, as the page does - unless the Orchestrator's take_in waits)
-    kept = card("a.py", branch)
-    assert said(kept).endswith("Take in to apply it.")
+    assert said(card("a.py")) == "Not in the project yet: a.py waits on its card on Work."
 
 
 def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(

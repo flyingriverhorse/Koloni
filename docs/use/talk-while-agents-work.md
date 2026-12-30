@@ -222,7 +222,10 @@ An Orchestrator on an API model says how a message to one of its agents goes:
 | **now** | As **leave** | Into its running work at once where its CLI takes it; else as **leave** |
 
 Every other agent, and a CLI Orchestrator, sends a message as **reply**. The sender is told if the message was not taken up,
-and it is not sent again. An agent that waits for its own sub-agents is at work too. A finished agent answers a question from another
+and it is not sent again. An agent that works on after its answer ended is reached from your next message's answer the same way,
+in Native too. Where both answers have an agent of the same name, the name means the new answer's. A question of the older
+one comes with its id, such as `Coder #3f2a91`, and is answered by it. If a CLI turns the message down after the answer that
+sent it ended, the chat says so. An agent that waits for its own sub-agents is at work too. A finished agent answers a question from another
 agent in one answer that changes no file; it may keep a note in the project's memory.
 
 ## Stop and Message on one agent
@@ -269,6 +272,7 @@ data, with secrets masked.
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
+| **mark_findings** | Says what became of what an agent found: mended, or left and why ([more](chat-and-canvas.md#what-an-agent-found)) |
 | **agree_first** | Puts its plan or design on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
 | **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
