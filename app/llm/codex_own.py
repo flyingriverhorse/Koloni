@@ -269,7 +269,8 @@ def hello(local: bool) -> dict:
     return {"clientInfo": {"name": "koloni", "version": "0"}, **able}
 
 
-PLAIN = re.compile(r"[\w .:\\~+@()-]+")
+# (no path of Windows holds a `/`: it stands here for the tests on other systems)
+PLAIN = re.compile(r"[\w .:\\/~+@()-]+")
 
 
 async def unproven(
