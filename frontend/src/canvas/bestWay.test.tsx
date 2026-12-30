@@ -173,11 +173,10 @@ const planned = (n: number, first: 'inProgress' | 'completed', more: Agent[] = [
   )
 
 test('with a plan: under the step they were opened for, before those that wait for it; its steps stay as they are', () => {
-  const state = planned(1, 'completed', [worker('Tester', 2, 8, undefined, { role_name: 'Tester' })], {
-    fileChanges: ['Coder', 'Coder 2'].map((id, i) =>
-      fileChange(id, 'w', { agent_id: id, path: `${i}.py`, status: 'in_copy', additions: 5 + i }),
-    ),
-  })
+  const state = planned(1, 'completed', [worker('Tester', 2, 8, undefined, { role_name: 'Tester' })])
+  state.merges.forEach((card, i) =>
+    card.files.push({ path: `${i}.py`, kind: 'new', state: 'ready', additions: 5 + i, deletions: 0 }),
+  )
   const map = mapOf(state)
   expect(map.boxes.map(box => box.name)).toEqual(['Step 1', 'Step 2', 'Step 3'])
   expect(linesOf(map)).toEqual(['step 1 > crew 0', 'W > step 1', 'crew 0 > step 2', 'step 2 .. step 3'])
@@ -293,6 +292,34 @@ test('a way that goes on in the next answer is where its findings lead, also tho
   }
   const found = mapOf(next).edges.filter(one => one.findings !== undefined)
   expect(found.map(one => one.ends)).toEqual([['agent:Tester', 'agent:Coder on']])
+})
+
+test('a way is as large as its card says, whatever it wrote and deleted on the way; with no card, by its edits', () => {
+  const edit = (id: string, by: string, path: string, additions: number, deletions = 0) =>
+    fileChange(id, 'w', { agent_id: by, path, additions, deletions, status: 'in_copy' })
+  const card = (id: string, files: object[]) => ({ ...taken(id, 'interrupted', measured(70)), files }) as Merge
+  const file = (path: string, additions: number | null = null) =>
+    ({ path, kind: 'new', state: 'ready', additions, deletions: additions && 0 }) as const
+  const names = ['Coder', 'Coder 2', 'Coder 3', 'Coder 4']
+  const state = noPlan(
+    names.map(name => way(name, 1, 5, { report: 'Nothing to change.' })),
+    {
+      fileChanges: [
+        ...names.map(name => edit(`e-${name}`, name, 'search.py', 211)),
+        ...names.map(name => edit(`n-${name}`, name, 'scratch.py', 663)),
+        ...names.map(name => edit(`d-${name}`, name, 'scratch.py', 0, 6)),
+      ],
+      merges: [
+        // (Sent back, it has a second card; an empty file has no lines on record.)
+        card('Coder', [file('old.py', 9)]),
+        { ...card('Coder', [file('search.py', 211), file('__init__.py')]), id: 'again' },
+        card('Coder 2', []),
+        card('Coder 3', [file('map.png')]),
+      ],
+    },
+  )
+  const { team } = crewsIn(mapOf(state))[0].data as CrewData
+  expect(team.map(one => one.line)).toEqual(['2 files, +211 −0', 'Nothing to change', '1 file', '2 files, +874 −6'])
 })
 
 test('a round begins as the server recorded it before its ways; with nothing recorded yet, as the last one left it', () => {

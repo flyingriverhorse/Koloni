@@ -1,5 +1,5 @@
 import { AT_WORK, ORCHESTRATOR, titleOf } from '../agents/agentStatus'
-import type { Agent, Run } from '../api/types'
+import type { Agent, MergeFile, Run } from '../api/types'
 import { firstLine, isLeadAsk } from '../chat/chatLine'
 import { type PlanStep, planParts, planSteps, waitingPlan } from '../chat/planText'
 import { type StepList, doneOf, shownBy, showsSteps, standing, stepLists } from '../chat/stepList'
@@ -382,13 +382,16 @@ function cameTo(of: Reading, agents: Agent[]): string | null {
   const { state } = of
   const looked = agents.length === 1 && looksOf(of, agents[0])
   if (looked) return looked
-  const ids = agents.map(agent => agent.id)
-  const changes = withoutTrials(state.fileChanges).filter(
-    f => ids.includes(f.agent_id) && MADE.has(f.status) && !isBeside(f),
+  const made = withoutTrials(state.fileChanges).filter(f => MADE.has(f.status) && !isBeside(f))
+  // (A way by its last card: what it wrote and deleted on the way is no part of it.)
+  const changes = agents.flatMap<Pick<MergeFile, 'path' | 'additions' | 'deletions'>>(
+    ({ id }) => of.ways.get(id)?.cards.at(-1)?.files ?? made.filter(f => f.agent_id === id),
   )
   if (changes.length) {
-    const sum = (key: 'additions' | 'deletions') => changes.reduce((n, change) => n + change[key], 0)
-    return `${plural(new Set(changes.map(f => f.path)).size, 'file')}, +${sum('additions')} −${sum('deletions')}`
+    // shortcut: a card has the lines of its first 30 files (`MOST_BRANCH_DIFFS`), so of a larger way they are too few.
+    const sum = (key: 'additions' | 'deletions') => changes.reduce((n, change) => n + (change[key] ?? 0), 0)
+    const lines = changes.some(f => f.additions != null) ? `, +${sum('additions')} −${sum('deletions')}` : ''
+    return plural(new Set(changes.map(f => f.path)).size, 'file') + lines
   }
   if (!agents.some(agent => agent.findings)) return reported(agents)
   // (By how many, not for whom.)

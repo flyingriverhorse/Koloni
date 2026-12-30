@@ -329,6 +329,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its
   own, also where there is no plan. The frame says what was measured of your project before them, such as "Search time: 1.8 s". A way's
   box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged.
+  Its files and lines are those of the finished work: one it wrote and deleted on the way is not counted.
   The way that was taken has a green edge and says why. A later round has a frame of its own below.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
