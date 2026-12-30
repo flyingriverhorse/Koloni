@@ -466,7 +466,7 @@ def _hand_on(findings: list[dict] | None) -> str:
     return (
         ("\n\nFindings to hand on: " + ", ".join(said) if said else "")
         + (f"\n\nFindings for you, to mend or to hand on in a task's words: {own}" if own else "")
-        + (f"\n\nSuggestions, to mend or to hand on like the rest: {ideas}" if ideas else "")
+        + (f"\n\nSuggestions: {ideas}" if ideas else "")
     )
 
 

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
 import { agent, fileChange, run } from '../test-fixtures'
 import { foundWords } from '../agents/foundWords'
-import { countOf, handOns } from './handOns'
+import { countOf, type HandOn, handOns } from './handOns'
 import { at, finding, handed, mended, mendsItself, sentBack, worker } from './planMap.fixtures'
 
 const lines = (state: ConvState) =>
@@ -273,6 +273,32 @@ test('what the Orchestrator said became of a finding goes before what the record
   ])
   // Left alone, and nothing changed: no line.
   expect(handOns(base([left], []))).toEqual([])
+})
+
+test('handed on with a task, or opened for it without: only what that agent mended is on its line', () => {
+  const lineOf = (one: HandOn) => [one.to, countOf([one]).said ?? one.found]
+  // (Two lines handed to the Coder, and one of them mended by the Orchestrator after all.)
+  const two = '- x | kind: code | role: Coder\n- x | kind: code | role: Coder'
+  const handedOn = (...found: ReturnType<typeof finding>[]) =>
+    handOns(
+      base(found, [
+        ['Tester', 'Coder', 'findings', two],
+        ['w', 'Coder', 'task'],
+      ]),
+    ).map(lineOf)
+  expect(handedOn(finding(), mended())).toEqual([
+    ['Coder', 1],
+    ['w', '1 finding, 1 mended'],
+  ])
+  expect(handedOn(mended(finding(), 'Coder'), mended())).toEqual([
+    ['Coder', '1 finding, 1 mended'],
+    ['w', '1 finding, 1 mended'],
+  ])
+  expect(handedOn(mended(), mended())).toEqual([['w', '2 findings, 2 mended']])
+  // A new one, its task in the Orchestrator's own words: a line once it is said to have mended some.
+  const opened = (...found: ReturnType<typeof finding>[]) => handOns(base(found, [['w', 'Coder', 'task']])).map(lineOf)
+  expect(opened(finding(), finding())).toEqual([])
+  expect(opened(mended(finding(), 'Coder'), finding())).toEqual([['Coder', '1 finding, 1 mended']])
 })
 
 test('one the finder wrote down for its own role is counted on the line as in its box, and draws none itself', () => {

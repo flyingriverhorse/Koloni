@@ -43,7 +43,7 @@ from start to end, as the person it is made for would. A Reviewer reads any othe
 neither. What an agent could not do, or says it did not check, stays open: the Orchestrator gives it to a role that can,
 does it itself, or tells you that it was not checked. The Orchestrator is told to have everything a Tester or Reviewer finds mended, suggestions too, and to
 have it looked at again by the one who found it, until nothing is left to mend. A later look keeps to what was mended and what that
-touched. Only a matter of taste, or what is yours to decide, is left: the answer says which and why, and the chat says it
+touched. Only a matter of taste, what goes beyond what you asked for, or what is yours to decide is left: the answer says which and why, and the chat says it
 [beside the finding](../use/chat-and-canvas.md#what-an-agent-found). Where you asked only for a look, nothing is changed. All this takes
 longer: say so where you want it quick.
 

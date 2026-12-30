@@ -140,15 +140,23 @@ function read(state: Read): HandOn[] {
   for (const [i, row] of rows.entries()) {
     const [by, to] = [byId.get(row.from_agent_id), byId.get(row.to_agent_id)]
     if (!by || !to) continue
-    if (row.kind === 'findings') hand(by, to, i, namedIn(by, to), carried(row.content))
-    if (by.id !== to.parent_agent_id || !sendsBack(row.kind, to)) continue
+    if (row.kind === 'findings') {
+      // (Handed to it, and mended by another in the Orchestrator's word: that is not its own.)
+      const handed = namedIn(by, to)
+      const its = handed.filter(one => !isMended(one) || one.by === to.name)
+      const others = handed.filter(one => mustChange(one) && !its.includes(one)).length
+      hand(by, to, i, its, Math.max(0, carried(row.content) - others))
+    }
+    const back = sendsBack(row.kind, to)
+    if (by.id !== to.parent_agent_id || !(back || row.kind === 'task')) continue
     for (const { from, found } of openOf(to))
       if (looked.has(from.id) && from.id !== to.id && from.id !== to.continues_id)
         hand(
           from,
           to,
           i,
-          found.filter(f => f.to.has(to.id) && !given.has(f.one)).map(f => f.one),
+          // (A new one's task says not what it is about: only what the Orchestrator said it mended.)
+          found.filter(f => f.to.has(to.id) && !given.has(f.one) && (back || isMended(f.one))).map(f => f.one),
         )
   }
   const mended = ownMends(state, byId, openOf, ({ from }) => {

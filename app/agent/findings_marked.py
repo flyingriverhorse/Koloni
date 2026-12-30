@@ -11,6 +11,7 @@ from app.agent.plan_list import number
 from app.db.models import Agent, ChannelMessage, Run
 from app.teams.roles import ORCHESTRATOR, title_of
 from app.teams.team import quoted
+from app.toolbox import web
 from app.toolbox.tools import ToolError
 
 BECAME = ("mended", "left")
@@ -22,36 +23,54 @@ SAY_IT = (
 EACH = 'findings: each {"number": n, "became": "mended" or "left"}'
 
 
-def _looks(session: Session, agent: Agent) -> list[ChannelMessage]:
-    """The reports and replies that say what an agent found, the oldest first - those of the one it
-    goes on from too. Their findings are numbered on from look to look: a number is never two of
-    them."""
-    ids, one = [agent.id], agent
-    while one.continues_id and (before := session.get(Agent, one.continues_id)):
-        ids.append(before.id)
-        one = before
-    rows = session.scalars(
-        select(ChannelMessage)
-        .where(ChannelMessage.from_agent_id.in_(ids))
+def on_record(session: Session, agent_id: str) -> list[dict]:
+    """What an agent's newest look found, as found: what became of it was said of that look."""
+    findings = session.get_one(Agent, agent_id).findings or []
+    return [
+        {key: one[key] for key in one if key not in ("became", "by", "why")} for one in findings
+    ]
+
+
+def _looks(session: Session, cid: str) -> list[tuple[str, ChannelMessage]]:
+    """The reports and replies of a chat that say what was found, each with its agent's name, the
+    oldest first."""
+    rows = session.execute(
+        select(Agent.name, ChannelMessage)
+        .join(ChannelMessage, ChannelMessage.from_agent_id == Agent.id)
+        .join(Run, Run.id == ChannelMessage.run_id)
+        .where(Run.conversation_id == cid, ChannelMessage.kind.in_(("report", "reply")))
         .order_by(ChannelMessage.created_at, literal_column("channel_messages.rowid"))
     )
-    return [row for row in rows if row.findings]
+    return [(name, row) for name, row in rows if row.findings]
 
 
-def numbered(session: Session, agent_id: str, marks: bool) -> str:
+def _named(looks: list[tuple[str, ChannelMessage]], name: str) -> list[ChannelMessage]:
+    """The looks of the agents of that name. Their findings are numbered on from look to look: an
+    agent's name may be another's in a later answer, and a number is never two of them."""
+    return [row for one, row in looks if one.casefold() == name.casefold()]
+
+
+def numbered(session: Session, cid: str, agent_id: str, marks: bool) -> str:
     """An agent's newest look for the one that opened it, from the record: its report's words may
     not name them (Claude Code run natively hands them in apart). Each by its number, its words
     quoted, for whom it is and whether it must change; `marks`: mark_findings is that one's."""
-    agent = session.get_one(Agent, agent_id)
-    looks = [row.findings or [] for row in _looks(session, agent)]
-    first = sum(map(len, looks[:-1])) + 1
+    name = session.get_one(Agent, agent_id).name
+    looks = _named(_looks(session, cid), name)
+    newest = max(i for i, row in enumerate(looks) if row.from_agent_id == agent_id)
+    first = sum(len(row.findings or ()) for row in looks[:newest]) + 1
     lines = [
         f"{n}. {quoted(one['what'])} - {one['kind']}, for {one['role'] or 'no role named'}, "
         + ("must change" if one.get("blocking", True) else "a suggestion")
-        for n, one in enumerate(looks[-1], first)
+        for n, one in enumerate(looks[newest].findings or (), first)
     ]
     said = NUMBERED.format(lines="\n".join(lines))
-    return said + (SAY_IT.format(name=agent.name) if marks else "")
+    return said + (SAY_IT.format(name=name) if marks else "")
+
+
+def framed(said: str, what: str, name: str) -> str:
+    """An agent's report as data, KOLONİ's own sentence about its findings (`SAY_IT`) after it."""
+    before, own, after = said.rpartition(SAY_IT.format(name=name))
+    return web.framed(before + after, what) + own
 
 
 def _by(said: object, agents: list[Agent]) -> str:
@@ -71,25 +90,17 @@ def _by(said: object, agents: list[Agent]) -> str:
     )
 
 
-def _finder(
-    session: Session, said: object, agents: list[Agent]
-) -> tuple[Agent, list[ChannelMessage]]:
-    """The newest agent of that name that found something, and its looks. (An agent's name may be
-    another's in a later answer.)"""
+def _finder(session: Session, cid: str, said: object) -> tuple[str, list[ChannelMessage]]:
+    """The name `said` as the chat has it, and what was found under it."""
     name = " ".join(said.split()) if isinstance(said, str) else ""
-    finders: dict[str, tuple[Agent, list[ChannelMessage]]] = {}
-    for one in agents:
-        if one.findings is None or one.name.casefold() in finders:
-            continue
-        if looks := _looks(session, one):
-            finders[one.name.casefold()] = one, looks
-    if name.casefold() not in finders:
-        those = ", ".join(one.name for one, _ in finders.values()) or "none"
-        raise ToolError(
-            f"name: no agent of this chat named {quoted(name[:60])} found anything. Those that "
-            f"did: {those}"
-        )
-    return finders[name.casefold()]
+    looks = _looks(session, cid)
+    if its := _named(looks, name):
+        return next(one for one, row in looks if row is its[-1]), its
+    those = ", ".join(dict.fromkeys(one for one, _ in reversed(looks))) or "none"
+    raise ToolError(
+        f"name: no agent of this chat named {quoted(name[:60])} found anything. Those that "
+        f"did: {those}"
+    )
 
 
 def _marks(
@@ -129,9 +140,9 @@ def mark(
             .order_by(Agent.created_at.desc(), literal_column("agents.rowid").desc())
         )
     )
-    agent, looks = _finder(session, args.get("name"), agents)
+    name, looks = _finder(session, cid, args.get("name"))
     places = [(row, at) for row in looks for at in range(len(row.findings or ()))]
-    marks = _marks(args.get("findings"), agent.name, len(places), agents, line)
+    marks = _marks(args.get("findings"), name, len(places), agents, line)
     changed: dict[str, ChannelMessage] = {}
     for n, said in marks.items():
         row, at = places[n - 1]
@@ -149,4 +160,4 @@ def mark(
         for became in BECAME
         if (numbers := [str(n) for n in sorted(marks) if marks[n]["became"] == became])
     )
-    return f"The user sees it beside what {agent.name} found - {told}.", [*changed.values()], newest
+    return f"The user sees it beside what {name} found - {told}.", [*changed.values()], newest

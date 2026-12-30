@@ -8,11 +8,12 @@ import json
 import pytest
 
 from tests.conftest import Gate
+from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_talk import message, tool_named
 from tests.test_background_spawn import ORIGIN, bg, tool_result
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app, start  # noqa: F401  (a fixture)
-from tests.test_findings_scenarios import agent, run
+from tests.test_findings_scenarios import RUNS_TESTS, agent, run
 from tests.test_note_decision import KEY
 from tests.test_outlive_scenarios import ready
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
@@ -177,7 +178,79 @@ def test_a_report_that_wakes_an_answer_has_the_numbers_too(make_client, wait_run
     gate.release()
     assert woken_one(client, cid).status == "completed"
     assert said(settled(client, cid)) == [[MINE]]
-    assert "mark_findings (name: Tester)" in str(model.calls_of["Lead"][2])
+    # Its report is data; what KOLONİ says of marking comes after it, as its own.
+    heard = next(
+        str(one["content"])
+        for one in model.calls_of["Lead"][2]
+        if "mark_findings (name: Tester)" in str(one["content"])
+    )
+    report, _, own = heard.partition("[end of the report of Tester]")
+    assert '1. "a"' in report and "mark_findings" not in report
+    assert own.startswith("\nOnce you know") and "Tried it." not in own
+
+
+def test_the_numbers_go_on_by_name_over_the_whole_chat(make_client, wait_run, project_dir):
+    # (Names are unique in one answer only: a later one's Tester is another agent of that name.)
+    lead = [spawn("Tester", "Try it"), text("two ideas"), spawn("Tester", "Try it", "s2")]
+    lead += [marks("Tester", *mended(1, 3)), text("ok")]
+    client, model = make_client({"Lead": lead, "Tester": [looks("a", "b"), looks("c", "d")]})
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    body = {"content": "try it once more"}
+    later = client.post(f"/api/conversations/{cid}/messages", json=body, headers=ORIGIN).json()
+    snap = wait_run(client, cid, later["run"]["id"])
+    assert [one["name"] for one in snap["agents"] if one["role_name"] == "Tester"] == ["Tester"] * 2
+    assert said(snap) == [[MINE, NOTHING], [MINE, NOTHING]]
+    # It is told the newest look only, its numbers after the first one's.
+    heard = tool_result(model.calls_of["Lead"][3], "s2")
+    assert '3. "c"' in heard and '4. "d"' in heard and '"a"' not in heard
+
+
+def test_a_woken_answers_own_tester_goes_on_from_the_one_that_woke_it(
+    make_client, wait_run, project_dir
+):
+    ready(project_dir)
+    gate = Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(bg("Tester", "Try it", "s1")),
+                text("The Tester looks at it."),
+                spawn("Tester", "Try it again", "s2"),
+                marks("Tester", *mended(1, 2)),
+                text("mended"),
+            ],
+            "Tester": [gate.step(looks("a")), looks("b", "c")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    gate.release()
+    assert woken_one(client, cid).status == "completed"
+    assert said(settled(client, cid)) == [[MINE], [MINE, NOTHING]]
+    assert '2. "b"' in tool_result(model.calls_of["Lead"][3], "s2")
+
+
+def test_a_look_that_names_none_has_the_last_ones_with_nothing_said_of_them(
+    make_client, wait_run, project_dir
+):
+    # (Its own failed test run is held against it, beside what stands on its record: a new look.)
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn("Tester", "Try it"),
+                marks("Tester", *mended(1)),
+                message("Tester", "Run the tests"),
+                text("done"),
+            ],
+            "Tester": [looks("a"), RUNS_TESTS, text("They fail.")],
+        },
+        executor=ScriptedExecutor([Script(["1 failed\n"], exit_code=1)]),
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert said(snap) == [[MINE], [NOTHING, NOTHING]]
+    assert [one["what"] for one in agent(snap, "Tester")["findings"]][0] == "a"
 
 
 def test_it_is_the_orchestrators_alone(make_client, wait_run, project_dir):
@@ -195,8 +268,9 @@ def test_it_is_the_orchestrators_alone(make_client, wait_run, project_dir):
     assert said(snap) == [[NOTHING]]
     # Its opener has the tool not: it is not told of it, and refused where it calls it.
     second, third = model.calls_of["Coder"][1:3]
-    assert "Suggestions, to mend or to hand on" in second[-1]["content"]
-    assert "mark_findings" not in second[-1]["content"]
+    assert "Suggestions: 1" in second[-1]["content"]
+    assert "mark_findings" not in second[-1]["content"] + second[0]["content"]
+    assert "(your answer)" in second[0]["content"]
     assert "is not available" in tool_result(third, "k1")
     offered = [{t["function"]["name"] for t in one} for one in model.tool_args if one]
     assert tool_named(model.tool_args[0], "mark_findings")

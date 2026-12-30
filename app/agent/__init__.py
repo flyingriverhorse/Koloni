@@ -61,7 +61,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import candidates_plans, lead_questions, on_top, secret_cards
+from app.agent import candidates_plans, findings_marked, lead_questions, on_top, secret_cards
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -3493,7 +3493,7 @@ class AgentRunner(
                 else (_findings(report or "", roles, agents), _failing_before(report or ""))
             )
             held = [] if _blocking(found) else self._failing_held(session, child, before)
-            on = (session.get_one(Agent, child.agent_id).findings if found is None else found) or []
+            on = findings_marked.on_record(session, child.agent_id) if found is None else found
             return [*on, *(one for one in held if one not in on)] if held else found
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:

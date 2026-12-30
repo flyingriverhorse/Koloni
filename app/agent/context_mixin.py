@@ -46,6 +46,7 @@ from app.agent.words import (
     IMAGE_MIME,
     IMAGE_SHOWN,
     LANGUAGE_PROMPT,
+    LEAVE_ONLY,
     LOOK_AT_IT,
     NAMED_FOLDERS,
     OWN_TESTS,
@@ -83,7 +84,7 @@ from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, WRITE, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
-from app.toolbox import browser, web
+from app.toolbox import browser
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT, NOT_LEARNED, REMEMBER_PROMPT, steps_prompt
 from app.workspace import WorkspaceError, attachments, koloni, never
@@ -217,10 +218,9 @@ HAND_ON_PROMPT = (
     "all found is mended, suggestions too: a few lines yourself where you may write, more by the "
     "one who made it (message_agent) or by the role named there, opened with spawn_agent and "
     "findings_from set to the agent that found it. Then that one looks again, what it finds is "
-    "mended as well, until nothing is left to mend. Leave only a matter of taste or the user's to "
-    "decide, each by name and with why, never summed up (mark_findings, your answer). Where only a "
-    "look was asked for, change nothing. "
-    "A sub-agent whose report came back has finished and waits for nobody: never tell the "
+    f"mended as well, until nothing is left to mend. {LEAVE_ONLY}, each by name and with why, "
+    "never summed up (mark_findings, your answer). Where only a look was asked for, change "
+    "nothing. A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
@@ -1341,7 +1341,8 @@ class ContextMixin:
         self: "AgentRunner", session: Session, ctx: Ctx, turn: Run | None, system: str
     ) -> str:
         """`system` with how an agent that opens others does it."""
-        system += "\n\n".join(("", HAND_ON_PROMPT, BRIEF_PROMPT))
+        hand_on = HAND_ON_PROMPT.replace("mark_findings, ", "") if ctx.depth else HAND_ON_PROMPT
+        system += "\n\n".join(("", hand_on, BRIEF_PROMPT))
         if ctx.depth == 0:
             system += "\n\n".join(("", PROVIDERS_PROMPT, REPORT_ONCE))
         # (Read at every step, as the tool's own: what the user unticks is gone at once.)
@@ -1720,9 +1721,8 @@ class ContextMixin:
         if sender in h.far:
             relation, name = "elsewhere", title_of(h.far[sender] or "") or name
         # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
-        said = row.content
-        if sender in h.run_of and h.run_of[sender] != row.run_id:
-            said = web.framed(said, self._framed_as(sender, name))
+        earlier = h.run_of.get(sender, row.run_id) != row.run_id
+        said = self._framed(row.content, sender, name) if earlier else row.content
         told = self._from(ctx, row.id, sender, name, relation, said, koloni=bool(row.by_koloni))
         messages.append({"role": "user", "content": told})
 
