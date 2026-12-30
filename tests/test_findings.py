@@ -166,6 +166,8 @@ def test_a_finding_is_blocking_unless_marked_a_suggestion_and_a_failing_test_alw
         ("- rename x | kind: code | role: Coder | blocking | suggestion", True),
         ("- rename x | kind: code | suggestion | role: Coder", True),
         ("- rename x | kind: code | role: Coder | suggestion", False),
+        # ("error" in a remark on a message's wording once made it blocking)
+        ("- the error message names no unit | kind: ui | role: Coder | suggestion", False),
         # what a failure is said in, whatever it is marked
         *(
             (f"- {said} | kind: test | role: Coder | suggestion", True)
