@@ -133,7 +133,7 @@ KOLONİ runs none of their tests. An agent runs what it judges worth running, an
   throw it away.
 - **Some stay on their cards anyway:** all of them where none was taken, one that another round needs, one that was stopped before
   its end, and one that changes files that steer agents or holds something only you decide. Once another way is in, the card of one that
-  finished says so first, and that you can throw it away. The card of one that was stopped does not.
+  finished says so first, and that you can throw it away. The card of one that never finished does not.
 - **Throw it away** on a card deletes the branch too. What the Orchestrator discards keeps its branch.
 
 The Orchestrator is told to discard them; KOLONİ itself discards none. The Canvas and the chat go on showing what was measured of
