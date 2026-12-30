@@ -2179,8 +2179,12 @@ fieldset.choice > label .choice-note {
   font-weight: var(--weight-strong);
 }
 
-/* Under an agent's row in the chat: a finding, three lines of it at most, and what became of it - that goes under it where the
-   two do not fit, and is never cut. */
+/* What became of it stands under it, always. */
+.found-end {
+  display: block;
+}
+
+/* Under an agent's row in the chat: a finding, three lines of it at most. */
 .found-short {
   padding: 0 9px 5px 30px;
   font-size: var(--text-note);
@@ -2190,15 +2194,34 @@ fieldset.choice > label .choice-note {
   margin-top: 6px;
 }
 
-.found-short li {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 8px;
+/* The answer is over: how all of it stands, in one line that opens - to one look, that needs no line of its own. */
+.found-fold > section:only-of-type > .found-head {
+  display: none;
 }
 
-.found-short .found-what {
-  flex: 1 1 55%;
-  min-width: 0;
+.found-fold > summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  list-style: none;
+  cursor: pointer;
+}
+
+.found-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.found-fold > summary .turn-steps-caret {
+  margin-left: 6px;
+}
+
+.found-fold[open] > summary {
+  margin-bottom: 6px;
+}
+
+.found-fold[open] > summary .turn-steps-caret {
+  transform: rotate(90deg);
 }
 
 .found-short ul:not(.found-open) .found-what {

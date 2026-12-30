@@ -121,6 +121,37 @@ test('its panel says the same of each, with its kind and its role; one of an old
   expect(lists()).toEqual([Array(2).fill('x (code, suggestion) → no role named')])
 })
 
+test('the answer over, one line says how all of it stands, and opens; at work the lists stand open', () => {
+  const looks = (...rows: ReturnType<typeof finding>[][]) =>
+    notes(undefined, {
+      channelMessages: handed(...rows.map(one => ['Tester', 'w', 'report', 'x', one] as never)),
+    })
+  const line = (state: ConvState) => {
+    cleanup()
+    const { container } = chat(over(state))
+    const summary = container.querySelector('details:not([open]) > summary') as HTMLElement
+    return `${within(summary).getByRole('img').getAttribute('aria-label')}: ${summary.textContent}`
+  }
+  const left = { ...finding(), became: 'left' as const, by: null, why: null }
+  const six = Array.from({ length: 6 }, () => mended())
+  expect(line(looks(six, [mended(), mended()], []))).toBe('Dealt with: Tester: all 8 mended · looked 3 times')
+  expect(line(looks([mended(), mended()]))).toBe('Dealt with: Tester: 2 findings, all mended')
+  expect(line(looks([mended(), left]))).toBe('Dealt with: Tester: 1 mended, 1 left')
+  expect(line(looks([mended()], [mended(), finding()]))).toBe(
+    'Not answered: Tester: 1 mended, 1 not answered · looked 2 times',
+  )
+  expect(line(looks([finding()], []))).toBe('Dealt with: Tester: no findings · looked 2 times')
+  cleanup()
+  expect(chat(looks(six)).container.querySelector('details')).toBeNull()
+})
+
+test('what stands in backticks in a finding is code, and a tag in it stands as written', () => {
+  const one = { ...finding(), what: '`prices.py:21` takes <b>any</b> age' }
+  const { container } = chat(notes(undefined, { channelMessages: handed(['Tester', 'w', 'report', 'x', [one]]) }))
+  expect(container.querySelector('.found-what code')).toHaveTextContent('prices.py:21')
+  expect(container.querySelector('.found-what')).toHaveTextContent('prices.py:21 takes <b>any</b> age')
+})
+
 test('how a look stands is seen at its head and at each finding, and moves on with every word of the Orchestrator', () => {
   const left = { ...finding(), became: 'left' as const, by: null, why: null }
   const says = (found: ReturnType<typeof finding>[], changed: boolean, ended = false) => {

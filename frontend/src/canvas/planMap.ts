@@ -16,7 +16,7 @@ import {
   statusOf,
   wantsSecret,
 } from './deriveGraph'
-import { type Look, looksOf } from '../agents/foundLooks'
+import { type Look, looksOf, looksSaid } from '../agents/foundLooks'
 import {
   type Finding,
   type FoundLook,
@@ -421,12 +421,11 @@ function foundBox(state: ConvState, agent: Agent): { look: FoundLook; line: stri
   const all: Look[] = lineOf({ state }, agent)
     .reverse()
     .flatMap(one => looksOf(state, one))
-  const newest = all.at(-1)
-  if (!newest) return null
-  const { look, words } = foundState(newest.findings, newest)
-  if (all.length < 2 || !all.some(one => one.findings.length)) return { look, line: words }
+  if (!all.length) return null
+  const { look, words: line } = looksSaid(all)
+  if (all.length < 2 || !all.some(one => one.findings.length)) return { look, line }
   const looks = `Looked ${all.length} times: ${roundsSaid(all.map(one => lookSaid(one.findings)))}`
-  return { look, line: `Look ${all.length}: ${words[0].toLowerCase()}${words.slice(1)}`, looks }
+  return { look, line, looks }
 }
 
 /** What an agent's work came to: what it found, else its files, else what it says it did not find, else its report's first

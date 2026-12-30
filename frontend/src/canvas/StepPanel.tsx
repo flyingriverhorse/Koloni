@@ -10,6 +10,7 @@ import { foundState } from '../agents/foundWords'
 import { agentWhere } from '../agents/AgentWindow'
 import type { Agent } from '../api/types'
 import { appendDraft } from '../chat/askAbout'
+import { Markdown } from '../chat/Markdown'
 import { InspectorFrame } from '../inspector/Inspector'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
@@ -111,7 +112,9 @@ function Handed({ state, message }: { state: ConvState; message: StepDetails['fi
           {found.map((one, i) => (
             <li key={i}>
               {markOf(one)}
-              {one}
+              <div className="markdown">
+                <Markdown written>{one}</Markdown>
+              </div>
             </li>
           ))}
         </ul>

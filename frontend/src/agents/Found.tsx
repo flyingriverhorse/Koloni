@@ -1,8 +1,10 @@
+import { CaretRight } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Agent } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { titleOf } from './agentStatus'
-import { type Look, looksOf } from './foundLooks'
+import { Markdown } from '../chat/Markdown'
+import { type Look, isAnswered, looksOf, looksSaid } from './foundLooks'
 import { FoundMark } from './FoundMark'
 import { type Finding, becameWords, foundState, isMended } from './foundWords'
 
@@ -11,23 +13,35 @@ const LINES = 5
 const WHOSE = 'What the Orchestrator says became of it. KOLONİ does not check it.'
 
 /** How what each look of an agent found stands, then a line for each, and what became of it. In the chat (`short`) three lines
- *  of each, five of a look; in the agent's panel all of it, with the role each is for. */
+ *  of each, five of a look, and once the answer is over one line for all of it, that opens; in the agent's panel all of it,
+ *  with the role each is for. */
 export function Found({ state, agent, short = false }: { state: ConvState; agent: Agent; short?: boolean }) {
   const looks = looksOf(state, agent)
   if (!looks.length) return null
   const name = titleOf(agent.name || agent.role_name)
+  const lists = looks.map((look, i) => (
+    <LookList
+      key={look.id}
+      look={look}
+      short={short}
+      head={looks.length > 1 ? `Look ${i + 1}` : ''}
+      label={looks.length > 1 ? `What ${name} found, look ${i + 1}` : `What ${name} found`}
+    />
+  ))
+  if (!short || !isAnswered(state, agent)) return <div className={`found${short ? ' found-short' : ''}`}>{lists}</div>
+  const { look, words } = looksSaid(looks)
   return (
-    <div className={`found${short ? ' found-short' : ''}`}>
-      {looks.map((look, i) => (
-        <LookList
-          key={look.id}
-          look={look}
-          short={short}
-          head={looks.length > 1 ? `Look ${i + 1}` : ''}
-          label={looks.length > 1 ? `What ${name} found, look ${i + 1}` : `What ${name} found`}
-        />
-      ))}
-    </div>
+    <details className="found found-short found-fold">
+      <summary>
+        <FoundMark look={look} />
+        <span>
+          {name}: {words[0].toLowerCase()}
+          {words.slice(1)}
+        </span>
+        <CaretRight size={12} className="turn-steps-caret" aria-hidden />
+      </summary>
+      {lists}
+    </details>
   )
 }
 
@@ -50,9 +64,9 @@ function LookList({ look, short, head, label }: { look: Look; short: boolean; he
           {(more > 0 && !open ? all.slice(0, LINES) : all).map((one, i) => (
             <li key={i}>
               <FoundMark look={foundState([one], look).look} />
-              <span className="found-what" title={short ? one.what : undefined}>
-                {one.what}
-              </span>{' '}
+              <div className="found-what markdown" title={short ? one.what : undefined}>
+                <Markdown written>{one.what}</Markdown>
+              </div>{' '}
               <End one={one} look={look} short={short} />
             </li>
           ))}

@@ -194,7 +194,8 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 
 Under the row of an agent that looked at the work (a Tester, a Reviewer, a Security reviewer) stands a short list of what it
 found, a line each. When it looks again, that look has a list of its own under the first. A look with more than five has the
-rest behind **Show more**. The agent's report, in the Inspector and in its window, says the same.
+rest behind **Show more**. Once the answer is over, one line stands there in place of the lists, such as
+"Tester: all 8 mended · looked 3 times". Press it to open them. The agent's report, in the Inspector and in its window, says the same.
 
 Over the list, beside each finding and on the canvas stands one mark, with the same meaning everywhere:
 
@@ -332,8 +333,8 @@ starts does not move the canvas away from what you look at.
   looked again, or a new one of its role opened for the same step. On the map of the steps it also goes to the Orchestrator, once
   that changes files after the report and has given what was found to nobody else. While the agent that found it looks again, its box
   says so, such as "Looks again at 3 findings". On that map the line stays once it has done its work, thin and grey, with what each
-  round found: "2 findings, then 1". The box of the agent that looked says how its newest look stands: "Look 2: 1 finding", with all its
-  looks under the pointer. Once the Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions
+  round found: "2 findings, then 1". The box of the agent that looked says how that stands, then how often it looked: "1 finding · looked 2 times", with
+  each look under the pointer. Once the Orchestrator says which ones [are mended](#what-an-agent-found), both say how many, suggestions
   too: "3 of 4 mended".
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.

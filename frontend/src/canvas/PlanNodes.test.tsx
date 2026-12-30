@@ -137,7 +137,13 @@ test('what an agent found has its mark on its box, and on the step it went on fr
   shown({
     look: 'begun',
     team: [
-      { ...agent, name: 'Tester', line: 'Look 2: 1 of 3 mended', found: 'mending', looks: 'Looked 2 times: 2, then 3' },
+      {
+        ...agent,
+        name: 'Tester',
+        line: '1 of 3 mended · looked 2 times',
+        found: 'mending',
+        looks: 'Looked 2 times: 2, then 3',
+      },
     ],
     gone: [{ id: 'R', name: 'Reviewer', to: 3, line: '1 finding, mended', found: 'done' }],
   })

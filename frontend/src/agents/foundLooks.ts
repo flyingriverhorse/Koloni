@@ -3,7 +3,7 @@ import { handOns } from '../canvas/handOns'
 import { answersOf, overIn } from '../canvas/turns'
 import type { ConvState } from '../state/applyEvent'
 import { AT_WORK } from './agentStatus'
-import type { Finding, Stand } from './foundWords'
+import { type Finding, type FoundLook, type Stand, foundShort, foundState } from './foundWords'
 
 /** What one look of an agent found, and how that stands. */
 export interface Look extends Stand {
@@ -38,6 +38,19 @@ export function looksOf(state: ConvState, agent: Agent): Look[] {
     if (goneOn || i < rows.length - 1) return { ...look, aside: 'see its next look' }
     return { ...look, over, on: onOf(state, agent, look.findings), ...(agent.depth !== 1 && { aside: '' }) }
   })
+}
+
+/** All its looks in one line, how it stands first: "3 findings, all mended", "All 8 mended · looked 3 times". */
+export function looksSaid(looks: Look[]): { look: FoundLook; words: string } {
+  const newest = looks.at(-1)!
+  const all = looks.flatMap(one => one.findings)
+  const { look, words } = foundState(newest.findings, newest)
+  if (looks.length < 2) return { look, words }
+  const short = all.length && all.every(one => one.became) ? foundShort(all) : words
+  return {
+    look,
+    words: `${/^\d+ mended$/.test(short) && all.length > 1 ? `All ${short}` : short} · looked ${looks.length} times`,
+  }
 }
 
 /** Those of its newest look that somebody is on: handed to who mends them, or - it looks again - all of them. */

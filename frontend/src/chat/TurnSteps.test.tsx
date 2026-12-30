@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { CommandRow } from '../commands/CommandRow'
-import { command, toolCall } from '../test-fixtures'
+import { agent, assistantMessage, command, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { MessageList } from './MessageList'
 import { ToolRun } from './ToolRun'
 import { TurnSteps } from './TurnSteps'
 
@@ -63,4 +64,35 @@ test('a turn folded names the skills it used, and a script of one opened is name
   const script = toolCall('3', 'r', 'run_skill_script', 'succeeded', '{"skill":"letters","script":"make.py"}')
   render(<CommandRow command={command('c', 'r', { tool_call_id: '3' })} call={script} />)
   expect(screen.getByText('ran make.py of the skill letters')).toBeInTheDocument()
+})
+
+test('what an agent found is one line of its own beside the closed steps', () => {
+  const mended = {
+    what: 'x',
+    kind: 'code' as const,
+    role: null,
+    blocking: true,
+    became: 'mended' as const,
+    by: 'Orchestrator',
+  }
+  const by = (id: string, name: string) =>
+    toolCall(id, 'r', name, 'succeeded', '{}', { message_id: 'm', seq: Number(id) })
+  const tester = { id: 'k', name: 'Tester', role_name: 'Tester', parent_agent_id: 'r', depth: 1, tool_call_id: '2' }
+  const conv = convState({
+    runs: [run('r', 'completed')],
+    agents: [agent('r', 'completed'), agent('r', 'completed', { ...tester, findings: [mended, mended] })],
+    messages: [
+      userMessage('r', 'go'),
+      assistantMessage('m', 'r', 'I look first.'),
+      assistantMessage('z', 'r', 'Done.'),
+    ],
+    toolCalls: [by('1', 'read_file'), by('2', 'spawn_agent')],
+  })
+  const { container } = render(
+    <MessageList state={conv} onRemoveQueued={vi.fn()} onOpenChange={vi.fn()} onDecide={vi.fn()} />,
+  )
+  const line = screen.getByText('Tester: 2 findings, all mended')
+  expect(line.closest('details')).not.toHaveAttribute('open')
+  expect(container.querySelector('details.turn-steps')).not.toBeNull()
+  expect(container.querySelector('details.turn-steps')).not.toContainElement(line)
 })

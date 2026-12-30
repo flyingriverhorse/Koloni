@@ -617,7 +617,7 @@ test('a round that is over stays on the finished map: a quiet line, round by rou
   const { box } = mapOf(recorded())
   expect(went(recorded())).toEqual([['step:w:4', 'agent:w', '2 findings, then 1', false]])
   expect(box(4).team[0].looks).toBe('Looked 2 times: 2 findings, then 1')
-  expect(box(4).team[0].line).toBe('Look 2: 1 finding')
+  expect(box(4).team[0].line).toBe('1 finding · looked 2 times')
   expect(box(4).said).toBe('')
   // Changed once the step was ticked: for something else.
   expect(went(recorded('22:26:20'))).toEqual([['step:w:4', 'agent:w', '2 findings', false]])
@@ -645,7 +645,7 @@ test('looked at again in a step and an answer of its own: each round has its lin
     ['step:w:2', 'agent:y', first, false],
     ['step:w:4', 'agent:y', then, false],
   ])
-  expect([lineOf(2), lineOf(4)]).toEqual([first, 'Look 2: 1 suggestion, mended'])
+  expect([lineOf(2), lineOf(4)]).toEqual([first, '7 mended, 7 left · looked 2 times'])
   expect(mapOf(both).box(4).team[0].looks).toBe(`Looked 2 times: ${first}, then ${then}`)
   // (The chat and the agent's panel are both `Found`.)
   const inChat = (id: string) =>
@@ -706,7 +706,7 @@ test('a Coder sent back and looked at again: its line is quiet too, red again on
   const clean = state([['Reviewer', 'w', 'reply', 'x', []]], 'completed', [])
   expect(went(clean)).toEqual([['step:w:2', 'step:w:1', '2 findings', false]])
   expect(mapOf(clean).box(2).team[0].looks).toBe('Looked 2 times: 2 findings, then none')
-  expect(mapOf(clean).box(2).team[0]).toMatchObject({ line: 'Look 2: no findings', found: 'done' })
+  expect(mapOf(clean).box(2).team[0]).toMatchObject({ line: 'No findings · looked 2 times', found: 'done' })
   const more: Parameters<typeof handed> = [
     ['Reviewer', 'w', 'reply', 'x', [finding()]],
     ['w', 'Coder', 'message'],
@@ -1022,7 +1022,10 @@ test('one sent on with another step leaves what it found where it found it, and 
     { ...row2, line: '1 finding, mended', short: '1 mended', found: 'done' },
   ])
   // On the step it is on now it is an agent as any, with both its looks.
-  expect(mapOf(said([mended()], ...again)).box(3)).toMatchObject({ gone: [], team: [{ line: 'Look 2: no findings' }] })
+  expect(mapOf(said([mended()], ...again)).box(3)).toMatchObject({
+    gone: [],
+    team: [{ line: '1 mended · looked 2 times' }],
+  })
   // No call that names a step: nothing is guessed.
   const state = said([finding()])
   expect(mapOf({ ...state, toolCalls: state.toolCalls.slice(0, 1) }).box(2).gone).toEqual([])
