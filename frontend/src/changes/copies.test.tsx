@@ -619,6 +619,34 @@ test('a card discarded on a branch that a later card merged no longer says its f
   expect(screen.getByRole('group', { name: /reached the project/ })).toHaveTextContent('you discarded it')
 })
 
+test('a way of a Best way the Orchestrator discarded is not said to miss the project; what a taken one left out is', () => {
+  const box = () => screen.queryByRole('group', { name: "Not all of Coder's work reached the project" })
+  const [lead, coder] = state.agents
+  const chat = (card: Merge, try_round: number | null) => (
+    <MessageList
+      {...handlers}
+      state={{ ...state, runs: [run('r', 'completed')], agents: [lead, { ...coder, try_round }], merges: [card] }}
+    />
+  )
+  const branch = { name: 'koloni/coder', into: 'main' }
+  const tried = { round: 1, rounds: 2, values: [] }
+  const dropped = merge({ ...settled, status: 'discarded', branch, taken: { by: 'orchestrator', waits: false } })
+  const { rerender } = render(chat(dropped, 1))
+  expect(box()).toBeNull()
+  // (the row above it says where its work is)
+  expect(screen.getByRole('note', { name: 'Taken in' })).toHaveTextContent(/Discarded by the Orchestrator.*koloni/)
+  // brought back in a later answer and discarded again: its card is a way's, its agent of no round
+  rerender(chat({ ...dropped, taken: { by: 'orchestrator', waits: false, tried } }, null))
+  expect(box()).toBeNull()
+  // another agent's work; a way taken in but for a file; one you turned down: as ever
+  rerender(chat(dropped, null))
+  expect(box()).toHaveTextContent('the Orchestrator discarded it')
+  rerender(chat({ ...settled, taken: { by: 'orchestrator', waits: false, tried } }, 1))
+  expect(box()).toHaveTextContent('hello.py — changed in the project meanwhile')
+  rerender(chat({ ...dropped, status: 'rejected', taken: { waits: false, tried } }, 1))
+  expect(box()).toHaveTextContent('you discarded it')
+})
+
 test('a file that could not be written says why on the card that asks again', () => {
   const again = merge({ files: [file('b.txt', { state: 'ready', note: 'could not be taken: the disk is full' })] })
   render(<MergeCard merge={again} name="Coder" onDecide={vi.fn()} />)
