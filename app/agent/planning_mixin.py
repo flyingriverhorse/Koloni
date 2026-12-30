@@ -11,7 +11,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app.agent import asks_open, candidates_plans, plan_document
+from app.agent import asks_open, best_way_plans, plan_document
+from app.agent.best_way import ROUND_WHY
 from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
@@ -60,8 +61,8 @@ HELD = (
 # -, each with its own cards and rules as ever, and the plan's own two. A list of what it may use:
 # a tool added later is not in it unasked.
 PLAN_READS = asks_open.WHILE_ASKED | {
-    *candidates_plans.OWN_READS,
-    *candidates_plans.WEB_READS,
+    *best_way_plans.OWN_READS,
+    *best_way_plans.WEB_READS,
     *("command_output", "view_image", "browser_read", "browser_console", "browser_screenshot"),
     *("agree_first", "update_plan"),
 }
@@ -151,7 +152,15 @@ class PlanningMixin:
         with self._factory() as session:
             if self._by_words(session, ctx):
                 schemas.append(AGREE_FIRST_SCHEMA)
-                schemas += [TRY_WAYS_SCHEMA] if self._opens_agents(ctx) else []
+                if self._opens_agents(ctx):
+                    schemas.append(TRY_WAYS_SCHEMA)
+                    # (in every such answer, for a round begun or read later in it: a CLI's tools
+                    # stay as they were at its start)
+                    for one in (s["function"] for s in schemas):
+                        if one["name"] == "spawn_agent":
+                            one["parameters"]["properties"]["round_why"] = ROUND_WHY
+        if best_way_plans.of(self, ctx.run_id):  # (to say what it looks for in the plans)
+            schemas.append(TRY_WAYS_SCHEMA)
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The agree_first tool: `way` "plan" puts `plan` on the approval card (`_plan_on_card`),

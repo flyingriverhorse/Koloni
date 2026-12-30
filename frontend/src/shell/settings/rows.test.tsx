@@ -71,8 +71,8 @@ test('the numbers: each held to its range, its rule said, and kept as it was whe
     ['Limits and money', 'Sub-agent levels', ['0', '5'], 'from 1 to 4.', '1', { spawn_max_depth: 1 }],
     ['Limits and money', 'Agents at work, all chats together', ['lots'], 'from 1 to', '4', { max_agents: 4 }],
     ['Limits and money', 'Tokens of one discussion', ['1.5'], 'above zero', '200000', { discussion_budget: 200000 }],
-    ['Limits and money', 'Candidates at most', ['1', '6'], 'from 2 to 5.', '5', { candidates_most: 5 }],
-    ['Limits and money', 'Evolve rounds', ['1', '7'], 'from 2 to 6.', '6', { evolve_rounds: 6 }],
+    ['Limits and money', 'Ways at most', ['1', '6'], 'from 2 to 5.', '5', { candidates_most: 5 }],
+    ['Limits and money', 'Rounds at most', ['0', '7'], 'from 1 to 6.', '6', { evolve_rounds: 6 }],
     ['Limits and money', 'Stuck after', ['2'], 'from 5 to 1,440.', '45', { stuck_minutes: 45 }],
     ['Limits and money', 'A background agent runs at most', ['73'], 'from 1 to 72', '9', { turn_hours: 9 }],
     [

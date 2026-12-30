@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import AgentRunner, chat_candidates
+from app.agent import AgentRunner, best_way
 from app.agent.living_mixin import PLAN_REACHED, WOKEN
 from app.config import load_settings
 from app.db.models import Conversation, Message, Run
@@ -154,9 +154,9 @@ def test_a_cli_answer_that_reads_an_evolves_round_may_open_the_next(cli_chat):
     until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
     runner = client.app.state.runner
     # (a round of its, over after its answer, that waits for the Orchestrator's word)
-    wish = chat_candidates.Wish(cid, "evolve", 2, rounds=3, runs={run_id}, over={run_id})
+    wish = best_way.Wish(cid, 2, rounds=3, runs={run_id})
     wish.opened, wish.done, wish.deciding = ["one"], {"one": True}, True
-    chat_candidates._wishes(runner)[run_id] = wish
+    best_way._wishes(runner)[run_id] = wish
     with client.app.state.session_factory() as session:  # (a plan of it waits for the user)
         of_model = {"model_id": "m", "strongest": False}
         session.get_one(Run, run_id).plan = {"text": "x", "status": "proposed", **of_model}

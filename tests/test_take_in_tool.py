@@ -765,7 +765,8 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     from app.db.models import Merge
 
     named = set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"])
-    assert named == {"agent", "said", "way", "message"}  # (0.2.1: the words it goes in with)
+    # (0.2.1: the words it goes in with; 0.2.5: why this one of several ways, and how each was judged)
+    assert named == {"agent", "said", "way", "message", "why", "judged"}
     sent = {"agent": "Coder", "although": "red, but it is fine"}
     lead = [SPAWN, step(call("take_in", sent, "t")), text("in")]
     client, _cid, snap = run(

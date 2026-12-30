@@ -33,7 +33,7 @@ took back is left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.5](#025) | Sub-agents have no limit unless you set one: if you want one, look at Settings › **Limits and money**. The scan **This project's code** is gone: to have agents know your project, have a model learn it. Old comparisons, rooms and nights are plain chat now. |
+| [0.2.5](#025) | `/candidates` and `/evolve` are `/best` now. Look at your saved commands that use them, and at a **Measure command** you had set: it is deleted. A slash command of your own named `/best`: rename it. Sub-agents have no limit unless you set one: if you want one, look at Settings › **Limits and money**. The scan **This project's code** is gone: to have agents know your project, have a model learn it. Old comparisons, rooms and nights are plain chat now. |
 | [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. If you kept learning cheap with **At most this much a learning (USD)**: that limit is gone, so look at the cost beside **Learn again** before you press it. 25 ready roles are gone, and a **Worker** is new. To keep one of them, change a word in its instructions before you update. The Orchestrator makes no roles any more: you do. Every agent sees every skill that is switched on: look over **Tools** › **Skills** once. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
@@ -48,9 +48,23 @@ took back is left out.
 
 ### 0.2.5
 
+**`/candidates` and `/evolve` are gone: use [`/best`](../use/best-way.md).** A message that still begins with one of them is sent as
+plain text. Change your own commands that use them. For what `/evolve` did, say how far to go: "until it takes under a second".
+
+**A slash command of your own named `/best`** comes after the built-in one now, and `/best` with words after it is always the
+built-in's: rename yours in Settings.
+
+**The project's Measure command is gone**: the update deletes what you had set, so copy it first if you want to keep it. What is
+measured is said with each `/best`, and the Orchestrator picks the command. To have it use yours, name it in the message, or put it
+into the project's rules. Over the API, a `PATCH` of a project with `measure_command` is refused, and a way's `taken.tried` carries
+`values` in place of `score`.
+
+**The command that measures is judged as any command of an agent's is**, at the level of the chat.
+
 **This project's code** is gone from **Memory** › **Sources**, and agents are told nothing of an old scan. Its files stay in
 the project's `.koloni/knowledge/code/` folder: you can delete that folder. To have agents know the project's documents or
 code, [have a model learn them](../knowledge.md#this-project).
+
 **What was left of Compare, rooms and ☾ Away is deleted.** Their chats still open, as ordinary messages.
 
 - The two sides of an old comparison are two ordinary answers. Which one you chose is no longer kept, so in such a
@@ -82,6 +96,8 @@ Now both are empty, and the Orchestrator decides how many a job needs.
 | 0267 | Deletes the tables of comparisons, rooms and nights, and what pointed at them. Parked commands become rejected, parked questions not answered, and a night's closing line a line of KOLONİ's. Going back makes the tables again, empty. |
 | 0269 | Takes off **Sub-agents per request** where it is 6 and **Agents at the same time** where it is 2. Going back gives 6 and 2 where there is no limit. |
 | 0270 | Takes **This project's code** out of each project's sources. Going back does not bring it back: scan again there. |
+| 0271 | Adds a place for what each look of a Tester or Reviewer found. Older reports stay without it. Going back drops it. |
+| 0272 | Deletes each project's **Measure command**. Going back brings it back empty. |
 
 ### 0.2.4
 
@@ -521,7 +537,7 @@ Coming from 0.1.13, keep [a copy of the database](#a-copy-of-your-own) from befo
   commands that named it by its exact name follow. Look at a command that spells it another way: it opens the role that
   kept the name.
 - **Compare (`/compare`) is gone.** To try a task several ways, use
-  [candidates](../use/candidates.md).
+  [`/best`](../use/best-way.md).
 
 ### 0.1.11
 

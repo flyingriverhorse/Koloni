@@ -30,14 +30,15 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
   the project,
 - the same agent's last 8 steps in this answer, each cut to 300 characters,
 - the first 4 KB of a script the line runs (`python measure.py`), as it is on the disk at that moment, and whether an
-  agent wrote it: one an agent wrote, one git has in the project, or that of your
-  [measure](candidates.md). One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just
-  that text in this answer. Any other, such as one that was downloaded, is not shown. On a line of several commands
-  the first three are shown, in whichever part they stand. One that another part may change, or run otherwise, is marked
-  so, and the judge weighs it: `tsc; node x.js`, `git switch dev; node x.js`, `CI=1 ./x.sh`. After a `cd` KOLONİ cannot
-  tell which file runs, and shows none. It shows none either where two files may be the one (`.\y` with `y.cmd` and
-  `y.bat`), or by a name a shell may read otherwise (``ev`il.py``, `x*.py`). Where only the first 4 KB are shown, the
-  judge is told that the rest is not known.
+  agent wrote it: one an agent wrote, or one git has in the
+  project. One in the temporary folder (`$env:TEMP`, `$TMPDIR`) is shown where the agent wrote just
+  that text in this answer. Any other, such as one that was downloaded, is not shown, except where KOLONİ itself runs
+  the line to [measure a way](best-way.md#what-is-measured). On a line of several commands the first three are shown,
+  in whichever part they stand. One that another part may change, or run otherwise, is marked so, and the judge weighs
+  it: `tsc; node x.js`, `git switch dev; node x.js`, `CI=1 ./x.sh`. After a `cd` KOLONİ cannot tell which file runs,
+  and shows none. It shows none either where two files may be the one (`.\y` with `y.cmd` and `y.bat`), or by a name a
+  shell may read otherwise (``ev`il.py``, `x*.py`). Where only the first 4 KB are shown, the judge is told that the
+  rest is not known.
 
 Everything but your own words is marked as data. Apart from such a script the judge never sees an agent's replies or
 what a tool gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.

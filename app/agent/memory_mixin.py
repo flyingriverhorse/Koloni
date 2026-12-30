@@ -13,8 +13,9 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.agent import chat_candidates
+from app.agent import best_way
 from app.agent.ctx import Ctx, announce_memory
+from app.agent.living_mixin import USERS_STOP
 from app.agent.summary import _became, _hand_on
 from app.agent.words import (
     ANSWER_TOOLS,
@@ -36,7 +37,7 @@ from app.memory import earlier, knows, learned
 from app.shapes.serialize import message_out
 from app.teams import handoff
 from app.teams.roles import title_of
-from app.teams.team import quoted
+from app.teams.team import quoted_in_chat
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
 
@@ -307,11 +308,10 @@ class MemoryMixin:
                     checked_how=checked,
                 )
                 told = learned.told(session, note, ctx.folder)
-                # (KOLONİ's own facts of the candidates it speaks of, by code: `around.Around.ways`)
-                ways = chat_candidates.tried(self, session, ctx, asked.kind, asked.about_key)
-                told += chat_candidates.KEPT_TOLD if ways else ""
-                # (a Windows path as it is written: not each `\\` twice)
-                line = "Learned: " + quoted(note.text).replace("\\\\", "\\")
+                # (KOLONİ's own facts of the ways it speaks of, by code: `around.Around.ways`)
+                ways = best_way.tried(self, session, ctx, asked.kind, asked.about_key)
+                told += best_way.KEPT_TOLD if ways else ""
+                line = "Learned: " + quoted_in_chat(note.text)
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None
@@ -360,7 +360,7 @@ class MemoryMixin:
             rows = {one.id: one for one in learned.clean(session, list(found))}
             named = [kept.one_line(rows[one].about or rows[one].text) for one in ids if one in rows]
         if named:
-            said = ", ".join(quoted(one) for one in named)
+            said = ", ".join(quoted_in_chat(one) for one in named)
             self._koloni_line(ctx.cid, ctx.run_id, f"{learned.FROM_MEMORY}{said}", {"memory": ids})
 
     async def _look_up(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
@@ -450,6 +450,7 @@ class MemoryMixin:
                 self._reply_turn_start(ctx, target, kind)
                 self._in_reply.add(target.agent_id)
                 status, error = await self._run_child(turn)
+                await best_way.measures(self, turn, status)
             reply = self._last_text(
                 target.agent_id, final_only=status == "completed", after=inbound_id
             )
@@ -475,6 +476,7 @@ class MemoryMixin:
                 )
             if kind == "continue" and not began:  # (cut in line for its place: over, as it was)
                 self._set_agent(ctx.cid, target.agent_id, status=previous)
+            self._way_cut(ctx, target)
             raise
         finally:
             self._in_reply.discard(target.agent_id)
@@ -485,12 +487,26 @@ class MemoryMixin:
                 # It only answered: it is what it was, also when Stop cut the answer short.
                 self._answering.pop(target.agent_id, None)
                 self._set_agent(ctx.cid, target.agent_id, status=previous)
+        done_well = status == "completed"
         status, result = self._reply_turn_result(
             ctx, target, kind, status, error, reply, left_out, found
         )
         became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
+        # (A way sent on: KOLONİ's new measure of it, and the round's order it held up.)
+        looked = best_way.after(self, target, done_well)
         on = _hand_on(found) + self._numbered(ctx, target.agent_id, found)
-        return status, result + became + on
+        return status, result + became + on + looked
+
+    def _way_cut(self: "AgentRunner", ctx: Ctx, target: Ctx) -> None:
+        """A way whose work was cut (`best_way.after`). By the turn's Stop, or by Stop
+        everything past its answer (`stop_living`, which halts none), its round is over. Stopped
+        alone, or its CLI let go of the call it hung on, the round goes on: its opener is told what
+        came of it."""
+        why = self._stopped_one.get(target.agent_id)
+        every = why == USERS_STOP and target.agent_id not in self._halted or self._turn_ends(ctx)
+        looked = best_way.after(self, target, False, stopped=every)
+        if looked and not every:
+            self._send(ctx, ctx, looked.strip(), delivered=False, koloni=True)
 
     def _reply_turn_send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, koloni: bool, inbound_id, left=None
@@ -519,6 +535,7 @@ class MemoryMixin:
         """`_reply_turn`, in its place: it is at work - going on, with its copy given back
         first where one is kept for it."""
         if kind == "continue":
+            best_way.goes_on(self, target, target.agent_id)
             self._set_agent(ctx.cid, target.agent_id, status="running", error=None, ended_at=None)
             # (Only its own: a sub-agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id

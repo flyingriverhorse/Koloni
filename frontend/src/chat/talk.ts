@@ -2,7 +2,7 @@ import { titleOf } from '../agents/agentStatus'
 import type { BoardPost, ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 
-/** Who wrote a note: an agent, KOLONİ (a round's result of /evolve), or you - in a chat from before 0.2.5. */
+/** Who wrote a note: an agent, KOLONİ (a round's result of /best), or you - in a chat from before 0.2.5. */
 export function writerOf(state: ConvState, post: BoardPost): string {
   if (post.koloni) return 'KOLONİ'
   if (post.agent_id === null) return 'You'

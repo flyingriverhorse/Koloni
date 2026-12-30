@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import func, select
 
 from app import git
-from app.agent import branch_rows, card_closed, on_top, waiting
+from app.agent import best_way, branch_rows, card_closed, on_top, waiting
 from app.agent.bring_mixin import HELD_BROUGHT, brought_back
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
@@ -191,7 +191,7 @@ class TakeInMixin(TakeInWaysMixin):
     def _takes_in(self: "AgentRunner", run_id: str) -> bool:
         """Whether this turn's Orchestrator takes work in itself (take_in, the facts, the list) -
         every turn's, whatever its provider, but a plan turn's (`chain_of`'s head: it changes
-        nothing, and its candidates are waited for in its answer: `candidates_plans`). KOLONİ takes
+        nothing, and its ways are waited for in its answer: `best_way_plans`). KOLONİ takes
         no work in by itself (K1, 15 Dec 2026): a Change or Allow click's turn, one not sent from
         the app's own page, an old To-do task's, take in as the user's own message's does. Where
         its chain is the user's message or click (`Run.by_user`, `Run.users_click`), it is in
@@ -1058,8 +1058,8 @@ class TakeInMixin(TakeInWaysMixin):
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
-        ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`); no
-        other argument is read. ToolError where not offered, no `agent`, or a `way` that is none."""
+        ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`);
+        `why`, `judged`: `best_way.chosen`'s. ToolError where not offered, no `agent`, bad `way`."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")
@@ -1076,6 +1076,7 @@ class TakeInMixin(TakeInWaysMixin):
                 return answer
             said, told = self._said_theirs(ctx, said)
             answer = await self._take_kept(ctx, merge_id, said, way, call_id, message)
+            best_way.chosen(self, ctx, merge_id, args)
             return answer if answer.startswith("WAITS") else answer + told  # (WAITS: no record)
 
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:

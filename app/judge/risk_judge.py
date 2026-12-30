@@ -25,7 +25,7 @@ from app.judge import injection
 from app.judge.masking import masked
 from app.judge.strict import whole_object
 from app.shell import link_reads
-from app.shell.command_facts import MOST_LIMITED, MOST_READ, in_folder_cd
+from app.shell.command_facts import MOST_LIMITED, MOST_READ, commits_as, in_folder_cd
 from app.shell.commands import (
     _PARTS,
     KILLS_BY_NAME,
@@ -421,8 +421,8 @@ GUIDANCE = {
         "by that one: RISKY unless the user's words ask for it to go."
     ),
     "measure": (
-        " That the user set a command as the project's measure is why an agent runs it, no pass "
-        "for what it does: judge its script by the text shown, and the rest of the line by itself."
+        " That KOLONİ runs a command to measure is no pass for what it does: judge its script by "
+        "the text shown, and the rest of the line by itself."
     ),
     "kills": (
         " Stopping programs by their name may stop the user's own: RISKY unless the user's words "
@@ -767,7 +767,7 @@ def ordinary(
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (what a program imports is never
     looked at); look at those too if one is seen used so."""
-    command = _message_read(command)
+    command = _message_read(commits_as(command))
     if (
         len(command) > MOST_READ  # (as far as its parsers read)
         or not is_plain(_letters_read(command))

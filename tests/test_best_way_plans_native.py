@@ -1,4 +1,4 @@
-"""Plan candidates on a CLI at work with tools of its own (0.2.0, `candidates_plans.held`): each is
+"""Plan candidates on a CLI at work with tools of its own (0.2.0, `best_way_plans.held`): each is
 held to reading as a read-only role is opened on it - Claude Code asking KOLONİ before each tool
 of its own, its write and command refused by the role it has there; Codex in its read-only
 sandbox; Copilot with its view tool only. One KOLONİ cannot hold so is refused, saying where to
@@ -11,13 +11,14 @@ from dataclasses import replace
 
 import pytest
 
-from app.agent import candidates_plans
+from app.agent import best_way_plans
 from app.agent.ctx import Ctx
 from app.db.models import Role
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import clis, on  # noqa: F401  (a fixture)
 from tests.test_background_spawn import tool_result
-from tests.test_candidates_chat import chat, sent
+from tests.test_best_way_chat import chat, sent
+from tests.test_best_way_plans import offered_to
 from tests.test_chat_flow import text
 from tests.test_claude_native import (  # noqa: F401  (a fixture)
     BASH,
@@ -26,12 +27,11 @@ from tests.test_claude_native import (  # noqa: F401  (a fixture)
     hooked,
     reasons,
 )
-from tests.test_plan_candidates import offered_to
 from tests.test_spawn import call, role_id, step
 
-WISH = {"kind": "candidates", "most": 2}
+WISH = {"most": 2}
 PLAN = "I take Coder's plan: greet."
-REPORTED = "1 of 1 plan candidates reported: Coder."
+REPORTED = "1 of 1 plans reported: Coder."
 # KOLONİ's write_file over the bridge, which a plan's candidate is never given.
 SPEC = {"path": "docs/spec.md", "content": "# Spec\n"}
 
@@ -41,9 +41,9 @@ def opens_one(role="Coder"):
 
 
 def planned(client, project_dir, wait_run, mode):
-    """A Plan first chat at `mode` whose /candidates turn ran to its end: the chat then."""
-    cid = chat(client, project_dir, mode=mode, measure=None, plan_first=True)
-    run_id = sent(client, cid, "/candidates 2 fix the greeting", WISH)
+    """A Plan first chat at `mode` whose /best turn ran to its end: the chat then."""
+    cid = chat(client, project_dir, mode=mode, plan_first=True)
+    run_id = sent(client, cid, "/best 2 fix the greeting", WISH)
     snap = wait_run(client, cid, run_id, 60)
     run = next(one for one in snap["runs"] if one["id"] == run_id)
     assert run["status"] == "completed", run["error"]
@@ -130,10 +130,10 @@ def test_a_cli_koloni_cannot_hold_says_where_to_open_the_candidate(make_client):
         "/api/providers", json={"name": "Some CLI", "kind": "codex_cli", "mode": "native"}
     ).json()
     child = replace(child, model=ScriptedModel([]), provider="Some CLI", provider_id=said["id"])
-    _child, why = candidates_plans.held(runner, child)
+    _child, why = best_way_plans.held(runner, child)
     assert why == (
-        "Some CLI cannot be held to reading as a plan's candidate: its own tools neither ask "
-        "KOLONİ first nor start read-only. Open this candidate on another provider with "
+        "Some CLI cannot be held to reading while it writes a plan: its own tools neither ask "
+        "KOLONİ first nor start read-only. Open this one on another provider with "
         "spawn_agent's provider - a model of KOLONİ's own tools, or Claude Code, Codex, GitHub "
         "Copilot CLI or agy"
     ), why
@@ -154,8 +154,8 @@ def test_a_plan_candidate_is_offered_the_webs_reads_and_never_http_request(
         tools = ["read_file", "web_search", "read_page", "http_request"]
         session.add(Role(name="surveyor", tools=tools))
         session.commit()
-    cid = chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
-    run_id = sent(client, cid, "/candidates 2 fix the greeting with the surveyor", WISH)
+    cid = chat(client, project_dir, mode="full_auto", plan_first=True)
+    run_id = sent(client, cid, "/best 2 fix the greeting with the surveyor", WISH)
     snap = wait_run(client, cid, run_id, 60)
     offered = offered_to(model, "surveyor")
     assert offered, [t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
@@ -165,4 +165,4 @@ def test_a_plan_candidate_is_offered_the_webs_reads_and_never_http_request(
     assert not any({"web_search", "read_page"} & one for one in offered_to(model, "Lead"))
     surveyor = [m for m in model.calls if "Your name here is surveyor" in str(m[0]["content"])]
     said = tool_result(surveyor[1], "h1")
-    assert said.startswith("error: http_request is not available: a candidate that writes"), said
+    assert said.startswith("error: http_request is not available: an agent that writes"), said

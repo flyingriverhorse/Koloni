@@ -7,9 +7,9 @@ agents, their tools, commands and the files they changed. Nothing on it is simul
 
 *One request on the canvas, with the chat beside it.*
 
-[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
+[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your click on Put it in bringing it into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
-*From your message to the work in your folder. Each agent works on a branch of its own, and its finished work waits on a card until the Orchestrator takes it in or you press Merge ([Talking while agents work](talk-while-agents-work.md#agents-in-the-background)).*
+*From your message to the work in your folder. Each agent works on a branch of its own, and its finished work waits on a card until the Orchestrator takes it in or you press **Put it in** ([Talking while agents work](talk-while-agents-work.md#agents-in-the-background)).*
 
 ## The chat
 
@@ -46,7 +46,7 @@ To tell the agents at work something, write it in the chat: it goes into the ans
 - **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
   at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
-  [`/onboarding`](project-page.md#onboarding), `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
+  [`/onboarding`](project-page.md#onboarding), `/best`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
 - **Select text** in an answer, a file or a diff and press **Ask about this**: it is quoted in the box, with its file, lines and commit
   where it has them. Write your question under it and send.
@@ -374,11 +374,15 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   project", "Back, waits to be taken in", "What it found is being mended", or "The Orchestrator reads it". Once the answer is over
   without a tick, it reads "Not said to be done": it may have been done all the same.
 - **An agent sent on with another step** leaves a line in the one it was on: its name, what it found there, and how that stands now.
-- **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
-  "and 2 more". A score stands only beside one that was measured.
+- **Several ways of one job** ([Best way](best-way.md)) stand side by side in a dashed frame, "Best way · round 1", each in a box of its
+  own, also where there is no plan. The frame says what was measured of your project before them, such as "Search time: 1.8 s". A way's
+  box says what way it is, what was measured of it and how many of the things looked for hold ("3/4"), as the Orchestrator judged.
+  Its files and lines are those of the finished work: one it wrote and deleted on the way is not counted.
+  The way that was taken has a green edge and says why. A later round has a frame of its own below.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes from the agent that found them to the one
   that mends them, or from step to step where there are several. An agent that mended what it found itself has no line.
+  A step that was tried several ways says "Taken up again" instead, since the rounds under it are those of its ways.
 - **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
   found them.
 - **Left out** reads as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
@@ -396,8 +400,8 @@ when space is short. Press the box again or press **Escape** to close the panel 
 
 - Answer a waiting question here just as you would in the chat. See who worked on the step, which model each agent used
   and why, how long it took, what it and the Orchestrator said to each other, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
-- For several tries, compare the files, times and any scores, including earlier **Evolve** rounds. The panel marks the work
-  taken in and shows the Orchestrator’s words when recorded with the decision.
+- For several ways, compare the files, the times and what was measured, earlier rounds too. The panel marks the work
+  taken in and shows why the Orchestrator chose it, or its words in the chat then, where they are on record.
 - While an agent works, **Open** its inspector, **Tell it something** or **Stop** just that agent. When it finishes,
   open its **report**.
 - **Change it** and **Leave it out** are for a step that waits, **Do it again** for one that is done, and **Do it after all**

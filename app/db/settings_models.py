@@ -51,9 +51,8 @@ class AppSettings(Base):
     spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
     spawn_max_agents: Mapped[int | None] = mapped_column(Integer, default=None)
     discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
-    # The most candidates the Orchestrator may open when a chat asks for Candidates (2 to 5), and
-    # a new Evolve's rounds in all (2 to 6): a message's wish for
-    # candidates is held to the first, and its Evolve runs the second (`candidates_chat`).
+    # Of a chat's Best way (`best_way`): the most ways the Orchestrator may open (2 to 5), and its
+    # rounds in all, at most (1 to 6).
     candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
     # Memory and web: the user's own SearXNG, asked first by `web_search`, and what is tried after

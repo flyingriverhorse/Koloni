@@ -83,7 +83,7 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
   No command waits on a card. See [Work and approval cards](../use/ready.md).
 
 **Branch card** and **Take in**
-: A sub-agent's finished work waits on **Merge koloni/coder-3f2a91 into main?**, with each file's diff. The Orchestrator
+: A sub-agent's finished work waits on **Put README.md into your folder?**, with each file's diff. The Orchestrator
   takes it in when it judges it ready, unless you said you want to look first; or you press **Put it in** or **Throw it away**. Say
   "take that back" to have it reverted. See [Branches and Take in](../use/workspace.md).
 
@@ -116,5 +116,5 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 ## Next
 
-- [Which way to work](../agents/which-way.md): the Orchestrator alone, a role you name, candidates or a discussion.
+- [Which way to work](../agents/which-way.md): the Orchestrator alone, a role you name, the best of several ways or a discussion.
 - [Glossary](../reference/glossary.md): every word KOLONİ uses on screen.

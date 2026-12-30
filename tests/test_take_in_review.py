@@ -21,7 +21,7 @@ from app.agent.take_in_texts import (
 )
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (fixtures)
-from tests.test_chat_candidates import back, chat
+from tests.test_best_way import back, chat
 from tests.test_chat_flow import not_the_users, text
 from tests.test_claude_native import claude_app  # noqa: F401
 from tests.test_copilot_agent import copilot_native  # noqa: F401

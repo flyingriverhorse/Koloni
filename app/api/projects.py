@@ -765,9 +765,7 @@ def _change_folders(
 
 
 def _change_commands(project: Project, body: ProjectPatch) -> None:
-    """Apply the measure command and the variables passed on."""
-    if body.measure_command is not None:
-        project.measure_command = body.measure_command.strip() or None
+    """Apply the variables passed on."""
     if body.pass_env is not None:
         project.pass_env = body.pass_env.strip() or None
 
@@ -784,8 +782,8 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
         project.memory_links = others
 
 
-# On the event loop, as everything that reaches the runner is. A project's settings - the command
-# that scores an agent's work, its secret variables, its folders - are the user's to say,
+# On the event loop, as everything that reaches the runner is. A project's settings - its secret
+# variables, its folders - are the user's to say,
 # from the app's own page: not a command's that an agent runs against the app's address (the
 # whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
 # all but that page too).
@@ -795,8 +793,7 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a project's settings - the command that scores an agent's work, its secret
-    variables, its folders. Every field is the user's to
+    """Change a project's settings - its secret variables, its folders. Every field is the user's to
     say, from the app's own page: not a command's that an agent runs against the app's address. On
     the event loop, as everything that reaches the runner is."""
     project = session.get(Project, project_id)

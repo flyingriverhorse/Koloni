@@ -1,8 +1,8 @@
 """How an agent opens sub-agents (`SpawnMixin`): spawn_agent and its checks - no card asks first
 (the owner, 22 Dec 2026): what it runs on is on record and told -, a sub-agent's whole run
 (`_run_child`), those
-KOLONİ opens beside (leads, a group, candidates, a branch's next step), going on with an agent of
-an earlier turn, and what the opener is told of how it ended (candidates: `candidates_mixin`)."""
+KOLONİ opens beside (leads, a group, ways, a branch's next step), going on with an agent of
+an earlier turn, and what the opener is told of how it ended (ways: `best_way_mixin`)."""
 
 import asyncio
 import contextlib
@@ -17,7 +17,7 @@ from sqlalchemy import func, literal_column, select
 
 from app import git
 from app import memory as kept
-from app.agent import asks_open, chat_candidates, findings_marked, lead_questions
+from app.agent import asks_open, best_way, findings_marked, lead_questions
 from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _writes_by_command
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
@@ -395,7 +395,7 @@ WHO_STOPS = ("the user", "the Orchestrator")
 
 # Seen live: a Reviewer opened beside the Coders read the project, where their work was not yet -
 # once refused; but a finished one's branch is there to read (G41, live: refused a Reviewer of a
-# finished candidate's branch while the other worked on). The fact, in the check's task: no refusal.
+# finished way's branch while the other worked on). The fact, in the check's task: no refusal.
 CHECK_BESIDE = (
     "KOLONİ: {names} - still at work, each in a place of its own: that work is not in the project "
     "files you read. A finished agent's work that waits on its card is in its branch's worktree: "
@@ -534,8 +534,8 @@ class SpawnMixin(OpenHereMixin):
         stops unfinished by itself (`_into_project`; one holding a secret given in the turn is
         deleted instead: `_secret_branch_gone`); said in the chat, since its opener is stopped too.
         Nothing of it reaches the project unasked (a copy on no branch - none since K3b-2 but a
-        candidate's - is kept whole: `_into_project`). Not a
-        candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
+        way's - is kept whole: `_into_project`). Not a
+        way's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
         app closes: its copy is kept on disk then (`_drop_copy`) - but a branch that waits for the
         Orchestrator's take_in, committed and on its card. The turn's end waits for it before its
         copies go (`_saved`), however many Stops come meanwhile. `look`: called just before the
@@ -753,6 +753,7 @@ class SpawnMixin(OpenHereMixin):
         moved = _then((would.moved if not chosen else None) or "", took) or fell
         said = kept.one_line(why) if why else ""
         said = _then(said, moved)[:MAX_WHY] if moved else said
+        best_way.held(self, ctx, role, args)
         child, paid = self._propose(
             ctx,
             call_id,
@@ -791,9 +792,7 @@ class SpawnMixin(OpenHereMixin):
             self._on_branch[child.agent_id] = on_branch
         elif on_branch or self._gets_branch(child):  # (step 6: every agent it opens is on one)
             self._branch_unasked(child, on_branch)  # (a named one refused: one of its own)
-        child = chat_candidates.joins(
-            self, ctx, child, args
-        )  # (a candidate of the user's /candidates)
+        child = best_way.joins(self, ctx, child, args)  # (a way of the user's /best)
         self._hand_files(ctx, handed_files, child.agent_id)
         if handed:
             self._channel(ctx, handed[0], child.agent_id, "findings", handed[1])
@@ -1002,6 +1001,7 @@ class SpawnMixin(OpenHereMixin):
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)
             await self._start_with_others(call_id)
+            best_way.goes_on(self, child, earlier.agent_id)
             status, result = await self._see_through(ctx, child, started=lambda: ran.append(True))
         finally:
             if not ran:  # (stopped before it started: no copy, so no branch, for it)
@@ -1254,9 +1254,9 @@ class SpawnMixin(OpenHereMixin):
                 )
                 looked = moved
             except asyncio.CancelledError:
-                # (A candidate of the user's /candidates cancelled before it was measured - the
-                # turn's Stop, Stop everything: its round's order is still said, without it.)
-                chat_candidates.after(self, child, False, stopped=True)
+                # (A way of the user's /best cancelled before it was measured: its
+                # round's order is still said, without it.)
+                self._way_cut(ctx, child)
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
@@ -1278,8 +1278,8 @@ class SpawnMixin(OpenHereMixin):
         looked: str,
     ) -> tuple[str, str]:
         """`_see_through`'s result, once its work is over: what the call that opened it says."""
-        # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)
-        looked += chat_candidates.after(self, child, status == "completed")
+        # (A way of the user's /best: KOLONİ's measure - the last, its order.)
+        looked += best_way.after(self, child, status == "completed")
         counted = self._sign_of(child.agent_id)
         if counted and error and counted.split(": ", 1)[1] in error:
             counted = ""  # (its stop says it already)
@@ -1311,7 +1311,8 @@ class SpawnMixin(OpenHereMixin):
         named, made = self._on_branch.get(child.agent_id, ""), None
         if named:
             made = await self._working_copy(child, child.agent_id)
-        left = self._unsaid[child.agent_id] = self._bring_said(child)
+        left = best_way.no_round(self, child, self._bring_said(child))
+        self._unsaid[child.agent_id] = left
         if told is not None and not told.done():
             here = self._no_place_told(child, child, keep=True)
             with self._factory() as session:
@@ -1395,9 +1396,8 @@ class SpawnMixin(OpenHereMixin):
         after = counted + (f"\n\n{left_out}" if left_out else "")
         before += "" if report else "(it ended without a report)"
         said = before + report + after
-        self._channel(
-            ctx, child.agent_id, ctx.agent_id, "report", said, did, (before, after), found
-        )
+        added = (before, after)
+        self._channel(ctx, child.agent_id, ctx.agent_id, "report", said, did, added, found)
         on = _hand_on(found) + self._numbered(ctx, child.agent_id, found)
         return "succeeded", f"{child.name} finished.\n\n{said}{on}{looked}"
 

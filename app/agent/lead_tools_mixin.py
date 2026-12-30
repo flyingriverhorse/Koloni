@@ -211,7 +211,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
     def _at_work_open(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the tools beside the turn's agents are this agent's - offered
         (`_at_work_offered`) and taken (`_at_work_call`) alike: the Orchestrator at its own work -
-        not a sub-agent, an answer, a discussion or a plan turn (but one that opens candidates).
+        not a sub-agent, an answer, a discussion or a plan turn (but one that opens ways).
         Those about agents (`OF_AGENTS`) go by `_opens_agents` too; update_plan and git's
         pr_comments hold to more where they are called."""
         if ctx.depth or ctx.answering or ctx.discussion:
@@ -543,6 +543,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, Planni
             with contextlib.suppress(git.NotInTime):  # (the turn goes on without pr_comments)
                 self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
+        seen["nameless"] = await asyncio.to_thread(git.nameless, Path(ctx.root))  # (`git_prompt`)
 
     def _git_unread(self: "AgentRunner", run_id: str) -> bool:
         """Whether the project has a `.git` and git has not answered in this turn yet: it is not

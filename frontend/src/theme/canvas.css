@@ -1849,7 +1849,7 @@ button.plan-step:hover {
 }
 
 .step-agent-head > b,
-.step-try > span:not(.step-time) {
+.step-try > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1868,10 +1868,6 @@ button.plan-step:hover {
   margin-left: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.step-try-left {
-  color: var(--muted);
 }
 
 /* (Its name gives way last: what it found is cut first.) */

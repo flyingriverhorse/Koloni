@@ -17,7 +17,8 @@ import { useApp } from '../state/store'
 import { clock } from '../views/views'
 import { StopAndMessage } from './agentStop'
 import { type GraphNode, findingsOf } from './deriveGraph'
-import { type StepDetails, points, stepDetails } from './planMap'
+import { holdsOf, stood } from './bestWay'
+import { type StepDetails, stepDetails, takenUp } from './planMap'
 import { Took } from './PlanNodes'
 import { Bubble, SAID_LINES } from './SaidBox'
 import { SharedRows } from './SharedNode'
@@ -128,7 +129,8 @@ function Handed({ state, message }: { state: ConvState; message: StepDetails['fi
 function Way({ state, way }: { state: ConvState; way: StepDetails['ways'][number] }) {
   const { line, cards, taken, tried, origin } = way
   const decision = taken ?? cards.find(card => card.status === 'discarded')
-  const words = decision && decisionWords(state, decision, origin.name)
+  const holds = holdsOf(tried)
+  const words = (taken && tried?.why) || (decision && decisionWords(state, decision, origin.name))
   return (
     <section className="step-way">
       <h3>
@@ -138,7 +140,19 @@ function Way({ state, way }: { state: ConvState; way: StepDetails['ways'][number
       {line.map(one => (
         <Who key={one.id} state={state} agent={one} />
       ))}
-      {tried?.score != null && <p>Score {points(tried.score)}</p>}
+      {stood(tried, 'now').map(({ what, value }) => {
+        const was = way.before.find(one => one.what === what)
+        return (
+          <p key={what}>
+            {what}: {value}
+            {was && `, before ${was.value}`}
+          </p>
+        )
+      })}
+      {holds && <p>{holds.whole}</p>}
+      {holds?.misses.map(miss => (
+        <p key={miss}>Not: {miss}</p>
+      ))}
       {taken && <b className="step-taken">Taken{taken.taken?.by === 'orchestrator' && ' by the Orchestrator'}</b>}
       {words && <p>Orchestrator · {words}</p>}
       {decision?.taken?.said && (
@@ -323,10 +337,10 @@ const labels = {
   out: 'Left out',
 }
 
-function statusOf({ box, step, round, agents }: StepDetails) {
+function statusOf({ box, step, round, agents, ways }: StepDetails) {
   if (box.lost || box.look === 'begun' || (box.look === 'wait' && agents.length)) return box.line
   const status = step.status === 'left_out' && box.running ? 'Left out · ' : ''
-  const again = round ? ` · Round ${round + 1}` : ''
+  const again = round ? ` · ${ways.length ? takenUp(round) : `Round ${round + 1}`}` : ''
   return status + labels[box.look] + again + (step.added ? ' · Added on the way' : '')
 }
 

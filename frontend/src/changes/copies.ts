@@ -45,6 +45,9 @@ export function copyLine(state: Seen, agent: Agent): string | null {
 export const isKept = (merge: Merge) =>
   (merge.status === 'kept' || merge.status === 'interrupted') && merge.kept_in != null
 
+/** Its work went in, and was not undone since. */
+export const isIn = ({ status, commit }: Pick<Merge, 'status' | 'commit'>) => status === 'applied' && !commit?.undone
+
 /**
  * How an agent's own working copy stands, by what you have to do about it: it was kept for you to take in or discard, or
  * the agent is still at work in it. Null: no copy of its own, or nothing left to do with it. One answer

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import or_, select
 
+from app.agent import best_way
 from app.agent.chain import chain_of
 from app.agent.ci_watch_mixin import _till_done
 from app.agent.ctx import Ctx
@@ -178,6 +179,7 @@ class LongCommandMixin:
             self._long_commands.pop(command_id, None)
             if not self._closing:
                 self._let_go_secrets()
+                best_way.settles(self, ctx.run_id)  # (stopped, it wakes no answer)
 
     def _long_command_note(
         self: "AgentRunner", ctx: Ctx, command_id: str

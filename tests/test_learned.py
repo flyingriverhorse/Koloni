@@ -80,6 +80,17 @@ def test_a_sentence_is_kept_by_itself_said_in_the_chat_and_given_to_the_next(
     assert snap["agents"][0]["facts_given"] == [note["id"]]
 
 
+def test_the_chats_line_says_a_quoted_word_and_a_path_with_no_backslash_added(
+    make_client, wait_run, project_dir
+):
+    said = 'The search for "mavi köprü" needs C:\\index built.'
+    _client, _model, snap, _pid = chat(
+        make_client, wait_run, project_dir, step(remember(said=said))
+    )
+    (line,) = lines(snap, "Learned: ")
+    assert line["content"] == """Learned: "The search for 'mavi köprü' needs C:\\index built.\""""
+
+
 def test_the_same_text_is_given_all_through_one_answer(make_client, wait_run, project_dir):
     _client, model, _snap, _pid = chat(
         make_client,

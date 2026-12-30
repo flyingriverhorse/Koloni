@@ -29,8 +29,8 @@ from app.agent.judge_mixin import by_now, unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.agent.line_files import (
     _agents,
-    _as_git_has,
     _digest,
+    _git_has,
     _line_files,
     _may_run,
     _named_file,
@@ -84,7 +84,7 @@ NO_MODEL = (
     "no judge model answered - choose a Judge model in Settings › When you’re asked, or give a "
     "model the Fast tier"
 )
-NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' Judge's)
+NO_ROOM = "{name} has no room for it now"
 OVER_LIMIT = "the work on this message is past its token limit"
 UNLOOKED = no_room.UNLOOKED
 # A push refused (0.2.1: no card) - what its agent is told: `push_judge.PUSH_NO` (the push
@@ -470,7 +470,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         the answer's one line of such commands, each reason once (`_unasked_said`; R1 of the s3a
         fix round - a late, unreadable or failed answer, KOLONİ's own look failing, as no room;
         `say` False: said already as `NOT_ASKED_LINE`)."""
-        if say:
+        if say and not self._held_unlooked(ctx, record):
             self._unasked_said(ctx.cid, ctx.run_id, why)
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
@@ -813,32 +813,27 @@ class RiskJudgeMixin(JudgeRoomMixin):
         command: str,
         cwd: str,
         root: Path,
-        measure: str | None,
         unread: list[tuple[str, str]],
+        measures: bool,
     ) -> tuple[list[risk_judge.Shown], list[tuple[Path, str]], list[tuple[str, str]]]:
         """The files a line's parts run (`_line_files`) as the judge is shown them now, each with
-        its digest, and the fact where a part is the project's own measure (`measure`, the user's);
-        with it, its script not as git had it as the branch or the turn began (`_words_start`: an
-        agent's own commit since hides nothing), or - said only of a branch's start, and not where
-        it may change before it runs - as it was. Only one an agent wrote, one git
-        has in the project, the measure's, or one of the temporary folder's as this agent wrote it
-        in the turn (`_told`): the text of any other (a fetched `tmp/x.py`) is what
-        a tool gave back, not shown. One KOLONİ cannot read goes into `unread`. Blocking."""
+        its digest. Only one an agent wrote, one git has in the project, or one of the temporary
+        folder's as this agent wrote it in the turn (`_told`): the text of any other (a fetched
+        `tmp/x.py`) is what a tool gave back, not shown - but on KOLONİ's own measuring line
+        (`measures`), which it runs itself: any is shown there, with the fact where the branch did
+        not begin with it so (`script_since`). One KOLONİ cannot read goes into `unread`.
+        Blocking."""
         rows, digests, facts = [], [], []
-        began = made_here.began(self._copy_of(ctx), root)
-        in_project = bool(ctx.root) and root.resolve() == Path(ctx.root).resolve()
-        turn = (self._words_start(ctx)[0] or {}).get("head") if in_project else None
-        for part, path, may_change in _line_files(root, command, cwd):
+        copy = self._copy_of(ctx)
+        commit = made_here.began(copy, root) or "HEAD"
+        for _part, path, may_change in _line_files(root, command, cwd):
             outside = not path.is_relative_to(root.resolve())
             by_agent = (
                 _told(self._factory, ctx, path)
                 if outside
                 else _agents(self._factory, ctx.cid, root, path)
             )
-            measures = cwd == "." and part == " ".join((measure or "").split())
-            commit = began or (measures and turn) or "HEAD"
-            same = _as_git_has(root, commit, path) if measures or not by_agent else None
-            if not (by_agent or measures) and same is None:
+            if not (by_agent or measures or _git_has(root, commit, path)):
                 continue
             try:
                 shown_now, digest = _program_read(path, root)
@@ -849,16 +844,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 continue
             rows.append(risk_judge.Shown(*shown_now, by_agent, may_change))
             digests.append((path, digest))
-            if not measures:
-                continue
-            said = command_facts.MEASURE.format(part=as_json(part))
-            if same is False:
-                since = command_facts.TURN_BEGAN if turn else command_facts.LAST_COMMIT
-                since = command_facts.BRANCH_BEGAN if began else since
-                said += command_facts.NOT_AS_COMMITTED.format(since=since)
-            elif same and began and not may_change:
-                said += command_facts.AS_COMMITTED.format(since=command_facts.BRANCH_BEGAN)
-            facts.append(("measure", said))
+            if measures:
+                facts += made_here.script_since(copy, root, path)
         return rows, digests, facts
 
     async def _risk_judging(
@@ -910,7 +897,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
             earlier = self._risk_earlier(session, ctx)
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
-            measure = project.measure_command
         made: dict[str, str] = {}
         own_copy: list[tuple[str, str]] = []
         if harm and known:
@@ -938,7 +924,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         files: list[risk_judge.Shown] = []
         digests: list[tuple[Path, str]] = []
         if known and not tool and given is None:
-            look = partial(self._shown_files, ctx, read, cwd or ".", root, measure, unread)
+            measures = any(kind == "measure" for kind, _sentence in facts)
+            look = partial(self._shown_files, ctx, read, cwd or ".", root, unread, measures)
             files, digests, said = await asyncio.to_thread(
                 _looked, "program", unread, ([], [], []), look
             )

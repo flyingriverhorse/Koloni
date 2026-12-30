@@ -17,7 +17,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  measure_command: null,
   test_commands: {},
   memory_links: [],
   also_in: [],
@@ -214,7 +213,7 @@ test('closing the Project page’s window with a change not saved asks first - �
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<Opened onSave={onSave} />)
   act(() => useApp.getState().askSettings('project'))
-  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  await userEvent.type(screen.getByLabelText('Secret variables commands may see'), 'NPM_TOKEN')
   const asked = () => screen.getByRole('alertdialog', { name: 'Close without saving what you changed?' })
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
   await userEvent.click(within(asked()).getByRole('button', { name: 'Keep editing' }))
@@ -226,7 +225,7 @@ test('closing the Project page’s window with a change not saved asks first - �
   await userEvent.pointer({ keys: '[MouseLeft]', target: document.querySelector('.modal-back')! })
   expect(asked()).toBeInTheDocument()
   await userEvent.click(within(asked()).getByRole('button', { name: 'Keep editing' }))
-  expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
+  expect(screen.getByLabelText('Secret variables commands may see')).toHaveValue('NPM_TOKEN')
   await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
   await userEvent.click(within(asked()).getByRole('button', { name: 'Close without saving' }))
   expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
@@ -240,7 +239,7 @@ test('what is typed in Settings is saved as it is left for the Project page’s 
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await userEvent.type(screen.getByLabelText('Tokens one message’s work may take'), '5000')
   act(() => useApp.getState().askSettings('project'))
-  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
+  await userEvent.type(screen.getByLabelText('Secret variables commands may see'), 'NPM_TOKEN')
   // Back to Settings, as Ctrl+K or a link asks for a section of it: the window is kept, hidden; Settings as it was.
   act(() => useApp.getState().askSettings('limits'))
   expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
@@ -248,12 +247,14 @@ test('what is typed in Settings is saved as it is left for the Project page’s 
   expect(sent).toEqual([['/settings', { turn_token_limit: 5000 }]])
   // And the window again: its own, there too, and its one Save sends it alone.
   act(() => useApp.getState().askSettings('project'))
-  expect(screen.getByLabelText('Measure command')).toHaveValue('python measure.py')
-  expect(screen.getAllByRole('status').at(-1)).toHaveTextContent('1 change not saved: Measure command')
+  expect(screen.getByLabelText('Secret variables commands may see')).toHaveValue('NPM_TOKEN')
+  expect(screen.getAllByRole('status').at(-1)).toHaveTextContent(
+    '1 change not saved: Secret variables commands may see',
+  )
   await userEvent.click(
     within(screen.getByRole('dialog', { name: 'Project · demo' })).getByRole('button', { name: 'Save' }),
   )
-  expect(onSave).toHaveBeenCalledExactlyOnceWith({ measure_command: 'python measure.py' })
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ pass_env: 'NPM_TOKEN' })
 })
 
 test('Project › Runs without asking: the project’s sites first, then each chat’s requests by its title, each removed here; the open chat is there even with none', async () => {

@@ -158,7 +158,7 @@ def plain(value, root: str):
         # K-devir-1: what the project's last agents left, carried to a new conversation's lead -
         # here the Reviewer of the run before, on the same project: a line each, with a time in it.
         value = re.sub(r'(?:\\n|\n)- Earlier on this — (?:\\[^n]|[^"\\\n])*', "", value)
-        return value.replace(shell_note(), "<where>")
+        return re.sub(r" Port \d+ is KOLON[^.]*\.", "", value.replace(shell_note(), "<where>"))
     if isinstance(value, list):
         return [plain(item, root) for item in value]
     if isinstance(value, dict):
@@ -195,8 +195,8 @@ def without_memory(tools):
     kept = json.loads(json.dumps([t for t in tools if t["function"]["name"] not in later]))
     for tool in kept:
         # (A command that keeps running came later, slice 42b; a background one's silence, 0.1.11:
-        # one more input each, no other word.)
-        for later_input in ("background", "keep_running", "quiet_minutes"):
+        # one more input each, no other word; so is another round's why, 0.2.5.)
+        for later_input in ("background", "keep_running", "quiet_minutes", "round_why"):
             tool["function"].get("parameters", {}).get("properties", {}).pop(later_input, None)
         # Later sentences: sub-agents opened together work beside each other (K-koordinasyon);
         # when a message to an agent is for (step 4's S3).
