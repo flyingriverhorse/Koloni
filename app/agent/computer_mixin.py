@@ -230,7 +230,9 @@ class Desk:
     # conversation id -> the processes computer_open started for it (id, when it started), each
     # with the name of what was opened.
     opened: dict[str, dict[tuple[int, int], str]] = field(default_factory=dict)
-    # conversation id -> the windows that came up with those, by their number.
+    # conversation id -> the windows that came up with those, by their number, till seen gone.
+    # shortcut: one closed unseen stays, and its number may be given to another of its process; ask
+    # the helper whether each still is there if one is seen mistaken.
     came: dict[str, dict[int, Came]] = field(default_factory=dict)
     # conversation id -> the commands and CLIs started for it (`host.STARTED`).
     started: dict[str, list[asyncio.subprocess.Process]] = field(default_factory=dict)
@@ -743,6 +745,8 @@ class ComputerMixin:
         except base.ComputerError:
             return self._joined(ctx, call_id, parts, shot)
         if came["gone"]:
+            for kept in self._desk.came.values():
+                kept.pop(window, None)
             parts, shot = [GONE.format(window=window)], None
         if came["windows"]:
             listed = self._from_window("\n".join(_listed(one, "") for one in came["windows"]))
@@ -850,7 +854,9 @@ class ComputerMixin:
         said = await self._asked_helper("windows")
         lines = [f"KOLONİ cannot do this here now: {one}" for one in said["missing"]]
         lines += self._idle_said(ctx, said, always=True).splitlines()[1:]
-        listed = []
+        listed, there = [], {one["window"] for one in said["windows"]}
+        for cid, kept in self._desk.came.items():
+            self._desk.came[cid] = {at: one for at, one in kept.items() if at in there}
         for one in said["windows"]:
             of = _target(one)
             by = (self._built_here, self._started_here, self._opened_here)
@@ -1075,8 +1081,9 @@ class ComputerMixin:
     def _window_told(self: "AgentRunner", ctx: Ctx, one: base.Target) -> tuple[list[Shown], bool]:
         """What the judge is told of a window that would be closed: whose consoles KOLONİ sees in a
         terminal's, or that it came up with an open of this chat; and whether its program is still
-        said to be the user's. Facts, no leave: whether each tab is seen is not measured, and the
-        user may have opened a window of their own at that moment."""
+        said to be the user's: it is, but where all consoles in it came with it - any other may be
+        one of the user's that came up at that moment, or was hidden. Facts, no leave: whether each
+        tab is seen is not measured."""
         mine = self._desk.opened.get(ctx.cid, {})
         names = [mine.get((pid, started)) for pid, started, _its in one.consoles]
         if names and None not in names:
@@ -1086,14 +1093,12 @@ class ComputerMixin:
         came = self._desk.came.get(ctx.cid, {}).get(one.window)
         if came and one.line and came.process == tuple(one.line[0]):
             more = sum(it not in came.consoles for it in others)
-            if not came.consoles and len(others) == len(names):
-                more -= 1  # (a terminal comes with one at least: it was read before it was there)
             since = CAME_ALONE if one.consoles else CAME_SINCE
             since = CAME_MORE.format(more=more) if more > 0 else since
             told = context_fact(
                 "button", CAME_UP.format(within=came.within) + since, names=[came.name]
             )
-            return [told], more > 0 or one.browser
+            return [told], more > 0 or not one.consoles
         if any(its for _pid, _started, its in others):
             return [("button", CONSOLES_OTHER)], True
         unknown = CONSOLES_UNKNOWN.format(n=len(others), all=len(names))

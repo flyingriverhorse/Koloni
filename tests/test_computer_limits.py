@@ -356,7 +356,33 @@ def test_the_judge_is_told_that_a_window_came_up_with_an_open_of_the_chat(
     assert [one[1] for one in calls(snap)] == ["succeeded"] * 2
     close = prompts(held)[-1]
     assert re.search(f"{OPENED} [0-9]+ s of an agent of this chat opening ..Lap counter.bat", close)
-    assert SOME not in close and UNKNOWN not in close and USERS not in close
+    assert SOME not in close and UNKNOWN not in close
+    # (what came up is told of a dialog too, but not that it is the agent's: nothing measured says so)
+    assert (USERS in close) is (window is DIALOG)
+
+
+@pytest.mark.parametrize("seen", ["as it was closed", "in the list"])
+def test_a_window_seen_gone_is_not_taken_for_the_next_of_its_number(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    seen,
+):
+    """The same process may be given the same number for another window: the user's this time."""
+    (project_dir / "x.bat").write_text("pause")
+    shown, notes = {**FOUND, "title": "t", "path": "w"}, {**NOTES, "line": [[50, 5]]}
+    again = {"windows": [shown, notes], "leads_to": {}}
+    gone = {"windows": [notes], "leads_to": again}
+    # (what each act leads to: the opening nothing, the next one that it is gone, then it is there)
+    computer.set(started=[777, 5], windows=[shown, notes], came=[3], leads_to={"leads_to": gone})
+    front = lambda one: call("computer_window", {"window": 1, "action": "front"}, one)  # noqa: E731
+    close = lambda one: call("computer_window", {"window": 3, "action": "close"}, one)  # noqa: E731
+    middle = [front("b"), call("computer_windows", {}, "c")] if "list" in seen else [close("b")]
+    steps = [call("computer_open", {"program": "x.bat"}, "a"), *middle, front("d"), close("e")]
+    _client, snap, held = run(judging, project_dir, wait_run, steps, [said("fine")] * 5)
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * len(steps)
+    assert '"does": "close"' in prompts(held)[-1] and OPENED not in prompts(held)[-1]
 
 
 @pytest.mark.parametrize(
@@ -366,14 +392,10 @@ def test_the_judge_is_told_that_a_window_came_up_with_an_open_of_the_chat(
         # (a tab more since: the user's, for all KOLONİ knows - also where the first one ended)
         (FOUND, {"consoles": [HELPER, [50, 9, False]]}, [OPENED, "not come with it: 1 "], True),
         (FOUND, {"consoles": [[50, 9, True]]}, [OPENED, "not come with it: 1 "], True),
-        # (read before its first console was there: a terminal's window has one at least)
-        (
-            {**FOUND, "consoles": []},
-            {"consoles": [HELPER]},
-            [OPENED, "what that open started"],
-            False,
-        ),
-        ({**FOUND, "consoles": []}, {"consoles": [HELPER, [50, 9, True]]}, [OPENED, ": 1 "], True),
+        # (read before a console was there: whose the one in it now is, nobody saw)
+        ({**FOUND, "consoles": []}, {"consoles": [HELPER]}, [OPENED, "not come with it: 1 "], True),
+        ({**FOUND, "consoles": []}, {"consoles": [[777, 5, True]]}, [ALL], False),
+        ({**FOUND, "consoles": []}, {"consoles": [HELPER, [50, 9, True]]}, [OPENED, ": 2 "], True),
         # (it was there, and got a tab more; its number is another process's now: nothing claimed)
         ({**FOUND, "before": True}, {}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
         (FOUND, {"line": [[901, 7]]}, [f"{UNKNOWN} 1 of the 1 consoles"], True),
@@ -389,8 +411,11 @@ def test_the_judge_is_told_that_a_window_came_up_with_an_open_of_the_chat(
             True,
         ),
         (FOUND, {"consoles": [[777, 5, True]]}, [ALL], False),
-        # (what has no console may hold tabs KOLONİ does not see; a browser is the user's still)
-        (DIALOG, {}, [OPENED, "opened in it since, KOLONİ does not know"], False),
+        # What has no console may be the user's, come up at that moment, or their program's that ran
+        # with its window hidden (`opened`: known by its id in the Start menu).
+        (DIALOG, {}, [OPENED, "opened in it since, KOLONİ does not know"], True),
+        ({**DIALOG, "program": "notepad.exe"}, {}, [OPENED, "opened in it since"], True),
+        ({**DIALOG, "opened": True}, {}, [OPENED, "opened in it since"], True),
         ({**DIALOG, "browser": True}, {}, [OPENED, "opened in it since"], True),
         ({**DIALOG, "before": True}, {}, [], True),
     ],
