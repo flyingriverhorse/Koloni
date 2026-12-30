@@ -941,7 +941,7 @@ def paths_since(project: Path, start: str, tip: str) -> list[str]:
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""
-    return _named_since(tree, start, "HEAD")
+    return core._named_since(tree, start, "HEAD")
 
 
 @core._chained
@@ -958,7 +958,8 @@ def built_since(tree: Path, start: str) -> list[str]:
         return []
     return [
         path
-        for path in _named_since(tree, start, **off)
+        # (a repository inside is not looked into: git would run what its own config names)
+        for path in core._named_since(tree, "--ignore-submodules=dirty", start, **off)
         if copies.under(parts := path.split("/"), copies.BUILT)
         and not copies.under(parts, copies.NEVER_TAKEN)
         and "/".join(parts[:2]).casefold() not in copies._LEFT_OUT  # (KOLONİ's own)

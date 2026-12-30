@@ -687,6 +687,7 @@ from app.git.copies import (  # noqa: E402, F401
     _left_staged,
     _merge_brings,
     _merge_without,
+    _named_since,
     _names_said,
     _on_a_branch,
     _ours,

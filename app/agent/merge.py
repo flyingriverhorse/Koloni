@@ -760,12 +760,16 @@ def _left_there(
 def _over_since(project: Path, tree: Path) -> bool:
     """Whether the project has by now, byte for byte, every file a merged branch's worktree was
     kept for (`waiting._unsaved_names`), and one deleted there it has not: the folder may go. Not
-    where git does not say, a file cannot be read, one is a link or a folder (a repository in it),
-    or HEAD is on no branch (`copy_git.may_hold_work`: its own commits would lose their name).
+    where git does not say, a file cannot be read, one is a link or a folder, a repository is inside
+    (git would look into it, by its own config), or HEAD is on no branch
+    (`copy_git.may_hold_work`: its own commits would lose their name).
     What git ignores there goes with it, as the card said it would (`GIT_IGNORES`)."""
     from app.agent.waiting import _unsaved_names  # (here: it imports this)
 
     if not project.is_dir() or git._project_of(tree) is None:  # (its drive is away, say)
+        return False
+    known = git.listed(tree, "--stage")  # (160000: a repository inside)
+    if not known or any(one.startswith("160000 ") for one in known):
         return False
     if not (git.where(tree) or {}).get("branch"):
         return False

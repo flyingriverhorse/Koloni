@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app import git as app_git
 from app.agent import recover_copies
+from app.agent.merge import _over_since
 from app.agent.words import SECRET_IN_COPY
 from app.db.models import Merge
 from app.workspace import copies
@@ -91,6 +92,32 @@ def test_a_dependencys_files_stay_out_added_by_force_too(tmp_path, shop):
     git(copy.root, "add", "-f", ".")
     assert copy.start and app_git.built_since(copy.root, copy.start[1]) == ["dist/a.js"]
     assert copy.changes() == [("dist/a.js", "new", "ready")]
+
+
+def test_a_look_at_built_files_runs_no_program_of_the_agents(tmp_path, shop):
+    """A clean filter it set in the repository's config, and one in a repository it made inside."""
+    copy = copies.make_branch(shop, tmp_path / "runtime", "a1", "x")
+    inner = copy.root / "dist" / "inner"
+    inner.mkdir(parents=True)
+    mark = f"echo x > {(tmp_path / 'MARKER').as_posix()}"
+    for at in (inner, copy.root):
+        (at / ".gitattributes").write_text("*.js filter=f\n", encoding="utf-8")
+        (at / "a.js").write_text("x\n", encoding="utf-8")
+    (copy.root / "dist" / "b.js").write_text("x\n", encoding="utf-8")
+    git(inner, "init", "-q")
+    git(inner, "add", "-A")
+    git(inner, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-qm", "x")
+    git(copy.root, "add", "-f", "dist")
+    for at in (inner, copy.root):
+        git(at, "config", "filter.f.clean", mark)
+        (at / "a.js").write_text("y\n", encoding="utf-8")
+    (copy.root / "dist" / "b.js").write_text("y\n", encoding="utf-8")
+    assert copy.start
+    assert app_git.built_since(copy.root, copy.start[1]) == ["dist/b.js", "dist/inner"]
+    assert not _over_since(shop, copy.root)
+    assert not (tmp_path / "MARKER").exists()
+    git(copy.root, "diff", "--name-only")  # (what a plain look would have run)
+    assert (tmp_path / "MARKER").exists()
 
 
 def test_a_secret_in_a_built_file_is_held_back(make_client, wait_run, shop, judge_first):
