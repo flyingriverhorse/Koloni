@@ -72,8 +72,10 @@ the plan, then speed. Where two are equally good, a plan comes before a model pa
   Orchestrator tells you instead.
 - **Bad work** goes back to the same agent once. If that does not mend it, a stronger model gets the job, and you read why.
 - **A Tester or a Reviewer gets a strong model**, no weaker than the one that did the work, but for a check with an obvious
-  result: what a check misses, nobody sees. The Orchestrator is told so, not held to it. Your own choice for the role, or a
-  model you name in the chat, comes first.
+  result: what a check misses, nobody sees. Where the work matters, one of another maker than wrote it is taken first, if one
+  is open with plan left, such as Astra for what Opus wrote: each sees what the other misses. Some models refuse a check, a
+  security one above all; then a strong one of the same maker does it. The Orchestrator is told so, not held to it. Your own
+  choice for the role, or a model you name in the chat, comes first.
 - **You see the choice.** The agent's line in the chat shows its model, its level and the reason: "Codex · gpt-6.3-astra ·
   High: a hard bug, and Codex has 93% of its week left". "No reason given" stands where the Orchestrator named a model
   and did not say why. An agent opened with no model named shows model and level only.
