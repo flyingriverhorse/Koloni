@@ -434,3 +434,16 @@ KEPT_ENGLISH = (
     + ", `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found write exactly `Findings: none`"
 )
+
+# --- The computer, one agent at a time ------------------------------------------------------------
+
+# To one that waited for it long enough...
+STILL_USED = (
+    "not done: one agent at a time uses the computer, and {name} was still at it after "
+    "{minutes} minutes. Go on with something else, and try again later"
+)
+# ...and at once, to one the holder works for (live: it stood still, the user's word unread).
+YOURS_AT_IT = (
+    "not done: {name}, who works for you, is at it, and one agent at a time uses the computer. Go "
+    "on with what needs no window, and try again once {name} is back"
+)

@@ -35,6 +35,7 @@ from app.shell.command_facts import context_fact
 from app.shell.command_runner import refused_by_rule
 from app.shell.commands import hide_keys
 from app.teams.roles import COMPUTER_LIGHT, computer_way
+from app.told.everyone import STILL_USED, YOURS_AT_IT
 from app.toolbox import web
 from app.toolbox.computer_tools import THEN
 from app.toolbox.tools import ToolError
@@ -49,16 +50,6 @@ log = logging.getLogger("app.agent")
 # an agent's after its last step there; a second Stop so soon after the first is the same one.
 WAIT_MOST, FREE_AFTER, SAME_STOP = 600.0, 60.0, 2.0
 THE_COMPUTER = "the computer"  # (what a waiting agent's row says it waits for)
-STILL_USED = (
-    "not done: one agent at a time uses the computer, and {name} was still at it after "
-    "{minutes} minutes. Go on with something else, and try again later"
-)
-# ...and where the holder works for the one that asks, at once. (31 Dec 2026, live: an Orchestrator
-# stood still for its own Tester, and what the user wrote meanwhile was not even read.)
-YOURS_AT_IT = (
-    "not done: one agent at a time uses the computer, and {name}, who works for you, is at it. Do "
-    "not wait for it: go on with what needs no window, and try again once {name} is back"
-)
 # What an agent that waits for the user to pause waits for: a wait as one for a file, held by "you".
 YOU = {"agent_id": "", "agent_name": "you", "path": "the mouse and keyboard"}
 UNSHOWN = (
@@ -876,8 +867,8 @@ class ComputerMixin:
     async def _at_computer(self: "AgentRunner", ctx: Ctx) -> AsyncGenerator[None]:
         """A step at the computer. It is this agent's till its work ends (`_computer_over`) or no
         step came for `FREE_AFTER`: one uses it at a time in all of KOLONİ. A sub-agent takes it
-        from one above it, and hands it back so; one above it is told so at once (`YOURS_AT_IT`).
-        Any other waits, its row saying for whom; ToolError after `WAIT_MOST`."""
+        from one above it, and hands it back so (one above: `YOURS_AT_IT`). Any other waits, its
+        row saying for whom; ToolError after `WAIT_MOST`."""
         desk, above = self._desk, (ctx.agent_id, *self._line(ctx))
 
         def free() -> bool:
