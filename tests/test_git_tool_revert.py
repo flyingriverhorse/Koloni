@@ -288,6 +288,30 @@ def test_the_user_s_undo_takes_a_merge_commit_out_as_well(repo, tmp_path):  # no
     assert not (repo / "side.txt").exists() and (repo / "main.txt").exists()
 
 
+def test_what_was_reverted_since_is_known_by_gits_own_sentence(repo, tmp_path):  # noqa: F811
+    first, second = made(repo, "b.txt", "b\n", "Add b"), made(repo, "c.txt", "c\n", "Add c")
+    run(repo, "checkout", "-q", "-b", "side")
+    made(repo, "side.txt", "side\n", "Add side")
+    run(repo, "checkout", "-q", "-")
+    made(repo, "main.txt", "main\n", "Add main")
+    run(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+    start = merge = head(repo)
+    git.revert(repo, first, tmp_path / "no-hooks")
+    since = head(repo)
+    git.revert(repo, merge, tmp_path / "no-hooks", merges=True)
+    assert git.reverted(repo, since) == {merge}
+    said = (
+        f"See {second}\n\nNot so: This reverts commit {second}.\nThis reverts commit {second[:12]}."
+    )
+    run(repo, "commit", "-q", "--allow-empty", "-m", said)
+    assert git.reverted(repo, start) == {first, merge} == git.reverted(repo, None)
+    # (put back by a revert of its revert; and out once more)
+    again = git.revert(repo, since, tmp_path / "no-hooks")
+    assert git.reverted(repo, start) == {since, merge}
+    git.revert(repo, again, tmp_path / "no-hooks")
+    assert git.reverted(repo, start) == {again, first, merge}
+
+
 def test_a_revert_runs_as_a_commit_does(make_client, wait_run, repo):  # noqa: F811
     sha = made(repo, "c.txt", "c\n", "Add c")
     (repo / "a.txt").write_text("changed\n")
