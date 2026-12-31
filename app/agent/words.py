@@ -417,10 +417,11 @@ BRIEF_PROMPT = (
     "of which you need only the outcome; a look by one who did not write it; angles that each need "
     "a look of their own."
 )
-# What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too.
+# What is not mended: one rule, in HAND_ON_PROMPT, which all who read REVIEW_YOURS have too - as
+# is when and by whom it is mended, and when it is looked at again: said there alone.
 LEAVE_ONLY = (
-    "Leave only a matter of taste, what adds to what was asked for or costs more than the harm (as "
-    "a case no user or attacker would meet), or the user's to decide"
+    "Leave what is not so, what would trouble nobody, a wish for something nobody asked for, "
+    "marked blocking too, what costs more than the harm, and what is the user's to decide"
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
@@ -439,15 +440,7 @@ REVIEW_YOURS = (
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: tell each what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "
-    "where both are worth it, open them in one reply. A report that comes while another look is "
-    "still open starts no mending yet, unless what it found blocks all the rest and waiting gains "
-    "nothing. Once all have reported, make one list of what they found and have it mended in one "
-    "go, never report by report: a few small ones yourself, then run the tests and use the thing "
-    "itself; bigger ones by who wrote it, each told all of their part in one message, two writers "
-    "in one reply. Where something blocking was mended, have one look taken, once it is in the "
-    "project, at what was mended and what that touched (message_agent: who found it knows what it "
-    "saw), unless the user wants it quick. You are through when a look finds nothing blocking and "
-    "nothing is left to check, not after a number of looks. "
+    "where both are worth it, open them in one reply. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
     "it (a security problem is mended all the same). A wish for something new beside the request "

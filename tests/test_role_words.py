@@ -180,12 +180,12 @@ def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_op
     assert "give it to a role that can" in BRIEF_PROMPT
 
 
-def test_when_the_looks_end_is_said_the_same_way_everywhere_and_what_is_left_once(
-    make_client, wait_run, project_dir
-):
-    for told in (HAND_ON_PROMPT, REVIEW_YOURS):
-        assert "a look finds nothing blocking" in told and "left to mend" not in told
-    assert "suggestions alone open no new look" in HAND_ON_PROMPT
+def test_when_the_looks_end_and_what_is_left_are_said_once(make_client, wait_run, project_dir):
+    assert "Once a look finds nothing blocking, you are through" in HAND_ON_PROMPT
+    assert "left to mend" not in HAND_ON_PROMPT + REVIEW_YOURS
+    assert "yourself or leave them, and open no new look" in HAND_ON_PROMPT
+    for once in ("in one go", "until every look still open", "by who found it"):
+        assert once in HAND_ON_PROMPT and once not in REVIEW_YOURS
     client, model = make_client([text("ok")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
@@ -193,10 +193,16 @@ def test_when_the_looks_end_is_said_the_same_way_everywhere_and_what_is_left_onc
     assert told.count(LEAVE_ONLY) == 1 and HAND_ON_PROMPT in told and REVIEW_YOURS in told
 
 
-def test_what_all_looks_found_is_mended_in_one_go_and_the_tester_still_looks_at_the_screen():
-    assert "while another look is still open starts no mending yet" in REVIEW_YOURS
-    assert "in one go, never report by report" in REVIEW_YOURS
-    assert "in one go and not report by report" in HAND_ON_PROMPT
+def test_a_finding_is_a_claim_the_orchestrator_judges_first_and_one_not_so_is_left_with_why():
+    assert "its claims, yours to judge" in HAND_ON_PROMPT and "by looking" in HAND_ON_PROMPT
+    assert "A security finding is not so only where you saw that yourself" in HAND_ON_PROMPT
+    assert "else named as not settled" in HAND_ON_PROMPT
+    # (Measured: "mend all, suggestions too" outweighed what is left, and 13 of 14 were mended.)
+    assert "mend all" not in HAND_ON_PROMPT and "suggestions too" not in HAND_ON_PROMPT
+    assert "a wish for something nobody asked for, marked blocking too" in LEAVE_ONLY
+
+
+def test_the_tester_plays_numbered_cases_and_still_looks_at_the_screen():
     tester = BUILTIN_ROLES["Tester"].instructions
     assert "in a wide and a narrow window" in tester and "numbered cases" in tester
     assert "with your own eyes, the whole screen" in tester and "After each step" not in tester

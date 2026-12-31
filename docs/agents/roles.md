@@ -46,20 +46,25 @@ does it itself, or tells you that it was not checked.
 A Tester is told to write down numbered cases first, to play each in as few turns as it takes, and to look at a picture of the whole
 screen at the end of each, wide and narrow. Many rows or values it may fill in with a script.
 
-The Orchestrator is told to have everything a Tester or Reviewer finds mended, suggestions too, each by the smallest change. There is
-no limit on the rounds:
+What a Tester or Reviewer finds is its claim. The Orchestrator is told to judge each one itself, whatever the finder called it: is it
+so, by looking, not by guessing, and would it trouble those who use this. It may say of a security finding that it is not so only
+where it saw that itself. What it cannot settle is mended only where the harm would be serious, and else named as not settled.
 
-- It waits until all who look have reported, then has everything they found mended in one go: a few small things itself, more by who
+It is told to have mended what is so and would trouble them, small things too where a line or two does it, each by the smallest
+change. There is no limit on the rounds:
+
+- It waits until all who look have reported, then has that mended in one go: a few small things itself, more by who
   wrote it. It need not wait where one thing blocks all the rest.
 - After something that must change was mended, there is a new look at what was mended and what that touched, until a look finds
-  nothing more that must change. Mended suggestions alone open no new look.
+  nothing more that must change. Small things from that last look it mends itself or leaves, and opens no new look.
 - A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. The
   wording of a message, or anything else cosmetic, is a suggestion. Code, options or limits nobody asked for are something to find
   too, with the lines that can go.
 - A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
   what you asked for, the Orchestrator is told to stop and tell you. A security problem is mended all the same.
 
-Only a matter of taste, what adds to what you asked for or costs more than the harm, or what is yours to decide is left: the answer says which and why, and the chat says it
+The rest is left: what is not so, a wish for something you did not ask for, what would trouble
+nobody, what costs more than the harm, or what is yours to decide. The answer says which and why, and the chat says it
 [beside the finding](../use/chat-and-canvas.md#what-an-agent-found). Where you asked only for a look, nothing is changed. All this takes
 longer: say so where you want it quick.
 
