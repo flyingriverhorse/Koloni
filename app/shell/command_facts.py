@@ -28,6 +28,7 @@ from app.shell.commands import (
     UNREAD,
     _as_read,
     _commands_in,
+    _filters,
     _outside,
     _readings,
     _reasons,
@@ -529,13 +530,32 @@ _TEMP_MOVED = re.compile(
 )
 
 
+# A listing of one place by its plain name, in the project or not: it leaves what it lists.
+_LISTS_ONE = re.compile(
+    r"(?i)\s*(?:ls|dir|gci|get-childitem)(?:\s+(?:[a-z]:|\$env:te?mp)?[\w.\\/~-]+)?\s*"
+)
+
+
+def changes_nothing(command: str) -> bool:
+    """Whether a command (no pipe's stage) leaves every file and variable as it is: it only reads
+    (`only_reads`), or lists one place, outside the project too. Never: it may be run unasked."""
+    return only_reads(command) or _LISTS_ONE.fullmatch(command) is not None
+
+
+def shapes_text(stage: str) -> bool:
+    """Whether a pipe's later stage only shapes the text it is handed, and writes it to no file."""
+    seen = flat(stage, True)
+    return _filters(seen) and ">" not in seen
+
+
 def first_run(line: str) -> int:
-    """Where the first command of a line that does more than read ends (the line's end for none)."""
-    start = 0
-    for cut in re.finditer(r"&&|[|;&\r\n]", hidden(line, True)):
-        if not only_reads(line[start : cut.start()]):
+    """Where the first command of a line that may change something ends (none: the line's end)."""
+    start, piped = 0, False
+    for cut in re.finditer(r"&&|\|\||[|;&\r\n]", hidden(line, True)):
+        part = line[start : cut.start()]
+        if not (changes_nothing(part) or piped and shapes_text(part)):
             return cut.start()
-        start = cut.end()
+        start, piped = cut.end(), cut[0] == "|"
     return len(line)
 
 
