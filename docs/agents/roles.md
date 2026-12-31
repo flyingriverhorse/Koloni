@@ -32,7 +32,7 @@ KOLONİ comes with seven roles. As they come, those marked ✎ can change files,
 | **Worker** ✎ ▶ | Does any other piece of work from start to end: documents, letters, translations, slide decks, designs, checking a list, working something out |
 | **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
-| **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked, once, where the work carries sign-in, permissions, secrets, payments, files others send or input from outside, however small it is, and not for an offline page or a script on your own files with none of that; a small model may leave it out, so ask for it where it matters |
+| **Security reviewer** ▶ | Reviews code for security problems: what lets someone in, reach what is not theirs or bring it down with a single request, not floods of requests that only slow it down or hardening whose lack opens nothing. The Orchestrator is told to open it unasked, once, where the work carries sign-in, permissions, secrets, payments, files others send or input from outside, however small it is, and not for an offline page or a script on your own files with none of that; a small model may leave it out, so ask for it where it matters |
 | **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
 
 You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
@@ -45,6 +45,8 @@ does it itself, or tells you that it was not checked.
 
 A Tester is told to number its cases first, as many as the work needs: what you asked for, used from start to end, then the few ways it
 would most likely break. At the end of each it looks at a picture of the whole screen, wide and narrow.
+What comes only after a while, such as a lock that ends, it is told to try with that time made short in a copy, or to say that
+it was not tried, never to wait it out.
 
 What a Tester or Reviewer finds is its claim. The Orchestrator is told to judge each one itself, whatever the finder called it: is it
 so, by looking, not by guessing, and would it trouble those who use this. It may say of a security finding that it is not so only
@@ -60,10 +62,10 @@ change. There is no limit on the rounds:
 - Whoever looks is told to write down only what it tried or read itself and what those who use the work would trip over, on unusual
   input too, or code or options nobody asked for. What may be serious but was not tried is written down as untried. Taste and
   ideas are left out.
-- A fault in the software, a security problem, a test or command that fails, and what you asked for and did not get must change. A
+- A fault in the software, a security hole that can be used, a test or command that fails, and what you asked for and did not get must change. A
   fault the work can live with is a suggestion.
 - A place found at fault again is made simpler, not patched once more. Where that does not hold, or the mending has grown bigger than
-  what you asked for, the Orchestrator is told to stop and tell you. A security problem is mended all the same.
+  what you asked for, the Orchestrator is told to stop and tell you. A security hole that can be used is mended all the same.
 
 The rest is left: what is not so, a wish for something you did not ask for, what would trouble
 nobody, what costs more than the harm, or what is yours to decide. The chat says which and why

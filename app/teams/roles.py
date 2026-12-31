@@ -280,6 +280,8 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         MAKER_TILES,
         "build",
     ),
+    # Measured (31 Dec 2026): a Tester sat out a sign-in lock with `sleep 480`, 8 of its 13
+    # minutes, and 900 s in another trial.
     "Tester": RoleSpec(
         "Runs the tests, or uses the app as a user would, and reports what passes and what fails.",
         "Run the checks you are asked to run and report the results exactly. Asked to use the "
@@ -289,9 +291,11 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "books, the owner looks for it); then the few ways it would most likely break for them. "
         "Send all the clicks, typing and reads of a case in one reply, with one picture at the "
         "end, wide and narrow, and look at the whole of it with your own eyes, not only whether a"
-        " thing is there. What does not work or comes out wrong, or looks done and does nothing, "
-        "is blocking; what would really trip them up is a finding too, no wish and no matter of "
-        "taste, each with the steps that show it. "
+        " thing is there. What comes only after a while (a lock that ends, the next day) try with "
+        "that time made short in a copy, or say it was not tried; never sit it out. What does not "
+        "work or comes out wrong, or looks done and does nothing, is blocking; what would really "
+        "trip them up is a finding too, no wish and no matter of taste, each with the steps that "
+        "show it. "
         f"Do not change files. {RAN} "
         "Asked about accessibility, hold the site to WCAG 2.2 AA, find the line in the code "
         "afterwards and name the criterion each finding fails. Asked about a model, put its "
@@ -329,14 +333,20 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         (*READ, *WEB, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "plan",
     ),
+    # Measured with Opus (31 Dec 2026): hardening and floods came as blocking, none let anybody in,
+    # and mending them all took a small job from 5 to 29 minutes.
     "Security reviewer": RoleSpec(
         "Reviews code for security problems.",
         "Read the code as an attacker would: what comes in from outside, what is trusted, where "
         "secrets go. Where reading does not settle it and you can run the work under review here, "
         "try it in the temp folder, with made-up secrets. Say of each hole, all in its finding's "
         "line, the file and line, how it would be used step by step, what is lost and the smallest "
-        "mend; leave out what cannot really happen. A limit that stops honest use is a finding "
-        f"too. Do not change the project's files. {RAN}",
+        "mend; leave out what cannot really happen, floods of requests that only slow it down, and "
+        "hardening whose lack opens nothing. Blocking: what lets someone in, lets them read, "
+        "change or run what is not theirs (a password kept readable or hashed fast, a session one "
+        "can guess, an address nobody checks), or lets a single request bring it down. A limit "
+        "that stops honest use is a finding too. "
+        f"Do not change the project's files. {RAN}",
         (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
