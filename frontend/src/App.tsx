@@ -1,6 +1,7 @@
 import { endedShort, titleOf } from './agents/agentStatus'
 import { groupsHere, switchedOff } from './agents/roleTools'
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { api, download, keyRefused } from './api/client'
 import { useLooking } from './api/looking'
 import type { Board, Project } from './api/types'
@@ -18,6 +19,7 @@ import { MergeCard } from './changes/MergeCard'
 import { DiffView } from './changes/DiffView'
 import { AskAboutThis } from './chat/AskAboutThis'
 import { ChatPanel } from './chat/ChatPanel'
+import { startOf } from './chat/levels'
 import { Inspector } from './inspector/Inspector'
 import { ConversationList } from './shell/ConversationList'
 import { GitStartSaid } from './shell/GitStartSaid'
@@ -28,9 +30,14 @@ import { OWN_GUIDE } from './knowledge/kind'
 import { readLearning, stopLearning } from './knowledge/learningApi'
 import { pagesOf } from './knowledge/pagesApi'
 import { MemoryPage } from './memory/MemoryPage'
+import type { Have } from './models/AddProvider'
+import { paidOf } from './models/cards'
 import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
+import { leadOn } from './models/ModelPicker'
 import { ModelsPage } from './models/ModelsPage'
-import { FirstSteps } from './shell/FirstSteps'
+import { answeredOf, onlySeeded, pickModel, showFirstSteps, useFirstRun } from './shell/firstRun'
+import { ALL_SAMPLES, FirstSteps } from './shell/FirstSteps'
+import { useOnPhone } from './shell/phone'
 import { openFolderPanel } from './shell/usePanel'
 import { Help } from './shell/Help'
 import { OpenChats } from './shell/OpenChats'
@@ -47,11 +54,11 @@ import { TopBar } from './shell/TopBar'
 import { ScmButton, SourceControl } from './git/SourceControl'
 import { endsRow } from './views/rowEnd'
 import { WorkArea } from './views/WorkArea'
-import { OPEN_CANVAS, leavePage, useScm } from './git/scm'
+import { OPEN_CANVAS, askOrchestrator, leavePage, useScm } from './git/scm'
 import { BranchButton, GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
-import { loadSettings } from './state/settings'
+import { loadSettings, useSettings } from './state/settings'
 import { scopeOf, useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -135,7 +142,28 @@ const givenOnScreen = (agentWindowId: string | null, selectedNodeId: string | nu
 /** First steps' "Use … for new chats": the default changed, and done only once the reading on show is the new one's. */
 const makeDefaultAndRead = async (providerId: string) => {
   await useApp.getState().makeDefaultProvider(providerId)
-  await useApp.getState().loadHealth()
+  await useApp.getState().loadFirstRun()
+}
+/** ...their folder: the open chat's, or a new chat's where it has a turn. */
+const workIn = async (project: Project) => {
+  await useApp.getState().setFolder(project.id)
+  // (The buttons pressed went with the step.)
+  document.querySelector<HTMLElement>('.first-steps')?.focus()
+}
+/** ...a sample in the message box, for the user to send: in another sample's place, after words of the user's own. */
+const sampleInBox = (text: string) => {
+  const { conv, projectId, drafts, setDraft } = useApp.getState()
+  const key = conv?.conversation.id ?? `new in ${projectId ?? ''}`
+  if (ALL_SAMPLES.includes(drafts[key])) setDraft(key, '')
+  askOrchestrator(text)
+}
+
+/** What a provider's Check read: until a first message was answered, the first steps' reading follows it. */
+const availabilityAndSteps = async (providerId: string, free?: boolean, again?: boolean) => {
+  const app = useApp.getState()
+  const told = await app.availability(providerId, free, again)
+  if (!free && !answeredOf(app)) void app.loadFirstRun()
+  return told
 }
 
 /** The rail's pages, by their pages' names and the rail's word where it is another: what Ctrl+K finds (and Work's two
@@ -168,6 +196,7 @@ export function App() {
   const tabs = useApp(s => s.tabs)
   const noneOpen = useApp(s => s.noneOpen)
   const health = useApp(s => s.health)
+  const appSettings = useSettings(s => s.settings)
   const barReadings = useApp(readingsOf)
   const barCannot = useApp(cannotOf)
   const connection = useApp(s => s.connection)
@@ -223,7 +252,13 @@ export function App() {
   const gitPage = useGitPage(view, projectId)
   useLooking(onScreen(view, [settingsWanted, gitPage], conv?.conversation.id))
   // The first steps asked for again from Help.
-  const [stepsAgain, setStepsAgain] = useState(false)
+  const stepsAgain = useApp(s => s.stepsAgain)
+  const firstRun = useApp(s => s.firstRun)
+  const answered = useApp(answeredOf)
+  const emptyFolder = useFirstRun(answered)
+  // Where the chat puts them on a phone, over its messages.
+  const [stepsIn, setStepsIn] = useState<HTMLDivElement | null>(null)
+  const phone = useOnPhone()
   const [rebuilt, setRebuilt] = useState(false)
   // The provider First steps say isn't answering: the top bar leaves it to them.
   const [stepsSayProvider, setStepsSayProvider] = useState<string | null>(null)
@@ -522,12 +557,6 @@ export function App() {
       </button>
     </div>
   )
-  const firstSteps = () => {
-    show('canvas')
-    setStepsAgain(true)
-    // (Their last step is written in the message box: with nothing open, as on the first visit.)
-    useApp.setState({ noneOpen: false })
-  }
 
   // What an agent waits on you for: shown with it in the inspector and in its window alike.
   const agentAsks: AgentAsks = conv
@@ -599,7 +628,7 @@ export function App() {
         projectId={projectId}
       />
       <span ref={setBellIn} className="bell-slot" />
-      <Help onFirstSteps={firstSteps} />
+      <Help onFirstSteps={showFirstSteps} />
     </TopBar>
   )
 
@@ -745,6 +774,15 @@ export function App() {
     <ModelsPage
       key={picked('models')?.n}
       picked={picked('models')?.id}
+      onward={
+        !answered && firstRun?.providers.some(one => one.state === 'ready')
+          ? {
+              next:
+                health?.state === 'ready' && projects.length === 0 ? 'Now choose a folder' : 'Back to the first steps',
+              go: showFirstSteps,
+            }
+          : undefined
+      }
       providers={providers}
       onCreate={useApp.getState().createProvider}
       onSave={useApp.getState().saveProvider}
@@ -760,7 +798,7 @@ export function App() {
       onMakeDefault={useApp.getState().makeDefaultProvider}
       onFill={useApp.getState().fillFromCatalogue}
       onFillNew={useApp.getState().fillNewFromCatalogue}
-      onAvailability={useApp.getState().availability}
+      onAvailability={availabilityAndSteps}
       onProviders={useApp.getState().loadProviders}
       onFacts={useApp.getState().modelFacts}
       onSuggest={useApp.getState().suggest}
@@ -1008,24 +1046,54 @@ export function App() {
     />
   )
 
-  /** First steps, over the canvas. */
-  const stepsCard = () => (
-    <FirstSteps
-      health={health}
-      project={projects.length > 0}
-      folder={project?.root_path ?? null}
-      // (The list may be read before the first send: the open chat's own turn says it at once.)
-      wrote={conversations.some(c => c.wrote) || (conv?.runs.length ?? 0) > 0}
-      turn={conv ? conv.runs.length > 0 : conversations.some(c => !c.archived_at) ? undefined : false}
-      again={stepsAgain}
-      providers={providers}
-      pinned={!!providerOpen}
-      onProvider={() => go('models', 'new')}
-      onUse={makeDefaultAndRead}
-      onHidden={() => setStepsAgain(false)}
-      onSaysProvider={setStepsSayProvider}
+  const have = (what: Have) => {
+    const here = providers.find(one => one.kind === 'openai_compat' && paidOf(one) === 'this machine')
+    go('models', what === 'local' && here ? `server:${here.id}` : `new:${what}`)
+  }
+  const modelBanner = () => (
+    <ModelBanner
+      readings={barReadings}
+      // (While First steps say that the model is not there yet, who cannot run without it goes with that.)
+      cannot={stepsSayProvider ? [] : barCannot}
+      quietFor={stepsSayProvider ?? (onlySeeded(health, firstRun) ? health?.provider_id : null)}
+      onModels={() => show('models')}
     />
   )
+  /** First steps, over the canvas; on a phone, which shows no canvas beside the chat, in it. */
+  const stepsCard = () => {
+    const app = useApp.getState()
+    const steps = (
+      <FirstSteps
+        health={health}
+        told={firstRun}
+        project={projects.length > 0}
+        folder={project?.root_path ?? null}
+        empty={emptyFolder}
+        answered={answered}
+        turn={conv ? conv.runs.length > 0 : conversations.some(c => !c.archived_at) ? undefined : false}
+        again={stepsAgain}
+        pinned={!!providerOpen}
+        on={leadOn(
+          providers,
+          startOf(conv?.conversation, appSettings, providers),
+          roles.find(role => role.name === 'Lead'),
+        )}
+        onPickModel={pickModel}
+        onModels={place => go('models', place)}
+        onHave={have}
+        onUse={makeDefaultAndRead}
+        onLook={app.loadFirstRun}
+        onSignIn={app.openSignIn}
+        onBrowse={app.browseFolders}
+        onOpenFolder={async path => workIn(await app.openFolder(path))}
+        onNewFolder={async name => workIn(await app.newFolder(name))}
+        onSample={sampleInBox}
+        onHidden={() => useApp.setState({ stepsAgain: false })}
+        onSaysProvider={setStepsSayProvider}
+      />
+    )
+    return phone && stepsIn ? createPortal(steps, stepsIn) : steps
+  }
   /** On the canvas while no chat is open: the two ways back to one. */
   const nothingOpen = () => (
     <>
@@ -1055,6 +1123,7 @@ export function App() {
               onSetup={id => go('models', `setup:${id}`)}
               onModels={id => go('models', id)}
               onSource={id => go('knowledge', id)}
+              stepsIn={setStepsIn}
             />
             <WorkArea>
               <span ref={setTurnsIn} />
@@ -1186,7 +1255,7 @@ export function App() {
         also,
         go: () => useApp.getState().askSettings(place),
       })),
-      { kind: 'Help', name: 'Show the first steps', go: firstSteps },
+      { kind: 'Help', name: 'Show the first steps', go: showFirstSteps },
     ]
     return (
       <Palette
@@ -1213,12 +1282,7 @@ export function App() {
       <div className="main" tabIndex={-1}>
         {topBar()}
         {project && <GitStatus projectId={project.id} />}
-        <ModelBanner
-          readings={barReadings}
-          cannot={barCannot}
-          quietFor={stepsSayProvider}
-          onModels={() => show('models')}
-        />
+        {modelBanner()}
         {/* The page was built from other code than its server runs: what it reads may not be there. A server
             from before slice 65 does not say, and is other code too. */}
         {banner()}

@@ -101,6 +101,7 @@ class FindingOut(BaseModel):
     blocking: bool = True  # False: a suggestion, which sends no work back
     became: Literal["mended", "left"] | None = None  # the Orchestrator's word (mark_findings)
     by: str | None = None  # who mended it, by name
+    by_id: str | None = None  # which agent; None: the Orchestrator, or not on record
     why: str | None = None  # why it is left
 
 

@@ -25,7 +25,7 @@ const listed = (id: string, project_id: string | null, archived = false): Listed
   kept: false,
   reports: 0,
   backlog_task: null,
-  wrote: false,
+  answered: false,
   archived_at: archived ? '2026-10-24T10:00:00Z' : null,
 })
 const project = (id: string) => ({ id, name: id }) as Project

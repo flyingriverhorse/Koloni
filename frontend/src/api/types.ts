@@ -8,6 +8,8 @@ export type AppSettings = Schemas['AppSettingsOut']
 export type AppSettingsPatch = Schemas['AppSettingsPatch']
 export type ProjectDeletePreview = Schemas['ProjectDeletePreviewOut']
 export type Health = Schemas['HealthOut']
+/** How the providers stand, for the first steps. */
+export type FirstRun = Schemas['FirstStepsOut']
 export type Conversation = Schemas['ConversationOut']
 /** What the page picked for a new chat before it was made (0.1.11): each in place of Settings'. */
 export type NewChat = Schemas['NewChatIn']

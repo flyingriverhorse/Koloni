@@ -179,8 +179,9 @@ function mapScene(after: number[][], back: [number, number][], direction: Direct
     return sizes[id] ?? (/step|goal/.test(node.kind) ? mapSize(node) : { width: 220, height: 80 })
   })
   const ends = { sourceX: 0, sourceY: 0, sourcePosition: Right, targetX: 0, targetY: 0, targetPosition: Right }
-  const lines = found.map(({ id }) => {
-    const [path, x, y] = lanePath(ends, { findings: 3, map: true, points: trunks[id] })
+  const lines = found.map(({ id, source }) => {
+    const forks = found.filter(one => one.source === source).length > 1
+    const [path, x, y] = lanePath(ends, { findings: 3, map: true, forks, points: trunks[id] })
     return { id, points: pointsOf(path), at: { x, y }, width: 74, height: 48 }
   })
   return { boxes, lines }
@@ -234,6 +235,24 @@ describe('what the findings lines of a map say', () => {
               for (const b of boxes) expect(meet(a, { x: b.x, y: b.y, w: b.width, h: b.height }), what).toBe(false)
             }
           }
+    },
+  )
+
+  test.each(['right', 'down'] as Direction[])(
+    'going %s, two from one step: the words of each stand where its own line leaves the one they share',
+    direction => {
+      for (const to of [1, 2]) {
+        const back: [number, number][] = [
+          [4, to],
+          [4, 0],
+        ]
+        const { boxes, lines } = mapScene(SHAPES['one after the other'](4), back, direction, 5, false)
+        const places = chipPlaces(lines, boxes)
+        const along = direction === 'right' ? 'x' : 'y'
+        const [near, far] = lines.map(({ id, points }) => Math.abs(places[id][along] - points.at(-1)![along]))
+        expect(near).toBeLessThan(1)
+        expect(far).toBeLessThan(1)
+      }
     },
   )
 

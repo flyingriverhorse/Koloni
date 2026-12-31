@@ -566,6 +566,7 @@ def would_run(
     tools: Iterable[str] | None = None,
     tier: str | None = None,
     spent: Iterable[str] = (),
+    sub: bool = False,
 ) -> Would:
     """The one place that says where a role's agent runs and what may be picked for it.
     A turn's lead, `spawn_agent` and a discussion's new member act on it, and the table of who
@@ -585,8 +586,9 @@ def would_run(
     have (never more than its opener may hand on). Left out: the role's own tools, which is what
     the table shows. A tier's model that could not run under them is passed over, and so is a
     provider not the role's own that could not: the next one in the user's order is taken. `spent`:
-    the providers (ids) that met their limit in this answer, passed over with their accounts."""
-    provider, model_id, source = resolved(session, role, conversation)
+    the providers (ids) that met their limit in this answer, passed over with their accounts. `sub`:
+    a sub-agent's, whatever its role (`resolved`)."""
+    provider, model_id, source = resolved(session, role, conversation, sub)
     providers = list_providers(session)
     whole = entries = guide(providers)
     if role is not None and role.pick_from is not None:

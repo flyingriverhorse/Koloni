@@ -57,7 +57,7 @@ const listed = (id: string, title: string, kept: boolean): ListedConversation =>
   kept,
   reports: 0,
   backlog_task: null,
-  wrote: false,
+  answered: false,
 })
 
 test('a conversation with changes that were kept and are not decided yet says so, as its turn does', () => {

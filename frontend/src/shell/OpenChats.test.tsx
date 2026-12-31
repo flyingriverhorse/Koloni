@@ -16,7 +16,7 @@ const listed = (id: string, title: string, project_id: string | null = null): Li
   kept: false,
   reports: 0,
   backlog_task: null,
-  wrote: false,
+  answered: false,
 })
 const onBoard = (id: string, over: Partial<BoardConversation> = {}): BoardConversation => ({
   conversation_id: id,
@@ -62,6 +62,7 @@ function tabs(over: Partial<Props> = {}) {
     onOpenFolder: vi.fn(async (path: string) => folder('new', path.split('\\').at(-1)!)),
     onBrowse: vi.fn(async (path: string | null): Promise<FolderBrowse> => ({
       path: path ?? 'C:\\work',
+      blocked: null,
       parts: [
         { name: 'C:\\', path: 'C:' },
         { name: 'work', path: 'C:\\work' },

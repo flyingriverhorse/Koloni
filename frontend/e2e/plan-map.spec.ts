@@ -182,7 +182,7 @@ for (const theme of ['light', 'dark'] as const)
     letMapOn(6)
     await expect(lead).toContainText(/All 6 done, in /, { timeout: 30_000 })
     await expect(step(4)).toContainText('Second round')
-    await expect(step(6)).toContainText('Looked 2 times: 2 findings, then none')
+    await expect(step(6)).toContainText('No findings · looked 2 times')
     // What went back stays, quiet; and the one that looked says both its looks.
     await expect(canvas.locator('.react-flow__edge.edge-past')).toHaveCount(1)
     await expect(canvas.locator('.edge-arc')).toHaveText('2 findings')
