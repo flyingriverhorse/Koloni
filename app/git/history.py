@@ -128,5 +128,5 @@ def reverted(project: Path, since: str | None) -> set[str]:
     for one in (said or "").split("\0"):  # (newest first: the last word on a commit wins)
         sha, _, message = one.partition("\n")
         if sha not in gone:
-            gone.update(_REVERTS.findall(message))
+            gone.update(core._REVERTS.findall(message))
     return gone

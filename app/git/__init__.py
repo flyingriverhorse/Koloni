@@ -757,6 +757,7 @@ from app.git.first import (  # noqa: E402, F401
 )
 from app.git.history import (  # noqa: E402, F401
     _FIELDS,
+    _REVERTS,
     AN_ID,
     LOG_MOST,
     NAME_MOST,
