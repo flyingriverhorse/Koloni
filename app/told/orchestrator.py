@@ -415,6 +415,8 @@ REVIEW_TESTS_WHERE = (
 
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
+# "While they look": three small jobs were written and tried in 101 to 201 s, then waited 128 to
+# 285 s for their checkers (31 Dec 2026).
 # "What to look for they know": told only to leave out how it was made, Opus asked two checkers of
 # two small pages for the owner's likely slips and for tests to break: 23 findings, over a thousand
 # lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
@@ -435,7 +437,8 @@ REVIEW_YOURS = (
     "each only what was asked for, in the user's words, who will use it for what, and what is "
     "known and stays. What to look for they know; each thing you name to them comes back as a "
     "finding. A small edit needs neither; "
-    "where both are worth it, open them in one reply. "
+    "where both are worth it, open them in one reply. Small work they look at with medium effort, "
+    "opened as soon as it first runs: do your own trying while they look, not before. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
     "it (a security hole that can be used is mended all the same). A wish for something new goes "
