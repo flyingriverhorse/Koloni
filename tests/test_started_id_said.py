@@ -3,7 +3,8 @@
 import pytest
 
 from app.shell import command_facts
-from app.shell.commands import copy_reason, harms, stops_koloni
+from app.shell.commands import _stops_koloni as stops_koloni
+from app.shell.commands import copy_reason, harms
 
 
 @pytest.mark.parametrize(
