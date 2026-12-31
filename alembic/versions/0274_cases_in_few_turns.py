@@ -4,9 +4,9 @@ It was given a long list of things to try whatever the size of the work, and to 
 screen after each step: one look took 410 browser calls and 111 pictures. It numbers a few cases
 first now and looks at the picture at each one's end. It also sat a sign-in lock out (`sleep 480`);
 it is told to make such a time short in a copy. The Security reviewer marked missing hardening
-and floods of requests as blocking; it leaves out what opens nothing now, and floods
-that only slow it down. The Reviewer wrote up every far-fetched case: it names the few that matter.
-Only where KOLONİ's own words still
+and floods of requests as blocking; it leaves out what opens nothing now, and what takes many
+requests to slow the thing or keep others out. The Reviewer wrote up every far-fetched case: it
+names the few that matter. Only where KOLONİ's own words still
 stand: the user's stay. Going back gives the old words where the new ones still stand.
 
 Revision ID: 0274
@@ -43,7 +43,8 @@ _SECURITY = (
     "secrets go. Where reading does not settle it and you can run the work under review here, "
     "try it in the temp folder, with made-up secrets. Say of each hole, all in its finding's "
     "line, the file and line, how it would be used step by step, what is lost and the smallest "
-    "mend; leave out what cannot really happen{rest} Do not change the project's files. " + RAN
+    "mend; leave out{untried} what cannot really happen{rest} Do not change the project's files. "
+    + RAN
 )
 _REVIEWER = "{look}Do not change the project's files. " + RAN
 # role: its text as it was, and as it is
@@ -106,15 +107,17 @@ WORDS = {
         ),
     ),
     "Security reviewer": (
-        _SECURITY.format(rest=". A limit that stops honest use is a finding too."),
+        _SECURITY.format(untried="", rest=". A limit that stops honest use is a finding too."),
         _SECURITY.format(
+            untried=", and do not try,",
             rest=(
-                ", floods of requests that only slow it down, and hardening whose lack opens "
-                "nothing. Blocking: what lets someone in, lets them read, change or run what is "
-                "not theirs (a password kept readable or hashed fast, a session one can guess, an "
+                ", what takes many requests, connections or uploads to slow it, fill it or keep "
+                "others out, and hardening whose lack opens nothing. Blocking: what lets someone "
+                "in, lets them read, change or run what is not theirs (a password kept readable or "
+                "hashed fast, a session one can guess, an "
                 "address nobody checks), or lets a single request bring it down. A limit that "
                 "stops honest use is a finding too."
-            )
+            ),
         ),
     ),
 }

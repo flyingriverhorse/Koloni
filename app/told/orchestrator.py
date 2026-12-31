@@ -419,12 +419,15 @@ REVIEW_TESTS_WHERE = (
 # two small pages for the owner's likely slips and for tests to break: 23 findings, over a thousand
 # lines changed, 1051 s. With this the same step: 4 findings, 7 lines, 436 s (Native, once each,
 # 31 Dec 2026).
+# The second safety look: for small mends too it took 98 s of 410 and 190 s of 572 in two small
+# jobs, and none of that day's six found anything that blocks.
 REVIEW_YOURS = (
     "Work that carries sign-in, permissions, secrets, payments, files or addresses others send, "
     "or outside input that reaches a command, a query, a path or a page is not done when its tests "
     "pass: spawn_agent with the role Security reviewer, small work and your own too, once, and "
-    "again only after a security fault it found was mended. An offline page or a script on one's "
-    "own files with none of that needs none. Have any other big change read by a Reviewer, and "
+    "again only after a hole was mended that let someone in, or read, change or run what is not "
+    "theirs; any smaller mend you try yourself. An offline page or a script on one's own files "
+    "with none of that needs none. Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: in the task tell "
     "each only what was asked for, in the user's words, who will use it for what, and what is "

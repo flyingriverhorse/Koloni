@@ -710,11 +710,11 @@ def _named_elsewhere(command: str, name: str) -> bool:
     x -PassThru`, `PID=$!`) and where a stop takes it, in any spelling: `${p}`, `$script:p`, a
     bare `p` (`-OutVariable p`, `Set-Variable p`, `sv p`, `Tee-Object -Variable p`, `for PID
     in`, `read PID`, `mapfile -t PID`, `printf -v PID`, `((PID++))`), `$p, $q =` - any of which
-    may set it to another process."""
+    may set it to another process. A `wait $PID` alone is none."""
     named = re.compile(rf"(?i)(?<![\w/-]){re.escape(name)}(?!\w)")
     start = re.compile(
         rf"(?i)\s*(?:\${re.escape(name)}\s*=(?!=){_STARTS.pattern[4:]}"
-        rf"|{re.escape(name)}=\$!\s*)"
+        rf"|{re.escape(name)}=\$!\s*|wait\s+(\"?)\${re.escape(name)}\1\s*)"
     )
     for part in _BLOCKS.split(command):
         if not named.search(part) or start.fullmatch(part):
@@ -989,8 +989,8 @@ def _stop_kind(command: str) -> str:
 
 
 def _stop_kind_of(command: str) -> str:
-    """`_stop_kind`'s answer for one reading of a line."""
-    if _too_deep(command):
+    """`_stop_kind`'s answer for one reading of a line (`kill $S 2>/dev/null`: of `$S` alone)."""
+    if _too_deep(command := quoting.TO_NOWHERE.sub(" ", command)):
         return "koloni"
     started, stands = _started(command), _stands(command)
     # (`stands` acts only on a stop with no target, `_bare`: a stop with one, cut by the
@@ -1651,12 +1651,12 @@ def _writes_built(line: str, depth: int = 0, outer: frozenset[str] = frozenset()
     line = _uncommented(
         _blanked(line, ((start, end) for start, end, _quoted in _data_bodies(line)))
     )
+    cured = _curing(line, outer)
     for found in _IO_WRITE.finditer(line):
-        first = _shell_words(line[found.end() :])[:1]
-        if first and _BUILT.search(first[0]):
+        if any(_BUILT.search(cured(one)) for one in _shell_words(line[found.end() :])[:1]):
             return True
     given = outer | _assigned(line)  # (what a line it hands a shell is read with)
-    moved, part, cured = False, [], _curing(line, outer)
+    moved, part = False, []
     for word in [*_shell_words(line), ";"]:
         if word not in (";", "&", "|", "\n"):
             part.append(word)

@@ -281,6 +281,7 @@ def test_two_agents_in_the_project_itself_take_turns_on_a_file(
         holder = runner.claims.holder(str(project_dir), "lines.txt")
         assert holder == coder_of_name(client, "Coder"), holder
     finally:
+        second.release()
         held.release()
         second.release()
     snap = wait_run(client, cid, run_id, 60)

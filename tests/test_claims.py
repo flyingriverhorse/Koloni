@@ -1425,9 +1425,8 @@ def test_an_agent_of_another_conversation_is_told_whom_it_waits_for_as_the_file_
 def test_a_wait_that_cannot_be_put_on_record_leaves_nobody_waiting(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    """The record of the wait fails to be written: the agent's work ends on that, and it
-    is not left in the line for the file, nor counted as held up, with its place given."""
-    holding, last = Gate(), Gate()
+    """The record of its wait fails: the agent ends on that, out of the line, its place given."""
+    holding, second, last = Gate(), Gate(), Gate()
     real = AgentRunner._set_agent
 
     def not_blocked(self, cid, agent_id, **fields):
@@ -1442,13 +1441,14 @@ def test_a_wait_that_cannot_be_put_on_record_leaves_nobody_waiting(
         {
             "Lead": [CODER_AND_WRITER, last.step(text("done"))],
             "Coder": [step(write("shared.txt", "one")), holding.step(text("A done"))],
-            "Writer": [step(write("shared.txt", "two")), text("B done")],
+            "Writer": [second.step(step(write("shared.txt", "two"))), text("B done")],
         },
     )
     runner = client.app.state.runner
     run_id = start(client, cid)
     try:
         holding.wait_partial()
+        second.release()  # (only now, the file held: else it may be first at it, and never wait)
         snap = until(
             client,
             cid,
@@ -1464,8 +1464,8 @@ def test_a_wait_that_cannot_be_put_on_record_leaves_nobody_waiting(
         last.release()
         snap = wait_run(client, cid, run_id)
     finally:
-        holding.release()
-        last.release()
+        for gate in (holding, second, last):
+            gate.release()
     assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
     assert snap["claims"] == []
 

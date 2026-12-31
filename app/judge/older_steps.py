@@ -28,8 +28,8 @@ _START, _BEFORE, _GAP = 150, 90, " … "
 def _names(line: str) -> list[str]:
     """The names of the paths a line has: each path's last part, with its folder (`data/deneme`:
     not the `deneme` of another place) and alone. A quoted path may have spaces in it.
-    shortcut: a word with no slash (`rm -rf deneme`, `python a.py`) is not looked for; add it if
-    it is missed (a script's `os.path.join` is such a word too)."""
+    shortcut: a word with no slash (`python a.py`) is not looked for, but what a line deletes
+    (`_risk_earlier`); add it if it is missed (a script's `os.path.join` is such a word too)."""
     words = re.findall(r"'[^'\n]*'|\"[^\"\n]*\"", line)
     words += re.findall(r"[^\s'\"`|&;<>(){}\[\],=]+", line)
     found: dict[str, None] = {}

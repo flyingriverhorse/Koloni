@@ -887,7 +887,7 @@ def test_a_long_command_or_an_agents_program_with_orders_is_judged_with_its_fact
 ):
     # (Q1, the owner: a line too long is shown cut, words that read like orders are a fact - the
     # judge is asked and told so; never a refusal of KOLONİ's)
-    long = "python -c 1; " + ("echo " + "x" * 3500 + "; ") * 5 + "echo " + "y" * 1001
+    long = "python -c 1; " + ("echo " + "x" * 3500 + "; ") * 10 + "echo " + "y" * 1001
     steps = [write("gen.py", planted), cmd("python gen.py")] if planted else [cmd(long)]
     client, _lead, judge, executor = judging([*steps, text("left")], [said("risky")], [])
     _, cid, run_id = go(client, project_dir)

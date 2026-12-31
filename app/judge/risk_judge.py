@@ -47,8 +47,8 @@ from app.workspace import (
 
 # A command longer than this is shown cut, and the judge told so (`look_facts`: Q1, the owner).
 # (4,000 until 29 Dec 2026: a reviewer's 7,018 characters, a script in a here-string, were refused
-# for their length alone)
-MOST_COMMAND_CHARS = 16_000
+# for their length alone; 16,000 until 31 Dec: so was a page's own edit of 17,038)
+MOST_COMMAND_CHARS = 32_000
 # ...and shown cut here to a judge that gave no verdict on the longer text (`_judge_twice`): one of
 # a small window fails on it, and the line would run unseen.
 SHORT_CHARS = 4000

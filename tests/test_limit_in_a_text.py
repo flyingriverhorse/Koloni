@@ -194,7 +194,7 @@ def test_where_no_judge_read_it_it_is_refused(
 
 
 def test_nor_does_one_too_long_to_show_whole_go_on_a_fine(judging, wait_run, project_dir):  # noqa: F811
-    line = WRITES + "; echo ok" * 2000
+    line = WRITES + "; echo ok" * 4000
     (row,), judge, started = ran(judging, wait_run, project_dir, [line], [said("fine")])
     assert started == judge.calls == [] and row["judged"]["why"] == STOPS
 
