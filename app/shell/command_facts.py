@@ -650,7 +650,7 @@ def _stops(line: str) -> str:
     plain = without_code(as_shell_splits(line))
     if _SHUTS_DOWN.search(plain):
         return SHUTS_DOWN
-    if _stops_own_pid(plain):
+    if _stops_own_pid(line):
         return STOPS_KOLONI
     another = _stops_another_port(without_code(line))  # (its port is in its quotes)
     return STOPS_KOLONI if _stops_koloni(plain) and not another else ""
@@ -662,20 +662,19 @@ _SHUTS_DOWN = re.compile(
     r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl(?:\s+-\S+)*\s+(?:poweroff|reboot"
     r"|halt|suspend|hibernate|kexec)|rundll32(?:\.exe)?\s+\S*user32\S*,\s*lockworkstation)(?![\w-])"
 )
-# A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.
-_BY_ID = re.compile(
-    r"(?i)(?:taskkill(?:\.exe)?\b[^;&|\n]*?/pid\s+|(?:^|[\s;&|(])kill\s+"
-    r"|stop-process\b[^;&|\n]*?-id\s+)"
-    r"((?:(?:[-/$%'\x22\d][^\s;&|]*|(?-i:[A-Z]+))[ \t]+)*\d[\d,]*)(?![\w>])"
-)
+# A stop of programs, up to its own end; and a process id written out in it, in quotes or not.
+_A_STOP = re.compile(r"(?i)(?:^|[\s;&|({])(?:taskkill(?:\.exe)?|kill|stop-process|spps)\s[^;&|\n]*")
+_AN_ID = re.compile(r"(?<![\w./$-])\d+(?!\w)")
+_QUOTED_ID = re.compile(r"([\"'])(\d+)\1")
 
 
 def _stops_own_pid(line: str) -> bool:
     """Whether a line stops KOLONİ's own process or its parent by its id written out (A5: `kill
     <n>` of KOLONİ's own pid read as a stop of a program it started), beside others too."""
     own = {os.getpid(), os.getppid()}
-    said = " ".join(found[1] for found in _BY_ID.finditer(TO_NOWHERE.sub(" ", line)))
-    return any(int(one) in own for one in re.findall(r"(?<![\w./$-])\d+(?!\w)", said))
+    plain = without_code(as_shell_splits(_QUOTED_ID.sub(r"\2", line)))
+    stops = " ".join(_A_STOP.findall(TO_NOWHERE.sub(" ", plain)))
+    return any(int(one) in own for one in _AN_ID.findall(stops))
 
 
 # A stop by a port, its port written out: `npx kill-port 3000`, `pkill -f 'vite --port 5173'`,

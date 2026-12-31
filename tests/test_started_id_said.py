@@ -176,6 +176,13 @@ def test_koloni_s_own_id_is_found_beside_another():
         f"Stop-Process 2>&1 -Id {own}",
         f"Stop-Process -Id *>$null {own}",
         f"taskkill /F /PID >/dev/null {own}",
+        f"Stop-Process {own} 2>$null",
+        f"spps -Force {own}",
+        f"Stop-Process -Id:{own}",
+        f'Stop-Process -Id "{own}"',
+        f"kill '{own}' 2>/dev/null",
+        f"taskkill /PID:{own}",
+        f"kill -s TERM {own}",
     ):
         assert command_facts.limit(line) == command_facts.STOPS_KOLONI, line
 
@@ -188,5 +195,7 @@ def test_another_commands_number_is_no_id_of_the_stops():
         f"kill 5; echo {own}",
         f"kill 5 2>/dev/null; ls {own}",
         f"kill 5{own}",
+        f"git commit -m 'kill {own}'",
+        f"echo done, no kill; ls {own}",
     ):
         assert command_facts.limit(line) == "", line
