@@ -68,6 +68,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Chat**: a question to an agent whose finished work waits on its card and clashes with your project no longer spoils that work. KOLONİ had brought your changes into its branch for it, and committed them half put together, conflict marks too, where the agent only answered. Now the branch and the card are as they were, unless something was written there meanwhile ([docs](docs/use/workspace.md#when-an-agent-stops)).
 - **Chat**: the Orchestrator can go on with an agent of an earlier message also where a later agent has its name, such as the first round's Coder 2 of a Best way. It is told which one it reached, and how to reach the older one ([docs](docs/use/best-way.md#the-others)).
 - **Chat**: an agent's work that KOLONİ put into your folder with no commit counts as that chat's own when the Orchestrator commits it. Before, the answer said that the commit held changes that may be yours, and how to take it back. What you wrote in those files yourself is still told as yours ([docs](docs/use/workspace.md#put-in-uncommitted)).
 - **Chat** › Plan first: once you had answered a waiting plan with a message, the chat's next answers were no longer told what still waits in it. Now they are.

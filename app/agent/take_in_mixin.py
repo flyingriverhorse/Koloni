@@ -831,21 +831,24 @@ class TakeInMixin(TakeInWaysMixin):
         (`RESOLVE_WORDS`, after its last message); its commit at its end concludes the merge
         (`git.commit_branch`). Over changes not committed nothing is merged: it is told to do both
         (`COMMIT_FIRST`). Where git will not, nothing is done: the next card says it still clashes.
-        shortcut: git runs on the event loop, as a go-on's other steps do; a thread if felt."""
+        Its worktree is pictured as it begins there, last (`_same`).
+        shortcut: git runs on the event loop, as a go-on's other steps do, and what it ignores is
+        walked there; a thread if felt."""
         from app.agent import RESOLVE_WORDS  # (it imports this)
 
-        into = card.get("into")
-        if not into or not copy.branch or not waiting.clashes_now(copy, card):
-            return
-        try:
-            _before, _sha, marked = git.merge_in(
-                copy.root, copy.branch, into, self.settings.runtime_root / "no-hooks"
-            )
-            said = RESOLVE_WORDS if marked else ""
-        except git.NotCommitted:
-            said, marked = COMMIT_FIRST, []
-        except git.Refused:
-            return
+        into, before, said, marked = card.get("into"), None, "", []
+        if into and copy.branch and waiting.clashes_now(copy, card):
+            try:
+                before, _sha, marked = git.merge_in(
+                    copy.root, copy.branch, into, self.settings.runtime_root / "no-hooks"
+                )
+                said = RESOLVE_WORDS if marked else ""
+            except git.NotCommitted:
+                said = COMMIT_FIRST
+            except git.Refused:
+                pass
+        merge_id, row = self._withdrawn[owner][:2]
+        self._withdrawn[owner] = merge_id, row, waiting.picture(copy), before
         words = said.format(into=into, branch=copy.branch, files=waiting.paths_said(marked))
         if words and owner in self._ctxs:
             self._nudge(self._ctxs[owner], words)
@@ -888,7 +891,7 @@ class TakeInMixin(TakeInWaysMixin):
                         copies.kept(Path(root), runtime, name, tree, recorded, part), record
                     )
                 except (OSError, ValueError):
-                    self._waiting_gone(session, merge, Path(root), record)
+                    self._waiting_gone(session, target.agent_id, merge, Path(root), record)
                     continue
                 card = merge.branch or {}
                 self._withdraw(target.agent_id, merge)

@@ -414,6 +414,7 @@ stopped before it was done. **Look at it** stands out there, not **Put it in**; 
 
 - **Told to go on**, the agent goes on on the same branch, on top of its earlier commits. Its card is withdrawn until it
   is done, and the line under the earlier answer says so: "Coder went on with this work in a later answer."
+  Where you only asked it something and it changed nothing, its card is back as it was.
 - **Stopped before it wrote anything**, it leaves no card and no branch.
 - **Stop while a branch is being merged** waits for git to finish. The merge is on its card.
 

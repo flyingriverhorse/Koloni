@@ -9,7 +9,6 @@ import asyncio
 import contextlib
 import os
 import re
-import time
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
@@ -98,10 +97,11 @@ class TakeInWaysMixin(OnTopMixin):
             return call.message_id if call is not None else None
 
     def _waiting_gone(
-        self: "AgentRunner", session, merge: Merge, project: Path, record: dict
+        self: "AgentRunner", session, owner: str, merge: Merge, project: Path, record: dict
     ) -> None:
         """A waiting branch whose worktree folder is gone (deleted by hand): its card is withdrawn
-        and git's record of the worktree dropped, the branch kept - it is the work."""
+        and git's record of the worktree dropped, the branch kept - it is the work. One whose folder
+        went as its work went in, which the user undid, may be back (`_still_left` of `owner`)."""
         if os.path.lexists(merge.kept_in or ""):
             return  # (there, but not to be read: left as it is, only to discard)
         with contextlib.suppress(git.Refused, OSError):
@@ -112,6 +112,8 @@ class TakeInWaysMixin(OnTopMixin):
                 self.settings.runtime_root / "no-hooks",
                 keep=True,
             )
+        if (merge.branch or {}).get("taken_out"):
+            self._withdraw(owner, merge)
         merge.status, merge.kept_in, merge.decided_at = "discarded", None, now()
         cid = session.get_one(Run, merge.run_id).conversation_id
         session.commit()  # (`_waiting_back` goes on with no card of its own to save)
@@ -394,9 +396,35 @@ class TakeInWaysMixin(OnTopMixin):
         """A waiting card withdrawn as `owner` goes on with its work - not turned down: no files, no
         card. How it was is kept, for one that changes nothing (`_still_left`)."""
         row = ("status", "files", "kept_in", "branch", "decided_at")
-        self._withdrawn[owner] = merge.id, {one: getattr(merge, one) for one in row}, time.time()
+        self._withdrawn[owner] = merge.id, {one: getattr(merge, one) for one in row}, None, None
         merge.status, merge.files, merge.kept_in = "discarded", [], None
         merge.decided_at = now()
+
+    async def _same(
+        self: "AgentRunner", me: str, copy: copies.Copy, tip: str | None = None
+    ) -> tuple | None:
+        """The worktree (`waiting.picture`) of an agent sent on that left it as it was: as its
+        waiting work's was pictured (`_bring_up`), else with nothing beside its branch's `tip`.
+        KOLONİ's own merge there (`_bring_up`'s) is taken back first: a question's answer never
+        commits its marks. (A way's before it is measured, too.) None: it changed something."""
+        merge_id, row, was, before = self._withdrawn.get(me, (None, {}, None, None))
+
+        def same() -> tuple | None:
+            now_is = waiting.picture(copy)
+            if now_is != (was or (tip, [], [])):
+                return None
+            if _off_branch(copy.project, copy.root, copy.branch or ""):
+                return None
+            if before:
+                hooks = self.settings.runtime_root / "no-hooks"
+                git.undo_merge_in(copy.root, copy.branch or "", before, hooks)
+                now_is = waiting.picture(copy)
+                self._withdrawn[me] = merge_id, row, now_is, None
+            return now_is
+
+        with contextlib.suppress(git.Refused):
+            return await to_its_end(asyncio.to_thread(same))
+        return None
 
     async def _still_left(
         self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended: Callable[[], None], status: str
@@ -405,10 +433,11 @@ class TakeInWaysMixin(OnTopMixin):
         as it was. Its waiting card is back (`_withdraw`), or the work take_in discarded stays so,
         its worktree gone and its branch not; its agent's, what was seen of it on it
         (`best_way.stands`). What its opener is told. None: it changed something, or has a new
-        branch, which goes as any with nothing on it - or its card said what may not hold now: that
-        its agent had not finished, or that git refused KOLONİ's commit, which is tried again."""
+        branch, which goes as any with nothing on it - or its card may not hold now: files lay there
+        not committed (held back, or the user's since), its agent had not finished, or git refused
+        KOLONİ's commit, which is tried again."""
         cid, me = owner.cid, owner.agent_id
-        merge_id, row, began = self._withdrawn.get(me, (None, {}, 0.0))
+        merge_id, row = self._withdrawn.get(me, (None, {}))[:2]
         with self._factory() as session:
             merge = session.get(Merge, merge_id) if merge_id else None
             if merge is None:
@@ -416,21 +445,18 @@ class TakeInWaysMixin(OnTopMixin):
             whose = session.get_one(Agent, merge.agent_id) if merge is not None else None
             state = merge.branch or {} if merge is not None else {}
             why = (merge.taken or {}).get("why") if merge is not None else None
-        past = status == "completed" and waiting.stopped(state) or why != _users_why(state)
+        # (The user's Undo stands whatever its agent says.)
+        cut = status == "completed" and not state.get("taken_out") and waiting.stopped(state)
+        past = merge_id and (cut or why != _users_why(state))
         tip = state.get("tip") or copy.snapshot_sha or (copy.start and copy.start[1])
-
-        def same() -> bool:
-            return (
-                git.branch_tip(copy.project, copy.branch or "")[0] == tip
-                and not _off_branch(copy.project, copy.root, copy.branch or "")
-                and not waiting.changed_since(copy, began)
-            )
-
+        asked = merge is not None or me in best_way._again(self)
+        same = await self._same(me, copy, tip) if asked else None
         self._withdrawn.pop(me, None)
-        if merge is None and me not in best_way._again(self) or merge_id and past:
+        if same is None or past or same[:2] != (tip, []):
             return None
-        if not await to_its_end(asyncio.to_thread(same)):
-            return None
+        if gone := await to_its_end(self._secret_branch_gone(owner, copy)):  # (given since)
+            ended()
+            return gone
         best_way.stands(self, owner)
         if merge is None or whose is None:
             return None
@@ -441,6 +467,7 @@ class TakeInWaysMixin(OnTopMixin):
                 merge = session.get_one(Merge, merge_id)
                 for one, was in row.items():
                     setattr(merge, one, was)
+                merge.kept_in = str(copy.root)  # (a new folder, where its own was gone)
                 session.commit()
             self._keep_live(me, copy, WAITS_KEPT, {one["path"]: one for one in row["files"]})
             self._say_landed(cid, merge.run_id, True, again=True)
@@ -514,10 +541,10 @@ class TakeInWaysMixin(OnTopMixin):
             record |= {"snapshot": state.get("snapshot"), "tip": state["tip"]}
             whose.copy = {**record, "state": "own", "tree": folder}
             its = select(FileChange).where(
-                FileChange.agent_id == agent_id,
-                FileChange.status == "discarded",
-                FileChange.path.in_([one["path"] for one in merge.files]),
+                FileChange.agent_id == agent_id, FileChange.status == "discarded"
             )
+            if merge.files:  # (none on the card of a commit git refused)
+                its = its.where(FileChange.path.in_([one["path"] for one in merge.files]))
             changes = session.scalars(its).all()
             for change in changes:
                 change.status, change.decided_at = "in_copy", None

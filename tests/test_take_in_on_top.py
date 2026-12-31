@@ -607,6 +607,23 @@ def test_its_agent_told_to_go_on_after_an_undo_has_its_branch_again(make_client,
     assert "TWO-more" in git(mine, "show", f"{merge['branch']['name']}:lines.txt")
 
 
+def test_a_question_to_its_agent_leaves_the_users_undo_said(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    assert press(client, merge, "undo").status_code == 200
+    (was,) = merges(snap_of(client, cid))
+    asks = step(call("message_agent", {"to": "Coder", "message": "why so?"}, "m"))
+    for _ in range(2):  # (its worktree went as it was put in: a new one, then that one again)
+        model_of(client).by_agent["Lead"] += [asks, text("asked")]
+        model_of(client).by_agent["Coder"] += [text("because")]
+        wait_run(client, cid, said_later(client, cid, "ask it why"), timeout=LONG)
+        (now,) = merges(snap_of(client, cid))
+        assert (now["id"], now["status"]) == (was["id"], "kept") and Path(now["kept_in"]).is_dir()
+        assert waiting.TAKEN_OUT_FACT in result_of(model_of(client), "m")
+    assert press(client, now, body=UNCOMMITTED).status_code == 200  # (it goes in as before)
+
+
 def test_a_secret_on_the_branch_is_not_put_in(make_client, wait_run, mine, monkeypatch):
     """The branch's own commit is looked through - a merge's look finds nothing where it clashes."""
     client, _cid, snap = finished(make_client, wait_run, mine, [text("it waits")])

@@ -952,27 +952,33 @@ def ignored_made(copy: copies.Copy, but: Collection[str]) -> list[str]:
     return [path for path in listed if path not in holds and made(path)]
 
 
-def changed_since(copy: copies.Copy, began: float) -> bool:
-    """Whether a branch's worktree holds, beside its branch, what was written since `began`: not
-    committed, or ignored by git - no cache, link of KOLONİ's or file brought in, as `ignored_made`.
-    One gone, or git that does not say: it does. For a thread."""
+def picture(copy: copies.Copy) -> tuple[str | None, list[tuple], list[tuple]] | None:
+    """A branch's worktree as it is now: its branch's commit, and by size and times each file there
+    that is not committed, then each that git ignores - no cache, link of KOLONİ's or file brought
+    in, as `ignored_made`. Two alike: nothing was written, deleted or renamed in between. None: git
+    did not say. For a thread."""
     own = {path for path in copy.links if copies._is_link(copy.root / path)}
-    names = [path for path in _unsaved_names(copy.root) if path not in own]
-    for name in names + ignored_made(copy, own):
-        at = copy.root / name
-        for file in at.rglob("*") if at.is_dir() else [at]:
-            path = file.relative_to(copy.root)
-            if file.is_dir() or copies.under(path.parts, copies.NEVER_TAKEN):
-                continue
-            if copy.is_brought(path.as_posix()):
-                continue
-            try:  # (its own time too: one copied here can keep the time it was written)
-                at_last = file.lstat()
-            except OSError:
-                return True
-            if max(getattr(at_last, one) for one in ("st_mtime", "st_ctime")) >= began:
-                return True
-    return False
+
+    def seen(names: list[str]) -> list[tuple]:
+        found: list[tuple] = []
+        for at in (copy.root / name for name in names if name not in own):
+            for file in at.rglob("*") if at.is_dir() else [at]:
+                path = file.relative_to(copy.root)
+                if file.is_dir() or copies.under(path.parts, copies.NEVER_TAKEN):
+                    continue
+                if copy.is_brought(path.as_posix()):
+                    continue
+                times: tuple = ()  # (deleted, and that not committed)
+                with contextlib.suppress(OSError):
+                    now = file.lstat()
+                    times = now.st_size, now.st_mtime_ns, now.st_ctime_ns
+                found.append((path.as_posix(), *times))
+        return sorted(found)
+
+    unsaved, ignored = _unsaved_names(copy.root), ignored_made(copy, own)
+    if "?" in unsaved or "?" in ignored:
+        return None
+    return git.branch_tip(copy.project, copy.branch or "")[0], seen(unsaved), seen(ignored)
 
 
 def ignored_said(copy: copies.Copy, made: list[str], merges: object) -> str:

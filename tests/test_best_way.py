@@ -258,13 +258,15 @@ def test_a_way_it_discards_keeps_its_branch_and_values_and_comes_back_when_asked
     assert card.taken["tried"]["values"][0]["now"] == "5"
 
 
-@pytest.mark.parametrize("waits", [False, True])
+@pytest.mark.parametrize("its", ["thrown away", "waits", "clashes"])
 def test_a_question_to_a_ways_agent_leaves_what_was_seen_of_it(
-    make_client, wait_run, project_dir, waits
+    make_client, wait_run, project_dir, its
 ):
+    waits = its == "waits"
     judged = [{"agent": "Coder", "misses": [{"number": 1, "why": "it is only 5"}]}]
     first = {"agent": "Coder 3", "way": "discard", "judged": judged}
     drops = [first] if waits else [first, {"agent": "Coder", "way": "discard"}]
+    drops += [{"agent": "Coder 2"}] if its == "clashes" else []
     calls = [call("take_in", one, f"d{at}") for at, one in enumerate(drops)]
     client, model, cid, _run = three(
         make_client, wait_run, project_dir, [step(*calls), text("left")]
@@ -293,6 +295,13 @@ def test_a_question_to_a_ways_agent_leaves_what_was_seen_of_it(
         takes = step(call("take_in", {"agent": "Coder", "way": "back"}, "b"))
         card = then("bring it back", takes, text("back"))
         assert card.status == "interrupted" and card.taken["tried"] == seen
+    if its == "clashes":  # (live: a way brought back clashes with the one that is in)
+        tip = git(project_dir, "rev-parse", was.branch["name"])
+        model.by_agent["Coder"].append(text("as I said"))
+        card = then("and again", asks, text("asked"))
+        assert (card.id, card.status) == (was.id, "interrupted") and card.taken["tried"] == seen
+        assert said(client, cid) == lines
+        assert git(project_dir, "rev-parse", was.branch["name"]) == tip
     assert len(cards(client, cid)) == 3 and card.files
 
 

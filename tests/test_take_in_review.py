@@ -280,6 +280,45 @@ def test_only_a_file_git_does_not_track_there_is_held_back(
         assert result_of(model, "t2") == WAITS.format(why=clash), result_of(model, "t2")
 
 
+@pytest.mark.parametrize("how", ["deleted", "renamed", "the user has it tracked"])
+def test_a_file_held_back_is_looked_at_again_though_its_agent_wrote_nothing(
+    make_client, wait_run, project_dir, how
+):
+    held, gate, theirs = Gate(), Gate(), project_dir / "NOTES.md"
+    notes = step(call("write_file", {"path": "NOTES.md", "content": "agent's\n"}, "w"))
+    coder = [step(edit("two", "TWO-agent")), notes, held.step(text("ok")), gate.step(text("done"))]
+    lead = [SPAWN, take(id="t"), text("said")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    held.wait_partial()
+    theirs.write_text("the user's\n")
+    held.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    model = model_of(client)
+    why = HELD_THEIRS.format(n=1, files=HELD_NAMED.format(files="NOTES.md"))
+    assert result_of(model, "t") == WAITS.format(why=why)
+    if how == "the user has it tracked":
+        git(project_dir, "add", "NOTES.md")
+        git(project_dir, "commit", "-q", "-m", "the user's notes")
+    right = step(call("message_agent", {"to": "Coder", "message": "put your NOTES.md right"}, "m"))
+    model.by_agent["Lead"] += [right, take(id="t2"), text("ok")]
+    run_id = say(client, cid, "its NOTES.md is in the way")
+    gate.wait_partial()
+    (copy,) = [one for one in client.app.state.runner._copies.values() if one is not None]
+    if how == "deleted":
+        (copy.root / "NOTES.md").unlink()
+    elif how == "renamed":
+        (copy.root / "NOTES.md").rename(copy.root / "AGENT_NOTES.md")
+    gate.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    if how == "the user has it tracked":
+        clash = CONFLICTED.format(files="NOTES.md", name="Coder", into="main")
+        assert result_of(model, "t2") == WAITS.format(why=clash)
+        return
+    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
+    assert (project_dir / "AGENT_NOTES.md").exists() == (how == "renamed")
+    assert theirs.read_text() == "the user's\n"
+
+
 # --- A: an agent told to go on is no card to take ------------------------------------------
 
 

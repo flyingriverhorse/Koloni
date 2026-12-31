@@ -348,6 +348,18 @@ def continuable(session: Session, run_id: str, agent_id: str | None = None) -> l
     ]
 
 
+def newest(session: Session, agent_id: str) -> str:
+    """The last agent that went on from `agent_id`, link by link as `continuable` reads them; itself
+    where none did."""
+    goes_on = select(Agent.id).where(Agent.status != "rejected").order_by(Agent.created_at.desc())
+    links = [agent_id]
+    while after := session.scalar(goes_on.where(Agent.continues_id == links[-1]).limit(1)):
+        if after in links:  # (a record that points back: as `chain`)
+            break
+        links.append(after)
+    return links[-1]
+
+
 def namesake_told(one: Earlier) -> str:
     """`NAMESAKE` for an agent that hides an older one of its name; "" for any other."""
     handle = (one.older or "")[:6]  # (as `take_in_mixin.HANDLE` reads it)

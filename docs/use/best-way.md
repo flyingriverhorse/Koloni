@@ -173,7 +173,8 @@ instead, that Best way is over: your yes starts a new one.
     - Where only one was opened and is done, one opened later in that answer still joins the round. If none does, the round ends with that
       one, compared with your project alone.
     - One the Orchestrator sends on with a message is looked at again when it is done, and what was measured of it before no longer counts -
-      unless it changed nothing, as when it was only asked something: then its card stays as it was. While the
+      unless it changed nothing, as when it was only asked something: then its card stays as it was, also where it clashes with what is in
+      your project. Where its folder held changes not committed yet, such as a file you corrected there, a new card has them. While the
       round goes on, the round waits for it. After it, its card and the Canvas show the new value, and the round's line is not said again.
       If your message sent it on, another agent opened in the same answer is not one of the ways.
     - One stopped before its end counts as one that did not finish. The facts on the others still come, and another round may follow. After **Stop everything** it ends.

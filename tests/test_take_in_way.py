@@ -172,6 +172,75 @@ def test_a_question_to_its_agent_leaves_a_waiting_card_as_it_was(
     assert line(project_dir) == "TWO-agent" and card(snap)["status"] == "applied"
 
 
+@pytest.mark.parametrize(
+    "wrote", ["nothing", "stopped", "the clash put right", "a file of the user's"]
+)
+def test_kolonis_own_merge_for_a_question_goes_again_where_nothing_was_written(
+    make_client, wait_run, project_dir, wrote
+):
+    """Live, 31 Dec 2026: its branch was brought up to date for the answer, and the merge, with its
+    conflict marks, was committed over the work that waited."""
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    was, tip = card(snap), git(project_dir, "rev-parse", "koloni/two")
+    theirs = (project_dir / "lines.txt").read_bytes().replace(b"two", b"TWO-user")
+    (project_dir / "lines.txt").write_bytes(theirs)
+    git(project_dir, "commit", "-qam", "the user's own")
+    gate, file = Gate(), Path(was["kept_in"], "lines.txt")
+    asks = step(call("message_agent", {"to": "Coder", "message": "why so?"}, "m"))
+    model_of(client).by_agent["Lead"] += [asks, text("ok")]
+    model_of(client).by_agent["Coder"] += [gate.step(text("because"))]
+    run_id = said_later(client, cid, "ask Coder why")
+    gate.wait_partial()
+    assert b"<<<<<<<" in file.read_bytes()  # (its agent sees the clash, as before)
+    if wrote == "the clash put right":
+        file.write_bytes(theirs.replace(b"TWO-user", b"TWO-both"))
+    elif wrote == "stopped":
+        assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    elif wrote != "nothing":
+        file.with_name("mine.txt").write_text("the user's, meanwhile")
+    gate.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    on_branch = git(project_dir, "show", "koloni/two:lines.txt")
+    if wrote in ("nothing", "stopped"):
+        now = card(snap)
+        for one in ("id", "agent_id", "status", "files", "kept_in", "taken", "decided_at"):
+            assert now[one] == was[one], one
+        assert git(project_dir, "rev-parse", "koloni/two") == tip
+        assert "TWO-agent" in file.read_text() and "<<<<<<<" not in file.read_text()
+        assert git(file.parent, "status", "--porcelain") == ""
+        return
+    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert kept["id"] != was["id"] and git(project_dir, "rev-parse", "koloni/two") != tip
+    if wrote == "the clash put right":
+        assert "TWO-both" in on_branch and "<<<<<<<" not in on_branch
+    else:
+        assert "meanwhile" in git(project_dir, "show", "koloni/two:mine.txt")
+
+
+def test_what_the_user_changed_in_its_folder_before_a_question_comes_on_its_card(
+    make_client, wait_run, project_dir
+):
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    file = Path(card(snap)["kept_in"], "lines.txt")
+    file.write_bytes(file.read_bytes().replace(b"TWO-agent", b"TWO-user"))
+    gone_on(client, cid, wait_run)
+    model_of(client).by_agent["Lead"] += [take("merge", "in"), text("in")]
+    wait_run(client, cid, said_later(client, cid, "put it in"), timeout=LONG)
+    assert result_of(model_of(client), "in").startswith("MERGED")
+    assert line(project_dir) == "TWO-user"
+
+
+def test_a_handle_reaches_the_one_that_went_on_last(make_client, wait_run, project_dir):
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    handle = f"Coder #{card(snap)['id'][:HANDLE_LEN]}"
+    for at in range(3):
+        asks = step(call("message_agent", {"to": handle, "message": "why?"}, f"q{at}"))
+        model_of(client).by_agent["Lead"] += [asks, text("ok")]
+        model_of(client).by_agent["Coder"] += [text(f"because {at}")]
+        wait_run(client, cid, said_later(client, cid, "ask it"), timeout=LONG)
+        assert f"because {at}" in result_of(model_of(client), f"q{at}")
+
+
 @pytest.mark.parametrize("waits", [False, True])
 @pytest.mark.parametrize(
     ("made", "counts"),
@@ -237,6 +306,7 @@ def test_back_keeps_why_a_card_is_the_users(make_client, wait_run, project_dir, 
     assert result_of(model_of(client), "in") == WAITS.format(why=why)
     assert card(snap)["status"] == "kept" and why_of(client) == why
     assert (folder / "lines.txt").read_text().splitlines()[1] == "TWO-agent"
+    assert {one["status"] for one in snap["file_changes"]} == {"in_copy"}
 
 
 def test_discarded_work_its_agent_changes_waits_on_a_card_again(make_client, wait_run, project_dir):

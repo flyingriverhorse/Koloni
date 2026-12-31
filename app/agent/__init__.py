@@ -937,7 +937,7 @@ class AgentRunner(
         self._kept_apart: dict[str, list[str]] = {}
         # ... and the owners whose copy was given back: Stop keeps it for the user again.
         self._given_back: set[str] = set()
-        self._withdrawn: dict[str, tuple[str, dict, float]] = {}  # (its card: `_withdraw`)
+        self._withdrawn: dict[str, tuple] = {}  # (its card, and its worktree: `_withdraw`, `_same`)
         self._copying: dict[str, asyncio.Lock] = {}
         # Agent id -> the short name of the git branch its copy is to be on (the
         # Orchestrator's `on_branch`) - or the whole name of the one it stopped on, `koloni/x`, to

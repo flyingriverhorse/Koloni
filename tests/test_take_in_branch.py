@@ -1258,8 +1258,9 @@ def test_told_to_go_on_after_its_branch_was_merged_it_goes_on_on_a_new_branch(
 
 
 def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run, project_dir):
-    held = Gate()
-    coder = [step(edit("two", "TWO-agent")), held.step(text("done")), text("left as it is")]
+    held = Gate()  # (the marks left, beside something it wrote: else KOLONİ's merge goes again)
+    more = step(call("write_file", {"path": "more.txt", "content": "more\n"}, "w"))
+    coder = [step(edit("two", "TWO-agent")), held.step(text("done")), more, text("left as it is")]
     up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
     client, _pid, cid, run_id = branched(
         make_client, project_dir, [take(id="t"), up, take(id="t2"), text("waits")], coder=coder

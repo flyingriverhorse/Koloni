@@ -4,7 +4,9 @@ for the others of its answer, the user's Stop opens no next round, a candidate d
 or an agent with no branch leaves the order whole, and the role is held to its switch on the work
 path too. The texts asserted are written out, not imported."""
 
+import asyncio
 import re
+import threading
 
 import pytest
 
@@ -902,6 +904,56 @@ def test_a_candidate_sent_on_before_the_order_is_measured_again_and_waited_for(
     (order,) = orders(client, cid)
     assert '"Length": "1" before; Coder "40", Coder 2 "30".' in order, order
     assert ENDED.format(n=1) in lines(client, cid), lines(client, cid)
+
+
+@pytest.mark.parametrize("last", [False, True])
+@pytest.mark.parametrize("own", [False, True])
+def test_a_question_that_fails_before_the_order_leaves_the_way_in_it(
+    make_client, wait_run, project_dir, own, last
+):
+    # (It was "out: it did not finish", with its finished work on its card. `own`: asked in the
+    # answer that opened it, else in the one its report woke; `last`: the order waits for it alone.)
+    held, gates, asked = Gate(), [Gate(), Gate()], threading.Event()
+
+    async def fails(_on_delta):
+        while not asked.is_set():
+            await asyncio.sleep(0.01)
+        raise RuntimeError("not signed in")
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                *(measured(2), held.step(sent_on()) if own else text("two at work")),
+                *([] if own else [held.step(sent_on())]),
+                *[text("30 is enough")] * 3,
+            ],
+            "Coder": [*coder(5, gates[0]), fails],
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    run_id = send(client, cid, 2)
+    if not own:
+        wait_run(client, cid, run_id, 30)
+    gates[0].wait_partial()
+    gates[0].release()
+    until_true(lambda: "looked at Coder's work" in lines(client, cid), 30)
+    until_true(lambda: len(client.app.state.runner._living.get(run_id, ())) == 1, 30)
+    held.release()
+    gates[1].wait_partial()
+    until_true(lambda: best_way._again(client.app.state.runner), 30)
+    if last:
+        gates[1].release()
+        until_true(lambda: "looked at Coder 2's work" in lines(client, cid), 30)
+        assert not orders(client, cid), lines(client, cid)
+    asked.set()
+    until_true(lambda: not best_way._again(client.app.state.runner), 30)
+    if not last:
+        gates[1].release()
+    until_true(lambda: not best_way._wishes(client.app.state.runner), 30)
+    (order,) = orders(client, cid)
+    assert '"Length": "1" before; Coder "5", Coder 2 "30".' in order, order
+    assert "Coder (1 file, +1 −1)" in order and "did not finish" not in order, order
 
 
 @pytest.mark.parametrize("goes", ["well", "wrong"])

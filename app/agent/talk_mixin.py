@@ -620,7 +620,7 @@ class TalkMixin:
                 )
             )
             ids = [agent.id for agent in agents if _is(agent, name.casefold())]
-        return ids[0] if len(ids) == 1 else None
+            return topics.newest(session, ids[0]) if len(ids) == 1 else None
 
     async def _message(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
         """message_agent: give another agent a turn on a message, and return its reply. A name

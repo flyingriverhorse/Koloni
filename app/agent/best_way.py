@@ -842,7 +842,7 @@ def _sentence(said: object) -> str:
 JUDGED = ("looked_for", "misses")
 
 
-def _again(runner: "AgentRunner") -> dict[str, tuple[str, dict, Wish | None]]:
+def _again(runner: "AgentRunner") -> dict[str, tuple[str, dict, Wish | None] | None]:
     """The ways sent on, at work: their card and what it said ("tried"),
     and their wish (None: let go since, so nothing is measured)."""
     return runner.__dict__.setdefault("_chat_again", {})
@@ -878,15 +878,20 @@ def goes_on(runner: "AgentRunner", child: "Ctx", earlier: str) -> None:
         wish.done.pop(earlier, None)
         wish.beside |= {child.run_id} - wish.runs
         wish.runs.add(child.run_id)
-        runner._scored.pop(earlier, None)
+        # (what was seen of it, till it is looked at again: `stands` may let it be)
+        for seen in (runner._scored, wish.values):
+            if earlier in seen:
+                seen[child.agent_id] = seen.pop(earlier)
 
 
 def stands(runner: "AgentRunner", child: "Ctx") -> None:
     """One sent on changed nothing (`_still_left`): what was seen of its work, and judged of it, is
-    on its card again as it was, and `after` has nothing to say of it."""
-    if (again := _again(runner).pop(child.agent_id, None)) is None:
+    on its card again as it was. `after` has nothing to say of it, or before its round's order that
+    it finished, as it had, however the question ended (None)."""
+    if (again := _again(runner).get(child.agent_id)) is None:
         return
     merge_id, was, _wish = again
+    _again(runner)[child.agent_id] = None
     with runner._factory() as session:
         merge = session.get_one(Merge, merge_id)
         merge.taken = {**(merge.taken or {}), "tried": was}
@@ -899,10 +904,13 @@ async def measures(runner: "AgentRunner", child: "Ctx", ended: str) -> None:
     wish = of_agent(runner, child.agent_id)
     if ended != "completed":
         return
+    copy = runner._copies.get(child.agent_id)
+    if copy is not None and runner._withdrawn.get(child.agent_id, (None,))[-1]:
+        await runner._same(child.agent_id, copy)  # (KOLONİ's own merge is none of its work)
     if wish is not None and child.agent_id not in wish.done:
         runner._scored[child.agent_id] = await measured(runner, child, wish)
-    elif child.agent_id in (again := _again(runner)):
-        runner._scored[child.agent_id] = await measured(runner, child, again[child.agent_id][2])
+    elif again := _again(runner).get(child.agent_id):
+        runner._scored[child.agent_id] = await measured(runner, child, again[2])
 
 
 async def measured(runner: "AgentRunner", child: "Ctx", wish: Wish | None) -> dict:
@@ -1011,8 +1019,9 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
     from app.agent.living_mixin import USERS_STOP  # (it imports the agent's modules)
 
     agent = child.agent_id
-    again, wish = _again(runner).pop(agent, None), of_agent(runner, agent)
-    if again is not None and (wish is None or agent in wish.done):
+    again, wish = _again(runner).pop(agent, ()), of_agent(runner, agent)
+    finished = finished or again is None  # (`stands`)
+    if again and (wish is None or agent in wish.done):
         _merge, tried, wish = again
         name = way_evidence.shown_name(runner._name_of(agent), 0)
         line = _looked_at(runner, wish, agent, name, finished)
