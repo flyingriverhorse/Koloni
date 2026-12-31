@@ -58,7 +58,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
-from sqlalchemy import func, literal_column, or_, select, true, update
+from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
@@ -3429,35 +3429,6 @@ class AgentRunner(
             self._moved(ctx)  # (an agent finished its work)
         elif name == "message_agent" and succeeded:
             counts.wrote_to(arguments)
-
-    def _not_in_yet(self, session, ctx: Ctx) -> list[str]:
-        """The agents this one opened whose work waits in a copy of its own, not in the
-        project yet - changed there (the copy is made at its first change), its call not
-        returned: at work, or its Take in to come - or sent on, at work on a message (`_own_work`),
-        its new change to come there. Only the Orchestrator's helpers each have
-        one; where the Orchestrator works in a copy (`_works_in`) all work in it, which a check
-        reads: none is listed.
-        (Opened together in one reply, none has changed anything yet: they work at once.)
-        A check opened meanwhile is told them, and where a finished one's work is read
-        (`spawn_mixin.CHECK_BESIDE`, G41): no refusal."""
-        if ctx.depth or self._works_in(ctx) is not None:
-            return []
-        return [
-            name
-            for agent_id, name, sent_on in session.execute(
-                select(Agent.id, Agent.name, Agent.report.is_not(None))
-                .join(ToolCall, ToolCall.id == Agent.tool_call_id)
-                .where(
-                    Agent.run_id == ctx.run_id,
-                    Agent.parent_agent_id == ctx.agent_id,
-                    or_(
-                        ToolCall.status.in_(("pending", "running")), Agent.id.in_([*self._own_work])
-                    ),
-                )
-                .order_by(Agent.created_at)
-            )
-            if self._copies.get(agent_id, sent_on and self._to_branch(ctx, agent_id) or None)
-        ]
 
     def _tells_findings(self, session, ctx: Ctx) -> bool:
         """Whether a sub-agent is told to end its report with findings (`FINDINGS_PROMPT`; on

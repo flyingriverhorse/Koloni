@@ -280,3 +280,15 @@ def holding(char: str, before: str, held: list[str]) -> bool:
         held.pop()
         return True
     return bool(held)
+
+
+def ids_said(command: str, name: str) -> str:
+    """A line without the id of a started process (`name`: `$p.id`) where a double-quoted string on
+    one line says it as `$($p.Id)` and holds no other `$` and no backtick (`"STARTED PID
+    $($p.Id)"`): it is only read there. Those letters alone are taken out: whatever else names the
+    variable, in the string too, is still found. sh's names (`$pid`): as it is."""
+    if not name.endswith(".id"):
+        return command
+    said = rf"\$\({re.escape(name)}\)"
+    whole = re.compile(rf'(?i)"(?:[^"`$\r\n]|{said})*"')
+    return whole.sub(lambda found: re.sub(rf"(?i){said}", " ", found[0]), command)
