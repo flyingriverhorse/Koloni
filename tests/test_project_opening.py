@@ -420,6 +420,147 @@ def test_koloni_s_and_git_s_own_folders_are_neither_shown_nor_opened(
     assert started == []
 
 
+SHOTS = ".koloni/browser/shots"
+
+
+@pytest.fixture
+def shots(project_dir):
+    folder = project_dir / SHOTS
+    folder.mkdir(parents=True)
+    return folder
+
+
+@pytest.mark.parametrize("name", ["32d7d585-61f5baba.png", "önce-phone.JPG"])
+def test_a_screenshot_of_kolonis_own_is_shown_and_opened(
+    client, project, project_dir, shots, started, name
+):
+    # (K366: More's two entries did nothing for the browser's own pictures but say "not shown")
+    (shots / name).write_bytes(b"\x89PNG")
+    real = (shots / name).resolve()
+    for ask in (reveal, open_file):
+        answer = ask(client, project, f"{SHOTS}/{name}")
+        assert answer.status_code == 204, (ask.__name__, answer.text)
+    assert started[0][1] == opening.reveal_command(real, sys.platform)
+    assert started[1][:2] == expected_open(real)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".koloni/browser/profile/x.png",
+        ".koloni/browser/x.png",
+        ".koloni/browser/shots/sub/x.png",
+        ".koloni/browser/shots/x.png/x.png",  # (a folder of a picture's name)
+        ".koloni/browser/shots/x.pdf",  # (a document KOLONİ's browser saves none of)
+        ".koloni/browser/shots/x.html",
+        ".koloni/browser/shots/x",
+        ".koloni/browser/shots",
+        ".koloni/browser/shots/../profile/x.png",
+        ".koloni/browser/shots/./x.png",
+        ".koloni//browser/shots/x.png",
+        ".koloni/browser/shots/x.png.",
+        ".koloni/browser/shots/x.png ",
+        ".koloni/browser/shots./x.png",
+        ".koloni/browser/shots/x.png:y.png",
+        ".koloni/browser/shots/-x.png",
+        ".koloni/browser/shots/a,b.png",
+        ".koloni/worktrees/0123456789ab/coder/tree/.koloni/browser/shots/x.png",
+        "sub/.koloni/browser/shots/x.png",
+        ".git/browser/shots/x.png",
+        ".KOLONI/browser/shots/x.png",
+        ".koloni/Browser/shots/x.png",
+        ".koloni/browser/SHOTS/x.png",
+    ],
+)
+def test_what_only_looks_like_a_screenshot_is_refused(
+    client, project, project_dir, shots, started, path
+):
+    # (each is there where this system can hold it - a file, but for the folder itself - so it is
+    # refused by where it is, not by its absence)
+    target = project_dir / path
+    if ".." not in path and path != SHOTS:
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"\x89PNG")
+        except OSError:
+            assert path.endswith(":y.png")  # (a name this system holds no file by)
+    for ask in (reveal, open_file):
+        answer = ask(client, project, path)
+        assert answer.status_code in (400, 404), (ask.__name__, answer.text)
+    # (nor the folder that has a picture's name)
+    if path.endswith("x.png/x.png"):
+        assert reveal(client, project, f"{SHOTS}/x.png").status_code == 404
+    assert started == []
+
+
+def test_no_link_junction_or_second_name_in_the_screenshots_leads_out(
+    client, project, project_dir, shots, tmp_path, started
+):
+    away = tmp_path / "away"
+    away.mkdir()
+    (away / "x.png").write_bytes(b"\x89PNG")
+    junction(shots / "out", away)
+    junction(shots / "out.png", away)
+    os.link(away / "x.png", shots / "hard.png")
+    paths = [f"{SHOTS}/{name}" for name in ("out/x.png", "out.png", "hard.png")]
+    try:
+        (shots / "soft.png").symlink_to(away / "x.png")
+        paths.append(f"{SHOTS}/soft.png")
+    except OSError:
+        pass  # (Windows lets not every account make one)
+    for path in paths:
+        for ask in (reveal, open_file):
+            answer = ask(client, project, path)
+            assert answer.status_code == 404, (ask.__name__, path, answer.text)
+    assert started == []
+
+
+@pytest.mark.parametrize("at", ["shots", "browser"])
+def test_a_screenshots_folder_that_is_itself_a_junction_leads_nowhere(
+    client, project, project_dir, tmp_path, started, at
+):
+    # (inside the project too: the profile's folder under the screenshots' name)
+    profile = project_dir / ".koloni" / "profile"
+    (profile / "shots").mkdir(parents=True)
+    for folder in (profile, profile / "shots"):
+        (folder / "x.png").write_bytes(b"\x89PNG")
+    link = project_dir / (SHOTS if at == "shots" else ".koloni/browser")
+    link.parent.mkdir(parents=True, exist_ok=True)
+    junction(link, profile)
+    for ask in (reveal, open_file):
+        assert ask(client, project, f"{SHOTS}/x.png").status_code == 404
+    assert started == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="8.3 names are Windows's")
+def test_a_screenshot_by_its_short_name_is_refused(client, project, shots, started):
+    import ctypes
+
+    long = shots / "a long name of a picture.png"
+    long.write_bytes(b"\x89PNG")
+    held = ctypes.create_unicode_buffer(1024)
+    ctypes.windll.kernel32.GetShortPathNameW(str(long), held, 1024)
+    short = Path(held.value).name
+    if short == long.name:
+        pytest.skip("this disk keeps no short names")
+    for ask in (reveal, open_file):
+        assert ask(client, project, f"{SHOTS}/{short}").status_code == 404
+    assert started == []
+
+
+def test_what_is_refused_is_said_in_words(client, project, project_dir, started):
+    # (K366: a red "not shown" under the title)
+    (project_dir / ".git").mkdir()
+    (project_dir / ".git" / "x.png").write_bytes(b"\x89PNG")
+    os.link(project_dir / "reports" / "sales-review.pptx", project_dir / "second.pptx")
+    for path, why in ((".git/x.png", opening.OWN_FOLDER), ("second.pptx", opening.OTHER_NAMES)):
+        for ask in (reveal, open_file):
+            answer = ask(client, project, path)
+            assert (answer.status_code, answer.json()["detail"]) == (404, why)
+            assert why.startswith("Nothing was opened: ")
+    assert started == []
+
+
 def test_a_name_kept_in_nfd_is_handed_on_as_it_is(client, project, project_dir, started):
     # (macOS keeps "çay" as "c" and a combining cedilla: read in NFC, handed on unchanged)
     name = "c\u0327ay.pdf"

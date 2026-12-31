@@ -574,9 +574,10 @@ you trust it. Office opens a file made on this computer without Protected View, 
 
     Both work on the project's own files only: not a branch you look at, nor a file still in an agent's worktree or on a
     card. Both refuse KOLONİ's own keys and data, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
-    in `.koloni/` (the agents' working copies, their browser's files), a path on a network share, and a path with a
+    in `.koloni/` (the agents' working copies, their browser's files), a file with a second name on the disk (a hard link), a path on a network share, and a path with a
     character your system could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason
-    is shown over the file, or beside the button.
+    is shown over the file, or beside the button. A picture the agents' browser took is the exception in `.koloni/`: you can
+    show and open it. For the rest of those folders the two are not offered.
 
 ### A page's scripts { #page-scripts }
 
