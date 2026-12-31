@@ -433,23 +433,23 @@ REVIEW_TESTS_WHERE = (
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
-    "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses "
-    "that others send, or outside input that reaches a command, a query, a path or a page is "
-    "not done when its tests pass. The next step is always spawn_agent with the role Security "
-    "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
+    "Work that carries sign-in, permissions, secrets, money, files or addresses others send, or "
+    "outside input that reaches a command, a query, a path or a page others see is not done when "
+    "its tests pass: spawn_agent with the role Security reviewer, small work and your own too, "
+    "once, and again only after a security fault it found was mended. An offline page or a script "
+    "on one's own files needs none. Have any other big change read by a Reviewer, and "
     "what shows on the screen, be it a page or two, once it is in the project, used by a Tester "
     "as a user would, also where the user only asks that somebody else look: tell each what was "
     "asked for and who will use it for what, not how it was made. A small edit needs neither; "
     "where both are worth it, open them in one reply. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
-    "it (a security problem is mended all the same). A wish for something new beside the request "
-    "goes in your answer or on the To-do list and starts no new look. One you stop "
-    "before its report has checked nothing: open it again once what it looks at is ready. Say in "
-    "your answer what they found and what you did about it, in a sentence, and each thing "
-    "still open by name: with a suggestion among it, never that they found no problems. Either "
-    "reviewer is told not to change files, and its commands are judged as any agent's: name the "
-    "branch the work is on in its task, not what you think of the work. " + REVIEW_TESTS_WHERE
+    "it (a security problem is mended all the same). A wish for something new goes in your answer "
+    "or on the To-do list. One you stop before its report has checked nothing: open it again once "
+    "what it looks at is ready. Say in your answer what they found and what you did about it, in a "
+    "sentence, and each thing still open by name: with a suggestion among it, never that they "
+    "found no problems. In a reviewer's task name the branch the work is on, not what you think of "
+    "the work; its commands are judged as any agent's. " + REVIEW_TESTS_WHERE
 )
 # ...and which of its roles can open a page, named by what each has: spawn_agent's list says it too,
 # but Codex run Native opened a Reviewer to try web pages 3 times of 3 (29 Dec 2026).

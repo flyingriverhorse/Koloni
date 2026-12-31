@@ -180,6 +180,13 @@ def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_op
     assert "give it to a role that can" in BRIEF_PROMPT
 
 
+def test_a_security_look_is_for_work_that_carries_it_small_work_too_and_once():
+    for carries in ("sign-in", "files or addresses others send", "reaches a command"):
+        assert carries in REVIEW_YOURS
+    assert "small work and your own too, once" in REVIEW_YOURS
+    assert "The next step is always" not in REVIEW_YOURS and "An offline page" in REVIEW_YOURS
+
+
 def test_when_the_looks_end_and_what_is_left_are_said_once(make_client, wait_run, project_dir):
     assert "Once a look finds nothing blocking, you are through" in HAND_ON_PROMPT
     assert "left to mend" not in HAND_ON_PROMPT + REVIEW_YOURS

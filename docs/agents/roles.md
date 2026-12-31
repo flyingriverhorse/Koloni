@@ -32,7 +32,7 @@ KOLONİ comes with seven roles. As they come, those marked ✎ can change files,
 | **Worker** ✎ ▶ | Does any other piece of work from start to end: documents, letters, translations, slide decks, designs, checking a list, working something out |
 | **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
-| **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
+| **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked, once, where the work carries sign-in, permissions, secrets, money, files others send or input from outside, however small it is, and not for an offline page or a script on your own files; a small model may leave it out, so ask for it where it matters |
 | **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
 
 You need no role for each kind of work: what is not code goes to the Worker. For a role of your own,
