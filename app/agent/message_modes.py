@@ -272,10 +272,8 @@ async def _turn(
     try:
         return await work
     except asyncio.CancelledError:
-        task = asyncio.current_task()
-        if task is None or task.cancelling() or not work.cancelled():
+        if not await stopped_alone(runner, target, entry):
             raise
-        await runner._stopped_later([entry])  # (its row: cancelled, its calls closed)
         if runner._stop_of(target.agent_id) != LEADS_STOP:  # (its stop_agent said so already)
             runner._message_went(ctx.agent_id, target, body, note, UNKNOWN)
         return "stopped", ""
@@ -285,6 +283,18 @@ async def _turn(
         runner._stop_through(target.agent_id)
         if work.done():
             await runner._take_slot_back(runner._ctxs.get(ctx.agent_id, ctx))
+
+
+async def stopped_alone(runner: AgentRunner, target: Ctx, entry: tuple) -> bool:
+    """Whether the turn cut now (`entry`: its row of `_later_work`), which its sender did not wait
+    for, was stopped alone - not with its sender's: then its agent is cancelled on record, and what
+    hung on it closed, the helpers it waited for too (`_line_ends`)."""
+    task = asyncio.current_task()
+    if task is None or task.cancelling() or not entry[3].cancelled():
+        return False
+    await runner._stopped_later([entry])
+    runner._line_ends(runner._ctxs.get(target.agent_id, target))
+    return True
 
 
 def _not_taken_up(

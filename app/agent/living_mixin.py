@@ -884,6 +884,8 @@ class LivingMixin:
                 self._wake_due.add((cid, run_id))
                 if busy is not None and (lead := self._lead_of(busy)) is not None:
                     self._notes_now(lead)
+                if (waits := self._word.get(busy or "")) is not None:
+                    waits.set()  # (it may wait for another agent: `answers_out._each_back`)
                 return "" if busy is not None else WAKE_STOPPED
             chain = chain_of(session, run_id)
             notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]

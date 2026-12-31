@@ -105,14 +105,18 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
 
 
 async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list) -> bool:
-    """`woken` for the Orchestrator: it wakes as each of them is back, with a note for it - one step
+    """`woken` for the Orchestrator: it wakes as each of them is back, with a note for it - and as
+    an agent that may outlive its answer, this one or an earlier one, reports (`_wake`) - one step
     for what came, then it waits for the rest again (they are put back) - and for a word of the
     user's into the turn, to answer it. (On a CLI too, a run of it each, as the report of an agent
     that outlives its answer wakes one: a mend of a minute waited for a look of ten.) Not while a
     question of its own waits for the user: such a run could only read (`asks_open.refused`)."""
 
     def came() -> bool:
-        return _notes_for(runner, ctx) and not asks_open.waits(runner, ctx)
+        if asks_open.waits(runner, ctx):
+            return False
+        runner._adopt_notes(ctx)  # (an earlier answer's agent's report too)
+        return _notes_for(runner, ctx)
 
     waiting = [*out, *late]
     async with runner._handing_over(ctx):

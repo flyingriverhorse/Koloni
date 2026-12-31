@@ -339,9 +339,8 @@ async def reply_turn(
     work = asyncio.ensure_future(runner._reply_turn(ctx, target, kind, body, let_go=True))
     if not await runner._word_first(ctx, target.agent_id, work, True):
         return await work
-    runner._later_work.setdefault(ctx.run_id, []).append(
-        (ctx.agent_id, target.agent_id, ctx.cid, work)
-    )
+    entry = (ctx.agent_id, target.agent_id, ctx.cid, work)
+    runner._later_work.setdefault(ctx.run_id, []).append(entry)
     runner._own_work[target.agent_id] = work  # (one Stop ends it alone: `stop_agent`)
     runner._went_on.add(target.agent_id)  # (as `message_modes._turn`'s)
     runner._lend_slot(ctx)
@@ -349,6 +348,9 @@ async def reply_turn(
     async def later() -> tuple[str, str, str]:
         try:
             status, result = await work
+        except asyncio.CancelledError:
+            await message_modes.stopped_alone(runner, target, entry)
+            raise  # (its stop said so: nothing to read)
         finally:
             if runner._own_work.get(target.agent_id) is work:
                 runner._own_work.pop(target.agent_id, None)

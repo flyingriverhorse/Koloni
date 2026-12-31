@@ -18,10 +18,11 @@ from tests.test_dropped_call import changed, last, on_the_other, said, until_tru
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
 from tests.test_parallel import statuses, until
+from tests.test_question_to_orchestrator import ask, begin, bg, finished, made, tell, when
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 from tests.test_side_by_side import LONG, asks, cli, over, replies, sent, sent_on  # noqa: F401
-from tests.test_spawn import step
+from tests.test_spawn import call, step
 from tests.test_stop_agent import stop
 from tests.test_take_in_scenarios import needs_git
 
@@ -178,6 +179,125 @@ def test_one_sent_on_can_be_stopped_alone(
 
 def _project(client, cid):
     return client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+
+
+@pytest.mark.parametrize("who", ["orchestrator", "user"])
+def test_stopping_one_sent_on_that_waits_for_its_helper_ends_the_helper_and_the_answer(
+    session_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+    who,
+):
+    """The helper stood "running" with nobody working it, and the answer never ended."""
+    done, second, held = tmp_path / "done", tmp_path / "second", Gate()
+    client, provider, _model = session_app(
+        [
+            asks("call", "spawn_agent", role="Coder", task="do A"),
+            {"wait_for": str(done)},
+            asks("call", "message_agent", to="Coder", message="mend it"),
+            {"wait_for": str(second)},
+            *([asks("call", "stop_agent", name="Coder")] if who == "orchestrator" else []),
+            {"say": "Asked."},
+        ],
+        default_steps={
+            "Coder": [text("made"), step(call("spawn_agent", {"role": "Tester", "task": "try"}))],
+            "Tester": [held.step(text("never"))],
+        },
+    )
+    on_the_other(client, provider, "Coder", "Tester")
+    cid, _run = session_start(client, project_dir, provider)
+    until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=LONG)
+    done.touch()
+    until_true(held._partial_seen.is_set, "the Coder's helper at work")
+    if who == "user":
+        coder = last(client.get(f"/api/conversations/{cid}").json(), "Coder")
+        assert stop(client, coder["id"]).status_code == 204
+    second.touch()
+    until(client, cid, lambda s: "Asked." in str(said(s)), timeout=LONG)
+    session_app.rescript(READ)
+    try:
+        snap = until(client, cid, all_over, timeout=LONG)
+    finally:
+        held.release()
+    assert {last(snap, one)["status"] for one in ("Coder", "Tester")} == {"cancelled"}
+
+
+@pytest.mark.usefixtures("kept_roles")
+def test_stopping_one_whose_reply_the_orchestrator_let_go_of_ends_the_answer(
+    make_client, project_dir
+):
+    """An API model's: its wait for the reply was let go by a question, then the asker stopped."""
+    holder, held = {}, Gate()
+    script = {
+        "Lead": [
+            step(bg("Coder", "plan", "s1")),
+            when(finished(holder, "Coder"), tell("Coder", "One more thing.", id="m0")),
+            tell("Coder", "Strict."),
+            *[text("done")] * 4,
+        ],
+        "Coder": [text("Lenient."), ask(), held.step(text("never"))],
+    }
+    client, _model = made(make_client, script, holder)
+    cid, _run = begin(client, project_dir)
+    until_true(held._partial_seen.is_set, "the Coder at work on the answer")
+    coder = last(client.get(f"/api/conversations/{cid}").json(), "Coder")
+    assert stop(client, coder["id"]).status_code == 204
+    try:
+        snap = until(client, cid, all_over, timeout=LONG)
+    finally:
+        held.release()
+    assert last(snap, "Coder")["status"] == "cancelled"
+
+
+@needs_git
+@pytest.mark.parametrize("of", ["this_answer", "an_earlier_one"])
+def test_a_report_wakes_the_orchestrator_while_one_sent_on_still_works(
+    session_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    of,
+):
+    """The report of an agent that may outlive its answer - this answer's, or an earlier one's -
+    waited for the mend's end."""
+    git_project(project_dir, monkeypatch)
+    done, coder, tester = tmp_path / "done", Gate(), Gate()
+    opens = [asks("call", "spawn_agent", role="Coder", task="do A"), {"wait_for": str(done)}]
+    tries = asks("call", "spawn_agent", role="Tester", task="try")
+    sends = [asks("call", "message_agent", to="Coder", message="mend it")]
+    here = of == "this_answer"
+    client, provider, _model = session_app(
+        [*opens, *sends, tries, {"say": "Asked."}] if here else [tries, {"say": "Open."}],
+        default_steps={
+            "Coder": [text("made"), coder.step(text("A mended"))],
+            "Tester": [tester.step(text("tests pass"))],
+        },
+    )
+    on_the_other(client, provider, "Coder", "Tester")
+    cid, _run = session_start(client, project_dir, provider)
+    try:
+        if not here:
+            until(client, cid, lambda s: "Open." in said(s) and all_over(s), timeout=LONG)
+            session_app.rescript([*opens, *sends, {"say": "Asked."}])
+            client.post(f"/api/conversations/{cid}/messages", json={"content": "do A"})
+        until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=LONG)
+        done.touch()
+        until_true(tester._partial_seen.is_set, "the Tester at work")
+        until_true(coder._partial_seen.is_set, "the Coder at work again")
+        until(
+            client,
+            cid,
+            lambda s: "Asked." in said(s) and last(s, "Lead")["status"] == "waiting",
+            timeout=LONG,
+        )
+        session_app.rescript(READ)
+        tester.release()
+        snap = until(client, cid, lambda s: "Read." in said(s), timeout=LONG)
+        assert "tests pass" in replies(snap) and last(snap, "Coder")["status"] == "running"
+    finally:
+        tester.release()
+        coder.release()
+    until(client, cid, all_over, timeout=LONG)
 
 
 def test_each_reply_wakes_the_orchestrator_while_another_still_works(
