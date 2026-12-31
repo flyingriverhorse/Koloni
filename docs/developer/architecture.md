@@ -14,6 +14,7 @@ edited](../diagrams/README.md))*
 | You want to change | Start at |
 |---|---|
 | What an agent may do, or a new tool | `app/toolbox/tools.py` (what the model is offered), `app/agent/loop_mixin.py` (where a call is run) |
+| What an agent is told | `app/told/`, whose docstring says which file is read when |
 | How a command is held | `app/shell/command_facts.py`, `app/agent/risk_judge_mixin.py` |
 | A CLI | `app/llm/model_native.py`, `app/llm/model_session.py`, `app/llm/cli_surface.py` |
 | Something on the page | `frontend/src/App.tsx`, then the folder of that page ([below](#frontend-frontend)) |
@@ -55,6 +56,7 @@ At the root of `app/`:
 | `shapes/` | The API's request and answer shapes | `schemas.py`, `serialize.py` |
 | `db/` | The tables | `models.py`, `session.py` |
 | `agent/` | The agent runner ([below](#inside-the-agent-runner)) | `__init__.py`, whose docstring lists the parts |
+| `told/` | The standing instructions the agents are given, by who reads them | `__init__.py`, whose docstring gives the order |
 | `llm/` | Models and CLIs: the clients, the CLI drivers, which provider runs a role, what a plan has left | `providers.py`, `model_client.py`, `model_native.py`, `model_session.py`, `mcp_bridge.py` |
 | `toolbox/` | The code behind the agents' tools: their schemas, the browser, the web, diagrams | `tools.py`, `browser.py`, `web.py` |
 | `shell/` | How a command's line is read, the few limits kept in code, running it | `command_facts.py`, `own_data.py`, `command_runner.py` |

@@ -7,7 +7,7 @@ Dec 2026: a reviewer's try-out of a copy of the project's server was refused for
 import pytest
 
 from app.agent.line_files import _program_read
-from app.agent.risk_judge_mixin import _cut_again, _Seen, _shorter
+from app.agent.risk_judge_mixin import _asked, _cut_again, _Seen, _shorter
 from app.judge import risk_judge
 from app.llm import raw
 from app.shell import command_facts
@@ -192,6 +192,18 @@ def test_no_half_of_a_secret_across_the_cut_is_shown(tmp_path, monkeypatch, cut,
     if cut < risk_judge.PROGRAM_BYTES:
         text_shown, left = _cut_again(text_shown, left)
     assert text_shown == "#" * (cut - before - 7) + raw.HIDDEN and left == len(body) - cut
+
+
+@pytest.mark.parametrize("before", [10, len(KEY) - 1])
+def test_no_half_of_a_secret_across_the_cut_of_a_line_or_a_link_is_shown(
+    tmp_path, monkeypatch, before
+):
+    monkeypatch.setattr(raw, "_known", lambda: [KEY])
+    most = risk_judge.SHORT_CHARS
+    line = "#" * (most - before) + KEY + "#" * 9000
+    seen = _Seen(tmp_path, ".", None, None, "", [], leads=line, links=line)
+    asked = _asked(SAID, line, most, ".", "Orchestrator", seen, [], [])
+    assert "…cut" in asked and KEY[:10] not in asked
 
 
 def test_what_is_left_is_counted_in_the_files_own_bytes(tmp_path):

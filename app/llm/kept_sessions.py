@@ -17,12 +17,6 @@ from app.llm.model_client import OwnStop, count_of
 if TYPE_CHECKING:
     from app.llm.model_session import SessionResult
 
-# After the rules, where it goes on in its session of earlier turns (`run_native`).
-RESUMED = """You are going on in your own session of earlier turns: this time "conversation"
-holds only what came since your last answer in it, oldest first. The instructions are given
-again as they stand now; where they differ from before, these stand. What the memory gave you
-or recall found in earlier turns is what it held then: a record may have been removed or
-corrected since - recall it again before you rely on it."""
 # What a session's id may be to go on a command line or name a file (a uuid as Claude Code
 # gives it): anything else, a planted `-...` say, is no session.
 SESSION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")

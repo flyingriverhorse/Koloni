@@ -27,8 +27,8 @@ from app.agent.open_folder import (
 )
 from app.api import conversations, projects
 from app.db.models import Attachment, Event, Message, Project, Run
+from app.told.everyone import OPEN_FOLDER_PROMPT, PICK_A_FOLDER, SAID_AGAIN
 from app.toolbox.tools import ToolError
-from app.toolbox.tools_at_work import OPEN_FOLDER_PROMPT, PICK_A_FOLDER, SAID_AGAIN
 from app.workspace import desktop
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel

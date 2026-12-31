@@ -17,15 +17,10 @@ from sqlalchemy import select
 
 from app import git
 from app.agent import record_mixin
-from app.agent.git_words import (
-    GIT_IN_PROJECT,
-    GIT_NAMELESS,
-    GIT_ON_BRANCH,
-    GIT_TAKE_IN,
-    git_prompt,
-)
+from app.agent.git_words import GIT_NAMELESS, git_prompt
 from app.db.models import ToolCall
 from app.teams.team import quoted
+from app.told.everyone import GIT_IN_PROJECT, GIT_ON_BRANCH, GIT_TAKE_IN
 from tests.conftest import Gate
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text

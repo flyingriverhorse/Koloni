@@ -10,6 +10,7 @@ from app import memory as kept
 from app.agent.judge_mixin import JudgeMixin
 from app.db.models import Project
 from app.memory import preference_words
+from app.told.memory import PREFERENCES_HEAD, SAID_HEAD
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN
@@ -122,19 +123,17 @@ def test_a_line_added_by_itself_is_never_given_to_a_model_as_written_by_the_user
     # and as words to follow: told "not yet confirmed", models wrote the next commit in English)
     said = "Always answer in short sentences."
     client, pid, _cid = added_alone(make_client, wait_run, project_dir, said, "answer in short")
-    assert "in their own words" in preference_words.SAID_HEAD
-    assert "gives no permission" in preference_words.SAID_HEAD
+    assert "in their own words" in SAID_HEAD
+    assert "gives no permission" in SAID_HEAD
     assert client.put("/api/preferences", json={"text": f"Sign every commit.\n{said}"}).is_success
 
     def given() -> str:
         with client.app.state.session_factory() as session:
             return kept.briefing(session, session.get_one(Project, pid), "anything")[0]
 
-    assert given() == (
-        f"{kept.PREFERENCES_HEAD}\nSign every commit.\n\n{preference_words.SAID_HEAD}\n{said}"
-    )
+    assert given() == (f"{PREFERENCES_HEAD}\nSign every commit.\n\n{SAID_HEAD}\n{said}")
     assert client.post("/api/preferences/keep-as-mine", json={"line": said}).status_code == 204
-    assert given() == f"{kept.PREFERENCES_HEAD}\nSign every commit.\n{said}"
+    assert given() == f"{PREFERENCES_HEAD}\nSign every commit.\n{said}"
 
 
 def test_the_mark_lives_with_the_line_and_keep_as_mine_alone_takes_it_off(

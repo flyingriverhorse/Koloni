@@ -84,39 +84,15 @@ from app.agent.claims_mixin import NOT_AS_READ as NOT_AS_READ
 from app.agent.claims_mixin import NOT_READ as NOT_READ
 from app.agent.claims_mixin import ClaimsMixin, Seen
 from app.agent.computer_mixin import ComputerMixin, Desk
-from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
-from app.agent.context_mixin import BRIEF_PROMPT as BRIEF_PROMPT
 from app.agent.context_mixin import CHARS_PER_TOKEN as CHARS_PER_TOKEN
-from app.agent.context_mixin import FINDINGS_PROMPT as FINDINGS_PROMPT
-from app.agent.context_mixin import HAND_ON_PROMPT as HAND_ON_PROMPT
-from app.agent.context_mixin import KEPT_ENGLISH as KEPT_ENGLISH
-from app.agent.context_mixin import LANGUAGE_PROMPT as LANGUAGE_PROMPT
 from app.agent.context_mixin import LEAD_DECIDED as LEAD_DECIDED
-from app.agent.context_mixin import MESSAGE_PROMPT as MESSAGE_PROMPT
-from app.agent.context_mixin import PROVIDERS_PROMPT as PROVIDERS_PROMPT
-from app.agent.context_mixin import REPORT_ONCE as REPORT_ONCE
 from app.agent.context_mixin import SUB_ANSWERED as SUB_ANSWERED
 from app.agent.context_mixin import SUMMARY_MOST as SUMMARY_MOST
 from app.agent.context_mixin import SUMMARY_STUCK as SUMMARY_STUCK
-from app.agent.context_mixin import TEAM_PROMPT as TEAM_PROMPT
-from app.agent.context_mixin import TRUST_RECORD as TRUST_RECORD
 from app.agent.context_mixin import ContextMixin
 from app.agent.context_mixin import _taken_from as _taken_from
 from app.agent.context_mixin import shell_note as shell_note
-from app.agent.ctx import (
-    ASKED_OUTSIDE,
-    GIT_BEGAN,
-    GIT_JUDGED,
-    GIT_ON_BRANCH,
-    GIT_UNREAD,
-    NO_FOLDER,
-    Ctx,
-    _GateRefused,
-    _NobodyToAsk,
-    _Slow,
-    _Watch,
-    to_its_end,
-)
+from app.agent.ctx import NO_FOLDER, Ctx, _GateRefused, _NobodyToAsk, _Slow, _Watch, to_its_end
 from app.agent.ctx import TERMINAL as TERMINAL
 from app.agent.ctx import announce as announce
 from app.agent.ctx import announce_memory as announce_memory
@@ -222,14 +198,11 @@ from app.agent.words import (
     OPEN,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
-    linked_words,
 )
 from app.agent.words import ANSWER_PREFIX as ANSWER_PREFIX
-from app.agent.words import DATA_PROMPT as DATA_PROMPT
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
 from app.agent.words import MAX_WHAT as MAX_WHAT
 from app.agent.words import NOT_HEARD as NOT_HEARD
-from app.agent.words import SETTLED_PROMPT as SETTLED_PROMPT
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
 from app.checked import ledger
@@ -304,6 +277,35 @@ from app.teams.roles import (
 )
 from app.teams.team import only_in_project, quoted, would_run
 from app.todo import topics
+from app.told.everyone import BRIEF_PROMPT as BRIEF_PROMPT
+from app.told.everyone import DATA_PROMPT as DATA_PROMPT
+from app.told.everyone import HAND_ON_PROMPT as HAND_ON_PROMPT
+from app.told.everyone import KEPT_ENGLISH as KEPT_ENGLISH
+from app.told.everyone import MESSAGE_PROMPT as MESSAGE_PROMPT
+from app.told.everyone import SETTLED_PROMPT as SETTLED_PROMPT
+from app.told.everyone import TEAM_PROMPT as TEAM_PROMPT
+from app.told.everyone import TRUST_RECORD as TRUST_RECORD
+from app.told.orchestrator import LANGUAGE_PROMPT as LANGUAGE_PROMPT
+from app.told.orchestrator import PROVIDERS_PROMPT as PROVIDERS_PROMPT
+from app.told.orchestrator import REPORT_ONCE as REPORT_ONCE
+from app.told.sub_agents import (
+    ALONGSIDE,
+    ASKED_OUTSIDE,
+    GIT_BEGAN,
+    GIT_IGNORED_OUT,
+    GIT_IGNORED_READ,
+    GIT_IGNORED_UNREACHED,
+    GIT_IN_WORKTREE,
+    GIT_JUDGED,
+    GIT_UNREAD,
+    IN_A_COPY,
+    MCP_IN_A_COPY,
+    NO_GIT,
+    PART_OUT,
+    linked_words,
+)
+from app.told.sub_agents import ASK_NOT_REPORT as ASK_NOT_REPORT
+from app.told.sub_agents import FINDINGS_PROMPT as FINDINGS_PROMPT
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.arguments import unknown_arguments
 from app.toolbox.attached import SAVE_ATTACHMENT
@@ -460,50 +462,6 @@ PART_GONE = (
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
 
 # --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
-# Said once, with the result of the first change an agent makes in a copy.
-IN_A_COPY = (
-    "From here on you work in {whose}: your file tools and commands run there, agents "
-    "outside it do not see what you change, and {taken}. {git} "
-    "It is your working folder, in the project's place: your report names files by "
-    "their paths relative to it. {alongside} {folders}"
-)  # (the project's path named here too: agents asked which folder was the real one)
-# What agents side by side leave alone (`commands.copy_reason` asks the rest).
-ALONGSIDE = (
-    "Other agents may work at the same time, each in a folder of its own: what they write does not "
-    "come into yours, so never wait for it; say in your report what you could not try without it. "
-    "Change only the files your task needs. Write, move or delete nothing outside your folder: "
-    "another agent's folder, the project folder, another agent's worktree or branch is not yours - "
-    "say in your report what should go. Stop only processes you started; never kill programs by "
-    "name (taskkill /IM, pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' "
-    "runs share this machine. A server or test you start listens on a free port, never a fixed one."
-)
-# Its {git}: a copy has no `.git`. (A branch's worktree: `GIT_ON_BRANCH`.)
-NO_GIT = "git does not work in the copy."
-# Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
-MCP_IN_A_COPY = (
-    " The copy's full path is {root}: give the tools of MCP servers full paths under it, "
-    "not under the project folder."
-)
-# A copy of what git tracks (`copies.make`): what it ignores, by its top names (`Copy.left`) -
-# with how it is reached where the agent has KOLONİ's read tools (`_reads_left_out`), else not.
-GIT_IGNORED_OUT = (
-    " Some files git ignores are not in your folder ({names}). {reach} A test or a command run "
-    "here does not find them, and a new file git ignores is not taken into the project: say in "
-    "your report what would have to be run in the project itself."
-)
-GIT_IGNORED_READ = (
-    "Read them in the project by their full paths, under {project}, with "
-    "read_file, list_dir or search."
-)
-GIT_IGNORED_UNREACHED = "You cannot reach them from here."
-# A copy of one part (`Copy.part`): the project's other folders, by their names
-# (`Copy.left`), read as the files git ignores are; and a path of theirs named in the copy.
-PART_OUT = (
-    " This copy holds only your part \"{part}\" and the project root's own files: the project's "
-    "other folders are not in it ({names}){ignored}. {reach} Nothing there is changed from here: "
-    "say in your report what it needs. Do not run installs at the project root from this copy "
-    "(npm, pnpm, yarn, uv, poetry): the other parts are missing here."
-)
 MOST_LEFT = 5
 # (A copy no turn takes in from a branch card - none is made since K3b-2: its work is kept whole on
 # a card for the user's click, `_into_project`.)
@@ -1752,7 +1710,7 @@ class AgentRunner(
         if copy and copy.branch:
             looks = GIT_UNREAD if ctx.own_check else GIT_JUDGED
             began = GIT_BEGAN if copy.snapshot_sha else ""
-            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks + began
+            said_of_git = GIT_IN_WORKTREE.format(branch=copy.branch) + looks + began
         return (
             "\n\n"
             + IN_A_COPY.format(

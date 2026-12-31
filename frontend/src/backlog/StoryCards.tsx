@@ -270,7 +270,7 @@ export function StoryPanel(props: PanelProps) {
       {story && story.notes.length > 0 && (
         <section className="wk-part" aria-label="The job’s notebook">
           <h4>The job’s notebook</h4>
-          <NotebookNotes notes={story.notes} of="story" />
+          <NotebookNotes notes={story.notes} />
         </section>
       )}
       {story && <StoryActs story={story} {...props} />}

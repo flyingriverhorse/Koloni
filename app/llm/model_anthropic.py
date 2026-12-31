@@ -25,6 +25,7 @@ from app.llm.model_client import (
     provider_call_id,
     unavailable,
 )
+from app.told.asked import SEARCH_ASK
 
 API_VERSION = "2023-06-01"
 # The most a step may write: the model's own limit (Models API), at most this. Thinking
@@ -44,7 +45,6 @@ SEARCH_TOKENS = 2048
 SEARCH_USES = 2
 SEARCH_RESULTS = 8
 SEARCH_SECONDS = 120.0
-SEARCH_ASK = "Search the web for this query and do nothing else: "
 # On a block: the request up to and with it is kept in the API's cache (five minutes) and
 # read from there by a request that begins the same. A request takes four at most.
 CACHE_MARK = {"cache_control": {"type": "ephemeral"}}

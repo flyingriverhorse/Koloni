@@ -11,8 +11,8 @@ import pytest
 
 from app.agent import native_mixin
 from app.agent.ctx import Ctx
-from app.llm.model_agy import REACH_KOLONI
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
+from app.told.clis import REACH_KOLONI
 from tests.keyed import OWN
 from tests.test_chat_flow import begin, text
 from tests.test_claude_native import claude_app, start  # noqa: F401  (a fixture)
@@ -160,7 +160,7 @@ def test_none_is_given_to_one_started_read_only(claude_app, wait_run, project_di
     "client_class", [ClaudeNativeClient, CodexNativeClient, CopilotNativeClient]
 )
 def test_a_native_cli_is_told_to_start_a_server_so(client_class):
-    from app.llm.model_native import CLAUDE_RULES
+    from app.told.clis import CLAUDE_RULES
 
     rules = CLAUDE_RULES if client_class is ClaudeNativeClient else client_class.rules
     assert "start_server" in REACH_KOLONI  # (agy's)

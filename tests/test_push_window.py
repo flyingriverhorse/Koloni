@@ -11,8 +11,8 @@ from sqlalchemy import select
 
 from app import judge
 from app.agent import push_words
-from app.agent.words import APPROVED
 from app.db.models import Agent, Message, Question, Run, now
+from app.told.orchestrator import APPROVED
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_message_origin import chat_at, over

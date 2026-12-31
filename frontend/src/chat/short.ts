@@ -100,7 +100,7 @@ const LEFT = /^(?:open work|known problems)\b/i
 /** A heading's depth: a bold line is under all the others. */
 const depth = (head: string) => /^\s*(#+)/.exec(head)?.[1].length ?? 7
 
-/** What stands under the headings of what is left or went wrong (`handoff.REPORT_PROMPT`); null: it has neither. */
+/** What stands under the headings of what is left or went wrong (`told.sub_agents.REPORT_PROMPT`); null: it has neither. */
 function leftIn(blocks: Block[]): string | null {
   let under = 0
   let found: string | null = null

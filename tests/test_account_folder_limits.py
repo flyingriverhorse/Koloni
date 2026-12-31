@@ -92,7 +92,7 @@ def ran(request, settings_env, wait_run, project_dir, monkeypatch):  # noqa: F81
         )
         make = request.getfixturevalue(app)
         client, provider, *_ = make([*map(steps, lines), {"say": "done"}])
-        # (at Full auto Codex asks KOLONİ nothing: it is told the limits, `codex_own.LIMITS`)
+        # (at Full auto Codex asks KOLONİ nothing: it is told the limits, `told.clis.LIMITS`)
         level = FULL_ACCESS if cli == "codex" else "full_auto"
         cid, run_id = start(client, project_dir, provider, level)
         snap = wait_run(client, cid, run_id)

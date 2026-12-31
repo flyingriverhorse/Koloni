@@ -16,7 +16,6 @@ from app.config import load_settings
 from app.db.models import Agent
 from app.llm.kept_sessions import (
     COPILOT_SESSIONS,
-    RESUMED,
     SESSION_ANEW,
     forget_session,
     sweep_session_folders,
@@ -28,6 +27,7 @@ from app.llm.model_native import (
 )
 from app.llm.model_session import SessionResult, copilot_since
 from app.main import create_app
+from app.told.clis import RESUMED
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record

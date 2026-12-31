@@ -77,13 +77,7 @@ from app.llm.agy_tools import (
     unwrapped,
 )
 from app.llm.agy_words import WORDS_SECONDS, WORDS_TOOL, Words
-from app.llm.kept_sessions import (
-    AGY_SESSIONS,
-    RESUMED,
-    KeepsSessions,
-    NotResumed,
-    resumable,
-)
+from app.llm.kept_sessions import AGY_SESSIONS, KeepsSessions, NotResumed, resumable
 from app.llm.model_cli import (
     _LEVEL_IN_NAME,
     RESULT_TEXT,
@@ -96,7 +90,7 @@ from app.llm.model_cli import (
     levels_of,
 )
 from app.llm.model_client import ModelUnavailable, OwnStop, StepResult
-from app.llm.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem, OnLive
+from app.llm.model_native import CodexNativeClient, OnItem, OnLive
 from app.llm.model_session import (
     SERVER,
     CallTool,
@@ -106,6 +100,19 @@ from app.llm.model_session import (
     only_new,
 )
 from app.teams.roles import BACKLOG
+from app.told.clis import (
+    AGY_RULES,
+    DEFINED_IN,
+    HOW_NATIVE,
+    HOW_READS,
+    IN_SANDBOX,
+    REACH_KOLONI,
+    REACH_NONE,
+    READ_ONLY_RULES,
+    RESUMED,
+    TRY_OUT_RULES,
+    WHERE,
+)
 from app.workspace import copies
 from app.workspace.homes import given_to, not_the_users
 
@@ -119,50 +126,6 @@ DOOR_TOOL = {
     },
 }
 
-AGY_RULES = """You are working as an agent inside KOLONİ, a workspace where several agents
-work for one user. The input is a JSON document with "instructions" (who you are and how
-to work) and "conversation" (everything so far, oldest first). Carry on from the end of
-the conversation: do what the last user message asks.
-
-Work in this project folder with your own tools. KOLONİ shows the user what you do. Where
-the instructions or the conversation mention tools such as read_file, edit_file or
-run_command, use your own equivalents. {reach}
-
-{how}
-
-When the work is done, close as the instructions say."""
-REACH_NONE = (
-    "You have nothing here to reach the user or another agent with: where the instructions "
-    "speak of asking someone or handing work on, do that part yourself, or say plainly that "
-    "you could not."
-)
-REACH_KOLONI = (
-    'The "koloni" MCP server gives you KOLONİ\'s own tools, which yours cannot do: {tools}. Use '
-    "them where the instructions call for it (spawn_agent, where you have it, hands a part of "
-    "the job to another agent and returns its report). They are yours already: call them by "
-    "these names, with no need to look for them first. A server the user wants left on: "
-    "start_server, where you have it, never one detached from your shell - KOLONİ could not show "
-    "or stop it."
-)
-# Reading only, it listed that folder with a command, refused there, and ended mute.
-DEFINED_IN = (
-    " Should you want one's definition, it is <name>.json in {folder}: read it with "
-    "your own file tool, never with a command."
-)
-HOW_READS = (
-    "You are here to read: no command can run in this run and no file can be changed, so a "
-    "step that would do either is refused. Look with your own tools that read files, list "
-    "folders and search, and carry on with the rest of the task. Say what you found, and what "
-    "would have to be changed or run."
-)
-HOW_NATIVE = (
-    "You may change files and run commands here. Your own permission mode decides on your tools; "
-    "KOLONİ refuses only what your role may not do and what reaches KOLONİ's own data and "
-    "records. A refusal is a decision, not an error to work around another way: leave that step, "
-    "go on with the rest, and say in your answer what was not done. What your own shell starts "
-    "ends with your answer, and nobody is told of it: wait for a long command before you finish, "
-    "or start it with KOLONİ's start_command, where you have it."
-)
 
 # KOLONİ's door for its hook, next to hooks.json: {"port", "key"} (`agy_hook`); and the
 # .cmd file there that agy runs as its hook.
@@ -205,11 +168,6 @@ NAMED_DENIED = "its result names a command among the actions it denied"
 # Listing its models uses no model; it is not waited on for long.
 MODELS_SECONDS = 20.0
 MODEL_ID = re.compile(r"[A-Za-z0-9._-]+")
-# What it is told when it is only tried out: the folder it runs in is nobody's project.
-TRY_OUT_RULES = (
-    'The input is a JSON document with "instructions" and "conversation". Answer the last '
-    "user message."
-)
 
 
 def said_refused(reason: str) -> bool:
@@ -610,7 +568,7 @@ class AgyClient(KeepsSessions, CodexNativeClient):
             own_named = [one for one in linked if Path(one).name.casefold() in copies.LINKED]
             for folder in (*own_named, *also):
                 mode += ("--add-dir", folder)
-        more = (agy_own.IN_SANDBOX,) if own is not None and sys.platform == "win32" else ()
+        more = (IN_SANDBOX,) if own is not None and sys.platform == "win32" else ()
         more += (RESUMED,) if talk.asked else ()
         hooked = None if self.reads else _Hooked(own)
         words = Words() if self.native and not self.reads and self.hears and on_live else None

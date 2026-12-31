@@ -21,18 +21,9 @@ from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
     ANSWER_STEERED,
-    ANSWERED_BY_VOICE,
-    BY_VOICE,
-    GOES_ON,
-    GOES_ON_HERE,
     LEAD_TOLD_ABOUT,
-    MAY_GO_ON,
     OF_THE_USER,
     READY_FOR_YOU,
-    SAY_AS_ASKED,
-    SAY_IN,
-    SAY_PROMPT,
-    SAY_STYLE,
     TOLD_UNREAD,
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
@@ -51,8 +42,20 @@ from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.roles import list_roles, title_of
 from app.teams.team import quoted
+from app.told.everyone import SAID_AGAIN
+from app.told.orchestrator import (
+    ANSWERED_BY_VOICE,
+    BY_VOICE,
+    GOES_ON,
+    GOES_ON_HERE,
+    MAY_GO_ON,
+    SAY_AS_ASKED,
+    SAY_IN,
+    SAY_PROMPT,
+    SAY_STYLE,
+)
 from app.toolbox.tools import ToolError, plan_question
-from app.toolbox.tools_at_work import ROLE_JUST_OPENED, SAID_AGAIN
+from app.toolbox.tools_at_work import ROLE_JUST_OPENED
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner

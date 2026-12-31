@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 from alembic import command
 
-from app.agent.words import SAY_AS_ASKED
+from app.told.orchestrator import SAY_AS_ASKED
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_discussion import TWO, discuss

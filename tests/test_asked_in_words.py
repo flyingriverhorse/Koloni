@@ -4,8 +4,8 @@ as a CLI session and as a native CLI; a sub-agent is not."""
 
 import json
 
-from app.agent.context_mixin import ASK_PROMPT, ASKED_IN_WORDS
-from app.agent.words import AS_UNDERSTOOD
+from app.told.everyone import ASK_PROMPT
+from app.told.orchestrator import AS_UNDERSTOOD, ASKED_IN_WORDS
 from tests.test_chat_flow import text
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native

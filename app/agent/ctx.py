@@ -51,28 +51,6 @@ NO_FOLDER = (
     "folder button at the top of the chat."
 )
 
-# What an agent in a branch's worktree is told of git there (`_told_of_copy`). It has the user's
-# repository: what runs there unasked is `commands._own_git`'s list, not `reaches_shared_git`.
-GIT_ON_BRANCH = (
-    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
-    "commit work there with a few plain options, and your commits go onto {branch}. Any other "
-    "option, and what reaches the user's own repository - switching branches, stashing, reset, "
-    "merge, push, config - "
-)
-# ...and who looks at those: KOLONİ's judge, or, of a CLI on its own check, nobody of KOLONİ's.
-GIT_JUDGED = "goes to KOLONİ's judge every time."
-GIT_UNREAD = "is not read by KOLONİ's judge first: run it only where your task asks for it."
-# ...and, after those, where the branch began from the user's uncommitted work (`git._snapshot`).
-GIT_BEGAN = (
-    " The branch's first commit holds the user's own work, not committed yet. It is no leak: what "
-    "you take out of it goes from the user's folder too, so leave in what your task does not name."
-)
-# Said after `ALONGSIDE` to a CLI on its own check, whose file tools may (`_kept_from_a_copy`).
-ASKED_OUTSIDE = (
-    " A file your task itself asks for outside the project, by its path, is the exception: write "
-    "that one there."
-)
-
 
 @dataclass(frozen=True)
 class Ctx:

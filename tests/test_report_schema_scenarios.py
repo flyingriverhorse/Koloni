@@ -9,11 +9,11 @@ import subprocess
 import pytest
 
 from app.agent import MAX_WHAT, REPORT_SCHEMA, _handed_findings
-from app.agent.summary import LOOK_AGAIN
 from app.llm import model_native
 from app.llm.delivery import UNKNOWN
 from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
 from app.llm.model_native import ClaudeNativeClient, schema_errors
+from app.told.sub_agents import LOOK_AGAIN
 from tests.test_agent_talk import message
 from tests.test_attachment_agents import FAKE_CLAUDE, plan, record
 from tests.test_chat_flow import text

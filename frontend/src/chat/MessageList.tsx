@@ -616,7 +616,7 @@ const answerLook = (message: Message, answer: Message[] | undefined, run: Run | 
 const answerText = (message: Message, run: Run | undefined) =>
   run && !TERMINAL.has(run.status) ? withoutLabel(message.content) : message.content
 
-/** Dots alone, in a turn with words said aloud: no answer, it waits for the rest of them (`MAY_GO_ON`, app/agent/words.py). */
+/** Dots alone, in a turn with words said aloud: no answer, it waits for the rest of them (`MAY_GO_ON`, app/told). */
 const waitsForRest = (message: Message, all: Message[]) =>
   onlyWaits(withoutLabel(message.content)) && all.some(m => m.run_id === message.run_id && m.by_voice)
 

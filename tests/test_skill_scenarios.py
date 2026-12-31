@@ -24,6 +24,7 @@ import pytest
 from app.agent.skills_mixin import SEEN_BY
 from app.extensions import skills
 from app.shell.command_facts import SKILL_ASKED
+from app.told.everyone import SKILLS_HANDED_ON
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
@@ -91,7 +92,7 @@ def test_every_agent_is_told_the_skills_by_name_and_reads_one_whole_on_asking(
     for told in (lead, coder):
         assert "\n- tidy: Keep changes small and plain." in told, told[-600:]
         assert "SECRET-BODY" not in told  # the whole of it only on asking
-    assert skills.HANDED_ON in lead  # (it opens others: what to leave out of their tasks)
+    assert SKILLS_HANDED_ON in lead  # (it opens others: what to leave out of their tasks)
     assert all("use_skill" in json.dumps(model.tool_args[at]) for at in (0, 1))
     results = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "use_skill"}
     assert "SECRET-BODY" in results["c1"]["result"]

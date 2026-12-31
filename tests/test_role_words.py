@@ -6,21 +6,14 @@ import json
 
 import pytest
 
-from app.agent.context_mixin import HAND_ON_PROMPT
 from app.agent.spawn_mixin import CHECK_BESIDE, NO_FILES
-from app.agent.words import (
-    BRIEF_PROMPT,
-    CAN_OPEN_PAGES,
-    FAULTS_YOURS,
-    LEAVE_ONLY,
-    LOOK_AT_IT,
-    OWN_TESTS,
-    REVIEW_YOURS,
-    looked_at,
-)
 from app.computer import base as computer
-from app.memory import knows
-from app.teams.roles import RAN
+from app.teams.roles import BUILTIN_ROLES
+from app.told.everyone import BRIEF_PROMPT, HAND_ON_PROMPT, LEAVE_ONLY, LOOK_AT_IT, looked_at
+from app.told.memory import MAP, PAGES
+from app.told.orchestrator import CAN_OPEN_PAGES, FAULTS_YOURS, REVIEW_YOURS
+from app.told.roles import RAN
+from app.told.sub_agents import FINDINGS_PROMPT, OWN_TESTS, SCHEMA_FINDINGS_PROMPT
 from app.workspace import project_map
 from tests.kept_helpers import names, offered_to
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -145,7 +138,7 @@ def test_who_changes_something_is_told_to_look_at_it_where_it_can(
     told = _told(request, wait_run, project_dir, "KOLONİ", role)
     words = looked_at(LOOK_AT_IT, ["browser_screenshot", *["computer_open"] * tests])
     assert told.count(words) == looks and (_one_line(OWN_TESTS) in told) == tests
-    assert ("report the paths to the Orchestrator" in told) == looks
+    assert ("the paths of your pictures to the Orchestrator" in told) == looks
     assert "each fault you saw outside your task - you do not mend those" in told
 
 
@@ -165,7 +158,8 @@ def test_the_orchestrator_is_told_to_look_and_what_it_has_no_tool_for_is_not_sai
     told = model.calls[0][0]["content"]
     assert told.count(LOOK_AT_IT) == 1 and "hold it against each thing asked for" in told
     assert "![Before](.koloni/browser/shots/" in told and "![After](.koloni/browser/shots/" in told
-    assert "one sentence per file" in told and "in backticks" in told
+    # (what it says to the user names no files, and it has no Orchestrator to report to)
+    assert "sentence per file" not in told and "of your pictures to the Orch" not in told
     assert [one for one in (REVIEW_YOURS, FAULTS_YOURS) if one not in told] == [word] * bool(word)
     # which of its roles can try a page, by what each has now: no Reviewer among them
     who = CAN_OPEN_PAGES.partition("{roles}")[0]
@@ -183,17 +177,50 @@ def test_a_page_of_any_size_is_for_a_tester_and_what_was_not_checked_is_still_op
     assert "give it to a role that can" in BRIEF_PROMPT
 
 
-def test_when_the_looks_end_is_said_the_same_way_everywhere_and_what_is_left_once(
-    make_client, wait_run, project_dir
-):
-    for told in (HAND_ON_PROMPT, REVIEW_YOURS):
-        assert "a look finds nothing blocking" in told and "left to mend" not in told
-    assert "suggestions alone open no new look" in HAND_ON_PROMPT
+def test_a_security_look_is_for_work_that_carries_it_small_work_too_and_once():
+    for carries in ("sign-in", "files or addresses others send", "reaches a command"):
+        assert carries in REVIEW_YOURS
+    assert "small work and your own too, once" in REVIEW_YOURS
+    assert "The next step is always" not in REVIEW_YOURS and "An offline page" in REVIEW_YOURS
+
+
+def test_when_the_looks_end_and_what_is_left_are_said_once(make_client, wait_run, project_dir):
+    assert "Once a look finds nothing you judge blocking, you are through" in HAND_ON_PROMPT
+    assert "left to mend" not in HAND_ON_PROMPT + REVIEW_YOURS
+    assert "yourself or leave them, and open no new look" in HAND_ON_PROMPT
+    for once in ("in one go", "until every look still open", "by who found it"):
+        assert once in HAND_ON_PROMPT and once not in REVIEW_YOURS
     client, model = make_client([text("ok")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     told = model.calls[0][0]["content"]
     assert told.count(LEAVE_ONLY) == 1 and HAND_ON_PROMPT in told and REVIEW_YOURS in told
+
+
+def test_a_finding_is_a_claim_the_orchestrator_judges_first_and_one_not_so_is_left_with_why():
+    assert "its claims, yours to judge" in HAND_ON_PROMPT and "by looking" in HAND_ON_PROMPT
+    assert "A security finding is not so only where you saw that yourself" in HAND_ON_PROMPT
+    assert "else named as not settled" in HAND_ON_PROMPT
+    # (Measured: "mend all, suggestions too" outweighed what is left, and 13 of 14 were mended.)
+    assert "mend in one go what is so and would trouble them" in HAND_ON_PROMPT
+    assert "mend all" not in HAND_ON_PROMPT and "suggestions too" not in HAND_ON_PROMPT
+    assert "a wish for something nobody asked for, marked blocking too" in LEAVE_ONLY
+
+
+def test_who_looks_writes_down_only_what_is_worth_mending():
+    for told in (FINDINGS_PROMPT, SCHEMA_FINDINGS_PROMPT):
+        assert "would really meet, each with its case" in told and "is untried, said so" in told
+        assert "what they meet in ordinary use" in told
+        assert "unless a result then comes out wrong with no sign" in told
+        assert "taste and ideas: small work has few findings" in told
+        assert "options nobody asked for, with the lines" in told
+        assert "what was asked and not done" in told and "Nothing found is a good result" in told
+
+
+def test_the_tester_plays_numbered_cases_and_still_looks_at_the_screen():
+    tester = BUILTIN_ROLES["Tester"].instructions
+    assert "number your cases, as many as the work needs" in tester and "wide and narrow" in tester
+    assert "with your own eyes" in tester and "After each step" not in tester
 
 
 @pytest.mark.parametrize("role", ["Coder", "Lead"])
@@ -208,7 +235,7 @@ def test_who_has_no_browser_is_told_to_look_but_not_with_which_tool(
     wait_run(client, cid, run_id)
     told = model.calls_of[role][0][0]["content"]
     assert looked_at(LOOK_AT_IT, ("computer_open",)) in told and "with width 1280" not in told
-    assert ".koloni/browser/shots/" not in told and "one sentence per file" in told
+    assert ".koloni/browser/shots/" not in told
 
 
 @pytest.mark.parametrize("off", [None, "computer", "computer_open"])
@@ -324,15 +351,13 @@ def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
         CHECK_BESIDE,
         NO_FILES,
         project_map.DOCS_HEAD,
-        knows.MAP,
-        knows.PAGES,
+        MAP,
+        PAGES,
     ):
         assert "read_file" not in said, said
 
 
 def test_only_a_role_that_runs_commands_is_asked_to_list_them():
-    from app.teams.roles import BUILTIN_ROLES
-
     for name, spec in BUILTIN_ROLES.items():
         assert "run_command" in spec.tools or '"ran:"' not in spec.instructions, name
     assert RAN in BUILTIN_ROLES["Reviewer"].instructions

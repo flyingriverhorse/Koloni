@@ -11,7 +11,7 @@ from sqlalchemy import literal_column, or_, select
 from app.agent import lead_questions
 from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx
-from app.agent.words import CAN_OPEN_PAGES, KOLONIS, REVIEW_YOURS
+from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
 from app.db.work_words import sent_into_work
 from app.teams.roles import (
@@ -25,6 +25,7 @@ from app.teams.roles import (
     title_of,
     typed_said,
 )
+from app.told.orchestrator import CAN_OPEN_PAGES, REVIEW_YOURS
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import CLOSED_AGAIN
 

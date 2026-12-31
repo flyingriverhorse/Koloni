@@ -21,7 +21,6 @@ from app.llm import codex_own
 from app.llm.kept_sessions import (
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
-    RESUMED,
     SESSION_ANEW,
     forget_session,
     sweep_codex_threads,
@@ -31,6 +30,7 @@ from app.llm.model_native import (
     CodexNativeClient,
 )
 from app.main import create_app
+from app.told.clis import RESUMED
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient

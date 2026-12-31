@@ -26,7 +26,7 @@ ROLES = ["Coder", "UI designer"]
 
 def test_a_report_s_findings_are_read_within_bounds():
     report = "Many.\n\n**Findings:**\n" + "\n".join(
-        f"- {'x' * 900} {n} | kind: CODE" for n in range(60)
+        f"- {'x' * 2900} {n} | kind: CODE" for n in range(60)
     )
     found = _findings(report, [])
     assert len(found) == MAX_FINDINGS

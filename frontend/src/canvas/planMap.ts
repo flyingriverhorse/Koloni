@@ -791,7 +791,7 @@ function byPlace(card: PlanStep[], sent: PlanRow[]): PlanRow[] {
   })
 }
 
-/** The steps of the plan that waits on its card, as the Orchestrator sent them with it (`PLAN_MAP`, tools_at_work.py): the
+/** The steps of the plan that waits on its card, as the Orchestrator sent them with it (`PLAN_MAP`, app/told): the
  *  card's words, and of each what it waits for and who is meant for it. None where it sent none that are the card's
  *  (`byPlace`). */
 function proposed(state: ConvState): StepList[] {

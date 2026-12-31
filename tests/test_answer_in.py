@@ -12,14 +12,15 @@ import asyncio
 
 import pytest
 
-from app import memory as kept
-from app.agent import KEPT_ENGLISH, LANGUAGE_PROMPT
 from app.memory import knowledge
+from app.told.asked import GUIDE_ASKED
+from app.told.everyone import KEEP_ENGLISH, KEPT_ENGLISH, WRITE_IN
+from app.told.orchestrator import LANGUAGE_PROMPT
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, spawn
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-LINE = kept.WRITE_IN.format(language="Türkçe")
+LINE = WRITE_IN.format(language="Türkçe")
 
 
 def test_the_language_is_saved_tidied_and_auto_is_none(client):
@@ -71,7 +72,7 @@ def test_with_a_language_every_agents_brief_says_it_and_keeps_the_markers_englis
     wait_run(client, cid, run_id)
     lead, reviewer = model.calls[0][0]["content"], model.calls[1][0]["content"]
     for brief in (lead, reviewer):
-        assert brief.count(LINE) == 1 and kept.KEEP_ENGLISH.format(kept=KEPT_ENGLISH) in brief
+        assert brief.count(LINE) == 1 and KEEP_ENGLISH.format(kept=KEPT_ENGLISH) in brief
         for marker in (
             "`## Findings`",
             "`| kind: <kind> | role: <role> | blocking`",
@@ -124,4 +125,4 @@ def test_a_guide_is_asked_in_it_last_with_its_parts_kept_english():
     assert seen == [[{"role": "system", "content": "S\n\nW."}, {"role": "user", "content": "U"}]]
     assert all(label in knowledge.GUIDE_KEPT for label in knowledge.LABELS)
     parts = [one for one in knowledge.GUIDE_KEPT.split("`") if one.startswith("## ")]
-    assert len(parts) == 4 and all(part in knowledge.GUIDE_ASKED for part in parts)
+    assert len(parts) == 4 and all(part in GUIDE_ASKED for part in parts)

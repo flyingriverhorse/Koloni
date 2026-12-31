@@ -30,6 +30,9 @@ FAST, STRONGEST = "fast", "strongest"
 # The most a judge's second try waits for its provider's throttle (`model_client.SHORT_WAIT`).
 MOST_WAIT = 10.0
 _HTTP = re.compile(r"model server returned (\d{3})")  # (`model_client._describe`'s own words)
+# A 429 that is of this request's size: OpenAI's "Request too large for <model> on tokens per min
+# (TPM): Limit …, Requested …" (as its users report it; not measured here).
+_TOO_LARGE = re.compile(r"model server returned 429: request too large\b")
 
 
 def refused_for_room(exc: BaseException) -> tuple[bool, datetime | None]:
@@ -54,6 +57,11 @@ def refused_for_room(exc: BaseException) -> tuple[bool, datetime | None]:
     if failure == "rate_limited" and not exc.failure and status and status[1] != "429":
         return False, None
     return failure in ROOM, resets
+
+
+def too_large(exc: BaseException) -> bool:
+    """Whether the provider refused this very request for its size: a shorter one may fit."""
+    return isinstance(exc, ModelUnavailable) and bool(_TOO_LARGE.match(str(exc).lower()))
 
 
 class Refusals:

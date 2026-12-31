@@ -9,9 +9,10 @@ import pytest
 from alembic import command
 
 from app.config import load_settings
-from app.llm.model_session import ASKING_WORKS, ClaudeSessionClient, CopilotSessionClient
+from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.llm.not_on_plan import REFUSED_LAST
 from app.main import create_app
+from app.told.clis import ASKING_WORKS
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record

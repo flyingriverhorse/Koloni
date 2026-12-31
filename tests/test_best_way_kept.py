@@ -6,6 +6,7 @@ import json
 from app import memory as kept
 from app.agent import best_way
 from app.db.models import Message, Project
+from app.told.best_way import KEEP, KEEP_IF_OVER
 from tests.conftest import Gate, set_settings
 from tests.test_best_way import (
     OWN,
@@ -46,7 +47,7 @@ def test_the_sentence_is_asked_for_once_and_stands_as_it_was_said(
         make_client, wait_run, project_dir, [also, keeps(), text("kept"), text("a later chat")]
     )
     saw = lead_saw(model)
-    assert saw.count(f"{best_way.KEEP_IF_OVER} {ASKED}") == 1
+    assert saw.count(f"{KEEP_IF_OVER} {ASKED}") == 1
     assert not any(ASKED in line for line in said(client, cid))  # (the user is not told of it)
     pid = client.get("/api/projects").json()[0]["id"]
     works, note = sorted(memory(client, pid)["journal"], key=lambda one: one["kind"], reverse=True)
@@ -143,9 +144,7 @@ def test_the_orchestrator_keeps_a_sentence_and_the_ways_keep_none(
     for at, gate in enumerate(gates[:2], 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    assert f"{best_way.KEEP_IF_OVER} {ASKED}" in "\n".join(
-        str(one) for sent in model.calls for one in sent
-    )
+    assert f"{KEEP_IF_OVER} {ASKED}" in "\n".join(str(one) for sent in model.calls for one in sent)
     for at, gate in enumerate(gates[2:], 3):
         gate.wait_partial()
         back(client, cid, gate, at)
@@ -169,4 +168,4 @@ def test_it_is_asked_only_of_one_that_can_keep_it_and_not_after_a_stop(monkeypat
     monkeypatch.setattr(best_way, "_count", lambda _runner, _wish: "2")
     for keeps_, stopped, asked in ((True, False, True), (False, False, False), (True, True, False)):
         wish_said = round_of({"A": PLAIN, "B": PLAIN}, keeps=keeps_, stopped=stopped)[0]
-        assert (best_way.KEEP[7:60] in wish_said) is asked, (keeps_, stopped)
+        assert (KEEP[7:60] in wish_said) is asked, (keeps_, stopped)

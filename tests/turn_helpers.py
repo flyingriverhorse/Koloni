@@ -17,7 +17,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.agent.limits_mixin import WATCHED_SLOW_MINUTES
-from app.agent.words import HEARD_IN_RESULT
 from app.config import load_settings
 from app.llm import codex_own
 from app.llm.model_agy import AgyClient
@@ -26,6 +25,7 @@ from app.llm.model_native import CodexNativeClient, CopilotNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.shell import own_data
+from app.told.clis import HEARD_IN_RESULT
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 
