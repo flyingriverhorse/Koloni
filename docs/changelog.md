@@ -193,6 +193,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Security
 
+- **Full auto's judge**: a key KOLONİ knows that lies where a long command is cut is hidden whole; its first half was shown. And where a provider says the question is too large, a shorter one is asked. That was taken for "no room", and the command could run unjudged ([docs](use/permissions-judge.md#when-it-is-asked)).
 - **Browser**: a page an agent only tries can no longer start a program on your screen by itself. A form that writes an e-mail opened your mail program as an agent tried the page. Now the agent is told the address the page would open, such as `mailto:`. Agents still open programs on purpose, your mail program too, with **Use this computer** ([docs](tools/built-in.md#browser)).
 - **Tools**: on Windows, when an agent opens a program by its bare name, such as `cmd`, KOLONİ starts the one Windows has on its search path. Before, a file of that name in your project, such as a `cmd.bat` an agent wrote, was started in its place.
 - **Browser**: a page in the agents' browser can no longer start a program on your computer. A form that writes an e-mail opened your mail program as an agent tried it. Now no address for another program, such as `mailto:` or `tel:`, is opened. The agent is told the address, so it can report where the form writes to ([docs](tools/built-in.md#browser)).

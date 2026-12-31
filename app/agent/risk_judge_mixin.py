@@ -323,15 +323,16 @@ def _asked(
 ) -> str:
     """The judge's one message of a line (`_risk_asked`), its first `most` characters shown and the
     `first` bytes of each script (cut so before), what it reads masked (`raw.hidden`)."""
-    program, few = seen.program, risk_judge.SHORT_CHARS
+    # (Hidden, then cut: of a secret across the cut the first half would be left in sight.)
+    program, few, line = seen.program, risk_judge.SHORT_CHARS, raw.hidden(command)
     return risk_judge.prompt(
         said,
         {
-            "command": raw.hidden(command[:most] + (" …cut" if len(command) > most else "")),
+            "command": line[:most] + (" …cut" if len(line) > most else ""),
             "where": raw.hidden(cwd) if cwd else "not known",
             "by": by,
-            **({"links": raw.hidden(seen.links[:few])} if seen.links else {}),
-            **({"leads": raw.hidden(seen.leads[:few])} if seen.leads else {}),
+            **({"links": raw.hidden(seen.links)[:few]} if seen.links else {}),
+            **({"leads": raw.hidden(seen.leads)[:few]} if seen.leads else {}),
             **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
         },
         seen.earlier,
@@ -1430,7 +1431,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         Stop. Into `room`: where its provider refused this very request for want of room
         (`no_room.refused_for_room`: the client's own class of that answer), "refused" - the reset
         it named (None: none); where it said to ask again in a moment (`ModelUnavailable.retry_in`),
-        "retry_in" - its seconds."""
+        "retry_in" - its seconds; where it is the request's size it refused (`no_room.too_large`),
+        "refused" and "too_large"."""
         try:
             try:
                 limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS
@@ -1448,7 +1450,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return None, LATE
         except Exception as exc:
             refused, resets = no_room.refused_for_room(exc)
-            if room is not None and refused:
+            if room is not None and no_room.too_large(exc):  # (whatever wait it names)
+                room.update(refused=None, too_large=True)
+            elif room is not None and refused:
                 room["refused"] = resets
             elif room is not None and (wait := getattr(exc, "retry_in", None)) is not None:
                 room["retry_in"] = wait

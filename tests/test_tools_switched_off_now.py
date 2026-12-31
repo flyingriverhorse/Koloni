@@ -308,7 +308,7 @@ def test_told_to_use_what_it_has_and_only_of_what_it_would_have_had(
     switch(client, "edit_file", "notify")
     wait_run(client, cid, send(client, cid, "1"))
     said = told(model)
-    assert said.startswith(" edit_file. Do the work with what you still have"), said
+    assert said.startswith(" edit_file. No other tool of yours is off: use them"), said
     assert "Write nothing of it into Memory" in said, said
     assert "write_file" in names(model.tool_args[0])
 
