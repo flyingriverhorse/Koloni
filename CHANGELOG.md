@@ -91,6 +91,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Chat** and **Canvas**: when you say "take that back" and the Orchestrator reverts an agent's work itself, its card and the map say so once the answer is over, as after **Undo**. They kept saying that the work is in the project ([docs](docs/use/chat-and-canvas.md#taking-work-back)).
 - **Chat**: a question to an agent whose finished work waits on its card and clashes with your project no longer spoils that work: its branch, its files and its card stay as they were. KOLONİ had brought your changes into its branch at every message, and the agent left the question and edited the files. Now it does so only where the Orchestrator sends the agent on to settle the clash ([docs](docs/use/workspace.md#two-agents-and-one-file)).
 - **Chat**: the Orchestrator can go on with an agent of an earlier message also where a later agent has its name, such as the first round's Coder 2 of a Best way. It is told which one it reached, and how to reach the older one ([docs](docs/use/best-way.md#the-others)).
 - **Canvas**: a step whose agent was stopped after it was sent on no longer says "Its work is in the project" because of what the agent had done before that, nor that its work waits to be taken in where no card waits.

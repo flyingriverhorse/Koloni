@@ -764,6 +764,7 @@ from app.git.history import (  # noqa: E402, F401
     SUBJECT_MOST,
     _refs,
     log,
+    reverted,
 )
 from app.git.merge import (  # noqa: E402, F401
     ASSUMED,

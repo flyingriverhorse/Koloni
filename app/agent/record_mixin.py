@@ -397,6 +397,7 @@ class RecordMixin:
         own = set().union(*map(self._switched_by_tool, [run_id, *beside]))
         trees, merged = self._koloni_git(run_id)
         await self._commits_said(run_id, cid, root, before.get("head"), beside)
+        await self._reverts_seen(run_id, root, before.get("head"))
 
         def note() -> str | None:
             after = git.where(root)
