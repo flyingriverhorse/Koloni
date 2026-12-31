@@ -2,8 +2,9 @@
 
 It was given a long list of things to try whatever the size of the work, and to look at the whole
 screen after each step: one look took 410 browser calls and 111 pictures. It numbers a few cases
-first now and looks at the picture at each one's end. Only where KOLONİ's own words still stand: the
-user's stay. Going back gives the old words where the new ones still stand.
+first now and looks at the picture at each one's end. The Security reviewer marked missing hardening
+and floods of requests as blocking; it leaves out what opens nothing now, and floods. Only where KOLONİ's own words still
+stand: the user's stay. Going back gives the old words where the new ones still stand.
 
 Revision ID: 0274
 Revises: 0273
@@ -34,6 +35,13 @@ _TESTER = (
     "afterwards and name the criterion each finding fails. Asked about a model, put its numbers "
     "beside the previous model's and look for test data leaking into training."
 )
+_SECURITY = (
+    "Read the code as an attacker would: what comes in from outside, what is trusted, where "
+    "secrets go. Where reading does not settle it and you can run the work under review here, "
+    "try it in the temp folder, with made-up secrets. Say of each hole, all in its finding's "
+    "line, the file and line, how it would be used step by step, what is lost and the smallest "
+    "mend; leave out what cannot really happen{rest} Do not change the project's files. " + RAN
+)
 # role: its text as it was, and as it is
 WORDS = {
     "Tester": (
@@ -60,6 +68,17 @@ WORDS = {
                 "there. What does not work or comes out wrong, or looks done and does nothing, is"
                 " blocking; what would really trip them up is a finding too, no wish and no "
                 "matter of taste, each with the steps that show it."
+            )
+        ),
+    ),
+    "Security reviewer": (
+        _SECURITY.format(rest=". A limit that stops honest use is a finding too."),
+        _SECURITY.format(
+            rest=(
+                ", floods of requests, and hardening whose lack opens nothing. Blocking: what lets "
+                "someone in, lets them read, change or run what is not theirs (a password kept "
+                "readable, a session one can guess, an address nobody checks), or lets a single "
+                "request bring it down. A limit that stops honest use is a finding too."
             )
         ),
     ),

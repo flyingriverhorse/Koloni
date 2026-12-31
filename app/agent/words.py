@@ -452,11 +452,12 @@ REVIEW_YOURS = (
     "where both are worth it, open them in one reply. "
     "A place found at fault again is made simpler, once, not patched. Where that does not hold, or "
     "the mending has grown bigger than what was asked for, stop, tell the user plainly and leave "
-    "it (a security problem is mended all the same). A wish for something new goes in your answer "
-    "or on the To-do list. One you stop before its report has checked nothing: open it again once "
-    "what it looks at is ready. Say in your answer what they found and what you did about it, in a "
-    "sentence, and each thing still open by name: with a suggestion among it, never that they "
-    "found no problems. In a reviewer's task name the branch the work is on, not what you think of "
+    "it (a security hole that can be used is mended all the same). A wish for something new goes "
+    "in your answer or on the To-do list. One you stop before its report has checked nothing: open "
+    "it again once what it looks at is ready. Say in your answer what they found and what you did "
+    "about it, in a sentence, and each thing still open by name: with a suggestion among it, never "
+    "that they found no problems. In a reviewer's task name the branch the work is on, not what "
+    "you think of "
     "the work; its commands are judged as any agent's. " + REVIEW_TESTS_WHERE
 )
 # ...and which of its roles can open a page, named by what each has: spawn_agent's list says it too,

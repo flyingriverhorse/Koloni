@@ -184,9 +184,9 @@ NOTE_PROMPT = (
 _WORTH_IT = (
     "Write down what you tried or read yourself and its users would trip over, on unusual input "
     "too, each with its case; what may be serious but is untried, said so; and code or options "
-    "nobody asked for, with the lines that can go. No taste and no ideas. Blocking: a bug, "
-    "what was asked and not done, a security problem, a failing test or command. Suggestion: a "
-    "fault it can live with. "
+    "nobody asked for, with the lines that can go. No taste and no ideas. Blocking: a bug, what "
+    "was asked and not done, a security hole that can be used, a failing test or command. "
+    "Suggestion: a fault it can live with. "
 )
 FINDINGS_PROMPT = (
     f"{EACH_ASKED} End your report with a section `## Findings`, one line per finding: "
@@ -217,10 +217,10 @@ NO_CHANGE_TOLD = (
 )
 # Told to an agent that opens sub-agents. (Live, a finished Coder was said to wait for an answer.)
 HAND_ON_PROMPT = (
-    "A sub-agent's report may end with findings: its claims, yours to judge. Wait until every "
-    "look still open has reported, unless one finding blocks all the rest. Then see of each "
-    "whether it is so, by looking, and whether it would trouble those who use this (a security "
-    "hole always does). A security finding is not so only where you saw that yourself. What you "
+    "A sub-agent's report may end with findings: its claims, yours to judge. Wait until every look "
+    "still open has reported, unless one finding blocks all the rest. Then see of each whether it "
+    "is so, by looking, and whether it would trouble those who use this (a security hole that can "
+    "be used always does). A security finding is not so only where you saw that yourself. What you "
     "cannot settle is mended only where the harm would be serious, and else named as not settled. "
     "Where the work was asked for, mend in one go what is so and would trouble them, each by the "
     "smallest change: a few small ones yourself where you may write, more by the one who made it "

@@ -329,14 +329,19 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         (*READ, *WEB, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "plan",
     ),
+    # Measured with Opus (31 Dec 2026): hardening and floods came as blocking, none let anybody in,
+    # and mending them all took a small job from 5 to 29 minutes.
     "Security reviewer": RoleSpec(
         "Reviews code for security problems.",
         "Read the code as an attacker would: what comes in from outside, what is trusted, where "
         "secrets go. Where reading does not settle it and you can run the work under review here, "
         "try it in the temp folder, with made-up secrets. Say of each hole, all in its finding's "
         "line, the file and line, how it would be used step by step, what is lost and the smallest "
-        "mend; leave out what cannot really happen. A limit that stops honest use is a finding "
-        f"too. Do not change the project's files. {RAN}",
+        "mend; leave out what cannot really happen, floods of requests, and hardening whose lack "
+        "opens nothing. Blocking: what lets someone in, lets them read, change or run what is not "
+        "theirs (a password kept readable, a session one can guess, an address nobody checks), or "
+        "lets a single request bring it down. A limit that stops honest use is a finding too. "
+        f"Do not change the project's files. {RAN}",
         (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
