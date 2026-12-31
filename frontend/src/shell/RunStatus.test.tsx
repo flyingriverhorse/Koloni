@@ -17,7 +17,7 @@ const bar = (conv: Conv, over: Partial<ComponentProps<typeof RunStatus>> = {}) =
     place={null}
     every={60_000}
     onOpen={() => {}}
-    projects={[]}
+    onChats={() => {}}
     projectId={null}
     {...over}
   />
@@ -33,10 +33,6 @@ const chat = (id: string, title: string, over: Partial<Board['conversations'][nu
   turn: null,
   ...over,
 })
-const projects = [
-  { id: 'shop', name: 'shop' },
-  { id: 'site', name: 'site' },
-] as ComponentProps<typeof RunStatus>['projects']
 const boardOf = (...conversations: ReturnType<typeof chat>[]) => ({ conversations }) as unknown as Board
 const waits = (id: string, title: string) => chat(id, title, { merges_pending: 1 })
 const works = (id: string, title: string) => chat(id, title, { turn: boardTurn(`run-${id}`, 'running', null) })
@@ -59,7 +55,7 @@ test('what waits for you is said by who asks; its panel says where to answer, an
     questions: [question('q', 'r')],
   })
   const onOpen = vi.fn()
-  const own = { projects, projectId: conv.conversation.project_id }
+  const own = { projectId: conv.conversation.project_id }
   const { rerender } = render(bar(conv, { ...own, onOpen }))
   expect(said()).toBe('Orchestrator waits for you')
   expect(state()).toHaveClass('now-wait')
@@ -148,71 +144,67 @@ test('never Done while another chat waits or works: it says which, without the o
   expect(said()).toBe('Orchestrator at work')
 })
 
-test('where several chats wait, work or are queued, the panel lists them, each with its project; a press opens it', async () => {
+test('where several chats wait, work or are queued, the panel says how many and lists none; one button leads to Chats', async () => {
   const at = (of: ReturnType<typeof chat>, project_id: string | null) => ({ ...of, project_id })
-  const onOpen = vi.fn()
-  const view = { projects, projectId: 'shop', onOpen }
-  const two = boardOf(at(waits('b', 'Tidy up'), 'site'), at(waits('d', 'Address book'), null))
-  const { rerender } = render(bar(null, { ...view, board: two }))
+  const onChats = vi.fn()
+  const view = { projectId: 'shop', onChats }
+  const queued = (id: string, title: string) => chat(id, title, { turn: boardTurn(`run-${id}`, 'queued', null) })
+  const { rerender } = render(bar(null, view))
   await read()
-  expect(said()).toBe('2 chats wait for you')
-  await userEvent.click(state())
-  const dialog = screen.getByRole('dialog', { name: 'What is going on' })
-  expect(dialog).toHaveFocus()
-  // Work shows the open project alone: neither is there.
-  expect(dialog).not.toHaveTextContent('on Work')
-  expect(within(dialog).queryByRole('button', { name: 'Go to it' })).toBeNull()
-  // (the board's order: the newest first)
-  const rows = within(dialog).getAllByRole('listitem')
-  expect(rows.map(row => within(row).getByRole('button').getAttribute('aria-label'))).toEqual([
-    'Tidy up, site',
-    'Address book, No folder',
-  ])
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Address book, No folder' }))
-  expect(onOpen).toHaveBeenCalledWith('d')
-  expect(screen.queryByRole('dialog')).toBeNull()
+  // (the user, 31 December 2026: 154 rows stood under "154 chats wait for you")
+  for (const [going, words] of [
+    [waits, '154 chats wait for you'],
+    [works, '154 chats at work'],
+    [queued, '154 chats queued'],
+  ] as const) {
+    const many = Array.from({ length: 154 }, (_, i) => at(going(`c${i}`, `Chat ${i}`), i % 2 ? 'site' : null))
+    rerender(bar(null, { ...view, board: boardOf(...many) }))
+    await userEvent.click(state())
+    const dialog = screen.getByRole('dialog', { name: 'What is going on' })
+    expect(dialog).toHaveFocus()
+    expect(within(dialog).getByRole('heading', { name: words })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('list')).toBeNull()
+    expect(dialog).not.toHaveTextContent(/Chat \d/)
+    // Work shows the open project alone: none of them is there.
+    expect(dialog).not.toHaveTextContent('on Work')
+    expect(within(dialog).queryByRole('button', { name: 'Go to it' })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'See them in Chats' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+  expect(onChats).toHaveBeenCalledTimes(3)
   // All in the open project: Work has them too.
   rerender(bar(null, { ...view, board: boardOf(at(waits('b', 'Tidy up'), 'shop'), at(waits('d', 'Two'), 'shop')) }))
   await userEvent.click(state())
   expect(screen.getByRole('dialog')).toHaveTextContent('It asks in the chat, and on Work.')
-  await userEvent.keyboard('{Escape}')
-  const queued = (id: string, title: string) => chat(id, title, { turn: boardTurn(`run-${id}`, 'queued', null) })
-  for (const [going, words] of [
-    [works, '150 chats at work'],
-    [queued, '150 chats queued'],
-  ] as const) {
-    const many = Array.from({ length: 150 }, (_, i) => at(going(`c${i}`, `Chat ${i}`), 'site'))
-    rerender(bar(null, { ...view, board: boardOf(...many) }))
-    expect(said()).toBe(words)
-    await userEvent.click(state())
-    expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(150)
-    await userEvent.keyboard('{Escape}')
-  }
 })
 
-test('while the open chat itself waits or works, the panel lists the others that wait too', async () => {
-  const onOpen = vi.fn()
+test('while the open chat itself waits or works, the panel says how many others wait too, and leads to Chats', async () => {
+  const onChats = vi.fn()
   const own = convState({
     runs: [run('r', 'waiting_approval')],
     agents: [agent('r')],
     questions: [question('q', 'r')],
   })
   const others = boardOf(waits('b', 'Tidy up'), works('c', 'Busy'), waits('d', 'Address book'))
-  const { rerender } = render(bar(own, { board: others, onOpen }))
+  const { rerender } = render(bar(own, { board: others, onChats }))
   expect(said()).toBe('Orchestrator waits for you')
   await userEvent.click(state())
   const dialog = screen.getByRole('dialog', { name: 'What is going on' })
   expect(dialog).toHaveTextContent('2 other chats wait for you')
+  expect(dialog).not.toHaveTextContent('Tidy up')
   expect(within(dialog).getByRole('button', { name: 'Go to it' })).toBeInTheDocument()
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Address book, No folder' }))
-  expect(onOpen).toHaveBeenCalledWith('d')
-  // At work itself, one other waits; one that only works is not listed.
+  await userEvent.click(within(dialog).getByRole('button', { name: 'See them in Chats' }))
+  expect(onChats).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // At work itself, one other waits; one that only works is not counted.
   const busy = convState({ runs: [run('r', 'running')], agents: [agent('r', 'running')] })
   rerender(bar(busy, { board: boardOf(waits('b', 'Tidy up')) }))
   await userEvent.click(state())
   expect(screen.getByRole('dialog')).toHaveTextContent('1 other chat waits for you')
+  expect(screen.getByRole('button', { name: 'See it in Chats' })).toBeInTheDocument()
   rerender(bar(busy, { board: boardOf(works('c', 'Busy')) }))
   expect(screen.getByRole('dialog')).not.toHaveTextContent('other chat')
+  expect(screen.queryByRole('button', { name: /in Chats$/ })).toBeNull()
 })
 
 test('never Done while the server still counts a run nobody here knows of yet', async () => {

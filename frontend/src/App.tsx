@@ -595,7 +595,11 @@ export function App() {
         every={BOARD_POLL_MS}
         place={onCanvas || !conv ? null : `${project?.name ?? 'No folder'} · ${conv.conversation.title}`}
         onOpen={id => void openChat(id)}
-        projects={projects}
+        // (Every project's: with one project picked, Chats leaves out the others, and those with no folder.)
+        onChats={() => {
+          useApp.setState({ everyProject: true })
+          show('conversations')
+        }}
         projectId={projectId}
       />
       <span ref={setBellIn} className="bell-slot" />

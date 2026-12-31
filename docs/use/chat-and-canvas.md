@@ -90,8 +90,8 @@ A thin bar over every page. From the left:
 - **The state, in words**: "Coder at work", "Orchestrator waits for you", "Done", "Held", or "Reconnecting…" while KOLONİ
   does not answer. What goes on in the open chat comes first. Else it says what waits or works in another chat, and in
   which: it says "Done" only when nothing runs or waits anywhere. Click it for a panel: **Go to it**, where something waits; where
-  several chats wait, work or are queued, a list of them, each with its project, the newest first (press one to open it); under the
-  open chat's own state, the other chats that wait for you; the
+  several chats wait, work or are queued, how many, and **See them in Chats**, which opens Chats with every project's; under the
+  open chat's own state, how many other chats wait for you, with the same button; the
   answer's tokens, how many of them were only the chat read again from the cache, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
   "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
   shows what was read last.

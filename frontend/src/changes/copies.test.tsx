@@ -477,7 +477,7 @@ test('the top bar names the agent whose changes wait for you, not one that is st
       board={null}
       every={60_000}
       onOpen={() => {}}
-      projects={[]}
+      onChats={() => {}}
       projectId={null}
     />
   )
